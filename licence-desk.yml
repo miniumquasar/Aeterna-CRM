@@ -1,0 +1,93 @@
+# AETERNA Licence Desk — the vendor's key generator — packaged for Windows
+# (x64 and ARM64) and the Mac (Apple silicon and Intel). It is never put on
+# the download page: the installers stay with the vendor.
+#
+#   npm run desk:build
+#   npx electron-builder --config licence-desk.yml --win --x64    (then --arm64)
+#   npx electron-builder --config licence-desk.yml --mac --x64 --arm64
+#
+# It carries only its own built files: no packages, no native modules.
+appId: uk.co.bitopi.aeternacrm.licencedesk
+productName: AETERNA Licence Desk
+copyright: Copyright © 2026 Bitopi
+extraMetadata:
+  name: aeterna-licence-desk
+  productName: AETERNA Licence Desk
+  version: 1.0.0
+  description: AETERNA Licence Desk — issues AETERNA CRM licence keys
+  main: out-desk/main/index.js
+directories:
+  buildResources: build/desk
+  output: release-desk
+
+files:
+  - out-desk/**/*
+  - '!node_modules/**/*'
+npmRebuild: false
+asar: true
+
+electronLanguages:
+  - en-GB
+  - en-US
+
+publish: null
+
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  resetAdHocDarwinSignature: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - arm64
+  icon: build/desk/icon.ico
+  artifactName: AETERNA-Licence-Desk-${version}-${arch}-setup.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: AETERNA Licence Desk
+  uninstallDisplayName: AETERNA Licence Desk
+  menuCategory: false
+  runAfterFinish: true
+  installerIcon: build/desk/icon.ico
+  uninstallerIcon: build/desk/icon.ico
+  installerSidebar: build/desk/installerSidebar.bmp
+  uninstallerSidebar: build/desk/uninstallerSidebar.bmp
+  installerHeader: build/desk/installerHeader.bmp
+  # The signing keys and the register are in the licensing folder, never in the app's data: uninstalling can't touch them.
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+  artifactName: AETERNA-Licence-Desk-${version}-${arch}-setup.${ext}
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  icon: build/desk/icon.icns
+  artifactName: AETERNA-Licence-Desk-${version}-${arch}.${ext}
+  category: public.app-category.business
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+
+dmg:
+  title: AETERNA Licence Desk ${version}
+
+linux:
+  target:
+    - dir
+  icon: build/desk/icon.png
+  category: Office

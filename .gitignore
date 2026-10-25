@@ -1,0 +1,25 @@
+node_modules/
+out/
+dist/
+release/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+*.tsbuildinfo
+builder-debug.yml
+
+# Never commit practice data, keys or certificates
+*.xlsx
+*.xls
+*.aeterna-backup
+.aeterna-licensing/
+*.pfx
+*.p12
+*.cer
+*.pem
+*.key
+*.mobileprovision
+out-desk/
+release-desk/

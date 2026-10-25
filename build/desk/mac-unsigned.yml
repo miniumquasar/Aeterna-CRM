@@ -1,0 +1,6 @@
+# The Licence Desk on the Mac without an Apple Developer ID: signed ad hoc, as
+# the app is (build/mac-unsigned.yml).
+extends: licence-desk.yml
+mac:
+  identity: '-'
+  hardenedRuntime: false

@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+/* global process, console */
+/**
+ * Which processor a built program or native module is for, read from its
+ * header: a Windows .exe or .node (PE), or a Mac program or .node (Mach-O,
+ * including a file holding more than one).
+ *
+ *   node scripts/binary-arch.mjs <file> [expected …]
+ *
+ * Prints the architectures found. Given expected ones (x64, arm64), it fails
+ * unless the file is for exactly those, so a release can't ship an ARM64
+ * installer whose database module was built for x64.
+ */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const PE_MACHINES = { 0x014c: 'ia32', 0x8664: 'x64', 0xaa64: 'arm64', 0x01c4: 'arm' }
+const MACHO_CPUS = { 0x01000007: 'x64', 0x0100000c: 'arm64', 7: 'ia32', 12: 'arm' }
+
+/** The architecture of a Windows program or library, from its PE header; null if it isn't one. */
+export function peArch(buf) {
+  if (buf.length < 64 || buf.readUInt16LE(0) !== 0x5a4d) return null // "MZ"
+  const pe = buf.readUInt32LE(0x3c)
+  if (pe + 6 > buf.length || buf.readUInt32LE(pe) !== 0x00004550) return null // "PE\0\0"
+  return PE_MACHINES[buf.readUInt16LE(pe + 4)] ?? `unknown (0x${buf.readUInt16LE(pe + 4).toString(16)})`
+}
+
+/** The architectures in a Mac program or library, from its Mach-O header(s); null if it isn't one. */
+export function machoArchs(buf) {
+  if (buf.length < 8) return null
+  const magicBE = buf.readUInt32BE(0)
+  if (magicBE === 0xcafebabe || magicBE === 0xcafebabf) {
+    // A file holding several (big-endian header): count, then one entry per architecture.
+    const n = buf.readUInt32BE(4)
+    const size = magicBE === 0xcafebabf ? 32 : 20
+    const archs = []
+    for (let i = 0; i < n; i += 1) archs.push(MACHO_CPUS[buf.readUInt32BE(8 + i * size)] ?? 'unknown')
+    return archs
+  }
+  const magicLE = buf.readUInt32LE(0)
+  if (magicLE === 0xfeedfacf || magicLE === 0xfeedface) return [MACHO_CPUS[buf.readUInt32LE(4)] ?? 'unknown']
+  return null
+}
+
+export function archsOf(buf) {
+  const pe = peArch(buf)
+  if (pe) return [pe]
+  return machoArchs(buf)
+}
+
+function main() {
+  const [file, ...expected] = process.argv.slice(2)
+  if (!file) {
+    console.error('Usage: node scripts/binary-arch.mjs <file> [expected …]')
+    process.exit(2)
+  }
+  const archs = archsOf(readFileSync(file))
+  if (!archs) {
+    console.error(`${file}: not a Windows or Mac program`)
+    process.exit(1)
+  }
+  console.log(`${file}: ${archs.join(', ')}`)
+  if (expected.length && [...archs].sort().join(',') !== [...expected].sort().join(',')) {
+    console.error(`Expected ${expected.join(', ')}`)
+    process.exit(1)
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main()

@@ -1,0 +1,8 @@
+# Text files are stored with LF, so tests and scripts read the same on Windows and the Mac.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.bmp binary
+*.woff2 binary
