@@ -20,6 +20,7 @@ import { endOf } from '../../src/main/licence/engine'
 import {
   cleanFirmName, decodePayload, firmBytes, formatMachineCode, isLegacyKey, MAX_FIRM_BYTES, parseMachineCode, signingInput, splitKey, termLabel, type Term
 } from '../../src/main/licence/format'
+import { COMPANY, SUPPORT_EMAIL, SUPPORT_PHONE } from '../../src/shared/product'
 import { issueKey } from './issue'
 import {
   accountKeys, appendKey, appendRevocation, isKey, isLegacy, nextSerial, readRegister, revocations, type KeyRecord, type LegacyRecord, type RegisterRecord
@@ -122,6 +123,9 @@ export function messageFor(r: KeyRecord): string {
     r.machineCode ? `This key works only on the computer with machine code ${r.machineCode}.` : 'Use the same key on every PC in your firm.',
     '',
     r.key,
+    '',
+    `Questions, or help with the licence: ${SUPPORT_EMAIL} or ${SUPPORT_PHONE}.`,
+    COMPANY,
     '--- end ---'
   ].join('\n')
 }

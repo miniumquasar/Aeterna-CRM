@@ -98,6 +98,18 @@ export const GUIDES: readonly Guide[] = [
     ]
   },
   {
+    id: 'problems',
+    title: 'When something goes wrong',
+    where: 'Help → Report a problem…, or below',
+    points: [
+      'Report a problem makes a detailed report for Bitopi Services Limited’s support team: what went wrong, the likely cause with what to try, and this copy’s version, system, data folder, licence, start-up log and recent errors.',
+      'Client details are kept out: email addresses, long numbers such as UTRs, NI numbers, sort codes and postcodes are hidden in the error and log lines. You read the whole report before it goes.',
+      'Send emails it to debug-support@bitopi.co.uk, by the practice’s own email if one is set up, otherwise in the mail app (paste the report in from the clipboard). Each report is also saved in the data folder’s problem-reports folder.',
+      'If the app can’t start, it says which step failed and the likely cause, and offers the same report. A screen that stops working has a Report this problem button.',
+      'Questions, the licence and renewals: support@bitopi.co.uk or +44 7555 221010.'
+    ]
+  },
+  {
     id: 'assistant',
     title: 'The assistant',
     where: 'The title bar → AI assistant',
@@ -125,7 +137,9 @@ export const WHATS_NEW: readonly Release[] = [
       'AETERNA CRM has its own icon, and installers for Windows 11 and 10 (Intel, AMD and ARM PCs) and the Mac (Apple silicon and Intel).',
       'On Windows it installs just for you without an administrator (or for everyone, with one), lets you choose the folder, and can start the app when it finishes.',
       'Uninstalling keeps the practice’s data unless you tick “Also remove my data” and confirm it. Installing a new version over this one never removes it.',
-      'A menu: Edit, View (zoom and full screen) and Help (these guides, contacting support, and the download page). On Windows it appears when you press Alt.',
+      'A menu: Edit, View (zoom and full screen) and Help (these guides, reporting a problem, contacting support, and the download page). On Windows it appears when you press Alt.',
+      'When something goes wrong, the app makes a detailed problem report, with the likely cause, and offers to email it to debug-support@bitopi.co.uk. It does this when it can’t start, when the window stops working, and from Report a problem at any time.',
+      'Support is now support@bitopi.co.uk and +44 7555 221010; bugs and problem reports go to debug-support@bitopi.co.uk.',
       'About and help says how to get a newer version: a full installer from the download page, run over this one.',
       'A reference that fails its check is kept as you typed it, everywhere, and flagged under Issues on the client file. The flag closes by itself once it is corrected.',
       'Clients you no longer act for (Former client, Ceased, Dissolved) are kept in full but left out of everyday work. The client list shows Current, No longer clients or Everyone, and its search finds every client, by trading and other names too.',

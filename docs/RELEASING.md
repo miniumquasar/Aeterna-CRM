@@ -28,13 +28,15 @@ The *Build* workflow (`.github/workflows/build.yml`), about 40 minutes:
 1. checks: typecheck, lint, every test, and a scan of every commit for keys, passwords and tokens;
 2. builds both Windows installers on a Windows machine, and both Mac disk images on an Apple silicon Mac, checking each app and its database module are for the right processor, and that each refuses an edited archive;
 3. installs, starts and uninstalls the ARM64 installer on a Windows ARM machine, and starts the Intel app from its disk image on an Intel Mac;
-4. writes `SHA256SUMS.txt` and puts the four installers and the checksums in a **draft release** (the repository's *Releases* page). Nothing is public: the repository is private, and the draft is only a draft.
+4. puts the four installers, and `SHA256SUMS.txt` with their checksums, in the version's **draft release** (the repository's *Releases* page). Nothing is public: the repository is private, and the draft is only a draft.
 
-It also builds the Licence Desk for Windows and the Mac, as downloads on the run's page (Actions → Build → the run → *Artifacts*: `licence-desk-windows`, `licence-desk-mac`). Those are yours only, and are never put in the release.
+It also builds the Licence Desk for Windows and the Mac, into a draft release of its own called **licence-desk** (*AETERNA Licence Desk (vendor only, never publish)*). Those are yours only: never publish that draft, and never put the Desk in the app's release.
 
-Every push to `main` runs the checks and the scan only. A run started by hand (Actions → Build → *Run workflow*) builds the installers too, without a release.
+The installers go into releases rather than the run's own downloads (*Artifacts*), because a private repository's storage for those downloads (500 MB on GitHub Free) holds only a few sets of installers.
 
-The private repository's build time comes from your GitHub plan's monthly minutes (2,000 on GitHub Free); one release uses about an hour of them.
+Every push to `main` runs the checks and the scan only. A run started by hand (Actions → Build → *Run workflow*) builds everything too, into a draft release called **latest-build** that each such run replaces: for trying a build before tagging it, never for firms.
+
+The private repository's build time comes from your GitHub plan's monthly minutes (2,000 on GitHub Free). Mac minutes count ten times and Windows minutes twice, so one full build uses about 300 of them: roughly six full builds a month.
 
 **On your own computer**, if ever needed: Node.js 22, then `npm ci` and `npm run build:win` on Windows (both installers) or `npm run build:mac` on a Mac (both disk images). They land in `release/`.
 

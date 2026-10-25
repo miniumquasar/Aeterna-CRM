@@ -9,7 +9,7 @@
 # docs/RELEASING.md has the steps.
 appId: uk.co.bitopi.aeternacrm
 productName: AETERNA CRM
-copyright: Copyright © 2026 Bitopi
+copyright: Copyright © 2026 Bitopi Services Limited
 directories:
   buildResources: build
   output: release
@@ -117,5 +117,5 @@ linux:
     - AppImage
     - deb
   icon: build/icon.png
-  maintainer: Bitopi <info@bitopi.co.uk>
+  maintainer: Bitopi Services Limited <support@bitopi.co.uk>
   category: Office

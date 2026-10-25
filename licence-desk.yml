@@ -9,7 +9,7 @@
 # It carries only its own built files: no packages, no native modules.
 appId: uk.co.bitopi.aeternacrm.licencedesk
 productName: AETERNA Licence Desk
-copyright: Copyright © 2026 Bitopi
+copyright: Copyright © 2026 Bitopi Services Limited
 extraMetadata:
   name: aeterna-licence-desk
   productName: AETERNA Licence Desk

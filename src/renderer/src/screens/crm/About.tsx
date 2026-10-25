@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { ChevronRight, Mail, Phone } from 'lucide-react'
+import { Bug, Building2, ChevronRight, Mail, Phone } from 'lucide-react'
 import { GlassCard } from '@aether/primitives/GlassCard'
 import { GlassButton } from '@aether/primitives/GlassButton'
 import type { AboutInfo, LicenceStatus } from '@shared/types'
@@ -8,7 +8,8 @@ import { useAuthStore } from '@renderer/stores/crm/auth'
 import { useUiStore } from '@renderer/stores/ui'
 import { GUIDES, WHATS_NEW } from './help/guides'
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_TOPICS, supportEmail, type SupportTopic } from './help/support'
-import { DOWNLOAD_PAGE } from '@shared/product'
+import { COMPANY, DEBUG_SUPPORT_EMAIL, DOWNLOAD_PAGE, OWNER, SUPPORT_PHONE_LINK } from '@shared/product'
+import { reportProblem } from '@renderer/components/problems/ProblemReport'
 
 const PLATFORM: Readonly<Record<string, string>> = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }
 
@@ -72,6 +73,9 @@ export function About({ onOpenLicence }: { onOpenLicence: () => void }): JSX.Ele
       <GlassCard glow="aether" className="p-8">
         <p className="text-sm text-white/60">AETERNA CRM</p>
         <p className="mt-2 text-4xl font-light tracking-tight text-white/90 tabular-nums">{info ? `Version ${info.version}` : '—'}</p>
+        <p className="mt-1 text-sm text-white/55" data-testid="about-maker">
+          Made by {COMPANY}
+        </p>
         {status && (
           <>
             <p className="mt-5 text-lg text-aether" data-testid="about-licensed-to">
@@ -98,6 +102,8 @@ export function About({ onOpenLicence }: { onOpenLicence: () => void }): JSX.Ele
       <Guides />
 
       <SupportCard info={info} status={status} />
+
+      <ReportCard />
 
       <WhatsNew />
 
@@ -229,10 +235,16 @@ function SupportCard({ info, status }: { info: AboutInfo | null; status: Licence
 
   return (
     <GlassCard glow="none" className="p-8">
-      <h2 className="text-sm font-medium text-white/85">Ask for help</h2>
-      <dl className="mt-4 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+      <h2 className="text-sm font-medium text-white/85">Help and support</h2>
+      <dl className="mt-4 grid grid-cols-[11rem_1fr] gap-x-3 gap-y-2 text-sm" data-testid="support-contacts">
         <dt className="flex items-center gap-2 text-white/60">
-          <Mail aria-hidden size={13} /> Email
+          <Building2 aria-hidden size={13} /> Made by
+        </dt>
+        <dd className="text-white/85">
+          {COMPANY} <span className="text-white/55">· {OWNER}</span>
+        </dd>
+        <dt className="flex items-center gap-2 text-white/60">
+          <Mail aria-hidden size={13} /> Support
         </dt>
         <dd>
           <a className="text-aether underline-offset-4 hover:underline" href={`mailto:${SUPPORT_EMAIL}?subject=AETERNA%20CRM%20support`}>
@@ -240,9 +252,21 @@ function SupportCard({ info, status }: { info: AboutInfo | null; status: Licence
           </a>
         </dd>
         <dt className="flex items-center gap-2 text-white/60">
+          <Bug aria-hidden size={13} /> Bugs and problems
+        </dt>
+        <dd>
+          <a className="text-aether underline-offset-4 hover:underline" href={`mailto:${DEBUG_SUPPORT_EMAIL}?subject=AETERNA%20CRM%20problem`}>
+            {DEBUG_SUPPORT_EMAIL}
+          </a>
+        </dd>
+        <dt className="flex items-center gap-2 text-white/60">
           <Phone aria-hidden size={13} /> Phone
         </dt>
-        <dd className="text-white/85 tabular-nums">{SUPPORT_PHONE}</dd>
+        <dd>
+          <a className="text-white/85 tabular-nums underline-offset-4 hover:underline" href={SUPPORT_PHONE_LINK}>
+            {SUPPORT_PHONE}
+          </a>
+        </dd>
       </dl>
 
       <form
@@ -306,6 +330,24 @@ function SupportCard({ info, status }: { info: AboutInfo | null; status: Licence
           <Mail aria-hidden size={14} /> Write the email
         </GlassButton>
       </form>
+    </GlassCard>
+  )
+}
+
+/** A detailed report for debug support, for when something isn't working. */
+function ReportCard(): JSX.Element {
+  return (
+    <GlassCard glow="none" className="p-8">
+      <h2 className="text-sm font-medium text-white/85">Report a problem</h2>
+      <p className="mt-3 max-w-prose text-sm leading-relaxed text-white/65">
+        If something isn’t working, the app can make a detailed report for {COMPANY}’s support team: what went wrong, the likely cause, and this copy’s version, system, start-up log and recent errors. It holds no client records. You read it first, then send it to{' '}
+        <span className="text-white/85">{DEBUG_SUPPORT_EMAIL}</span>, so the fault can be fixed in an update.
+      </p>
+      <div className="mt-5">
+        <GlassButton variant="primary" size="sm" onClick={() => reportProblem({ kind: 'request', where: 'About and help' })} data-testid="about-report-problem">
+          <Bug aria-hidden size={14} /> Report a problem
+        </GlassButton>
+      </div>
     </GlassCard>
   )
 }

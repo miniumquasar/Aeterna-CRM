@@ -17,7 +17,7 @@ describe('packaging configuration', () => {
 
   it('names the app as the code does, and switches on every anti-tamper fuse', () => {
     const yml = read('electron-builder.yml')
-    const appId = /export const APP_ID = '([^']+)'/.exec(read('src/main/index.ts'))?.[1]
+    const appId = /export const APP_ID = '([^']+)'/.exec(read('src/main/app.ts'))?.[1]
     expect(yml).toMatch(new RegExp(`^appId: ${appId?.replace(/\./g, '\\.')}$`, 'm'))
     expect(yml).toMatch(/^productName: AETERNA CRM$/m)
     for (const [fuse, on] of [

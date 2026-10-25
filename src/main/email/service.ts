@@ -401,6 +401,24 @@ export class EmailService {
     }
   }
 
+  /**
+   * Sends a problem report to the vendor's support by the practice's own email
+   * (SMTP, Microsoft 365 or Resend). Never the mail app: the caller opens that
+   * itself. The audit log records that it went, not what it said.
+   */
+  async sendProblemReport(actor: Who, input: { to: string; subject: string; body: string }): Promise<void> {
+    const method = this.method()
+    if (method === 'mail-app') throw new EmailError('The practice’s email is set to use the mail app.')
+    const email = checkEmail(input)
+    try {
+      await this.transmit(method, email)
+    } catch (err) {
+      writeAudit(this.db, actor, 'Problem report not sent', null, null, null, { to: email.to, subject: email.subject, via: method, error: (err as Error).message })
+      throw new EmailError((err as Error).message)
+    }
+    writeAudit(this.db, actor, 'Sent a problem report to support', null, null, null, { to: email.to, subject: email.subject, via: method })
+  }
+
   /** A test email to `to`, by the chosen method. */
   async sendTest(actor: Who, to: unknown): Promise<{ to: string; via: EmailMethod; status: 'sent' | 'opened' }> {
     const method = this.method()

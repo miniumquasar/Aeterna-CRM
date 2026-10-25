@@ -4,8 +4,8 @@
  * never ships: a packaged build has editing, zoom, full screen and help; a
  * development build adds reload and the developer tools.
  *
- * Items that belong to the screens (About and help, Settings, Go to…) are sent
- * to them as a MenuAction. Go to… shows Ctrl K beside it but leaves the key to
+ * Items that belong to the screens (About and help, Settings, Go to…, Report a
+ * problem) are sent to them as a MenuAction. Go to… shows Ctrl K beside it but leaves the key to
  * the screens, which already answer it.
  */
 import type { MenuItemConstructorOptions } from 'electron'
@@ -86,6 +86,7 @@ export function menuTemplate(platform: NodeJS.Platform, packaged: boolean, hooks
     label: mac ? 'Help' : '&Help',
     submenu: [
       { label: 'Guides and help', click: () => hooks.send('about') },
+      { label: 'Report a problem…', click: () => hooks.send('report-problem') },
       { label: 'Contact support…', click: () => hooks.openExternal(SUPPORT_MAILTO) },
       { label: 'Download page', click: () => hooks.openExternal(DOWNLOAD_PAGE) },
       ...(mac ? [] : ([sep, { label: `About ${PRODUCT_NAME}`, click: () => hooks.send('about') }] as MenuItemConstructorOptions[]))

@@ -6,12 +6,19 @@
 #
 # Runs:
 #   - every push to main, and every pull request: the checks and the secret scan;
-#   - a version tag (v5.0.1 …): the checks, then every installer and the
-#     Licence Desk, a start check of each on its own kind of machine, the
-#     checksums, and a DRAFT release holding the installers — nothing is
-#     published until you publish the draft;
-#   - by hand (Actions → Build → Run workflow): the checks, and the installers
-#     too when "Build the installers" is ticked (no release).
+#   - a version tag (v5.0.1 …): the checks, then every installer, a start check
+#     of each on its own kind of machine, and the checksums, all in that
+#     version's DRAFT release — nothing is published until you publish it;
+#   - by hand (Actions → Build → Run workflow, "Build the installers" ticked):
+#     the same, into one draft release called "latest-build", which each such
+#     run replaces. It is for trying a build, never for firms.
+#
+# The installers go straight into draft releases, not the workflow's own
+# downloads: a release's files don't count against the account's storage for
+# workflow downloads, which a few sets of installers would fill.
+#
+# The Licence Desk (the vendor's key generator) goes in a draft release of its
+# own, "licence-desk", which is never published and never shared with firms.
 #
 # Signing is ready but off. It switches on by itself when these repository
 # secrets exist (Settings → Secrets and variables → Actions):
@@ -37,9 +44,16 @@ on:
 permissions:
   contents: read
 
+# A push to main doesn't stop a build started by hand, and a tag's build is never stopped.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  GH_REPO: ${{ github.repository }}
+  # Where this run's installers go: the version's draft release for a tag, otherwise "latest-build".
+  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest-build' }}
+  DESK_TAG: licence-desk
 
 jobs:
   checks:
@@ -71,15 +85,51 @@ jobs:
           curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz | tar -xz gitleaks
           ./gitleaks git --redact --no-banner --exit-code 1 .
 
-  windows:
-    name: Windows installers (x64 and ARM64)
+  draft:
+    name: Draft releases
     needs: [checks, secrets]
     if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the draft releases, or empty the last hand-started build's
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            if [ "$RELEASE_TAG" = latest-build ]; then
+              gh release view latest-build --json assets --jq '.assets[].name' | while read -r asset; do
+                [ -n "$asset" ] && gh release delete-asset latest-build "$asset" --yes
+              done
+              gh release edit latest-build --draft --target "$GITHUB_SHA" --title "AETERNA CRM $version, latest build (not released)"
+            fi
+          elif [ "$RELEASE_TAG" = latest-build ]; then
+            gh release create latest-build --draft --target "$GITHUB_SHA" --title "AETERNA CRM $version, latest build (not released)" \
+              --notes "The installers from the newest build started by hand, to try before a release. Not for firms: each such build replaces them."
+          else
+            gh release create "$RELEASE_TAG" --draft --verify-tag --title "AETERNA CRM $version" \
+              --notes "Installers for Windows 11 and 10 (x64 and ARM64) and the Mac (Apple silicon and Intel), with their SHA-256 checksums in SHA256SUMS.txt. What's new is in CHANGELOG.md."
+          fi
+          if ! gh release view "$DESK_TAG" >/dev/null 2>&1; then
+            gh release create "$DESK_TAG" --draft --target "$GITHUB_SHA" --title "AETERNA Licence Desk (vendor only, never publish)" \
+              --notes "The vendor's licence key generator, for Windows and the Mac. Keep this release a draft: it is never shared with firms."
+          fi
+
+  windows:
+    name: Windows installers (x64 and ARM64)
+    needs: [draft]
     runs-on: windows-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     env:
       WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
       WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -102,13 +152,10 @@ jobs:
           node scripts/binary-arch.mjs release/win-arm64-unpacked/resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node arm64
       - name: Check the packaged app refuses an edited archive
         run: node scripts/asar-tamper-check.mjs release/win-unpacked
-      - uses: actions/upload-artifact@v4
-        with:
-          name: installers-windows
-          path: release/*-setup.exe
-          if-no-files-found: error
-          retention-days: 30
-      # The Licence Desk: the vendor's key generator. Kept as a workflow download only, never in the release.
+      - name: Put both installers in the draft release
+        shell: bash
+        run: gh release upload "$RELEASE_TAG" release/*-setup.exe --clobber
+      # The Licence Desk: the vendor's key generator. In its own draft release, never in the app's.
       - name: Build the Licence Desk (x64 and ARM64)
         shell: bash
         run: |
@@ -117,27 +164,25 @@ jobs:
           npx electron-builder --config licence-desk.yml --win --arm64 --publish never
           node scripts/binary-arch.mjs "release-desk/win-unpacked/AETERNA Licence Desk.exe" x64
           node scripts/binary-arch.mjs "release-desk/win-arm64-unpacked/AETERNA Licence Desk.exe" arm64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: licence-desk-windows
-          path: release-desk/*-setup.exe
-          if-no-files-found: error
-          retention-days: 90
+          gh release upload "$DESK_TAG" release-desk/*-setup.exe --clobber
 
   windows-arm:
     name: Start check on Windows on ARM
     needs: windows
     runs-on: windows-11-arm
     timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
-        with:
-          name: installers-windows
-          path: dist
+      - name: Fetch the ARM64 installer from the draft release
+        shell: bash
+        run: gh release download "$RELEASE_TAG" --pattern '*-arm64-setup.exe' --dir dist
       - name: Install silently for this user, start it, check the tamper refusal, uninstall
         shell: pwsh
         run: |
@@ -156,11 +201,13 @@ jobs:
 
   mac:
     name: Mac disk images (Apple silicon and Intel)
-    needs: [checks, secrets]
-    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}
+    needs: [draft]
     runs-on: macos-15
     timeout-minutes: 60
+    permissions:
+      contents: write
     env:
+      GH_TOKEN: ${{ github.token }}
       CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
       CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
       # No certificate: don't go looking for one in the runner's keychain.
@@ -181,6 +228,8 @@ jobs:
           if [ -n "$CSC_LINK" ]; then
             npx electron-builder --mac --x64 --arm64 --publish never
           else
+            # An empty CSC_LINK still counts as set to electron-builder, which then looks for a certificate file.
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             npx electron-builder --config build/mac-unsigned.yml --mac --x64 --arm64 --publish never
           fi
       - name: Check each disk image's app and database module are for its processor
@@ -199,44 +248,38 @@ jobs:
           cp -R "$mnt/AETERNA CRM.app" "$app/"
           hdiutil detach "$mnt"
           node scripts/asar-tamper-check.mjs "$app"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: installers-mac
-          path: release/*.dmg
-          if-no-files-found: error
-          retention-days: 30
-      # The Licence Desk: the vendor's key generator. Kept as a workflow download only, never in the release.
+      - name: Put both disk images in the draft release
+        run: gh release upload "$RELEASE_TAG" release/*.dmg --clobber
+      # The Licence Desk: the vendor's key generator. In its own draft release, never in the app's.
       - name: Build the Licence Desk (Apple silicon and Intel)
         run: |
           npm run desk:build
           if [ -n "$CSC_LINK" ]; then
             npx electron-builder --config licence-desk.yml --mac --x64 --arm64 --publish never
           else
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             npx electron-builder --config build/desk/mac-unsigned.yml --mac --x64 --arm64 --publish never
           fi
           node scripts/binary-arch.mjs "release-desk/mac-arm64/AETERNA Licence Desk.app/Contents/MacOS/AETERNA Licence Desk" arm64
           node scripts/binary-arch.mjs "release-desk/mac/AETERNA Licence Desk.app/Contents/MacOS/AETERNA Licence Desk" x64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: licence-desk-mac
-          path: release-desk/*.dmg
-          if-no-files-found: error
-          retention-days: 90
+          gh release upload "$DESK_TAG" release-desk/*.dmg --clobber
 
   mac-intel:
     name: Start check on an Intel Mac
     needs: mac
     runs-on: macos-15-intel
     timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
-        with:
-          name: installers-mac
-          path: dist
+      - name: Fetch the Intel disk image from the draft release
+        run: gh release download "$RELEASE_TAG" --pattern '*-x64.dmg' --dir dist
       - name: Start the Intel app from its disk image, and check the tamper refusal
         run: |
           dmg=$(ls dist/*-x64.dmg)
@@ -249,26 +292,21 @@ jobs:
           node scripts/asar-tamper-check.mjs "$app"
 
   release:
-    name: Draft release
+    name: Checksums
     needs: [windows, windows-arm, mac, mac-intel]
-    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: installers-*
-          path: dist
-          merge-multiple: true
+      - name: Fetch the four installers from the draft release
+        run: gh release download "$RELEASE_TAG" --pattern '*-setup.exe' --pattern '*.dmg' --dir dist
       - run: node scripts/checksums.mjs dist
-      - name: Create the draft release (published only by hand)
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Add the checksums; the release stays a draft until it is published by hand
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" dist/*-setup.exe dist/*.dmg dist/SHA256SUMS.txt \
-            --draft --title "AETERNA CRM $version" \
-            --notes "Installers for Windows 11 (x64 and ARM64) and the Mac (Apple silicon and Intel), with their SHA-256 checksums. What's new is in CHANGELOG.md."
+          test "$(grep -c . dist/SHA256SUMS.txt)" -eq 4
+          gh release upload "$RELEASE_TAG" dist/SHA256SUMS.txt --clobber
+          gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' | grep -qx true

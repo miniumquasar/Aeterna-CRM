@@ -1,6 +1,6 @@
 # Reporting a security problem
 
-Email **info@bitopi.co.uk** with "Security" in the subject. Say what you found, which version of AETERNA CRM it affects (Help → About), and how to reproduce it. Please don't include any client data.
+Email **debug-support@bitopi.co.uk** with "Security" in the subject. Say what you found, which version of AETERNA CRM it affects (Help → About), and how to reproduce it. Please don't include any client data.
 
 We acknowledge reports within three working days and say what we will do. Fixes ship as a new full installer; every firm on a licence is told when one is needed.
 

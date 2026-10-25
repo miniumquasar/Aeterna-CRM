@@ -2518,7 +2518,68 @@ export interface LicenceActivation {
  * uses `satisfies IElectronAPI` so drift becomes a compile error.
  */
 /** What the app's menu asks the screens to do. */
-export type MenuAction = 'about' | 'settings' | 'goto'
+export type MenuAction = 'about' | 'settings' | 'goto' | 'report-problem'
+
+// ── Problem reports (for Bitopi's debug support) ────────────────────────────
+
+/**
+ * What a problem report is about: the app couldn't start, an error while it
+ * ran, the window stopped working, or the person chose Report a problem.
+ */
+export type ProblemKind = 'launch' | 'error' | 'window' | 'request'
+
+/** What the window knows about a problem, for the report. */
+export interface ProblemInput {
+  kind: ProblemKind
+  /** One line: what went wrong. */
+  summary?: string
+  error?: { message: string; stack?: string; name?: string }
+  /** Where it happened: a screen, or a part of the window. */
+  where?: string
+  /** What the person says they were doing. */
+  note?: string
+  /** The window: its size, scale and visual-effects level. */
+  view?: { size?: string; scale?: number; effects?: string }
+}
+
+/** A likely cause, and what to try. */
+export interface ProblemFinding {
+  cause: string
+  tryThis: string[]
+}
+
+/** A report made and saved on this computer, ready to send. */
+export interface ProblemReport {
+  /** "PR-20261025-165201-7F3A": quoted in the subject, and in any reply. */
+  id: string
+  subject: string
+  /** The whole report, as it is sent. */
+  text: string
+  /** Where it is saved on this computer; null if it couldn't be saved. */
+  file: string | null
+  /** The likely causes, most likely first. */
+  findings: ProblemFinding[]
+  /** Where it goes. */
+  to: string
+  /**
+   * How "Send" sends it: 'direct' by the practice's own email (SMTP, Microsoft
+   * 365 or Resend) when one is set up and someone is signed in; otherwise the
+   * mail app opens with it.
+   */
+  route: 'direct' | 'mail-app'
+}
+
+export interface ProblemSendResult {
+  via: 'direct' | 'mail-app'
+  /** The mail app couldn't take the whole report: it is on the clipboard, to paste in. */
+  onClipboard: boolean
+}
+
+/** Something went wrong in the background (the main process), after the app opened. */
+export interface ProblemNotice {
+  summary: string
+  error: { message: string; stack?: string; name?: string }
+}
 
 export interface IElectronAPI {
   // ── System ────────────────────────────────────────────────────────────────
@@ -2861,12 +2922,24 @@ export interface IElectronAPI {
   }
 
   // ── Crash reporting ───────────────────────────────────────────────────────
+  /** Saves an error on this computer only (the crash-reports folder); problem reports quote the newest. */
   sendCrashReport: (report: {
     message: string
     stack?: string
     includeSystemInfo: boolean
     appVersion?: string
   }) => Promise<void>
+
+  /** Problem reports for Bitopi's debug support. Nothing is sent until the person chooses to. */
+  problem: {
+    /** Makes the report and saves it on this computer. Works signed out too. */
+    make: (input: ProblemInput) => Promise<IpcResult<ProblemReport>>
+    /** Sends it by its route; `via: 'mail-app'` opens the mail app whatever the route. */
+    send: (id: string, via?: 'mail-app') => Promise<IpcResult<ProblemSendResult>>
+    copy: (id: string) => Promise<IpcResult<null>>
+    showFile: (id: string) => Promise<IpcResult<null>>
+    onOccurred: (callback: (notice: ProblemNotice) => void) => () => void
+  }
 
   // ── Companies House streaming (SSE) ──────────────────────────────────────
   getStreamStatus: () => Promise<CHStreamStatus[]>

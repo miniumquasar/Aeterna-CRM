@@ -61,6 +61,8 @@ describe('the Licence Desk', () => {
     expect(first.emailBody).toContain('covers 25 October 2026 to 24 October 2027')
     expect(first.emailBody).toContain(first.key)
     expect(first.emailBody).not.toMatch(/--- (message for the firm|end) ---/)
+    expect(first.emailBody).toContain('support@bitopi.co.uk or +44 7555 221010')
+    expect(first.emailBody.endsWith('Bitopi Services Limited')).toBe(true)
 
     // The same firm again: renew it instead, or say it's another firm of the same name.
     expect(error(d.issue({ firm: 'made-up accountants ltd', term: '12m', startsOn: null, machine: null, reference: null, newAccount: false })))

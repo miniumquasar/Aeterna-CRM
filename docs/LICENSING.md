@@ -50,7 +50,7 @@ A key used by another firm therefore shows the wrong name everywhere.
 
 Keys are issued with the **Licence Desk**, a desktop app for Windows (x64 and ARM64) and the Mac (Apple silicon and Intel), or with the commands (`npm run licence -- …`, below), which need the source code and Node.js. Both do the same things with the same folder, `~/.aeterna-licensing` (on Windows, `C:\Users\<you>\.aeterna-licensing`), so either can be used at any time and they share one register.
 
-- **Getting it.** Every tagged build makes its installers: Actions → Build → the run → *Artifacts* → `licence-desk-windows` or `licence-desk-mac`. Keep a copy; they are never on the download page. It installs like AETERNA CRM (see [INSTALLING.md](INSTALLING.md)), as *AETERNA Licence Desk*, with an amber icon.
+- **Getting it.** Every full build puts its installers in the repository's draft release **licence-desk** (Releases → *AETERNA Licence Desk (vendor only, never publish)* → *Assets*): `AETERNA-Licence-Desk-1.0.0-x64-setup.exe` or `-arm64-setup.exe` for Windows, `AETERNA-Licence-Desk-1.0.0-arm64.dmg` or `-x64.dmg` for the Mac. Keep a copy; they are never on the download page, and that draft is never published. It installs like AETERNA CRM (see [INSTALLING.md](INSTALLING.md)), as *AETERNA Licence Desk*, with an amber icon.
 - **What it holds.** Nothing of its own: the signing keys and the register are in the licensing folder (Settings → *Use another folder…* to work from a backup drive). Uninstalling it never touches them.
 - **Locking.** It asks for the passphrase when it opens, forgets it after 10 minutes without use or when you choose *Lock*, and never connects to the internet.
 

@@ -13,7 +13,10 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
     build: {
       rollupOptions: {
-        external: ['electron', 'better-sqlite3-multiple-ciphers']
+        external: ['electron', 'better-sqlite3-multiple-ciphers'],
+        // index.ts loads the rest of the app (app.ts) as a second file. It sits beside
+        // index.js, so paths worked out from import.meta.dirname stay the same.
+        output: { chunkFileNames: '[name]-[hash].js' }
       }
     }
   },

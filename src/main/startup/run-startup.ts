@@ -14,13 +14,21 @@ export interface StartupReport {
   ok: boolean
   completed: string[]
   warnings: Array<{ step: string; error: string }>
-  failed: { step: string; error: string } | null
+  /** `thrown` is what the step threw, with its stack, for the problem report. */
+  failed: { step: string; error: string; thrown: unknown } | null
 }
 
-export async function runStartup(steps: readonly StartupStep[], log: (line: string) => void, now: () => number = Date.now): Promise<StartupReport> {
+export async function runStartup(
+  steps: readonly StartupStep[],
+  log: (line: string) => void,
+  now: () => number = Date.now,
+  /** Told each step as it begins, so a slow or failed start can say where it was. */
+  beginning: (step: string) => void = () => undefined
+): Promise<StartupReport> {
   const report: StartupReport = { ok: true, completed: [], warnings: [], failed: null }
   for (const [i, step] of steps.entries()) {
     const started = now()
+    beginning(step.name)
     try {
       await step.run()
       report.completed.push(step.name)
@@ -29,7 +37,7 @@ export async function runStartup(steps: readonly StartupStep[], log: (line: stri
       const error = err instanceof Error ? err.message : String(err)
       if (step.critical) {
         report.ok = false
-        report.failed = { step: step.name, error }
+        report.failed = { step: step.name, error, thrown: err }
         log(`[start ${i + 1}/${steps.length}] ${step.name} — FAILED: ${error}`)
         return report
       }

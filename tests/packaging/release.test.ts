@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { MenuItemConstructorOptions } from 'electron'
 import { menuTemplate, SUPPORT_MAILTO } from '../../src/main/menu-template'
-import { DOWNLOAD_PAGE, PRODUCT_NAME, SUPPORT_EMAIL } from '../../src/shared/product'
+import { COMPANY, DOWNLOAD_PAGE, OWNER, PRODUCT_NAME, SUPPORT_EMAIL } from '../../src/shared/product'
 // @ts-expect-error — a plain .mjs script, used here for its helper
 import { writeChecksums } from '../../scripts/checksums.mjs'
 // @ts-expect-error — a plain .mjs script, used here for its helper
@@ -136,7 +136,7 @@ describe('the release workflow', () => {
 
   it('builds both Windows installers on Windows, one processor at a time, and checks each is for its processor', () => {
     const w = job('windows')
-    expect(w).toMatch(/needs: \[checks, secrets\]/)
+    expect(w).toMatch(/needs: \[draft\]/)
     expect(w).toContain('runs-on: windows-latest')
     expect(w).toContain('npx electron-builder --win --x64 --publish never')
     expect(w).toContain('npx electron-builder --win --arm64 --publish never')
@@ -167,13 +167,33 @@ describe('the release workflow', () => {
     expect(i).toContain('node scripts/asar-tamper-check.mjs "$app"')
   })
 
-  it('makes a draft release only for a version tag, after every start check, with the checksums', () => {
+  it('puts the installers in a draft release, never the workflow’s own downloads: the version’s for a tag, latest-build by hand', () => {
+    expect(wf).not.toMatch(/upload-artifact|download-artifact/)
+    expect(wf).toContain("RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest-build' }}")
+    const d = job('draft')
+    expect(d).toMatch(/needs: \[checks, secrets\]/)
+    expect(d).toContain("if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}")
+    expect(d).toContain('gh release create "$RELEASE_TAG" --draft --verify-tag')
+    expect(d).toContain('gh release create latest-build --draft')
+    expect(d).toContain('gh release delete-asset latest-build')
+    expect(job('windows')).toContain('gh release upload "$RELEASE_TAG" release/*-setup.exe --clobber')
+    expect(job('mac')).toContain('gh release upload "$RELEASE_TAG" release/*.dmg --clobber')
+    expect(job('windows-arm')).toContain("gh release download \"$RELEASE_TAG\" --pattern '*-arm64-setup.exe'")
+    expect(job('mac-intel')).toContain("gh release download \"$RELEASE_TAG\" --pattern '*-x64.dmg'")
+    for (const j of ['draft', 'windows', 'windows-arm', 'mac', 'mac-intel', 'release']) expect([j, /permissions:\n\s+contents: write/.test(job(j))]).toEqual([j, true])
+  })
+
+  it('adds the checksums after every start check, and leaves the release a draft', () => {
     const r = job('release')
     expect(r).toMatch(/needs: \[windows, windows-arm, mac, mac-intel\]/)
-    expect(r).toContain("if: ${{ startsWith(github.ref, 'refs/tags/v') }}")
-    expect(r).toMatch(/permissions:\n\s+contents: write/)
     expect(r).toContain('node scripts/checksums.mjs dist')
-    expect(r).toContain('--draft')
+    expect(r).toContain('gh release upload "$RELEASE_TAG" dist/SHA256SUMS.txt --clobber')
+    expect(r).toContain("--jq '.isDraft' | grep -qx true")
+    expect(wf).not.toMatch(/gh release (?:create|edit)[^\n]*--draft=false|gh release edit[^\n]*--latest/)
+  })
+
+  it('builds an unsigned Mac app without the empty signing settings, which electron-builder would take as a certificate', () => {
+    expect(job('mac').match(/unset CSC_LINK CSC_KEY_PASSWORD/g)).toHaveLength(2)
   })
 
   it('signs only with the secrets', () => {
@@ -215,12 +235,13 @@ describe('the Licence Desk’s packaging', () => {
     expect(read('build/desk/mac-unsigned.yml')).toMatch(/^extends: licence-desk\.yml\nmac:\n\s+identity: '-'\n\s+hardenedRuntime: false\n?$/m)
   })
 
-  it('is built by the workflow and kept as a download, never put in the release', () => {
+  it('is built by the workflow into its own draft release, never the app’s', () => {
     const wf = read('.github/workflows/build.yml')
-    expect(wf).toContain('name: licence-desk-windows')
-    expect(wf).toContain('name: licence-desk-mac')
-    expect(wf).toContain('pattern: installers-*')
-    expect(wf).not.toMatch(/gh release create[^\n]*release-desk/)
+    expect(wf).toContain('DESK_TAG: licence-desk')
+    expect(wf).toContain('gh release upload "$DESK_TAG" release-desk/*-setup.exe --clobber')
+    expect(wf).toContain('gh release upload "$DESK_TAG" release-desk/*.dmg --clobber')
+    expect(wf).not.toMatch(/gh release upload "\$RELEASE_TAG" release-desk/)
+    expect(wf).toContain('gh release create "$DESK_TAG" --draft')
   })
 })
 
@@ -293,7 +314,18 @@ describe('package.json for packaging', () => {
   it('names the product and its maker', () => {
     expect(pkg.name).toBe('aeterna-crm')
     expect(pkg.productName).toBe(PRODUCT_NAME)
-    expect(pkg.author.name).toBe('Bitopi')
+    expect(pkg.author.name).toBe(COMPANY)
+    expect((pkg.author as unknown as { email: string }).email).toBe(SUPPORT_EMAIL)
+  })
+
+  it('names the company in the installers and the licence', () => {
+    expect(read('electron-builder.yml')).toMatch(/^copyright: Copyright © 2026 Bitopi Services Limited$/m)
+    expect(read('licence-desk.yml')).toMatch(/^copyright: Copyright © 2026 Bitopi Services Limited$/m)
+    expect(read('electron-builder.yml')).toContain('maintainer: Bitopi Services Limited <support@bitopi.co.uk>')
+    expect(read('LICENSE')).toContain('Copyright (c) 2026 Bitopi Services Limited')
+    expect(read('LICENSE')).toContain(OWNER)
+    // The old addresses are gone everywhere they were shown.
+    for (const f of ['README.md', 'SECURITY.md', 'LICENSE', 'docs/INSTALLING.md', 'package.json', 'electron-builder.yml']) expect([f, read(f).includes('info@bitopi.co.uk')]).toEqual([f, false])
   })
 
   it('ships only what the main process loads: every package it imports, and nothing the screens bundle', () => {
@@ -350,11 +382,11 @@ describe('the app’s menu', () => {
     const all = items(menuTemplate('win32', true, hooks))
     const goTo = all.find((i) => i.label === 'Go to…')
     expect(goTo).toMatchObject({ accelerator: 'CmdOrCtrl+K', registerAccelerator: false })
-    for (const label of ['Go to…', 'Guides and help', 'Settings', 'Contact support…', 'Download page']) {
+    for (const label of ['Go to…', 'Guides and help', 'Settings', 'Report a problem…', 'Contact support…', 'Download page']) {
       const item = all.find((i) => i.label === label)
       ;(item?.click as unknown as () => void)()
     }
-    expect(sent).toEqual(['goto', 'about', 'settings'])
+    expect(sent).toEqual(['goto', 'about', 'settings', 'report-problem'])
     expect(opened).toEqual([SUPPORT_MAILTO, DOWNLOAD_PAGE])
     expect(SUPPORT_MAILTO.startsWith(`mailto:${SUPPORT_EMAIL}?subject=`)).toBe(true)
     expect(DOWNLOAD_PAGE.startsWith('https://')).toBe(true)

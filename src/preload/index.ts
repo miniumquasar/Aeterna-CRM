@@ -54,7 +54,8 @@ import type {
   User,
   WipItem,
   LicenceStatus,
-  MenuAction
+  MenuAction,
+  ProblemNotice
 } from '@shared/types'
 
 // ── Minimal platform shim ───────────────────────────────────────────────────
@@ -371,6 +372,20 @@ const api: IElectronAPI = {
 
   // ── Crash reporting ───────────────────────────────────────────────────────
   sendCrashReport: (report) => ipcRenderer.invoke('crash:send', report),
+
+  // ── Problem reports (debug support) ───────────────────────────────────────
+  problem: {
+    make: (input) => ipcRenderer.invoke('problem:make', input),
+    send: (id, via) => ipcRenderer.invoke('problem:send', id, via),
+    copy: (id) => ipcRenderer.invoke('problem:copy', id),
+    showFile: (id) => ipcRenderer.invoke('problem:show-file', id),
+    onOccurred: (callback) => {
+      const channel = 'problem:occurred'
+      const listener = (_e: Electron.IpcRendererEvent, notice: ProblemNotice): void => callback(notice)
+      ipcRenderer.on(channel, listener)
+      return () => ipcRenderer.off(channel, listener)
+    }
+  },
 
   // ── Companies House streaming ─────────────────────────────────────────────
   getStreamStatus: () => ipcRenderer.invoke('stream:get-status'),

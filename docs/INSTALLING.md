@@ -111,8 +111,9 @@ Quit the app and drag **AETERNA CRM** from Applications to the Bin. **The data s
 
 ## If something goes wrong
 
-- **"AETERNA CRM couldn't start".** The message names the step that failed. The start-up log is `%APPDATA%\AETERNA CRM\logs\startup.log` (on a Mac, `~/Library/Application Support/AETERNA CRM/logs/startup.log`). Send it to support with the message.
+- **"AETERNA CRM couldn't start".** The message names the step that failed and the likely cause. Choose **Email the report to support…**: your mail app opens with an email to debug-support@bitopi.co.uk, and the full problem report is on the clipboard to paste in. The report is also saved in the data folder's `problem-reports` folder, to attach instead. Nothing in the practice's data has been changed.
 - **The installer says the app is still running** after you've closed it: wait a few seconds and try again, or sign out of Windows and back in.
 - **A Mac says the app "is damaged and can't be opened".** The download was cut short or changed: check its checksum (above) and download it again.
 - **Antivirus software quarantines the installer.** An unsigned installer is sometimes flagged. Check the checksum (above), then allow it, or ask support.
-- **Support:** info@bitopi.co.uk, 07555 221010, or the form in About and help.
+- **Something else not working?** Help → *Report a problem…* (or About and help → *Report a problem*) makes the same detailed report, to email to debug-support@bitopi.co.uk.
+- **Support:** support@bitopi.co.uk, +44 7555 221010, or the form in About and help. Bugs and problem reports: debug-support@bitopi.co.uk.

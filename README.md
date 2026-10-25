@@ -2,7 +2,15 @@
 
 Practice management for UK accounting firms: clients and their registers, deadlines, Companies House, HMRC and AML records, billing, communications, risk and forecasting. It runs on the practice's own computers. The database is encrypted and nothing is kept in the cloud.
 
-This repository is private. AETERNA CRM is proprietary software by Bitopi; see [LICENSE](LICENSE).
+This repository is private. AETERNA CRM is proprietary software by Bitopi Services Limited (owner: Arifur Rahman); see [LICENSE](LICENSE).
+
+| | |
+|---|---|
+| Support | support@bitopi.co.uk |
+| Bugs and problem reports | debug-support@bitopi.co.uk |
+| Telephone | +44 7555 221010 |
+
+When something goes wrong, the app makes a detailed problem report (what went wrong, the likely cause, and the copy's version, system, start-up log and recent errors, with client details kept out) and offers to email it to debug-support@bitopi.co.uk. See [docs/PROBLEM-REPORTS.md](docs/PROBLEM-REPORTS.md).
 
 ## Platforms
 

@@ -12,8 +12,8 @@
 
 export type ChannelClass = 'write' | 'read' | 'exempt'
 
-/** Never gated: licensing, sign-in, settings, first-run setup, backups and app plumbing. */
-const EXEMPT = /^(licence|system|auth|users|dev|crash|window|app|backup|settings|setup):/
+/** Never gated: licensing, sign-in, settings, first-run setup, backups, problem reports and app plumbing. */
+const EXEMPT = /^(licence|system|auth|users|dev|crash|problem|window|app|backup|settings|setup):/
 /** Verbs that change data, matched at the start of the action part ("clients:upsert-service"). */
 const WRITE_ACTION = /^(create|add|update|edit|save|upsert|delete|remove|import|commit|rollback|restore|upload|send|set|toggle|mark|complete|assign|archive|apply|generate|sync|bg-sync|install|issue|approve|reject|merge|move|bulk|log|scan|reset|revoke|record|activate|uninstall)(?:$|[-_A-Z])/
 

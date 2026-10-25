@@ -4,6 +4,7 @@ import { AetherSidebar, AetherTitleBar, GodRays, detectHardwareProfile, EASE_PRE
 import type { SessionUserInfo, SignedOutNotice, SystemStatus } from '@shared/types'
 import { ErrorBoundary } from '@renderer/components/errors/ErrorBoundary'
 import { ConfirmHost } from '@renderer/components/ui/Confirm'
+import { ProblemReportHost } from '@renderer/components/problems/ProblemReport'
 import { Home, GO_TO_KEYS } from '@renderer/screens/Home'
 import { Clients } from '@renderer/screens/crm/Clients'
 import { Companies } from '@renderer/screens/crm/Companies'
@@ -406,12 +407,18 @@ function MotionRules({ children }: { children: ReactNode }): JSX.Element {
 
 export default function App(): JSX.Element {
   return (
-    <ErrorBoundary errorBoundaryName="Global">
-      <MotionRules>
-        <AppShell />
-        {/* The app's own questions ("Remove this contact?") and notices, over whatever is open. */}
-        <ConfirmHost />
-      </MotionRules>
-    </ErrorBoundary>
+    <>
+      <ErrorBoundary errorBoundaryName="Global">
+        <MotionRules>
+          <AppShell />
+          {/* The app's own questions ("Remove this contact?") and notices, over whatever is open. */}
+          <ConfirmHost />
+        </MotionRules>
+      </ErrorBoundary>
+      {/* Report a problem: outside the app's boundaries, so it still opens when the app itself has failed. */}
+      <ErrorBoundary errorBoundaryName="ProblemReport" fallback={<></>}>
+        <ProblemReportHost />
+      </ErrorBoundary>
+    </>
   )
 }

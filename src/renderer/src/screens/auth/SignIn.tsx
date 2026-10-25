@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { reportProblem } from '@renderer/components/problems/ProblemReport'
 import type { AuthResult, SessionUserInfo, SignedOutNotice, SystemStatus } from '@shared/types'
 import { spokenDuration } from '@shared/time'
 import { RestorePanel, UnlockPanel } from '@renderer/components/backup/RestorePanel'
@@ -139,6 +140,7 @@ export function SignIn({ onSignedIn, signedOut = null }: { onSignedIn: (user: Se
               </button>
             </p>
           )}
+          <ReportLink where="The locked-database screen" />
         </div>
       </main>
     )
@@ -231,7 +233,20 @@ export function SignIn({ onSignedIn, signedOut = null }: { onSignedIn: (user: Se
           </p>
         )}
         {mode === 'signin' && <p className="text-center text-xs text-white/60">Forgotten your password? A partner can reset it in Settings → People.</p>}
+        <ReportLink where="The sign-in screen" />
       </form>
     </main>
+  )
+}
+
+/** For a fault before anyone can sign in: a detailed report for Bitopi's debug support. */
+function ReportLink({ where }: { where: string }): JSX.Element {
+  return (
+    <p className="text-center text-xs text-white/50">
+      Something not working?{' '}
+      <button type="button" className="text-aether/90 hover:underline" onClick={() => reportProblem({ kind: 'request', where })} data-testid="signin-report-problem">
+        Report a problem
+      </button>
+    </p>
   )
 }

@@ -39,7 +39,8 @@ import { EmailSection } from './settings/EmailSection'
 import { aiStateText, useAiStatus } from '../../components/assistant/ai-status'
 import { confirmAction } from '@renderer/components/ui/Confirm'
 import { Loading, LoadProblem } from '@renderer/components/ui/LoadState'
-import { SUPPORT_EMAIL, SUPPORT_PHONE } from '@shared/product'
+import { DEBUG_SUPPORT_EMAIL, SUPPORT_EMAIL, SUPPORT_PHONE } from '@shared/product'
+import { reportProblem } from '@renderer/components/problems/ProblemReport'
 
 const ALL_ENDPOINTS: { path: CHStreamEndpoint; label: string; note: string }[] = [
   { path: '/filings', label: 'Filing History', note: 'Accounts, CT returns, confirmation statements filed' },
@@ -843,16 +844,23 @@ export function Settings(): React.JSX.Element {
         </div>
       </Section>
 
-      {/* Crash reporting */}
-      <Section icon={<Shield aria-hidden size={16} />} title="Crash Reporting">
+      {/* Problem reports */}
+      <Section icon={<Shield aria-hidden size={16} />} title="Problem reports">
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            When something goes wrong, a report is saved on this computer only, in the app's
-            <code className="bg-muted px-1 mx-1 rounded">crash-reports</code> folder. Nothing is sent anywhere.
+            When something goes wrong, the details are saved on this computer only. Nothing is sent without you.
           </p>
           <p className="text-sm text-muted-foreground">
-            To get help, email the newest report to <strong>{SUPPORT_EMAIL}</strong> or call <strong>{SUPPORT_PHONE}</strong>.
+            Report a problem makes a detailed report, with the likely cause, for <strong>{DEBUG_SUPPORT_EMAIL}</strong>. For anything else, email <strong>{SUPPORT_EMAIL}</strong> or call <strong>{SUPPORT_PHONE}</strong>.
           </p>
+          <button
+            type="button"
+            onClick={() => reportProblem({ kind: 'request', where: 'Settings' })}
+            className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-ring"
+            data-testid="settings-report-problem"
+          >
+            Report a problem
+          </button>
         </div>
       </Section>
 
