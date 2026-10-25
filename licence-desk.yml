@@ -3,7 +3,7 @@
 # the download page: the installers stay with the vendor.
 #
 #   npm run desk:build
-#   npx electron-builder --config licence-desk.yml --win --x64    (then --arm64)
+#   npx electron-builder --config licence-desk.yml --win          (x64 and ARM64)
 #   npx electron-builder --config licence-desk.yml --mac --x64 --arm64
 #
 # It carries only its own built files: no packages, no native modules.
@@ -67,6 +67,8 @@ nsis:
   # The signing keys and the register are in the licensing folder, never in the app's data: uninstalling can't touch them.
   deleteAppDataOnUninstall: false
   differentialPackage: false
+  # One installer per processor, never one holding both.
+  buildUniversalInstaller: false
   artifactName: AETERNA-Licence-Desk-${version}-${arch}-setup.${ext}
 
 mac:

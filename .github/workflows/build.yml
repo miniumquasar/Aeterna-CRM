@@ -118,6 +118,10 @@ jobs:
             gh release create "$DESK_TAG" --draft --target "$GITHUB_SHA" --title "AETERNA Licence Desk (vendor only, never publish)" \
               --notes "The vendor's licence key generator, for Windows and the Mac. Keep this release a draft: it is never shared with firms."
           fi
+          # Only one installer and one disk image per processor belong in the Desk's draft.
+          gh release view "$DESK_TAG" --json assets --jq '.assets[].name' | { grep -vE -- '-(x64|arm64)(-setup\.exe|\.dmg)$' || true; } | while read -r asset; do
+            [ -n "$asset" ] && gh release delete-asset "$DESK_TAG" "$asset" --yes
+          done
 
   windows:
     name: Windows installers (x64 and ARM64)
@@ -138,11 +142,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx electron-vite build
-      # One architecture at a time: given both at once, electron-builder makes one installer holding both.
-      - name: Package the x64 installer (unsigned unless the signing secrets exist)
-        run: npx electron-builder --win --x64 --publish never
-      - name: Package the ARM64 installer
-        run: npx electron-builder --win --arm64 --publish never
+      # Both processors in one run (electron-builder.yml lists them), one installer for each.
+      - name: Package the x64 and ARM64 installers (unsigned unless the signing secrets exist)
+        run: npx electron-builder --win --publish never
       - name: Check each installer's app and database module are for its processor
         shell: bash
         run: |
@@ -154,17 +156,16 @@ jobs:
         run: node scripts/asar-tamper-check.mjs release/win-unpacked
       - name: Put both installers in the draft release
         shell: bash
-        run: gh release upload "$RELEASE_TAG" release/*-setup.exe --clobber
+        run: gh release upload "$RELEASE_TAG" release/*-x64-setup.exe release/*-arm64-setup.exe --clobber
       # The Licence Desk: the vendor's key generator. In its own draft release, never in the app's.
       - name: Build the Licence Desk (x64 and ARM64)
         shell: bash
         run: |
           npm run desk:build
-          npx electron-builder --config licence-desk.yml --win --x64 --publish never
-          npx electron-builder --config licence-desk.yml --win --arm64 --publish never
+          npx electron-builder --config licence-desk.yml --win --publish never
           node scripts/binary-arch.mjs "release-desk/win-unpacked/AETERNA Licence Desk.exe" x64
           node scripts/binary-arch.mjs "release-desk/win-arm64-unpacked/AETERNA Licence Desk.exe" arm64
-          gh release upload "$DESK_TAG" release-desk/*-setup.exe --clobber
+          gh release upload "$DESK_TAG" release-desk/*-x64-setup.exe release-desk/*-arm64-setup.exe --clobber
 
   windows-arm:
     name: Start check on Windows on ARM
@@ -317,7 +318,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the four installers from the draft release
-        run: gh release download "$RELEASE_TAG" --pattern '*-setup.exe' --pattern '*.dmg' --dir dist
+        run: gh release download "$RELEASE_TAG" --pattern '*-x64-setup.exe' --pattern '*-arm64-setup.exe' --pattern '*.dmg' --dir dist
       - run: node scripts/checksums.mjs dist
       - name: Add the checksums; the release stays a draft until it is published by hand
         run: |

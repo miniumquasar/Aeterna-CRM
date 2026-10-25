@@ -114,8 +114,9 @@ describe('the Mac set-up', () => {
 })
 
 describe('the Windows installers', () => {
-  it('are one per processor, x64 and ARM64, named for each', () => {
+  it('are one per processor, x64 and ARM64, named for each, with no third one holding both', () => {
     expect(section('win')).toMatch(/^\s+- target: nsis\n\s+arch:\n\s+- x64\n\s+- arm64$/m)
+    expect(section('nsis')).toMatch(/^\s+buildUniversalInstaller: false$/m)
     expect(section('win')).toMatch(/^\s+artifactName: AETERNA-CRM-\$\{version\}-\$\{arch\}-setup\.\$\{ext\}$/m)
     expect(section('nsis')).toMatch(/^\s+artifactName: AETERNA-CRM-\$\{version\}-\$\{arch\}-setup\.\$\{ext\}$/m)
   })
@@ -134,12 +135,13 @@ describe('the release workflow', () => {
     expect(wf).toMatch(/^permissions:\n  contents: read$/m)
   })
 
-  it('builds both Windows installers on Windows, one processor at a time, and checks each is for its processor', () => {
+  it('builds both Windows installers on Windows in one run, and checks each is for its processor', () => {
     const w = job('windows')
     expect(w).toMatch(/needs: \[draft\]/)
     expect(w).toContain('runs-on: windows-latest')
-    expect(w).toContain('npx electron-builder --win --x64 --publish never')
-    expect(w).toContain('npx electron-builder --win --arm64 --publish never')
+    expect(w).toContain('run: npx electron-builder --win --publish never')
+    // The arch list in electron-builder.yml wins over these, so each run would build both again.
+    expect(w).not.toMatch(/--win --(?:x64|arm64)/)
     expect(w).toContain('node scripts/asar-tamper-check.mjs release/win-unpacked')
     for (const [dir, arch] of [['win-unpacked', 'x64'], ['win-arm64-unpacked', 'arm64']]) {
       expect(w).toContain(`node scripts/binary-arch.mjs "release/${dir}/AETERNA CRM.exe" ${arch}`)
@@ -176,7 +178,7 @@ describe('the release workflow', () => {
     expect(d).toContain('gh release create "$RELEASE_TAG" --draft --verify-tag')
     expect(d).toContain('gh release create latest-build --draft')
     expect(d).toContain('gh release delete-asset latest-build')
-    expect(job('windows')).toContain('gh release upload "$RELEASE_TAG" release/*-setup.exe --clobber')
+    expect(job('windows')).toContain('gh release upload "$RELEASE_TAG" release/*-x64-setup.exe release/*-arm64-setup.exe --clobber')
     expect(job('mac')).toContain('gh release upload "$RELEASE_TAG" release/*.dmg --clobber')
     expect(job('windows-arm')).toContain("gh release download \"$RELEASE_TAG\" --pattern '*-arm64-setup.exe'")
     expect(job('mac-intel')).toContain("gh release download \"$RELEASE_TAG\" --pattern '*-x64.dmg'")
@@ -231,6 +233,7 @@ describe('the Licence Desk’s packaging', () => {
       expect(sectionOf('electronFuses')).toContain(fuse)
     }
     expect(sectionOf('win')).toMatch(/- x64\n\s+- arm64/)
+    expect(sectionOf('nsis')).toMatch(/^\s+buildUniversalInstaller: false$/m)
     expect(sectionOf('mac')).toMatch(/- arm64\n\s+- x64/)
     expect(read('build/desk/mac-unsigned.yml')).toMatch(/^extends: licence-desk\.yml\nmac:\n\s+identity: '-'\n\s+hardenedRuntime: false\n?$/m)
   })
@@ -238,7 +241,7 @@ describe('the Licence Desk’s packaging', () => {
   it('is built by the workflow into its own draft release, never the app’s', () => {
     const wf = read('.github/workflows/build.yml')
     expect(wf).toContain('DESK_TAG: licence-desk')
-    expect(wf).toContain('gh release upload "$DESK_TAG" release-desk/*-setup.exe --clobber')
+    expect(wf).toContain('gh release upload "$DESK_TAG" release-desk/*-x64-setup.exe release-desk/*-arm64-setup.exe --clobber')
     expect(wf).toContain('gh release upload "$DESK_TAG" release-desk/*.dmg --clobber')
     expect(wf).not.toMatch(/gh release upload "\$RELEASE_TAG" release-desk/)
     expect(wf).toContain('gh release create "$DESK_TAG" --draft')

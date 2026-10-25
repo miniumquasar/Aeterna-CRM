@@ -28,12 +28,12 @@
     "build:unpack": "npm run build && electron-builder --dir",
     "icons": "python3 scripts/make-icons.py",
     "release:checksums": "node scripts/checksums.mjs release",
-    "build:win": "npm run build && electron-builder --win --x64 --publish never && electron-builder --win --arm64 --publish never && npm run release:checksums",
+    "build:win": "npm run build && electron-builder --win --publish never && npm run release:checksums",
     "build:mac": "npm run build && electron-builder --config build/mac-unsigned.yml --mac --x64 --arm64 --publish never && npm run release:checksums",
     "build:linux": "npm run build && electron-builder --linux --publish never && npm run release:checksums",
     "desk:dev": "electron-vite dev --config electron.vite.desk.config.ts",
     "desk:build": "electron-vite build --config electron.vite.desk.config.ts",
-    "desk:win": "npm run desk:build && electron-builder --config licence-desk.yml --win --x64 --publish never && electron-builder --config licence-desk.yml --win --arm64 --publish never",
+    "desk:win": "npm run desk:build && electron-builder --config licence-desk.yml --win --publish never",
     "desk:mac": "npm run desk:build && electron-builder --config build/desk/mac-unsigned.yml --mac --x64 --arm64 --publish never"
   },
   "dependencies": {

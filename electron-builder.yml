@@ -48,8 +48,9 @@ electronFuses:
 
 win:
   # One installer per architecture: x64 (Intel and AMD) and ARM64 (Snapdragon and
-  # other ARM PCs). Built one at a time (--x64, then --arm64): given both at once,
-  # electron-builder makes a single installer holding both, twice the size.
+  # other ARM PCs), both from one run of `electron-builder --win`. This list wins
+  # over --x64 or --arm64 on the command line. buildUniversalInstaller: false
+  # (under nsis) stops a third installer holding both, at twice the size.
   target:
     - target: nsis
       arch:
@@ -86,6 +87,8 @@ nsis:
   include: build/installer.nsh
   # Full installers only: no differential update files.
   differentialPackage: false
+  # One installer per processor, never one holding both.
+  buildUniversalInstaller: false
   artifactName: AETERNA-CRM-${version}-${arch}-setup.${ext}
 
 mac:
