@@ -24,7 +24,7 @@ git tag v5.0.1
 git push origin v5.0.1
 ```
 
-The *Build* workflow (`.github/workflows/build.yml`), about 40 minutes:
+The *Build* workflow (`.github/workflows/build.yml`), about 25 minutes:
 1. checks: typecheck, lint, every test, and a scan of every commit for keys, passwords and tokens;
 2. builds both Windows installers on a Windows machine, and both Mac disk images on an Apple silicon Mac, checking each app and its database module are for the right processor, and that each refuses an edited archive;
 3. installs, starts and uninstalls the ARM64 installer on a Windows ARM machine, and starts the Intel app from its disk image on an Intel Mac;
@@ -36,7 +36,7 @@ The installers go into releases rather than the run's own downloads (*Artifacts*
 
 Every push to `main` runs the checks and the scan only. A run started by hand (Actions → Build → *Run workflow*) builds everything too, into a draft release called **latest-build** that each such run replaces: for trying a build before tagging it, never for firms.
 
-The private repository's build time comes from your GitHub plan's monthly minutes (2,000 on GitHub Free). Mac minutes count ten times and Windows minutes twice, so one full build uses about 300 of them: roughly six full builds a month.
+The private repository's build time comes from your GitHub plan's monthly minutes (2,000 on GitHub Free). Mac minutes count ten times and Windows minutes twice, and each job is rounded up to the minute, so one full build uses about 90 of them: roughly twenty full builds a month.
 
 **On your own computer**, if ever needed: Node.js 22, then `npm ci` and `npm run build:win` on Windows (both installers) or `npm run build:mac` on a Mac (both disk images). They land in `release/`.
 
