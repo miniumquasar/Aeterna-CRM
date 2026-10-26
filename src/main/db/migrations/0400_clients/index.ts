@@ -1,8 +1,11 @@
 /**
- * Migrations for the clients domain: ids 0400 to 0499 ('0400_name'), oldest first.
- * Add each migration as its own file in this folder and list it here.
+ * The clients domain's migrations (0400–0499), oldest first. Add a file per
+ * migration in this folder and list it here; ids must be in this range.
  * Tables may reference core tables and lower-numbered domains only.
+ *
+ * 0401–0409 are left free (the core migration tests use 0401 for a fixture).
  */
 import type { Migration } from '../../migrate'
+import { migration0410ClientRegisters } from './0410_client_registers'
 
-export const clientsMigrations: readonly Migration[] = []
+export const clientsMigrations: readonly Migration[] = [migration0410ClientRegisters]
