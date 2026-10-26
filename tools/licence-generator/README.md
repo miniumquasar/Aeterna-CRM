@@ -1,0 +1,99 @@
+# Licence keys: how they work, and the vendor runbook
+
+AETERNA CRM is sold as one licence per firm, on any number of the firm's PCs,
+for £175 a year. Keys are checked on the PC, with no internet connection. This
+tool makes them. It is for Bitopi only and never ships inside the app.
+
+## What the firm sees
+
+| When | What happens |
+| --- | --- |
+| First start on a PC | A 60-day free trial with every feature. |
+| A key is entered | The key names the firm and the days it covers. The same key goes on every PC in the firm. |
+| 30 days before the end | A banner, and a desktop notification once a day. |
+| The licence ends | 3 days' grace: everything works, with a banner. |
+| After the grace | Read-only. Everything stays viewable and exportable; signing in, backups, settings and licence entry keep working. |
+| A renewal key is entered | Full use again at once. |
+
+The licensed firm's name shows in the title bar, on the Licence screen, and on
+reports and exports, so a key used by another firm shows the wrong name.
+
+## Keys
+
+- A key is about 170 characters, grouped in 8s. Case, dashes, spaces and line
+  breaks don't matter; O and 0, and I, L and 1, count as the same.
+- Each key carries the firm's name, the first day it covers, its term (usually
+  12 months), its serial number and its issue date. An optional machine code
+  locks it to one PC.
+- Every field is signed with Bitopi's Ed25519 key, so changing one character
+  breaks the key. The app holds only the public key.
+- **A renewal starts on the later of the day after the current licence ends and
+  the day it is issued.** Paying early never loses time; paying after a lapse
+  still gives a full year. `--starts` chooses another day.
+- Each key says which days it covers, so the same key gives the same answer on
+  every PC. A new PC needs only the current key.
+
+## Setting up — once
+
+On the computer licences will be issued from (one that stays offline is best):
+
+1. `npm run licence -- init`, and choose a passphrase of at least 12
+   characters. This creates `~/.aeterna-licensing/signing-key-0.json` (or under
+   `LICENCE_HOME`), the signing key sealed with that passphrase. The register of
+   keys issued lives in the same folder.
+2. **Back up now.** Copy the whole folder to two offline places, such as two USB
+   drives kept in different buildings. Keep the passphrase separately: in a
+   password manager, and on paper in a safe. Without the key file *and* the
+   passphrase you can't issue keys the app accepts; with both, anyone can.
+3. `npm run licence -- trust-file --write`. This writes the public key into
+   `src/main/licence/public-keys.ts`. Commit it, then build and release from it.
+   Until this is done an installed copy can't check keys, and every
+   installation stays on its trial.
+4. Check the release: issue a key to a test firm, enter it on a test PC, then
+   withdraw it with `revoke --serial 1 --reason "test"`.
+
+## Runbook
+
+Every command is `npm run licence -- <command>`. Add `--reference INV-1234` to
+tie a key to an invoice. `help` lists every option.
+
+| Task | Command | Then |
+| --- | --- | --- |
+| New firm | `issue --firm "Firm Name Ltd"` | Email the printed message: it says what to do and holds the key. |
+| Renewal | `renew --serial 12` (any of the firm's licences; `list --firm "Firm"` finds them) | Email the message. |
+| Firm changes its name, or the practice is sold | `replace --serial 12 --firm "New Name Ltd"` | Email the message. Same dates, no extra time; the old key is withdrawn at the next release. |
+| New or extra PC | Nothing to issue | The firm enters the same key. If they lost it: `show --serial 12`. |
+| Refund | `revoke --serial 12 --reason "refund"` | It stops working once the firm installs the next release. |
+| Key leaked or misused | `revoke --serial 12 --reason "leaked"`, then `issue --new-account --firm … --starts …` with the firm's dates | Release promptly. |
+| A PC's clock ran far ahead and has been corrected | `clock-reset --serial 12 --machine ABCDE-FGHJK-MNPQ` (the code is on the firm's Licence screen) | Send the printed key. It works on that PC only. |
+| Check a key | `verify <KEY>` | Shows the firm, the dates, and whether it was withdrawn. |
+| See everything issued | `list` (or `list --firm "Firm"`) | The register's integrity is checked on every read. |
+
+**Before every release**, run `trust-file --write`, then build. That ships the
+current list of withdrawn keys.
+
+## The register
+
+`register.jsonl` holds one line per key issued or withdrawn. Each line's hash
+covers the line before it, so a line edited, removed or moved is caught the
+next time the tool reads the register, and the tool then refuses to issue
+anything until the register is restored from a backup.
+
+## Keeping the signing key safe
+
+- **Rotating** (a new key is wanted, or the old one may have leaked):
+  1. `init --key-id 1`, then `trust-file --write` and release. The app now
+     trusts both keys.
+  2. Give every firm a replacement under the new key: `replace --serial N --key-id 1`.
+  3. Only then remove the old key's file from the folder and release again.
+     Keys signed with a removed id stop working, including ones already entered.
+- **Lost passphrase or key file:** you can't issue keys the current app accepts.
+  Set up a new key id (above) and issue every firm a replacement. Keys already
+  entered keep working until their end dates.
+- **Lost register:** keys already issued keep working, but the next serial
+  numbers aren't known. Start a new key id, so serials can't repeat.
+
+## Test keys
+
+`--dev` signs with the development key in `dev/` (see `dev/README.md`): only
+copies run from source accept those keys, never an installed app.
