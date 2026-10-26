@@ -71,7 +71,7 @@ export function KeyEntry({ onEntered, autoFocus = false, development = false, cl
       else toast.success(`Licence key entered: valid until ${formatCivilDate(result.newValidUntil)}`, { description: result.licensedTo ? `Licensed to ${result.licensedTo}.` : undefined })
       onEntered?.(result)
       // The new status is at the top of the screen; bring it into view (in the shell, not the wizard).
-      document.getElementById('main')?.querySelector('h1')?.scrollIntoView?.({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' })
+      document.getElementById('main')?.querySelector('h1')?.closest('header')?.scrollIntoView?.({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' })
     },
     onError: refused
   })
