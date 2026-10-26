@@ -23,6 +23,8 @@ export interface ApiEvents {
   // ── licence ───────────────────────────────────────────────────────────────
   /** The licence state changed (key entered, expired, grace began); screens re-read it. */
   'licence.changed': { readOnly: boolean }
+  /** The person clicked a licence reminder on the desktop: the app opens the Licence screen. */
+  'licence.reminderOpened': { at: string }
   // ── end licence ───────────────────────────────────────────────────────────
 
   // ── backup ────────────────────────────────────────────────────────────────
@@ -78,6 +80,7 @@ const EVENT_NAMES = {
 
   // ── licence ──
   'licence.changed': true,
+  'licence.reminderOpened': true,
   // ── end licence ──
 
   // ── backup ──

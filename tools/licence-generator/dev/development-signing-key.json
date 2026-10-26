@@ -1,0 +1,7 @@
+{
+  "warning": "DEVELOPMENT ONLY. Anyone can sign keys with this. It is trusted only by copies of AETERNA CRM run from source (npm run dev, the smoke test), never by an installed app. See README.md beside this file.",
+  "format": "aeterna-licence-development-key",
+  "keyId": 15,
+  "publicKey": "M1vGf_rd469OA0h4dsJKAtOyRP2joSD-3WRitzn0GIc",
+  "privateKeyPkcs8": "MC4CAQAwBQYDK2VwBCIEII579rcb41J/h+dYMuRrWL+DsLl4cXvvh3rd/zXC1+ca"
+}

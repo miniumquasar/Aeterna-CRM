@@ -1,19 +1,35 @@
 /**
  * The licence gate the rest of the app asks. The IPC registry calls
- * isReadOnly() for every write; the title bar, About, reports and export
- * file names use licenceHolder().
- *
- * Owned by the licence domain, which replaces this file with the real
- * policy (trial, keys, 3 days' grace, then read-only). Keep both exports and
- * their meaning.
+ * isReadOnly() for every write (so read-only refuses every write channel in
+ * one place, unless the channel is allowWhenReadOnly: licence entry,
+ * backups, settings, sign-in and exports); the title bar, About, reports and
+ * export file names use licenceHolder() and licensedFileName().
  */
+import { licensedFileName as fileNameFor } from '@shared/contracts/licence'
+import { todayInLondon } from '@shared/domain/dates'
+import { licenceService } from './runtime'
 
-/** True once the licence (or trial) has lapsed past its grace period. */
+/**
+ * True once the trial, or the licence and its 3 days' grace, has ended.
+ * Before start-up step 5 has run there is nothing to enforce yet (no
+ * handler is installed before step 6), so it is false.
+ */
 export function isReadOnly(): boolean {
-  return false
+  return licenceService()?.isReadOnly() ?? false
 }
 
-/** The firm the licence names, or null on the trial. */
+/** The firm the licence names (the key's own name), or null on the trial before any key is entered. */
 export function licenceHolder(): string | null {
-  return null
+  return licenceService()?.holder() ?? null
+}
+
+/**
+ * A file name for a saved report or export that carries the licence
+ * holder's name, or the firm's own name (`firmName`) on the trial:
+ *
+ *   licensedFileName('Practice report', 'pdf', firmName(db))
+ *     → 'Practice report - Alder & Birch LLP - 2026-10-20.pdf'
+ */
+export function licensedFileName(title: string, extension: string, firmName: string | null = null, now: Date = new Date()): string {
+  return fileNameFor(title, licenceHolder() ?? firmName, todayInLondon(now), extension)
 }
