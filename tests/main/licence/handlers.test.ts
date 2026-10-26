@@ -98,7 +98,10 @@ describe('keys', () => {
 })
 
 describe('read-only', () => {
-  it('refuses every write channel in one place, unless the channel is allowed when read-only', async () => {
+  const refusedWhenReadOnly = writeChannels.filter((ch) => !CHANNELS[ch].allowWhenReadOnly)
+
+  // Runs once a domain with ordinary writes (clients, deadlines…) is in the build.
+  it.runIf(refusedWhenReadOnly.length > 0)('refuses every write channel in one place, unless the channel is allowed when read-only', async () => {
     const { ipc, clock: c, signIn } = practice()
     signIn('partner')
     c.days(61) // the trial has ended

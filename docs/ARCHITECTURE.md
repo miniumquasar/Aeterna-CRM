@@ -368,4 +368,6 @@ Every new service gets tests in the same change. Tests never use real client dat
 ## Git
 
 Commit small, working steps with clear messages. Never commit `node_modules`, `out/`,
-`release/`, a database, `database-key.json`, a licence signing key or a workbook.
+`release/`, a database, `database-key.json`, a licence signing key or a workbook. The one
+exception is the development signing key in `tools/licence-generator/dev/`, committed on purpose:
+only unpackaged builds trust it, and an installed app never does.

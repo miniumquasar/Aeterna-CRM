@@ -3,6 +3,7 @@ import { clearHandlers, handle, dispatch } from '@main/ipc/registry'
 import { UserFacingError } from '@main/ipc/errors'
 import { createTestDb } from '../helpers/db'
 import { createTestIpc } from '../helpers/ipc'
+import { CHANNELS, type Channel } from '@shared/ipc/contract'
 
 afterEach(() => clearHandlers())
 
@@ -43,13 +44,25 @@ describe('the IPC registry', () => {
     expect(await b.call('auth.status', undefined)).toMatchObject({ ok: true, data: { signedIn: false } })
   })
 
-  it('refuses writes when read-only, except those allowed', async () => {
+  it('keeps the way in open when read-only: setup, appearance and ping', async () => {
+    // A PC whose trial is used up still needs a firm and a first partner, or nobody could sign in to enter a key.
     const { db } = createTestDb({ seedUsers: false, firmName: null })
     const ipc = createTestIpc(db, { readOnly: true })
     const write = await ipc.call('setup.createFirstPartner', { firmName: 'A', name: 'B', username: 'bee', password: 'long enough pw' })
-    expect(write).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    expect(write).toMatchObject({ ok: true })
     expect(await ipc.call('appearance.set', { mode: 'night' })).toMatchObject({ ok: true, data: { mode: 'night' } })
     expect(await ipc.call('system.ping', undefined)).toMatchObject({ ok: true })
+  })
+
+  const refusedWhenReadOnly = (Object.keys(CHANNELS) as Channel[]).filter((c) => CHANNELS[c].kind === 'write' && !CHANNELS[c].allowWhenReadOnly)
+
+  it.runIf(refusedWhenReadOnly.length > 0)('refuses other writes when read-only, before running them', async () => {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db, { readOnly: true })
+    ipc.signInAs('partner')
+    for (const channel of refusedWhenReadOnly) {
+      expect(await ipc.call(channel, {} as never), channel).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    }
   })
 
   it('passes a person-facing error through, with its field', async () => {

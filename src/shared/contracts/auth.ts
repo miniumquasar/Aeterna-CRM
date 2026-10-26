@@ -432,8 +432,8 @@ export const authChannels = {
   'firm.update': { kind: 'write', allowWhenReadOnly: true },
 
   'setup.status': { kind: 'read', auth: 'public' },
-  'setup.saveFirm': { kind: 'write', auth: 'public' },
-  'setup.createFirstPartner': { kind: 'write', auth: 'public' },
+  'setup.saveFirm': { kind: 'write', auth: 'public', allowWhenReadOnly: true },
+  'setup.createFirstPartner': { kind: 'write', auth: 'public', allowWhenReadOnly: true },
   'setup.progress': { kind: 'write', allowWhenReadOnly: true, audited: false },
   'setup.finish': { kind: 'write', allowWhenReadOnly: true }
 } as const satisfies ChannelTable<AuthContract>

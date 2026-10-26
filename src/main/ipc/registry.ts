@@ -78,7 +78,7 @@ const MESSAGES = {
   unknown: 'That isn’t something this version of AETERNA CRM can do.',
   signIn: 'Sign in to carry on.',
   readOnly:
-    'AETERNA CRM is read-only because the licence has expired. Everything can still be viewed and exported; enter a licence key in Settings → Licence to make changes.',
+    'AETERNA CRM is read-only because the licence or free trial has ended. Everything can still be viewed and exported; a partner or manager can enter a licence key in Settings → Licence.',
   notReady: 'That part of AETERNA CRM isn’t available in this version yet.',
   internal: 'Something went wrong, so that didn’t finish. The details were saved in the app’s log; if it keeps happening, contact support.'
 } as const
