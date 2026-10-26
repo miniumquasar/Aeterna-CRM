@@ -75,7 +75,9 @@ export function CopyButton({ value, what, size = 'sm' }: { value: string; what: 
         icon={done ? Check : Copy}
         aria-label={`Copy the ${what.charAt(0).toLowerCase()}${what.slice(1)}`}
         data-print="hide"
-        onClick={() => {
+        onClick={(e) => {
+          // Inside a clickable row, copying doesn't open the row too.
+          e.stopPropagation()
           void copyText(value, what).then((ok) => {
             if (!ok) return
             setDone(true)
@@ -122,12 +124,15 @@ export function SealedReference({
   set,
   reveal,
   note,
+  bare = false,
   className
 }: {
   label: string
   set: boolean
   reveal: { kind: 'client' | 'member'; id: number; field: 'nino' | 'chAuthCode' }
   note?: ReferenceNote
+  /** Just the value and its buttons (in a table cell), without the label above it. */
+  bare?: boolean
   className?: string
 }): JSX.Element {
   const [shown, setShown] = useState<{ value: string; display: string } | null>(null)
@@ -140,42 +145,49 @@ export function SealedReference({
     setShown(v)
     return v
   }
+  const value = !set ? (
+    <span className="text-fg-subtle">Not held</span>
+  ) : (
+    <>
+      <Reference className="truncate">{shown ? shown.display : MASKED}</Reference>
+      {note && <NoteMark note={note} />}
+      <Tooltip content={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()} (recorded in the audit log)`} describe={false}>
+        <GlassButton
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon={shown ? EyeOff : Eye}
+          loading={look.isPending}
+          aria-label={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
+          data-print="hide"
+          onClick={(e) => {
+            e.stopPropagation()
+            if (shown) setShown(null)
+            else void open()
+          }}
+        />
+      </Tooltip>
+      <Tooltip content={`Copy the ${label.toLowerCase()}`} describe={false}>
+        <GlassButton
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon={Copy}
+          aria-label={`Copy the ${label.toLowerCase()}`}
+          data-print="hide"
+          onClick={(e) => {
+            e.stopPropagation()
+            void open().then((v) => v && copyText(v.value, label))
+          }}
+        />
+      </Tooltip>
+    </>
+  )
+  if (bare) return <span className={cx('flex min-w-0 items-center gap-1.5 text-sm text-fg', className)}>{value}</span>
   return (
     <div className={cx('min-w-0', className)}>
       <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{label}</dt>
-      <dd className="mt-0.5 flex items-center gap-1.5 text-sm text-fg">
-        {!set ? (
-          <span className="text-fg-subtle">Not held</span>
-        ) : (
-          <>
-            <Reference className="truncate">{shown ? shown.display : MASKED}</Reference>
-            {note && <NoteMark note={note} />}
-            <Tooltip content={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()} (recorded in the audit log)`} describe={false}>
-              <GlassButton
-                variant="ghost"
-                size="sm"
-                iconOnly
-                icon={shown ? EyeOff : Eye}
-                loading={look.isPending}
-                aria-label={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
-                data-print="hide"
-                onClick={() => (shown ? setShown(null) : void open())}
-              />
-            </Tooltip>
-            <Tooltip content={`Copy the ${label.toLowerCase()}`} describe={false}>
-              <GlassButton
-                variant="ghost"
-                size="sm"
-                iconOnly
-                icon={Copy}
-                aria-label={`Copy the ${label.toLowerCase()}`}
-                data-print="hide"
-                onClick={() => void open().then((v) => v && copyText(v.value, label))}
-              />
-            </Tooltip>
-          </>
-        )}
-      </dd>
+      <dd className="mt-0.5 flex items-center gap-1.5 text-sm text-fg">{value}</dd>
     </div>
   )
 }

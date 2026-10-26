@@ -151,7 +151,7 @@ function Members({ client, registers, onOpen }: { client: Client; registers: Cli
       width: '10rem',
       cell: (m) =>
         m.utr ? (
-          <span className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <span className="flex items-center gap-1.5">
             <Reference className="text-[13px]">{formatUtr(m.utr)}</Reference>
             {m.referenceNotes.utr && <NoteMark note={m.referenceNotes.utr} />}
           </span>
@@ -165,9 +165,7 @@ function Members({ client, registers, onOpen }: { client: Client; registers: Cli
       width: '13rem',
       hideBelow: 'md',
       cell: (m) => (
-        <span onClick={(e) => e.stopPropagation()}>
-          <SealedReference label="NI number" set={m.nino.set} reveal={{ kind: 'member', id: m.id, field: 'nino' }} note={m.referenceNotes.nino} className="[&>dt]:sr-only [&>dd]:mt-0" />
-        </span>
+        <SealedReference bare label="NI number" set={m.nino.set} reveal={{ kind: 'member', id: m.id, field: 'nino' }} note={m.referenceNotes.nino} />
       )
     },
     { id: 'share', header: 'Share', width: '6rem', align: 'end', hideBelow: 'lg', cell: (m) => (m.sharePercent === null ? <span className="text-fg-subtle">—</span> : <span className="tabular">{m.sharePercent}%</span>) },

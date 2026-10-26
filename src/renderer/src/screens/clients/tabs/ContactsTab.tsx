@@ -60,7 +60,7 @@ const COLUMNS: readonly Column<ClientContact>[] = [
       !NEEDS_IDV.has(c.role) && !c.chPersonalCode ? (
         <span className="text-fg-subtle">Not needed</span>
       ) : (
-        <span className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+        <span className="flex flex-wrap items-center gap-1.5">
           <GlassBadge size="sm" tone={IDV_TONE[c.idvStatus]} dot>
             {IDV_STATUS_LABELS[c.idvStatus]}
           </GlassBadge>

@@ -178,15 +178,15 @@ function ClientHeader({ client: c, onAssign, onReferences }: { client: Client; o
         {c.accountsOfficeRef && <KeyReference label="Accounts Office" value={c.accountsOfficeRef} display={formatAccountsOfficeReference(c.accountsOfficeRef)} note={c.referenceNotes.accountsOfficeRef} />}
         {c.charityNumber && <KeyReference label="Charity number" value={c.charityNumber} note={c.referenceNotes.charityNumber} />}
         {company && c.chAuthCode.set && <SealedReference label="Auth code" set reveal={{ kind: 'client', id: c.id, field: 'chAuthCode' }} note={c.referenceNotes.chAuthCode} />}
-        {!c.companyNumber && !c.utr && !c.ctUtr && !c.vatNumber && !c.payeRef && !person && !c.nino.set && (
-          <div className="col-span-full flex items-center gap-2 text-[13px] text-fg-muted">
-            No references held yet.
-            <GlassButton size="sm" variant="ghost" onClick={onReferences} data-print="hide">
-              Add them
-            </GlassButton>
-          </div>
-        )}
       </dl>
+      {!c.companyNumber && !c.utr && !c.ctUtr && !c.vatNumber && !c.payeRef && !c.accountsOfficeRef && !c.charityNumber && !person && !c.nino.set && (
+        <p className="-mt-2 flex items-center gap-2 text-[13px] text-fg-muted">
+          No references held yet.
+          <GlassButton size="sm" variant="ghost" onClick={onReferences} data-print="hide">
+            Add them
+          </GlassButton>
+        </p>
+      )}
     </GlassPanel>
   )
 }
