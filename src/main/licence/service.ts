@@ -175,6 +175,24 @@ interface Evaluation {
   clockWarning: boolean
 }
 
+const FIRM_WORDS: Record<string, string> = { and: '', limited: 'ltd', company: 'co', 'l.l.p': 'llp', 'l.l.p.': 'llp', 'p.l.c': 'plc', 'p.l.c.': 'plc' }
+
+/**
+ * A firm's name reduced to what tells firms apart, so 'Alder & Birch Limited'
+ * and 'Alder and Birch Ltd' compare equal: case, accents' composition,
+ * punctuation, '&' or 'and', 'Limited' or 'Ltd', 'Company' or 'Co'.
+ */
+export function comparableFirmName(name: string): string {
+  return name
+    .normalize('NFC')
+    .toLocaleLowerCase('en-GB')
+    .replace(/&/g, ' and ')
+    .split(/\s+/)
+    .map((w) => FIRM_WORDS[w] ?? w)
+    .join('')
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+}
+
 /** The start of the hour: the latest time seen is kept to the hour, so it is saved at most hourly. */
 export const hourOf = (d: Date): string => new Date(Math.floor(d.getTime() / HOUR_MS) * HOUR_MS).toISOString()
 
@@ -472,8 +490,7 @@ export class LicenceService {
 
   private firmDiffers(keyFirm: string, firmOnRecord: string | null): boolean {
     if (!keyFirm || !firmOnRecord) return false
-    const norm = (s: string): string => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
-    return norm(keyFirm) !== norm(firmOnRecord)
+    return comparableFirmName(keyFirm) !== comparableFirmName(firmOnRecord)
   }
 
   /** What a key says and what entering it would do, or a LicenceKeyError saying why it can't be used. */

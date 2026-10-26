@@ -250,7 +250,11 @@ class Tool {
     return join(this.folder(), 'register.jsonl')
   }
   records(): RegisterRecord[] {
-    return readRegister(this.registerPath())
+    try {
+      return readRegister(this.registerPath())
+    } catch (err) {
+      throw new ToolError((err as Error).message)
+    }
   }
 
   /** Signing keys in the folder, by id (never the development key's). */
