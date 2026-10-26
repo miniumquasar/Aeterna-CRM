@@ -177,9 +177,9 @@ export const VAT_STAGGERS = ['1', '2', '3', 'monthly', 'annual'] as const
 export type VatStagger = (typeof VAT_STAGGERS)[number]
 
 export const VAT_STAGGER_LABELS: Record<VatStagger, string> = {
-  '1': 'Quarters ending March, June, September and December',
-  '2': 'Quarters ending April, July, October and January',
-  '3': 'Quarters ending May, August, November and February',
+  '1': 'Quarters ending Mar, Jun, Sep, Dec',
+  '2': 'Quarters ending Apr, Jul, Oct, Jan',
+  '3': 'Quarters ending May, Aug, Nov, Feb',
   monthly: 'Monthly returns',
   annual: 'Annual return'
 }

@@ -5,7 +5,7 @@
  * and the form dialog every register uses. Owned by the clients domain.
  */
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { Ban, Check, Copy, Eye, EyeOff, FileQuestion, TriangleAlert } from 'lucide-react'
+import { Ban, Check, Copy, Eye, EyeOff, FileQuestion, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { CLIENT_TYPE_LABELS, type ClientType, type ReferenceNote } from '@shared/contracts/clients'
 import { CLIENT_STATUS_LABELS, CLIENT_STATUS_TONES, type ClientStatus } from '@shared/domain/client-status'
 import { MASKED } from '@shared/domain/references'
@@ -180,6 +180,24 @@ export function SealedReference({
   )
 }
 
+// ── A quiet empty section ───────────────────────────────────────────────────
+
+/** An empty section inside a card: what's missing and what to do, in one calm line. */
+export function QuietEmpty({ icon: Icon, title, body, action }: { icon: LucideIcon; title: string; body?: ReactNode; action?: ReactNode }): JSX.Element {
+  return (
+    <div className="flex items-start gap-3 py-1">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text" aria-hidden>
+        <Icon size={17} strokeWidth={1.7} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium leading-5 text-fg">{title}</p>
+        {body && <p className="mt-0.5 text-[13px] leading-5 text-fg-muted">{body}</p>}
+        {action && <div className="mt-2">{action}</div>}
+      </div>
+    </div>
+  )
+}
+
 // ── Facts ───────────────────────────────────────────────────────────────────
 
 export interface Fact {
@@ -253,10 +271,12 @@ export interface FormDialogProps {
   removing?: boolean
   /** A refusal that names no field, shown above the buttons. */
   problem?: string | null
+  /** Another button, beside the main one ('Add and start another'). */
+  secondary?: ReactNode
   children: ReactNode
 }
 
-export function FormDialog({ open, onClose, title, description, size = 'md', saveLabel, saving, onSave, onRemove, removeLabel = 'Remove', removing, problem, children }: FormDialogProps): JSX.Element {
+export function FormDialog({ open, onClose, title, description, size = 'md', saveLabel, saving, onSave, onRemove, removeLabel = 'Remove', removing, problem, secondary, children }: FormDialogProps): JSX.Element {
   const problemId = useId()
   return (
     <GlassModal
@@ -280,6 +300,7 @@ export function FormDialog({ open, onClose, title, description, size = 'md', sav
           <GlassButton variant="ghost" onClick={onClose} disabled={saving}>
             Cancel
           </GlassButton>
+          {secondary}
           <GlassButton variant="primary" type="submit" loading={saving} aria-describedby={problem ? problemId : undefined}>
             {saveLabel}
           </GlassButton>

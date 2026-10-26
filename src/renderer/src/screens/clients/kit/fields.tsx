@@ -6,7 +6,7 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Search, X } from 'lucide-react'
 import { maxYearEndDay, type ClientSearchResult, type YearEnd } from '@shared/contracts/clients'
-import { MASKED, MAX_REFERENCE_LENGTH, type ReferenceResult } from '@shared/domain/references'
+import { MASKED, MAX_REFERENCE_LENGTH, compactReference, type ReferenceResult } from '@shared/domain/references'
 import { MONTHS_LONG } from '@shared/domain/dates'
 import { Field, GlassBadge, GlassButton, Reference, Select, TextInput, type SelectOption } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
@@ -23,8 +23,9 @@ export function referenceAdvice(raw: string, check: (raw: string) => ReferenceRe
   const r = check(text)
   if (r.verdict === 'invalid') return { hint: null, warning: `${r.note ?? 'It doesn’t pass its check.'} ${KEPT_ON_SAVE}` }
   if (r.verdict === 'unusual') return { hint: null, warning: r.note }
-  const shown = format ? format(r.value) : r.value
-  return { hint: shown !== text ? `Saved as ${shown}` : null, warning: null }
+  // Only worth saying when saving changes more than spacing and capitals ('1234567' → '01234567').
+  if (compactReference(r.value) === compactReference(text)) return { hint: null, warning: null }
+  return { hint: `Saved as ${format ? format(r.value) : r.value}`, warning: null }
 }
 
 export interface ReferenceFieldProps {
@@ -76,10 +77,11 @@ export function SealedField({
 }): JSX.Element {
   if (held && value === undefined) {
     return (
-      <Field label={label} optional hint="Held sealed. Show it on the client file; changing it here replaces it.">
+      <Field label={label} optional>
         <div className="flex items-center gap-2">
-          <span className="field-control flex h-9 flex-1 items-center rounded-xl px-3 text-sm text-fg-muted" aria-label={`${label}: held`}>
+          <span className="field-control flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-sm text-fg-muted" aria-label={`${label}: held, sealed`}>
             <Reference>{MASKED}</Reference>
+            <span className="truncate text-xs">held, sealed</span>
           </span>
           <GlassButton size="sm" onClick={() => onChange('')}>
             Change

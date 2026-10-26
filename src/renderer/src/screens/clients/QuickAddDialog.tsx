@@ -97,6 +97,11 @@ export function QuickAddDialog({ onClose }: { onClose: () => void }): JSX.Elemen
       saving={add.isPending && !andAnother}
       onSave={() => save(false)}
       problem={form.problem}
+      secondary={
+        <GlassButton loading={add.isPending && andAnother} disabled={add.isPending && !andAnother} onClick={() => save(true)}>
+          Add and start another
+        </GlassButton>
+      }
     >
       <Field label="Client name" error={error('name')} warning={twin ? `Already a client: ${twin.name} (${twin.code}).` : null}>
         <TextInput
@@ -186,16 +191,6 @@ export function QuickAddDialog({ onClose }: { onClose: () => void }): JSX.Elemen
           />
         </Field>
       </Pair>
-      <div className="flex justify-end">
-        <GlassButton
-          size="sm"
-          variant="secondary"
-          loading={add.isPending && andAnother}
-          onClick={() => save(true)}
-        >
-          Add and start another
-        </GlassButton>
-      </div>
     </FormDialog>
   )
 }

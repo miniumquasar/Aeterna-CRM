@@ -220,6 +220,8 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
     first.focus()
   }
 
+  const nobodyYet = everyone?.all === 0 && !searching && !filtered
+
   const segments = (['current', 'no_longer', 'all'] as const).map((v) => ({
     value: v,
     label: data ? `${CLIENT_VIEW_LABELS[v]} · ${formatCount(data.counts[v])}` : CLIENT_VIEW_LABELS[v]
@@ -252,59 +254,61 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
         </>
       }
     >
-      <div className="flex flex-col gap-3" data-print="hide">
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented label="Which clients" value={view} onChange={(v) => patch({ view: v, ticked: new Set() })} options={segments} />
-          <div className="min-w-[16rem] flex-1" onKeyDown={fromSearch}>
-            <SearchInput ref={searchBox} value={search} onChange={(v) => patch({ search: v })} label="Search clients" placeholder="Name, other name, code, company number or reference" shortcut="/" />
+      {!nobodyYet && (
+        <div className="flex flex-col gap-3" data-print="hide">
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented label="Which clients" value={view} onChange={(v) => patch({ view: v, ticked: new Set() })} options={segments} />
+            <div className="min-w-[16rem] flex-1" onKeyDown={fromSearch}>
+              <SearchInput ref={searchBox} value={search} onChange={(v) => patch({ search: v })} label="Search clients" placeholder="Name, other name, code, company number or reference" shortcut="/" />
+            </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {options.data?.canAssign && (
+              <>
+                <FilterChip label="My clients" on={filters.assignee === 'me'} onToggle={(on) => setFilter('assignee', on ? 'me' : null)} />
+                <FilterChip label="Unassigned" on={filters.assignee === 'unassigned'} onToggle={(on) => setFilter('assignee', on ? 'unassigned' : null)} />
+              </>
+            )}
+            <Select size="sm" aria-label="Type of client" value={filters.type ?? ''} placeholder="Any type" options={TYPE_OPTIONS} onChange={(v) => setFilter('type', v || null)} className="w-40" />
+            <Select size="sm" aria-label="Status" value={filters.status ?? ''} placeholder="Any status" options={STATUS_OPTIONS} onChange={(v) => setFilter('status', v || null)} className="w-40" />
+            {options.data?.canAssign && (
+              <Select
+                size="sm"
+                aria-label="Looked after by"
+                value={typeof filters.assignee === 'number' ? String(filters.assignee) : ''}
+                placeholder="Anyone looking after"
+                options={(options.data?.people ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
+                onChange={(v) => setFilter('assignee', v ? Number(v) : null)}
+                className="w-48"
+              />
+            )}
+            {(options.data?.services.length ?? 0) > 0 && (
+              <Select
+                size="sm"
+                aria-label="Service"
+                value={filters.service ?? ''}
+                placeholder="Any service"
+                options={(options.data?.services ?? []).map((s) => ({ value: s.key, label: `${s.label} (${formatCount(s.clients)})` }))}
+                onChange={(v) => setFilter('service', v || null)}
+                className="w-56"
+              />
+            )}
+            {(filtered || searching) && (
+              <GlassButton size="sm" variant="ghost" icon={X} onClick={() => patch({ filters: NO_FILTERS, search: '' })}>
+                Clear the search and filters
+              </GlassButton>
+            )}
+          </div>
+          {view === 'current' && searching && data && data.counts.no_longer > 0 && (
+            <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-fg-muted">
+              {plural(data.counts.no_longer, 'match', 'matches')} among no-longer clients.
+              <GlassButton size="sm" variant="ghost" onClick={() => patch({ view: 'all' })}>
+                Show everyone
+              </GlassButton>
+            </p>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {options.data?.canAssign && (
-            <>
-              <FilterChip label="My clients" on={filters.assignee === 'me'} onToggle={(on) => setFilter('assignee', on ? 'me' : null)} />
-              <FilterChip label="Unassigned" on={filters.assignee === 'unassigned'} onToggle={(on) => setFilter('assignee', on ? 'unassigned' : null)} />
-            </>
-          )}
-          <Select size="sm" aria-label="Type of client" value={filters.type ?? ''} placeholder="Any type" options={TYPE_OPTIONS} onChange={(v) => setFilter('type', v || null)} className="w-40" />
-          <Select size="sm" aria-label="Status" value={filters.status ?? ''} placeholder="Any status" options={STATUS_OPTIONS} onChange={(v) => setFilter('status', v || null)} className="w-40" />
-          {options.data?.canAssign && (
-            <Select
-              size="sm"
-              aria-label="Looked after by"
-              value={typeof filters.assignee === 'number' ? String(filters.assignee) : ''}
-              placeholder="Anyone looking after"
-              options={(options.data?.people ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
-              onChange={(v) => setFilter('assignee', v ? Number(v) : null)}
-              className="w-48"
-            />
-          )}
-          {(options.data?.services.length ?? 0) > 0 && (
-            <Select
-              size="sm"
-              aria-label="Service"
-              value={filters.service ?? ''}
-              placeholder="Any service"
-              options={(options.data?.services ?? []).map((s) => ({ value: s.key, label: `${s.label} (${formatCount(s.clients)})` }))}
-              onChange={(v) => setFilter('service', v || null)}
-              className="w-56"
-            />
-          )}
-          {(filtered || searching) && (
-            <GlassButton size="sm" variant="ghost" icon={X} onClick={() => patch({ filters: NO_FILTERS, search: '' })}>
-              Clear the search and filters
-            </GlassButton>
-          )}
-        </div>
-        {view === 'current' && searching && data && data.counts.no_longer > 0 && (
-          <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-fg-muted">
-            {plural(data.counts.no_longer, 'match', 'matches')} among no-longer clients.
-            <GlassButton size="sm" variant="ghost" onClick={() => patch({ view: 'all' })}>
-              Show everyone
-            </GlassButton>
-          </p>
-        )}
-      </div>
+      )}
     </PageHeader>
   )
 
@@ -325,11 +329,18 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
     )
   }
 
-  const nobodyYet = everyone?.all === 0 && !searching && !filtered
+  if (nobodyYet) {
+    return (
+      <>
+        {header}
+        <NoClientsYet canImport={!!options.data?.canImport} partner={roleAtLeast(actor?.role, 'partner')} staff={!!actor && !manager} onAdd={() => setAdding(true)} onPaste={() => setPasting(true)} />
+        {dialogs}
+      </>
+    )
+  }
+
   const where = view === 'all' ? 'the whole list' : `${CLIENT_VIEW_LABELS[view].toLowerCase()}`
-  const empty = nobodyYet ? (
-    <NoClientsYet canImport={!!options.data?.canImport} partner={roleAtLeast(actor?.role, 'partner')} staff={!!actor && !manager} onAdd={() => setAdding(true)} onPaste={() => setPasting(true)} />
-  ) : (
+  const empty = (
     <EmptyState
       size="sm"
       icon={SearchX}
@@ -435,7 +446,7 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
         </div>
       )}
 
-      {!nobodyYet && total > 0 && (
+      {total > 0 && (
         <p className="mt-4 hidden flex-wrap items-center gap-2 text-xs text-fg-muted lg:flex" data-print="hide">
           <Kbd>/</Kbd> search · <Kbd keys={['↑', '↓']} /> move · <Kbd>Enter</Kbd> open · <Kbd>Space</Kbd> tick · <Kbd>N</Kbd> add a client
         </p>
@@ -457,7 +468,6 @@ function NoClientsYet({ canImport, partner, staff, onAdd, onPaste }: { canImport
   if (staff) {
     return (
       <EmptyState
-        size="sm"
         icon={Users}
         title="No clients are yours yet"
         body="A manager or a partner chooses who looks after each client. Any client you add yourself is yours."
@@ -471,7 +481,6 @@ function NoClientsYet({ canImport, partner, staff, onAdd, onPaste }: { canImport
   }
   return (
     <EmptyState
-      size="sm"
       icon={Users}
       title="No clients yet"
       body="Add your first client, paste a short list from a spreadsheet, or bring in the practice’s workbook."

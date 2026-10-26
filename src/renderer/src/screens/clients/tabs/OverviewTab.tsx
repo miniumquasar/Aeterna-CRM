@@ -23,15 +23,16 @@ import {
 import { companyStatusLabel } from '@shared/domain/client-status'
 import { todayInLondon } from '@shared/domain/dates'
 import { formatUtr, formatVatNumber } from '@shared/domain/references'
-import { Amount, EmptyState, GlassBadge, GlassButton, GlassCard, Loading, Reference, Skeleton } from '@renderer/components/ui'
+import { Amount, GlassBadge, GlassButton, GlassCard, Loading, Reference, Skeleton } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
 import { formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { AssistantBriefing } from '@renderer/screens/assistant/AssistantBriefing'
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
 import { ClientEditDialog } from '../ClientEditDialog'
+import { ContactDialog } from '../dialogs/ContactDialog'
 import { ServiceDialog } from '../dialogs/ServiceDialog'
-import { ClientProblem, Facts, type Fact } from '../kit/ui'
+import { ClientProblem, Facts, QuietEmpty, type Fact } from '../kit/ui'
 
 export default function OverviewTab({ clientId }: ClientFileTabProps): JSX.Element {
   const client = useApiQuery('clients.get', { id: clientId })
@@ -55,6 +56,7 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
   const registers = useApiQuery('clients.registers', { clientId: c.id })
   const [service, setService] = useState<ClientService | 'new' | null>(null)
   const [editing, setEditing] = useState(false)
+  const [addingContact, setAddingContact] = useState(false)
   const today = useMemo(() => todayInLondon(), [])
   const openTab = (tab: string): void => navigate('clientFile', { clientId: c.id, tab }, { replace: true })
 
@@ -64,7 +66,7 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
   const unpriced = running.filter((s) => s.feePence === null).length
 
   const dates: Fact[] = [
-    { label: 'Year end', value: c.yearEnd ? `${formatYearEnd(c.yearEnd, true)} · next ${formatDate(nextYearEnd(c.yearEnd, today))}` : null, empty: 'Not set' },
+    ...(c.type !== 'individual' || c.yearEnd ? [{ label: 'Year end', value: c.yearEnd ? `${formatYearEnd(c.yearEnd, true)} · next ${formatDate(nextYearEnd(c.yearEnd, today))}` : null, empty: 'Not set' }] : []),
     ...(hasCompanyRecord(c.type) || c.incorporationDate ? [{ label: 'Incorporated', value: c.incorporationDate ? formatDate(c.incorporationDate) : null, empty: 'Not set' }] : []),
     ...(isPerson(c.type) || c.dateOfBirth ? [{ label: 'Date of birth', value: c.dateOfBirth ? formatDate(c.dateOfBirth) : null, empty: 'Not set' }] : []),
     { label: 'Engagement letter', value: c.engagementLetterOn ? `Signed ${formatDate(c.engagementLetterOn)}` : null, empty: 'None on file' },
@@ -178,7 +180,7 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
         ) : services.isError ? (
           <ClientProblem size="sm" error={services.error} onRetry={() => void services.refetch()} what="The services" />
         ) : running.length === 0 && ended.length === 0 ? (
-          <EmptyState size="sm" icon={BadgePoundSterling} title="No services yet" body="Add what the practice does for this client, with the fees. Deadlines and expected billing follow them." />
+          <QuietEmpty icon={BadgePoundSterling} title="No services yet" body="Add what the practice does for this client, with the fees. Deadlines and expected billing follow them." />
         ) : (
           <ul className="-my-1 divide-y divide-line/10">
             {[...running, ...ended].map((s) => (
@@ -220,7 +222,16 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
         ) : contacts.isError ? (
           <ClientProblem size="sm" error={contacts.error} onRetry={() => void contacts.refetch()} what="The contacts" />
         ) : !primary ? (
-          <EmptyState size="sm" icon={Users} title="No contacts yet" body="Add the directors, the people with significant control, and whoever you speak to." action={<GlassButton size="sm" onClick={() => openTab('contacts')}>Add a contact</GlassButton>} />
+          <QuietEmpty
+            icon={Users}
+            title="No contacts yet"
+            body={isPerson(c.type) ? 'Add anyone else the practice deals with for them: a spouse, an adviser, a bookkeeper.' : 'Add the directors, the people with significant control, and whoever you speak to.'}
+            action={
+              <GlassButton size="sm" onClick={() => setAddingContact(true)}>
+                Add a contact
+              </GlassButton>
+            }
+          />
         ) : (
           <div className="flex flex-col gap-2 text-sm">
             <span className="flex items-center gap-2">
@@ -274,6 +285,7 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
 
       {service && <ServiceDialog clientId={c.id} service={service === 'new' ? null : service} onClose={() => setService(null)} />}
       {editing && <ClientEditDialog client={c} onClose={() => setEditing(false)} />}
+      {addingContact && <ContactDialog clientId={c.id} contact={null} onClose={() => setAddingContact(false)} />}
     </div>
   )
 }

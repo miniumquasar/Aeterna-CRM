@@ -31,13 +31,13 @@ import {
   type PensionScheme
 } from '@shared/contracts/clients'
 import { formatAccountsOfficeReference, formatUtr } from '@shared/domain/references'
-import { Amount, EmptyState, GlassBadge, GlassButton, GlassCard, GlassTable, Loading, Reference, type Column } from '@renderer/components/ui'
+import { Amount, GlassBadge, GlassButton, GlassCard, GlassTable, Loading, Reference, type Column } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
 import { IncomeSourceDialog, LinkDialog, MemberDialog, OtherNameDialog, PayrollSchemeDialog, PayrollYearDialog, PensionDialog, SaDialog } from '../dialogs/RegisterDialogs'
-import { ClientProblem, CopyButton, Facts, NoteMark, SealedReference } from '../kit/ui'
+import { ClientProblem, CopyButton, Facts, NoteMark, QuietEmpty, SealedReference } from '../kit/ui'
 
 type Open =
   | { kind: 'scheme'; scheme: PayrollScheme | null }
@@ -176,11 +176,11 @@ function Members({ client, registers, onOpen }: { client: Client; registers: Cli
   return (
     <GlassCard
       title={membersHeading(client.type)}
-      subtitle={registers.members.length ? `${plural(registers.members.filter((m) => !m.resignedOn).length, 'current')}${shares > 0 ? ` · shares add up to ${shares}%` : ''}` : undefined}
+      subtitle={registers.members.length ? `${formatCount(registers.members.filter((m) => !m.resignedOn).length)} on the register now${shares > 0 ? ` · current shares add up to ${shares}%` : ''}` : undefined}
       actions={<AddButton onClick={() => onOpen({ kind: 'member', member: null })}>Add someone</AddButton>}
     >
       {registers.members.length === 0 ? (
-        <EmptyState size="sm" icon={UsersRound} title="Nobody on the register yet" body="Add the partners, members or trustees, with their UTRs and NI numbers. Each is checked as you type." />
+        <QuietEmpty icon={UsersRound} title="Nobody on the register yet" body="Add the partners, members or trustees, with their UTRs and NI numbers. Each is checked as you type." />
       ) : (
         <GlassTable caption={membersHeading(client.type)} columns={columns} rows={registers.members} rowKey={(m) => m.id} onRowClick={(m) => onOpen({ kind: 'member', member: m })} rowLabel={(m) => `Open ${m.name}`} stickyHeader={false} />
       )}
@@ -199,7 +199,7 @@ function Payroll({ registers, onOpen }: { registers: ClientRegisters; onOpen: On
       actions={<AddButton onClick={() => onOpen({ kind: 'scheme', scheme: null })}>Add a PAYE scheme</AddButton>}
     >
       {registers.payroll.length === 0 ? (
-        <EmptyState size="sm" icon={BriefcaseBusiness} title="No PAYE scheme" body="If the client employs anyone, add the employer’s PAYE and Accounts Office references, then a line for each tax year." />
+        <QuietEmpty icon={BriefcaseBusiness} title="No PAYE scheme" body="If the client employs anyone, add the employer’s PAYE and Accounts Office references, then a line for each tax year." />
       ) : (
         <div className="flex flex-col gap-4">
           {registers.payroll.map((s) => (
@@ -271,7 +271,7 @@ function Pensions({ registers, onOpen }: { registers: ClientRegisters; onOpen: O
   return (
     <GlassCard title="Workplace pensions" actions={<AddButton onClick={() => onOpen({ kind: 'pension', pension: null })}>Add a pension</AddButton>}>
       {registers.pensions.length === 0 ? (
-        <EmptyState size="sm" icon={PiggyBank} title="No workplace pension" body="An employer must enrol staff in a workplace pension. Add the scheme with its duties start date, and the re-declaration deadlines follow." />
+        <QuietEmpty icon={PiggyBank} title="No workplace pension" body="An employer must enrol staff in a workplace pension. Add the scheme with its duties start date, and the re-declaration deadlines follow." />
       ) : (
         <RowList
           items={registers.pensions}
@@ -371,7 +371,7 @@ function Links({ registers, onOpen }: { registers: ClientRegisters; onOpen: OnOp
   return (
     <GlassCard title="Linked clients" subtitle="Shown on both clients’ files" actions={<AddButton onClick={() => onOpen({ kind: 'link', link: null })}>Link a client</AddButton>}>
       {registers.links.length === 0 ? (
-        <EmptyState size="sm" icon={Link2} title="No links yet" body="Link directors to their companies, spouses, group companies and trusts, so each client’s file shows the others." />
+        <QuietEmpty icon={Link2} title="No links yet" body="Link directors to their companies, spouses, group companies and trusts, so each client’s file shows the others." />
       ) : (
         <ul className="-my-1 divide-y divide-line/10">
           {registers.links.map((l) => (

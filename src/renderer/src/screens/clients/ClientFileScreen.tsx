@@ -168,7 +168,7 @@ function ClientHeader({ client: c, onAssign, onReferences }: { client: Client; o
           </GlassButton>
         )}
       </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
+      <dl className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-6 gap-y-3">
         {c.companyNumber && <KeyReference label="Company number" value={c.companyNumber} note={c.referenceNotes.companyNumber} />}
         {c.utr && <KeyReference label={company ? 'UTR' : 'SA UTR'} value={c.utr} display={formatUtr(c.utr)} note={c.referenceNotes.utr} />}
         {c.ctUtr && <KeyReference label="CT UTR" value={c.ctUtr} display={formatUtr(c.ctUtr)} note={c.referenceNotes.ctUtr} />}
