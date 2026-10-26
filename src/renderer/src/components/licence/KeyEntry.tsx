@@ -10,10 +10,11 @@
  * partners and managers see it (the screens say who can enter keys).
  */
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import { CalendarRange, CircleCheck, ClipboardPaste, KeyRound, MonitorSmartphone, TriangleAlert, Wrench } from 'lucide-react'
+import { CalendarRange, CircleCheck, ClipboardPaste, Code2, KeyRound, MonitorSmartphone, TriangleAlert, Wrench } from 'lucide-react'
 import { keyShape, keyShapeProblem, type LicenceActivation, type LicenceKeyPreview } from '@shared/contracts/licence'
 import { formatCivilDate } from '@shared/domain/dates'
 import { useApiMutation, type ApiCallError } from '../../lib/api'
+import { useReducedMotion } from '../../theme'
 import { cx } from '../../lib/cx'
 import { Field, GlassButton, GlassPanel, Reference, TextArea, toast } from '../ui'
 import { covers } from './words'
@@ -22,12 +23,14 @@ export interface KeyEntryProps {
   /** Called once a key is entered (the setup wizard moves on). */
   onEntered?: (result: LicenceActivation) => void
   autoFocus?: boolean
+  /** A copy run from source (the status says so): a footnote says it accepts development keys too. */
+  development?: boolean
   className?: string
 }
 
 const NO_KEY_ON_CLIPBOARD = 'There’s no licence key on the clipboard. Copy the whole key from Bitopi’s email, then choose Paste key again.'
 
-export function KeyEntry({ onEntered, autoFocus = false, className }: KeyEntryProps): JSX.Element {
+export function KeyEntry({ onEntered, autoFocus = false, development = false, className }: KeyEntryProps): JSX.Element {
   const [text, setText] = useState('')
   const [showShape, setShowShape] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -35,6 +38,7 @@ export function KeyEntry({ onEntered, autoFocus = false, className }: KeyEntryPr
   const box = useRef<HTMLTextAreaElement>(null)
   const enterButton = useRef<HTMLButtonElement>(null)
   const previewId = useId()
+  const reduceMotion = useReducedMotion()
 
   const shape = keyShape(text)
   const shapeProblem = showShape ? keyShapeProblem(shape) : null
@@ -66,6 +70,8 @@ export function KeyEntry({ onEntered, autoFocus = false, className }: KeyEntryPr
       if (result.kind === 'clock_reset') toast.success('Clock check reset', { description: 'Days are counted from today’s date again.' })
       else toast.success(`Licence key entered: valid until ${formatCivilDate(result.newValidUntil)}`, { description: result.licensedTo ? `Licensed to ${result.licensedTo}.` : undefined })
       onEntered?.(result)
+      // The new status is at the top of the screen; bring it into view (in the shell, not the wizard).
+      document.getElementById('main')?.querySelector('h1')?.scrollIntoView?.({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' })
     },
     onError: refused
   })
@@ -140,6 +146,12 @@ export function KeyEntry({ onEntered, autoFocus = false, className }: KeyEntryPr
           </GlassButton>
           {shape.kind === 'complete' && !error && <span className="text-xs text-fg-subtle">The right length for a key. Check it to see who it names.</span>}
         </div>
+      )}
+      {development && !preview && (
+        <p className="flex items-start gap-2 text-xs leading-5 text-fg-subtle">
+          <Code2 size={13} aria-hidden className="mt-[3px] shrink-0" />
+          This copy runs from source, so it also accepts development keys (npm run licence -- issue --dev). An installed copy never does.
+        </p>
       )}
       <div aria-live="polite" id={previewId}>
         {preview && (

@@ -47,6 +47,8 @@ export default function LicenceScreen(_props: ScreenProps): JSX.Element {
 function subtitleFor(s: LicenceStatus): string {
   if (s.state === 'trial') return s.licensedTo && s.pendingFrom ? `On the free trial; licensed to ${s.licensedTo} from ${formatCivilDate(s.pendingFrom)}` : 'On the free trial'
   if (s.state === 'trial_expired') return 'The free trial has ended'
+  if (s.state === 'grace') return s.licensedTo ? `The licence for ${s.licensedTo} has ended: grace until ${formatCivilDate(s.graceEndsOn)}` : 'The licence has ended'
+  if (s.state === 'expired') return s.licensedTo ? `The licence for ${s.licensedTo} has ended` : 'The licence has ended'
   return licenceLabel(s)
 }
 
@@ -69,21 +71,9 @@ function Licence({ status, firmName }: { status: LicenceStatus; firmName: string
               {!status.configured ? (
                 <p className="text-[13px] leading-5 text-fg-muted">This copy of AETERNA CRM can’t check keys yet; the notice above says what to do.</p>
               ) : canEnter ? (
-                <KeyEntry />
+                <KeyEntry development={status.development} />
               ) : (
                 <p className="text-[13px] leading-5 text-fg-muted">A partner or manager enters licence keys. Ask one to enter the firm’s key here, or in Settings → Licence.</p>
-              )}
-            </GlassCard>
-            <GlassCard title="Keys on this PC" subtitle="Every key entered here, and whether it counts today.">
-              {keys.isPending ? (
-                <>
-                  <Skeleton lines={3} width="100%" height={28} />
-                  <VisuallyHidden>Loading the keys…</VisuallyHidden>
-                </>
-              ) : keys.isError ? (
-                <LoadProblem size="sm" title="The keys couldn’t be read" error={keys.error} onRetry={() => void keys.refetch()} retrying={keys.isFetching} />
-              ) : (
-                <KeyHistory keys={keys.data.keys} canEnterKeys={keys.data.canEnterKeys} />
               )}
             </GlassCard>
           </div>
@@ -139,6 +129,18 @@ function Licence({ status, firmName }: { status: LicenceStatus; firmName: string
             </GlassCard>
           </aside>
         </div>
+        <GlassCard title="Keys on this PC" subtitle="Every key entered here, and whether it counts today.">
+          {keys.isPending ? (
+            <>
+              <Skeleton lines={3} width="100%" height={28} />
+              <VisuallyHidden>Loading the keys…</VisuallyHidden>
+            </>
+          ) : keys.isError ? (
+            <LoadProblem size="sm" title="The keys couldn’t be read" error={keys.error} onRetry={() => void keys.refetch()} retrying={keys.isFetching} />
+          ) : (
+            <KeyHistory keys={keys.data.keys} canEnterKeys={keys.data.canEnterKeys} />
+          )}
+        </GlassCard>
       </div>
     </>
   )

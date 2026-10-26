@@ -3,10 +3,11 @@
  * the big validity date with the days left, whose licence it is, and the
  * notices that apply now (only those): the reminder, the grace, read-only,
  * a clock set back, a licence waiting to start, a copy that can't check
- * keys yet, a copy run from source.
+ * keys yet. (A copy run from source says so under the key box instead:
+ * KeyEntry's footnote.)
  */
 import type { ReactNode } from 'react'
-import { CalendarClock, Clock3, Code2, Hourglass, KeyRound, Lock, ShieldAlert, ShieldQuestion, type LucideIcon } from 'lucide-react'
+import { CalendarClock, Clock3, Hourglass, KeyRound, Lock, ShieldAlert, ShieldQuestion, type LucideIcon } from 'lucide-react'
 import { dayCount, type LicenceStatus } from '@shared/contracts/licence'
 import { formatCivilDate } from '@shared/domain/dates'
 import { cx } from '../../lib/cx'
@@ -118,15 +119,14 @@ export function LicenceNotices({ status: s, machineCode }: { status: LicenceStat
   const notices: JSX.Element[] = []
   if (s.state === 'grace') {
     notices.push(
-      <Notice key="grace" id="grace" icon={Hourglass} tone="danger" title={`The licence ended on ${date(s.validUntil)}: ${dayCount(s.daysRemaining)} of grace left`}>
-        Everything keeps working until {date(s.graceEndsOn)}. After that AETERNA CRM becomes read-only until a renewal key is entered. Renew with Bitopi on {SUPPORT}.
+      <Notice key="grace" id="grace" icon={Hourglass} tone="danger" title={`Renew within ${dayCount(s.daysRemaining)} to keep making changes`}>
+        After {date(s.graceEndsOn)} AETERNA CRM becomes read-only until a renewal key is entered. Renew with Bitopi on {SUPPORT}, then enter the key below.
       </Notice>
     )
   } else if (s.readOnly) {
     notices.push(
       <Notice key="read-only" id="read-only" icon={Lock} tone="info" title="AETERNA CRM is read-only">
-        {s.state === 'trial_expired' ? 'The free trial has ended.' : `The licence ended on ${date(s.validUntil)} and its grace on ${date(s.graceEndsOn)}.`} Everything can still be
-        viewed, searched, printed and exported. Enter a licence key to make changes again; a licence is {PRICE} from Bitopi ({SUPPORT}).
+        Everything can still be viewed, searched, printed and exported. Enter a licence key to make changes again: a licence is {PRICE} from Bitopi, on {SUPPORT}.
       </Notice>
     )
   } else if (s.remind && s.state === 'licensed') {
@@ -142,10 +142,11 @@ export function LicenceNotices({ status: s, machineCode }: { status: LicenceStat
       </Notice>
     )
   }
-  if (s.pendingFrom) {
+  // While licensed, a renewal's days are already in the date above; elsewhere the start is news.
+  if (s.pendingFrom && s.state !== 'licensed') {
     notices.push(
       <Notice key="pending" id="pending" icon={KeyRound} tone="info" title={`A licence entered here starts on ${date(s.pendingFrom)}`}>
-        {s.state === 'trial' ? 'The free trial carries on until then, so no time is lost.' : 'Its days follow on from the period before it.'}
+        {s.state === 'trial' ? 'The free trial carries on until then, so no time is lost.' : 'Until then AETERNA CRM stays as it is now.'}
       </Notice>
     )
   }
@@ -168,13 +169,6 @@ export function LicenceNotices({ status: s, machineCode }: { status: LicenceStat
     notices.push(
       <Notice key="configured" id="configured" icon={ShieldQuestion} tone="info" title="This copy can’t check licence keys yet">
         It was built before Bitopi’s signing key was added, so the free trial works as normal but a key can’t be entered. Contact Bitopi on {SUPPORT} for the current version.
-      </Notice>
-    )
-  }
-  if (s.development) {
-    notices.push(
-      <Notice key="development" id="development" icon={Code2} tone="neutral" title="A copy run from source">
-        It also accepts development keys (npm run licence -- issue --dev), which an installed copy never does.
       </Notice>
     )
   }

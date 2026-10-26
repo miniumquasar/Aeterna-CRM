@@ -33,7 +33,7 @@ export default function LicenceSection(): JSX.Element {
         {!s.configured ? (
           <p className="text-[13px] leading-5 text-fg-muted">This copy of AETERNA CRM can’t check keys yet; the notice above says what to do.</p>
         ) : canEnter ? (
-          <KeyEntry />
+          <KeyEntry development={s.development} />
         ) : (
           <p className="text-[13px] leading-5 text-fg-muted">A partner or manager enters licence keys.</p>
         )}

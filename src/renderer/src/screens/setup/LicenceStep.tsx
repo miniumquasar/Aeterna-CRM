@@ -48,7 +48,9 @@ export default function LicenceStep(props: SetupStepProps): JSX.Element {
 }
 
 function Step({ licence: s, next, back, isFirst }: SetupStepProps & { licence: LicenceStatus }): JSX.Element {
-  const [choice, setChoice] = useState<Choice>(s.state === 'trial_expired' ? 'key' : 'trial')
+  // The trial always comes first, so grace and read-only both mean it is over.
+  const trialUsed = s.state === 'trial_expired' || s.state === 'expired' || s.state === 'grace'
+  const [choice, setChoice] = useState<Choice>(trialUsed ? 'key' : 'trial')
   const start = useApiMutation('licence.chooseTrial', {
     invalidates: ['licence.status', 'setup.status'],
     onSuccess: (after) => {
@@ -59,7 +61,7 @@ function Step({ licence: s, next, back, isFirst }: SetupStepProps & { licence: L
   })
 
   // Already licensed (a key entered on this PC before, or one from an earlier installation).
-  if (s.state === 'licensed' || s.state === 'grace') {
+  if (s.state === 'licensed') {
     return (
       <div>
         <GlassPanel tone="success" padding="md">
@@ -78,21 +80,20 @@ function Step({ licence: s, next, back, isFirst }: SetupStepProps & { licence: L
     )
   }
 
-  const trialUsed = s.state === 'trial_expired' || s.state === 'expired'
   const chosen = !!s.trialChosenAt
+  // The chosen card's check sits in its top corner: the descriptions keep clear of it.
+  const clear = (text: string): ReactNode => <span className="block pr-6">{text}</span>
   const options = [
     {
       value: 'trial' as const,
       label: chosen ? 'Carry on with the free trial' : `Start the ${TRIAL_DAYS}-day free trial`,
-      description: trialUsed
-        ? 'The free trial on this PC has already been used.'
-        : `Every feature, until ${formatCivilDate(s.validUntil)} (${dayCount(s.daysRemaining)}). A key can be entered at any time before then.`,
+      description: clear(trialUsed ? 'The free trial on this PC has already been used.' : `Every feature until ${formatCivilDate(s.validUntil)} (${dayCount(s.daysRemaining)}). A key can be entered at any time.`),
       disabled: trialUsed
     },
     {
       value: 'key' as const,
       label: 'Enter a licence key',
-      description: s.configured ? `The firm already has a key from Bitopi (${PRICE}, for every PC in the firm).` : 'This copy can’t check keys yet. The free trial works as normal.',
+      description: clear(s.configured ? 'The firm already has a key from Bitopi. One key covers every PC in the firm.' : 'This copy can’t check keys yet. The free trial works as normal.'),
       disabled: !s.configured
     }
   ]
@@ -100,22 +101,33 @@ function Step({ licence: s, next, back, isFirst }: SetupStepProps & { licence: L
   return (
     <div>
       <p className="mb-4 text-sm leading-6 text-fg-muted">
-        AETERNA CRM is licensed to the firm, for every PC it uses. Start with the free trial, or enter the key Bitopi sent.
+        AETERNA CRM is licensed to the firm, for every PC it uses, at {PRICE}. Start with the free trial, or enter the key Bitopi sent.
       </p>
-      {trialUsed && (
-        <GlassPanel tone="info" padding="sm" className="mb-4">
+      {s.state === 'grace' ? (
+        <GlassPanel tone="danger" padding="sm" className="mb-4">
           <p className="flex items-start gap-2.5 text-[13px] leading-5 text-fg">
-            <Lock size={16} aria-hidden className="mt-0.5 shrink-0 text-info" />
+            <Hourglass size={16} aria-hidden className="mt-0.5 shrink-0 text-danger" />
             <span>
-              The free trial on this PC has already been used, so AETERNA CRM is read-only until a licence key is entered. Everything can still be viewed and exported.
+              {`${s.licensedTo ? `The licence for ${s.licensedTo}` : 'The licence'} ended on ${formatCivilDate(s.validUntil)}. Everything keeps working until ${formatCivilDate(s.graceEndsOn)} (${dayCount(s.daysRemaining)}); enter the renewal key to carry on after that.`}
             </span>
           </p>
         </GlassPanel>
+      ) : (
+        trialUsed && (
+          <GlassPanel tone="info" padding="sm" className="mb-4">
+            <p className="flex items-start gap-2.5 text-[13px] leading-5 text-fg">
+              <Lock size={16} aria-hidden className="mt-0.5 shrink-0 text-info" />
+              <span>
+                The free trial on this PC has already been used, so AETERNA CRM is read-only until a licence key is entered. Everything can still be viewed and exported.
+              </span>
+            </p>
+          </GlassPanel>
+        )
       )}
       <RadioCards label="Trial or licence key" value={choice} onChange={setChoice} options={options} columns={2} choiceAttribute="data-licence-choice" />
       {choice === 'key' && s.configured && (
         <div className="mt-5">
-          <KeyEntry autoFocus onEntered={() => next()} />
+          <KeyEntry autoFocus development={s.development} onEntered={() => next()} />
         </div>
       )}
       {choice === 'trial' && !trialUsed && (

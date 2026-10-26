@@ -119,7 +119,7 @@ export function headlineFor(s: LicenceStatus): Headline {
       return {
         label: 'Licence ended on',
         date: longDate(s.validUntil),
-        detail: `Everything keeps working until ${date(s.graceEndsOn)}: ${dayCount(s.daysRemaining)} of grace left.`,
+        detail: `Grace: everything keeps working until ${date(s.graceEndsOn)}, then read-only.`,
         badge: { label: 'Grace', tone: 'danger' },
         ring: ring('danger')
       }
