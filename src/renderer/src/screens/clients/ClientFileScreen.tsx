@@ -1,37 +1,118 @@
 /**
- * The client file: one client's header and its tabs (clientFileTabs.ts).
- * Owned by the clients domain, which adds the header (status, assignee,
- * key references, quick actions) from clients.get.
+ * The client file: the client's header — name, code, type, status, who
+ * looks after them and their partner, the key references with copy buttons
+ * (sealed ones masked until shown) and quick actions — then the tabs every
+ * domain fills (clientFileTabs.ts). A client that isn't there, or isn't the
+ * person's, says so calmly; the tabs stay, each saying the same.
  */
-import { Suspense } from 'react'
-import { ArrowLeft, FolderOpen } from 'lucide-react'
+import { Suspense, useState } from 'react'
+import { ArrowLeft, FolderOpen, ListPlus, Mail, Pencil, Phone, TriangleAlert, UserCog } from 'lucide-react'
+import { CLIENT_TYPE_LABELS, hasCompanyRecord, isPerson, type Client } from '@shared/contracts/clients'
+import { companyStatusLabel, companyStatusNeedsLook } from '@shared/domain/client-status'
+import { formatAccountsOfficeReference, formatUtr, formatVatNumber } from '@shared/domain/references'
 import { roleAtLeast } from '@shared/domain/roles'
-import { EmptyState, GlassButton, Loading, PageHeader, Tabs } from '@renderer/components/ui'
+import { GlassBadge, GlassButton, GlassPanel, Loading, PageHeader, Skeleton, Tabs } from '@renderer/components/ui'
+import { ApiCallError, useApiQuery } from '@renderer/lib/api'
+import { plural } from '@renderer/lib/format'
 import type { ScreenProps } from '@renderer/navigation/routes'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { CLIENT_FILE_TABS } from './clientFileTabs'
+import { ClientEditDialog } from './ClientEditDialog'
+import { KeyReference, PersonChip, SealedReference, StatusBadge } from './kit/ui'
+
+type EditAt = 'details' | 'references' | 'contact' | 'practice'
 
 export default function ClientFileScreen({ params }: ScreenProps): JSX.Element {
   const actor = useActor()
   const clientId = typeof params.clientId === 'number' && params.clientId > 0 ? params.clientId : null
   const tabs = CLIENT_FILE_TABS.filter((t) => roleAtLeast(actor?.role, t.minRole))
   const current = tabs.find((t) => t.id === params.tab) ?? tabs[0]
-  const back = <GlassButton variant="ghost" icon={ArrowLeft} onClick={() => navigate('clients')}>All clients</GlassButton>
+  const client = useApiQuery('clients.get', { id: clientId ?? 0 }, { enabled: clientId !== null })
+  const [editing, setEditing] = useState<EditAt | null>(null)
+  const back = (
+    <GlassButton variant="ghost" icon={ArrowLeft} onClick={() => navigate('clients')}>
+      All clients
+    </GlassButton>
+  )
 
   // No tab is open while the person signed in is still being read (or has just signed out).
   if (clientId === null || !current) {
     return (
       <>
         <PageHeader title="Client file" icon={FolderOpen} actions={back} />
-        <EmptyState title="No client chosen" body="Open a client from the client list or Go to… (Ctrl+K)." action={back} />
+        <GlassPanel className="text-sm text-fg-muted">Open a client from the client list, or find one with Go to… (Ctrl+K).</GlassPanel>
       </>
     )
   }
+
+  const c = client.data
+  const problem = client.error instanceof ApiCallError ? client.error.code : client.isError ? 'other' : null
   const Tab = current.component
+
+  let header: JSX.Element
+  if (c) {
+    header = (
+      <PageHeader
+        title={c.name}
+        eyebrow={`${c.code} · ${CLIENT_TYPE_LABELS[c.type]}`}
+        subtitle={c.tradingName ? `Trading as ${c.tradingName}` : undefined}
+        icon={FolderOpen}
+        actions={
+          <>
+            {back}
+            <GlassButton icon={Mail} onClick={() => navigate('communications', { clientId: c.id, compose: 'email' })}>
+              Email
+            </GlassButton>
+            <GlassButton icon={Phone} onClick={() => navigate('communications', { clientId: c.id, log: 'call' })}>
+              Log a call
+            </GlassButton>
+            <GlassButton icon={ListPlus} onClick={() => navigate('tasks', { clientId: c.id, new: 'task' })}>
+              New task
+            </GlassButton>
+            <GlassButton variant="primary" icon={Pencil} onClick={() => setEditing('details')} data-testid="client-edit">
+              Edit
+            </GlassButton>
+          </>
+        }
+      >
+        <ClientHeader client={c} onAssign={() => setEditing('practice')} onReferences={() => setEditing('references')} />
+      </PageHeader>
+    )
+  } else if (problem) {
+    header = (
+      <PageHeader
+        title={problem === 'not_found' ? 'Client not found' : problem === 'forbidden' ? 'Not one of your clients' : 'Client file'}
+        subtitle={problem === 'not_found' ? 'This client isn’t in the practice: it may have been deleted.' : problem === 'forbidden' ? 'A manager or a partner can give it to you.' : 'The client couldn’t be read just now.'}
+        icon={FolderOpen}
+        actions={back}
+      />
+    )
+  } else {
+    header = (
+      <PageHeader
+        title={
+          <>
+            <span className="sr-only">Opening the client file</span>
+            <Skeleton width="14rem" height={26} className="mt-1" />
+          </>
+        }
+        eyebrow="Client file"
+        icon={FolderOpen}
+        actions={back}
+      >
+        <GlassPanel padding="sm" className="flex flex-wrap gap-6" aria-hidden>
+          <Skeleton width="8rem" />
+          <Skeleton width="10rem" />
+          <Skeleton width="9rem" />
+        </GlassPanel>
+      </PageHeader>
+    )
+  }
+
   return (
     <>
-      <PageHeader title="Client file" eyebrow={`Client ${clientId}`} icon={FolderOpen} actions={back} />
+      {header}
       <Tabs
         label="Client file"
         tabs={tabs.map((t) => ({ id: t.id, label: t.title, icon: t.icon }))}
@@ -42,6 +123,70 @@ export default function ClientFileScreen({ params }: ScreenProps): JSX.Element {
           <Tab clientId={clientId} />
         </Suspense>
       </Tabs>
+      {editing && c && <ClientEditDialog client={c} startAt={editing} onClose={() => setEditing(null)} />}
     </>
+  )
+}
+
+function ClientHeader({ client: c, onAssign, onReferences }: { client: Client; onAssign: () => void; onReferences: () => void }): JSX.Element {
+  const notes = Object.keys(c.referenceNotes).length
+  const company = hasCompanyRecord(c.type)
+  const person = isPerson(c.type)
+  const ch = companyStatusNeedsLook(c.companyStatus) ? companyStatusLabel(c.companyStatus) : null
+  return (
+    <GlassPanel padding="sm" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+        <span className="flex items-center gap-2">
+          <StatusBadge status={c.status} />
+          {c.noLonger === 'Dissolved' && c.status !== 'dissolved' && <GlassBadge tone="neutral">Dissolved at Companies House</GlassBadge>}
+          {ch && !c.noLonger && (
+            <GlassBadge tone="warning" icon={TriangleAlert}>
+              Companies House: {ch}
+            </GlassBadge>
+          )}
+        </span>
+        <span className="flex items-center gap-2 text-fg-muted">
+          Looked after by
+          <span className="text-fg">
+            <PersonChip person={c.assignedTo} fallback="nobody yet" />
+          </span>
+        </span>
+        <span className="flex items-center gap-2 text-fg-muted">
+          Partner
+          <span className="text-fg">
+            <PersonChip person={c.partner} fallback="not chosen" />
+          </span>
+        </span>
+        {c.can.assign && (
+          <GlassButton size="sm" variant="ghost" icon={UserCog} onClick={onAssign} data-print="hide">
+            Assign
+          </GlassButton>
+        )}
+        {notes > 0 && (
+          <GlassButton size="sm" variant="ghost" icon={TriangleAlert} onClick={onReferences} className="text-warning" data-print="hide">
+            {plural(notes, 'reference')} to look at
+          </GlassButton>
+        )}
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
+        {c.companyNumber && <KeyReference label="Company number" value={c.companyNumber} note={c.referenceNotes.companyNumber} />}
+        {c.utr && <KeyReference label={company ? 'UTR' : 'SA UTR'} value={c.utr} display={formatUtr(c.utr)} note={c.referenceNotes.utr} />}
+        {c.ctUtr && <KeyReference label="CT UTR" value={c.ctUtr} display={formatUtr(c.ctUtr)} note={c.referenceNotes.ctUtr} />}
+        {(person || c.nino.set) && <SealedReference label="NI number" set={c.nino.set} reveal={{ kind: 'client', id: c.id, field: 'nino' }} note={c.referenceNotes.nino} />}
+        {c.vatNumber && <KeyReference label="VAT number" value={c.vatNumber} display={formatVatNumber(c.vatNumber)} note={c.referenceNotes.vatNumber} />}
+        {c.payeRef && <KeyReference label="PAYE reference" value={c.payeRef} note={c.referenceNotes.payeRef} />}
+        {c.accountsOfficeRef && <KeyReference label="Accounts Office" value={c.accountsOfficeRef} display={formatAccountsOfficeReference(c.accountsOfficeRef)} note={c.referenceNotes.accountsOfficeRef} />}
+        {c.charityNumber && <KeyReference label="Charity number" value={c.charityNumber} note={c.referenceNotes.charityNumber} />}
+        {company && c.chAuthCode.set && <SealedReference label="Auth code" set reveal={{ kind: 'client', id: c.id, field: 'chAuthCode' }} note={c.referenceNotes.chAuthCode} />}
+        {!c.companyNumber && !c.utr && !c.ctUtr && !c.vatNumber && !c.payeRef && !person && !c.nino.set && (
+          <div className="col-span-full flex items-center gap-2 text-[13px] text-fg-muted">
+            No references held yet.
+            <GlassButton size="sm" variant="ghost" onClick={onReferences} data-print="hide">
+              Add them
+            </GlassButton>
+          </div>
+        )}
+      </dl>
+    </GlassPanel>
   )
 }

@@ -1,13 +1,35 @@
 /**
- * Clients in Go to… (Ctrl+K): names, codes, company numbers and other
- * names. Owned by the clients domain, which fills in search() with its
- * clients search channel; until then it finds nothing.
+ * Clients in Go to… (Ctrl+K): found by name, trading name or another name,
+ * code, company number, a reference, or a person at the client — the same
+ * search as the client list. A client the practice no longer acts for says
+ * so (Former client, Ceased, Dissolved). Owned by the clients domain.
  */
-import type { SearchProvider } from '@renderer/navigation/searchProviders'
+import { FolderOpen, FolderX } from 'lucide-react'
+import { CLIENT_TYPE_LABELS } from '@shared/contracts/clients'
+import { call } from '@renderer/lib/api'
+import type { SearchProvider, SearchResult } from '@renderer/navigation/searchProviders'
 
 export const clientsSearchProvider: SearchProvider = {
   id: 'clients',
   heading: 'Clients',
   minQueryLength: 1,
-  search: () => []
+  async search(query): Promise<readonly SearchResult[]> {
+    const text = query.trim()
+    if (!text) return []
+    let found
+    try {
+      found = await call('clients.search', { query: text, limit: 8 })
+    } catch {
+      // Signed out, or the main process is busy: Go to… shows the other providers' results.
+      return []
+    }
+    return found.map((c) => ({
+      id: `clients:${c.id}`,
+      title: c.name,
+      subtitle: [c.noLonger, c.matchedOn ?? CLIENT_TYPE_LABELS[c.type]].filter(Boolean).join(' · '),
+      icon: c.noLonger ? FolderX : FolderOpen,
+      hint: c.code,
+      perform: (ctx) => ctx.navigate('clientFile', { clientId: c.id })
+    }))
+  }
 }
