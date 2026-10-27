@@ -10,7 +10,7 @@ import { INVOICE_KINDS, INVOICE_KIND_LABELS, VAT_RATES, VAT_RATE_LABELS, VAT_RAT
 import { vatOn } from '@shared/domain/money'
 import { Amount, DateInput, Field, GlassButton, MoneyInput, Segmented, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
-import { call, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatDate, formatMoney } from '@renderer/lib/format'
 import { ClientPicker } from '@renderer/screens/clients/kit/fields'
@@ -77,11 +77,16 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
     invoice && invoice.lines.length ? invoice.lines.map((l) => ({ key: nextKey++, description: l.description, service: l.service ?? 'none', netPence: l.netPence, vatRate: l.vatRate })) : [emptyLine(defaultVatRate)]
   )
   const [lineErrors, setLineErrors] = useState<Record<number, string>>({})
+  // A typing mistake in a line's amount box, kept apart from lineErrors so editing the description can't hide it.
+  const [amountErrors, setAmountErrors] = useState<Record<number, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState<string | null>(null)
   const [issuing, setIssuing] = useState(false)
+  // The draft this editor saves to: set by the first save, so a retry after a refused issue changes that draft rather than making another.
+  const [draftId, setDraftId] = useState<number | null>(invoice?.id ?? null)
   const targets = useApiQuery('invoices.list', { clientId: client?.id ?? 0, filter: 'all', kind: 'invoice', limit: 200 }, { enabled: client !== null && kind === 'credit_note' })
   const save = useApiMutation('invoices.save', { invalidates: WORK_QUERIES })
+  const issue = useApiMutation('invoices.issue', { invalidates: WORK_QUERIES })
   const remove = useApiMutation('invoices.delete', { invalidates: WORK_QUERIES })
   const clear = (field: string): void => setErrors((e) => (field in e ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== field)) : e))
 
@@ -105,7 +110,8 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
       else cleaned.push({ description: l.description.trim(), service: l.service === 'none' ? null : l.service, netPence: l.netPence, vatRate: l.vatRate })
     }
     if (Object.keys(lineProblems).length) setLineErrors(lineProblems)
-    if (Object.keys(next).length || Object.keys(lineProblems).length || Object.values(errors).some(Boolean)) {
+    const mistyped = lines.some((l) => l.key in amountErrors)
+    if (Object.keys(next).length || Object.keys(lineProblems).length || mistyped || Object.values(errors).some(Boolean)) {
       setErrors((e) => ({ ...e, ...next }))
       return null
     }
@@ -123,13 +129,16 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
     else setProblem(f.message)
   }
 
+  const busy = save.isPending || issuing
   const saveDraft = (): void => {
+    if (busy) return
     setProblem(null)
     const v = values()
     if (!v) return
-    save.mutate(invoice ? { id: invoice.id, values: v } : { values: v }, {
+    save.mutate(draftId !== null ? { id: draftId, values: v } : { values: v }, {
       onSuccess: (r) => {
-        toast.success(invoice ? 'Draft saved' : `Draft ${INVOICE_KIND_LABELS[kind].toLowerCase()} made`, { description: `${r.invoice.client.name} · ${formatMoney(r.invoice.grossPence)}` })
+        setDraftId(r.invoice.id)
+        toast.success(draftId !== null ? 'Draft saved' : `Draft ${INVOICE_KIND_LABELS[kind].toLowerCase()} made`, { description: `${r.invoice.client.name} · ${formatMoney(r.invoice.grossPence)}` })
         onSaved(r.invoice.id)
       },
       onError: fail
@@ -137,11 +146,17 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
   }
 
   const saveAndIssue = async (): Promise<void> => {
+    if (busy) return
     setProblem(null)
     const v = values()
     if (!v) return
     if (v.lines!.length === 0) {
       setErrors((e) => ({ ...e, lines: `Add at least one line before issuing the ${INVOICE_KIND_LABELS[kind].toLowerCase()}.` }))
+      return
+    }
+    // Issuing dates an undated invoice today, and the due date can't be before that (as invoices.issue checks).
+    if (!invoiceDate && dueDate && dueDate < today) {
+      setErrors((e) => ({ ...e, dueDate: `The due date can’t be before today, the date the ${INVOICE_KIND_LABELS[kind].toLowerCase()} gets when it is issued.` }))
       return
     }
     const ok = await confirm({
@@ -151,13 +166,17 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
     })
     if (!ok) return
     setIssuing(true)
+    let madeDraft = false
     try {
-      const saved = await call('invoices.save', invoice ? { id: invoice.id, values: v } : { values: v })
-      const issued = await call('invoices.issue', { id: saved.invoice.id, invoiceDate, dueDate })
+      const saved = await save.mutateAsync(draftId !== null ? { id: draftId, values: v } : { values: v })
+      madeDraft = draftId === null
+      setDraftId(saved.invoice.id)
+      const issued = await issue.mutateAsync({ id: saved.invoice.id, invoiceDate, dueDate })
       toast.success(`${INVOICE_KIND_LABELS[kind]} ${issued.invoice.number} issued`, { description: issued.note ?? undefined })
       onSaved(issued.invoice.id)
     } catch (err) {
       fail(err)
+      if (madeDraft) toast.info(`Saved as a draft ${INVOICE_KIND_LABELS[kind].toLowerCase()}, not issued`, { description: 'Put right what’s shown, then issue it again.' })
     } finally {
       setIssuing(false)
     }
@@ -178,7 +197,6 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
     )
   }
 
-  const busy = save.isPending || issuing
   return (
     <WorkFormDialog
       open
@@ -187,7 +205,7 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
       description={invoice ? `${invoice.client.name} (${invoice.client.code})` : 'A draft until it is issued, when it gets its number'}
       size="xl"
       saveLabel="Save draft"
-      saving={save.isPending}
+      saving={busy}
       onSave={saveDraft}
       onRemove={invoice ? () => void del() : undefined}
       removeLabel="Delete draft"
@@ -286,7 +304,7 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
                     setLineErrors((le) => (l.key in le ? Object.fromEntries(Object.entries(le).filter(([k]) => Number(k) !== l.key)) : le))
                   }}
                   label={`Line ${i + 1}’s amount`}
-                  onValidityChange={(msg) => setLineErrors((le) => (msg ? { ...le, [l.key]: msg } : l.key in le ? Object.fromEntries(Object.entries(le).filter(([k]) => Number(k) !== l.key)) : le))}
+                  onValidityChange={(msg) => setAmountErrors((ae) => (msg ? { ...ae, [l.key]: msg } : l.key in ae ? Object.fromEntries(Object.entries(ae).filter(([k]) => Number(k) !== l.key)) : ae))}
                 />
                 <Select aria-label={`Line ${i + 1}: VAT rate`} value={l.vatRate} options={VAT_OPTIONS} onChange={(v) => setLine(l.key, { vatRate: v })} />
                 <span className="flex h-9 flex-col items-end justify-center text-sm">
@@ -302,9 +320,9 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
                   onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
                 />
               </div>
-              {lineErrors[l.key] && (
+              {(amountErrors[l.key] ?? lineErrors[l.key]) && (
                 <p role="alert" className="mt-1 px-1 text-[13px] text-danger">
-                  {lineErrors[l.key]}
+                  {amountErrors[l.key] ?? lineErrors[l.key]}
                 </p>
               )}
             </div>
