@@ -17,7 +17,7 @@ import type { Emit } from '../events'
 import { resolveActor } from '../ipc/context'
 import type { JobContext } from '../jobs'
 import type { Logger } from '../app/logger'
-import { audiencesOf, notificationCounts, personalSettings, practiceSettings } from '../records/insights/notifications'
+import { audiencesOf, notificationCounts, personalSettings, practiceSettings, toNotification } from '../records/insights/notifications'
 import { isFor, refreshNotifications, type RaisedNotification } from './scheduler'
 
 export interface DesktopNotice {
@@ -94,6 +94,26 @@ async function currentPlatform(): Promise<NotifierPlatform> {
 /** The check runs 5 seconds after start, then every 5 minutes. */
 export const NOTIFICATION_CHECK = { name: 'insights.notifications', firstRunAfterMs: 5_000, everyMs: 5 * 60_000 } as const
 
+/** When the last tick ran: notifications other domains raised since then are announced too. Null before the first tick. */
+let lastTickAt: string | null = null
+
+/** Forgets the last tick (tests). */
+export function resetNotifier(): void {
+  lastTickAt = null
+}
+
+const SELECT = `SELECT n.id, n.kind, n.severity, n.title, n.body, n.client_id, c.name AS client_name, c.code AS client_code, n.route, n.route_params,
+    n.audience, n.recipient_id, n.created_at, n.read_at, n.done_at, n.done_reason
+  FROM notifications n LEFT JOIN clients c ON c.id = n.client_id`
+
+/** Open notifications raised (by any domain) since an instant, newest first. */
+export function raisedSince(db: Db, since: string): RaisedNotification[] {
+  return (db.prepare(`${SELECT} WHERE n.done_at IS NULL AND n.created_at > ? ORDER BY n.id DESC`).all(since) as Array<Parameters<typeof toNotification>[0] & { recipient_id: number | null }>).map((r) => ({
+    ...toNotification(r),
+    recipientId: r.recipient_id
+  }))
+}
+
 export interface PushDeps {
   db: Db
   now: Date
@@ -120,7 +140,9 @@ export function pushRaised(deps: PushDeps, created: readonly RaisedNotification[
       ...counts
     })
     const desktop = practiceSettings(deps.db).desktop && personalSettings(deps.db, me.id).desktop
-    if (desktop && !p.isFocused()) announce(mine, p, deps)
+    // The licence has its own daily desktop reminder (the licence domain), so it isn't shown twice.
+    const forDesktop = mine.filter((n) => !n.kind.startsWith('licence.'))
+    if (desktop && forDesktop.length && !p.isFocused()) announce(forDesktop, p, deps)
   }
   return counts
 }
@@ -137,13 +159,22 @@ function announce(items: readonly RaisedNotification[], p: NotifierPlatform, dep
   p.showDesktop({ title: `${items.length} new notifications`, body: `${items[0].title}, and ${items.length - 1} more. Open AETERNA CRM to go through them.`, onClick })
 }
 
-/** The background job's tick. */
+/**
+ * The background job's tick: the scheduler's own notices, plus anything
+ * another domain raised since the last tick (a follow-up, an AML review, a
+ * failed backup), announced the same way.
+ */
 export async function notifierTick(ctx: JobContext): Promise<void> {
   const p = await currentPlatform()
   const now = ctx.now()
+  const since = lastTickAt
+  lastTickAt = now.toISOString()
   const outcome = refreshNotifications(ctx.db, now)
-  if (outcome.created.length || outcome.resolved) ctx.log.info(`Notifications: ${outcome.created.length} raised, ${outcome.resolved} dealt with.`)
-  pushRaised({ db: ctx.db, now, emit: ctx.emit, log: ctx.log }, outcome.created, outcome.resolved, p)
+  const own = new Set(outcome.created.map((n) => n.id))
+  const others = since ? raisedSince(ctx.db, since).filter((n) => !own.has(n.id) && n.createdAt <= lastTickAt!) : []
+  const created = [...outcome.created, ...others]
+  if (created.length || outcome.resolved) ctx.log.info(`Notifications: ${created.length} raised, ${outcome.resolved} dealt with.`)
+  pushRaised({ db: ctx.db, now, emit: ctx.emit, log: ctx.log }, created, outcome.resolved, p)
 }
 
 /** Brings the list up to date now for the person asking (the bell, the Notifications list). */

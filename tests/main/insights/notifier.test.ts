@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Actor } from '@shared/domain/roles'
 import { createMemoryLogger } from '@main/app/logger'
 import type { Emit } from '@main/events'
-import { notifierTick, setNotifierPlatform, type DesktopNotice, type NotifierPlatform } from '@main/services/notifier'
+import { notify } from '@main/access/notify'
+import { notifierTick, resetNotifier, setNotifierPlatform, type DesktopNotice, type NotifierPlatform } from '@main/services/notifier'
 import { local, manager, partner, practice, staff, NOW, type Practice } from './helpers'
 
 interface Fake extends NotifierPlatform {
@@ -50,6 +51,7 @@ const tick = (): Promise<void> => {
 beforeEach(() => {
   fake = fakePlatform()
   setNotifierPlatform(fake)
+  resetNotifier()
   p = practice()
   events = []
 })
@@ -116,6 +118,22 @@ describe('the notifier', () => {
     // Four new deadlines (not more than five) come one by one in the app, as one on the desktop.
     expect(fake.shown).toEqual([{ title: '4 new notifications', body: expect.stringMatching(/, and 3 more\. Open AETERNA CRM to go through them\.$/), onClick: expect.any(Function) }])
     expect(events.find((e) => e.event === 'notifications.raised')).toMatchObject({ payload: { open: 4, items: expect.any(Array) } })
+  })
+
+  it('announces what another domain raised since the last tick, but never the licence on the desktop', async () => {
+    await tick()
+    const later = new Date(NOW.getTime() + 60_000)
+    notify(p.db, { audience: 'managers', kind: 'backup.failed', severity: 'danger', title: 'The automatic backup didn’t work', subjectKey: 'backup:automatic', route: 'settings', routeParams: { section: 'backups' } }, later)
+    notify(p.db, { audience: 'managers', kind: 'licence.reminder', severity: 'info', title: 'The licence ends in 12 days', dedupeKey: 'licence:x', route: 'licence' }, later)
+    notify(p.db, { recipientId: staff.id, kind: 'comms.followUpDue', severity: 'info', title: 'Follow up Alpha Ltd', subjectKey: 'followup:1', route: 'communications' }, later)
+    const emit: Emit = (event, payload) => void events.push({ event, payload })
+    await notifierTick({ db: p.db, log: createMemoryLogger(), now: () => new Date(later.getTime() + 1000), emit })
+    expect(events.find((e) => e.event === 'notifications.raised')).toMatchObject({ payload: { open: 2, items: [{ kind: 'licence.reminder' }, { kind: 'backup.failed' }] } })
+    expect(fake.shown.map((n) => n.title)).toEqual(['The automatic backup didn’t work'])
+    // Told once: the next tick has nothing new.
+    events = []
+    await notifierTick({ db: p.db, log: createMemoryLogger(), now: () => new Date(later.getTime() + 2000), emit })
+    expect(events).toEqual([])
   })
 
   it('says nothing when nothing changed', async () => {

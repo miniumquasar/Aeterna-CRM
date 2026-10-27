@@ -173,7 +173,7 @@ function DayChanges({ manager }: { manager: boolean }): JSX.Element {
             options={[
               { value: 'today', label: 'Today' },
               { value: 'yesterday', label: 'Yesterday' },
-              { value: 'other', label: 'A date', disabled: day === today || day === yesterday }
+              { value: 'other', label: 'A date' }
             ]}
           />
           <DateInput aria-label="Day" value={day} max={today} onChange={(v) => v && setDay(v)} className="w-40" />
