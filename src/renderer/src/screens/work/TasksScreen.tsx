@@ -42,6 +42,8 @@ export default function TasksScreen({ params }: ScreenProps): JSX.Element {
   const searchBox = useRef<HTMLInputElement>(null)
   const quickBox = useRef<HTMLInputElement>(null)
   const [quick, setQuick] = useState('')
+  // Set while a quick add is with the main process, so a second Enter (or key repeat) doesn't add the task again.
+  const quickAdding = useRef(false)
   const [selected, setSelected] = useState<Set<RowKey>>(new Set())
 
   // A link may open the list filtered, open a task, or start a new one for a client.
@@ -89,10 +91,14 @@ export default function TasksScreen({ params }: ScreenProps): JSX.Element {
 
   const quickAdd = (): void => {
     const title = quick.trim()
-    if (!title) return
+    if (!title || quickAdding.current) return
+    quickAdding.current = true
     add.mutate(
       { values: { title, clientId, assigneeId: actor?.id ?? null } },
       {
+        onSettled: () => {
+          quickAdding.current = false
+        },
         onSuccess: (t) => {
           setQuick('')
           toast.success('Task added', { description: t.title, action: { label: 'Open', onClick: () => setOpen({ kind: 'edit', task: t }) } })

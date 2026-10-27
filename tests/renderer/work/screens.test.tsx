@@ -204,6 +204,29 @@ describe('the Tasks screen', () => {
     expect(await screen.findByText('Task added')).toBeTruthy()
   })
 
+  it('adds a task once when Enter is pressed again before the first add has finished', async () => {
+    let finish: (v: unknown) => void = () => undefined
+    const bridge = installBridge({
+      'tasks.list': () => ok(taskList([late])),
+      'tasks.summary': () => ok(taskSummary),
+      'people.directory': () => ok([ME, SAM]),
+      'tasks.save': () => new Promise((r) => (finish = r))
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <TasksScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    await screen.findByText('Chase the bank statements')
+    await user.type(screen.getByTestId('task-quick'), 'Ring the client{Enter}{Enter}')
+    await user.keyboard('{Enter}')
+    finish(ok(task({ id: 12, title: 'Ring the client', assignee: ME })))
+    expect(await screen.findByText('Task added')).toBeTruthy()
+    expect(callsTo(bridge, 'tasks.save')).toHaveLength(1)
+  })
+
   it('marks a task done from its row and offers Undo', async () => {
     const bridge = installBridge({
       'tasks.list': () => ok(taskList([late])),
