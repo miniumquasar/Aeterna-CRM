@@ -157,20 +157,37 @@ the foundation settled while it was being built.
   client file's quick actions open `communications` with `{ clientId, compose: 'email' }` or
   `{ clientId, log: 'call' }` and `tasks` with `{ clientId, new: 'task' }`; the clients route accepts
   `{ assignee: 'me' | 'unassigned' | id, status, type, service, view, search }`.
-- **backup:** fill `src/main/backup/startup.ts`. `applyPendingRestore()` runs before the key is
-  read. `recoverDatabaseKey({ problem: 'missing_key' | 'unreadable_key' | 'wrong_key', message, window })`
-  resolves the 64-hex key or null; write the key file with `writeDatabaseKey()` from
-  `src/main/db/key-file.ts`, never over an existing one (rename a wrong one aside first). For the
-  UI, open `window.rendererFile` at `#/unlock` with `window.preloadPath` (App.tsx shows
-  `components/recovery/UnlockApp.tsx`); handle your channels with `ipcMain.handle(INVOKE_CHANNEL)`
-  because the registry isn't installed yet, and remove that handler before resolving. Fill
-  `startCrashReports()` / `recordCrash()` in `src/main/system/crash-reports.ts`, and
-  `components/recovery/RestoreOffer.tsx` for restore on a new PC in the setup wizard.
-  `startupNotices()` (`src/main/app/notices.ts`) holds start-up notices for DatabaseStatusBanner;
-  `runtimeInfo()` (`src/main/app/runtime.ts`) gives version, packaged and dataFolder; data paths
-  come from `dataPaths()` (`src/main/app/paths.ts`). `DatabaseOpenError.reason` is one of
-  `wrong_key`, `busy`, `orphaned_log`, `set_aside_failed`, `invalid_key` or `create_failed`;
-  `KeyFileError.reason` is `missing`, `unreadable` or `exists`.
+- **backup:** built. Backups are verified copies of the encrypted database plus every file under
+  `dataPaths().documents` (never the key); one automatic backup a day, the newest 14 kept; restore
+  is staged and swapped in at the next start by `applyPendingRestore()` before the key is read; a
+  lost key file opens the unlock page (`#/unlock`) where the key is typed from the recovery sheet.
+  What backup offers the other domains. Main process: `writeFileAtomic(path, data, { mode })`,
+  `renameWithRetry`, `removeWithRetry`, `withRetry(fn)` and `isTransientLock(err)` from
+  `src/main/system/atomic-write.ts` for every file a domain writes (exports, reports, settings
+  files) so Windows' brief locks never leave half a file; `backupPlatform()` from
+  `src/main/backup/platform.ts` (`chooseFolder`, `chooseBackupFile`, `chooseSavePath`, `openPath`,
+  `renderPdf(html)` for an A4 PDF from HTML in a hidden script-free window, `printHtml(html)`,
+  `notify`, `relaunch`; `setBackupPlatform(fake)` in tests) which reports and exports should reuse
+  rather than touching `dialog` or `BrowserWindow` themselves; `keyFingerprint(hexKey)` ('4415-DECD')
+  from `src/main/security/recovery-sheet.ts`; `recoveryStatus(db, actor, fingerprint)` and
+  `sheetSavedFor(db, fingerprint)` from `src/main/backup/recovery.ts`; `backupOverview(db, actor,
+  env, now)`, `listBackups(db, env)` and `backupProblem(db, env, now)` from `src/main/backup/service.ts`
+  with `backupEnvironment(db)` from `src/main/backup/environment.ts` for Home's and Security's tiles;
+  `databaseHealth(db, dataDir)` from `src/main/system/health.ts`; `writeCrashReport(kind, detail)` and
+  `listCrashReports()` from `src/main/system/crash-reports.ts`; `statusNotices()` and
+  `databaseStatus(db, manager, now)` from `src/main/ipc/system.ts`. Shared: `parseRecoveryKey`,
+  `recoveryGroups`, `checkRecoveryGroup`, `normaliseRecoveryText`, `parseBackupTime`,
+  `BACKUP_TIME_CHOICES`, `KEEP_AUTOMATIC_BACKUPS` in `@shared/contracts/backup`. Renderer:
+  `<Banner tone icon title body actions label onDismiss urgent>` (`components/system/Banner.tsx`)
+  is the shell's banner style for any domain's notice; `formatBytes(n)` (`components/system/format.ts`);
+  `<RecoveryKeyInput>` and `useRecoverySheet()` / `<RecoverySheetActions>` (`components/recovery/`)
+  for Security → Overview's "save or print again"; `<RestoreDialog open onClose mode>`.
+  Events: `backup.progressed`, `backup.changed`, `recovery.changed`, `system.statusChanged` (Home and
+  Security tiles invalidate on the last three). Notification kind `backup.failed` (managers,
+  subjectKey `backup:automatic`). The documents folder is read whole: comms must keep documents
+  inside `dataPaths().documents` with stable relative paths so a restore puts them back.
+  `tests/renderer/backup/screenshots.mjs` proves unlock-with-sheet and restore-on-a-new-PC in the
+  built app (`npx electron-vite build && xvfb-run -a node tests/renderer/backup/screenshots.mjs`).
 - **navigation:** the sidebar holds at most 14 entries (the brief). Activity, Onboarding gaps
   and Practice details have no sidebar entry: insights links to Activity from the bell and
   Home, clients and compliance link to Onboarding gaps from Clients and Home, and Settings →

@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { recoveryGroups } from '@shared/contracts/backup'
 import { readDatabaseKey } from '@main/db/key-file'
+import { MIGRATIONS } from '@main/db/migrations'
 import { namedFor, blobPath, blobsIn, storeFolderIn } from '@main/backup/store'
 import { backupKeys, CHUNK, decryptFile, encryptFile, openBuffer, sealBuffer } from '@main/backup/crypto'
 import { makeBackup, type BackupSource } from '@main/backup/create'
@@ -110,7 +111,7 @@ describe('making a backup', () => {
     const made = await makeBackup(src, store, { kind: 'manual', actor: partner, note: 'before year end' })
 
     expect(made.fileName).toBe('AETERNA CRM backup - Alder & Birch LLP - 2026-10-12 10.00.aeterna')
-    expect(made.header).toMatchObject({ format: 'aeterna-crm-backup', version: 3, keyFingerprint: keyFingerprint(KEY), kind: 'manual', migration: '0301_backups' })
+    expect(made.header).toMatchObject({ format: 'aeterna-crm-backup', version: 3, keyFingerprint: keyFingerprint(KEY), kind: 'manual', migration: MIGRATIONS[MIGRATIONS.length - 1].id })
     expect(made.header.counts).toEqual({ clients: 2, users: 3 })
     expect(made.header.documents).toMatchObject({ listed: 3, stored: 3, missing: 0 })
     expect(blobsIn(store)).toHaveLength(2)

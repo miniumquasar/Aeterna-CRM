@@ -15,12 +15,12 @@ import { useMediaQuery } from '../lib/hooks'
 import { toast } from '../components/ui/Toast'
 import { applyTheme, morph } from './apply'
 import { ThemeContext, type ThemeContextValue } from './context'
-import { cacheAppearance, readCachedAppearance } from './storage'
+import { cacheAppearance, fallbackAppearance, readCachedAppearance } from './storage'
 
 export function ThemeProvider({ children }: { children: ReactNode }): JSX.Element {
   const saved = useApiQuery('appearance.get', undefined, { staleTime: Infinity })
   const [local, setLocal] = useState<AppearancePrefs | null>(null)
-  const prefs = local ?? saved.data ?? readCachedAppearance()
+  const prefs = local ?? saved.data ?? (saved.isError ? fallbackAppearance() : readCachedAppearance())
 
   const mediaDark = useMediaQuery('(prefers-color-scheme: dark)')
   const [eventDark, setEventDark] = useState<boolean | null>(null)
