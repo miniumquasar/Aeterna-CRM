@@ -19,7 +19,7 @@ import { getDb } from '../db/connection'
 import { emit } from '../events'
 import { CLIENT_INSTRUCTION, clientContext, FORECAST_INSTRUCTION, forecastContext } from '../integrations/assistant/context'
 import { chat, deleteConversation, listConversations, readConversation } from '../integrations/assistant/chat'
-import { generate, listModels, LocalAiError, MAX_CONTEXT, ollamaStatus, pullModel } from '../integrations/assistant/ollama'
+import { generate, listModels, LocalAiError, MAX_CONTEXT, ollamaStatus, pullModel, setOllamaAddress } from '../integrations/assistant/ollama'
 import { chosenModel, readSettings as readAssistantSettings, saveModel } from '../integrations/assistant/settings'
 import { CompaniesHouseClient, CompaniesHouseError, emptySection, NO_KEY_MESSAGE, requireCompanyNumber } from '../integrations/companies-house/client'
 import { setCompaniesHouseWatch, companiesHouseWatch } from '../integrations/companies-house'
@@ -28,6 +28,7 @@ import { CompaniesHouseWatch, type WatchDeps } from '../integrations/companies-h
 import { cleanKey, readSettings as readChSettings, saveSettings as saveChSettings } from '../integrations/companies-house/settings'
 import { companyStateFor, listChanges } from '../integrations/companies-house/watch'
 import { COMPANIES_HOUSE_RISK_SOURCE, registerRiskReasonSource } from '../integrations/risk-reasons'
+import { runtimeInfo } from '../app/runtime'
 import { registerJob } from '../jobs'
 import { isReadOnly } from '../licence/gate'
 import { registerClientChangeListener } from '../records/clients'
@@ -126,7 +127,21 @@ export function stopAssistantDownloads(): void {
   pulling?.cancel()
 }
 
+/**
+ * Unpackaged builds only: a stand-in Companies House and Ollama on this PC
+ * (the screenshot script), so screens can be checked with no network and no
+ * model. An installed app never reads these.
+ */
+function standIns(): void {
+  if (runtimeInfo().packaged) return
+  const ch = process.env.AETERNA_COMPANIES_HOUSE_BASE?.trim()
+  if (ch && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(ch)) testWiring = { ...testWiring, http: { ...testWiring.http, base: ch }, streamBase: ch }
+  const port = Number(process.env.AETERNA_OLLAMA_PORT)
+  if (Number.isInteger(port) && port > 0 && port < 65536) setOllamaAddress('127.0.0.1', port)
+}
+
 export function registerIntegrationsHandlers(): void {
+  standIns()
   const writeRefusal = (): string | null => (isReadOnly() ? READ_ONLY_REFUSAL : null)
   // The watch reads the database the handlers are given (a test's in-memory one), or the app's own from a background job.
   let handlerDb: Db | null = null

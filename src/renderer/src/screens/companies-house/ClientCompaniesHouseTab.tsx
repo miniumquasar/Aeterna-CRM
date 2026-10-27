@@ -128,8 +128,8 @@ function Company({ clientId, clientName, companyNumber, local: l }: { clientId: 
                 Refresh
               </GlassButton>
             )}
-            {l.apiKey && (
-              <WriteButton size="sm" variant="primary" onClick={() => setUpdating(true)} disabled={!p} data-testid="ch-update-client">
+            {l.apiKey && p && (
+              <WriteButton size="sm" variant="primary" onClick={() => setUpdating(true)} data-testid="ch-update-client">
                 Update the client from Companies House
               </WriteButton>
             )}
@@ -233,7 +233,7 @@ function PscCard({ pscs }: { pscs: CompanySection<CompanyPsc> }): JSX.Element {
     { id: 'status', header: 'Status', width: '10rem', cell: (x) => (x.active ? <GlassBadge tone="success" dot>Current</GlassBadge> : <GlassBadge dot>Ceased {x.ceasedOn ? formatDate(x.ceasedOn) : ''}</GlassBadge>) }
   ]
   return (
-    <GlassCard title="People with significant control" subtitle={pscs.error ? undefined : `${plural(pscs.items.filter((x) => x.active).length, 'current')}${pscs.items.some((x) => !x.active) ? `, ${pscs.items.filter((x) => !x.active).length} ceased` : ''}`} padding="sm">
+    <GlassCard title="People with significant control" subtitle={pscs.error ? undefined : `${plural(pscs.items.filter((x) => x.active).length, 'person', 'people')} now${pscs.items.some((x) => !x.active) ? `, ${pscs.items.filter((x) => !x.active).length} ceased` : ''}`} padding="sm">
       <SectionProblem section={pscs} what="The people with significant control" />
       {!pscs.error && (pscs.items.length ? <GlassTable caption="People with significant control" columns={columns} rows={pscs.items} rowKey={(x) => `${x.name}:${x.notifiedOn ?? ''}`} initialSort={null} stickyHeader={false} /> : <p className="px-2 py-3 text-[13px] text-fg-muted">None on the register.</p>)}
     </GlassCard>

@@ -115,9 +115,9 @@ function KeyPanel({ settings }: { settings: ChSettings }): JSX.Element {
       <p className="flex flex-wrap items-center gap-2 text-[13px] text-fg">
         <KeyRound size={14} aria-hidden className="text-fg-muted" />
         {settings.apiKey.set ? (
-          <>
+          <span>
             A key is saved <span className="ref-figures text-fg-muted">({settings.apiKey.hint})</span>.
-          </>
+          </span>
         ) : (
           'No key is saved yet.'
         )}

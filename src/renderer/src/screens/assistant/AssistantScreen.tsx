@@ -166,7 +166,7 @@ function Conversation({ ready, conversationId, client, onClient, onStarted, onPr
         {conversationId !== null && detail.isError && <LoadProblem size="sm" title="The conversation couldn’t be read" error={detail.error} onRetry={() => void detail.refetch()} />}
         {conversationId !== null && detail.isPending && <Loading size="sm" label="Loading the conversation…" />}
         <div className="flex max-h-[55vh] min-h-[12rem] flex-col gap-4 overflow-y-auto px-1 py-1" role="log" aria-live="polite" aria-label="The conversation">
-          {shown.length === 0 && !detail.isPending && (
+          {shown.length === 0 && (conversationId === null || !detail.isPending) && (
             ready ? (
               <div className="flex flex-col gap-3 py-2">
                 <QuietEmpty icon={Sparkles} title="What would you like to know?" body="Try one of these, or type your own question. Name a client, or choose one below, to ask about them." />
@@ -286,7 +286,7 @@ function ToolCalls({ calls }: { calls: AssistantToolCall[] }): JSX.Element {
           {calls.map((c, i) => (
             <li key={i} className="rounded-lg bg-fg/[0.04] p-2 text-xs">
               <p className="font-medium text-fg">{c.summary}</p>
-              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap font-sans text-[11px] leading-4 text-fg-muted">{typeof c.result === 'string' ? c.result : JSON.stringify(c.result, null, 1)}</pre>
+              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap font-sans text-[11px] leading-4 text-fg-muted">{Array.isArray(c.result) && c.result.length === 0 ? 'Nothing found.' : typeof c.result === 'string' ? c.result : JSON.stringify(c.result, null, 1)}</pre>
             </li>
           ))}
         </ul>
