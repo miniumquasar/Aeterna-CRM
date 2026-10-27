@@ -253,6 +253,26 @@ the foundation settled while it was being built.
   tabs `aml` and `issues`. Tables: `aml_checks`; `data_issues` gained `note`, `status_by`,
   `status_at`. A `GlassModal` taller than the window now scrolls from its top (Dialog centres with
   auto margins), so long forms need no inner scroll of their own.
+- **comms:** built. From `src/main/records/comms/communications.ts`: `commsSummary(db, actor, now)`
+  (open, due today and overdue follow-ups, mine, recent) and the `comms.summary` channel for Home;
+  `followUpSubjectKey(id)` (`followup:<id>`), notification kinds `comms.followUpDue` /
+  `comms.followUpOverdue` with route `communications { clientId }`; `recordMessage` /
+  `settleMessage` to record a message another domain sends. `sendEmail(db, actor, input,
+  { platform: commsPlatform() }, now)` and `emailStatus(db, actor)` in `src/main/email/service.ts`
+  for any domain that emails (About's support form, invoices by email). Templates:
+  `mergeContext`, `mergeTemplate`, `suggestTemplates` in `src/main/records/comms/templates.ts`;
+  `fillMergeFields`, `unfilled`, `MERGE_FIELDS`, `DEFAULT_TEMPLATES`, `whatsappNumber`,
+  `whatsappLink` in `@shared/contracts/comms`. Documents: `countDocuments(db, clientId)`,
+  `listDocuments`, `folderFor`, `absolutePath`, `isInside`, `opensDirectly` in
+  `src/main/records/comms/documents.ts` (files live under `dataPaths().documents/<client code>/`).
+  `commsPlatform()` / `setCommsPlatform(fake)` (`src/main/records/comms/platform.ts`) wraps
+  chooseDocuments, openPath, showInFolder, openExternal (mailto, wa.me), openBrowser and the
+  clipboard. Renderer: `ComposeDialog({ clientId, mode, templateKey })`, `LogDialog`, `Timeline`,
+  `ClientConversation` in `screens/comms/`; `COMMS_QUERIES`, `useEmailStatus`, `MergeFieldPicker`,
+  `StatusBadge`, `FollowUpBadge` in `screens/comms/kit.tsx`. Route params: `communications
+  { clientId, compose: 'email' | 'whatsapp', log: 'call' | 'meeting' | 'note', tab: 'templates' }`;
+  client-file tabs `communications` and `documents`. Tables: `communications`, `email_templates`,
+  `documents`.
 - **integrations:** fill `screens/companies-house/ClientCompaniesHouseTab.tsx` and
   `screens/assistant/AssistantBriefing.tsx` (render null when the assistant isn't available).
   Forecast keeps `<AssistantBriefing subject={{ kind: 'forecast' }} />`; the client Overview tab
