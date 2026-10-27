@@ -4,11 +4,13 @@
  *
  *   writeFileAtomic(path, text)     temp file beside it, flushed, then renamed over it
  *   renameWithRetry(from, to)       a rename that waits out Windows' brief locks
+ *   removeWithRetry(path)           the same for removing a file or folder
  *
  * On Windows, antivirus scanners, the search indexer and backup agents open
  * new files for a moment, so a rename straight after a write can fail with
  * EPERM, EBUSY or EACCES. Those are retried for about two seconds before
- * giving up; any other error is thrown at once.
+ * giving up; any other error is thrown at once. withRetry(fn) does the same
+ * for any file operation.
  */
 import { randomBytes } from 'node:crypto'
 import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeSync } from 'node:fs'
@@ -27,12 +29,11 @@ export function isTransientLock(err: unknown): boolean {
   return typeof code === 'string' && TRANSIENT.has(code)
 }
 
-/** Renames `from` to `to`, retrying while another program briefly holds either. */
-export function renameWithRetry(from: string, to: string, attempts = ATTEMPTS): void {
+/** Runs `fn`, trying again while another program briefly holds a file it needs (Windows). */
+export function withRetry<T>(fn: () => T, attempts = ATTEMPTS): T {
   for (let attempt = 1; ; attempt++) {
     try {
-      renameSync(from, to)
-      return
+      return fn()
     } catch (err) {
       if (attempt >= attempts || !isTransientLock(err)) throw err
       pause(Math.min(400, 25 * 2 ** attempt))
@@ -40,17 +41,14 @@ export function renameWithRetry(from: string, to: string, attempts = ATTEMPTS): 
   }
 }
 
-/** Removes a file, retrying while it is briefly held; a file already gone is fine. */
+/** Renames `from` to `to`, retrying while another program briefly holds either. */
+export function renameWithRetry(from: string, to: string, attempts = ATTEMPTS): void {
+  withRetry(() => renameSync(from, to), attempts)
+}
+
+/** Removes a file or folder, retrying while it is briefly held; one already gone is fine. */
 export function removeWithRetry(path: string, attempts = ATTEMPTS): void {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      rmSync(path, { force: true, recursive: true })
-      return
-    } catch (err) {
-      if (attempt >= attempts || !isTransientLock(err)) throw err
-      pause(Math.min(400, 25 * 2 ** attempt))
-    }
-  }
+  withRetry(() => rmSync(path, { force: true, recursive: true }), attempts)
 }
 
 /**
