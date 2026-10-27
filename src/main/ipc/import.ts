@@ -10,7 +10,21 @@
 import { registerPersonLinkCheck, registerSetupProbe } from '../auth'
 import { catalogue, readRegister } from '../import/explorer'
 import { chooseFile, commit, countImportsBy, importDone, importStatus, loadPasswords, preview, previewPasswords, saveReport, undo } from '../import/service'
+import { companiesHouseWatch } from '../integrations'
 import { handle } from './registry'
+
+/**
+ * An import writes clients without the clients domain's channels, so tell
+ * the Companies House check its list of companies changed (it caches it
+ * for a few minutes). Nothing to do when the check isn't running.
+ */
+function companiesChanged(): void {
+  try {
+    companiesHouseWatch().companiesChanged()
+  } catch {
+    // The watch isn't set up in this process (some tests); the next check reads the list afresh.
+  }
+}
 
 export function registerImportHandlers(): void {
   registerSetupProbe('import', (db) => importDone(db))
@@ -23,8 +37,16 @@ export function registerImportHandlers(): void {
   handle('import.status', (_req, ctx) => importStatus(ctx.db, ctx.requireActor()))
   handle('import.chooseFile', (_req, ctx) => chooseFile(ctx.requireActor(), ctx.now()))
   handle('import.preview', (req, ctx) => preview(ctx.db, ctx.requireActor(), req, ctx.now()))
-  handle('import.commit', (req, ctx) => commit(ctx.db, ctx.requireActor(), req, ctx.now()))
-  handle('import.undo', (req, ctx) => undo(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('import.commit', (req, ctx) => {
+    const done = commit(ctx.db, ctx.requireActor(), req, ctx.now())
+    companiesChanged()
+    return done
+  })
+  handle('import.undo', (req, ctx) => {
+    const done = undo(ctx.db, ctx.requireActor(), req, ctx.now())
+    companiesChanged()
+    return done
+  })
   handle('import.saveReport', (req, ctx) => saveReport(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('import.previewPasswords', (req, ctx) => previewPasswords(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('import.loadPasswords', (req, ctx) => loadPasswords(ctx.db, ctx.requireActor(), req, ctx.now()))

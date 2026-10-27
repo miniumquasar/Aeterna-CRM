@@ -101,7 +101,7 @@ describe('the first-run wizard', () => {
     registerSetupProbe('vault', () => false)
     expect(await p.ipc.ok('setup.finish', undefined)).toMatchObject({ setupComplete: true })
     const after = JSON.parse((p.db.prepare("SELECT after_json FROM audit_log WHERE action = 'setup.finish'").get() as { after_json: string }).after_json)
-    expect(after.steps).toEqual({ firm: 'done', partner: 'done', recovery: 'gone through', vault: 'left for later', licence: 'gone through', import: 'gone through' })
+    expect(after.steps).toEqual({ firm: 'done', partner: 'done', recovery: 'gone through', vault: 'left for later', licence: 'gone through', import: 'left for later' })
     expect(await p.ipc.ok('setup.status', undefined)).toMatchObject({ complete: true })
   })
 

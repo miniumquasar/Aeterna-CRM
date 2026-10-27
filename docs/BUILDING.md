@@ -370,3 +370,14 @@ the foundation settled while it was being built.
   `section: 'notifications'`. Channels: `home.summary`, `activity.day`, `activity.health`,
   `notifications.*` (list, count, refresh, markRead, markDone, reopen, settings, saveSettings),
   `calendar.range`. Table: `notification_seen`.
+- **import:** built. From `src/main/import/index.ts`: `importDone(db)`, `importStatus(db, actor)`,
+  `listImportBatches(db)`, `catalogue(db, actor)` and `readRegister(db, actor, query)` (the data
+  explorer, scoped to the person), and the pipeline (`previewImport`, `commitPreviewed`,
+  `undoImport`, `describeFile`, `workbookLogins`). The data dictionary is
+  `@shared/contracts/import-dictionary` (`DICTIONARY_TABLES`, `tableSpec`, `columnLabel`,
+  `columnTreatment`): every table must be described there or `tests/main/import/explorer.test.ts`
+  fails, so a new migration adds its table's entry. Passwords from the workbook go only to the
+  vault, through the references domain's loader. Imported deadlines have origin `imported` and
+  compliance's regeneration leaves them alone. A commit or undo tells the Companies House check
+  its companies changed. A fabricated workbook for tests and screenshots: `tests/fixtures/workbook.ts`
+  (`npx electron-vite build && xvfb-run -a node tests/renderer/import/screenshots.mjs`).
