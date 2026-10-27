@@ -234,6 +234,25 @@ the foundation settled while it was being built.
   Invoice numbers are taken on issue from billing settings and never reused; `invoices.savePdf`
   and `invoices.print` go through `backupPlatform()`. Tables: `tasks`, `invoices`,
   `invoice_lines`, `receipts`, `wip_entries`.
+- **aml:** built. From `src/main/records/aml/index.ts`: `amlSummary(db, actor, now)` (reviews
+  overdue, due soon, no check, high risk, not verified) for Home and Risk; `standingFor(latestCheck,
+  checks, today, noLonger)` and `retentionFor(client, today)` are the one AML standing and
+  retention rule; `cddProvided(db, clientIds)` (Risk's "missing AML" reason); `reviewSubjectKey
+  (clientId)` (`aml:review:<id>`), notification kinds `aml.reviewDue` / `aml.reviewOverdue` with
+  route `clientFile { clientId, tab: 'aml' }`; `SEALED_ID_NUMBER` (`aml_checks.id_number`) is the
+  field-crypto context; `issueTarget(entity, entityId, clientId)` and `issueSummary(db, actor,
+  now)` for Home's issues tile; `auditPage`, `checkAuditChain`, `exportAuditCsv`, `changesOf`
+  (Security's overview shows the chain result and fingerprint). `csvCell`, `csvLine` and `CSV_BOM`
+  in `src/main/records/aml/csv.ts` make Excel-safe cells for any export. Shared words in
+  `@shared/contracts/aml` (`fieldWords`, `entityWords`, `actionWords`, `auditWho`, `fingerprintOf`,
+  `RISK_LEVELS`, `CDD_OUTCOMES`, `reviewDateFor`, `retentionEndsOn`, `amlStateFor`). Renderer kit
+  in `screens/aml/kit.tsx` (`AmlStateBadge`, `RiskBadge`, `IssueStatusBadge`, `SeverityBadge`,
+  `SealedIdNumber`, `AML_QUERIES`, `ISSUE_QUERIES`), `AmlCheckDialog`, `IssueDialog` and
+  `IssuesTable` (`BulkBar`, `WaiveDialog`, `useIssueActions`). Routes: `issues` `{ view, severity,
+  source, search, clientId }`, `hmrcAml { tab: 'aml' }`, `security { tab: 'audit' }`, client-file
+  tabs `aml` and `issues`. Tables: `aml_checks`; `data_issues` gained `note`, `status_by`,
+  `status_at`. A `GlassModal` taller than the window now scrolls from its top (Dialog centres with
+  auto margins), so long forms need no inner scroll of their own.
 - **integrations:** fill `screens/companies-house/ClientCompaniesHouseTab.tsx` and
   `screens/assistant/AssistantBriefing.tsx` (render null when the assistant isn't available).
   Forecast keeps `<AssistantBriefing subject={{ kind: 'forecast' }} />`; the client Overview tab

@@ -170,7 +170,7 @@ function OpenDialog({
     <div
       className={cx(
         'dialog-scrim fixed inset-0 z-50 flex animate-fade-in justify-center overflow-y-auto px-4',
-        placement === 'top' ? 'items-start pt-[12vh]' : 'items-center py-10'
+        placement === 'top' ? 'items-start pt-[12vh]' : 'items-start py-10'
       )}
       onMouseDown={onBackdrop}
       data-testid="dialog-backdrop"
@@ -183,7 +183,7 @@ function OpenDialog({
         aria-label={labelledBy ? undefined : label}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className={cx('relative w-full animate-dialog-in outline-none', className)}
+        className={cx('relative w-full animate-dialog-in outline-none', placement === 'top' ? '' : 'my-auto', className)}
       >
         {children}
       </div>
