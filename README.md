@@ -26,3 +26,9 @@ real data folder (`%APPDATA%\AETERNA CRM` on Windows).
 
 Never commit the master workbook, `database-key.json`, a licence signing key
 (`~/.aeterna-licensing`) or a printed recovery sheet. This repository is public.
+
+## Documents
+
+- [Installing, upgrading and uninstalling](docs/INSTALLING.md)
+- [User guide](docs/USER-GUIDE.md) · [Admin guide](docs/ADMIN-GUIDE.md)
+- [Releasing](docs/RELEASING.md) · [EULA (draft)](docs/legal/EULA.md) · [Privacy notice (draft)](docs/legal/PRIVACY-NOTICE.md)

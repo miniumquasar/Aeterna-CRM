@@ -23,6 +23,7 @@ import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
 import { setRuntimeInfo } from './app/runtime'
 import { installAppMenu } from './app/menu'
+import { installOfflineSpellCheck } from './release/spellcheck'
 import { createMainWindow, getMainWindow, isAppUrl } from './app/window'
 import { applyPendingRestore, recoverDatabaseKey } from './backup/startup'
 import { closeDb, getDb, setDb } from './db/connection'
@@ -146,14 +147,17 @@ async function start(): Promise<void> {
 
   // 8 ─ The main window.
   await runner.run(8, 'Main window', () => {
+    // The spelling checker works offline: the bundled en-GB dictionary goes into the profile
+    // and Chromium's dictionary downloads point at this computer, so the app never goes online.
+    installOfflineSpellCheck(
+      { platform: process.platform, packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath(), userData: app.getPath('userData') },
+      session.defaultSession,
+      (message) => log().warn(message)
+    )
     installAppMenu(app.isPackaged)
     const deny = (_wc: unknown, permission: string): boolean => permission === 'clipboard-sanitized-write'
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback(deny(wc, permission)))
     session.defaultSession.setPermissionCheckHandler((wc, permission) => deny(wc, permission))
-    // UK English for the spelling checker (macOS uses its own, set in System Settings).
-    if (process.platform !== 'darwin' && session.defaultSession.availableSpellCheckerLanguages.includes('en-GB')) {
-      session.defaultSession.setSpellCheckerLanguages(['en-GB'])
-    }
     mainWindowOpened = true
     const win = createMainWindow({
       ...windowFiles,

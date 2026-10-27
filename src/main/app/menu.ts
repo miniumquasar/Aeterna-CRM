@@ -11,11 +11,10 @@
  * offline: the bundled en-GB dictionary goes into the profile and downloads
  * are pointed at this computer (src/main/release/spellcheck.ts).
  */
-import { app, BrowserWindow, Menu, session } from 'electron'
+import { BrowserWindow, Menu } from 'electron'
 import { log } from './logger'
 import { isAppUrl, openExternalIfAllowed } from './window'
 import { menuTemplate, type MenuRoute } from '../release/menu-template'
-import { installOfflineSpellCheck } from '../release/spellcheck'
 
 /** The app's page in the main window, if it is open. */
 function appWindow(): BrowserWindow | null {
@@ -27,11 +26,6 @@ function appWindow(): BrowserWindow | null {
 const ROUTE_HASH: Record<MenuRoute, string> = { about: '#/about', settings: '#/settings' }
 
 export function installAppMenu(isPackaged: boolean): void {
-  installOfflineSpellCheck(
-    { platform: process.platform, packaged: isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath(), userData: app.getPath('userData') },
-    session.defaultSession,
-    (message) => log().warn(message)
-  )
   const template = menuTemplate(process.platform, isPackaged, {
     goTo: (route) => {
       const win = appWindow()

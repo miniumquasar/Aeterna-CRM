@@ -299,8 +299,15 @@ the foundation settled while it was being built.
   `screens/assistant/AssistantBriefing.tsx` (render null when the assistant isn't available).
   Forecast keeps `<AssistantBriefing subject={{ kind: 'forecast' }} />`; the client Overview tab
   keeps `<AssistantBriefing subject={{ kind: 'client', clientId }} />`.
-- **release:** complete `electron-builder.yml` and `src/main/app/menu.ts`, own `screens/about/**`;
-  check the transparent `titleBarOverlay` and the `asarUnpack` entry for
-  better-sqlite3-multiple-ciphers on a real Windows build. The spell checker fetches its en-GB
-  dictionary from Chromium's CDN on Windows and Linux: bundle the dictionaries or turn spellcheck
-  off, since the app must stay offline.
+- **release:** built. `npm run dist:win:linux` builds the unsigned Windows x64 installer on Linux
+  (stages a copy, fetches the win32 prebuild of the native module, packages with electron-builder,
+  proves the fuses, architecture and unpacked `.node`, writes `SHA256SUMS.txt`); `npm run dist:win`
+  on a Windows runner; `npm run icons` regenerates `build/icon.*` from `build/icon.svg`;
+  `release:checksums`, `release:tamper-check`. Fuses are electron-builder's `electronFuses`.
+  The menu is `src/main/release/menu-template.ts`; the offline spelling checker is
+  `src/main/release/spellcheck.ts` (called in start-up step 8). About lives in `screens/about/`
+  with `guides.ts` (`GUIDES`, `WHATS_NEW`: add a release at the top when the version changes) and
+  `support.ts`. Docs: INSTALLING, RELEASING, USER-GUIDE, ADMIN-GUIDE, `docs/legal/` drafts.
+  Only `dependencies` are packed, so a package the main process loads must not sit in
+  devDependencies. Problem reports emailed to support (the earlier build's `problem-report`)
+  are not ported yet.
