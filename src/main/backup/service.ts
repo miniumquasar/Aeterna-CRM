@@ -395,20 +395,30 @@ export async function backUp(
   })
 }
 
-/** Removes automatic backups beyond the newest 14, then stored documents no backup lists. Returns how many went. */
+/**
+ * Removes automatic backups beyond the newest 14, then stored documents no
+ * backup lists. Returns how many went. While the newest backup holds no
+ * clients (an empty database started in place of the practice's), an older
+ * one that holds clients is kept: it may be the only way back.
+ */
 async function tidyAutomatic(db: Db, env: BackupEnvironment, now: Date): Promise<number> {
-  const rows = db.prepare("SELECT id, created_at, file_path, file_name, folder FROM backups WHERE kind = 'automatic'").all() as Array<{
+  const rows = db.prepare("SELECT id, created_at, file_path, file_name, folder, clients FROM backups WHERE kind = 'automatic'").all() as Array<{
     id: number
     created_at: string
     file_path: string
     file_name: string
     folder: string
+    clients: number
   }>
-  const remove = new Set(automaticToRemove(rows.map((r) => ({ id: r.id, createdAt: new Date(r.created_at) }))))
+  const byAge = rows.map((r) => ({ id: r.id, createdAt: new Date(r.created_at) }))
+  const remove = new Set(automaticToRemove(byAge))
+  const newestId = automaticToRemove(byAge, 0)[0]
+  const newestEmpty = rows.find((r) => r.id === newestId)?.clients === 0
   const folders = new Set<string>()
   const gone: Array<{ id: number; file: string }> = []
   for (const r of rows) {
     if (!remove.has(r.id)) continue
+    if (newestEmpty && r.clients > 0) continue
     // A folder that isn't there now (a drive unplugged) keeps its backups until it is.
     if (!existsSync(r.folder)) continue
     if (existsSync(r.file_path)) {
@@ -431,7 +441,7 @@ async function tidyAutomatic(db: Db, env: BackupEnvironment, now: Date): Promise
     })()
   }
   const keys = backupKeys(env.key)
-  for (const folder of folders) await cleanUpStore(folder, keys, now.getTime())
+  for (const folder of folders) await cleanUpStore(folder, keys, env.fingerprint, now.getTime())
   return gone.length
 }
 
@@ -539,7 +549,7 @@ export async function deleteBackup(db: Db, env: BackupEnvironment, id: number, a
     )
   })()
   if (row.key_fingerprint === env.fingerprint && existsSync(row.folder)) {
-    await exclusive('tidy', () => undefined, () => cleanUpStore(row.folder, backupKeys(env.key), now.getTime())).catch(() => undefined)
+    await exclusive('tidy', () => undefined, () => cleanUpStore(row.folder, backupKeys(env.key), env.fingerprint, now.getTime())).catch(() => undefined)
   }
 }
 

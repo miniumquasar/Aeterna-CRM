@@ -141,8 +141,17 @@ function restartSoon(): void {
   setTimeout(() => backupPlatform().relaunch(), 1200)
 }
 
-/** The daily job: backups found in the folder are listed, and the automatic backup made when it's due. */
-async function dailyTick(ctx: JobContext): Promise<void> {
+/**
+ * The daily job: backups found in the folder are listed, and the automatic
+ * backup made when it's due. Nothing is done while nobody can sign in (a new
+ * PC, or a damaged database set aside and an empty one started): there is
+ * nothing of the practice's to back up yet, and the backups already in the
+ * folder must stay for the restore the setup wizard offers, not be tidied
+ * away to make room for copies of an empty database. Exported for tests
+ * (jobs never run there).
+ */
+export async function dailyTick(ctx: JobContext): Promise<void> {
+  if (setupMode(ctx.db)) return
   const r = backupEnvironment(ctx.db)
   if (!r.ok) return
   try {

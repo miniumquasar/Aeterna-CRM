@@ -1,13 +1,18 @@
 /**
  * Keeping a backup folder tidy: a stored document no backup in the folder
- * lists any more is removed. If any backup file there can't be read with
- * this key, nothing is removed (it may need one of them); a document written
- * in the last day is left alone too (another PC may be mid-backup to the
- * same folder).
+ * lists any more is removed. If a backup file there can't be read at all,
+ * or one made with this key can't be read with it, nothing is removed (it
+ * may need one of them); a document written in the last day is left alone
+ * too (another PC may be mid-backup to the same folder).
+ *
+ * A backup made with another key (the app's own folder keeps those made
+ * before a restore changed the key) can't be read here, but it can only need
+ * documents stored with its own key: while one is in the folder, only a
+ * document stored with this key is ever removed, so it stays whole.
  */
 import { rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { BackupKeys } from './crypto'
+import { madeWith, type BackupKeys } from './crypto'
 import { headerIsGenuine, readBackupHeader, readIndex } from './file'
 import { backupFilesIn, blobPath, blobsIn } from './store'
 
@@ -20,32 +25,43 @@ export interface CleanUp {
   skipped: string | null
 }
 
-/** The stored documents every backup in the folder lists. Throws if a backup can't be read with this key. */
-async function referencedBlobs(store: string, keys: BackupKeys): Promise<Set<string>> {
+/**
+ * The stored documents every backup in the folder made with this key lists,
+ * and whether any backup there was made with another. Throws if a backup
+ * can't be read with this key.
+ */
+async function referencedBlobs(store: string, keys: BackupKeys, fingerprint: string): Promise<{ referenced: Set<string>; otherKeys: boolean }> {
   const referenced = new Set<string>()
+  let otherKeys = false
   for (const f of backupFilesIn(store)) {
     const path = join(store, f)
     const { header, dataStart } = await readBackupHeader(path)
-    if (!headerIsGenuine(keys, header)) throw new Error(`${f} was made with a different key`)
+    if (header.keyFingerprint !== fingerprint) {
+      otherKeys = true
+      continue
+    }
+    if (!headerIsGenuine(keys, header)) throw new Error(`${f} can’t be read with this key`)
     const index = await readIndex(path, keys, header, dataStart)
     for (const e of index.entries) if (e.blob) referenced.add(e.blob)
   }
-  return referenced
+  return { referenced, otherKeys }
 }
 
-export async function cleanUpStore(store: string, keys: BackupKeys, now = Date.now()): Promise<CleanUp> {
-  let referenced: Set<string>
+export async function cleanUpStore(store: string, keys: BackupKeys, fingerprint: string, now = Date.now()): Promise<CleanUp> {
+  let found: { referenced: Set<string>; otherKeys: boolean }
   try {
-    referenced = await referencedBlobs(store, keys)
+    found = await referencedBlobs(store, keys, fingerprint)
   } catch (err) {
     return { removed: 0, kept: 0, skipped: `${(err as Error).message}, so no stored documents were removed.` }
   }
+  const { referenced, otherKeys } = found
   let removed = 0
   for (const name of blobsIn(store)) {
     if (referenced.has(name)) continue
     const p = blobPath(store, name)
     try {
       if (now - statSync(p).mtimeMs < DAY) continue
+      if (otherKeys && !(await madeWith(keys, 'document', p))) continue
       rmSync(p, { force: true })
       removed++
     } catch {
