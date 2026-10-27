@@ -19,8 +19,10 @@ import { referencesSearchProvider } from '@renderer/screens/practice/searchProvi
 import { useRouter } from '@renderer/stores/router'
 import { Toaster } from '@renderer/components/ui'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
+import { licenceStatus } from '../licence/fixtures'
 
 const TODAY = '2026-10-27'
+const PASSPHRASE_TYPED = 'correct horse battery staple'
 
 function vault(over: Partial<VaultStatus> = {}): VaultStatus {
   return {
@@ -229,6 +231,21 @@ describe('the client file’s References tab', () => {
     await user.click(screen.getByTestId('vault-unlock'))
     expect(await screen.findByText('That passphrase isn’t right.')).toBeTruthy()
     expect(callsTo(bridge, 'vault.unlock')).toEqual([{ passphrase: 'guess' }])
+  })
+
+  it('still unlocks the vault once the licence has lapsed, since unlocking only records the look', async () => {
+    const bridge = installBridge({
+      'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2026-10-01', graceEndsOn: '2026-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })),
+      'references.forClient': () => ok(sheet({ vault: vault({ unlocked: false }) })),
+      'vault.unlock': () => ok(vault({ unlocked: true, locksAt: '2026-10-27T10:15:00.000Z' }))
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ClientReferencesTab clientId={1} />)
+    await user.type(await screen.findByTestId('vault-passphrase'), PASSPHRASE_TYPED)
+    await waitFor(() => expect(callsTo(bridge, 'licence.status').length).toBeGreaterThan(0))
+    expect(screen.getByTestId('vault-unlock').getAttribute('aria-disabled')).not.toBe('true')
+    await user.click(screen.getByTestId('vault-unlock'))
+    await waitFor(() => expect(callsTo(bridge, 'vault.unlock')).toEqual([{ passphrase: PASSPHRASE_TYPED }]))
   })
 
   it('opens the authorisation dialog from a row, with the posted code’s standing', async () => {

@@ -108,7 +108,7 @@ export function resolveClient(db: Db, actor: Actor, value: unknown): { id: numbe
   return { id: exact.id, name: exact.name, code: exact.code }
 }
 
-const clientArg = (db: Db, actor: Actor, args: Record<string, unknown>): { id: number; name: string; code: string } | null => {
+const clientArgOf = (db: Db, actor: Actor, args: Record<string, unknown>): { id: number; name: string; code: string } | null => {
   const v = args.client ?? args.client_id ?? args.client_code ?? args.client_ref ?? args.ref
   return v === undefined || v === null || v === '' ? null : resolveClient(db, actor, v)
 }
@@ -116,11 +116,41 @@ const clientArg = (db: Db, actor: Actor, args: Record<string, unknown>): { id: n
 const dayWords = (daysLeft: number | null): string => (daysLeft === null ? 'no date' : daysLeft < 0 ? `${-daysLeft} days overdue` : daysLeft === 0 ? 'due today' : `due in ${daysLeft} days`)
 
 /**
+ * Every string in a look-up's result with references withheld: the given
+ * clients' own, as recorded, and anything shaped like one.
+ */
+function withheld(value: unknown, references: readonly string[]): unknown {
+  if (typeof value === 'string') return withholdIdentifiers(value, references)
+  if (Array.isArray(value)) return value.map((v) => withheld(v, references))
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withheld(v, references)]))
+  return value
+}
+
+/**
  * Runs one tool for the signed-in person. `refusal` says why nothing can be
- * written just now (read-only), or null.
+ * written just now (read-only), or null. The result is what the model reads:
+ * every free-text field (task and deadline titles, notes, Companies House
+ * summaries) comes back with references withheld, in this one place.
  */
 export function executeTool(db: Db, actor: Actor, tool: string, args: Record<string, unknown>, now: Date, refusal: () => string | null): unknown {
+  // The clients the result is about, whose own references are taken out wherever they appear.
+  const about = new Set<number>()
+  const result = lookUp(db, actor, tool, args, now, refusal, about)
+  return withheld(result, [...about].flatMap((id) => referencesOf(db, id)))
+}
+
+function lookUp(db: Db, actor: Actor, tool: string, args: Record<string, unknown>, now: Date, refusal: () => string | null, about: Set<number>): unknown {
   const today = todayInLondon(now)
+  const clientArg = (a: Record<string, unknown>): { id: number; name: string; code: string } | null => {
+    const c = clientArgOf(db, actor, a)
+    if (c) about.add(c.id)
+    return c
+  }
+  /** Notes a listed row's client, so their own references are withheld from it. */
+  const aboutClient = <T>(row: T, client: { id: number } | null | undefined): T => {
+    if (client) about.add(client.id)
+    return row
+  }
   switch (tool as ToolName) {
     case 'search_clients': {
       const query = arg(args, 'query', 100) ?? arg(args, 'name', 100) ?? ''
@@ -128,7 +158,7 @@ export function executeTool(db: Db, actor: Actor, tool: string, args: Record<str
       return searchClients(db, actor, { query, limit: 10 }).map((r) => ({ id: r.id, code: r.code, name: r.name, type: CLIENT_TYPE_LABELS[r.type], status: CLIENT_STATUS_LABELS[r.status], no_longer_a_client: r.noLonger }))
     }
     case 'get_client': {
-      const c = clientArg(db, actor, args)
+      const c = clientArg(args)
       if (!c) return { error: 'Say which client.' }
       const row = db
         .prepare(
@@ -140,7 +170,6 @@ export function executeTool(db: Db, actor: Actor, tool: string, args: Record<str
       const services = listServices(db, actor, c.id)
         .filter((s) => s.active)
         .map((s) => ({ service: s.label, fee: s.feePence === null ? 'no fee recorded' : `${formatPence(s.feePence)} ${s.frequency.replace(/_/g, ' ')}` }))
-      const refs = referencesOf(db, c.id)
       return {
         id: row.id,
         code: row.code,
@@ -160,16 +189,16 @@ export function executeTool(db: Db, actor: Actor, tool: string, args: Record<str
         postcode: row.postcode,
         engagement_letter_signed: row.engagement_letter_on,
         services,
-        notes: typeof row.notes === 'string' ? withholdIdentifiers(row.notes.slice(0, 600), refs) : null,
+        notes: typeof row.notes === 'string' ? row.notes.slice(0, 600) : null,
         note: 'Tax references, NI numbers and authentication codes are never given to the assistant.'
       }
     }
     case 'get_deadlines': {
       const days = Math.max(1, Math.min(365, Math.trunc(Number(args.days) || 30)))
-      const c = clientArg(db, actor, args)
+      const c = clientArg(args)
       return openDeadlines(db, actor, { includeOverdue: true, withinDays: days, clientId: c?.id ?? null, now })
         .slice(0, 25)
-        .map((d) => ({ client: `${d.client.name} (${d.client.code})`, deadline: d.kindLabel, period: d.period, due: d.dueDate, when: dayWords(d.daysLeft), with: d.assignee?.name ?? 'nobody yet' }))
+        .map((d) => aboutClient({ client: `${d.client.name} (${d.client.code})`, deadline: d.kindLabel, period: d.period, due: d.dueDate, when: dayWords(d.daysLeft), with: d.assignee?.name ?? 'nobody yet' }, d.client))
     }
     case 'get_overdue_clients': {
       type Late = { client: string; overdue: number; oldest_days_late: number; deadlines: string[] }
@@ -182,20 +211,23 @@ export function executeTool(db: Db, actor: Actor, tool: string, args: Record<str
         c.deadlines.push(`${d.kindLabel} due ${d.dueDate}`)
         byClient.set(d.client.id, c)
       }
-      return [...byClient.values()].sort((a, b) => b.oldest_days_late - a.oldest_days_late).slice(0, 15)
+      return [...byClient.entries()]
+        .sort((a, b) => b[1].oldest_days_late - a[1].oldest_days_late)
+        .slice(0, 15)
+        .map(([id, late]) => aboutClient(late, { id }))
     }
     case 'get_tasks': {
-      const c = clientArg(db, actor, args)
+      const c = clientArg(args)
       return openTasks(db, actor, { clientId: c?.id ?? null, now })
         .slice(0, 20)
-        .map((t) => ({ id: t.id, title: t.title, client: t.client ? `${t.client.name} (${t.client.code})` : 'the practice', due: t.dueDate, when: dayWords(t.daysLeft), priority: t.priority, with: t.assignee?.name ?? 'nobody yet' }))
+        .map((t) => aboutClient({ id: t.id, title: t.title, client: t.client ? `${t.client.name} (${t.client.code})` : 'the practice', due: t.dueDate, when: dayWords(t.daysLeft), priority: t.priority, with: t.assignee?.name ?? 'nobody yet' }, t.client))
     }
     case 'create_task': {
       const why = refusal()
       if (why) return { error: why }
       const title = arg(args, 'title', 200) ?? arg(args, 'description', 200)
       if (!title) return { error: 'Give the task a title.' }
-      const c = clientArg(db, actor, args)
+      const c = clientArg(args)
       const due = arg(args, 'due_date', 10) ?? arg(args, 'due', 10)
       if (due && !isCivilDate(due)) return { error: 'The due date must be YYYY-MM-DD.' }
       const given = String(args.priority ?? '').toLowerCase()
@@ -204,7 +236,7 @@ export function executeTool(db: Db, actor: Actor, tool: string, args: Record<str
       return { created: true, id: task.id, title: task.title, due: task.dueDate, client: c ? `${c.name} (${c.code})` : null }
     }
     case 'get_money': {
-      const c = clientArg(db, actor, args)
+      const c = clientArg(args)
       if (c) {
         const m = clientReceivables(db, actor, c.id, now)
         return { client: `${c.name} (${c.code})`, invoiced: formatPence(m.invoicedPence), received: formatPence(m.receivedPence), owed: formatPence(m.owedPence), overdue: formatPence(m.overduePence), overdue_invoices: m.overdueInvoices, credit_held: formatPence(m.creditPence) }
@@ -217,7 +249,7 @@ export function executeTool(db: Db, actor: Actor, tool: string, args: Record<str
       return { owed: formatPence(s.owedPence), overdue: formatPence(s.overduePence), open_invoices: s.openInvoices, overdue_invoices: s.overdueInvoices, clients_owing: s.clientsOwing, unbilled_work: formatPence(s.unbilledWipPence), most_owed: owing }
     }
     case 'get_aml': {
-      const c = clientArg(db, actor, args)
+      const c = clientArg(args)
       if (!c) return { error: 'Say which client.' }
       const a = clientAml(db, actor, c.id, now)
       return { client: `${c.name} (${c.code})`, standing: a.standing.label, risk: a.standing.riskLevel ?? 'not set', due_diligence_satisfied: a.standing.cddDone, review_due: a.standing.reviewDueOn, checks_on_file: a.standing.checks }
@@ -228,9 +260,11 @@ export function executeTool(db: Db, actor: Actor, tool: string, args: Record<str
       return rows.map((r) => ({ type: CLIENT_TYPE_LABELS[r.type] ?? r.type, clients: r.n }))
     }
     case 'get_companies_house_changes': {
-      const c = clientArg(db, actor, args)
+      const c = clientArg(args)
       const days = Math.max(1, Math.min(400, Math.trunc(Number(args.days) || 30)))
-      return listChanges(db, actor, { days, clientId: c?.id ?? null, limit: 25 }, now).map((ch) => ({ client: ch.client ? `${ch.client.name} (${ch.client.code})` : ch.companyNumber, found: formatCivilDate(ch.foundAt.slice(0, 10)), red_flag: ch.redFlag, change: ch.summary }))
+      return listChanges(db, actor, { days, clientId: c?.id ?? null, limit: 25 }, now).map((ch) =>
+        aboutClient({ client: ch.client ? `${ch.client.name} (${ch.client.code})` : ch.companyNumber, found: formatCivilDate(ch.foundAt.slice(0, 10)), red_flag: ch.redFlag, change: ch.summary }, ch.client)
+      )
     }
     case 'get_firm':
       return { firm: firmName(db) ?? 'the practice', today }

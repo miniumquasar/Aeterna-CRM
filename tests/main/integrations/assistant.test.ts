@@ -118,6 +118,53 @@ describe('the assistant’s look-ups', () => {
   })
 })
 
+describe('free text the assistant reads', () => {
+  // Staff type references into titles; the assistant must never be given them, from any look-up or briefing.
+  async function withReferencesTyped(): Promise<Practice & { alpha: number; beta: number }> {
+    const p = await setUp()
+    await p.ok('staff', 'tasks.save', { values: { title: 'Chase Jane Smith re SA – UTR 1234 567 890, NI QQ123456C', clientId: p.alpha, dueDate: addDays(TODAY, 2) } } as never)
+    p.db
+      .prepare("INSERT INTO deadlines (client_id, kind, period_end, title, due_date, basis, origin, assignee_id) VALUES (?, 'other', ?, 'Pay HMRC 1234567890K', ?, 'A made-up deadline for a test.', 'imported', ?)")
+      .run(p.alpha, addDays(TODAY, -40), addDays(TODAY, -5), staff.id)
+    return p
+  }
+  const leaks = (text: string): string[] => ['1234 567 890', 'QQ123456C', '1234567890'].filter((s) => text.includes(s))
+
+  it('withholds references typed into task and deadline titles from every look-up', async () => {
+    const p = await withReferencesTyped()
+    const tasks = JSON.stringify(executeTool(p.db, staff, 'get_tasks', {}, NOW, noRefusal))
+    expect(tasks).toContain('Chase Jane Smith re SA')
+    expect(tasks).toContain(WITHHELD)
+    expect(leaks(tasks)).toEqual([])
+    const deadlines = JSON.stringify(executeTool(p.db, staff, 'get_deadlines', { days: 60 }, NOW, noRefusal))
+    expect(deadlines).toContain('Pay HMRC')
+    expect(leaks(deadlines)).toEqual([])
+    const overdue = JSON.stringify(executeTool(p.db, partner, 'get_overdue_clients', {}, NOW, noRefusal))
+    expect(overdue).toContain('Pay HMRC')
+    expect(leaks(overdue)).toEqual([])
+  })
+
+  it('withholds them from the forecast briefing', async () => {
+    const p = await withReferencesTyped()
+    const text = forecastContext(p.db, manager, NOW)
+    expect(text).toContain('Pay HMRC')
+    expect(leaks(text)).toEqual([])
+  })
+
+  it('withholds them from what the model is sent in a conversation, and from the look-ups kept with the answer', async () => {
+    const p = await withReferencesTyped()
+    const prompts: string[] = []
+    const model = async (_m: string, prompt: string): Promise<string> => {
+      prompts.push(prompt)
+      return prompts.length === 1 ? '{"tool": "get_tasks", "args": {}}' : 'One task is open.'
+    }
+    const r = await chat(p.db, staff, { message: 'What tasks are open?' }, 'm', { generate: model, writeRefusal: noRefusal, now: () => NOW, log })
+    expect(prompts[1]).toContain('Chase Jane Smith re SA')
+    expect(leaks(prompts[1])).toEqual([])
+    expect(leaks(JSON.stringify(r.reply.toolCalls))).toEqual([])
+  })
+})
+
 describe('a conversation', () => {
   it('answers with up to three look-ups, keeps both messages, and shows the look-ups it made', async () => {
     const p = await setUp()

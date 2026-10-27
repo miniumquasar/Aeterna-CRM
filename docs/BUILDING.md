@@ -213,7 +213,8 @@ the foundation settled while it was being built.
   `VAULT_QUERIES`, `useVaultStatus`, `VaultLine`, `VaultUnlock`, `SecretReveal` with the 30-second clipboard
   clearing, `RenewalBadge`, `AuthorisationStatusBadge`, `CodeStatusBadge`, `LoginFlagBadges`), `VaultPanel`
   (stored logins for a client or the practice), `IdentifierDialog`, `AuthorisationDialog`, `ConsentDialog`,
-  `LoginDialog`. `vault.withdrawConsent` and `vault.changePassphrase` stay open while read-only; `vault.lock` is a
+  `LoginDialog`. `vault.withdrawConsent`, `vault.changePassphrase`, and the looks that only record themselves (`vault.unlock`,
+  `vault.reveal`, `references.revealAuthorisationCode`) stay open while read-only; `vault.lock` is a
   read (it changes nothing stored). Screenshots: `npx electron-vite build && xvfb-run -a node
   tests/renderer/references/screenshots.mjs`.
 - **compliance:** built. The statutory rules live in `src/shared/domain/deadlines.ts`

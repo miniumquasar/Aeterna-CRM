@@ -136,6 +136,30 @@ describe('the vault', () => {
     expect(p.auditText()).not.toContain('a new password')
   })
 
+  it('still unlocks and shows stored logins and posted codes once the licence has lapsed, recording each look', async () => {
+    await p.setUpVault()
+    const xero = await p.ok('manager', 'vault.saveLogin', { values: { owner: 'client', clientId: ann, platform: 'Xero', loginId: 'ann', secrets: [{ field: 'password', value: 'xero-secret' }] } })
+    const auth = (await p.ok('manager', 'references.saveAuthorisation', { values: { clientId: ann, service: 'self_assessment', method: 'online_code', status: 'code_posted', codePostedOn: '2026-10-20' } })).authorisation
+    await p.ok('manager', 'references.setAuthorisationCode', { id: auth.id, code: 'AB12CD' })
+    await p.ok('manager', 'vault.lock', undefined)
+
+    // Read-only: everything can still be viewed, the vault's sealed values included.
+    const ro = createTestIpc(p.db, { readOnly: true, now: () => p.now() })
+    ro.signInAs('manager')
+    expect((await ro.ok('vault.unlock', { passphrase: PASSPHRASE })).unlocked).toBe(true)
+    expect((await ro.ok('vault.reveal', { secretId: xero.secrets[0].id })).value).toBe('xero-secret')
+    expect((await ro.ok('references.revealAuthorisationCode', { id: auth.id })).code).toBe('AB12CD')
+    expect(p.audit('vault.unlock')).toHaveLength(1)
+    expect(p.audit('vault.reveal')).toHaveLength(1)
+    expect(p.audit('references.revealAuthorisationCode')).toHaveLength(1)
+    // Staff are still refused, and storing anything new is still read-only.
+    ro.signInAs('staff')
+    expect(await ro.call('vault.reveal', { secretId: xero.secrets[0].id })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    ro.signInAs('manager')
+    expect(await ro.call('vault.saveLogin', { id: xero.id, values: { secrets: [{ field: 'password', value: 'changed' }] } })).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    expect(await ro.call('references.setAuthorisationCode', { id: auth.id, code: 'ZZ99ZZ' })).toMatchObject({ ok: false, error: { code: 'read_only' } })
+  })
+
   it('withdraws a client’s permission and deletes their government sign-ins at once, locked or read-only', async () => {
     await p.setUpVault()
     await p.switchOn()

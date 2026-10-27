@@ -25,7 +25,6 @@ import {
 import type { Channel } from '@shared/ipc/contract'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
-import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
@@ -219,9 +218,10 @@ export function VaultUnlock({ status: s, compact = false, onUnlocked }: { status
         className={compact ? 'flex-1' : undefined}
         testId="vault-passphrase"
       />
-      <WriteButton type="submit" variant="primary" icon={LockKeyholeOpen} loading={unlock.isPending} className={compact ? 'shrink-0' : 'self-start'} data-testid="vault-unlock">
+      {/* Not a WriteButton: unlocking only records the look, and stays open while read-only. */}
+      <GlassButton type="submit" variant="primary" icon={LockKeyholeOpen} loading={unlock.isPending} className={compact ? 'shrink-0' : 'self-start'} data-testid="vault-unlock">
         Unlock the vault
-      </WriteButton>
+      </GlassButton>
     </form>
   )
 }

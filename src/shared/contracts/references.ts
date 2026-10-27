@@ -573,12 +573,15 @@ export const referencesChannels = {
   'references.removeAuthorisation': { kind: 'write' },
   'references.setAuthorisationCode': { kind: 'write' },
   // Showing a code changes nothing stored, but is recorded in the audit log.
-  'references.revealAuthorisationCode': { kind: 'write' },
+  // Viewing stays open while read-only, as clients.reveal and aml.reveal do.
+  'references.revealAuthorisationCode': { kind: 'write', allowWhenReadOnly: true },
   'references.lookup': { kind: 'read' },
 
   'vault.status': { kind: 'read' },
   'vault.setUp': { kind: 'write' },
-  'vault.unlock': { kind: 'write' },
+  // Unlocking and showing a secret only record the look: they stay open while read-only,
+  // so nobody is locked out of the sign-ins the practice holds.
+  'vault.unlock': { kind: 'write', allowWhenReadOnly: true },
   // Locking changes nothing stored and must always work, read-only included.
   'vault.lock': { kind: 'read' },
   'vault.setGovernmentSignIn': { kind: 'write' },
@@ -593,5 +596,5 @@ export const referencesChannels = {
   'vault.saveLogin': { kind: 'write' },
   'vault.removeLogin': { kind: 'write' },
   'vault.removeSecret': { kind: 'write' },
-  'vault.reveal': { kind: 'write' }
+  'vault.reveal': { kind: 'write', allowWhenReadOnly: true }
 } as const satisfies ChannelTable<ReferencesContract>
