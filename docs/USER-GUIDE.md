@@ -1,0 +1,104 @@
+# AETERNA CRM — user guide
+
+For everyone in the practice. Installing the app, upgrading it and uninstalling it are in [INSTALLING.md](INSTALLING.md); backups, people, the vault, the licence and the Companies House key are in [ADMIN-GUIDE.md](ADMIN-GUIDE.md), for partners and managers.
+
+AETERNA CRM keeps everything about the practice's clients on the practice's own computer: the clients and their registers, deadlines, HMRC submissions, AML checks, tasks, invoices and work in progress, communications, references and the vault. Nothing is kept in the cloud, and the database is encrypted.
+
+## 1. The first start: the setup wizard
+
+A new installation opens on the setup wizard. Six steps set the practice up on this computer; after that, the sidebar and Go to… (Ctrl K) reach every screen.
+
+| Step | What it does | Can it wait? |
+|---|---|---|
+| **Your firm** | The firm's name and contact details, for reports, exports and the recovery sheet. Only the name is needed. | No |
+| **First partner** | Your own account: a username and a password. You are signed in straight away. | No |
+| **Recovery sheet** | Saves or prints the encryption key, so a backup can be restored on another computer. | Yes — a reminder stays at the top of the app until it is done |
+| **Vault passphrase** | Sets up the vault for clients' government sign-ins and codes. | Yes — Settings → Vault |
+| **Trial or licence** | Shows the 60-day free trial, or takes a licence key. | Yes — Settings → Licence |
+| **Import** | Imports the master client workbook. | Yes — Settings → Import |
+
+Stopping part-way is fine: sign in as the partner and the wizard carries on from the first step not done. **Moving to a new computer?** The wizard's first screen has *Restore from a backup*: that brings the practice back from a backup and its recovery sheet instead of setting up afresh.
+
+## 2. Signing in and out
+
+Each person has a username and a password. Sign out is at the foot of the sidebar. The app signs out by itself after 30 minutes without use (a partner can choose another time), with a warning a minute before, and it locks after repeated wrong passwords until a partner unlocks it. Some actions — printing the recovery sheet, opening the vault — ask for your password again.
+
+Your own password: Settings → Your sign-in.
+
+## 3. Finding your way
+
+### The sidebar
+
+| Group | Entry | What it holds |
+|---|---|---|
+| Your day | **Home** | Today's figures: deadlines due, tasks, money owed, backups and the licence, each opening the screen behind it |
+| | **Tasks** | Tasks grouped by when they are due: overdue, today, the next 7 days, later |
+| | **Calendar** | Deadlines and tasks by month |
+| Clients | **Clients** | The client list (current clients to start with; *No longer clients* and *Everyone* list the rest) and each client's file |
+| | **Communications** | Emails, calls and meetings with clients; templates |
+| Compliance | **Deadlines** | Every open deadline, with filters by due date, kind and who looks after the client |
+| | **HMRC & AML** | HMRC submissions logged, and the AML checks |
+| | **Risk** | Every client ranked by what needs attention, with the reasons |
+| Money | **Billing** | Invoices, receipts and what is owed |
+| | **Work in progress** | Unbilled time |
+| | **Forecast** | Deadlines, work and money over the months ahead |
+| | **Reports** | The practice report and exports |
+| The practice | **Security** | The practice's protection in one place: backups, the recovery sheet, the vault, the audit log and sign-ins |
+| | **Settings** | Appearance, your sign-in, firm details, people, email, backups, licence, notifications, vault, Companies House, the assistant, import |
+
+Screens with no entry of their own — Activity, Onboarding gaps, Practice details, the Licence, About and help — open from the screens that lead to them, from the bell, and from Go to…. About and help is at the foot of the sidebar.
+
+### Go to… (Ctrl K, or ⌘K on a Mac)
+
+Type part of a client's name, code, trading name or company number, a reference, a task or a deadline, or the name of a screen, then press Enter.
+
+### The menu
+
+Press Alt to show it on Windows. **File** has Settings and Exit; **Edit** the usual editing commands; **View** has Go to…, zoom and full screen; **Help** has these guides, contacting support and the download page.
+
+### Keyboard and accessibility
+
+Tab and Shift Tab move between controls, with an outline showing where you are; Space or Enter presses a button; the arrow keys move along tabs and table rows; Escape closes a dialog and the keyboard goes back to where it was. Every control has a name a screen reader can read, and messages are read out as they appear. Settings → Appearance has Day, Night and Auto, the colour themes, Effects (Lite for a modest PC), Reduce motion and Reduce transparency.
+
+## 4. Clients and the client file
+
+**The client list** shows current clients first, with the search looking through everyone. Open a client to see the client file: everything about them in tabs — Overview, Contacts, Registers (payroll, workplace pensions, Self Assessment, income sources, linked clients and other names), Deadlines, Work, AML, Communications, Documents, References, Companies House and Issues.
+
+- **References** (UTR, VAT number, company number, NI number, PAYE and Accounts Office references) are checked as you type. One that fails its check is kept as you typed it, with a note, and flagged under Issues; the flag closes by itself once it is corrected.
+- **Sensitive values** — NI numbers, Companies House authentication codes, ID document numbers — are sealed in the database and shown only when asked for.
+- **Clients you no longer act for** (Former client, Ceased, Dissolved) stay on file in full but drop out of everyday work: deadlines, risk, forecasts and reminders leave them out; what they still owe stays in Billing. To take a client back on, give them a current status.
+- **Quick actions** on the file start an email, log a call or add a task for that client.
+
+## 5. Deadlines, tasks and the calendar
+
+Deadlines are worked out for each client from the statutory rules — accounts and confirmation statements at Companies House, corporation tax, VAT returns, PAYE, Self Assessment and the rest — from the dates on the client's registers, and kept up to date as those change. Compliance → Deadlines lists every open one; Home, Calendar, Forecast and Reports count from the same list, so their numbers agree.
+
+- Filter by due date (overdue, this week, this month, a quarter), kind, and who looks after the client; filed deadlines are under Done.
+- Mark a deadline filed from its row or from the client file. HMRC submissions are logged under HMRC & AML with the reference HMRC gave.
+- Tasks have a due date, a priority and an assignee, and can be linked to a deadline or a client. Mark one done from any list; Undo is offered for a moment.
+- Notifications (the bell) tell you about deadlines and AML reviews coming due, and about anything that needs a look.
+
+## 6. AML checks
+
+Each client's due-diligence standing is on HMRC & AML → AML and on the client file's AML tab: checked, due for review, overdue, or no check yet, with the risk level. Record a check with the documents seen and the outcome; reviews come due by the risk level and are reminded through the bell. Data issues found anywhere — a reference that fails, a check overdue, an import finding — are listed under Data issues and on each client's Issues tab, where they can be resolved or waived with a note.
+
+## 7. Billing and work in progress
+
+- **Invoices** take their number when issued and never reuse one. A draft can be changed; an issued invoice can be credited. Receipts settle the oldest invoices first.
+- **Owed** shows what is outstanding and how much is overdue, in aged buckets; the same figures are on Home.
+- **Work in progress** is unbilled time, valued at each person's rate; bill it onto an invoice when ready.
+- Invoices print and save as PDF through Billing.
+
+## 8. Communications and documents
+
+Communications keeps emails, calls and meetings with each client. Email opens in your mail app by default; a partner or manager can set up sending through the practice's own provider in Settings → Email. Templates merge the client's details and invoice figures. Documents are stored with the client and included in every backup.
+
+## 9. Reports and the forecast
+
+Reports has the practice report (as a PDF, named for the licensed firm) and the exports. Forecast shows deadlines, work and money over the months ahead, by month and by person. The optional local assistant, when a manager has set it up, writes a briefing on Forecast and on each client's Overview; it runs on this computer and is never given a client's references.
+
+## 10. When something isn't right
+
+- **A notice at the top of the screen** says what needs attention: a backup that failed, the licence ending, the database locked or not saving, the recovery sheet not yet saved.
+- **Try again** appears on any screen that couldn't load.
+- **About and help** (the foot of the sidebar, or Help → Guides and help) has the short guides, what's new, and a support form that writes an email to info@bitopi.co.uk with this copy's version and system, for your mail app. Or ring 07555 221010.

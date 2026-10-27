@@ -1,0 +1,151 @@
+# AETERNA CRM — checks every change, and builds the Windows installer on
+# GitHub's own Windows machine. The database module is native, so the
+# installer must be built on Windows (a Linux machine can only make an
+# unsigned test installer: npm run dist:win:linux). docs/RELEASING.md has the
+# whole process.
+#
+# Runs:
+#   - every push and pull request: typecheck, lint and tests on Linux;
+#   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
+#     Run workflow): the same, then the installer, its checks and its
+#     checksums, kept as the run's download ("artifact") for 30 days.
+#
+# Signing is ready but off. It switches on by itself when these repository
+# secrets exist (Settings → Secrets and variables → Actions):
+#   Windows: WIN_CSC_LINK (the .pfx, base64) and WIN_CSC_KEY_PASSWORD
+#   macOS:   MAC_CSC_LINK (Developer ID Application .p12, base64), MAC_CSC_KEY_PASSWORD,
+#            APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID (notarisation)
+# Without them the builds are unsigned, as decided for the first release.
+#
+# The macOS job is present and switched off (if: false) until there is a Mac
+# release to make; the Mac build is configured in electron-builder.yml.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      installers:
+        description: Build the installer
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  checks:
+    name: Typecheck, lint and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  windows:
+    name: Windows installer (x64)
+    needs: [checks]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npx electron-vite build
+      - name: Package the installer (unsigned unless the signing secrets exist)
+        run: npx electron-builder --win --publish never
+      - name: Check the app and its database module are for x64, and the fuses are set
+        shell: bash
+        run: |
+          node scripts/release/binary-arch.mjs "release/win-unpacked/AETERNA CRM.exe" x64
+          node scripts/release/binary-arch.mjs release/win-unpacked/resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node x64
+          node scripts/release/fuses.mjs "release/win-unpacked/AETERNA CRM.exe"
+      - name: Check the packaged app refuses an edited archive
+        run: node scripts/release/asar-tamper-check.mjs release/win-unpacked
+      - name: Write the checksums
+        run: node scripts/release/checksums.mjs release
+      - name: Keep the installer and its checksums as this run's download
+        uses: actions/upload-artifact@v4
+        with:
+          name: AETERNA-CRM-windows-x64
+          path: |
+            release/*.exe
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  mac:
+    name: Mac disk images (Apple silicon and Intel) — switched off
+    needs: [checks]
+    # Switched off until there is a Mac release to make. To turn it on, replace
+    # "false" with the same condition as the Windows job.
+    if: ${{ false }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+      # No certificate: don't go looking for one in the runner's keychain.
+      CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CSC_LINK != '' }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx electron-vite build
+      - name: Package the disk images (signed ad hoc unless the Apple secrets exist)
+        run: |
+          if [ -n "$CSC_LINK" ]; then
+            npx electron-builder --mac --arm64 --x64 --publish never
+          else
+            # An empty CSC_LINK still counts as set to electron-builder, which then looks for a certificate file.
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --x64 --publish never
+          fi
+      - name: Check each disk image's app and database module are for its processor
+        run: |
+          node scripts/release/binary-arch.mjs "release/mac-arm64/AETERNA CRM.app/Contents/MacOS/AETERNA CRM" arm64
+          node scripts/release/binary-arch.mjs "release/mac-arm64/AETERNA CRM.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node" arm64
+          node scripts/release/binary-arch.mjs "release/mac/AETERNA CRM.app/Contents/MacOS/AETERNA CRM" x64
+          node scripts/release/binary-arch.mjs "release/mac/AETERNA CRM.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node" x64
+          codesign --verify --deep --strict "release/mac-arm64/AETERNA CRM.app"
+      - name: Check the Apple silicon app refuses an edited archive
+        run: node scripts/release/asar-tamper-check.mjs release/mac-arm64
+      - run: node scripts/release/checksums.mjs release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AETERNA-CRM-mac
+          path: |
+            release/*.dmg
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

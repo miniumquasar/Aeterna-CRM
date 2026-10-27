@@ -18,24 +18,23 @@
     "test": "node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run",
     "build": "npm run typecheck && npm run lint && npm test && electron-vite build",
     "smoke": "node scripts/smoke.mjs",
-    "dist:win": "npm run build && electron-builder --win nsis --x64",
+    "dist:win": "npm run build && electron-builder --win --publish never && npm run release:checksums",
+    "dist:win:linux": "node scripts/release/build-win-on-linux.mjs",
+    "dist:unpack": "electron-vite build && electron-builder --dir --publish never",
+    "release:checksums": "node scripts/release/checksums.mjs release",
+    "release:tamper-check": "node scripts/release/asar-tamper-check.mjs",
+    "icons": "node scripts/release/make-icons.mjs",
     "licence": "tsx tools/licence-generator/cli.ts",
     "postinstall": "electron-builder install-app-deps"
   },
   "dependencies": {
-    "@tanstack/react-query": "5.104.1",
     "better-sqlite3-multiple-ciphers": "12.11.1",
     "exceljs": "4.4.0",
-    "framer-motion": "11.18.2",
-    "lucide-react": "1.52.0",
-    "nodemailer": "10.0.15",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "recharts": "2.15.4",
-    "zustand": "5.0.15"
+    "nodemailer": "10.0.15"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
+    "@tanstack/react-query": "5.104.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.7",
@@ -51,15 +50,21 @@
     "electron-vite": "5.0.0",
     "eslint": "9.39.5",
     "eslint-plugin-react-hooks": "7.1.1",
+    "framer-motion": "11.18.2",
     "globals": "16.5.0",
     "jsdom": "30.1.2",
+    "lucide-react": "1.52.0",
     "playwright": "1.63.0",
     "postcss": "8.5.29",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "recharts": "2.15.4",
     "tailwindcss": "3.4.19",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "typescript-eslint": "8.71.1",
     "vite": "7.3.6",
-    "vitest": "3.2.7"
+    "vitest": "3.2.7",
+    "zustand": "5.0.15"
   }
 }
