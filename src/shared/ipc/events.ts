@@ -70,6 +70,12 @@ export interface ApiEvents {
   // ── end analytics ─────────────────────────────────────────────────────────
 
   // ── integrations ──────────────────────────────────────────────────────────
+  /** A model download started from the app moved on (done: it finished, failed or was cancelled). */
+  'assistant.pullProgressed': { model: string; status: string; completed: number | null; total: number | null; done: boolean; error: string | null }
+  /** The Companies House check moved on (null when it finished): Settings and the client file show its progress. */
+  'companiesHouse.checkProgressed': { done: number; total: number } | null
+  /** New Companies House changes were recorded, or the watch's status changed (a stream connected, a key saved): screens re-read. */
+  'companiesHouse.changed': { at: string; changes: number }
   // ── end integrations ──────────────────────────────────────────────────────
 }
 
@@ -130,6 +136,9 @@ const EVENT_NAMES = {
   // ── end analytics ──
 
   // ── integrations ──
+  'assistant.pullProgressed': true,
+  'companiesHouse.checkProgressed': true,
+  'companiesHouse.changed': true,
   // ── end integrations ──
 } as const satisfies Record<EventName, true>
 

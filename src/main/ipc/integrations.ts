@@ -1,9 +1,306 @@
 /**
- * IPC handlers for the integrations domain. Register every channel declared in
- * src/shared/contracts/integrations.ts here with handle(channel, (req, ctx) => …);
- * register-all.ts already calls this function. Background jobs for the
- * domain are registered here too, with registerJob() from ../jobs.
+ * IPC handlers for the integrations domain: Companies House and the local
+ * assistant. The rules live in src/main/integrations/; every handler names
+ * the person signed in, and every write is audited there.
+ *
+ * Registering also: sets up the Companies House watch (the daily check two
+ * minutes after start, then hourly for companies not looked at in 20 hours,
+ * and the optional stream) as a background job; hears every change to a
+ * client, so a new or changed company number is watched from then on; and
+ * registers Companies House red flags as a source of risk reasons.
  */
+import { DEFAULT_MODEL, MODEL_NAME, companyNumber, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
+import { roleAtLeast, type Actor } from '@shared/domain/roles'
+import { recordChange } from '../access/audit'
+import { assertClientAccess, requireRole } from '../access/policy'
+import { log } from '../app/logger'
+import type { Db } from '../db/connection'
+import { getDb } from '../db/connection'
+import { emit } from '../events'
+import { CLIENT_INSTRUCTION, clientContext, FORECAST_INSTRUCTION, forecastContext } from '../integrations/assistant/context'
+import { chat, deleteConversation, listConversations, readConversation } from '../integrations/assistant/chat'
+import { generate, listModels, LocalAiError, MAX_CONTEXT, ollamaStatus, pullModel, setOllamaAddress } from '../integrations/assistant/ollama'
+import { chosenModel, readSettings as readAssistantSettings, saveModel } from '../integrations/assistant/settings'
+import { CompaniesHouseClient, CompaniesHouseError, emptySection, NO_KEY_MESSAGE, requireCompanyNumber } from '../integrations/companies-house/client'
+import { setCompaniesHouseWatch, companiesHouseWatch } from '../integrations/companies-house'
+import { applyUpdate, clientForUpdate, previewUpdate } from '../integrations/companies-house/preview'
+import { CompaniesHouseWatch, type WatchDeps } from '../integrations/companies-house/service'
+import { cleanKey, readSettings as readChSettings, saveSettings as saveChSettings } from '../integrations/companies-house/settings'
+import { companyStateFor, listChanges } from '../integrations/companies-house/watch'
+import { COMPANIES_HOUSE_RISK_SOURCE, registerRiskReasonSource } from '../integrations/risk-reasons'
+import { runtimeInfo } from '../app/runtime'
+import { registerJob } from '../jobs'
+import { isReadOnly } from '../licence/gate'
+import { registerClientChangeListener } from '../records/clients'
+import { UserFacingError } from './errors'
+import { record, requiredId } from './input'
+import { handle } from './registry'
+
+export const READ_ONLY_REFUSAL = 'AETERNA CRM is read-only until a licence key is entered, so nothing from Companies House can be saved just now.'
+
+/** Tests point the watch at a stand-in Companies House. */
+let testWiring: Pick<WatchDeps, 'http' | 'connect' | 'streamBase' | 'paceMs' | 'backOffMs'> = {}
+export function configureCompaniesHouseWatch(wiring: typeof testWiring): void {
+  testWiring = wiring
+}
+
+const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
+const idOf = (req: unknown): number => requiredId(record(req).id, 'id', 'The record')
+
+/** The REST client with the saved key, or a plain refusal. */
+function restClient(): CompaniesHouseClient {
+  const client = companiesHouseWatch().restClient()
+  if (!client) throw new UserFacingError('unavailable', NO_KEY_MESSAGE)
+  return client
+}
+
+/** A Companies House failure as the screen should see it. */
+async function fromCompaniesHouse<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (err) {
+    if (err instanceof CompaniesHouseError) throw new UserFacingError(err.status === 404 ? 'not_found' : err.status === 401 || err.status === 403 ? 'forbidden' : 'unavailable', err.message)
+    throw err
+  }
+}
+
+const clientHolding = (db: Db, number: string): CompanySearchResult['client'] => (db.prepare('SELECT id, code, name FROM clients WHERE company_number = ? COLLATE NOCASE').get(number) as { id: number; code: string; name: string } | undefined) ?? null
+
+async function readCompany(db: Db, number: string): Promise<CompanyDetail> {
+  const client = restClient()
+  let n: string
+  try {
+    n = requireCompanyNumber(number)
+  } catch (err) {
+    throw new UserFacingError('invalid', err instanceof Error ? err.message : 'Enter a company number.', 'companyNumber')
+  }
+  const profile = await fromCompaniesHouse(() => client.profile(n))
+  const why = (r: PromiseSettledResult<unknown>): string => (r.status === 'rejected' && r.reason instanceof Error ? r.reason.message : 'This part couldn’t be read.')
+  const [officers, pscs, filings] = await Promise.allSettled([client.officers(n), client.pscs(n), client.filings(n)])
+  return {
+    profile,
+    officers: officers.status === 'fulfilled' ? officers.value : emptySection(why(officers)),
+    pscs: pscs.status === 'fulfilled' ? pscs.value : emptySection(why(pscs)),
+    filings: filings.status === 'fulfilled' ? filings.value : emptySection(why(filings)),
+    fetchedAt: new Date().toISOString(),
+    client: clientHolding(db, n)
+  }
+}
+
+// ── Downloading a model ──────────────────────────────────────────────────────
+
+let pulling: { model: string; last: AiPullProgress; cancel: () => void } | null = null
+
+/** Starts downloading a model; progress goes to the window, a few times a second, and always the last. */
+function startPull(db: Db, model: string, actor: Actor): { started: boolean; model: string } {
+  if (pulling) {
+    if (pulling.model === model) return { started: false, model }
+    throw new UserFacingError('conflict', `“${pulling.model}” is downloading. Wait for it to finish, or cancel it first.`)
+  }
+  let sentAt = -Infinity
+  let lastStatus = ''
+  const job = pullModel(model, (p) => {
+    if (pulling) pulling.last = p
+    const now = Date.now()
+    if (p.done || p.status !== lastStatus || now - sentAt >= 250) {
+      sentAt = now
+      lastStatus = p.status
+      emit('assistant.pullProgressed', p)
+    }
+  })
+  pulling = { model, last: { model, status: 'Starting', completed: null, total: null, done: false, error: null }, cancel: job.cancel }
+  void job.done.then((final) => {
+    pulling = null
+    if (!final.error && final.status === 'Downloaded') {
+      try {
+        recordChange(db, actor, { action: 'assistant.download', entity: 'settings', entityId: 'assistant', summary: `Downloaded the assistant’s model ${model}`, after: { model } })
+      } catch (err) {
+        log().warn('The model download couldn’t be recorded in the audit log.', err)
+      }
+    }
+  })
+  return { started: true, model }
+}
+
+/** Stops a download started from the app (at quit). */
+export function stopAssistantDownloads(): void {
+  pulling?.cancel()
+}
+
+/**
+ * Unpackaged builds only: a stand-in Companies House and Ollama on this PC
+ * (the screenshot script), so screens can be checked with no network and no
+ * model. An installed app never reads these.
+ */
+function standIns(): void {
+  if (runtimeInfo().packaged) return
+  const ch = process.env.AETERNA_COMPANIES_HOUSE_BASE?.trim()
+  if (ch && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(ch)) testWiring = { ...testWiring, http: { ...testWiring.http, base: ch }, streamBase: ch }
+  const port = Number(process.env.AETERNA_OLLAMA_PORT)
+  if (Number.isInteger(port) && port > 0 && port < 65536) setOllamaAddress('127.0.0.1', port)
+}
+
 export function registerIntegrationsHandlers(): void {
-  // The integrations domain has no channels yet.
+  standIns()
+  const writeRefusal = (): string | null => (isReadOnly() ? READ_ONLY_REFUSAL : null)
+  // The watch reads the database the handlers are given (a test's in-memory one), or the app's own from a background job.
+  let handlerDb: Db | null = null
+  const watch = new CompaniesHouseWatch({ db: () => handlerDb ?? getDb(), now: () => new Date(), writeRefusal, emit, log: log().child('companies-house'), ...testWiring })
+  const using = (db: Db): CompaniesHouseWatch => {
+    handlerDb = db
+    return watch
+  }
+  setCompaniesHouseWatch(watch)
+  registerJob({
+    name: 'integrations.companiesHouse',
+    start() {
+      watch.start()
+      return () => watch.stop()
+    }
+  })
+  registerClientChangeListener({
+    id: 'integrations.companies',
+    onChange: (_db, change) => {
+      if (change.kind === 'created' || change.kind === 'deleting' || change.kind === 'status' || (change.kind === 'updated' && change.fields.includes('companyNumber'))) watch.companiesChanged()
+    }
+  })
+  registerRiskReasonSource(COMPANIES_HOUSE_RISK_SOURCE)
+
+  // ── Companies House ───────────────────────────────────────────────────────
+  handle('companiesHouse.settings', (_req, ctx) => readChSettings(ctx.db, ctx.requireActor()))
+  handle('companiesHouse.saveSettings', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'change the Companies House settings')
+    const r = saveChSettings(ctx.db, actor, req, ctx.now())
+    if (r.apiKeyChanged) using(ctx.db).apiKeyChanged()
+    if (r.streamChanged) using(ctx.db).restartStream()
+    ctx.emit('companiesHouse.changed', { at: ctx.now().toISOString(), changes: 0 })
+    return r.settings
+  })
+  handle('companiesHouse.testKey', async (req, ctx) => {
+    requireRole(ctx.actor, 'manager', 'test the Companies House key')
+    const body = req && typeof req === 'object' ? req : {}
+    const typed = body.apiKey !== undefined && body.apiKey !== null && body.apiKey !== '' ? cleanKey(body.apiKey, 'apiKey', 'the Companies House API key') : null
+    const client = typed ? new CompaniesHouseClient(typed, testWiring.http) : using(ctx.db).restClient()
+    if (!client) return { ok: false, message: NO_KEY_MESSAGE }
+    return client.test()
+  })
+  handle('companiesHouse.status', (_req, ctx) => {
+    ctx.requireActor()
+    return using(ctx.db).status()
+  })
+  handle('companiesHouse.checkNow', (_req, ctx) => {
+    requireRole(ctx.actor, 'manager', 'start the Companies House check')
+    return using(ctx.db).checkNow()
+  })
+  handle('companiesHouse.search', async (req, ctx) => {
+    ctx.requireActor()
+    const query = typeof record(req).query === 'string' ? (record(req).query as string).trim() : ''
+    if (!query) return []
+    if (query.length > 200) throw new UserFacingError('invalid', 'Keep the search under 200 characters.', 'query')
+    using(ctx.db)
+    const results = await fromCompaniesHouse(() => restClient().search(query))
+    return results.map((r) => ({ ...r, client: clientHolding(ctx.db, r.companyNumber) }))
+  })
+  handle('companiesHouse.company', (req, ctx) => {
+    ctx.requireActor()
+    using(ctx.db)
+    return readCompany(ctx.db, String(record(req).companyNumber ?? ''))
+  })
+  handle('companiesHouse.changes', (req, ctx) => listChanges(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('companiesHouse.forClient', (req, ctx) => {
+    const actor = ctx.requireActor()
+    const clientId = clientIdOf(req)
+    assertClientAccess(ctx.db, actor, clientId)
+    const row = ctx.db.prepare('SELECT company_number FROM clients WHERE id = ?').get(clientId) as { company_number: string | null }
+    const held = row.company_number?.trim() || null
+    const number = companyNumber(held)
+    return {
+      clientId,
+      companyNumber: number,
+      companyNumberProblem: held && !number ? `The company number on the record, “${held}”, isn’t one Companies House would recognise: numbers are 8 characters, such as 01234567 or SC123456.` : null,
+      state: companyStateFor(ctx.db, number),
+      changes: listChanges(ctx.db, actor, { days: 400, clientId, limit: 50 }, ctx.now()),
+      apiKey: using(ctx.db).restClient() !== null,
+      canChangeSettings: roleAtLeast(actor.role, 'manager')
+    }
+  })
+  handle('companiesHouse.preview', async (req, ctx) => {
+    const actor = ctx.requireActor()
+    const client = clientForUpdate(ctx.db, actor, clientIdOf(req))
+    using(ctx.db)
+    const number = companyNumber(client.company_number)
+    if (!number) throw new UserFacingError('invalid', 'Give the client a company number first, then Companies House can be read for it.', 'companyNumber')
+    const profile = await fromCompaniesHouse(() => restClient().profile(number))
+    return previewUpdate(client, profile, ctx.now().toISOString())
+  })
+  handle('companiesHouse.applyToClient', async (req, ctx) => {
+    const actor = ctx.requireActor()
+    const client = clientForUpdate(ctx.db, actor, clientIdOf(req))
+    using(ctx.db)
+    const number = companyNumber(client.company_number)
+    if (!number) throw new UserFacingError('invalid', 'Give the client a company number first.', 'companyNumber')
+    const profile = await fromCompaniesHouse(() => restClient().profile(number))
+    const r = applyUpdate(ctx.db, actor, req, profile, ctx.now())
+    if (r.applied.length) using(ctx.db).companiesChanged()
+    return r
+  })
+
+  // ── The assistant ─────────────────────────────────────────────────────────
+  handle('assistant.status', async (_req, ctx): Promise<AiStatus> => {
+    const actor = ctx.requireActor()
+    const status = await ollamaStatus(chosenModel(ctx.db), { canDownload: roleAtLeast(actor.role, 'manager') })
+    return { ...status, pulling: pulling?.last ?? null }
+  })
+  handle('assistant.settings', async (_req, ctx) => {
+    const actor = ctx.requireActor()
+    const models = await listModels()
+    return readAssistantSettings(ctx.db, actor, models.ok ? models.models : [], models.ok)
+  })
+  handle('assistant.saveSettings', async (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'choose the assistant’s model')
+    saveModel(ctx.db, actor, req, ctx.now())
+    const models = await listModels()
+    return readAssistantSettings(ctx.db, actor, models.ok ? models.models : [], models.ok)
+  })
+  handle('assistant.pullModel', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'download a model for the assistant')
+    const body = req && typeof req === 'object' ? req : {}
+    const name = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : chosenModel(ctx.db)
+    if (!MODEL_NAME.test(name)) throw new UserFacingError('invalid', `That isn’t a model name. Names look like “${DEFAULT_MODEL}”.`, 'model')
+    return startPull(ctx.db, name, actor)
+  })
+  handle('assistant.cancelPull', (_req, ctx) => {
+    requireRole(ctx.actor, 'manager', 'cancel a download')
+    const was = pulling?.model ?? null
+    pulling?.cancel()
+    return { cancelled: was }
+  })
+  handle('assistant.chat', (req, ctx) => chat(ctx.db, ctx.requireActor(), req, chosenModel(ctx.db), { writeRefusal, now: ctx.now, log: ctx.log }))
+  handle('assistant.conversations', (_req, ctx) => listConversations(ctx.db, ctx.requireActor()))
+  handle('assistant.conversation', (req, ctx) => readConversation(ctx.db, ctx.requireActor(), { id: idOf(req) }))
+  handle('assistant.deleteConversation', (req, ctx) => deleteConversation(ctx.db, ctx.requireActor(), { id: idOf(req) }))
+  handle('assistant.briefing', async (req, ctx): Promise<AssistantBriefing> => {
+    const actor = ctx.requireActor()
+    const subject = (req && typeof req === 'object' ? req : {}) as Partial<BriefingSubject>
+    let context: string
+    let instruction: string
+    if (subject.kind === 'forecast') {
+      context = forecastContext(ctx.db, actor, ctx.now())
+      instruction = FORECAST_INSTRUCTION
+    } else if (subject.kind === 'client') {
+      context = clientContext(ctx.db, actor, requiredId((subject as { clientId?: unknown }).clientId, 'clientId', 'The client'), ctx.now())
+      instruction = CLIENT_INSTRUCTION
+    } else {
+      throw new UserFacingError('invalid', 'Choose what to summarise.', 'kind')
+    }
+    const model = chosenModel(ctx.db)
+    const given = context.slice(0, MAX_CONTEXT)
+    try {
+      const text = await generate(model, `${instruction}\n\n${given}`, 120_000)
+      if (!text) throw new UserFacingError('unavailable', 'The assistant gave an empty answer. Try again.')
+      return { text, model, context: given, writtenAt: ctx.now().toISOString() }
+    } catch (err) {
+      throw err instanceof LocalAiError ? new UserFacingError('unavailable', err.message) : err
+    }
+  })
 }
