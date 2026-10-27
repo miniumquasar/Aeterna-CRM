@@ -79,7 +79,7 @@ describe('the first-run wizard', () => {
       firm: 'done',
       partner: 'done',
       recovery: 'done',
-      vault: 'passed',
+      vault: 'skipped',
       licence: 'skipped',
       import: 'todo',
       done: 'todo'
