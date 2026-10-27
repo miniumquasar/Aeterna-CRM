@@ -1,0 +1,121 @@
+/**
+ * Opening copies of the practice database (a backup's snapshot, a backup
+ * being tested or prepared for restoring), and the one safe way to copy the
+ * live one: everything written so far goes into the database file (a WAL
+ * checkpoint), which is then copied in the same synchronous step, so nothing
+ * can be written in between. Never a raw copy of a database whose log still
+ * holds changes; never SQLite's backup API, which would write the copy
+ * without its encryption.
+ */
+import { closeSync, copyFileSync, existsSync, openSync, readSync, statSync } from 'node:fs'
+import { open } from 'node:fs/promises'
+import Database from 'better-sqlite3-multiple-ciphers'
+import { applyKey, BUSY_TIMEOUT_MS, type Db } from '../db/connection'
+import { MIGRATIONS } from '../db/migrations'
+
+export class DatabaseCopyError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'DatabaseCopyError'
+  }
+}
+
+/** The first bytes of an unencrypted SQLite file: an encrypted database never starts with them. */
+const SQLITE_PLAIN = Buffer.from('SQLite format 3\0', 'ascii')
+
+export async function isPlainSqlite(path: string): Promise<boolean> {
+  const fh = await open(path, 'r')
+  try {
+    const head = Buffer.alloc(16)
+    const { bytesRead } = await fh.read(head, 0, 16, 0)
+    return bytesRead === 16 && head.equals(SQLITE_PLAIN)
+  } finally {
+    await fh.close()
+  }
+}
+
+/** Opens a database file with the key; throws a DatabaseCopyError when the key doesn't open it. */
+export function openCopy(path: string, key: string, options: { readonly?: boolean } = {}): Db {
+  const db = new Database(path, { readonly: options.readonly ?? false, fileMustExist: true })
+  try {
+    applyKey(db, key)
+    db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`)
+    db.prepare('SELECT count(*) AS n FROM sqlite_master').get()
+    return db
+  } catch {
+    db.close()
+    throw new DatabaseCopyError('The database can’t be opened with this key.')
+  }
+}
+
+/** True when the file opens with the key and passes SQLite's quick check (read-only: nothing is changed). */
+export function opensWithKey(path: string, key: string): boolean {
+  if (!existsSync(path)) return false
+  let db: Db | null = null
+  try {
+    db = openCopy(path, key, { readonly: true })
+    return String(db.pragma('quick_check', { simple: true })) === 'ok'
+  } catch {
+    return false
+  } finally {
+    db?.close()
+  }
+}
+
+const hasTable = (db: Db, table: string): boolean => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)
+
+export function countsIn(db: Db): { clients: number; users: number } {
+  const count = (t: string): number => (hasTable(db, t) ? (db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n : 0)
+  return { clients: count('clients'), users: count('users') }
+}
+
+export function migrationsIn(db: Db): string[] {
+  if (!hasTable(db, 'schema_migrations')) return []
+  return (db.prepare('SELECT id FROM schema_migrations ORDER BY id').all() as Array<{ id: string }>).map((r) => r.id)
+}
+
+/** Why this version can't take a database with these schema changes, or null when it can. */
+export function schemaProblem(applied: readonly string[], appVersionOfBackup: string | null): string | null {
+  if (!applied.includes('0001_core')) return 'This backup isn’t from AETERNA CRM 1.0 or later, so it can’t be restored in this version.'
+  const known = new Set(MIGRATIONS.map((m) => m.id))
+  if (applied.some((id) => !known.has(id))) {
+    return `This backup was made by a newer version of AETERNA CRM${appVersionOfBackup ? ` (${appVersionOfBackup})` : ''}. Install that version or later, then restore it.`
+  }
+  return null
+}
+
+/**
+ * Copies the live database to `target`: checkpoint, then copy, in one
+ * synchronous step. The copy is refused if it isn't encrypted (it would be
+ * readable by anyone) or if the log couldn't be emptied first.
+ */
+export function snapshotDatabase(db: Db, dbPath: string, target: string): void {
+  const result = db.pragma('wal_checkpoint(TRUNCATE)') as Array<{ busy: number; log: number; checkpointed: number }>
+  const wal = `${dbPath}-wal`
+  const walLeft = existsSync(wal) ? statSync(wal).size : 0
+  if (result[0]?.busy || walLeft > 0) {
+    throw new DatabaseCopyError('The database was busy, so no backup was made just now. It will be tried again shortly.')
+  }
+  copyFileSync(dbPath, target)
+  const fd = openSync(target, 'r')
+  const head = Buffer.alloc(16)
+  try {
+    readSync(fd, head, 0, 16, 0)
+  } finally {
+    closeSync(fd)
+  }
+  if (head.equals(SQLITE_PLAIN)) {
+    throw new DatabaseCopyError('The database file isn’t encrypted, so it wasn’t copied into a backup.')
+  }
+}
+
+/** True when the key opens the file (read-only, no full check): for the live database, which is already checked at start-up. */
+export function keyOpens(path: string, key: string): boolean {
+  if (!existsSync(path)) return false
+  try {
+    openCopy(path, key, { readonly: true }).close()
+    return true
+  } catch {
+    return false
+  }
+}

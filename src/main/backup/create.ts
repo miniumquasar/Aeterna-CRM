@@ -1,0 +1,341 @@
+/**
+ * Making a backup.
+ *
+ *   1. Everything written so far goes into the database file (a WAL
+ *      checkpoint), which is then copied in the same step: nothing can be
+ *      written between the two, so the copy is complete and consistent.
+ *   2. The copy is opened with the key, switched to a self-contained journal
+ *      (so it opens read-only anywhere) and checked before anything else.
+ *   3. Each file in the documents folder is encrypted into the backup folder,
+ *      only if that folder doesn't already hold it, so an unchanged document
+ *      is kept once however many backups there are. Each one written is read
+ *      back and checked.
+ *   4. The backup file (header, database, list of documents) is written
+ *      beside them under a temporary name, read back and checked, and only
+ *      then given its real name and recorded, with an audit entry.
+ *
+ * A backup that stops part-way leaves only ".partial" files, removed next
+ * time. Only the database and the documents folder are read: never the key
+ * file, never Electron's own data.
+ */
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { open } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import type { BackupKind } from '@shared/contracts/backup'
+import type { Actor } from '@shared/domain/roles'
+import { recordChange, type SystemActor } from '../access/audit'
+import type { Db } from '../db/connection'
+import { keyFingerprint } from '../security/recovery-sheet'
+import { renameWithRetry } from '../system/atomic-write'
+import { backupKeys, blobName, decryptFile, encryptFile, hashFile, type BackupKeys } from './crypto'
+import { countsIn, DatabaseCopyError, migrationsIn, openCopy, snapshotDatabase } from './database-copy'
+import { headerIsGenuine, readBackupHeader, sealIndex, writeBackupFile, type BackupHeader, type BackupIndex, type IndexEntry } from './file'
+import { blobPath, ensureStore, filesUnder, newBackupName, removeLeftovers } from './store'
+
+export class BackupError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options)
+    this.name = 'BackupError'
+  }
+}
+
+export interface BackupSource {
+  /** The live practice database, and its file. */
+  db: Db
+  dbPath: string
+  /** The app's documents folder. */
+  docsDir: string
+  /** A working folder on the same disk as the database, for the moment's copy. */
+  workDir: string
+  /** The key the database is open with (64 hex). */
+  databaseKey: string
+  appVersion: string
+  /** Names the file: licensedFileName(title, ext, firmName, now). */
+  fileName: (title: string, ext: string, now: Date) => string
+  now: () => Date
+}
+
+export type BackupStage = 'database' | 'documents' | 'writing' | 'checking'
+export interface BackupProgress {
+  stage: BackupStage
+  done: number
+  total: number
+}
+
+export interface BackupMadeFile {
+  id: number
+  fileName: string
+  path: string
+  store: string
+  header: BackupHeader
+  /** Documents put in the backup folder for the first time by this backup. */
+  newDocuments: number
+  bytes: number
+}
+
+interface CachedHash {
+  size: number
+  mtime_ms: number
+  ctime_ms: number
+  sha256: string
+}
+
+/** The fingerprints of documents already read, so an unchanged document isn't read again. */
+function hashCache(db: Db): Map<string, CachedHash> {
+  const cache = new Map<string, CachedHash>()
+  for (const r of db.prepare('SELECT rel, size, mtime_ms, ctime_ms, sha256 FROM backup_document_hashes').all() as Array<CachedHash & { rel: string }>) cache.set(r.rel, r)
+  return cache
+}
+
+/** Why a backup failed, in words for the screen and the notification. */
+export function plainBackupError(err: unknown): BackupError {
+  if (err instanceof BackupError) return err
+  const cause = { cause: err }
+  if (err instanceof DatabaseCopyError) return new BackupError(err.message, cause)
+  const code = (err as NodeJS.ErrnoException)?.code
+  if (code === 'ENOSPC') return new BackupError('The backup folder’s drive is full, so no backup was made. Free some space or choose another folder.', cause)
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') {
+    return new BackupError('The backup folder can’t be written to, so no backup was made. Check files can be saved there, or choose another folder.', cause)
+  }
+  if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EIO') return new BackupError('The backup folder isn’t available (the drive may have been unplugged), so no backup was made.', cause)
+  return new BackupError('No backup was made because something unexpected went wrong. The details are in the app’s log.', cause)
+}
+
+/** Puts one document into the folder (unless it is there already) and says how the backup's list describes it. */
+async function storeDocument(
+  keys: BackupKeys,
+  store: string,
+  docsDir: string,
+  rel: string,
+  cache: Map<string, CachedHash>,
+  fresh: Map<string, CachedHash>
+): Promise<{ entry: IndexEntry; added: boolean }> {
+  const path = join(docsDir, ...rel.split('/'))
+  let st: ReturnType<typeof statSync>
+  try {
+    st = statSync(path)
+    if (!st.isFile()) return { entry: { rel, missing: 'unreadable' }, added: false }
+  } catch {
+    return { entry: { rel, missing: 'unreadable' }, added: false }
+  }
+
+  let sha: string
+  const known = cache.get(rel)
+  try {
+    if (known && known.size === st.size && known.mtime_ms === st.mtimeMs && known.ctime_ms === st.ctimeMs) sha = known.sha256
+    else {
+      sha = (await hashFile(path)).sha256
+      fresh.set(rel, { size: st.size, mtime_ms: st.mtimeMs, ctime_ms: st.ctimeMs, sha256: sha })
+    }
+  } catch {
+    return { entry: { rel, missing: 'unreadable' }, added: false }
+  }
+
+  let name = blobName(keys, sha)
+  if (existsSync(blobPath(store, name))) return { entry: { rel, size: st.size, sha256: sha, blob: name }, added: false }
+
+  const partial = `${blobPath(store, name)}.partial`
+  mkdirSync(dirname(partial), { recursive: true, mode: 0o700 })
+  rmSync(partial, { force: true })
+  let written: { sha256: string; bytes: number }
+  try {
+    written = await encryptFile(keys, 'document', path, partial)
+  } catch (err) {
+    rmSync(partial, { force: true })
+    // The document itself can't be read (locked, removed this moment): listed, and the backup goes on.
+    const readable = await hashFile(path).then(
+      () => true,
+      () => false
+    )
+    if (!readable) return { entry: { rel, missing: 'unreadable' }, added: false }
+    // Otherwise the backup folder is the problem (full, read-only, unplugged): no backup is better than a partial one.
+    throw plainBackupError(err)
+  }
+  if (written.sha256 !== sha) {
+    // The file changed between being fingerprinted and being copied: what was copied is what counts.
+    sha = written.sha256
+    name = blobName(keys, sha)
+    fresh.delete(rel)
+    if (existsSync(blobPath(store, name))) {
+      rmSync(partial, { force: true })
+      return { entry: { rel, size: written.bytes, sha256: sha, blob: name }, added: false }
+    }
+  }
+  // Read back what was written: a failing drive is found now, not on the day of a restore.
+  const check = await decryptFile(keys, 'document', partial, null).catch(() => null)
+  if (!check || check.sha256 !== sha) {
+    rmSync(partial, { force: true })
+    throw new BackupError('A document didn’t read back correctly from the backup folder, so no backup was made. The drive may be failing; try another folder.')
+  }
+  const target = blobPath(store, name)
+  renameWithRetry(partial, target)
+  return { entry: { rel, size: written.bytes, sha256: sha, blob: name }, added: true }
+}
+
+/** Re-reads a written backup file: header genuine, both parts' checksums right. */
+export async function checkWrittenBackup(path: string, keys: BackupKeys): Promise<BackupHeader> {
+  const { header, dataStart } = await readBackupHeader(path)
+  if (!headerIsGenuine(keys, header)) throw new BackupError('The backup file didn’t read back correctly. The drive may be failing; try another folder.')
+  const fh = await open(path, 'r')
+  try {
+    const parts: Array<[number, number, string]> = [
+      [dataStart, header.database.bytes, header.database.sha256],
+      [dataStart + header.database.bytes, header.index.bytes, header.index.sha256]
+    ]
+    for (const [start, length, expected] of parts) {
+      const hash = createHash('sha256')
+      for (let pos = start; pos < start + length; ) {
+        const want = Math.min(1024 * 1024, start + length - pos)
+        const { bytesRead, buffer } = await fh.read(Buffer.allocUnsafe(want), 0, want, pos)
+        if (bytesRead === 0) break
+        hash.update(buffer.subarray(0, bytesRead))
+        pos += bytesRead
+      }
+      if (hash.digest('hex') !== expected) throw new BackupError('The backup file didn’t read back correctly. The drive may be failing; try another folder.')
+    }
+  } finally {
+    await fh.close()
+  }
+  return header
+}
+
+export interface MakeBackupOptions {
+  kind: BackupKind
+  actor: Actor | SystemActor
+  note: string | null
+  onProgress?: (p: BackupProgress) => void
+}
+
+export async function makeBackup(src: BackupSource, store: string, opts: MakeBackupOptions): Promise<BackupMadeFile> {
+  const now = src.now()
+  const progress = (stage: BackupStage, done: number, total: number): void => opts.onProgress?.({ stage, done, total })
+  const keys = backupKeys(src.databaseKey)
+  const fingerprint = keyFingerprint(src.databaseKey)
+  const snapshot = join(src.workDir, `snapshot-${process.pid}-${now.getTime()}.db`)
+  let partial: string | null = null
+  try {
+    ensureStore(store, fingerprint)
+    removeLeftovers(store)
+    mkdirSync(src.workDir, { recursive: true, mode: 0o700 })
+    progress('database', 0, 1)
+    snapshotDatabase(src.db, src.dbPath, snapshot)
+    let counts: BackupHeader['counts']
+    let migration: string | null
+    const copy = openCopy(snapshot, src.databaseKey)
+    try {
+      // A self-contained file: it opens read-only on any PC, with no log beside it.
+      copy.pragma('journal_mode = DELETE')
+      const check = String(copy.pragma('quick_check', { simple: true }))
+      if (check !== 'ok') throw new BackupError('The database failed its check, so no backup was made. Restore the latest good backup, or contact support.')
+      counts = countsIn(copy)
+      migration = migrationsIn(copy).at(-1) ?? null
+    } finally {
+      copy.close()
+    }
+    for (const s of ['-wal', '-shm', '-journal']) rmSync(snapshot + s, { force: true })
+    progress('database', 1, 1)
+
+    const files = filesUnder(src.docsDir)
+    const cache = hashCache(src.db)
+    const fresh = new Map<string, CachedHash>()
+    const entries: IndexEntry[] = []
+    let newDocuments = 0
+    for (let i = 0; i < files.length; i++) {
+      progress('documents', i, files.length)
+      const { entry, added } = await storeDocument(keys, store, src.docsDir, files[i], cache, fresh)
+      entries.push(entry)
+      if (added) newDocuments++
+    }
+    progress('documents', files.length, files.length)
+    const stored = entries.filter((e) => e.blob)
+    const index: BackupIndex = { version: 1, entries }
+
+    progress('writing', 0, 1)
+    const fileName = newBackupName(store, now, src.fileName)
+    partial = join(store, `${fileName}.partial`)
+    await writeBackupFile(
+      partial,
+      keys,
+      {
+        createdAt: now.toISOString(),
+        appVersion: src.appVersion,
+        migration,
+        keyFingerprint: fingerprint,
+        kind: opts.kind,
+        counts,
+        documents: { listed: entries.length, stored: stored.length, bytes: stored.reduce((n, e) => n + (e.size ?? 0), 0), missing: entries.length - stored.length }
+      },
+      snapshot,
+      sealIndex(keys, index)
+    )
+    progress('checking', 0, 1)
+    const header = await checkWrittenBackup(partial, keys)
+    const path = join(store, fileName)
+    renameWithRetry(partial, path)
+    partial = null
+    const bytes = statSync(path).size
+
+    const id = src.db.transaction(() => {
+      if (fresh.size) {
+        const put = src.db.prepare('INSERT OR REPLACE INTO backup_document_hashes (rel, size, mtime_ms, ctime_ms, sha256) VALUES (?, ?, ?, ?, ?)')
+        for (const [rel, h] of fresh) put.run(rel, h.size, h.mtime_ms, h.ctime_ms, h.sha256)
+      }
+      const user = 'kind' in opts.actor ? null : opts.actor
+      const rowId = Number(
+        src.db
+          .prepare(
+            `INSERT INTO backups (file_name, file_path, folder, kind, bytes, key_fingerprint, app_version, schema_version,
+               clients, documents, documents_bytes, documents_missing, new_documents, note, made_by, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            fileName,
+            path,
+            store,
+            opts.kind,
+            bytes,
+            fingerprint,
+            src.appVersion,
+            migration,
+            counts.clients,
+            header.documents.stored,
+            header.documents.bytes,
+            header.documents.missing,
+            newDocuments,
+            opts.note,
+            user?.id ?? null,
+            now.toISOString(),
+            now.toISOString()
+          ).lastInsertRowid
+      )
+      recordChange(
+        src.db,
+        opts.actor,
+        {
+          action: 'backup.create',
+          entity: 'backup',
+          entityId: rowId,
+          summary: opts.kind === 'automatic' ? 'Made the automatic backup' : 'Made a backup',
+          after: {
+            file: fileName,
+            folder: store,
+            clients: counts.clients,
+            documents: header.documents.stored,
+            documents_not_readable: header.documents.missing,
+            new_documents: newDocuments,
+            note: opts.note ?? undefined
+          }
+        },
+        now
+      )
+      return rowId
+    })()
+    return { id, fileName, path, store, header, newDocuments, bytes }
+  } catch (err) {
+    throw plainBackupError(err)
+  } finally {
+    if (partial) rmSync(partial, { force: true })
+    for (const s of ['', '-wal', '-shm', '-journal']) rmSync(snapshot + s, { force: true })
+  }
+}
