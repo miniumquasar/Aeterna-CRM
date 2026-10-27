@@ -194,8 +194,28 @@ the foundation settled while it was being built.
   Firm details already links to Practice details. All three are in Go to….
 - **references:** fill `screens/settings/VaultSection.tsx` (partner only: per-firm switch,
   passphrase change, sheet) and `screens/practice/searchProvider.ts` ("whose reference is this?").
-- **compliance / work:** Go to… providers at `screens/compliance/searchProvider.ts` and
-  `screens/work/searchProvider.ts`.
+- **compliance:** built. The statutory rules live in `src/shared/domain/deadlines.ts`
+  (`DEADLINE_KINDS`, `DEADLINE_KIND_INFO`, `deadlineOccurrences`, `deadlinePeriod`, `dueInWords`,
+  `deadlineUrgency`, `HMRC_SUBMISSION_KINDS`), re-exported with the contract types from
+  `@shared/contracts/compliance`. What compliance offers the other domains, all from
+  `src/main/records/compliance/index.ts`: `openDeadlines(db, actor, { withinDays?, assignee?,
+  includeOverdue, clientId?, kind?, now? })` is THE open-deadline list (Home, notifications,
+  forecast, reports never re-derive it), with `countOpenDeadlines` and `deadlineSummary(db, actor,
+  now)`; `regenerateDeadlines(db, clientId, { actor, now })` and `regenerateAllDeadlines` (import
+  calls these after writing clients without announcing changes); `deadlineSubjectKey(id)` is the
+  notification subjectKey (`deadline:<id>`) that filing completes; `registerOnboardingEvidence({ id,
+  requirement, provided(db, clientIds) })` lets aml register `aml_check` and references
+  `signed_64_8`, with `REQUIREMENTS` and `requirementLabel(key)`. The `deadlines.summary` channel
+  (overdue, dueToday, dueThisWeek, dueIn30Days, mine, next) feeds Home's tiles. The deadlines route
+  accepts `{ due: 'overdue' | 'week' | 'month' | 'quarter' | 'all', kind, assignee: 'me' |
+  'unassigned' | id, search, view: 'done' }`. Renderer kit in `screens/compliance/kit.tsx`
+  (`DeadlineStatusBadge`, `DueCell`, `Chip`, `useDeadlineActions`), `DeadlineTable.tsx`,
+  `DeadlineDialog.tsx` and `SubmissionDialog.tsx` (takes `clientId`/`clientName`/`clientCode` from a
+  client file). The HMRC table is `hmrc_submission_log`. The AML tab of HMRC & AML
+  (`screens/compliance/AmlTab.tsx`) and the client file's `ClientAmlTab.tsx` belong to aml.
+- **work:** Go to… provider at `screens/work/searchProvider.ts`. Tasks link a deadline by id
+  (the `deadlines` table); the client file's Deadlines tab and Home open tasks with
+  `{ clientId, new: 'task' }`.
 - **integrations:** fill `screens/companies-house/ClientCompaniesHouseTab.tsx` and
   `screens/assistant/AssistantBriefing.tsx` (render null when the assistant isn't available).
   Forecast keeps `<AssistantBriefing subject={{ kind: 'forecast' }} />`; the client Overview tab
