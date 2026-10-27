@@ -1,0 +1,13 @@
+# Mac builds without an Apple Developer ID (the first release): everything in
+# electron-builder.yml, signed ad hoc instead. Apple silicon runs nothing that
+# isn't signed at all, and an ad-hoc signature can't carry the hardened
+# runtime, so that is off until there is a Developer ID. A Mac then asks once
+# for System Settings → Privacy & Security → Open Anyway (docs/INSTALLING.md).
+#
+# The release workflow's (switched-off) Mac job uses this file only when the
+# Apple secrets are missing:
+#   npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --x64
+extends: electron-builder.yml
+mac:
+  identity: '-'
+  hardenedRuntime: false

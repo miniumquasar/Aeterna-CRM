@@ -1,27 +1,131 @@
-# Packaging for AETERNA CRM. The release domain completes this file
-# (icons, installer script, fuses, macOS settings, signing step).
+# AETERNA CRM — packaging. This file is the only packaging configuration:
+# package.json has no "build" section (electron-builder would read that instead
+# and ignore this file, fuses included). docs/RELEASING.md has the steps.
+#
+# Windows x64 is built now (an NSIS installer, per user by default). macOS is
+# configured here but not built until there is a Mac and an Apple Developer ID.
+# The database module is native, so each platform is built on its own system:
+# the release workflow's Windows machine, or on Linux with
+# scripts/release/build-win-on-linux.mjs, which fetches the module's ready-made
+# Windows build for an unsigned test installer.
 appId: uk.co.bitopi.aeternacrm
 productName: AETERNA CRM
 copyright: Copyright © 2026 Bitopi
 directories:
-  output: release
   buildResources: build
+  output: release
+
+# Only the built app goes in. Everything else — sources, tests, the vendor's
+# licence tool, documents — stays out. package.json and the production
+# node_modules are added by electron-builder; the database module's C sources
+# and build leftovers are left out of it (only lib/ and the .node are needed).
 files:
   - out/**/*
-  - package.json
-  - "!**/*.map"
+  - '!**/*.map'
+  - '!node_modules/better-sqlite3-multiple-ciphers/{deps,src,build/Release/obj,build/Release/obj.target,build/Release/.deps}/**'
+  - '!node_modules/better-sqlite3-multiple-ciphers/build/Release/test_extension.node'
+  - '!node_modules/better-sqlite3-multiple-ciphers/build/Release/.forge-meta'
+
+asar: true
+# Native modules must sit outside the archive so the operating system can load them.
 asarUnpack:
-  - node_modules/better-sqlite3-multiple-ciphers/**
+  - '**/*.{node,dll,dylib,so}'
+  - '**/node_modules/better-sqlite3-multiple-ciphers/**/*'
+
+# The spelling checker's British English dictionary, bundled so the app never
+# downloads one (src/main/release/spellcheck.ts copies it into the profile).
+extraResources:
+  - from: build/dictionaries
+    to: dictionaries
+    filter:
+      - '*.bdic'
+
+# The app is in British English: leave out Chromium's other 50-odd languages,
+# about 40 MB.
+electronLanguages:
+  - en-GB
+  - en-US
+
+# Manual updates: each release is a full installer from the download page that
+# upgrades in place and keeps the data. Nothing is published, and no update
+# feed is written.
+publish: null
+
+# Anti-tamper: electron-builder flips these switches in the packaged binary
+# after packing (its own afterPack step), on every platform. On Apple silicon
+# it then re-signs ad hoc, or the app would not launch.
+electronFuses:
+  runAsNode: false                             # the app's binary can't be used to run other code as Node
+  enableNodeOptionsEnvironmentVariable: false  # no NODE_OPTIONS injection (e.g. --require a patch)
+  enableNodeCliInspectArguments: false         # no --inspect debugger attach
+  enableCookieEncryption: false                # left off: the app keeps no cookies, and the key would need the OS keychain
+  enableEmbeddedAsarIntegrityValidation: true  # Windows and macOS: an edited app.asar refuses to start
+  onlyLoadAppFromAsar: true                    # only app.asar is loaded — never an unpacked, edited app folder
+  resetAdHocDarwinSignature: true              # Apple silicon: re-sign ad hoc after flipping fuses, or unsigned builds won't launch
+
 win:
+  # The x64 installer (Intel and AMD PCs). To add Windows on ARM, add "arm64"
+  # under arch: the database module has a ready-made ARM64 build too.
   target:
     - target: nsis
       arch:
         - x64
+  icon: build/icon.ico
+  artifactName: ${productName} Setup ${version}.${ext}
+  # Signing is ready but off: with no certificate the app and installer are
+  # unsigned, and Windows shows SmartScreen's "More info → Run anyway" (see
+  # docs/INSTALLING.md). Given WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD (the
+  # release workflow passes them only when the secrets exist), electron-builder
+  # signs both, with nothing else to change here.
+
 nsis:
+  # The installer with pages: welcome, who it is for (just me by default, so no
+  # administrator is needed), where, then a finish page that can start the app.
   oneClick: false
   perMachine: false
-  allowToChangeInstallationDirectory: false
+  allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
   createStartMenuShortcut: true
-  shortcutName: AETERNA CRM
-  artifactName: AETERNA-CRM-Setup-${version}.${ext}
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  menuCategory: false
+  runAfterFinish: true
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/uninstallerSidebar.bmp
+  installerHeader: build/installerHeader.bmp
+  # Uninstalling keeps the practice's data unless "Also remove my data" is
+  # ticked and confirmed; an upgrade never removes it (build/installer.nsh).
+  deleteAppDataOnUninstall: false
+  include: build/installer.nsh
+  # Full installers only: no differential update files.
+  differentialPackage: false
+  # One installer per processor, never one holding both.
+  buildUniversalInstaller: false
+  artifactName: ${productName} Setup ${version}.${ext}
+
+mac:
+  # Configured, not built. A disk image for each: Apple silicon (arm64) and
+  # Intel (x64). With an Apple Developer ID, signing comes from CSC_LINK and
+  # CSC_KEY_PASSWORD, and notarisation from APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD
+  # and APPLE_TEAM_ID (electron-builder notarises when they are set and skips
+  # it, with a warning, when they aren't); nothing here changes. Without a
+  # Developer ID, build with build/mac-unsigned.yml instead (signed ad hoc).
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  icon: build/icon.icns
+  artifactName: ${productName} ${version} ${arch}.${ext}
+  category: public.app-category.business
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  darkModeSupport: true
+  notarize: true
+
+dmg:
+  title: AETERNA CRM ${version}
