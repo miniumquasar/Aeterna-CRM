@@ -295,10 +295,26 @@ the foundation settled while it was being built.
   { clientId, compose: 'email' | 'whatsapp', log: 'call' | 'meeting' | 'note', tab: 'templates' }`;
   client-file tabs `communications` and `documents`. Tables: `communications`, `email_templates`,
   `documents`.
-- **integrations:** fill `screens/companies-house/ClientCompaniesHouseTab.tsx` and
-  `screens/assistant/AssistantBriefing.tsx` (render null when the assistant isn't available).
-  Forecast keeps `<AssistantBriefing subject={{ kind: 'forecast' }} />`; the client Overview tab
-  keeps `<AssistantBriefing subject={{ kind: 'client', clientId }} />`.
+- **integrations:** built. Companies House and the local assistant, all re-exported from
+  `src/main/integrations/index.ts`. Risk: `registerRiskReasonSource({ id, reasons(db, clientIds,
+  now) })`, `riskReasonsFor(db, clientIds, now)` and `companiesHouseRiskReasons(db, clientIds)`
+  (strike-off, not active, accounts or confirmation statement overdue at Companies House,
+  insolvency history, number not found), each reason with a route to the client's Companies
+  House tab. Activity: `listChanges(db, actor, { days?, clientId?, redFlagsOnly? }, now)`,
+  `companyStateFor(db, companyNumber)`, `watchCounts(db)`, `companiesHouseWatch().status()` /
+  `.checkNow()` / `.companiesChanged()` (import calls the last after writing clients);
+  notification kind `companiesHouse.redFlag`; events `companiesHouse.changed`,
+  `companiesHouse.checkProgressed`, `assistant.pullProgressed`. `companyNumber(value)` in
+  `@shared/contracts/integrations` is the one normaliser. The assistant: `forecastContext`,
+  `clientContext` (`assistant/context.ts`) and `withholdIdentifiers(text, references)` /
+  `referencesOf(db, clientId)` (`assistant/redact.ts`), the one redaction rule for anything that
+  must never carry a tax reference. Renderer: `<AssistantBriefing subject={{ kind: 'forecast' |
+  'client', clientId }} />` renders null until the assistant is ready; kits in
+  `screens/assistant/kit.tsx` and `screens/companies-house/kit.tsx`. Routes: `assistant
+  { conversation, clientId }`, `settings { section: 'companiesHouse' | 'assistant' }`,
+  `clientFile { tab: 'companiesHouse' }`. Unpackaged builds honour
+  `AETERNA_COMPANIES_HOUSE_BASE` and `AETERNA_OLLAMA_PORT` for stand-ins; an installed app
+  never reads them.
 - **release:** built. `npm run dist:win:linux` builds the unsigned Windows x64 installer on Linux
   (stages a copy, fetches the win32 prebuild of the native module, packages with electron-builder,
   proves the fuses, architecture and unpacked `.node`, writes `SHA256SUMS.txt`); `npm run dist:win`

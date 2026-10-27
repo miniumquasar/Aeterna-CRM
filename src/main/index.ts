@@ -34,6 +34,7 @@ import { closeAbandonedSessions, endSessionForSender } from './ipc/context'
 import { registerAllHandlers } from './ipc/register-all'
 import { defaultRegistryDeps, installIpc, wiringReport } from './ipc/registry'
 import { startJobs, stopJobs } from './jobs'
+import { stopAssistantDownloads } from './ipc/integrations'
 import { startLicence } from './licence/startup'
 import { readAppearance, windowColours } from './preferences/appearance'
 import { initFieldCrypto } from './security/field-crypto'
@@ -204,6 +205,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  stopAssistantDownloads()
   stopJobs()
   closeDb()
 })
