@@ -169,6 +169,78 @@ describe('invoices', () => {
     expect((await ro.refused('partner', 'invoices.save', { values: { clientId: 1, lines: [] } })).code).toBe('read_only')
     expect((await ro.refused('partner', 'invoices.savePdf', { id: 999 })).code).toBe('not_found')
   })
+  it('won’t cancel an invoice that still has a credit note against it, so the credit isn’t counted twice', async () => {
+    const a = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts', 60000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: a.id })
+    const cn = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: a.id, lines: [line('Raised in error', 60000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: cn.id })
+    const refused = await p.refused('manager', 'invoices.cancel', { id: a.id, reason: 'Tidying up' })
+    expect(refused).toMatchObject({ code: 'conflict', message: 'Credit note CN-0001 is against INV-0001. Cancel CN-0001 first, or leave the invoice as it is: it is already credited.' })
+    expect((await p.ok('manager', 'invoices.get', { id: a.id })).status).toBe('open')
+    const b = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts, corrected', 50000, 'zero')] } })).invoice
+    expect((await p.ok('manager', 'invoices.issue', { id: b.id })).invoice).toMatchObject({ number: 'INV-0002', standing: 'open', owedPence: 50000 })
+    expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ owedPence: 50000, creditPence: 0 })
+    // With the credit note cancelled first, the invoice can be cancelled.
+    await p.ok('manager', 'invoices.cancel', { id: cn.id, reason: 'Not needed' })
+    expect((await p.ok('manager', 'invoices.cancel', { id: a.id, reason: 'Tidying up' })).invoice.status).toBe('cancelled')
+    expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ owedPence: 50000, creditPence: 0 })
+  })
+
+  it('checks a credit note again when it is reopened', async () => {
+    const a = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts', 10000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: a.id })
+    const one = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: a.id, lines: [line('Credit', 10000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: one.id })
+    await p.ok('manager', 'invoices.cancel', { id: one.id, reason: 'Duplicate' })
+    const two = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: a.id, lines: [line('Credit', 10000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: two.id })
+    const refused = await p.refused('manager', 'invoices.reopen', { id: one.id })
+    expect(refused).toMatchObject({ code: 'invalid', message: 'Credit notes against INV-0001 would come to £200.00, more than the invoice (£100.00).' })
+    expect((await p.ok('manager', 'invoices.get', { id: one.id })).status).toBe('cancelled')
+    expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ creditedPence: 10000, creditPence: 0 })
+    // Nor is one reopened against an invoice that has since been cancelled.
+    await p.ok('manager', 'invoices.cancel', { id: two.id, reason: 'Not needed' })
+    await p.ok('manager', 'invoices.cancel', { id: a.id, reason: 'Raised in error' })
+    expect(await p.refused('manager', 'invoices.reopen', { id: two.id })).toMatchObject({ code: 'conflict', message: 'INV-0001 is cancelled, so there is nothing to credit.' })
+    // A credit note within the invoice reopens as before.
+    await p.ok('manager', 'invoices.reopen', { id: a.id })
+    expect((await p.ok('manager', 'invoices.reopen', { id: two.id })).invoice.status).toBe('open')
+  })
+
+  it('keeps billed work in progress with its own client: the draft’s client can’t then change', async () => {
+    const e = await p.ok('manager', 'wip.save', { values: { clientId: alder, entryDate: '2026-10-01', kind: 'fee', description: 'Alder bookkeeping', valuePence: 20000 } })
+    const billed = (await p.ok('manager', 'wip.bill', { clientId: alder, entryIds: [e.id] })).invoice
+    const refused = await p.refused('manager', 'invoices.save', { id: billed.id, values: { clientId: cedar } })
+    expect(refused).toMatchObject({ code: 'conflict', field: 'clientId', message: 'This draft has Alder Bakeries Ltd’s work in progress on it, so its client can’t change. Delete the draft to put that work back as unbilled, then start a new invoice for the other client.' })
+    const after = await p.ok('manager', 'invoices.get', { id: billed.id })
+    expect(after).toMatchObject({ client: { id: alder }, wipEntries: 1 })
+    // The same client, or other details, still save.
+    expect((await p.ok('manager', 'invoices.save', { id: billed.id, values: { clientId: alder, reference: 'PO 9' } })).invoice.reference).toBe('PO 9')
+    // A draft with no work on it can still move.
+    const plain = (await p.ok('manager', 'invoices.save', { values: { clientId: alder, lines: [line('Advice', 100)] } })).invoice
+    expect((await p.ok('manager', 'invoices.save', { id: plain.id, values: { clientId: cedar } })).invoice.client.id).toBe(cedar)
+  })
+
+  it('never gives a number again, even after a partner deletes the latest invoice and the setting is wound back', async () => {
+    const ids: number[] = []
+    for (const d of ['A', 'B', 'C']) {
+      const draft = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line(d, 100)] } })).invoice
+      await p.ok('manager', 'invoices.issue', { id: draft.id })
+      ids.push(draft.id)
+    }
+    await p.ok('partner', 'invoices.delete', { id: ids[2] })
+    expect((await p.ok('manager', 'billing.settings', undefined)).highestInvoiceNumber).toBe(3)
+    expect(await p.refused('manager', 'billing.saveSettings', { nextInvoiceNumber: 3 })).toMatchObject({ field: 'nextInvoiceNumber', message: 'The next invoice number must be above 3, the highest already used: a number is never reused.' })
+    const next = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('D', 100)] } })).invoice
+    expect((await p.ok('manager', 'invoices.issue', { id: next.id })).invoice.number).toBe('INV-0004')
+    // Credit notes keep the same mark.
+    const cn = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: ids[0], lines: [line('Credit', 100)] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: cn.id })
+    await p.ok('partner', 'invoices.delete', { id: cn.id })
+    expect(await p.refused('manager', 'billing.saveSettings', { nextCreditNoteNumber: 1 })).toMatchObject({ field: 'nextCreditNoteNumber' })
+    const cn2 = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: ids[0], lines: [line('Credit', 100)] } })).invoice
+    expect((await p.ok('manager', 'invoices.issue', { id: cn2.id })).invoice.number).toBe('CN-0002')
+  })
 })
 
 describe('receipts', () => {

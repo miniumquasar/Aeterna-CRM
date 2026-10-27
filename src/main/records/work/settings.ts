@@ -48,9 +48,18 @@ export function readBillingSettings(db: Db): StoredBillingSettings {
   return s
 }
 
-/** The highest number ever given to an invoice (or credit note). */
+/**
+ * Where the highest number ever given is kept, apart from the settings a
+ * manager changes: it only goes up, so a number stays used after a partner
+ * deletes the invoice that had it.
+ */
+const ISSUED_KEY: Record<InvoiceKind, string> = { invoice: 'highestInvoiceIssued', credit_note: 'highestCreditNoteIssued' }
+
+/** The highest number ever given to an invoice (or credit note), including one since deleted. */
 export function highestSequence(db: Db, kind: InvoiceKind): number {
-  return (db.prepare('SELECT coalesce(max(sequence), 0) AS n FROM invoices WHERE kind = ?').get(kind) as { n: number }).n
+  const onFile = (db.prepare('SELECT coalesce(max(sequence), 0) AS n FROM invoices WHERE kind = ?').get(kind) as { n: number }).n
+  const issued = getSetting<number>(db, GROUP, ISSUED_KEY[kind])
+  return Math.max(onFile, typeof issued === 'number' && Number.isFinite(issued) ? issued : 0)
 }
 
 export function billingSettings(db: Db, actor: Actor): BillingSettings {
@@ -129,7 +138,8 @@ export function saveBillingSettings(db: Db, actor: Actor, req: BillingSettingsIn
 /**
  * The next number for an invoice or credit note, taken: the later of the
  * setting and the highest used plus one, so a number is never reused even
- * if the setting was wound back. Runs inside the caller's transaction.
+ * if the setting was wound back, and the high-water mark moves up with it.
+ * Runs inside the caller's transaction.
  */
 export function takeNextNumber(db: Db, kind: InvoiceKind, actorId: number | null): { number: string; prefix: string; sequence: number } {
   const s = readBillingSettings(db)
@@ -137,5 +147,6 @@ export function takeNextNumber(db: Db, kind: InvoiceKind, actorId: number | null
   const key = kind === 'invoice' ? 'nextInvoiceNumber' : 'nextCreditNoteNumber'
   const sequence = Math.max(s[key], highestSequence(db, kind) + 1)
   setSetting(db, GROUP, key, sequence + 1, actorId)
+  setSetting(db, GROUP, ISSUED_KEY[kind], sequence, actorId)
   return { number: invoiceNumber(prefix, sequence), prefix, sequence }
 }
