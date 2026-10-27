@@ -158,7 +158,7 @@ export function RestoreDialog({ open, onClose, mode, onPrepared }: RestoreDialog
             <>
               <div className="glass-sunken flex flex-wrap items-start gap-x-6 gap-y-3 rounded-xl px-4 py-3">
                 <FileArchive size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-accent-text" aria-hidden />
-                <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-4">
+                <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-[minmax(10rem,1.3fr)_1fr_1.4fr_1fr]">
                   <div className="col-span-2 min-w-0 sm:col-span-4">
                     <dt className="sr-only">File</dt>
                     <dd className="truncate font-medium text-fg" title={s?.fileName}>
@@ -167,7 +167,7 @@ export function RestoreDialog({ open, onClose, mode, onPrepared }: RestoreDialog
                   </div>
                   <div>
                     <dt className="text-xs text-fg-subtle">Made</dt>
-                    <dd className="text-fg">{formatDateTime(s?.createdAt)}</dd>
+                    <dd className="whitespace-nowrap text-fg">{formatDateTime(s?.createdAt)}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-fg-subtle">Holds</dt>

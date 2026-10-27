@@ -68,21 +68,23 @@ export function BackupTable({ rows, canRestore, busy, automaticTime, onTest, onR
       header: 'Holds',
       sortValue: (b) => b.clients,
       hideBelow: 'md',
+      width: '13rem',
       cell: (b) => (
         <div className="text-[13px] leading-5">
-          <div className="text-fg">
+          <div className="whitespace-nowrap text-fg">
             {plural(b.clients, 'client')} · {plural(b.documents, 'document')}
           </div>
           {b.documentsMissing > 0 && <div className="text-xs text-warning">{plural(b.documentsMissing, 'document')} couldn’t be read</div>}
         </div>
       )
     },
-    { id: 'size', header: 'Size', align: 'end', sortValue: (b) => b.bytes, hideBelow: 'lg', cell: (b) => <span className="tabular-nums text-fg-muted">{formatBytes(b.bytes)}</span> },
-    { id: 'test', header: 'Test', sortValue: (b) => (b.test ? (b.test.ok ? 2 : 1) : 0), cell: (b) => <TestCell b={b} /> },
+    { id: 'size', header: 'Size', align: 'end', width: '6.5rem', sortValue: (b) => b.bytes, hideBelow: 'lg', cell: (b) => <span className="whitespace-nowrap tabular-nums text-fg-muted">{formatBytes(b.bytes)}</span> },
+    { id: 'test', header: 'Test', width: '11rem', sortValue: (b) => (b.test ? (b.test.ok ? 2 : 1) : 0), cell: (b) => <TestCell b={b} /> },
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
       align: 'end',
+      width: '8rem',
       cell: (b) => {
         const when = formatDateTime(b.createdAt)
         return (

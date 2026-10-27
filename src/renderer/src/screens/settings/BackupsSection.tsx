@@ -44,7 +44,8 @@ const ALL = ['backup.status', 'backup.list', 'system.databaseStatus'] as const
 function whenNext(iso: string, nowMs: number): string {
   const now = new Date(nowMs)
   const at = new Date(iso)
-  if (at.getTime() <= now.getTime()) return 'Due now'
+  // Within a minute counts as now: the overview's clock is a moment older than the screen's.
+  if (at.getTime() <= now.getTime() + 60_000) return 'Due now'
   const day = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
   const time = formatDateTime(at).split(', ')[1] ?? ''
