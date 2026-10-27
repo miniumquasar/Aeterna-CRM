@@ -38,7 +38,7 @@ import { daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates
 import { DEADLINE_KIND_INFO, deadlinePeriod, type DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
-import { assertClientAccess, clientScopeSql, seesAllClients } from '../../access/policy'
+import { assertClientAccess, seesAllClients } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
