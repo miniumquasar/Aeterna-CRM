@@ -237,14 +237,14 @@ export default function ForecastScreen(): JSX.Element {
               <div className="grid gap-6 lg:grid-cols-2">
                 <div>
                   <h3 className="text-xs font-medium text-fg-muted">Received, by month</h3>
-                  <ColumnChart data={received} format={(v) => formatPence(v, { whole: true })} axisFormat={compactPounds} max={cashTop} label="Money received in each of the past months" height={200} testId="forecast-received-chart" />
+                  <ColumnChart data={received} format={(v) => formatPence(v, { whole: true })} axisFormat={compactPounds} max={cashTop} label="Money received in each of the past months" height={200} compact testId="forecast-received-chart" />
                   <FiguresToggle>
                     <FiguresTable head={['Month', 'Received']} rows={received.map((r) => [r.label, formatPence(r.value)])} />
                   </FiguresToggle>
                 </div>
                 <div>
                   <h3 className="text-xs font-medium text-fg-muted">Falling due, by month</h3>
-                  <ColumnChart data={due} format={(v) => formatPence(v, { whole: true })} axisFormat={compactPounds} max={cashTop} label="Money owed on invoices, by the month it falls due" height={200} testId="forecast-due-chart" />
+                  <ColumnChart data={due} format={(v) => formatPence(v, { whole: true })} axisFormat={compactPounds} max={cashTop} label="Money owed on invoices, by the month it falls due" height={200} compact testId="forecast-due-chart" />
                   <FiguresToggle>
                     <FiguresTable head={['Month', 'Falling due']} rows={due.map((d) => [d.label, formatPence(d.value)])} />
                   </FiguresToggle>

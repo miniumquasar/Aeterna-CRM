@@ -66,6 +66,10 @@ async function launch(dataDir) {
       }, hash)
       await page.waitForTimeout(300)
       await kit.settled()
+      await page.evaluate(() => {
+        const scroller = document.querySelector('main#main > div') ?? document.querySelector('main')
+        if (scroller) scroller.scrollTop = 0
+      })
       await page.waitForTimeout(700)
     },
     invoke: async (channel, req) => {
@@ -179,7 +183,7 @@ async function seed(k) {
   await k.invoke('tasks.save', { values: { title: 'Tidy the filing cabinet' } })
 
   // AML: checks for some, a high-risk one, a review overdue, none for the rest.
-  await k.invoke('aml.save', { values: { clientId: alder, kind: 'cdd', checkedOn: day(-400), riskLevel: 'low', outcome: 'verified', idType: 'passport', verificationMethod: 'documents', reviewDueOn: day(-20) } })
+  await k.invoke('aml.save', { values: { clientId: alder, kind: 'cdd', checkedOn: day(-400), riskLevel: 'low', outcome: 'verified', idType: 'passport', reviewDueOn: day(-20) } })
   await k.invoke('aml.save', { values: { clientId: birch, kind: 'cdd', checkedOn: day(-30), riskLevel: 'high', eddDone: true, eddNotes: 'Source of funds and wealth documented.', outcome: 'verified', idType: 'driving_licence' } })
   await k.invoke('aml.save', { values: { clientId: cedar, kind: 'cdd', checkedOn: day(-15), riskLevel: 'low', outcome: 'verified', idType: 'passport' } })
   await k.invoke('aml.save', { values: { clientId: dawn, kind: 'cdd', checkedOn: day(-2), riskLevel: 'medium', outcome: 'pending' } })
@@ -204,6 +208,9 @@ try {
   await k.both('reports-empty')
 
   await seed(k)
+  // The screens were opened before the data existed: start the page afresh so nothing is read from a cache.
+  await k.page.reload()
+  await k.page.getByTestId('title-bar').waitFor()
 
   // Risk: the list, then a client's reasons opened.
   await k.go('#/risk')

@@ -93,6 +93,7 @@ export function ColumnChart({
   max,
   fill,
   months = true,
+  compact = false,
   testId
 }: {
   data: readonly ColumnDatum[]
@@ -106,20 +107,23 @@ export function ColumnChart({
   fill?: (index: number) => string
   /** Labels are "Oct 2026"-style months: the year shows on the first and on January. */
   months?: boolean
+  /** A half-width chart: every other month is labelled, and only the first carries its year. */
+  compact?: boolean
   testId?: string
 }): JSX.Element {
   const reduced = useReducedMotion()
   const ink = useChartInk()
   const peak = peakIndex(data.map((d) => d.value))
   const scale = niceScale(max ?? Math.max(0, ...data.map((d) => d.value)))
-  const rows = data.map((d, i) => ({ ...d, tick: months ? monthTick(d.label, i) : d.label }))
+  const rows = data.map((d, i) => ({ ...d, tick: months ? (compact ? (i === 0 ? monthTick(d.label, 0) : d.label.split(' ')[0]) : monthTick(d.label, i)) : d.label }))
+  const interval = compact && data.length > 6 ? 1 : 0
   return (
     <figure className="m-0" data-testid={testId}>
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ top: 24, right: 8, bottom: 0, left: 0 }} accessibilityLayer>
             <CartesianGrid vertical={false} stroke={ink.grid} />
-            <XAxis dataKey="tick" interval={0} tick={{ fill: ink.muted, fontSize: 11 }} tickLine={false} axisLine={{ stroke: ink.baseline }} />
+            <XAxis dataKey="tick" interval={interval} tick={{ fill: ink.muted, fontSize: 11 }} tickLine={false} axisLine={{ stroke: ink.baseline }} />
             <YAxis domain={[0, scale.top]} ticks={scale.ticks} interval={0} allowDecimals={false} tickFormatter={(v: number) => axisFormat(v)} tick={{ fill: ink.muted, fontSize: 11 }} tickLine={false} axisLine={false} width={52} />
             <Tooltip cursor={{ fill: ink.grid }} content={<TooltipBox format={format} unit={unit} />} isAnimationActive={false} wrapperStyle={{ outline: 'none' }} />
             <Bar dataKey="value" fill={ink.series} activeBar={{ fill: ink.hover }} maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={!reduced} animationDuration={450}>
@@ -182,7 +186,8 @@ export function StackedBars({
             <XAxis type="number" domain={[0, scale.top]} ticks={scale.ticks} tickFormatter={(v: number) => compactNumber(v)} tick={{ fill: ink.muted, fontSize: 11 }} tickLine={false} axisLine={{ stroke: ink.baseline }} allowDecimals={false} />
             <YAxis type="category" dataKey="label" width={150} tick={{ fill: ink.ink, fontSize: 12 }} tickLine={false} axisLine={false} interval={0} />
             <Tooltip cursor={{ fill: ink.grid }} content={<TooltipBox format={format} series={series} />} isAnimationActive={false} wrapperStyle={{ outline: 'none' }} />
-            <Legend verticalAlign="top" align="left" iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, color: ink.muted, paddingBottom: 8 }} />
+            {/* The swatch carries the identity; the words stay in the text colour, as every label does. */}
+            <Legend verticalAlign="top" align="left" iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} formatter={(value: string) => <span style={{ color: ink.muted }}>{value}</span>} />
             {series.map((s, i) => (
               <Bar key={s.key} dataKey={s.key} name={s.label} stackId="a" fill={s.colour} maxBarSize={18} radius={i === series.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={!reduced} animationDuration={450} />
             ))}

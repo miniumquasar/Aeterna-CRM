@@ -99,7 +99,7 @@ export default function ReportsScreen(): JSX.Element {
                   data={kinds}
                   series={[
                     { key: 'overdue', label: 'Overdue', colour: tokens.danger },
-                    { key: 'due', label: 'Due in 90 days', colour: tokens.chart[0] }
+                    { key: 'due', label: 'Due in 90 days', colour: tokens.chart[1] }
                   ]}
                   format={(v) => v.toLocaleString('en-GB')}
                   label="Deadlines overdue and due in the next 90 days, by kind of work"

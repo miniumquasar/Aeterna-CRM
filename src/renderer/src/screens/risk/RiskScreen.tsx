@@ -35,7 +35,7 @@ function BandBadge({ band }: { band: RiskBand }): JSX.Element {
 }
 
 function RiskRow({ r, expanded, onToggle }: { r: ClientRisk; expanded: boolean; onToggle: () => void }): JSX.Element {
-  const top = r.reasons.slice(0, 3)
+  const top = r.reasons.slice(0, 2)
   const detailId = `risk-reasons-${r.client.id}`
   return (
     <li className="py-3" data-testid="risk-row">
