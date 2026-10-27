@@ -54,6 +54,8 @@ export interface ApiEvents {
   // ── end comms ─────────────────────────────────────────────────────────────
 
   // ── references ────────────────────────────────────────────────────────────
+  /** The vault was set up, unlocked, locked, its passphrase changed or its switch moved: screens re-read it. */
+  'vault.changed': { unlocked: boolean }
   // ── end references ────────────────────────────────────────────────────────
 
   // ── import ────────────────────────────────────────────────────────────────
@@ -114,6 +116,7 @@ const EVENT_NAMES = {
   // ── end comms ──
 
   // ── references ──
+  'vault.changed': true,
   // ── end references ──
 
   // ── import ──
