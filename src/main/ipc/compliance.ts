@@ -1,9 +1,101 @@
 /**
- * IPC handlers for the compliance domain. Register every channel declared in
- * src/shared/contracts/compliance.ts here with handle(channel, (req, ctx) => …);
- * register-all.ts already calls this function. Background jobs for the
- * domain are registered here too, with registerJob() from ../jobs.
+ * IPC handlers for the compliance domain: deadlines, the HMRC submissions
+ * log and onboarding gaps. The rules live in src/main/records/compliance/;
+ * every handler names the person signed in, and every write is audited
+ * there in the same transaction.
+ *
+ * Registering also: listens to every change to a client (deadlines are
+ * worked out again, open ones follow a reassigned client, onboarding marks
+ * are tidied); tells auth which records name a person (deadlines given to
+ * them or closed by them, HMRC submissions they made), so that person can't
+ * be removed while they do; tells clients that HMRC submissions are records
+ * the practice must keep; and starts the background check that adds each
+ * client's next deadlines as they come within a year.
  */
+import { registerPersonLinkCheck } from '../auth'
+import type { Db } from '../db/connection'
+import { SYSTEM_ACTOR } from '../access/audit'
+import { intervalJob, registerJob } from '../jobs'
+import { registerClientDeleteCheck } from '../records/clients'
+import {
+  assignDeadlines,
+  clientDeadlines,
+  deadlineSummary,
+  getDeadline,
+  listDeadlines,
+  markFiled,
+  markNotNeeded,
+  recheckDeadlines,
+  regenerateAllDeadlines,
+  reopenDeadline
+} from '../records/compliance/deadlines'
+import { deleteSubmission, getSubmission, listSubmissions, saveSubmission } from '../records/compliance/hmrc'
+import { listenToClients } from '../records/compliance/listeners'
+import { clientGaps, gapsWorklist, markGap, recheckGaps, unmarkGap } from '../records/compliance/onboarding'
+import { record, requiredId } from './input'
+import { handle } from './registry'
+
+const count = (db: Db, sql: string, id: number): number => (db.prepare(sql).get(id) as { n: number }).n
+const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
+const idOf = (req: unknown, label: string): number => requiredId(record(req).id, 'id', label)
+const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
+
+/** The background check: each client's deadlines worked out again a minute after start, then every six hours. */
+export const DEADLINE_CHECK = { name: 'compliance.deadlines', firstRunAfterMs: 60_000, everyMs: 6 * 60 * 60_000 } as const
+
 export function registerComplianceHandlers(): void {
-  // The compliance domain has no channels yet.
+  listenToClients()
+
+  registerPersonLinkCheck({
+    id: 'compliance.deadlines',
+    count: (db, userId) => count(db, 'SELECT count(*) AS n FROM deadlines WHERE assignee_id = ?', userId),
+    describe: (n) => many(n, 'deadline given to them', 'deadlines given to them')
+  })
+  registerPersonLinkCheck({
+    id: 'compliance.deadlinesClosed',
+    count: (db, userId) => count(db, 'SELECT count(*) AS n FROM deadlines WHERE done_by = ?', userId),
+    describe: (n) => many(n, 'deadline they marked filed or not needed', 'deadlines they marked filed or not needed')
+  })
+  registerPersonLinkCheck({
+    id: 'compliance.hmrcSubmissions',
+    count: (db, userId) => count(db, 'SELECT count(*) AS n FROM hmrc_submissions WHERE submitted_by = ?', userId),
+    describe: (n) => many(n, 'HMRC submission they made', 'HMRC submissions they made')
+  })
+  registerClientDeleteCheck({
+    id: 'compliance.hmrcSubmissions',
+    count: (db, clientId) => count(db, 'SELECT count(*) AS n FROM hmrc_submissions WHERE client_id = ?', clientId),
+    describe: (n) => many(n, 'HMRC submission', 'HMRC submissions'),
+    tables: ['hmrc_submissions']
+  })
+
+  registerJob(
+    intervalJob(DEADLINE_CHECK.name, DEADLINE_CHECK, (ctx) => {
+      const r = regenerateAllDeadlines(ctx.db, { actor: { ...SYSTEM_ACTOR, name: 'Deadline check' }, now: ctx.now() })
+      if (r.added || r.removed || r.updated) ctx.log.info(`Deadlines for ${r.clients} clients: ${r.added} added, ${r.removed} removed, ${r.updated} changed.`)
+    })
+  )
+
+  // ── Deadlines ─────────────────────────────────────────────────────────────
+  handle('deadlines.list', (req, ctx) => listDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.summary', (_req, ctx) => deadlineSummary(ctx.db, ctx.requireActor(), ctx.now()))
+  handle('deadlines.forClient', (req, ctx) => clientDeadlines(ctx.db, ctx.requireActor(), clientIdOf(req), ctx.now()))
+  handle('deadlines.get', (req, ctx) => getDeadline(ctx.db, ctx.requireActor(), idOf(req, 'The deadline'), ctx.now()))
+  handle('deadlines.markFiled', (req, ctx) => markFiled(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.markNotNeeded', (req, ctx) => markNotNeeded(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.reopen', (req, ctx) => reopenDeadline(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.assign', (req, ctx) => assignDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.recheck', (req, ctx) => recheckDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
+
+  // ── HMRC submissions ──────────────────────────────────────────────────────
+  handle('hmrc.list', (req, ctx) => listSubmissions(ctx.db, ctx.requireActor(), req))
+  handle('hmrc.get', (req, ctx) => getSubmission(ctx.db, ctx.requireActor(), idOf(req, 'The submission')))
+  handle('hmrc.save', (req, ctx) => saveSubmission(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('hmrc.delete', (req, ctx) => deleteSubmission(ctx.db, ctx.requireActor(), req, ctx.now()))
+
+  // ── Onboarding gaps ───────────────────────────────────────────────────────
+  handle('onboarding.gaps', (_req, ctx) => gapsWorklist(ctx.db, ctx.requireActor()))
+  handle('onboarding.forClient', (req, ctx) => clientGaps(ctx.db, ctx.requireActor(), clientIdOf(req)))
+  handle('onboarding.mark', (req, ctx) => markGap(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('onboarding.unmark', (req, ctx) => unmarkGap(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('onboarding.recheck', (_req, ctx) => recheckGaps(ctx.db, ctx.requireActor(), ctx.now()))
 }
