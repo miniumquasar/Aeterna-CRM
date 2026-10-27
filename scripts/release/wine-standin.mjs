@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global process, console */
 /**
  * Stands in for Wine when electron-builder makes a Windows installer on Linux.
  *

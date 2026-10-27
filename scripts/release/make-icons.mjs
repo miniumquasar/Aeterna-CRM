@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global process, console */
 /**
  * Makes every icon and installer picture from the one piece of artwork,
  * build/icon.svg, by drawing it with Electron's own renderer (Chromium) at

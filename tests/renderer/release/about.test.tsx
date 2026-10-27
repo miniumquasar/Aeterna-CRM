@@ -34,7 +34,7 @@ function setUp(): ReturnType<typeof installBridge> {
 describe('About and help', () => {
   it('shows the version, whose licence it is, the guides, what’s new and the font notices', async () => {
     setUp()
-    renderWithApp(<AboutScreen params={{}} />)
+    renderWithApp(<AboutScreen />)
     expect(screen.getByRole('heading', { level: 1, name: 'About and help' })).toBeTruthy()
     await waitFor(() => expect(screen.getByTestId('about-version').textContent).toBe('1.0.0'))
     expect(screen.getByTestId('about-licensed-to').textContent).toBe('Licensed to Alder & Co')
@@ -57,7 +57,7 @@ describe('About and help', () => {
       return null
     })
     const user = userEvent.setup()
-    renderWithApp(<AboutScreen params={{}} />)
+    renderWithApp(<AboutScreen />)
     await waitFor(() => expect(screen.getByTestId('about-version').textContent).toBe('1.0.0'))
     await user.click(screen.getByTestId('support-write'))
     expect(screen.getByText('Say what happened, or what you’d like to know, first.')).toBeTruthy()
@@ -78,7 +78,7 @@ describe('About and help', () => {
     setUp()
     // user-event installs its own clipboard, which the test reads back.
     const user = userEvent.setup()
-    renderWithApp(<AboutScreen params={{}} />)
+    renderWithApp(<AboutScreen />)
     await waitFor(() => expect(screen.getByTestId('about-version').textContent).toBe('1.0.0'))
     await user.click(screen.getByTestId('about-copy-details'))
     await waitFor(() => expect(screen.getByTestId('about-copy-details').textContent).toContain('Copied'))

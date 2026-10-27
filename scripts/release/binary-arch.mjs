@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global process, console */
 /**
  * Which processor a built program or native module is for, read from its
  * header: a Windows .exe or .node (PE), a Mac program or .node (Mach-O,

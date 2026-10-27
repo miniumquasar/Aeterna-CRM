@@ -170,9 +170,9 @@ describe('the release workflow', () => {
   const job = (name: string): string => new RegExp(`^  ${name}:\\n((?:    .*\\n|\\n)+)`, 'm').exec(wf)?.[1] ?? ''
 
   it('checks every push and pull request: typecheck, lint and tests', () => {
-    expect(wf).toMatch(/^on:\n  push:\n    branches: \[main\]\n    tags: \['v\*'\]\n  pull_request:\n  workflow_dispatch:/m)
+    expect(wf).toMatch(/^on:\n {2}push:\n {4}branches: \[main\]\n {4}tags: \['v\*'\]\n {2}pull_request:\n {2}workflow_dispatch:/m)
     for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test']) expect(job('checks')).toContain(`- run: ${step}`)
-    expect(wf).toMatch(/^permissions:\n  contents: read$/m)
+    expect(wf).toMatch(/^permissions:\n {2}contents: read$/m)
   })
 
   it('builds the installer on a Windows machine for a tag or by hand, checks it, and keeps it as the run’s artifact', () => {

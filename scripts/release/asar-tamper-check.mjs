@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global process, console */
 /**
  * Checks that a packaged AETERNA CRM refuses to start when its app archive has
  * been edited (the asar integrity fuse, switched on in electron-builder.yml).
@@ -117,7 +116,7 @@ function launch(exe, seconds = 45) {
 async function main() {
   const dir = resolve(process.argv[2] ?? (process.platform === 'win32' ? 'release/win-unpacked' : process.platform === 'darwin' ? 'release/mac' : 'release/linux-unpacked'))
   if (!existsSync(dir)) throw new Error(`${dir} not found — run "npx electron-builder --dir" first`)
-  const { exe, asar } = findApp(dir)
+  const { exe } = findApp(dir)
   console.log(`App: ${exe}`)
 
   const control = await launch(exe)

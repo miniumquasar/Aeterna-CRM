@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global process, console */
 /**
  * Reads the Electron fuses from a packaged binary (the app's .exe, or the
  * Electron Framework inside a Mac app) and checks them against what

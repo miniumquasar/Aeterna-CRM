@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global process, console */
 /**
  * Builds the Windows x64 installer on Linux, for an unsigned test installer:
  *
