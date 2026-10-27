@@ -87,7 +87,7 @@ export function targetFor(ownerId: number | null, active: ReadonlySet<number>): 
   return ownerId !== null && active.has(ownerId) ? { recipientId: ownerId } : { audience: 'managers' }
 }
 
-export function deadlineDraft(d: DeadlineRow, today: string): Draft {
+export function deadlineDraft(d: DeadlineRow): Draft {
   const overdue = d.daysLeft < 0
   const when = d.daysLeft === 0 ? 'today' : d.daysLeft === 1 ? 'tomorrow' : `in ${daysText(d.daysLeft)}`
   return {
@@ -198,7 +198,7 @@ function scan(db: Db, now: Date, practice: NotificationSettings['practice']): Sc
   const deadlines = openDeadlines(db, SCAN_ACTOR, { includeOverdue: true, now })
   for (const d of deadlines) {
     if (d.daysLeft > practice.deadlineDays) continue
-    add(targetFor(d.assignee?.id ?? clientOwner.get(d.client.id) ?? null, active), deadlineDraft(d, today))
+    add(targetFor(d.assignee?.id ?? clientOwner.get(d.client.id) ?? null, active), deadlineDraft(d))
   }
 
   const tasks = openTasks(db, SCAN_ACTOR, { now })

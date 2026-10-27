@@ -15,9 +15,7 @@ import {
   type AppNotification,
   type NotificationCounts,
   type NotificationGroup,
-  type NotificationListQuery,
-  type NotificationSettings,
-  type NotificationSettingsInput
+  type NotificationSettings
 } from '@shared/contracts/insights'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
