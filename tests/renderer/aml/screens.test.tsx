@@ -151,7 +151,7 @@ describe('the AML tab', () => {
     expect(rows[0].textContent).toContain('Cedar Consulting Ltd')
     expect(rows[0].textContent).toContain('Review overdue')
     expect(rows[0].textContent).toContain('Overdue by 513 days')
-    expect(rows[0].textContent).toContain('Expired 1 Jan 2026')
+    expect(rows[0].textContent).toContain('ID evidence expired 1 Jan 2026')
     expect(rows[1].textContent).toContain('No check yet')
     expect(rows[2].textContent).toContain('In date')
     expect(screen.getByRole('button', { name: 'Overdue 1' })).toBeTruthy()

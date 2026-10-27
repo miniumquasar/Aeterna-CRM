@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import { CalendarClock, Plus, SearchX, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert, Users, X } from 'lucide-react'
-import { AML_LIST_FILTERS, AML_LIST_FILTER_LABELS, ID_EVIDENCE_LABELS, RISK_LEVELS, RISK_LEVEL_LABELS, type AmlClientRow, type AmlListFilter, type RiskLevel } from '@shared/contracts/aml'
+import { AML_LIST_FILTERS, AML_LIST_FILTER_LABELS, RISK_LEVELS, RISK_LEVEL_LABELS, type AmlClientRow, type AmlListFilter, type RiskLevel } from '@shared/contracts/aml'
 import { EmptyState, GlassBadge, GlassButton, GlassTable, LoadProblem, Reference, SearchInput, Segmented, Select, StatTile, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiQuery } from '@renderer/lib/api'
@@ -63,17 +63,28 @@ export default function AmlTab(): JSX.Element {
         </span>
       )
     },
-    { id: 'standing', header: 'Standing', width: '9.5rem', sortValue: (r) => r.standing.label, cell: (r) => <AmlStateBadge state={r.standing.state} /> },
-    { id: 'risk', header: 'Risk', width: '8rem', sortValue: (r) => r.standing.riskLevel ?? null, cell: (r) => <RiskBadge risk={r.standing.riskLevel} /> },
+    {
+      id: 'standing',
+      header: 'Standing',
+      width: '10rem',
+      sortValue: (r) => r.standing.label,
+      cell: (r) => (
+        <span className="block min-w-0">
+          <AmlStateBadge state={r.standing.state} />
+          {r.latest?.idExpired && r.standing.state !== 'retained' && <span className="mt-1 block text-xs font-medium text-danger">ID evidence expired {formatDate(r.latest.idExpiresOn)}</span>}
+        </span>
+      )
+    },
+    { id: 'risk', header: 'Risk', width: '7.5rem', sortValue: (r) => r.standing.riskLevel ?? null, cell: (r) => <RiskBadge risk={r.standing.riskLevel} /> },
     {
       id: 'last',
       header: 'Last check',
-      width: '11rem',
+      width: '10rem',
       hideBelow: 'lg',
       sortValue: (r) => r.latest?.checkedOn ?? null,
       cell: (r) =>
         r.latest ? (
-          <span className="block min-w-0 max-w-[11rem]">
+          <span className="block min-w-0 max-w-[10rem]">
             <span className="tabular block text-fg">{formatDate(r.latest.checkedOn)}</span>
             <span className="block truncate text-xs text-fg-muted">
               {r.latest.kindLabel}
@@ -97,25 +108,6 @@ export default function AmlTab(): JSX.Element {
       width: '9rem',
       hideBelow: 'lg',
       cell: (r) => (r.latest ? <ScreeningBadge pep={r.latest.pepOutcome} sanctions={r.latest.sanctionsOutcome} /> : <span className="text-fg-subtle">—</span>)
-    },
-    {
-      id: 'evidence',
-      header: 'ID evidence',
-      width: '10rem',
-      hideBelow: 'xl',
-      cell: (r) =>
-        r.latest?.idType ? (
-          <span className="block min-w-0 max-w-[10rem]">
-            <span className="block truncate text-fg">{ID_EVIDENCE_LABELS[r.latest.idType]}</span>
-            {r.latest.idExpiresOn && (
-              <span className={r.latest.idExpired ? 'block truncate text-xs font-medium text-danger' : 'block truncate text-xs text-fg-muted'}>
-                {r.latest.idExpired ? 'Expired' : 'Expires'} {formatDate(r.latest.idExpiresOn)}
-              </span>
-            )}
-          </span>
-        ) : (
-          <span className="text-fg-subtle">—</span>
-        )
     }
   ]
 

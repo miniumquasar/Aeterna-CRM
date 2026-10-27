@@ -146,13 +146,13 @@ export interface IssuesTableProps {
 
 export function IssuesTable({ rows, loading, selected, onSelectionChange, onOpen, showClient = true, empty, caption }: IssuesTableProps): JSX.Element {
   const columns: Array<Column<DataIssue>> = [
-    { id: 'severity', header: 'Severity', width: '8.5rem', sortValue: (r) => ({ error: 0, warning: 1, info: 2 })[r.severity], cell: (r) => <SeverityBadge severity={r.severity} /> },
+    { id: 'severity', header: 'Severity', width: '7.5rem', sortValue: (r) => ({ error: 0, warning: 1, info: 2 })[r.severity], cell: (r) => <SeverityBadge severity={r.severity} /> },
     {
       id: 'issue',
       header: 'Issue',
       sortValue: (r) => r.title,
       cell: (r) => (
-        <span className="block min-w-0 max-w-[30rem]">
+        <span className="block min-w-0 max-w-[22rem]">
           <span className="block truncate font-medium text-fg">{r.title}</span>
           <span className="block truncate text-xs text-fg-muted">{r.note ? `Note: ${r.note}` : (r.detail ?? '—')}</span>
         </span>
@@ -163,7 +163,7 @@ export function IssuesTable({ rows, loading, selected, onSelectionChange, onOpen
           {
             id: 'client',
             header: 'Client',
-            width: '14rem',
+            width: '11rem',
             hideBelow: 'md',
             sortValue: (r) => r.client?.name ?? null,
             cell: (r) =>
@@ -181,7 +181,7 @@ export function IssuesTable({ rows, loading, selected, onSelectionChange, onOpen
     {
       id: 'record',
       header: 'Record',
-      width: '12rem',
+      width: '9rem',
       hideBelow: 'lg',
       cell: (r) =>
         r.entityLabel || r.fieldLabel ? (
@@ -193,9 +193,8 @@ export function IssuesTable({ rows, loading, selected, onSelectionChange, onOpen
           <span className="text-fg-subtle">—</span>
         )
     },
-    { id: 'source', header: 'Source', width: '10rem', hideBelow: 'xl', sortValue: (r) => r.sourceLabel, cell: (r) => <span className="text-fg-muted">{r.sourceLabel}</span> },
-    { id: 'seen', header: 'Last seen', width: '8rem', hideBelow: 'lg', sortValue: (r) => r.lastSeenAt, cell: (r) => <span className="tabular text-fg-muted">{formatDate(r.lastSeenAt.slice(0, 10))}</span> },
-    { id: 'status', header: 'Status', width: '8.5rem', sortValue: (r) => r.status, cell: (r) => <IssueStatusBadge status={r.status} /> }
+    { id: 'seen', header: 'Last seen', width: '7.5rem', hideBelow: 'lg', sortValue: (r) => r.lastSeenAt, cell: (r) => <span className="tabular text-fg-muted">{formatDate(r.lastSeenAt.slice(0, 10))}</span> },
+    { id: 'status', header: 'Status', width: '7.5rem', sortValue: (r) => r.status, cell: (r) => <IssueStatusBadge status={r.status} /> }
   ]
   return (
     <GlassTable
