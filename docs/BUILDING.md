@@ -140,6 +140,23 @@ the foundation settled while it was being built.
 - **licence:** replace `src/main/licence/gate.ts`, keeping `isReadOnly()` and `licenceHolder()`.
   Fill `startLicence()` in `src/main/licence/startup.ts` (step 5; may return a Promise) and the tool
   in `tools/licence-generator/`.
+  Others use: `<WriteButton>` (`components/licence/WriteButton.tsx`) for every save button — it stays
+  focusable and explains itself while read-only — `useReadOnly()` (`components/licence/useLicence.ts`),
+  `<ReadOnlyNote what="add clients" />`, and in the main process `licenceHolder()` and
+  `licensedFileName(title, ext, firmName?)` from `src/main/licence/gate.ts` for report, export and
+  backup file names. `licence.status` is public. Writes are refused centrally while read-only; mark a
+  channel `allowWhenReadOnly` only where the plan says it stays open.
+- **clients:** `registerClientDeleteCheck({ id, count, describe })` (records the practice must keep
+  block a delete) and `registerClientChangeListener({ id, onChange })` (created, updated, assigned,
+  status, services, contacts, registers, deleting — runs inside the change's transaction) from
+  `src/main/records/clients`; `liveClientsSql('c')`, `clientViewSql(view, alias)`, `isNoLongerClient`
+  and `clientDisplayName` from `@shared/domain/client-status`; reference checks (`checkUtr`,
+  `checkVatNumber`, `checkReference(kind, raw)`…) in `@shared/domain/references`; the sealed
+  field-crypto contexts `clients.nino`, `clients.ch_auth_code`, `client_members.nino`; the
+  `clients.search` channel and `ClientPicker` (`screens/clients/kit/fields.tsx`) for pickers. The
+  client file's quick actions open `communications` with `{ clientId, compose: 'email' }` or
+  `{ clientId, log: 'call' }` and `tasks` with `{ clientId, new: 'task' }`; the clients route accepts
+  `{ assignee: 'me' | 'unassigned' | id, status, type, service, view, search }`.
 - **backup:** fill `src/main/backup/startup.ts`. `applyPendingRestore()` runs before the key is
   read. `recoverDatabaseKey({ problem: 'missing_key' | 'unreadable_key' | 'wrong_key', message, window })`
   resolves the 64-hex key or null; write the key file with `writeDatabaseKey()` from

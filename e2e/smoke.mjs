@@ -100,6 +100,11 @@ try {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByTestId('title-bar').waitFor()
 
+  // A made-up client, so the client file and its tabs are drawn with a record rather than only 'not found'.
+  step('a made-up client')
+  const added = await page.evaluate(() => window.aeterna.invoke('clients.quickAdd', { name: 'Smoke Test Client Ltd', type: 'company' }))
+  if (!added.ok) problems.push(`clients.quickAdd failed: ${added.error.message}`)
+
   // ── 3. Every route, Day and Night ────────────────────────────────────────
   const sidebar = page.getByRole('navigation', { name: 'Main' })
   for (const mode of ['day', 'night']) {
