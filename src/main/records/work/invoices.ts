@@ -2,7 +2,8 @@
  * Invoices and credit notes. Owned by the work domain.
  *
  *   drafts     an invoice starts as a draft: lines, dates and the client can
- *              change, and anyone who may see the client can delete it
+ *              change (not the client once work in progress is billed on
+ *              it), and anyone who may see the client can delete it
  *   issuing    gives the invoice its number (the practice's prefix and the
  *              next number, never reused) and its dates, and makes it open
  *   issued     only the due date, reference and notes change; the lines are
@@ -10,11 +11,16 @@
  *   paid       an invoice marked paid is settled, whether or not receipts
  *              cover it; one fully covered by receipts reads as paid too
  *   cancelled  keeps its number and drops out of what is owed; work in
- *              progress billed on it is unbilled again
+ *              progress billed on it is unbilled again; an invoice with an
+ *              issued credit note against it is not cancelled (cancel the
+ *              credit note first), and a credit note reopened is checked
+ *              against its invoice again; one against a cancelled invoice
+ *              counts for nothing (computeReceivables)
  *   owed       what is still owed on each invoice comes from receivables.ts,
  *              the one rule every screen uses
  *   kept       an issued invoice is a record the practice must keep: it
- *              stops the client being deleted, and only a partner deletes it
+ *              stops the client being deleted, and only a partner deletes it,
+ *              never while a credit note (of any status) is against it
  */
 import { serviceLabel } from '@shared/contracts/clients'
 import {
@@ -376,6 +382,13 @@ export function saveInvoice(db: Db, actor: Actor, req: SaveInvoiceInput | undefi
     const values: Row = {}
     const clientId = before && !has(v, 'clientId') ? before.client_id : requiredId(v.clientId, 'clientId', 'The client')
     assertClientAccess(db, actor, clientId)
+    if (before && clientId !== before.client_id) {
+      // Billed work stays with its own client: its lines describe that client's work.
+      const billed = (db.prepare('SELECT count(*) AS n FROM wip_entries WHERE invoice_id = ?').get(before.id) as { n: number }).n
+      if (billed > 0) {
+        throw conflict(`This draft has ${before.client_name}’s work in progress on it, so its client can’t change. Delete the draft to put that work back as unbilled, then start a new invoice for the other client.`, 'clientId')
+      }
+    }
     values.client_id = clientId
     const kind: InvoiceKind = before ? before.kind : v.kind === undefined || v.kind === null ? 'invoice' : oneOf(v.kind, INVOICE_KINDS, 'kind', 'The kind')
     values.kind = kind
@@ -518,6 +531,8 @@ export function reopenInvoice(db: Db, actor: Actor, req: { id: number } | undefi
     const before = invoiceFor(db, actor, id)
     if (before.status === 'open') throw conflict(`${nameOf(before)} is already open.`)
     if (before.status === 'draft') throw conflict(`${nameOf(before)} is a draft: issue it instead.`)
+    // A credit note back in play is checked as when it was issued: against an invoice still open, and not more than it.
+    if (before.kind === 'credit_note' && before.credits_invoice_id !== null) checkCreditTotal(db, creditTarget(db, before.credits_invoice_id, before.client_id), before.id, before.gross_pence)
     updateRow(db, 'invoices', id, { status: 'open', paid_on: null, cancelled_reason: null, cancelled_at: null }, actor, now)
     recordChange(
       db,
@@ -538,6 +553,16 @@ export function cancelInvoice(db: Db, actor: Actor, req: { id: number; reason: s
     const before = invoiceFor(db, actor, id)
     if (before.status === 'draft') throw conflict('A draft isn’t cancelled: delete it instead.')
     if (before.status !== 'open') throw conflict(`${nameOf(before)} is already ${before.status}.`)
+    // A credit note against a cancelled invoice would count as money on account and reduce later invoices again.
+    const credits = (db.prepare("SELECT number FROM invoices WHERE credits_invoice_id = ? AND status IN ('open', 'paid') ORDER BY sequence, id").all(id) as Array<{ number: string }>).map((c) => c.number)
+    if (credits.length > 0) {
+      const list = credits.length === 1 ? credits[0] : `${credits.slice(0, -1).join(', ')} and ${credits[credits.length - 1]}`
+      throw conflict(
+        credits.length === 1
+          ? `Credit note ${list} is against ${before.number}. Cancel ${list} first, or leave the invoice as it is: it is already credited.`
+          : `Credit notes ${list} are against ${before.number}. Cancel them first, or leave the invoice as it is: it is already credited.`
+      )
+    }
     updateRow(db, 'invoices', id, { status: 'cancelled', cancelled_reason: reason, cancelled_at: now.toISOString() }, actor, now)
     const released = db.prepare('UPDATE wip_entries SET invoice_id = NULL, updated_at = ?, updated_by = ? WHERE invoice_id = ?').run(now.toISOString(), actor.id, id).changes
     recordChange(
@@ -564,6 +589,17 @@ export function deleteInvoice(db: Db, actor: Actor, req: { id: number } | undefi
   db.transaction(() => {
     const before = invoiceFor(db, actor, id)
     if (before.status !== 'draft') requirePartnerToDelete(actor, `an issued ${kindWord(before.kind)}`)
+    // Deleting the invoice would leave its credit notes against nothing (the link is cleared), and an issued
+    // or reopened one would then count as money on account and reduce the client's other invoices.
+    const credits = db.prepare('SELECT number FROM invoices WHERE credits_invoice_id = ? ORDER BY number IS NULL, sequence, id').all(id) as Array<{ number: string | null }>
+    if (credits.length > 0) {
+      const name = nameOf(before)
+      const one = credits.length === 1 ? credits[0].number : null
+      const names = credits.map((c) => c.number ?? 'a draft credit note')
+      const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+      const what = credits.length > 1 ? `Credit notes ${list} are` : one ? `Credit note ${one} is` : 'A draft credit note is'
+      throw conflict(`${what} against ${name}, so ${name} can’t be deleted: the credit would be left against nothing and count as money on account. Delete ${credits.length > 1 ? 'them' : (one ?? 'it')} first, or keep the invoice.`)
+    }
     const released = (db.prepare('SELECT count(*) AS n FROM wip_entries WHERE invoice_id = ?').get(id) as { n: number }).n
     db.prepare('DELETE FROM invoices WHERE id = ?').run(id)
     recordChange(

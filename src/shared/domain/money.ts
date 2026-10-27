@@ -222,7 +222,7 @@ export interface ClientReceivables {
   clientId: number
   /** Issued invoices (not drafts or cancelled), with VAT. */
   invoicedPence: number
-  /** Issued credit notes. */
+  /** Issued credit notes (not one against an invoice that no longer counts). */
   creditedPence: number
   /** Money received, refunds taken off. */
   receivedPence: number
@@ -256,7 +256,11 @@ const emptyReceivables = (clientId: number): ClientReceivables => ({
  *
  *   1. Draft and cancelled invoices don't count.
  *   2. A credit note against an invoice reduces that invoice first; the rest,
- *      and a credit note against nothing, joins the money on account.
+ *      and a credit note against nothing, joins the money on account. One
+ *      against an invoice that no longer counts (cancelled, a draft, gone or
+ *      another client's) credits nothing: it put right a charge that has
+ *      itself been withdrawn, so it neither reduces another invoice nor
+ *      counts as money held, and it is left out of what was credited.
  *   3. A receipt against an invoice pays that invoice first; anything beyond
  *      its total joins the money on account.
  *   4. An invoice marked paid is settled, whether or not receipts cover it,
@@ -287,6 +291,9 @@ export function computeReceivables(
     }
     return b
   }
+  // The invoices a credit note can be against: issued (open or paid) and the client's own.
+  const creditable = new Map<number, number>()
+  for (const i of invoices) if (i.kind === 'invoice' && (i.status === 'open' || i.status === 'paid')) creditable.set(i.id, i.clientId)
   for (const i of invoices) {
     if (i.status === 'draft' || i.status === 'cancelled') {
       owedOut?.set(i.id, 0)
@@ -294,6 +301,8 @@ export function computeReceivables(
     }
     if (i.kind === 'credit_note') {
       owedOut?.set(i.id, 0)
+      // 2. Against an invoice that no longer counts: it credits nothing.
+      if (i.creditsInvoiceId !== null && creditable.get(i.creditsInvoiceId) !== i.clientId) continue
       bucket(i.clientId).credits.push({ id: -i.id, clientId: i.clientId, invoiceId: i.creditsInvoiceId, receivedOn: i.invoiceDate ?? today, amountPence: i.grossPence })
       continue
     }

@@ -48,9 +48,34 @@ export function readBillingSettings(db: Db): StoredBillingSettings {
   return s
 }
 
-/** The highest number ever given to an invoice (or credit note). */
+/**
+ * Where the highest number ever given is kept, apart from the settings a
+ * manager changes: it only goes up, so a number stays used after a partner
+ * deletes the invoice that had it.
+ */
+const ISSUED_KEY: Record<InvoiceKind, string> = { invoice: 'highestInvoiceIssued', credit_note: 'highestCreditNoteIssued' }
+
+const NEXT_KEY: Record<InvoiceKind, 'nextInvoiceNumber' | 'nextCreditNoteNumber'> = { invoice: 'nextInvoiceNumber', credit_note: 'nextCreditNoteNumber' }
+
+const whole = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null)
+
+/**
+ * The high-water mark. A database from before it was kept has none: the
+ * next number stored is then the floor instead (issuing always set it one
+ * above the number given, and it could only be lowered to above the highest
+ * still on file), so everything below it counts as given out.
+ */
+function issuedMark(db: Db, kind: InvoiceKind): { value: number; stored: boolean } {
+  const issued = whole(getSetting(db, GROUP, ISSUED_KEY[kind]))
+  if (issued !== null) return { value: issued, stored: true }
+  const next = whole(getSetting(db, GROUP, NEXT_KEY[kind]))
+  return { value: next !== null && next > 0 ? next - 1 : 0, stored: false }
+}
+
+/** The highest number ever given to an invoice (or credit note), including one since deleted. */
 export function highestSequence(db: Db, kind: InvoiceKind): number {
-  return (db.prepare('SELECT coalesce(max(sequence), 0) AS n FROM invoices WHERE kind = ?').get(kind) as { n: number }).n
+  const onFile = (db.prepare('SELECT coalesce(max(sequence), 0) AS n FROM invoices WHERE kind = ?').get(kind) as { n: number }).n
+  return Math.max(onFile, issuedMark(db, kind).value)
 }
 
 export function billingSettings(db: Db, actor: Actor): BillingSettings {
@@ -106,6 +131,8 @@ export function saveBillingSettings(db: Db, actor: Actor, req: BillingSettingsIn
   const diff = changedFields(before as unknown as Record<string, unknown>, next as unknown as Record<string, unknown>)
   if (Object.keys(diff).length === 0) return billingSettings(db, actor)
   db.transaction(() => {
+    // Keep the mark taken from the next number before that number changes, so raising it by mistake can be undone.
+    for (const kind of ['invoice', 'credit_note'] as const) if (!issuedMark(db, kind).stored) setSetting(db, GROUP, ISSUED_KEY[kind], highestSequence(db, kind), actor.id)
     for (const key of Object.keys(diff) as Array<keyof StoredBillingSettings>) setSetting(db, GROUP, key, next[key], actor.id)
     recordChange(
       db,
@@ -129,13 +156,15 @@ export function saveBillingSettings(db: Db, actor: Actor, req: BillingSettingsIn
 /**
  * The next number for an invoice or credit note, taken: the later of the
  * setting and the highest used plus one, so a number is never reused even
- * if the setting was wound back. Runs inside the caller's transaction.
+ * if the setting was wound back, and the high-water mark moves up with it.
+ * Runs inside the caller's transaction.
  */
 export function takeNextNumber(db: Db, kind: InvoiceKind, actorId: number | null): { number: string; prefix: string; sequence: number } {
   const s = readBillingSettings(db)
   const prefix = kind === 'invoice' ? s.invoicePrefix : s.creditNotePrefix
-  const key = kind === 'invoice' ? 'nextInvoiceNumber' : 'nextCreditNoteNumber'
+  const key = NEXT_KEY[kind]
   const sequence = Math.max(s[key], highestSequence(db, kind) + 1)
   setSetting(db, GROUP, key, sequence + 1, actorId)
+  setSetting(db, GROUP, ISSUED_KEY[kind], sequence, actorId)
   return { number: invoiceNumber(prefix, sequence), prefix, sequence }
 }
