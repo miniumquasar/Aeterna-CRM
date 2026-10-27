@@ -238,9 +238,14 @@ describe('the development key', () => {
 })
 
 describe('public-keys.ts', () => {
-  it('is exactly what trust-file writes, and holds no key until the vendor runs init', () => {
-    expect(TRUSTED_KEYS).toEqual({})
-    expect(REVOKED.size).toBe(0)
-    expect(readFileSync(join(ROOT, TRUST_FILE), 'utf8')).toBe(trustFileText([], new Map()))
+  it('is exactly what trust-file writes, holds only public keys, and never the development key', () => {
+    const trusted = Object.entries(TRUSTED_KEYS).map(([keyId, publicKey]) => ({ keyId: Number(keyId), publicKey }))
+    expect(trusted.length).toBeGreaterThan(0) // the vendor ran init on 27 October 2026 (signing key 0)
+    for (const k of trusted) {
+      expect(k.publicKey).toMatch(/^[A-Za-z0-9_-]{43}$/) // a 32-byte Ed25519 public key, base64url
+      expect(k.keyId).not.toBe(DEVELOPMENT_KEY_ID)
+      expect(k.publicKey).not.toBe(DEVELOPMENT_PUBLIC_KEY)
+    }
+    expect(readFileSync(join(ROOT, TRUST_FILE), 'utf8')).toBe(trustFileText(trusted, new Map([...REVOKED].map((id) => [id, readFileSync(join(ROOT, TRUST_FILE), 'utf8').match(new RegExp(`'${id}',? // (.*)`))?.[1] ?? '']))))
   })
 })
