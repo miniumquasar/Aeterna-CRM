@@ -1,0 +1,79 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { TODAY, manager, practice, staff, type Practice } from './helpers'
+
+describe('the HMRC submissions log', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { yearEnd: { month: 3, day: 31 }, vatStagger: '1', assignedToId: staff.id }, ['ct600', 'vat'])
+    cedar = await p.client('Cedar Consulting Ltd', { assignedToId: manager.id }, [])
+  })
+
+  it('logs a submission that files an open deadline, and says so', async () => {
+    const vat = p.deadlines(alder).find((d) => d.kind === 'vat_return')!
+    const r = await p.ok('staff', 'hmrc.save', {
+      values: { clientId: alder, kind: 'vat_return', periodEnd: vat.period_end, submittedOn: '2026-10-25', reference: '987654321', amountPence: -12_000, deadlineId: vat.id }
+    })
+    expect(r.submission.client.name).toBe('Alder Bakeries Ltd')
+    expect(r.submission.period).toBe('Period ending 30 Sep 2026')
+    expect(r.submission.submittedBy?.name).toBe(staff.name)
+    expect(r.submission.deadline).toMatchObject({ id: vat.id, status: 'filed' })
+    expect(r.submission.can).toEqual({ edit: true, delete: false })
+    expect(r.note).toBe('The VAT return (period ending 30 Sep 2026) is marked filed.')
+    const after = p.deadlines(alder).find((d) => d.id === vat.id)!
+    expect(after.status).toBe('filed')
+    expect(p.audit('deadlines.markFiled')[0].summary).toContain('with its HMRC submission')
+  })
+
+  it('checks the kind of return, its period or tax year, the date and the deadline', async () => {
+    const base = { clientId: alder, submittedOn: TODAY }
+    expect((await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'self_assessment' } })).field).toBe('taxYear')
+    expect((await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'vat_return' } })).field).toBe('periodEnd')
+    expect((await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'self_assessment', taxYear: '2025/2027' } })).field).toBe('taxYear')
+    expect((await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'other', submittedOn: '2027-01-01' } })).message).toBe('The date it was submitted can’t be in the future.')
+    const ct = p.deadlines(alder).find((d) => d.kind === 'ct600')!
+    const wrong = await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'vat_return', periodEnd: '2026-09-30', deadlineId: ct.id } })
+    expect(wrong.message).toBe('A VAT return can’t file a Corporation Tax return deadline.')
+    // "2025/26" reads as 2025-26.
+    const sa = await p.ok('staff', 'hmrc.save', { values: { ...base, kind: 'self_assessment', taxYear: '2025/26' } })
+    expect(sa.submission.taxYear).toBe('2025-26')
+    expect(sa.submission.period).toBe('Tax year 2025-26')
+  })
+
+  it('lists with filters, scoped to the person', async () => {
+    await p.ok('staff', 'hmrc.save', { values: { clientId: alder, kind: 'vat_return', periodEnd: '2026-06-30', submittedOn: '2026-08-01', reference: 'AAA111' } })
+    await p.ok('manager', 'hmrc.save', { values: { clientId: cedar, kind: 'ct600', periodEnd: '2025-12-31', submittedOn: '2026-09-01', outcome: 'pending' } })
+    await p.ok('manager', 'hmrc.save', { values: { clientId: cedar, kind: 'other', submittedOn: '2026-10-01', notes: 'Overpayment relief claim' } })
+    const everyone = await p.ok('manager', 'hmrc.list', {})
+    expect(everyone.rows.map((r) => r.submittedOn)).toEqual(['2026-10-01', '2026-09-01', '2026-08-01'])
+    expect(everyone.people.map((x) => x.name)).toEqual(['Morgan Manager', 'Sam Staff'])
+    expect((await p.ok('staff', 'hmrc.list', {})).rows.map((r) => r.client.id)).toEqual([alder])
+    expect((await p.ok('manager', 'hmrc.list', { outcome: 'pending' })).rows.map((r) => r.kind)).toEqual(['ct600'])
+    expect((await p.ok('manager', 'hmrc.list', { kind: 'vat_return' })).total).toBe(1)
+    expect((await p.ok('manager', 'hmrc.list', { submittedBy: staff.id })).total).toBe(1)
+    expect((await p.ok('manager', 'hmrc.list', { from: '2026-08-15', to: '2026-09-30' })).rows.map((r) => r.kind)).toEqual(['ct600'])
+    expect((await p.ok('manager', 'hmrc.list', { search: 'aaa111' })).total).toBe(1)
+    expect((await p.ok('manager', 'hmrc.list', { search: 'relief' })).total).toBe(1)
+    expect((await p.refused('manager', 'hmrc.list', { from: '2026-10-01', to: '2026-09-01' })).field).toBe('to')
+    expect((await p.refused('staff', 'hmrc.list', { clientId: cedar })).code).toBe('forbidden')
+  })
+
+  it('edits a submission, recording what changed; only a partner deletes one', async () => {
+    const { submission } = await p.ok('staff', 'hmrc.save', { values: { clientId: alder, kind: 'vat_return', periodEnd: '2026-06-30', submittedOn: '2026-08-01' } })
+    const edited = await p.ok('staff', 'hmrc.save', { id: submission.id, values: { reference: 'BBB222', outcome: 'rejected' } })
+    expect(edited.submission.reference).toBe('BBB222')
+    expect(edited.submission.outcome).toBe('rejected')
+    expect(p.audit('hmrc.update')[0].summary).toBe('Changed the HMRC submission of the VAT return for Alder Bakeries Ltd (reference, outcome)')
+    // Saving the same values again changes nothing.
+    const before = p.ipc.auditCount()
+    await p.ok('staff', 'hmrc.save', { id: submission.id, values: { reference: 'BBB222' } })
+    expect(p.ipc.auditCount()).toBe(before)
+    expect((await p.refused('manager', 'hmrc.delete', { id: submission.id })).message).toBe('Only a partner can delete an HMRC submission.')
+    await p.ok('partner', 'hmrc.delete', { id: submission.id })
+    expect((await p.ok('partner', 'hmrc.list', {})).total).toBe(0)
+    expect(p.audit('hmrc.delete')[0].summary).toBe('Deleted the HMRC submission of the VAT return for Alder Bakeries Ltd (submitted 1 Aug 2026)')
+    expect((await p.refused('partner', 'hmrc.get', { id: submission.id })).code).toBe('not_found')
+  })
+})

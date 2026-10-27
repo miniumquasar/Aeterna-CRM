@@ -1,0 +1,831 @@
+/**
+ * UK statutory deadlines, worked out from a client's period ends: pure
+ * functions both processes use (the main process stores the deadlines; the
+ * screens explain them). Owned by the compliance domain.
+ *
+ * Dates are civil dates ('YYYY-MM-DD') throughout, never Date objects, so
+ * no time zone or clock change can move a deadline by a day. Every rule is
+ * unit-tested (tests/shared/compliance/deadlines.test.ts), and every
+ * deadline carries the sentence that explains it (its basis) and the rule
+ * that made it, so a change in the law is a change here and a recheck,
+ * never a hunt through the data.
+ *
+ *   accountsDue(periodEnd, { incorporated })   9 months (corresponding date); first accounts longer than 12 months: 21 / 3 months
+ *   ct600Due(periodEnd)                         12 months
+ *   ctPaymentDue(periodEnd)                     9 months and 1 day
+ *   vatReturnDue(periodEnd)                     1 month and 7 days
+ *   confirmationStatementDue(confirmationDate)  14 days
+ *   selfAssessmentDue(taxYear)                  31 January after the tax year
+ *   p11dDue(taxYear)                            6 July after the tax year
+ *   payrollYearEndDue(taxYear)                  19 April after the tax year
+ *   redeclarationCycles(dutiesStart, …)         within 5 months of each third anniversary
+ *
+ *   deadlineOccurrences(facts, range)           every deadline a client's services and registers give, with its basis
+ *   deadlinePlanProblems(facts)                 what's missing before a service's deadlines can be worked out
+ */
+import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
+import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, parseCivilDate, type CivilDate } from './dates'
+
+/** Bumped whenever a rule changes, and stored with each deadline it made. */
+export const DEADLINE_RULES_VERSION = '2026.10'
+
+// ── Kinds of deadline ───────────────────────────────────────────────────────
+
+export const DEADLINE_KINDS = [
+  'accounts',
+  'ct600',
+  'ct_payment',
+  'confirmation_statement',
+  'vat_return',
+  'self_assessment',
+  'partnership_return',
+  'trust_return',
+  'payroll_year_end',
+  'p11d',
+  'cis_return',
+  'mtd_update',
+  'pension_redeclaration',
+  'other'
+] as const
+export type DeadlineKind = (typeof DEADLINE_KINDS)[number]
+
+export type DeadlineAuthority = 'Companies House' | 'HMRC' | 'The Pensions Regulator' | 'Charity Commission' | 'Other'
+
+/** Returns HMRC receives, for the submissions log. */
+export const HMRC_SUBMISSION_KINDS = ['ct600', 'vat_return', 'self_assessment', 'partnership_return', 'trust_return', 'payroll_year_end', 'p11d', 'cis_return', 'mtd_update', 'other'] as const
+export type HmrcSubmissionKind = (typeof HMRC_SUBMISSION_KINDS)[number]
+
+export const HMRC_SUBMISSION_LABELS: Record<HmrcSubmissionKind, string> = {
+  ct600: 'Corporation Tax return (CT600)',
+  vat_return: 'VAT return',
+  self_assessment: 'Self Assessment return (SA100)',
+  partnership_return: 'Partnership return (SA800)',
+  trust_return: 'Trust and estate return (SA900)',
+  payroll_year_end: 'Payroll year end (final FPS or EPS)',
+  p11d: 'P11D and P11D(b)',
+  cis_return: 'CIS monthly return (CIS300)',
+  mtd_update: 'MTD quarterly update',
+  other: 'Another return'
+}
+
+/** Whether a kind of submission is for a tax year ('2025-26') rather than a period ending on a date. */
+export const SUBMISSION_BY_TAX_YEAR: ReadonlySet<HmrcSubmissionKind> = new Set<HmrcSubmissionKind>(['self_assessment', 'partnership_return', 'trust_return', 'payroll_year_end', 'p11d'])
+
+export interface DeadlineKindInfo {
+  /** 'Annual accounts'. */
+  label: string
+  /** For a chip: 'Accounts'. */
+  short: string
+  authority: DeadlineAuthority
+  /** A payment, not a return: it is marked paid rather than filed. */
+  payment: boolean
+  /** The submission logged in the HMRC log when it is filed, or null (not an HMRC return). */
+  submission: HmrcSubmissionKind | null
+}
+
+export const DEADLINE_KIND_INFO: Record<DeadlineKind, DeadlineKindInfo> = {
+  accounts: { label: 'Annual accounts', short: 'Accounts', authority: 'Companies House', payment: false, submission: null },
+  ct600: { label: 'Corporation Tax return', short: 'CT600', authority: 'HMRC', payment: false, submission: 'ct600' },
+  ct_payment: { label: 'Corporation Tax payment', short: 'CT payment', authority: 'HMRC', payment: true, submission: null },
+  confirmation_statement: { label: 'Confirmation statement', short: 'Confirmation statement', authority: 'Companies House', payment: false, submission: null },
+  vat_return: { label: 'VAT return', short: 'VAT', authority: 'HMRC', payment: false, submission: 'vat_return' },
+  self_assessment: { label: 'Self Assessment return', short: 'Self Assessment', authority: 'HMRC', payment: false, submission: 'self_assessment' },
+  partnership_return: { label: 'Partnership return', short: 'Partnership return', authority: 'HMRC', payment: false, submission: 'partnership_return' },
+  trust_return: { label: 'Trust and estate return', short: 'Trust return', authority: 'HMRC', payment: false, submission: 'trust_return' },
+  payroll_year_end: { label: 'Payroll year end', short: 'Payroll year end', authority: 'HMRC', payment: false, submission: 'payroll_year_end' },
+  p11d: { label: 'P11D and P11D(b)', short: 'P11D', authority: 'HMRC', payment: false, submission: 'p11d' },
+  cis_return: { label: 'CIS monthly return', short: 'CIS', authority: 'HMRC', payment: false, submission: 'cis_return' },
+  mtd_update: { label: 'MTD quarterly update', short: 'MTD update', authority: 'HMRC', payment: false, submission: 'mtd_update' },
+  pension_redeclaration: { label: 'Auto-enrolment re-declaration', short: 'Re-declaration', authority: 'The Pensions Regulator', payment: false, submission: null },
+  other: { label: 'Other deadline', short: 'Other', authority: 'Other', payment: false, submission: null }
+}
+
+export function isDeadlineKind(value: unknown): value is DeadlineKind {
+  return typeof value === 'string' && (DEADLINE_KINDS as readonly string[]).includes(value)
+}
+
+export const deadlineKindLabel = (kind: DeadlineKind): string => DEADLINE_KIND_INFO[kind].label
+
+/** 'filed', or 'paid' for a payment. */
+export const doneWord = (kind: DeadlineKind): 'filed' | 'paid' => (DEADLINE_KIND_INFO[kind].payment ? 'paid' : 'filed')
+
+// ── Small date rules ────────────────────────────────────────────────────────
+
+const d = (date: CivilDate): string => formatCivilDate(date)
+
+/** A day and month in a given year; 29 February is the 28th in other years. */
+export function dayInYear(year: number, month: number, day: number): CivilDate {
+  const clamped = month === 2 && day === 29 && !isLeapYear(year) ? 28 : Math.min(day, daysInMonth(year, month))
+  return civilDate(year, month, clamped)
+}
+
+/** Calendar months on, with a month end landing on a month end (the Companies Act "corresponding date"). */
+const monthsOn = (date: CivilDate, months: number): CivilDate => addMonths(date, months, { monthEnd: 'keep' })
+
+const later = (a: CivilDate, b: CivilDate): CivilDate => (compareDates(a, b) >= 0 ? a : b)
+
+const TAX_YEAR = /^(\d{4})-(\d{2})$/
+
+/** '2025-26' → 2026 (the year the tax year ends in), or null for anything else. */
+export function taxYearEndYear(taxYear: string | null | undefined): number | null {
+  const m = TAX_YEAR.exec(taxYear ?? '')
+  if (!m) return null
+  const start = Number(m[1])
+  return (start + 1) % 100 === Number(m[2]) ? start + 1 : null
+}
+
+/** '2025-26' → '2026-04-05'. */
+export function taxYearEnd(taxYear: string): CivilDate | null {
+  const y = taxYearEndYear(taxYear)
+  return y === null ? null : civilDate(y, 4, 5)
+}
+
+/** The tax year that ends in `year`: 2026 → '2025-26'. */
+export function taxYearEndingIn(year: number): string {
+  return `${year - 1}-${String(year % 100).padStart(2, '0')}`
+}
+
+/** The tax year a date falls in (from 6 April): '2026-10-20' → '2026-27'. */
+export function taxYearOf(date: CivilDate): string {
+  const p = parseCivilDate(date)
+  if (!p) throw new RangeError(`“${date}” isn’t a date.`)
+  const start = p.month > 4 || (p.month === 4 && p.day >= 6) ? p.year : p.year - 1
+  return taxYearEndingIn(start + 1)
+}
+
+// ── Statutory rules ─────────────────────────────────────────────────────────
+
+/**
+ * Private company and LLP accounts to Companies House (Companies Act 2006
+ * s442): 9 months after the accounting reference date, to the
+ * corresponding date. First accounts covering more than 12 months: the
+ * later of 21 months after incorporation and 3 months after the period end.
+ */
+export function accountsDue(periodEnd: CivilDate, options: { incorporated?: CivilDate | null } = {}): CivilDate {
+  const inc = options.incorporated ?? null
+  if (inc && isLongFirstPeriod(periodEnd, inc)) return later(monthsOn(inc, 21), monthsOn(periodEnd, 3))
+  return monthsOn(periodEnd, 9)
+}
+
+/** A charity's annual return and accounts to the Charity Commission: 10 months after the year end. */
+export function charityAccountsDue(periodEnd: CivilDate): CivilDate {
+  return monthsOn(periodEnd, 10)
+}
+
+/**
+ * True when the period ending on `periodEnd` is a company's first: a first
+ * accounting reference period runs from incorporation for more than six
+ * months, so it ends on the first year end more than six months after it.
+ */
+export function isFirstPeriod(periodEnd: CivilDate, incorporated: CivilDate): boolean {
+  const sixMonths = addMonths(incorporated, 6)
+  return compareDates(periodEnd, sixMonths) > 0 && compareDates(addMonths(periodEnd, -12), sixMonths) <= 0
+}
+
+/** A first period of more than twelve months (filed later, and split in two for Corporation Tax). */
+export function isLongFirstPeriod(periodEnd: CivilDate, incorporated: CivilDate): boolean {
+  return isFirstPeriod(periodEnd, incorporated) && compareDates(periodEnd, addMonths(incorporated, 12)) >= 0
+}
+
+/** A year end too soon after incorporation to end an accounting period (within six months of it, or before it). */
+export function beforeFirstPeriod(periodEnd: CivilDate, incorporated: CivilDate | null): boolean {
+  return !!incorporated && compareDates(periodEnd, addMonths(incorporated, 6)) <= 0
+}
+
+/** CT600: 12 months after the end of the accounting period. */
+export function ct600Due(periodEnd: CivilDate): CivilDate {
+  return monthsOn(periodEnd, 12)
+}
+
+/**
+ * Corporation Tax for a company not paying by quarterly instalments: 9
+ * months and 1 day after the period end (30 June → 1 April, 31 March → 1 January).
+ */
+export function ctPaymentDue(periodEnd: CivilDate): CivilDate {
+  return addDays(monthsOn(periodEnd, 9), 1)
+}
+
+/**
+ * VAT return and payment: 1 calendar month and 7 days after the period end;
+ * a month-end period runs to the 7th of the second month after (30 April → 7 June).
+ */
+export function vatReturnDue(periodEnd: CivilDate): CivilDate {
+  return addDays(monthsOn(periodEnd, 1), 7)
+}
+
+/** VAT annual accounting: the return 2 months after the end of the VAT year. */
+export function vatAnnualReturnDue(periodEnd: CivilDate): CivilDate {
+  return monthsOn(periodEnd, 2)
+}
+
+/** Confirmation statement: within 14 days after the confirmation date. */
+export function confirmationStatementDue(confirmationDate: CivilDate): CivilDate {
+  return addDays(confirmationDate, 14)
+}
+
+/** Self Assessment (and the partnership and trust returns) online: 31 January after the tax year. */
+export function selfAssessmentDue(taxYear: string): CivilDate | null {
+  const y = taxYearEndYear(taxYear)
+  return y === null ? null : civilDate(y + 1, 1, 31)
+}
+
+/** P11D and P11D(b): 6 July after the tax year. */
+export function p11dDue(taxYear: string): CivilDate | null {
+  const y = taxYearEndYear(taxYear)
+  return y === null ? null : civilDate(y, 7, 6)
+}
+
+/** The payroll year end: a final FPS, or an EPS, by 19 April after the tax year. */
+export function payrollYearEndDue(taxYear: string): CivilDate | null {
+  const y = taxYearEndYear(taxYear)
+  return y === null ? null : civilDate(y, 4, 19)
+}
+
+/** CIS monthly return: by the 19th, for the tax month ending on the 5th. */
+export function cisReturnDue(taxMonthEnd: CivilDate): CivilDate {
+  return addDays(taxMonthEnd, 14)
+}
+
+/** MTD for Income Tax quarterly update: by the 7th of the month after the quarter's last full month (5 July → 7 August). */
+export function mtdUpdateDue(quarterEnd: CivilDate): CivilDate {
+  const p = parseCivilDate(quarterEnd)
+  if (!p) throw new RangeError(`“${quarterEnd}” isn’t a date.`)
+  return addDays(endOfMonth(civilDate(p.year, p.month, 1)), 7)
+}
+
+export interface RedeclarationCycle {
+  /** 1 for the third anniversary, 2 for the sixth… */
+  cycle: number
+  /** The re-enrolment date: every third anniversary of the duties start date. */
+  anniversary: CivilDate
+  /** The last day of the five months starting with the anniversary. */
+  deadline: CivilDate
+}
+
+/**
+ * Auto-enrolment re-declaration (The Pensions Regulator): within five
+ * months starting with the third anniversary of the duties start date,
+ * then every three years. Assumes each re-enrolment used the anniversary,
+ * as the Regulator recommends; the basis says so.
+ */
+export function redeclarationCycle(dutiesStart: CivilDate, cycle: number): RedeclarationCycle {
+  const anniversary = addMonths(dutiesStart, 36 * cycle)
+  return { cycle, anniversary, deadline: addDays(addMonths(anniversary, 5), -1) }
+}
+
+// ── What a client's facts give ──────────────────────────────────────────────
+
+export interface DeadlineFacts {
+  type: ClientType
+  yearEnd: { month: number; day: number } | null
+  incorporationDate: CivilDate | null
+  companyNumber: string | null
+  vatStagger: VatStagger | null
+  /** Running services (inactive ones left out). */
+  services: ReadonlyArray<{ service: string; startsOn: CivilDate | null; endsOn: CivilDate | null }>
+  payrollSchemes: ReadonlyArray<{ id: number; payeReference: string; status: PayrollStatus; cisContractor: boolean }>
+  pensions: ReadonlyArray<{ id: number; provider: string | null; letterCode: string | null; dutiesStartDate: CivilDate | null; declarationDate: CivilDate | null }>
+  sa: { status: SaStatus; filingRoutes: readonly FilingRoute[] } | null
+}
+
+export interface DeadlineOccurrence {
+  kind: DeadlineKind
+  /** The period it is for: a year end, quarter end, the tax year's end (5 April), a confirmation date, a re-enrolment date. */
+  periodEnd: CivilDate
+  periodStart: CivilDate | null
+  taxYear: string | null
+  /** The register row it comes from ('pension:3', 'payroll:2'), or ''. */
+  source: string
+  dueDate: CivilDate
+  /** Why it is due then, in a sentence. */
+  basis: string
+  /** The rule that made it, with the rules' version. */
+  rule: string
+  /** Already done, as a register records (a re-declaration made). */
+  doneOn?: CivilDate
+}
+
+export interface DateRange {
+  from: CivilDate
+  to: CivilDate
+}
+
+/** Where the missing fact is put right. */
+export type PlanFix = 'record' | 'registers' | 'services'
+
+export interface PlanProblem {
+  /** The service, or the register, the deadlines would come from. */
+  service: string
+  kind: DeadlineKind
+  /** What is missing, in a sentence a person can act on. */
+  need: string
+  fix: PlanFix
+}
+
+const inRange = (date: CivilDate, r: DateRange): boolean => compareDates(date, r.from) >= 0 && compareDates(date, r.to) <= 0
+
+const yearOf = (date: CivilDate): number => Number(date.slice(0, 4))
+
+const AT_COMPANIES_HOUSE = (f: DeadlineFacts): boolean => f.type === 'company' || f.type === 'llp' || (f.type === 'charity' && !!f.companyNumber)
+
+const PAYS_CORPORATION_TAX = (f: DeadlineFacts): boolean => f.type === 'company' || f.type === 'charity'
+
+type Service = DeadlineFacts['services'][number]
+
+/** Running services by key; a service that can repeat ('other') isn't one deadlines come from. */
+function serviceOf(f: DeadlineFacts, key: string): Service | null {
+  return f.services.find((s) => s.service === key) ?? null
+}
+
+/** A period belongs to the service when it ends before the service did, and is due once it had started. */
+function withinService(s: Service | null, periodEnd: CivilDate, dueDate: CivilDate): boolean {
+  if (!s) return true
+  if (s.endsOn && compareDates(periodEnd, s.endsOn) > 0) return false
+  if (s.startsOn && compareDates(dueDate, s.startsOn) < 0) return false
+  return true
+}
+
+/** Every year end from a year before the range to a year after it. */
+function yearEndsIn(yearEnd: { month: number; day: number }, r: DateRange): CivilDate[] {
+  const out: CivilDate[] = []
+  for (let y = yearOf(r.from) - 1; y <= yearOf(r.to) + 1; y += 1) {
+    const at = dayInYear(y, yearEnd.month, yearEnd.day)
+    if (inRange(at, r)) out.push(at)
+  }
+  return out
+}
+
+/** 5 April of each tax year ending in the range. */
+function taxYearEndsIn(r: DateRange): Array<{ taxYear: string; end: CivilDate }> {
+  const out: Array<{ taxYear: string; end: CivilDate }> = []
+  for (let y = yearOf(r.from) - 1; y <= yearOf(r.to) + 1; y += 1) {
+    const end = civilDate(y, 4, 5)
+    if (inRange(end, r)) out.push({ taxYear: taxYearEndingIn(y), end })
+  }
+  return out
+}
+
+/** Month ends in the range whose month is one of `months` (1–12). */
+function monthEndsIn(months: readonly number[], r: DateRange): CivilDate[] {
+  const out: CivilDate[] = []
+  const start = parseCivilDate(r.from)!
+  const end = parseCivilDate(r.to)!
+  for (let i = start.year * 12 + start.month - 1; i <= end.year * 12 + end.month - 1; i += 1) {
+    const year = Math.floor(i / 12)
+    const month = (i % 12) + 1
+    if (!months.includes(month)) continue
+    const at = civilDate(year, month, daysInMonth(year, month))
+    if (inRange(at, r)) out.push(at)
+  }
+  return out
+}
+
+/** The 5th of each month in the range (tax months end on the 5th). */
+function fifthsIn(months: readonly number[] | null, r: DateRange): CivilDate[] {
+  const out: CivilDate[] = []
+  const start = parseCivilDate(r.from)!
+  const end = parseCivilDate(r.to)!
+  for (let i = start.year * 12 + start.month - 1; i <= end.year * 12 + end.month - 1; i += 1) {
+    const year = Math.floor(i / 12)
+    const month = (i % 12) + 1
+    if (months && !months.includes(month)) continue
+    const at = civilDate(year, month, 5)
+    if (inRange(at, r)) out.push(at)
+  }
+  return out
+}
+
+const VAT_MONTHS: Record<'1' | '2' | '3', readonly number[]> = { '1': [3, 6, 9, 12], '2': [1, 4, 7, 10], '3': [2, 5, 8, 11] }
+
+const VAT_STAGGER_WORDS: Record<'1' | '2' | '3', string> = {
+  '1': 'quarters ending Mar, Jun, Sep, Dec',
+  '2': 'quarters ending Apr, Jul, Oct, Jan',
+  '3': 'quarters ending May, Aug, Nov, Feb'
+}
+
+/** MTD for Income Tax began on 6 April 2026; quarterly updates before then aren't due. */
+export const MTD_INCOME_TAX_START: CivilDate = '2026-04-06'
+
+const ordinal = (n: number): string => {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+  return `${n}${s}`
+}
+
+const rule = (name: string): string => `${name}@${DEADLINE_RULES_VERSION}`
+
+/**
+ * Every deadline a client's services and registers give, for periods ending
+ * within `range`: the period, the due date and the sentence that explains
+ * it. Pure: the same facts always give the same deadlines.
+ */
+export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): DeadlineOccurrence[] {
+  const out: DeadlineOccurrence[] = []
+  const push = (o: DeadlineOccurrence, service: Service | null): void => {
+    if (withinService(service, o.periodEnd, o.dueDate)) out.push(o)
+  }
+
+  // Accounts.
+  const accounts = serviceOf(f, 'accounts')
+  if (accounts && f.yearEnd && (AT_COMPANIES_HOUSE(f) || f.type === 'charity')) {
+    for (const end of yearEndsIn(f.yearEnd, range)) {
+      const inc = f.incorporationDate
+      if (beforeFirstPeriod(end, inc)) continue
+      if (f.type === 'charity' && !f.companyNumber) {
+        push(
+          {
+            kind: 'accounts',
+            periodEnd: end,
+            periodStart: null,
+            taxYear: null,
+            source: '',
+            dueDate: charityAccountsDue(end),
+            basis: `Annual return and accounts for the year ending ${d(end)}: 10 months after the year end (Charity Commission)`,
+            rule: rule('accounts.charity.10m')
+          },
+          accounts
+        )
+        continue
+      }
+      const first = !!inc && isFirstPeriod(end, inc)
+      const long = !!inc && isLongFirstPeriod(end, inc)
+      const who = f.type === 'llp' ? 'LLP' : 'private company'
+      push(
+        {
+          kind: 'accounts',
+          periodEnd: end,
+          periodStart: first ? inc : null,
+          taxYear: null,
+          source: '',
+          dueDate: accountsDue(end, { incorporated: inc }),
+          basis: long
+            ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 21 months after incorporation and 3 months after the period end (Companies House)`
+            : first
+              ? `First accounts, for ${d(inc!)} to ${d(end)}: 9 months after the period end (${who}, Companies House)`
+              : `Accounts for the year ending ${d(end)}: 9 months after the year end (${who}, Companies House)`,
+          rule: rule(long ? 'accounts.first.21m3m' : 'accounts.private.9m')
+        },
+        accounts
+      )
+    }
+  }
+
+  // Corporation Tax: the return and the payment. A first period of accounts
+  // longer than twelve months is two Corporation Tax periods: its first
+  // twelve months, and the rest.
+  const ct = serviceOf(f, 'ct600')
+  if (ct && f.yearEnd && PAYS_CORPORATION_TAX(f)) {
+    const inc = f.incorporationDate
+    const periods: Array<{ end: CivilDate; start: CivilDate | null; note: string }> = []
+    for (const end of yearEndsIn(f.yearEnd, { from: range.from, to: addMonths(range.to, 12) })) {
+      if (beforeFirstPeriod(end, inc)) continue
+      if (inc && isLongFirstPeriod(end, inc)) {
+        const split = addDays(addMonths(inc, 12), -1)
+        periods.push({ end: split, start: inc, note: ' (the first twelve months of the first, longer period of accounts)' })
+        periods.push({ end, start: addDays(split, 1), note: ' (the rest of the first period of accounts)' })
+      } else {
+        periods.push({ end, start: null, note: '' })
+      }
+    }
+    for (const p of periods) {
+      if (!inRange(p.end, range)) continue
+      const what = p.start ? `${d(p.start)} to ${d(p.end)}` : `the period ending ${d(p.end)}`
+      push({ kind: 'ct600', periodEnd: p.end, periodStart: p.start, taxYear: null, source: '', dueDate: ct600Due(p.end), basis: `Corporation Tax return for ${what}${p.note}: 12 months after the period end`, rule: rule('ct600.12m') }, ct)
+      push(
+        {
+          kind: 'ct_payment',
+          periodEnd: p.end,
+          periodStart: p.start,
+          taxYear: null,
+          source: '',
+          dueDate: ctPaymentDue(p.end),
+          basis: `Corporation Tax for ${what}${p.note}: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)`,
+          rule: rule('ct_payment.9m1d')
+        },
+        ct
+      )
+    }
+  }
+
+  // Confirmation statement: each anniversary of incorporation.
+  const cs = serviceOf(f, 'confirmation_statement') ?? serviceOf(f, 'company_secretarial')
+  if (cs && f.incorporationDate && AT_COMPANIES_HOUSE(f)) {
+    const inc = parseCivilDate(f.incorporationDate)!
+    for (let y = Math.max(inc.year + 1, yearOf(range.from) - 1); y <= yearOf(range.to) + 1; y += 1) {
+      const at = dayInYear(y, inc.month, inc.day)
+      if (!inRange(at, range)) continue
+      push(
+        {
+          kind: 'confirmation_statement',
+          periodEnd: at,
+          periodStart: null,
+          taxYear: null,
+          source: '',
+          dueDate: confirmationStatementDue(at),
+          basis: `Confirmation statement made up to ${d(at)}, the anniversary of incorporation: within 14 days (Companies House)`,
+          rule: rule('confirmation_statement.14d')
+        },
+        cs
+      )
+    }
+  }
+
+  // VAT.
+  const vat = serviceOf(f, 'vat')
+  if (vat && f.vatStagger) {
+    if (f.vatStagger === 'annual') {
+      if (f.yearEnd) {
+        for (const end of yearEndsIn(f.yearEnd, range)) {
+          push(
+            {
+              kind: 'vat_return',
+              periodEnd: end,
+              periodStart: null,
+              taxYear: null,
+              source: '',
+              dueDate: vatAnnualReturnDue(end),
+              basis: `Annual VAT return for the year ending ${d(end)} (the VAT year taken as the client’s year end): 2 months after the year end`,
+              rule: rule('vat.annual.2m')
+            },
+            vat
+          )
+        }
+      }
+    } else {
+      const monthly = f.vatStagger === 'monthly'
+      const months = f.vatStagger === 'monthly' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : VAT_MONTHS[f.vatStagger]
+      for (const end of monthEndsIn(months, range)) {
+        push(
+          {
+            kind: 'vat_return',
+            periodEnd: end,
+            periodStart: null,
+            taxYear: null,
+            source: '',
+            dueDate: vatReturnDue(end),
+            basis: monthly
+              ? `VAT return for the month ending ${d(end)}: 1 month and 7 days after the month end`
+              : `VAT return for the quarter ending ${d(end)}: 1 month and 7 days after the quarter end (${VAT_STAGGER_WORDS[f.vatStagger as '1' | '2' | '3']})`,
+            rule: rule('vat.1m7d')
+          },
+          vat
+        )
+      }
+    }
+  }
+
+  // Self Assessment, and the partnership and trust returns.
+  const saService = serviceOf(f, 'self_assessment')
+  const saByRegister = !saService && f.sa?.status === 'registered' && f.sa.filingRoutes.includes('own_agent')
+  if ((saService || saByRegister) && (f.type === 'individual' || f.type === 'sole_trader')) {
+    for (const { taxYear, end } of taxYearEndsIn(range)) {
+      push(
+        {
+          kind: 'self_assessment',
+          periodEnd: end,
+          periodStart: null,
+          taxYear,
+          source: '',
+          dueDate: selfAssessmentDue(taxYear)!,
+          basis: `Self Assessment return for ${taxYear}: online by 31 January after the tax year${saByRegister ? ' (registered, filed through our agent account)' : ''}`,
+          rule: rule('sa.31jan')
+        },
+        saService
+      )
+    }
+  }
+  const partnership = serviceOf(f, 'partnership_return')
+  if (partnership && (f.type === 'partnership' || f.type === 'llp')) {
+    for (const { taxYear, end } of taxYearEndsIn(range)) {
+      push(
+        { kind: 'partnership_return', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: selfAssessmentDue(taxYear)!, basis: `Partnership return (SA800) for ${taxYear}: online by 31 January after the tax year`, rule: rule('sa800.31jan') },
+        partnership
+      )
+    }
+  }
+  const trust = serviceOf(f, 'trust_return')
+  if (trust && f.type === 'trust') {
+    for (const { taxYear, end } of taxYearEndsIn(range)) {
+      push(
+        { kind: 'trust_return', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: selfAssessmentDue(taxYear)!, basis: `Trust and estate return (SA900) for ${taxYear}: online by 31 January after the tax year`, rule: rule('sa900.31jan') },
+        trust
+      )
+    }
+  }
+
+  // Payroll year end: one for each PAYE scheme that runs, or one for the client.
+  const payroll = serviceOf(f, 'payroll')
+  const schemes = f.payrollSchemes.filter((s) => s.status === 'running' || s.status === 'not_started' || s.status === 'unknown')
+  if (payroll || schemes.some((s) => s.status === 'running')) {
+    const targets = schemes.length ? schemes.map((s) => ({ source: `payroll:${s.id}`, ref: s.payeReference })) : [{ source: '', ref: null as string | null }]
+    for (const { taxYear, end } of taxYearEndsIn(range)) {
+      for (const t of targets) {
+        push(
+          {
+            kind: 'payroll_year_end',
+            periodEnd: end,
+            periodStart: null,
+            taxYear,
+            source: t.source,
+            dueDate: payrollYearEndDue(taxYear)!,
+            basis: `Payroll year end for ${taxYear}${t.ref ? ` (PAYE ${t.ref})` : ''}: the final FPS, or an EPS, by 19 April; P60s to employees by 31 May`,
+            rule: rule('payroll_year_end.19apr')
+          },
+          payroll
+        )
+      }
+    }
+  }
+
+  // P11D.
+  const p11d = serviceOf(f, 'p11d')
+  if (p11d) {
+    for (const { taxYear, end } of taxYearEndsIn(range)) {
+      push({ kind: 'p11d', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: p11dDue(taxYear)!, basis: `P11D and P11D(b) for ${taxYear}: by 6 July after the tax year`, rule: rule('p11d.6jul') }, p11d)
+    }
+  }
+
+  // CIS: a return each tax month, for a contractor.
+  const cis = serviceOf(f, 'cis')
+  if (cis || f.payrollSchemes.some((s) => s.cisContractor && s.status === 'running')) {
+    for (const end of fifthsIn(null, range)) {
+      push(
+        {
+          kind: 'cis_return',
+          periodEnd: end,
+          periodStart: addDays(addMonths(end, -1), 1),
+          taxYear: taxYearOf(end),
+          source: '',
+          dueDate: cisReturnDue(end),
+          basis: `CIS monthly return for the tax month to ${d(end)}: by the 19th (a nil return too, unless HMRC has been told no payments were made)`,
+          rule: rule('cis.19th')
+        },
+        cis
+      )
+    }
+  }
+
+  // MTD for Income Tax: quarterly updates.
+  const mtd = serviceOf(f, 'mtd_income_tax')
+  if (mtd && f.type !== 'company' && f.type !== 'llp' && f.type !== 'charity') {
+    for (const end of fifthsIn([7, 10, 1, 4], range)) {
+      const start = addDays(addMonths(end, -3), 1)
+      if (compareDates(start, MTD_INCOME_TAX_START) < 0) continue
+      const due = mtdUpdateDue(end)
+      push(
+        {
+          kind: 'mtd_update',
+          periodEnd: end,
+          periodStart: start,
+          taxYear: taxYearOf(end),
+          source: '',
+          dueDate: due,
+          basis: `MTD for Income Tax quarterly update for ${d(start)} to ${d(end)} (${taxYearOf(end)}): by ${d(due)}`,
+          rule: rule('mtd.7th')
+        },
+        mtd
+      )
+    }
+  }
+
+  // Auto-enrolment re-declaration: every pension with a duties start date.
+  for (const p of f.pensions) {
+    if (!p.dutiesStartDate) continue
+    const name = [p.provider, p.letterCode ? `letter code ${p.letterCode}` : null].filter(Boolean).join(', ')
+    for (let k = 1; k <= 60; k += 1) {
+      const c = redeclarationCycle(p.dutiesStartDate, k)
+      if (compareDates(c.anniversary, range.to) > 0) break
+      if (compareDates(c.anniversary, range.from) < 0) continue
+      const next = redeclarationCycle(p.dutiesStartDate, k + 1)
+      const made = p.declarationDate && compareDates(p.declarationDate, c.anniversary) >= 0 && compareDates(p.declarationDate, next.anniversary) < 0 ? p.declarationDate : undefined
+      out.push({
+        kind: 'pension_redeclaration',
+        periodEnd: c.anniversary,
+        periodStart: null,
+        taxYear: null,
+        source: `pension:${p.id}`,
+        dueDate: c.deadline,
+        basis:
+          `Re-declaration of compliance${name ? ` (${name})` : ''}: within 5 months of the re-enrolment date ${d(c.anniversary)}, ` +
+          `the ${ordinal(3 * k)} anniversary of the duties start date ${d(p.dutiesStartDate)} (assuming each re-enrolment used the anniversary)`,
+        rule: rule('pension.redeclaration.5m'),
+        ...(made ? { doneOn: made } : {})
+      })
+    }
+  }
+
+  return out.sort((a, b) => compareDates(a.dueDate, b.dueDate) || a.kind.localeCompare(b.kind) || a.source.localeCompare(b.source))
+}
+
+/**
+ * Services whose deadlines can't be worked out yet, and what's missing:
+ * a year end, the VAT periods, an incorporation date, a pension's duties
+ * start date, or a service that doesn't fit the type of client.
+ */
+export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
+  const out: PlanProblem[] = []
+  const has = (key: string): boolean => serviceOf(f, key) !== null
+  if (has('accounts')) {
+    if (AT_COMPANIES_HOUSE(f) || f.type === 'charity') {
+      if (!f.yearEnd) out.push({ service: 'accounts', kind: 'accounts', need: 'Add the year end to the client’s record to work out the accounts deadline.', fix: 'record' })
+    }
+  }
+  if (has('ct600')) {
+    if (!PAYS_CORPORATION_TAX(f)) out.push({ service: 'ct600', kind: 'ct600', need: 'Corporation Tax returns are for companies: check the type of client, or the Corporation Tax service.', fix: 'services' })
+    else if (!f.yearEnd) out.push({ service: 'ct600', kind: 'ct600', need: 'Add the year end to the client’s record to work out the Corporation Tax deadlines.', fix: 'record' })
+  }
+  if (has('confirmation_statement') || has('company_secretarial')) {
+    if (!AT_COMPANIES_HOUSE(f)) {
+      if (has('confirmation_statement')) out.push({ service: 'confirmation_statement', kind: 'confirmation_statement', need: 'Confirmation statements are for companies and LLPs: check the type of client, or the service.', fix: 'services' })
+    } else if (!f.incorporationDate) {
+      out.push({ service: 'confirmation_statement', kind: 'confirmation_statement', need: 'Add the incorporation date to the client’s record to work out the confirmation statement deadline.', fix: 'record' })
+    }
+  }
+  if (has('vat')) {
+    if (!f.vatStagger) out.push({ service: 'vat', kind: 'vat_return', need: 'Add the VAT periods (the stagger) to the client’s record to work out the VAT return deadlines.', fix: 'record' })
+    else if (f.vatStagger === 'annual' && !f.yearEnd) out.push({ service: 'vat', kind: 'vat_return', need: 'Add the year end to the client’s record: an annual VAT return is taken to follow it.', fix: 'record' })
+  }
+  if (has('self_assessment') && !(f.type === 'individual' || f.type === 'sole_trader')) {
+    out.push({
+      service: 'self_assessment',
+      kind: 'self_assessment',
+      need: f.type === 'partnership' ? 'A partnership files a Partnership return: use that service for the partnership, and Self Assessment on each partner’s own file.' : 'Self Assessment returns are for people: check the type of client, or use the Partnership return or Trust return service.',
+      fix: 'services'
+    })
+  }
+  if (has('partnership_return') && !(f.type === 'partnership' || f.type === 'llp')) {
+    out.push({ service: 'partnership_return', kind: 'partnership_return', need: 'Partnership returns are for partnerships and LLPs: check the type of client, or the service.', fix: 'services' })
+  }
+  if (has('trust_return') && f.type !== 'trust') {
+    out.push({ service: 'trust_return', kind: 'trust_return', need: 'Trust and estate returns are for trusts: check the type of client, or the service.', fix: 'services' })
+  }
+  if (has('mtd_income_tax') && (f.type === 'company' || f.type === 'llp' || f.type === 'charity')) {
+    out.push({ service: 'mtd_income_tax', kind: 'mtd_update', need: 'Making Tax Digital for Income Tax is for sole traders, landlords and partners: check the type of client, or the service.', fix: 'services' })
+  }
+  if (has('pension') && !f.pensions.some((p) => p.dutiesStartDate)) {
+    out.push({ service: 'pension', kind: 'pension_redeclaration', need: 'Add the workplace pension, with its duties start date, under Registers to work out the re-declaration deadlines.', fix: 'registers' })
+  }
+  return out
+}
+
+// ── How a deadline reads ────────────────────────────────────────────────────
+
+export interface DeadlinePeriodParts {
+  kind: DeadlineKind
+  periodEnd: CivilDate
+  periodStart?: CivilDate | null
+  taxYear?: string | null
+  title?: string | null
+}
+
+/** What the deadline is for, in a few words: 'Year ending 31 Mar 2026', 'Quarter ending 30 Sep 2026', '2025-26'. */
+export function deadlinePeriod(p: DeadlinePeriodParts): string {
+  switch (p.kind) {
+    case 'accounts':
+    case 'ct600':
+    case 'ct_payment':
+      return p.periodStart ? `${d(p.periodStart)} to ${d(p.periodEnd)}` : `Year ending ${d(p.periodEnd)}`
+    case 'confirmation_statement':
+      return `Made up to ${d(p.periodEnd)}`
+    case 'vat_return':
+      return `Period ending ${d(p.periodEnd)}`
+    case 'self_assessment':
+    case 'partnership_return':
+    case 'trust_return':
+    case 'payroll_year_end':
+    case 'p11d':
+      return p.taxYear ? `Tax year ${p.taxYear}` : `Tax year to ${d(p.periodEnd)}`
+    case 'cis_return':
+      return `Tax month to ${d(p.periodEnd)}`
+    case 'mtd_update':
+      return p.periodStart ? `${d(p.periodStart)} to ${d(p.periodEnd)}` : `Quarter to ${d(p.periodEnd)}`
+    case 'pension_redeclaration':
+      return `Re-enrolment ${d(p.periodEnd)}`
+    case 'other':
+      return p.title?.trim() || `Due ${d(p.periodEnd)}`
+  }
+}
+
+export type DeadlineUrgency = 'overdue' | 'today' | 'soon' | 'upcoming'
+
+/** Within this many days, an open deadline is "due soon". */
+export const DUE_SOON_DAYS = 14
+
+/** How pressing an open deadline is on `today`. */
+export function deadlineUrgency(dueDate: CivilDate, today: CivilDate): DeadlineUrgency {
+  const days = daysBetween(today, dueDate)
+  if (days < 0) return 'overdue'
+  if (days === 0) return 'today'
+  return days <= DUE_SOON_DAYS ? 'soon' : 'upcoming'
+}
+
+/** '12 days overdue', 'Due today', 'Tomorrow', 'In 5 days', 'In 3 months'. */
+export function dueInWords(dueDate: CivilDate, today: CivilDate): string {
+  const days = daysBetween(today, dueDate)
+  if (days === 0) return 'Due today'
+  if (days === -1) return '1 day overdue'
+  if (days < 0) return `${(-days).toLocaleString('en-GB')} days overdue`
+  if (days === 1) return 'Tomorrow'
+  if (days < 60) return `In ${days} days`
+  const months = Math.round(days / 30.4)
+  return months < 12 ? `In ${months} months` : months < 18 ? 'In a year' : `In ${Math.round(months / 12)} years`
+}

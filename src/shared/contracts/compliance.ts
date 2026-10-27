@@ -1,10 +1,444 @@
 /**
- * Deadlines, HMRC submissions and onboarding gaps.
- * Owned by the compliance domain (docs/DOMAINS.md). Add channels here as
- * '<area>.<verb>' (camelCase), each with a flags entry in the table below.
+ * Deadlines, HMRC submissions and onboarding gaps. Owned by the compliance
+ * domain.
+ *
+ * Deadlines are worked out for each current client from its services, year
+ * end, VAT periods, incorporation date and registers (PAYE schemes,
+ * workplace pensions, the Self Assessment registration), each with the
+ * sentence that explains it (src/shared/domain/deadlines.ts), and kept in
+ * step whenever those facts change. One open-deadline list serves the whole
+ * app, so Home, Deadlines, notifications, the forecast and reports agree.
+ *
+ * Staff see only their own clients' deadlines, submissions and gaps;
+ * managers and partners see everyone's. Only partners delete an HMRC
+ * submission (a record the practice must keep).
  */
-import type { ChannelTable } from '../ipc/spec'
+import type { ClientType, PersonRef } from './clients'
+import type { CivilDate } from '../domain/dates'
+import type { DeadlineKind, DeadlineUrgency, HmrcSubmissionKind, PlanFix } from '../domain/deadlines'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-export interface ComplianceContract {}
+export {
+  DEADLINE_KINDS,
+  DEADLINE_KIND_INFO,
+  HMRC_SUBMISSION_KINDS,
+  HMRC_SUBMISSION_LABELS,
+  SUBMISSION_BY_TAX_YEAR,
+  deadlineKindLabel,
+  deadlinePeriod,
+  doneWord,
+  dueInWords,
+  isDeadlineKind,
+  type DeadlineKind,
+  type DeadlineUrgency,
+  type HmrcSubmissionKind,
+  type PlanFix
+} from '../domain/deadlines'
 
-export const complianceChannels = {} as const satisfies ChannelTable<ComplianceContract>
+// ── Deadlines ───────────────────────────────────────────────────────────────
+
+export const DEADLINE_STATUSES = ['open', 'filed', 'not_needed'] as const
+export type DeadlineStatus = (typeof DEADLINE_STATUSES)[number]
+
+/** Which open deadlines to show by due date. Every window includes the overdue ones. */
+export const DUE_WINDOWS = ['overdue', 'week', 'month', 'quarter', 'all'] as const
+export type DueWindow = (typeof DUE_WINDOWS)[number]
+
+/** How many days ahead each window reaches (null: no limit; overdue: none ahead). */
+export const DUE_WINDOW_DAYS: Record<DueWindow, number | null> = { overdue: -1, week: 7, month: 30, quarter: 90, all: null }
+
+export const DUE_WINDOW_LABELS: Record<DueWindow, string> = {
+  overdue: 'Overdue',
+  week: 'Next 7 days',
+  month: 'Next 30 days',
+  quarter: 'Next 90 days',
+  all: 'All open'
+}
+
+export function isDueWindow(value: unknown): value is DueWindow {
+  return typeof value === 'string' && (DUE_WINDOWS as readonly string[]).includes(value)
+}
+
+/** 'me' and 'unassigned', or a person's id. */
+export type DeadlineAssigneeFilter = 'me' | 'unassigned' | number
+
+export interface DeadlineClient {
+  id: number
+  code: string
+  name: string
+  type: ClientType
+  /** 'Former client', 'Ceased', 'Dissolved', or null for a current client. */
+  noLonger: string | null
+}
+
+export interface DeadlineRow {
+  id: number
+  client: DeadlineClient
+  kind: DeadlineKind
+  /** 'Annual accounts'. */
+  kindLabel: string
+  /** What it is for: 'Year ending 31 Mar 2026'. */
+  period: string
+  periodEnd: CivilDate
+  periodStart: CivilDate | null
+  taxYear: string | null
+  dueDate: CivilDate
+  /** Days from today to the due date: below zero when overdue. */
+  daysLeft: number
+  status: DeadlineStatus
+  /** For an open deadline; null once filed or not needed. */
+  urgency: DeadlineUrgency | null
+  /** Why it is due then: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end…'. */
+  basis: string
+  origin: 'generated' | 'manual' | 'imported'
+  assignee: PersonRef | null
+  /** Filed (or paid) on. */
+  doneOn: CivilDate | null
+  /** The filing's reference (an HMRC receipt, a Companies House barcode). */
+  reference: string | null
+  notNeededReason: string | null
+  /** Who marked it filed or not needed, and when. */
+  doneBy: PersonRef | null
+  doneAt: string | null
+  note: string | null
+  /** The HMRC submission logged with it. */
+  submission: { id: number; reference: string | null; submittedOn: CivilDate } | null
+  /** What filing it would log in the HMRC submissions log, or null (not an HMRC return). */
+  submissionKind: HmrcSubmissionKind | null
+  can: {
+    /** Mark filed or not needed, reopen. */
+    change: boolean
+    /** Give it to someone else (managers and partners). */
+    assign: boolean
+  }
+}
+
+export interface DeadlineListQuery {
+  /** 'open' (default), or 'done' (filed and not needed, newest first). */
+  view?: 'open' | 'done'
+  /** For open deadlines: which by due date (default 'month': overdue and the next 30 days). */
+  due?: DueWindow
+  kind?: DeadlineKind | null
+  assignee?: DeadlineAssigneeFilter | null
+  /** A client's name, trading name or code, or the kind of deadline. */
+  search?: string
+  /** Default 500, at most 2,000. */
+  limit?: number
+}
+
+export const DEFAULT_DEADLINE_LIMIT = 500
+export const MAX_DEADLINE_LIMIT = 2000
+
+export interface DeadlineFacets {
+  /** Open deadlines in each due window, with the search, kind and assignee applied. */
+  due: Record<DueWindow, number>
+  /** Kinds of deadline in the view, with how many, for the chips (the kind filter itself left out). */
+  kinds: Array<{ kind: DeadlineKind; label: string; count: number }>
+  /** People with deadlines in the view (the assignee filter left out). */
+  people: Array<PersonRef & { count: number }>
+  mine: number
+  unassigned: number
+}
+
+export interface DeadlineList {
+  rows: DeadlineRow[]
+  /** Everything matching, before the limit. */
+  total: number
+  facets: DeadlineFacets
+  /** Today in the UK, as the list was worked out. */
+  today: CivilDate
+  /** The person can reassign deadlines (manager or partner). */
+  canAssign: boolean
+}
+
+export interface DeadlineSummary {
+  overdue: number
+  dueToday: number
+  /** Due in the next 7 days (not counting overdue). */
+  dueThisWeek: number
+  /** Due in the next 30 days (not counting overdue). */
+  dueIn30Days: number
+  /** The same, for the signed-in person's own deadlines. */
+  mine: { overdue: number; dueThisWeek: number; dueIn30Days: number }
+  /** The next open deadline, if any. */
+  next: DeadlineRow | null
+  today: CivilDate
+}
+
+/** What's missing before a service's deadlines can be worked out. */
+export interface DeadlinePlanNote {
+  service: string
+  serviceLabel: string
+  kind: DeadlineKind
+  need: string
+  /** Where to put it right: the client's record (Edit), Registers, or the services. */
+  fix: PlanFix
+}
+
+export interface ClientDeadlines {
+  client: DeadlineClient
+  open: DeadlineRow[]
+  /** Filed and not needed, newest first. */
+  done: DeadlineRow[]
+  /** Services whose deadlines can't be worked out yet. */
+  cannotWorkOut: DeadlinePlanNote[]
+  /** The practice no longer acts for the client: no deadlines are worked out. */
+  noLonger: boolean
+  /** The client has services that give deadlines (or registers that do). */
+  hasDeadlineServices: boolean
+  today: CivilDate
+}
+
+/** Logging the filing in the HMRC submissions log at the same time. */
+export interface SubmissionWithFiling {
+  outcome?: SubmissionOutcome
+  /** Tax due on the return, in pence (below zero for a repayment). */
+  amountPence?: number | null
+  notes?: string | null
+}
+
+export interface MarkFiledInput {
+  id: number
+  /** Filed (or paid) on: today or before. */
+  doneOn: CivilDate
+  reference?: string | null
+  note?: string | null
+  /** Log an HMRC submission too (an HMRC return only). */
+  submission?: SubmissionWithFiling | null
+}
+
+export interface MarkNotNeededInput {
+  id: number
+  reason: string
+}
+
+export interface DeadlineChangeResult {
+  deadline: DeadlineRow
+  /** A sentence for the message after saving, when there is more to say. */
+  note: string | null
+}
+
+export interface AssignDeadlinesInput {
+  ids: number[]
+  /** null: nobody. */
+  userId: number | null
+}
+
+export interface RecheckDeadlinesResult {
+  clients: number
+  added: number
+  removed: number
+  updated: number
+}
+
+// ── HMRC submissions ────────────────────────────────────────────────────────
+
+export const SUBMISSION_OUTCOMES = ['accepted', 'pending', 'rejected'] as const
+export type SubmissionOutcome = (typeof SUBMISSION_OUTCOMES)[number]
+
+export const SUBMISSION_OUTCOME_LABELS: Record<SubmissionOutcome, string> = {
+  accepted: 'Accepted',
+  pending: 'Awaiting HMRC',
+  rejected: 'Rejected'
+}
+
+export interface HmrcSubmission {
+  id: number
+  client: DeadlineClient
+  kind: HmrcSubmissionKind
+  kindLabel: string
+  /** For a return by period (CT600, VAT, CIS, MTD). */
+  periodEnd: CivilDate | null
+  /** For a return by tax year (Self Assessment, SA800, SA900, P11D, payroll year end): '2025-26'. */
+  taxYear: string | null
+  /** What it is for, in words: 'Period ending 30 Sep 2026', 'Tax year 2025-26'. */
+  period: string | null
+  submittedOn: CivilDate
+  /** HMRC's submission receipt or reference. */
+  reference: string | null
+  outcome: SubmissionOutcome
+  /** Tax due on the return, in pence (below zero for a repayment). */
+  amountPence: number | null
+  notes: string | null
+  submittedBy: PersonRef | null
+  /** The deadline it filed. */
+  deadline: { id: number; kindLabel: string; period: string; dueDate: CivilDate; status: DeadlineStatus } | null
+  createdAt: string
+  updatedAt: string
+  updatedBy: string | null
+  can: { edit: boolean; delete: boolean }
+}
+
+export interface HmrcListQuery {
+  /** A client's name or code, or a reference. */
+  search?: string
+  clientId?: number | null
+  kind?: HmrcSubmissionKind | null
+  outcome?: SubmissionOutcome | null
+  submittedBy?: number | null
+  /** Submitted on or after, and on or before. */
+  from?: CivilDate | null
+  to?: CivilDate | null
+  /** Default 500, at most 2,000. */
+  limit?: number
+}
+
+export interface HmrcList {
+  rows: HmrcSubmission[]
+  total: number
+  /** People who have logged submissions, for the filter. */
+  people: PersonRef[]
+  /** The signed-in person may delete submissions (partners). */
+  canDelete: boolean
+}
+
+export interface HmrcSubmissionInput {
+  clientId: number
+  kind: HmrcSubmissionKind
+  periodEnd?: CivilDate | null
+  taxYear?: string | null
+  submittedOn: CivilDate
+  reference?: string | null
+  outcome?: SubmissionOutcome
+  amountPence?: number | null
+  notes?: string | null
+  /** Who submitted it (default: the person logging it). */
+  submittedById?: number | null
+  /** The open deadline this files, which is then marked filed. */
+  deadlineId?: number | null
+}
+
+export type SaveSubmissionInput = { id?: undefined; values: HmrcSubmissionInput } | { id: number; values: Partial<Omit<HmrcSubmissionInput, 'clientId'>> }
+
+export interface SubmissionSaveResult {
+  submission: HmrcSubmission
+  /** Said after saving: 'The VAT return for the period ending 30 Sep 2026 is marked filed.' */
+  note: string | null
+}
+
+// ── Onboarding gaps ─────────────────────────────────────────────────────────
+
+export type GapStatus = 'missing' | 'provided' | 'waived'
+
+/**
+ * Where a requirement's answer comes from: the client's record (or its
+ * contacts and registers), another part of the app (an AML check, an agent
+ * authorisation), or a person marking it by hand.
+ */
+export type GapSource = 'record' | 'evidence' | 'mark'
+
+export interface Requirement {
+  key: string
+  label: string
+  /** Why it's needed, in a sentence. */
+  reason: string
+}
+
+export interface ClientGapItem extends Requirement {
+  status: GapStatus
+  source: GapSource | null
+  /** For a waived one: why it isn't needed. */
+  markReason: string | null
+  markedBy: string | null
+  markedAt: string | null
+}
+
+export interface GapClientRow {
+  client: DeadlineClient & { status: string }
+  assignee: PersonRef | null
+  /** What's still missing (only clients with at least one are listed). */
+  gaps: Requirement[]
+  /** How many requirements apply to this client. */
+  applies: number
+}
+
+export interface GapsWorklist {
+  rows: GapClientRow[]
+  /** Every requirement anyone is missing, with how many clients. */
+  requirements: Array<Requirement & { clients: number }>
+  totals: { gaps: number; clientsWithGaps: number; clientsChecked: number }
+  /** When every client was last rechecked (ISO instant), or null. */
+  checkedAt: string | null
+  /** People looking after the listed clients, for the filter. */
+  people: PersonRef[]
+}
+
+export interface ClientGaps {
+  client: DeadlineClient
+  /** Every requirement that applies, missing ones first. */
+  items: ClientGapItem[]
+  /** The practice no longer acts for the client: nothing is asked of them. */
+  noLonger: boolean
+}
+
+export interface MarkGapInput {
+  clientId: number
+  requirement: string
+  status: 'provided' | 'waived'
+  /** Why it isn't needed (required for waived). */
+  reason?: string | null
+}
+
+export interface RecheckGapsResult {
+  clientsChecked: number
+  clientsWithGaps: number
+  gaps: number
+  /** Marks made by hand that the record now covers, so they were dropped (clearing it again will flag it). */
+  marksSettled: number
+  checkedAt: string
+  ms: number
+}
+
+// ── The channels ────────────────────────────────────────────────────────────
+
+export interface ComplianceContract {
+  /** The Deadlines worklist: open (by due window) or done, with the chips' counts. */
+  'deadlines.list': ChannelSpec<DeadlineListQuery, DeadlineList>
+  /** The figures for Home and the Deadlines screen's header, from the one open-deadline list. */
+  'deadlines.summary': ChannelSpec<void, DeadlineSummary>
+  /** One client's deadlines, for the client file. */
+  'deadlines.forClient': ChannelSpec<{ clientId: number }, ClientDeadlines>
+  'deadlines.get': ChannelSpec<{ id: number }, DeadlineRow>
+  'deadlines.markFiled': ChannelSpec<MarkFiledInput, DeadlineChangeResult>
+  'deadlines.markNotNeeded': ChannelSpec<MarkNotNeededInput, DeadlineChangeResult>
+  /** Back to open (undo, or a filing that has to be redone). */
+  'deadlines.reopen': ChannelSpec<{ id: number }, DeadlineChangeResult>
+  'deadlines.assign': ChannelSpec<AssignDeadlinesInput, { changed: number }>
+  /** Works deadlines out again (they follow every change on their own; this is for after a rule changes). */
+  'deadlines.recheck': ChannelSpec<{ clientId?: number | null }, RecheckDeadlinesResult>
+
+  'hmrc.list': ChannelSpec<HmrcListQuery, HmrcList>
+  'hmrc.get': ChannelSpec<{ id: number }, HmrcSubmission>
+  'hmrc.save': ChannelSpec<SaveSubmissionInput, SubmissionSaveResult>
+  'hmrc.delete': ChannelSpec<{ id: number }, void>
+
+  'onboarding.gaps': ChannelSpec<void, GapsWorklist>
+  'onboarding.forClient': ChannelSpec<{ clientId: number }, ClientGaps>
+  'onboarding.mark': ChannelSpec<MarkGapInput, ClientGaps>
+  /** Takes a hand-made mark away (undo). */
+  'onboarding.unmark': ChannelSpec<{ clientId: number; requirement: string }, ClientGaps>
+  'onboarding.recheck': ChannelSpec<void, RecheckGapsResult>
+}
+
+export const complianceChannels = {
+  'deadlines.list': { kind: 'read' },
+  'deadlines.summary': { kind: 'read' },
+  'deadlines.forClient': { kind: 'read' },
+  'deadlines.get': { kind: 'read' },
+  'deadlines.markFiled': { kind: 'write' },
+  'deadlines.markNotNeeded': { kind: 'write' },
+  'deadlines.reopen': { kind: 'write' },
+  'deadlines.assign': { kind: 'write' },
+  'deadlines.recheck': { kind: 'write' },
+
+  'hmrc.list': { kind: 'read' },
+  'hmrc.get': { kind: 'read' },
+  'hmrc.save': { kind: 'write' },
+  'hmrc.delete': { kind: 'write' },
+
+  'onboarding.gaps': { kind: 'read' },
+  'onboarding.forClient': { kind: 'read' },
+  'onboarding.mark': { kind: 'write' },
+  'onboarding.unmark': { kind: 'write' },
+  'onboarding.recheck': { kind: 'write' }
+} as const satisfies ChannelTable<ComplianceContract>

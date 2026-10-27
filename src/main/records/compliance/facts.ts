@@ -1,0 +1,197 @@
+/**
+ * Reading what deadlines and onboarding gaps are worked out from: the
+ * client's record, its running services, contacts and registers. Read in a
+ * handful of queries for any number of clients at once, so a recheck of the
+ * whole practice stays quick. Owned by the compliance domain.
+ */
+import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '@shared/contracts/clients'
+import type { ClientStatus } from '@shared/domain/client-status'
+import type { CivilDate } from '@shared/domain/dates'
+import type { DeadlineFacts } from '@shared/domain/deadlines'
+import type { Db } from '../../db/connection'
+
+export interface ClientFactsRow {
+  id: number
+  code: string
+  name: string
+  trading_name: string | null
+  type: ClientType
+  status: ClientStatus
+  company_status: string | null
+  company_number: string | null
+  incorporation_date: string | null
+  year_end_month: number | null
+  year_end_day: number | null
+  utr: string | null
+  ct_utr: string | null
+  nino_enc: string | null
+  vat_number: string | null
+  vat_stagger: VatStagger | null
+  paye_ref: string | null
+  ch_auth_code_enc: string | null
+  charity_number: string | null
+  email: string | null
+  phone: string | null
+  engagement_letter_on: string | null
+  assigned_to: number | null
+  assignee_name: string | null
+}
+
+export const CLIENT_FACT_COLUMNS = `c.id, c.code, c.name, c.trading_name, c.type, c.status, c.company_status, c.company_number, c.incorporation_date,
+  c.year_end_month, c.year_end_day, c.utr, c.ct_utr, c.nino_enc, c.vat_number, c.vat_stagger, c.paye_ref, c.ch_auth_code_enc,
+  c.charity_number, c.email, c.phone, c.engagement_letter_on, c.assigned_to, a.name AS assignee_name`
+
+export const CLIENT_FACT_FROM = 'FROM clients c LEFT JOIN users a ON a.id = c.assigned_to'
+
+export interface ServiceFact {
+  service: string
+  startsOn: CivilDate | null
+  endsOn: CivilDate | null
+}
+
+export interface ContactFacts {
+  total: number
+  withName: number
+  withEmail: number
+  withPhone: number
+  directors: number
+  members: number
+  partners: number
+  trustees: number
+}
+
+/** Everything about one client that deadlines and gaps are worked out from. */
+export interface ClientFacts {
+  client: ClientFactsRow
+  services: ServiceFact[]
+  /** No service is recorded at all (running or not): the type's usual work is assumed for the gaps. */
+  servicesUnknown: boolean
+  contacts: ContactFacts
+  /** Partners, members, trustees on the client's own register, not resigned. */
+  memberKinds: Record<string, number>
+  payrollSchemes: DeadlineFacts['payrollSchemes']
+  pensions: DeadlineFacts['pensions']
+  sa: { utr: string | null; status: SaStatus; filingRoutes: FilingRoute[] } | null
+}
+
+const NO_CONTACTS: ContactFacts = { total: 0, withName: 0, withEmail: 0, withPhone: 0, directors: 0, members: 0, partners: 0, trustees: 0 }
+
+/** Runs `sql` with the ids bound as a JSON list (no limit on how many). */
+function forIds<T>(db: Db, sql: string, ids: readonly number[]): T[] {
+  return db.prepare(sql).all(JSON.stringify(ids)) as T[]
+}
+
+const IDS = 'SELECT value FROM json_each(?)'
+
+function group<T extends { client_id: number }>(rows: T[]): Map<number, T[]> {
+  const out = new Map<number, T[]>()
+  for (const r of rows) {
+    const list = out.get(r.client_id)
+    if (list) list.push(r)
+    else out.set(r.client_id, [r])
+  }
+  return out
+}
+
+/** The facts for each of these clients (rows already read), by client id. */
+export function loadFacts(db: Db, clients: readonly ClientFactsRow[]): Map<number, ClientFacts> {
+  const ids = clients.map((c) => c.id)
+  const out = new Map<number, ClientFacts>()
+  if (ids.length === 0) return out
+
+  const services = group(
+    forIds<{ client_id: number; service: string; starts_on: string | null; ends_on: string | null; active: number }>(
+      db,
+      `SELECT client_id, service, starts_on, ends_on, active FROM client_services WHERE client_id IN (${IDS})`,
+      ids
+    )
+  )
+  const contacts = new Map(
+    forIds<{ client_id: number } & ContactFacts>(
+      db,
+      `SELECT client_id, count(*) AS total,
+         sum(length(trim(name)) > 0) AS withName,
+         sum(coalesce(trim(email), '') <> '') AS withEmail,
+         sum(coalesce(trim(phone), '') <> '' OR coalesce(trim(mobile), '') <> '') AS withPhone,
+         sum(role = 'director') AS directors,
+         sum(role = 'member') AS members,
+         sum(role = 'partner') AS partners,
+         sum(role = 'trustee') AS trustees
+       FROM client_contacts WHERE client_id IN (${IDS}) GROUP BY client_id`,
+      ids
+    ).map((r) => [r.client_id, r])
+  )
+  const members = group(
+    forIds<{ client_id: number; kind: string; n: number }>(
+      db,
+      `SELECT client_id, kind, count(*) AS n FROM client_members WHERE resigned_on IS NULL AND client_id IN (${IDS}) GROUP BY client_id, kind`,
+      ids
+    )
+  )
+  const schemes = group(
+    forIds<{ client_id: number; id: number; paye_reference: string; status: PayrollStatus; cis_contractor: number }>(
+      db,
+      `SELECT client_id, id, paye_reference, status, cis_contractor FROM payroll_schemes WHERE client_id IN (${IDS}) ORDER BY id`,
+      ids
+    )
+  )
+  const pensions = group(
+    forIds<{ client_id: number; id: number; provider: string | null; letter_code: string | null; duties_start_date: string | null; declaration_date: string | null }>(
+      db,
+      `SELECT client_id, id, provider, letter_code, duties_start_date, declaration_date FROM pension_schemes WHERE client_id IN (${IDS}) ORDER BY id`,
+      ids
+    )
+  )
+  const sa = new Map(
+    forIds<{ client_id: number; utr: string | null; status: SaStatus; filing_routes: string }>(db, `SELECT client_id, utr, status, filing_routes FROM sa_registrations WHERE client_id IN (${IDS})`, ids).map((r) => [
+      r.client_id,
+      r
+    ])
+  )
+
+  for (const client of clients) {
+    const all = services.get(client.id) ?? []
+    const saRow = sa.get(client.id)
+    let routes: FilingRoute[] = []
+    if (saRow) {
+      try {
+        const parsed = JSON.parse(saRow.filing_routes) as unknown
+        routes = Array.isArray(parsed) ? (parsed.filter((x) => typeof x === 'string') as FilingRoute[]) : []
+      } catch {
+        routes = []
+      }
+    }
+    out.set(client.id, {
+      client,
+      services: all.filter((s) => s.active === 1).map((s) => ({ service: s.service, startsOn: s.starts_on, endsOn: s.ends_on })),
+      servicesUnknown: all.length === 0,
+      contacts: contacts.get(client.id) ?? NO_CONTACTS,
+      memberKinds: Object.fromEntries((members.get(client.id) ?? []).map((m) => [m.kind, m.n])),
+      payrollSchemes: (schemes.get(client.id) ?? []).map((s) => ({ id: s.id, payeReference: s.paye_reference, status: s.status, cisContractor: s.cis_contractor === 1 })),
+      pensions: (pensions.get(client.id) ?? []).map((p) => ({ id: p.id, provider: p.provider, letterCode: p.letter_code, dutiesStartDate: p.duties_start_date, declarationDate: p.declaration_date })),
+      sa: saRow ? { utr: saRow.utr, status: saRow.status, filingRoutes: routes } : null
+    })
+  }
+  return out
+}
+
+/** One client's row, or null when it no longer exists. */
+export function clientFactsRow(db: Db, clientId: number): ClientFactsRow | null {
+  return (db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE c.id = ?`).get(clientId) as ClientFactsRow | undefined) ?? null
+}
+
+/** What deadlines are worked out from (the shared rules' shape). */
+export function deadlineFacts(f: ClientFacts): DeadlineFacts {
+  const c = f.client
+  return {
+    type: c.type,
+    yearEnd: c.year_end_month !== null && c.year_end_day !== null ? { month: c.year_end_month, day: c.year_end_day } : null,
+    incorporationDate: c.incorporation_date,
+    companyNumber: c.company_number,
+    vatStagger: c.vat_stagger,
+    services: f.services,
+    payrollSchemes: f.payrollSchemes,
+    pensions: f.pensions,
+    sa: f.sa ? { status: f.sa.status, filingRoutes: f.sa.filingRoutes } : null
+  }
+}
