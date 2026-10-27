@@ -251,7 +251,7 @@ describe('Onboarding gaps', () => {
     const user = userEvent.setup()
     renderWithApp(
       <>
-        <OnboardingGapsScreen params={{}} />
+        <OnboardingGapsScreen />
         <Toaster />
       </>
     )
@@ -271,7 +271,7 @@ describe('Onboarding gaps', () => {
 
   it('celebrates when there are no gaps', async () => {
     installBridge({ 'onboarding.gaps': () => ok({ ...worklist, rows: [], requirements: [], totals: { gaps: 0, clientsWithGaps: 0, clientsChecked: 5 }, checkedAt: '2026-10-27T09:00:00.000Z' }) })
-    renderWithApp(<OnboardingGapsScreen params={{}} />)
+    renderWithApp(<OnboardingGapsScreen />)
     expect(await screen.findByRole('heading', { name: 'No gaps' })).toBeTruthy()
     expect(screen.getByText(/last checked 27 Oct 2026/)).toBeTruthy()
   })
