@@ -13,7 +13,7 @@ import { invoke, useApiMutation } from '@renderer/lib/api'
 import { formatRelative } from '@renderer/lib/format'
 import { CopyButton, QuietEmpty } from '@renderer/screens/clients/kit/ui'
 import { LoginDialog } from './LoginDialog'
-import { LoginFlagBadges, REFERENCE_QUERIES, SecretReveal, VAULT_QUERIES, VaultLine, VaultUnlock } from './kit'
+import { LoginFlagBadges, REFERENCE_QUERIES, SecretReveal, VAULT_QUERIES, VaultLine, VaultUnlock, useVaultChanged } from './kit'
 
 export interface VaultPanelProps {
   owner: 'client' | 'practice'
@@ -28,6 +28,7 @@ export interface VaultPanelProps {
 
 export function VaultPanel({ owner, client, logins, vault, canManage, title = 'Stored logins' }: VaultPanelProps): JSX.Element {
   const [dialog, setDialog] = useState<{ entry: VaultEntry | null } | null>(null)
+  useVaultChanged(vault.locksAt)
   const confirm = useConfirm()
   const removeSecret = useApiMutation('vault.removeSecret', { invalidates: [...REFERENCE_QUERIES, ...VAULT_QUERIES], onSuccess: () => toast.success('Secret removed'), onError: (err) => toast.error('The secret wasn’t removed', { description: err.message }) })
   const subtitle = owner === 'practice' ? 'The practice’s own portal logins. Secrets are sealed with the vault passphrase and every reveal is logged.' : 'Secrets are sealed with the vault passphrase. Every reveal is logged.'
@@ -168,7 +169,7 @@ function SecretRow({
           </span>
         )}
         {canManage && (
-          <GlassButton size="sm" variant="ghost" className="text-danger" onClick={onRemove} data-print="hide">
+          <GlassButton size="sm" variant="ghost" className="text-fg-muted" onClick={onRemove} data-print="hide">
             Remove
           </GlassButton>
         )}

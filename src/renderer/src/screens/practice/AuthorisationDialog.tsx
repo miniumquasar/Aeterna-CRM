@@ -232,7 +232,7 @@ export function AuthorisationDialog({ client, authorisation: a, taken, vault, on
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Tax service" error={errors.service ?? null}>
             {a ? (
-              <TextInput value={a.serviceLabel} readOnly aria-readonly />
+              <p className="flex h-9 items-center text-sm font-medium text-fg">{a.serviceLabel}</p>
             ) : services.length ? (
               <Select
                 value={serviceKey}

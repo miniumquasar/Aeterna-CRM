@@ -120,6 +120,26 @@ export function useVaultStatus(enabled = true): ReturnType<typeof useApiQuery<'v
   return q
 }
 
+/**
+ * Re-reads the vault's state and the screens that show it whenever the main
+ * process says it changed (unlocked, locked, set up, the switch), and once
+ * the vault is due to lock itself, so a panel never shows a stale lock.
+ */
+export function useVaultChanged(locksAt: string | null): void {
+  const queryClient = useQueryClient()
+  const refresh = (): void => {
+    for (const c of VAULT_QUERIES) void queryClient.invalidateQueries({ queryKey: [c] })
+  }
+  useApiEvent('vault.changed', refresh)
+  useEffect(() => {
+    if (!locksAt) return
+    const ms = Date.parse(locksAt) - Date.now() + 1_000
+    const timer = window.setTimeout(refresh, Math.max(1_000, ms))
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locksAt])
+}
+
 /** 'Unlocked until 10:15' / 'Locked'. */
 export function vaultWords(s: Pick<VaultStatus, 'setUp' | 'unlocked' | 'locksAt'>): string {
   if (!s.setUp) return 'Not set up'

@@ -206,9 +206,10 @@ try {
   await page.waitForTimeout(300)
   await shot('night-client-login')
   await page.keyboard.press('Escape')
-  // Locked: the unlock box and the hidden secrets.
+  // Locked: the unlock box and the hidden secrets (another screen first, so the tab reads afresh).
   await invoke('vault.lock', undefined)
   await mode('day')
+  await go('#/practice')
   await go(`#/clientFile?clientId=${alder}&tab=references`)
   await page.locator('main').evaluate((el) => {
     const s = el.querySelector('.overflow-y-auto')
