@@ -67,7 +67,7 @@ const SELECT_SUBMISSION = `
     p.name AS submitted_by_name, u.name AS updated_by_name,
     d.kind AS d_kind, d.period_end AS d_period_end, d.period_start AS d_period_start, d.tax_year AS d_tax_year, d.title AS d_title,
     d.due_date AS d_due_date, d.status AS d_status
-  FROM hmrc_submissions s
+  FROM hmrc_submission_log s
   JOIN clients c ON c.id = s.client_id
   LEFT JOIN users p ON p.id = s.submitted_by
   LEFT JOIN users u ON u.id = s.updated_by
@@ -178,7 +178,7 @@ export function listSubmissions(db: Db, actor: Actor, req: HmrcListQuery | undef
   }
   const people = db
     .prepare(
-      `SELECT DISTINCT p.id, p.name FROM hmrc_submissions s JOIN clients c ON c.id = s.client_id JOIN users p ON p.id = s.submitted_by
+      `SELECT DISTINCT p.id, p.name FROM hmrc_submission_log s JOIN clients c ON c.id = s.client_id JOIN users p ON p.id = s.submitted_by
        WHERE ${scope.sql} ORDER BY p.name COLLATE NOCASE`
     )
     .all(...scope.params) as PersonRef[]
@@ -200,6 +200,19 @@ function submitter(db: Db, id: number): { id: number; name: string } {
   const row = db.prepare('SELECT id, name FROM users WHERE id = ?').get(id) as { id: number; name: string } | undefined
   if (!row) throw invalid('That person isn’t in the practice.', 'submittedById')
   return row
+}
+
+const FIELD_WORDS: Record<string, string> = {
+  kind: 'kind of return',
+  period_end: 'period',
+  tax_year: 'tax year',
+  submitted_on: 'date submitted',
+  reference: 'reference',
+  outcome: 'outcome',
+  amount_pence: 'amount',
+  notes: 'notes',
+  deadline_id: 'deadline',
+  submitted_by: 'who submitted it'
 }
 
 const auditable = (r: SubmissionDbRow | null): Record<string, unknown> | null =>
@@ -275,7 +288,7 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
         deadline = (db.prepare('SELECT id, client_id, kind, status, period_end, period_start, tax_year, title FROM deadlines WHERE id = ?').get(deadlineId) as DeadlineForFiling | undefined) ?? null
         if (!deadline || deadline.client_id !== clientId) throw invalid('That deadline isn’t one of this client’s.', 'deadlineId')
         if (deadline.status !== 'open') throw conflict('That deadline is already closed. Choose an open one, or leave it out.', 'deadlineId')
-        if (DEADLINE_KIND_INFO[deadline.kind].submission !== kind) throw invalid(`A ${HMRC_SUBMISSION_LABELS[kind]} can’t file a ${DEADLINE_KIND_INFO[deadline.kind].label.toLowerCase()} deadline.`, 'deadlineId')
+        if (DEADLINE_KIND_INFO[deadline.kind].submission !== kind) throw invalid(`A ${HMRC_SUBMISSION_LABELS[kind]} can’t file a ${DEADLINE_KIND_INFO[deadline.kind].label} deadline.`, 'deadlineId')
         values.deadline_id = deadlineId
       }
     }
@@ -286,12 +299,12 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
       const changes = Object.fromEntries(Object.entries(values).filter(([k, val]) => (before as unknown as Record<string, unknown>)[k] !== val))
       if (Object.keys(changes).length === 0) return { submission: toSubmission(before, actor), note: null }
       const cols = Object.keys(changes)
-      db.prepare(`UPDATE hmrc_submissions SET ${cols.map((c) => `${c} = @${c}`).join(', ')}, updated_at = @__at, updated_by = @__by WHERE id = @__id`).run({ ...changes, __at: at, __by: actor.id, __id: before.id })
+      db.prepare(`UPDATE hmrc_submission_log SET ${cols.map((c) => `${c} = @${c}`).join(', ')}, updated_at = @__at, updated_by = @__by WHERE id = @__id`).run({ ...changes, __at: at, __by: actor.id, __id: before.id })
       rowId = before.id
     } else {
       const all = { ...values, client_id: clientId, created_at: at, updated_at: at, created_by: actor.id, updated_by: actor.id }
       const cols = Object.keys(all)
-      rowId = Number(db.prepare(`INSERT INTO hmrc_submissions (${cols.join(', ')}) VALUES (${cols.map((c) => `@${c}`).join(', ')})`).run(all).lastInsertRowid)
+      rowId = Number(db.prepare(`INSERT INTO hmrc_submission_log (${cols.join(', ')}) VALUES (${cols.map((c) => `@${c}`).join(', ')})`).run(all).lastInsertRowid)
     }
     const after = submissionRow(db, rowId)!
     const label = HMRC_SUBMISSION_LABELS[after.kind]
@@ -304,7 +317,7 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
         entity: 'hmrc_submission',
         entityId: rowId,
         clientId,
-        summary: before ? `Changed the HMRC submission of the ${label} for ${after.client_name} (${Object.keys(changes).join(', ').replace(/_/g, ' ')})` : `Logged the ${label} for ${after.client_name}`,
+        summary: before ? `Changed the HMRC submission of the ${label} for ${after.client_name} (${Object.keys(changes).map((k) => FIELD_WORDS[k] ?? k).join(', ')})` : `Logged the ${label} for ${after.client_name}`,
         before: auditable(before),
         after: auditable(after)
       },
@@ -340,7 +353,7 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
         now
       )
       completeSubject(db, deadlineSubjectKey(deadline.id), now)
-      note = `The ${dLabel.toLowerCase()} (${period.charAt(0).toLowerCase()}${period.slice(1)}) is marked filed.`
+      note = `The ${dLabel} (${period.charAt(0).toLowerCase()}${period.slice(1)}) is marked ${doneWord(deadline.kind)}.`
     }
     return { submission: toSubmission(submissionRow(db, rowId)!, actor), note }
   })()
@@ -352,7 +365,7 @@ export function deleteSubmission(db: Db, actor: Actor, req: { id: number } | und
   const id = requiredId(record(req).id, 'id', 'The submission')
   db.transaction(() => {
     const before = submissionFor(db, actor, id)
-    db.prepare('DELETE FROM hmrc_submissions WHERE id = ?').run(id)
+    db.prepare('DELETE FROM hmrc_submission_log WHERE id = ?').run(id)
     recordChange(
       db,
       actor,

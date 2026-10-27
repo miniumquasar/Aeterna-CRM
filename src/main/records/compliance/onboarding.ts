@@ -153,6 +153,9 @@ export const REQUIREMENTS: readonly RequirementRule[] = [
   }
 ]
 
+/** 'a limited company', 'an LLP', 'an individual'. */
+const aType = (type: ClientType): string => (type === 'llp' ? 'an LLP' : type === 'individual' ? 'an individual' : `a ${CLIENT_TYPE_LABELS[type].toLowerCase()}`)
+
 const RULE_BY_KEY = new Map(REQUIREMENTS.map((r) => [r.key, r]))
 
 export const requirementLabel = (key: string): string => RULE_BY_KEY.get(key)?.label ?? key
@@ -335,8 +338,8 @@ export function markGap(db: Db, actor: Actor, req: MarkGapInput | undefined, now
     if (!row) throw notFound('That client no longer exists.')
     if (isNoLongerClient({ status: row.status, companyStatus: row.company_status })) throw conflict(`The practice no longer acts for ${row.name}, so nothing is asked of them.`)
     const item = evaluate(loadFacts(db, [row]).get(clientId)!, marksFor(db, [clientId]).get(clientId), evidenceFor(db, [clientId])).find((e) => e.rule.key === key)
-    if (!item) throw invalid(`${rule.label} isn’t asked of ${CLIENT_TYPE_LABELS[row.type].toLowerCase()} clients with these services.`, 'requirement')
-    if (item.covered) throw conflict(`${rule.label} is already on ${row.name}’s record, so there’s nothing to mark.`)
+    if (!item) throw invalid(`“${rule.label}” isn’t asked of this client: it doesn’t apply to ${aType(row.type)} with these services.`, 'requirement')
+    if (item.covered) throw conflict(`“${rule.label}” is already on ${row.name}’s record, so there’s nothing to mark.`)
     const at = now.toISOString()
     const before = item.mark ? { status: item.mark.status, reason: item.mark.reason } : null
     db.prepare(
@@ -351,7 +354,7 @@ export function markGap(db: Db, actor: Actor, req: MarkGapInput | undefined, now
         entity: 'onboarding_gap',
         entityId: `${clientId}:${key}`,
         clientId,
-        summary: status === 'provided' ? `Marked ${rule.label.toLowerCase()} as provided for ${row.name}` : `Waived ${rule.label.toLowerCase()} for ${row.name}: ${reason}`,
+        summary: status === 'provided' ? `Marked “${rule.label}” as provided for ${row.name}` : `Waived “${rule.label}” for ${row.name}: ${reason}`,
         before,
         after: { requirement: key, status, reason }
       },
@@ -374,7 +377,7 @@ export function unmarkGap(db: Db, actor: Actor, req: { clientId: number; require
     recordChange(
       db,
       actor,
-      { action: 'onboarding.unmark', entity: 'onboarding_gap', entityId: `${clientId}:${key}`, clientId, summary: `Took back the mark on ${requirementLabel(key).toLowerCase()} for ${name}`, before: mark },
+      { action: 'onboarding.unmark', entity: 'onboarding_gap', entityId: `${clientId}:${key}`, clientId, summary: `Took back the mark on “${requirementLabel(key)}” for ${name}`, before: mark },
       now
     )
     return clientGaps(db, actor, clientId)
@@ -407,7 +410,7 @@ function settle(db: Db, rows: readonly ClientFactsRow[], actor: Actor | SystemAc
         entity: 'client',
         entityId: row.id,
         clientId: row.id,
-        summary: `${row.name}’s record now has ${covered.map((e) => e.rule.label.toLowerCase()).join(', ')}, so the mark${covered.length === 1 ? ' made by hand was' : 's made by hand were'} dropped`,
+        summary: `${row.name}’s record now has ${covered.map((e) => `“${e.rule.label}”`).join(', ')}, so the mark${covered.length === 1 ? ' made by hand was' : 's made by hand were'} dropped`,
         before: covered.map((e) => ({ requirement: e.rule.key, status: e.mark!.status, reason: e.mark!.reason }))
       },
       now

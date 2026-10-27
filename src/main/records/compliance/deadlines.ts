@@ -139,7 +139,7 @@ const SELECT_DEADLINE = `
   JOIN clients c ON c.id = d.client_id
   LEFT JOIN users a ON a.id = d.assignee_id
   LEFT JOIN users b ON b.id = d.done_by
-  LEFT JOIN hmrc_submissions s ON s.deadline_id = d.id`
+  LEFT JOIN hmrc_submission_log s ON s.deadline_id = d.id`
 
 const person = (id: number | null, name: string | null): PersonRef | null => (id !== null && name !== null ? { id, name } : null)
 
@@ -639,8 +639,13 @@ function auditable(r: DeadlineDbRow): Record<string, unknown> {
   }
 }
 
+const lowerFirst = (text: string): string => (/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text)
+
+/** 'VAT return (period ending 30 Sep 2026)', for sentences. */
 const what = (r: { kind: DeadlineKind; period_end: string; period_start: string | null; tax_year: string | null; title: string | null }): string =>
-  `${r.kind === 'other' && r.title ? r.title : DEADLINE_KIND_INFO[r.kind].label} (${deadlinePeriod({ kind: r.kind, periodEnd: r.period_end, periodStart: r.period_start, taxYear: r.tax_year, title: r.title })})`
+  r.kind === 'other' && r.title
+    ? r.title
+    : `${DEADLINE_KIND_INFO[r.kind].label} (${lowerFirst(deadlinePeriod({ kind: r.kind, periodEnd: r.period_end, periodStart: r.period_start, taxYear: r.tax_year, title: r.title }))})`
 
 function refuseUnlessOpen(r: DeadlineDbRow): void {
   if (r.status === 'open') return
@@ -691,7 +696,7 @@ export function markFiled(db: Db, actor: Actor, req: MarkFiledInput | undefined,
       const byTaxYear = before.tax_year !== null && ['self_assessment', 'partnership_return', 'trust_return', 'payroll_year_end', 'p11d'].includes(info.submission)
       const r = db
         .prepare(
-          `INSERT INTO hmrc_submissions (client_id, kind, period_end, tax_year, submitted_on, reference, outcome, amount_pence, notes, deadline_id, submitted_by,
+          `INSERT INTO hmrc_submission_log (client_id, kind, period_end, tax_year, submitted_on, reference, outcome, amount_pence, notes, deadline_id, submitted_by,
              created_at, updated_at, created_by, updated_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
@@ -780,7 +785,7 @@ export function reopenDeadline(db: Db, actor: Actor, req: { id: number } | undef
     )
     let note: string | null = null
     if (before.submission_id !== null) {
-      db.prepare('UPDATE hmrc_submissions SET deadline_id = NULL, updated_at = ?, updated_by = ? WHERE id = ?').run(at, actor.id, before.submission_id)
+      db.prepare('UPDATE hmrc_submission_log SET deadline_id = NULL, updated_at = ?, updated_by = ? WHERE id = ?').run(at, actor.id, before.submission_id)
       recordChange(
         db,
         actor,

@@ -58,14 +58,14 @@ export function registerComplianceHandlers(): void {
   })
   registerPersonLinkCheck({
     id: 'compliance.hmrcSubmissions',
-    count: (db, userId) => count(db, 'SELECT count(*) AS n FROM hmrc_submissions WHERE submitted_by = ?', userId),
+    count: (db, userId) => count(db, 'SELECT count(*) AS n FROM hmrc_submission_log WHERE submitted_by = ?', userId),
     describe: (n) => many(n, 'HMRC submission they made', 'HMRC submissions they made')
   })
   registerClientDeleteCheck({
     id: 'compliance.hmrcSubmissions',
-    count: (db, clientId) => count(db, 'SELECT count(*) AS n FROM hmrc_submissions WHERE client_id = ?', clientId),
+    count: (db, clientId) => count(db, 'SELECT count(*) AS n FROM hmrc_submission_log WHERE client_id = ?', clientId),
     describe: (n) => many(n, 'HMRC submission', 'HMRC submissions'),
-    tables: ['hmrc_submissions']
+    tables: ['hmrc_submission_log']
   })
 
   registerJob(

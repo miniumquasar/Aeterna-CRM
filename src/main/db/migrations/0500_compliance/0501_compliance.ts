@@ -7,7 +7,7 @@
  *    was closed (filed or paid, or not needed with a reason). A client's
  *    deadlines go with the client (ON DELETE CASCADE); the person a
  *    deadline names can't be removed from the practice while it does.
- *  - hmrc_submissions: the HMRC submissions log, a record the practice must
+ *  - hmrc_submission_log: the HMRC submissions log, a record the practice must
  *    keep: it stops a client being deleted, and only a partner deletes one.
  *  - onboarding_marks: what a person marked by hand on a client's
  *    onboarding gaps (provided, or waived with a reason). The gaps
@@ -86,7 +86,7 @@ CREATE INDEX deadlines_client ON deadlines(client_id, due_date);
 CREATE INDEX deadlines_assignee ON deadlines(assignee_id);
 CREATE INDEX deadlines_done_by ON deadlines(done_by) WHERE done_by IS NOT NULL;
 
-CREATE TABLE hmrc_submissions (
+CREATE TABLE hmrc_submission_log (
   id INTEGER PRIMARY KEY,
   -- No CASCADE: a client with submissions logged can't be deleted.
   client_id INTEGER NOT NULL REFERENCES clients(id),
@@ -104,10 +104,10 @@ CREATE TABLE hmrc_submissions (
   ${TIMESTAMPS},
   ${BY}
 ) STRICT;
-CREATE INDEX hmrc_submissions_client ON hmrc_submissions(client_id, submitted_on);
-CREATE INDEX hmrc_submissions_submitted ON hmrc_submissions(submitted_on);
-CREATE INDEX hmrc_submissions_by ON hmrc_submissions(submitted_by);
-CREATE UNIQUE INDEX hmrc_submissions_one_per_deadline ON hmrc_submissions(deadline_id) WHERE deadline_id IS NOT NULL;
+CREATE INDEX hmrc_submission_log_client ON hmrc_submission_log(client_id, submitted_on);
+CREATE INDEX hmrc_submission_log_submitted ON hmrc_submission_log(submitted_on);
+CREATE INDEX hmrc_submission_log_by ON hmrc_submission_log(submitted_by);
+CREATE UNIQUE INDEX hmrc_submission_log_one_per_deadline ON hmrc_submission_log(deadline_id) WHERE deadline_id IS NOT NULL;
 
 CREATE TABLE onboarding_marks (
   id INTEGER PRIMARY KEY,

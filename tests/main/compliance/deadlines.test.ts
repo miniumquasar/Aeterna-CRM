@@ -1,0 +1,332 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { personLinks } from '@main/auth/person-links'
+import { registeredJobs } from '@main/jobs'
+import { countOpenDeadlines, deadlineSummary, openDeadlines, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
+import { notify } from '@main/access/notify'
+import { NOW, TODAY, manager, partner, practice, staff, type Practice } from './helpers'
+
+const ALDER = {
+  yearEnd: { month: 3, day: 31 },
+  incorporationDate: '2014-06-02',
+  companyNumber: '01234567',
+  vatStagger: '1'
+}
+
+describe('deadlines worked out from a client’s facts', () => {
+  let p: Practice
+  let alder: number
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'ct600', 'vat', 'confirmation_statement'])
+  })
+
+  it('adds the current cycle from the services and dates, each with its basis and the client’s assignee', () => {
+    const rows = p.deadlines(alder)
+    expect(rows.map((r) => [r.kind, r.period_end, r.due_date])).toEqual([
+      ['vat_return', '2026-09-30', '2026-11-07'],
+      ['accounts', '2026-03-31', '2026-12-31'],
+      ['ct_payment', '2026-03-31', '2027-01-01'],
+      ['vat_return', '2026-12-31', '2027-02-07'],
+      ['ct600', '2026-03-31', '2027-03-31'],
+      ['vat_return', '2027-03-31', '2027-05-07'],
+      ['confirmation_statement', '2027-06-02', '2027-06-16'],
+      ['vat_return', '2027-06-30', '2027-08-07']
+    ])
+    expect(rows.every((r) => r.status === 'open' && r.assignee_id === staff.id)).toBe(true)
+    expect(rows.find((r) => r.kind === 'accounts')?.basis).toBe('Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)')
+    // Each change that added some is in the audit log, named for the person who made it.
+    expect(p.audit('deadlines.regenerate').length).toBeGreaterThan(0)
+    expect(p.audit('deadlines.regenerate').every((a) => a.actor_name === partner.name && a.client_id === alder)).toBe(true)
+  })
+
+  it('moves to a new year end: open deadlines that no longer apply go, closed ones stay, new ones come', async () => {
+    const accounts = p.deadlines(alder).find((r) => r.kind === 'accounts')!
+    await p.ok('partner', 'deadlines.markFiled', { id: accounts.id, doneOn: '2026-10-20', reference: 'CH barcode X1Y2Z3' })
+    await p.ok('partner', 'clients.update', { id: alder, values: { yearEnd: { month: 6, day: 30 } } })
+    const rows = p.deadlines(alder)
+    expect(rows.filter((r) => r.kind === 'accounts').map((r) => [r.period_end, r.status])).toEqual([
+      ['2026-03-31', 'filed'],
+      ['2026-06-30', 'open']
+    ])
+    expect(rows.filter((r) => r.kind === 'ct600').map((r) => [r.period_end, r.due_date])).toEqual([['2026-06-30', '2027-06-30']])
+    expect(rows.filter((r) => r.kind === 'ct_payment').map((r) => [r.period_end, r.due_date])).toEqual([['2026-06-30', '2027-04-01']])
+    const last = p.audit('deadlines.regenerate').at(-1)!
+    expect(last.summary).toMatch(/added .* removed .* that no longer applied/)
+  })
+
+  it('takes away a removed service’s open deadlines and brings them back when it returns', async () => {
+    const services = await p.ok('partner', 'clients.services', { clientId: alder })
+    const vat = services.find((s) => s.service === 'vat')!
+    await p.ok('partner', 'clients.removeService', { id: vat.id })
+    expect(p.deadlines(alder).some((r) => r.kind === 'vat_return')).toBe(false)
+    await p.ok('partner', 'clients.saveService', { clientId: alder, values: { service: 'vat', frequency: 'quarterly' } })
+    expect(p.deadlines(alder).filter((r) => r.kind === 'vat_return')).toHaveLength(4)
+  })
+
+  it('changes nothing, and writes nothing to the audit log, when nothing has changed', () => {
+    const before = p.ipc.auditCount()
+    expect(regenerateDeadlines(p.db, alder, { actor: partner, now: NOW })).toEqual({ added: 0, removed: 0, updated: 0, closedByRegister: 0 })
+    expect(regenerateAllDeadlines(p.db, { actor: partner, now: NOW })).toEqual({ clients: 1, added: 0, removed: 0, updated: 0 })
+    expect(p.ipc.auditCount()).toBe(before)
+  })
+
+  it('keeps an open deadline that has become overdue, and adds the next ones as time goes on', () => {
+    const later = new Date('2027-01-10T09:00:00Z')
+    const r = regenerateDeadlines(p.db, alder, { actor: null, now: later })
+    expect(r.removed).toBe(0)
+    expect(r.added).toBeGreaterThan(0)
+    const rows = p.deadlines(alder)
+    expect(rows.find((x) => x.kind === 'vat_return' && x.period_end === '2026-09-30')?.status).toBe('open')
+    expect(rows.some((x) => x.kind === 'vat_return' && x.period_end === '2027-09-30')).toBe(true)
+    // The background check is a system entry in the audit log.
+    expect(p.audit('deadlines.regenerate').at(-1)!.actor_name).toBe('AETERNA CRM')
+  })
+
+  it('leaves no-longer clients alone and brings their deadlines back when they return', async () => {
+    const open = (): number => countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW })
+    expect(open()).toBe(8)
+    await p.ok('partner', 'clients.setStatus', { ids: [alder], status: 'former_client' })
+    expect(open()).toBe(0)
+    expect(p.deadlines(alder)).toHaveLength(8)
+    await p.ok('partner', 'clients.setStatus', { ids: [alder], status: 'active' })
+    expect(open()).toBe(8)
+    const forClient = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(forClient.open).toHaveLength(8)
+    expect(forClient.cannotWorkOut).toEqual([])
+  })
+
+  it('says what’s missing before a service’s deadlines can be worked out', async () => {
+    const bare = await p.client('Birch Builders Ltd', {}, ['accounts', 'vat', 'pension'])
+    const r = await p.ok('staff', 'deadlines.forClient', { clientId: bare }).catch(() => null)
+    expect(r).toBeNull() // not staff's client
+    const mine = await p.ok('partner', 'deadlines.forClient', { clientId: bare })
+    expect(mine.open).toEqual([])
+    expect(mine.hasDeadlineServices).toBe(true)
+    expect(mine.cannotWorkOut.map((n) => [n.serviceLabel, n.fix])).toEqual([
+      ['Annual accounts', 'record'],
+      ['VAT returns', 'record'],
+      ['Auto-enrolment', 'registers']
+    ])
+  })
+
+  it('follows a pension’s duties start date, closing a re-declaration the register shows as made', async () => {
+    const pension = await p.ok('partner', 'clients.savePension', { clientId: alder, values: { provider: 'NEST', dutiesStartDate: '2017-10-01' } })
+    const re = (): ReturnType<Practice['deadlines']> => p.deadlines(alder).filter((r) => r.kind === 'pension_redeclaration')
+    expect(re().map((r) => [r.period_end, r.due_date, r.status, r.source])).toEqual([['2026-10-01', '2027-02-28', 'open', `pension:${pension.id}`]])
+    await p.ok('partner', 'clients.savePension', { clientId: alder, id: pension.id, values: { declarationDate: '2026-10-15', declarationStatus: 'made' } })
+    expect(re().map((r) => r.status)).toEqual(['filed'])
+    await p.ok('partner', 'clients.removePension', { id: pension.id })
+    // A closed deadline is history: it stays.
+    expect(re()).toHaveLength(1)
+  })
+
+  it('moves open deadlines with the client when it is given to someone else, but not one given away by hand', async () => {
+    const rows = p.deadlines(alder)
+    await p.ok('manager', 'deadlines.assign', { ids: [rows[0].id], userId: manager.id })
+    await p.ok('manager', 'clients.assign', { ids: [alder], userId: partner.id })
+    const after = p.deadlines(alder)
+    expect(after.find((r) => r.id === rows[0].id)?.assignee_id).toBe(manager.id)
+    expect(after.filter((r) => r.id !== rows[0].id).every((r) => r.assignee_id === partner.id)).toBe(true)
+    expect(p.audit('deadlines.followAssignment').at(-1)!.summary).toBe('7 open deadlines went with the client to Pat Partner')
+  })
+})
+
+describe('the one open-deadline list', () => {
+  let p: Practice
+  let mine: number
+  let theirs: number
+  beforeEach(async () => {
+    p = practice()
+    mine = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'vat'])
+    theirs = await p.client('Cedar Consulting Ltd', { yearEnd: { month: 12, day: 31 }, vatStagger: '2', assignedToId: manager.id }, ['accounts', 'vat'])
+    // An overdue one, from before.
+    p.db.prepare("UPDATE deadlines SET due_date = '2026-10-01' WHERE client_id = ? AND kind = 'vat_return' AND period_end = '2026-09-30'").run(mine)
+  })
+
+  it('is scoped to the person, current clients only, soonest first', () => {
+    const everyone = openDeadlines(p.db, partner, { includeOverdue: true, now: NOW })
+    expect(new Set(everyone.map((r) => r.client.id))).toEqual(new Set([mine, theirs]))
+    // Cedar's accounts for 2025, due 30 Sep, came within the month looked back; then Alder's overdue VAT return.
+    expect(everyone.slice(0, 2).map((r) => [r.client.id, r.kind, r.dueDate, r.urgency])).toEqual([
+      [theirs, 'accounts', '2026-09-30', 'overdue'],
+      [mine, 'vat_return', '2026-10-01', 'overdue']
+    ])
+    expect(everyone.map((r) => r.dueDate)).toEqual([...everyone.map((r) => r.dueDate)].sort())
+    const staffs = openDeadlines(p.db, staff, { includeOverdue: true, now: NOW })
+    expect(staffs.every((r) => r.client.id === mine)).toBe(true)
+  })
+
+  it('filters by window, overdue and assignee, and counts agree everywhere', async () => {
+    const opts = [
+      { includeOverdue: true },
+      { includeOverdue: false },
+      { includeOverdue: true, withinDays: 30 },
+      { includeOverdue: false, withinDays: 7 },
+      { includeOverdue: true, assignee: 'me' as const },
+      { includeOverdue: true, assignee: 'unassigned' as const },
+      { includeOverdue: true, assignee: manager.id }
+    ]
+    for (const o of opts) {
+      for (const who of [partner, manager, staff]) {
+        const list = openDeadlines(p.db, who, { ...o, now: NOW })
+        expect(countOpenDeadlines(p.db, who, { ...o, now: NOW })).toBe(list.length)
+        if (!o.includeOverdue) expect(list.every((r) => r.daysLeft >= 0)).toBe(true)
+        if (o.withinDays !== undefined) expect(list.every((r) => r.daysLeft <= o.withinDays)).toBe(true)
+      }
+    }
+    const summary = deadlineSummary(p.db, partner, NOW)
+    expect(summary.overdue).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW }) - countOpenDeadlines(p.db, partner, { includeOverdue: false, now: NOW }))
+    expect(summary.dueIn30Days).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: false, withinDays: 30, now: NOW }))
+    expect(summary.today).toBe(TODAY)
+    const viaChannel = await p.ok('partner', 'deadlines.summary', undefined)
+    expect(viaChannel).toEqual(summary)
+    const list = await p.ok('partner', 'deadlines.list', { due: 'month' })
+    expect(list.facets.due.month).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: true, withinDays: 30, now: NOW }))
+    expect(list.facets.due.overdue).toBe(summary.overdue)
+    expect(list.total).toBe(list.facets.due.month)
+  })
+
+  it('gives the Deadlines screen chips with counts, search, and the done view', async () => {
+    const all = await p.ok('manager', 'deadlines.list', { due: 'all' })
+    expect(all.facets.kinds.map((k) => [k.kind, k.count])).toEqual([
+      ['accounts', 3],
+      ['vat_return', all.rows.filter((r) => r.kind === 'vat_return').length]
+    ])
+    expect(all.facets.people.map((x) => x.name)).toEqual(['Morgan Manager', 'Sam Staff'])
+    expect(all.facets.mine).toBe(all.rows.filter((r) => r.assignee?.id === manager.id).length)
+    const vat = await p.ok('manager', 'deadlines.list', { due: 'all', kind: 'vat_return' })
+    expect(vat.rows.every((r) => r.kind === 'vat_return')).toBe(true)
+    // Chips for kinds ignore the kind chosen, so each still shows its count.
+    expect(vat.facets.kinds).toEqual(all.facets.kinds)
+    const cedar = await p.ok('manager', 'deadlines.list', { due: 'all', search: 'cedar vat' })
+    expect(cedar.rows.length).toBeGreaterThan(0)
+    expect(cedar.rows.every((r) => r.client.id === theirs && r.kind === 'vat_return')).toBe(true)
+    const me = await p.ok('manager', 'deadlines.list', { due: 'all', assignee: 'me' })
+    expect(me.rows.every((r) => r.assignee?.id === manager.id)).toBe(true)
+    const first = all.rows[0]
+    await p.ok('manager', 'deadlines.markNotNeeded', { id: first.id, reason: 'Dormant this quarter' })
+    const done = await p.ok('manager', 'deadlines.list', { view: 'done' })
+    expect(done.rows.map((r) => [r.id, r.status, r.notNeededReason])).toEqual([[first.id, 'not_needed', 'Dormant this quarter']])
+  })
+})
+
+describe('closing deadlines', () => {
+  let p: Practice
+  let alder: number
+  let vatId: number
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'vat'])
+    vatId = p.deadlines(alder).find((r) => r.kind === 'vat_return')!.id
+  })
+
+  it('marks filed with a date and reference, logging the HMRC submission and closing its notifications', async () => {
+    notify(p.db, { recipientId: staff.id, kind: 'deadline_due', title: 'VAT return due soon', subjectKey: `deadline:${vatId}` }, NOW)
+    const before = p.ipc.auditCount()
+    const r = await p.ok('staff', 'deadlines.markFiled', { id: vatId, doneOn: '2026-10-26', reference: '123456789012', submission: { outcome: 'accepted', amountPence: 482_150 } })
+    expect(r.deadline.status).toBe('filed')
+    expect(r.deadline.doneBy?.name).toBe(staff.name)
+    expect(r.deadline.submission?.reference).toBe('123456789012')
+    expect(r.note).toBe('It’s in the HMRC submissions log too.')
+    expect(p.ipc.auditCount()).toBe(before + 2)
+    const log = await p.ok('partner', 'hmrc.list', { clientId: alder })
+    expect(log.rows.map((s) => [s.kind, s.periodEnd, s.submittedOn, s.amountPence, s.deadline?.id])).toEqual([['vat_return', '2026-09-30', '2026-10-26', 482_150, vatId]])
+    const n = p.db.prepare('SELECT done_at, done_reason FROM notifications WHERE subject_key = ?').get(`deadline:${vatId}`) as { done_at: string | null; done_reason: string | null }
+    expect(n.done_reason).toBe('dealt_with')
+    // Not twice.
+    const again = await p.refused('staff', 'deadlines.markFiled', { id: vatId, doneOn: '2026-10-26' })
+    expect(again.code).toBe('conflict')
+    expect(again.message).toContain('already marked filed')
+  })
+
+  it('checks what it is given', async () => {
+    expect((await p.refused('staff', 'deadlines.markFiled', { id: vatId, doneOn: '2026-11-01' })).message).toBe('The date it was filed can’t be in the future.')
+    expect((await p.refused('staff', 'deadlines.markFiled', { id: vatId } as never)).field).toBe('doneOn')
+    const accounts = p.deadlines(alder).find((r) => r.kind === 'accounts')!.id
+    expect((await p.refused('staff', 'deadlines.markFiled', { id: accounts, doneOn: TODAY, submission: {} })).message).toContain('isn’t an HMRC return')
+    expect((await p.refused('staff', 'deadlines.markNotNeeded', { id: vatId, reason: '  ' })).field).toBe('reason')
+    expect((await p.refused('staff', 'deadlines.markFiled', { id: 99999, doneOn: TODAY })).code).toBe('not_found')
+  })
+
+  it('reopens (undo), keeping a logged submission in the log and saying so', async () => {
+    await p.ok('staff', 'deadlines.markFiled', { id: vatId, doneOn: TODAY, reference: 'ABC', submission: {} })
+    const r = await p.ok('staff', 'deadlines.reopen', { id: vatId })
+    expect(r.deadline.status).toBe('open')
+    expect(r.deadline.doneOn).toBeNull()
+    expect(r.deadline.submission).toBeNull()
+    expect(r.note).toContain('stays in the HMRC log')
+    const log = await p.ok('partner', 'hmrc.list', { clientId: alder })
+    expect(log.rows).toHaveLength(1)
+    expect(log.rows[0].deadline).toBeNull()
+    // Filing again logs again.
+    await p.ok('staff', 'deadlines.markFiled', { id: vatId, doneOn: TODAY, submission: {} })
+    expect((await p.ok('partner', 'hmrc.list', { clientId: alder })).rows).toHaveLength(2)
+    expect((await p.refused('staff', 'deadlines.reopen', { id: p.deadlines(alder).find((x) => x.status === 'open')!.id })).message).toBe('This deadline is already open.')
+  })
+
+  it('marks not needed with a reason, and reopens', async () => {
+    const r = await p.ok('staff', 'deadlines.markNotNeeded', { id: vatId, reason: 'Deregistered for VAT in September' })
+    expect(r.deadline.status).toBe('not_needed')
+    expect(r.deadline.urgency).toBeNull()
+    expect(p.audit('deadlines.markNotNeeded')[0].summary).toBe(
+      'Marked the VAT return (period ending 30 Sep 2026) for Alder Bakeries Ltd not needed: Deregistered for VAT in September'
+    )
+    expect((await p.ok('staff', 'deadlines.reopen', { id: vatId })).deadline.status).toBe('open')
+  })
+
+  it('keeps staff to their own clients, and assigning to managers and partners', async () => {
+    const other = await p.client('Cedar Consulting Ltd', { yearEnd: { month: 12, day: 31 }, assignedToId: manager.id }, ['accounts'])
+    const cedar = p.deadlines(other)[0].id
+    expect((await p.refused('staff', 'deadlines.markFiled', { id: cedar, doneOn: TODAY })).code).toBe('forbidden')
+    expect((await p.refused('staff', 'deadlines.get', { id: cedar })).code).toBe('forbidden')
+    expect((await p.refused('staff', 'deadlines.assign', { ids: [vatId], userId: staff.id })).code).toBe('forbidden')
+    // A member of staff can only be given deadlines on clients they look after.
+    const r = await p.refused('manager', 'deadlines.assign', { ids: [cedar], userId: staff.id })
+    expect(r.message).toBe('Sam Staff doesn’t look after Cedar Consulting Ltd, so they couldn’t see this deadline. Give them the client first, or choose someone else.')
+    // Cedar's is already the manager's: only Alder's changes.
+    expect(await p.ok('manager', 'deadlines.assign', { ids: [cedar, vatId], userId: manager.id })).toEqual({ changed: 1 })
+  })
+
+  it('refuses every change while read-only, but still shows the deadlines', async () => {
+    const ro = practice({ readOnly: false })
+    const id = await ro.client('Alder Bakeries Ltd', { ...ALDER }, ['vat'])
+    const deadline = ro.deadlines(id)[0].id
+    const readOnly = practice({ readOnly: true })
+    expect((await readOnly.refused('partner', 'deadlines.markFiled', { id: deadline, doneOn: TODAY })).code).toBe('read_only')
+    expect((await readOnly.ok('partner', 'deadlines.list', {})).rows).toEqual([])
+  })
+})
+
+describe('what compliance tells the other domains', () => {
+  it('names the deadlines and submissions under a person, so they can’t be removed', async () => {
+    const p = practice()
+    const alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['vat'])
+    const vat = p.deadlines(alder)[0].id
+    await p.ok('manager', 'deadlines.markFiled', { id: vat, doneOn: TODAY, submission: {} })
+    const labels = personLinks(p.db, manager.id).map((l) => l.label)
+    expect(labels).toContain('1 deadline they marked filed or not needed')
+    expect(labels).toContain('1 HMRC submission they made')
+    expect(personLinks(p.db, staff.id).map((l) => l.label)).toContain('4 deadlines given to them')
+    const check = await p.ok('partner', 'people.removalCheck', { id: manager.id })
+    expect(check.canRemove).toBe(false)
+    expect(check.reason).toContain('HMRC submission they made')
+  })
+
+  it('stops a client with HMRC submissions being deleted, and lets deadlines go with one deleted by mistake', async () => {
+    const p = practice()
+    const kept = await p.client('Alder Bakeries Ltd', { ...ALDER }, ['vat'])
+    await p.ok('partner', 'deadlines.markFiled', { id: p.deadlines(kept)[0].id, doneOn: TODAY, submission: {} })
+    const check = await p.ok('partner', 'clients.deleteCheck', { id: kept })
+    expect(check.canDelete).toBe(false)
+    expect(check.blockers.map((b) => b.label)).toEqual(['1 HMRC submission'])
+    const mistake = await p.client('Typo Ltd', { vatStagger: '3' }, ['vat'])
+    expect(p.deadlines(mistake).length).toBeGreaterThan(0)
+    await p.ok('partner', 'clients.delete', { id: mistake })
+    expect(p.deadlines(mistake)).toEqual([])
+  })
+
+  it('registers the background deadline check', () => {
+    practice()
+    expect(registeredJobs()).toContain('compliance.deadlines')
+  })
+})
