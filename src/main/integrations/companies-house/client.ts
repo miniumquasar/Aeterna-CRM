@@ -280,8 +280,10 @@ export function filingDescription(raw: Json): string {
   }
   const extras: string[] = []
   if (madeUp) extras.push(`made up to ${longDate(madeUp)}`)
-  if (officer && !/appoint|termination|change-person/.test(key)) extras.push(officer)
-  else if (officer) words = `${words.replace(/^(Director|Secretary)(’s)?/, officer)}`.replace(`${officer} appointed`, `${officer} appointed`)
+  if (officer && key.startsWith('appoint-person-')) words = `${officer} appointed${key.includes('secretary') ? ' as secretary' : ' as director'}`
+  else if (officer && key.startsWith('termination-')) words = `${officer}’s appointment ended`
+  else if (officer && key.startsWith('change-person-')) words = `${officer}’s details changed`
+  else if (officer) extras.push(officer)
   const newName = text(values.new_name)
   if (newName && key.includes('name')) extras.push(`to ${newName}`)
   const newAddress = text(values.new_address)

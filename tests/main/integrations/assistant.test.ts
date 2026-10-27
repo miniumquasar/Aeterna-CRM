@@ -1,0 +1,191 @@
+/**
+ * What the assistant is given and can do (assistant/context.ts, tools.ts,
+ * chat.ts) and its channels: a client's file for a briefing with every
+ * reference withheld, the months ahead from the shared lists, look-ups with
+ * exactly the person's access, adding a task through the work domain's own
+ * rules (refused while read-only), the conversation loop with at most three
+ * look-ups, and conversations kept for their owner. The model is played by a
+ * function here; Ollama's own behaviour is tested in ollama.test.ts.
+ */
+import { describe, expect, it } from 'vitest'
+import { chat, listConversations, readConversation, deleteConversation } from '@main/integrations/assistant/chat'
+import { clientContext, forecastContext } from '@main/integrations/assistant/context'
+import { withholdIdentifiers, WITHHELD } from '@main/integrations/assistant/redact'
+import { executeTool, resolveClient, toolSummary } from '@main/integrations/assistant/tools'
+import { createMemoryLogger } from '@main/app/logger'
+import { addDays } from '@shared/domain/dates'
+import { manager, NOW, partner, practice, staff, TODAY, type Practice } from './helpers'
+
+async function setUp(): Promise<Practice & { alpha: number; beta: number }> {
+  const p = practice()
+  const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567', assignedToId: staff.id, utr: '1234567890', vatNumber: 'GB123456789', yearEnd: { month: 3, day: 31 }, engagementLetterOn: '2025-01-10', notes: 'Confirmed UTR 12345 67890 and PAYE 123/AB456 on the call; nothing outstanding.' })
+  const beta = await p.client('Beta Ltd', { companyNumber: '07654321' })
+  await p.ok('partner', 'clients.saveService', { values: { clientId: alpha, service: 'accounts', frequency: 'annual', feePence: 120000 } } as never).catch(() => undefined)
+  await p.ok('staff', 'tasks.save', { values: { title: 'Chase bank statements', clientId: alpha, dueDate: addDays(TODAY, 3), priority: 'high' } } as never).catch(() => undefined)
+  return { ...p, alpha, beta }
+}
+
+const noRefusal = (): string | null => null
+const log = createMemoryLogger()
+
+describe('withholding identifiers', () => {
+  it('takes out references however they are spaced, and leaves dates, money and company numbers alone', () => {
+    expect(withholdIdentifiers('NI QQ 12 34 56 C and qq123456c', [])).toBe(`NI ${WITHHELD} and ${WITHHELD}`)
+    expect(withholdIdentifiers('UTR 1234567890K, 12345 67890', [])).toBe(`UTR ${WITHHELD}, ${WITHHELD}`)
+    expect(withholdIdentifiers('code A1 B2 C3 here', ['A1B2C3'])).toBe(`code ${WITHHELD} here`)
+    const plain = 'Due 2026-11-09; owed £1,234.56; company OC123456 and 01234567; phone 07700 900104; score 17 of 100.'
+    expect(withholdIdentifiers(plain, [])).toBe(plain)
+  })
+})
+
+describe('a client’s file for the assistant', () => {
+  it('has what a briefing needs, and nothing secret', async () => {
+    const p = await setUp()
+    const text = clientContext(p.db, partner, p.alpha, NOW)
+    expect(text).toContain('Client: Alpha Trading Ltd (')
+    expect(text).toContain('company, status Active, looked after by Sam Staff.')
+    expect(text).toContain('Company 01234567, year end 31 March.')
+    expect(text).toContain('Engagement letter: signed 10 Jan 2025.')
+    expect(text).toContain('DEADLINES')
+    expect(text).toContain('MONEY')
+    expect(text).toContain('No invoices recorded.')
+    expect(text).toContain('No AML check recorded.')
+    expect(text).toContain('NOTES')
+    expect(text).toContain(`Confirmed UTR ${WITHHELD} and PAYE ${WITHHELD} on the call; nothing outstanding.`)
+    for (const secret of ['1234567890', '12345 67890', '123/AB456', 'GB123456789']) expect([secret, text.includes(secret)]).toEqual([secret, false])
+    expect(text).toContain('Today is 27 Oct 2026.')
+  })
+
+  it('keeps staff to their own clients', async () => {
+    const p = await setUp()
+    expect(() => clientContext(p.db, staff, p.beta, NOW)).toThrow(/isn’t assigned to you/)
+    expect(() => clientContext(p.db, partner, 999, NOW)).toThrow(/no longer exists/)
+  })
+
+  it('describes the months ahead from the shared lists', async () => {
+    const p = await setUp()
+    const text = forecastContext(p.db, manager, NOW)
+    expect(text).toContain('Forecast for the whole practice, made on 27 Oct 2026')
+    expect(text).toContain('DEADLINES')
+    expect(text).toContain('FEES')
+    expect(text).toContain('MONEY')
+    expect(text).toContain('AML')
+    expect(text).toMatch(/current clients?: 0 reviews? overdue/)
+    expect(forecastContext(p.db, staff, NOW)).toContain('Forecast for my clients')
+  })
+})
+
+describe('the assistant’s look-ups', () => {
+  it('find clients by code, id or name, with the person’s own access', async () => {
+    const p = await setUp()
+    const code = (p.db.prepare('SELECT code FROM clients WHERE id = ?').get(p.alpha) as { code: string }).code
+    expect(resolveClient(p.db, staff, code.toLowerCase())).toMatchObject({ id: p.alpha })
+    expect(resolveClient(p.db, staff, String(p.alpha))).toMatchObject({ id: p.alpha })
+    expect(resolveClient(p.db, partner, 'alpha trading')).toMatchObject({ id: p.alpha })
+    // Staff search only their own clients, so another's is simply not found; by id, the refusal says why.
+    expect(() => resolveClient(p.db, staff, 'Beta')).toThrow(/No client matches/)
+    expect(() => resolveClient(p.db, staff, String(p.beta))).toThrow(/isn’t assigned to you/)
+    expect(() => resolveClient(p.db, partner, 'Nobody Like This')).toThrow(/No client matches/)
+    expect(() => resolveClient(p.db, partner, '')).toThrow(/Say which client/)
+  })
+
+  it('answer from the same lists the screens use, withholding references, and add a task through the work domain', async () => {
+    const p = await setUp()
+    const found = executeTool(p.db, staff, 'search_clients', { query: 'alpha' }, NOW, noRefusal) as Array<{ name: string }>
+    expect(found.map((c) => c.name)).toEqual(['Alpha Trading Ltd'])
+    const client = executeTool(p.db, staff, 'get_client', { client: String(p.alpha) }, NOW, noRefusal) as Record<string, unknown>
+    expect(client).toMatchObject({ name: 'Alpha Trading Ltd', company_number: '01234567', year_end: '31/3', looked_after_by: 'Sam Staff' })
+    expect(JSON.stringify(client)).not.toContain('1234567890')
+    expect(JSON.stringify(client)).not.toContain('GB123456789')
+    expect(client.notes).toContain(WITHHELD)
+    expect(executeTool(p.db, staff, 'get_deadlines', { days: 60 }, NOW, noRefusal)).toEqual(expect.any(Array))
+    expect(executeTool(p.db, staff, 'get_tasks', {}, NOW, noRefusal)).toEqual(expect.any(Array))
+    expect(executeTool(p.db, partner, 'count_clients_by_type', {}, NOW, noRefusal)).toEqual([{ type: 'Limited company', clients: 2 }])
+    expect(executeTool(p.db, partner, 'get_money', {}, NOW, noRefusal)).toMatchObject({ owed: '£0.00', clients_owing: 0 })
+    expect(executeTool(p.db, staff, 'get_aml', { client: 'Alpha Trading' }, NOW, noRefusal)).toMatchObject({ checks_on_file: 0 })
+    expect(executeTool(p.db, partner, 'get_firm', {}, NOW, noRefusal)).toEqual({ firm: 'Test Practice LLP', today: TODAY })
+    expect(executeTool(p.db, partner, 'no_such_tool', {}, NOW, noRefusal)).toEqual({ error: 'There is no tool called “no_such_tool”. Use one from the list.' })
+
+    // A task is added through the work domain's own rules, and audited there.
+    const before = p.ipc.auditCount()
+    const created = executeTool(p.db, staff, 'create_task', { title: 'Ring about the VAT return', client: String(p.alpha), due_date: '2026-11-03', priority: 'medium' }, NOW, noRefusal) as { created: boolean; id: number }
+    expect(created.created).toBe(true)
+    expect(p.ipc.auditCount()).toBeGreaterThan(before)
+    expect(p.db.prepare('SELECT title, priority, due_date FROM tasks WHERE id = ?').get(created.id)).toEqual({ title: 'Ring about the VAT return', priority: 'normal', due_date: '2026-11-03' })
+    expect(executeTool(p.db, staff, 'create_task', { title: 'X' }, NOW, () => 'The app is read-only.')).toEqual({ error: 'The app is read-only.' })
+    expect(executeTool(p.db, staff, 'create_task', { title: 'X', due_date: 'tomorrow' }, NOW, noRefusal)).toEqual({ error: 'The due date must be YYYY-MM-DD.' })
+    expect(toolSummary('create_task', { title: 'Ring about the VAT return', client: 'CL0001' })).toBe('Added the task “Ring about the VAT return” for CL0001')
+  })
+})
+
+describe('a conversation', () => {
+  it('answers with up to three look-ups, keeps both messages, and shows the look-ups it made', async () => {
+    const p = await setUp()
+    const prompts: string[] = []
+    const model = async (_m: string, prompt: string): Promise<string> => {
+      prompts.push(prompt)
+      if (prompts.length === 1) return 'Let me check.\n{"tool": "get_overdue_clients", "args": {}}'
+      if (prompts.length === 2) return '{"tool": "get_firm"}'
+      return 'Nothing is overdue at Test Practice LLP.'
+    }
+    const r = await chat(p.db, staff, { message: 'Who is overdue?' }, 'llama3.1:8b', { generate: model, writeRefusal: noRefusal, now: () => NOW, log })
+    expect(r.reply.content).toBe('Nothing is overdue at Test Practice LLP.')
+    expect(r.reply.toolCalls?.map((c) => c.summary)).toEqual(['Looked up clients with overdue deadlines', 'Read the practice’s details'])
+    expect(prompts[0]).toContain('You are talking to Sam Staff, a member of staff')
+    expect(prompts[1]).toContain('Tool result for get_overdue_clients')
+    expect(prompts[2]).toContain('Tool result for get_firm')
+    const list = listConversations(p.db, staff)
+    expect(list).toMatchObject([{ id: r.conversationId, title: 'Who is overdue?', messages: 2, mine: true }])
+    expect(readConversation(p.db, staff, { id: r.conversationId }).items.map((m) => m.role)).toEqual(['user', 'assistant'])
+
+    // The conversation carries on with its history, and a client for context.
+    const again = await chat(p.db, staff, { conversationId: r.conversationId, message: 'And this client?', clientId: p.alpha }, 'llama3.1:8b', { generate: async (_m, prompt) => (prompt.includes('The conversation so far') && prompt.includes('Alpha Trading Ltd') ? 'All fine.' : 'lost'), writeRefusal: noRefusal, now: () => NOW, log })
+    expect(again.reply.content).toBe('All fine.')
+    expect(listConversations(p.db, staff)[0]).toMatchObject({ messages: 4, client: { id: p.alpha } })
+  })
+
+  it('stops after three look-ups, turns a model failure into a plain refusal, and refuses an empty or over-long question', async () => {
+    const p = await setUp()
+    const looping = async (): Promise<string> => '{"tool": "get_firm"} '
+    const r = await chat(p.db, partner, { message: 'Loop' }, 'm', { generate: looping, writeRefusal: noRefusal, now: () => NOW, log })
+    expect(r.reply.toolCalls).toHaveLength(3)
+    expect(r.reply.content).toMatch(/within three look-ups/)
+    await expect(chat(p.db, partner, { message: '   ' }, 'm', { generate: looping, writeRefusal: noRefusal, now: () => NOW, log })).rejects.toThrow('Type a question first.')
+    await expect(chat(p.db, partner, { message: 'x'.repeat(8001) }, 'm', { generate: looping, writeRefusal: noRefusal, now: () => NOW, log })).rejects.toThrow(/too long/)
+    // A tool that fails leaves a plain error for the model, and nothing is changed.
+    const r2 = await chat(p.db, staff, { message: 'Beta?' }, 'm', { generate: async (_m, prompt) => (prompt.includes('Tool result') ? 'Not yours.' : `{"tool": "get_client", "args": {"client": "${p.beta}"}}`), writeRefusal: noRefusal, now: () => NOW, log })
+    expect(r2.reply.toolCalls?.[0].result).toEqual({ error: 'That client isn’t assigned to you. Ask a manager or a partner if you need to work on it.' })
+  })
+
+  it('keeps each conversation its owner’s; partners and managers read every one, nobody carries on another’s', async () => {
+    const p = await setUp()
+    const theirs = await chat(p.db, staff, { message: 'Mine' }, 'm', { generate: async () => 'ok', writeRefusal: noRefusal, now: () => NOW, log })
+    const ours = await chat(p.db, manager, { message: 'Ours' }, 'm', { generate: async () => 'ok', writeRefusal: noRefusal, now: () => NOW, log })
+    expect(listConversations(p.db, staff).map((c) => c.title)).toEqual(['Mine'])
+    expect(listConversations(p.db, partner).map((c) => [c.title, c.mine])).toEqual([
+      ['Ours', false],
+      ['Mine', false]
+    ])
+    expect(() => readConversation(p.db, staff, { id: ours.conversationId })).toThrow(/isn’t yours/)
+    await expect(chat(p.db, partner, { conversationId: theirs.conversationId, message: 'Hijack' }, 'm', { generate: async () => 'ok', writeRefusal: noRefusal, now: () => NOW, log })).rejects.toThrow(/Only its owner/)
+    expect(deleteConversation(p.db, partner, { id: theirs.conversationId })).toEqual({ deleted: true })
+    expect(listConversations(p.db, staff)).toEqual([])
+  })
+
+  it('is reached through its channels, with the briefing refused plainly when Ollama isn’t there', async () => {
+    const p = await setUp()
+    expect(await p.ok('staff', 'assistant.conversations', undefined)).toEqual([])
+    const status = await p.ok('staff', 'assistant.status', undefined)
+    expect(['not_installed', 'not_running', 'no_model', 'ready']).toContain(status.state)
+    expect(status.canDownload).toBe(false)
+    expect((await p.ok('manager', 'assistant.status', undefined)).canDownload).toBe(true)
+    expect(await p.refused('staff', 'assistant.pullModel', {})).toMatchObject({ code: 'forbidden' })
+    expect(await p.refused('manager', 'assistant.pullModel', { model: 'not a model' })).toMatchObject({ code: 'invalid', field: 'model' })
+    expect(await p.refused('staff', 'assistant.briefing', { kind: 'nonsense' } as never)).toMatchObject({ code: 'invalid' })
+    expect(await p.refused('staff', 'assistant.briefing', { kind: 'client', clientId: p.beta })).toMatchObject({ code: 'forbidden' })
+    const settings = await p.ok('manager', 'assistant.saveSettings', { model: 'phi3' })
+    expect(settings.model).toBe('phi3')
+    expect(await p.refused('staff', 'assistant.saveSettings', { model: 'phi3' })).toMatchObject({ code: 'forbidden' })
+    expect(await p.refused('staff', 'assistant.chat', { message: '' })).toMatchObject({ code: 'invalid', field: 'message' })
+  })
+})

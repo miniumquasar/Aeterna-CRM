@@ -44,10 +44,12 @@ export function companyNameCase(name: string): string {
     .trim()
     .replace(/\s+/g, ' ')
     .toLowerCase()
-    .replace(/(^|[\s(\-'’/.&])([a-z0-9])([a-z0-9'’]*)/g, (_m, sep: string, first: string, rest: string) => {
+    .replace(/(^|[\s(\-/.&])([a-z0-9])([a-z0-9'’]*)/g, (_m, sep: string, first: string, rest: string) => {
       const word = `${first}${rest}`
       return `${sep}${UPPER.has(word.toUpperCase()) ? word.toUpperCase() : first.toUpperCase() + rest}`
     })
+    // O'Brien and D'Arcy, but Smith's.
+    .replace(/\b([A-Z])(['’])([a-z])/g, (_m, a: string, q: string, b: string) => `${a}${q}${b.toUpperCase()}`)
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']

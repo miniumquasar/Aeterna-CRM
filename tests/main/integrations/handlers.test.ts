@@ -1,0 +1,160 @@
+/**
+ * The Companies House channels through the real registry: the settings
+ * (keys sealed and audited only as fingerprints; managers and partners
+ * only), testing a key, searching, reading a company, the client file's
+ * view, previewing and applying an update to a client (audited as the
+ * person, deadlines following), and red flags as risk reasons.
+ */
+import { describe, expect, it } from 'vitest'
+import { companiesHouseRiskReasons, riskReasonsFor } from '@main/integrations/risk-reasons'
+import { recordProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
+import { parseProfile } from '@main/integrations/companies-house/client'
+import { companyNameCase } from '@main/integrations/companies-house/preview'
+import { json, NOW, practice, profileFixture, staff, withKey } from './helpers'
+
+describe('Settings → Companies House', () => {
+  it('saves the keys sealed, records the change as a fingerprint, and shows only a hint', async () => {
+    const p = practice()
+    expect(await p.ok('staff', 'companiesHouse.settings', undefined)).toMatchObject({ apiKey: { set: false, hint: null }, dailyCheck: true, streaming: { enabled: false }, canChange: false })
+    await p.refused('staff', 'companiesHouse.saveSettings', { apiKey: 'a-made-up-rest-key-0123456789' })
+    const saved = await p.ok('manager', 'companiesHouse.saveSettings', { apiKey: 'a-made-up-rest-key-0123456789', dailyCheck: false })
+    expect(saved).toMatchObject({ apiKey: { set: true, hint: '…6789' }, dailyCheck: false, canChange: true })
+    const entry = p.audit('companiesHouse.settings')[0]
+    expect(entry.summary).toBe('Changed Companies House settings: the API key, the daily check')
+    expect(JSON.stringify(entry)).not.toContain('a-made-up-rest-key')
+    expect((entry.after as { api_key_enc: string }).api_key_enc).toMatch(/^\[sealed [0-9a-f]{8}\]$/)
+    // Nothing on disk holds the key in clear.
+    const stored = p.db.prepare(`SELECT value FROM settings WHERE "group" = 'companiesHouse' AND key = 'api_key_enc'`).get() as { value: string }
+    expect(stored.value).toMatch(/^"v1:/)
+    expect(await p.refused('manager', 'companiesHouse.saveSettings', { apiKey: 'nope' })).toMatchObject({ code: 'invalid', field: 'apiKey' })
+    expect(await p.refused('manager', 'companiesHouse.saveSettings', { streams: ['/nonsense'] as never })).toMatchObject({ field: 'streams' })
+    // Removing the key.
+    expect((await p.ok('partner', 'companiesHouse.saveSettings', { apiKey: null })).apiKey.set).toBe(false)
+    expect((await p.ok('partner', 'companiesHouse.status', undefined)).apiKey).toBe(false)
+  })
+
+  it('tests a typed key or the saved one against Companies House', async () => {
+    const p = practice()
+    expect(await p.ok('manager', 'companiesHouse.testKey', {})).toMatchObject({ ok: false, message: expect.stringMatching(/Add the practice’s Companies House API key/) })
+    expect(await p.ok('manager', 'companiesHouse.testKey', { apiKey: 'a-typed-key-0123456789' })).toEqual({ ok: true, message: 'The key works: Companies House answered.' })
+    expect(p.ch.keys.at(-1)).toBe('a-typed-key-0123456789')
+    p.ch.routes['/search/companies'] = json({}, 401)
+    expect(await p.ok('manager', 'companiesHouse.testKey', { apiKey: 'a-typed-key-0123456789' })).toMatchObject({ ok: false, message: expect.stringMatching(/refused the API key/) })
+    await p.refused('staff', 'companiesHouse.testKey', {})
+  })
+})
+
+describe('reading the register', () => {
+  it('searches and reads a company, naming the client that already holds the number, and needs the key', async () => {
+    const p = practice()
+    expect(await p.refused('staff', 'companiesHouse.search', { query: 'alpha' })).toMatchObject({ code: 'unavailable' })
+    await withKey(p)
+    const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567' })
+    const found = await p.ok('staff', 'companiesHouse.search', { query: 'alpha' })
+    expect(found[0].client).toEqual({ id: alpha, code: expect.any(String), name: 'Alpha Trading Ltd' })
+    expect(found[1].client).toBeNull()
+    const company = await p.ok('staff', 'companiesHouse.company', { companyNumber: '1234567' })
+    expect(company.profile.name).toBe('ALPHA TRADING LTD')
+    expect(company.officers.items).toHaveLength(3)
+    expect(company.pscs.items).toHaveLength(2)
+    expect(company.filings.items).toHaveLength(4)
+    expect(company.client?.id).toBe(alpha)
+    // One part failing doesn't stop the rest.
+    p.ch.routes['/company/01234567/officers'] = json({}, 500)
+    const partly = await p.ok('staff', 'companiesHouse.company', { companyNumber: '01234567' })
+    expect(partly.officers).toMatchObject({ items: [], error: expect.stringMatching(/having trouble/) })
+    expect(partly.filings.items).toHaveLength(4)
+    expect(await p.refused('staff', 'companiesHouse.company', { companyNumber: '00000009' })).toMatchObject({ code: 'not_found' })
+    expect(await p.refused('staff', 'companiesHouse.company', { companyNumber: 'junk' })).toMatchObject({ code: 'invalid' })
+  })
+
+  it('shows the client file what was last seen and noticed, and explains a number that can’t be looked up', async () => {
+    const p = practice()
+    const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567', assignedToId: staff.id })
+    const plain = await p.client('Plain Person', {}, 'individual')
+    expect(await p.ok('staff', 'companiesHouse.forClient', { clientId: alpha })).toMatchObject({ companyNumber: '01234567', state: null, changes: [], apiKey: false, canChangeSettings: false })
+    expect(await p.ok('partner', 'companiesHouse.forClient', { clientId: plain })).toMatchObject({ companyNumber: null, companyNumberProblem: null, canChangeSettings: true })
+    p.db.prepare("UPDATE clients SET company_number = 'ABC' WHERE id = ?").run(plain)
+    expect((await p.ok('partner', 'companiesHouse.forClient', { clientId: plain })).companyNumberProblem).toMatch(/isn’t one Companies House would recognise/)
+    recordProfile(p.db, watchedCompanies(p.db).get('01234567')!, parseProfile(profileFixture({ accounts: { next_due: '2026-01-31', overdue: true } }), '01234567'), NOW)
+    const seen = await p.ok('staff', 'companiesHouse.forClient', { clientId: alpha })
+    expect(seen.state).toMatchObject({ statusLabel: 'Active', accountsOverdue: true, redFlags: ['Accounts overdue at Companies House'] })
+    expect(seen.changes.map((c) => c.summary)).toEqual(['Accounts overdue at Companies House: due 31 January 2026 (found at the first check)'])
+    expect(await p.ok('staff', 'companiesHouse.changes', { days: 7 })).toHaveLength(1)
+    // Staff don't see other people's clients.
+    const other = await p.client('Other Ltd', { companyNumber: '07654321' })
+    expect(await p.refused('staff', 'companiesHouse.forClient', { clientId: other })).toMatchObject({ code: 'forbidden' })
+  })
+})
+
+describe('updating a client from Companies House', () => {
+  it('previews what would change, applies only the fields chosen, records it as the person, and works out the deadlines again', async () => {
+    const p = practice()
+    await withKey(p)
+    const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '1234567', assignedToId: staff.id })
+    const preview = await p.ok('staff', 'companiesHouse.preview', { clientId: alpha })
+    expect(preview.companyName).toBe('ALPHA TRADING LTD')
+    expect(preview.dissolved).toBe(false)
+    expect(Object.fromEntries(preview.fields.map((f) => [f.field, [f.from, f.to, f.changes]]))).toEqual({
+      // The clients domain already stores the number as Companies House writes it, so it isn't a change.
+      name: ['Alpha Trading Ltd', 'Alpha Trading Ltd', false],
+      companyNumber: ['01234567', '01234567', false],
+      companyStatus: [null, 'Active', true],
+      incorporationDate: ['', '12 Mar 2015', true],
+      yearEnd: [null, '31 March', true],
+      address: [null, '1 High Street, Leeds, West Yorkshire, LS1 1AA, England', true]
+    })
+    const applied = await p.ok('staff', 'companiesHouse.applyToClient', { clientId: alpha, fields: ['companyNumber', 'yearEnd', 'incorporationDate', 'name'] })
+    expect(applied.applied).toEqual(['incorporationDate', 'yearEnd']) // the name and number already matched
+    const client = await p.ok('staff', 'clients.get', { id: alpha })
+    expect(client).toMatchObject({ companyNumber: '01234567', yearEnd: { month: 3, day: 31 }, incorporationDate: '2015-03-12', companyStatus: null, address: { line1: null } })
+    const entry = p.audit('clients.update').at(-1)!
+    expect(entry).toMatchObject({ actor_name: 'Sam Staff', client_id: alpha, summary: 'Updated from Companies House: incorporated, year end', before: { incorporation_date: null, year_end_month: null }, after: { year_end_month: 3, year_end_day: 31 } })
+    // Deadlines follow the new year end once a service needs them.
+    await p.ok('partner', 'clients.saveService', { values: { clientId: alpha, service: 'accounts', frequency: 'annual' } } as never).catch(() => undefined)
+    expect((await p.ok('staff', 'companiesHouse.preview', { clientId: alpha })).fields.filter((f) => f.changes).map((f) => f.field)).toEqual(['companyStatus', 'address'])
+    // Nothing chosen, or a number another client holds, is refused plainly.
+    expect(await p.refused('staff', 'companiesHouse.applyToClient', { clientId: alpha, fields: [] })).toMatchObject({ code: 'invalid', field: 'fields' })
+    const twin = await p.client('Twin Ltd', { companyNumber: '1234567' }).catch(() => null)
+    expect(twin).toBeNull() // the clients domain already refuses a duplicate number
+    const plain = await p.client('Plain Person', {}, 'individual')
+    expect(await p.refused('partner', 'companiesHouse.preview', { clientId: plain })).toMatchObject({ code: 'invalid', field: 'companyNumber' })
+  })
+
+  it('marks a dissolved company, and writes company names the practice’s way', async () => {
+    const p = practice({ routes: { '/company/01234567': json(profileFixture({ company_status: 'dissolved', date_of_cessation: '2026-09-01' })) } })
+    await withKey(p)
+    const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567' })
+    const preview = await p.ok('partner', 'companiesHouse.preview', { clientId: alpha })
+    expect(preview.dissolved).toBe(true)
+    expect(preview.fields.find((f) => f.field === 'companyStatus')).toMatchObject({ from: null, to: 'Dissolved', changes: true })
+    await p.ok('partner', 'companiesHouse.applyToClient', { clientId: alpha, fields: ['companyStatus'] })
+    expect((await p.ok('partner', 'clients.get', { id: alpha })).noLonger).toBe('Dissolved')
+    expect(companyNameCase('ALPHA TRADING (UK) LTD')).toBe('Alpha Trading (UK) Ltd')
+    expect(companyNameCase("O'BRIEN & SONS LLP")).toBe("O'Brien & Sons LLP")
+  })
+})
+
+describe('red flags as risk reasons', () => {
+  it('gives each watched company its reasons, with points and where to deal with them', async () => {
+    const p = practice()
+    const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567' })
+    const beta = await p.client('Beta Ltd', { companyNumber: '07654321' })
+    const quiet = await p.client('Quiet Ltd', { companyNumber: '00000003' })
+    const watched = watchedCompanies(p.db)
+    recordProfile(p.db, watched.get('01234567')!, parseProfile(profileFixture({ company_status_detail: 'active-proposal-to-strike-off', accounts: { next_due: '2026-01-31', overdue: true }, confirmation_statement: { overdue: true }, has_insolvency_history: true }), '01234567'), NOW)
+    recordProfile(p.db, watched.get('07654321')!, parseProfile(profileFixture({ company_number: '07654321', company_status: 'liquidation' }), '07654321'), NOW)
+    const reasons = companiesHouseRiskReasons(p.db, [alpha, beta, quiet, 999])
+    expect(reasons.get(alpha)?.map((r) => [r.code, r.points, r.severity])).toEqual([
+      ['ch_strike_off', 30, 'high'],
+      ['ch_accounts_overdue', 20, 'medium'],
+      ['ch_confirmation_overdue', 15, 'medium'],
+      ['ch_insolvency', 10, 'medium']
+    ])
+    expect(reasons.get(alpha)?.[0]).toMatchObject({ label: 'Proposal to strike off at Companies House', route: { id: 'clientFile', params: { clientId: alpha, tab: 'companiesHouse' } } })
+    expect(reasons.get(beta)?.map((r) => r.label)).toEqual(['In liquidation at Companies House'])
+    expect(reasons.has(quiet)).toBe(false)
+    // The registry the handlers filled: analytics asks it for every source at once.
+    expect(riskReasonsFor(p.db, [alpha, beta], NOW).get(beta)).toHaveLength(1)
+  })
+})

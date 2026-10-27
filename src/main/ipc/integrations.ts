@@ -67,7 +67,12 @@ const clientHolding = (db: Db, number: string): CompanySearchResult['client'] =>
 
 async function readCompany(db: Db, number: string): Promise<CompanyDetail> {
   const client = restClient()
-  const n = requireCompanyNumber(number)
+  let n: string
+  try {
+    n = requireCompanyNumber(number)
+  } catch (err) {
+    throw new UserFacingError('invalid', err instanceof Error ? err.message : 'Enter a company number.', 'companyNumber')
+  }
   const profile = await fromCompaniesHouse(() => client.profile(n))
   const why = (r: PromiseSettledResult<unknown>): string => (r.status === 'rejected' && r.reason instanceof Error ? r.reason.message : 'This part couldn’t be read.')
   const [officers, pscs, filings] = await Promise.allSettled([client.officers(n), client.pscs(n), client.filings(n)])
@@ -123,7 +128,13 @@ export function stopAssistantDownloads(): void {
 
 export function registerIntegrationsHandlers(): void {
   const writeRefusal = (): string | null => (isReadOnly() ? READ_ONLY_REFUSAL : null)
-  const watch = new CompaniesHouseWatch({ db: getDb, now: () => new Date(), writeRefusal, emit, log: log().child('companies-house'), ...testWiring })
+  // The watch reads the database the handlers are given (a test's in-memory one), or the app's own from a background job.
+  let handlerDb: Db | null = null
+  const watch = new CompaniesHouseWatch({ db: () => handlerDb ?? getDb(), now: () => new Date(), writeRefusal, emit, log: log().child('companies-house'), ...testWiring })
+  const using = (db: Db): CompaniesHouseWatch => {
+    handlerDb = db
+    return watch
+  }
   setCompaniesHouseWatch(watch)
   registerJob({
     name: 'integrations.companiesHouse',
@@ -145,8 +156,8 @@ export function registerIntegrationsHandlers(): void {
   handle('companiesHouse.saveSettings', (req, ctx) => {
     const actor = requireRole(ctx.actor, 'manager', 'change the Companies House settings')
     const r = saveChSettings(ctx.db, actor, req, ctx.now())
-    if (r.apiKeyChanged) watch.apiKeyChanged()
-    if (r.streamChanged) watch.restartStream()
+    if (r.apiKeyChanged) using(ctx.db).apiKeyChanged()
+    if (r.streamChanged) using(ctx.db).restartStream()
     ctx.emit('companiesHouse.changed', { at: ctx.now().toISOString(), changes: 0 })
     return r.settings
   })
@@ -154,28 +165,30 @@ export function registerIntegrationsHandlers(): void {
     requireRole(ctx.actor, 'manager', 'test the Companies House key')
     const body = req && typeof req === 'object' ? req : {}
     const typed = body.apiKey !== undefined && body.apiKey !== null && body.apiKey !== '' ? cleanKey(body.apiKey, 'apiKey', 'the Companies House API key') : null
-    const client = typed ? new CompaniesHouseClient(typed, testWiring.http) : watch.restClient()
+    const client = typed ? new CompaniesHouseClient(typed, testWiring.http) : using(ctx.db).restClient()
     if (!client) return { ok: false, message: NO_KEY_MESSAGE }
     return client.test()
   })
   handle('companiesHouse.status', (_req, ctx) => {
     ctx.requireActor()
-    return watch.status()
+    return using(ctx.db).status()
   })
   handle('companiesHouse.checkNow', (_req, ctx) => {
     requireRole(ctx.actor, 'manager', 'start the Companies House check')
-    return watch.checkNow()
+    return using(ctx.db).checkNow()
   })
   handle('companiesHouse.search', async (req, ctx) => {
     ctx.requireActor()
     const query = typeof record(req).query === 'string' ? (record(req).query as string).trim() : ''
     if (!query) return []
     if (query.length > 200) throw new UserFacingError('invalid', 'Keep the search under 200 characters.', 'query')
+    using(ctx.db)
     const results = await fromCompaniesHouse(() => restClient().search(query))
     return results.map((r) => ({ ...r, client: clientHolding(ctx.db, r.companyNumber) }))
   })
   handle('companiesHouse.company', (req, ctx) => {
     ctx.requireActor()
+    using(ctx.db)
     return readCompany(ctx.db, String(record(req).companyNumber ?? ''))
   })
   handle('companiesHouse.changes', (req, ctx) => listChanges(ctx.db, ctx.requireActor(), req, ctx.now()))
@@ -192,13 +205,14 @@ export function registerIntegrationsHandlers(): void {
       companyNumberProblem: held && !number ? `The company number on the record, “${held}”, isn’t one Companies House would recognise: numbers are 8 characters, such as 01234567 or SC123456.` : null,
       state: companyStateFor(ctx.db, number),
       changes: listChanges(ctx.db, actor, { days: 400, clientId, limit: 50 }, ctx.now()),
-      apiKey: watch.restClient() !== null,
+      apiKey: using(ctx.db).restClient() !== null,
       canChangeSettings: roleAtLeast(actor.role, 'manager')
     }
   })
   handle('companiesHouse.preview', async (req, ctx) => {
     const actor = ctx.requireActor()
     const client = clientForUpdate(ctx.db, actor, clientIdOf(req))
+    using(ctx.db)
     const number = companyNumber(client.company_number)
     if (!number) throw new UserFacingError('invalid', 'Give the client a company number first, then Companies House can be read for it.', 'companyNumber')
     const profile = await fromCompaniesHouse(() => restClient().profile(number))
@@ -207,11 +221,12 @@ export function registerIntegrationsHandlers(): void {
   handle('companiesHouse.applyToClient', async (req, ctx) => {
     const actor = ctx.requireActor()
     const client = clientForUpdate(ctx.db, actor, clientIdOf(req))
+    using(ctx.db)
     const number = companyNumber(client.company_number)
     if (!number) throw new UserFacingError('invalid', 'Give the client a company number first.', 'companyNumber')
     const profile = await fromCompaniesHouse(() => restClient().profile(number))
     const r = applyUpdate(ctx.db, actor, req, profile, ctx.now())
-    if (r.applied.length) watch.companiesChanged()
+    if (r.applied.length) using(ctx.db).companiesChanged()
     return r
   })
 
