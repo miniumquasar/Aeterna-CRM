@@ -213,9 +213,27 @@ the foundation settled while it was being built.
   `DeadlineDialog.tsx` and `SubmissionDialog.tsx` (takes `clientId`/`clientName`/`clientCode` from a
   client file). The HMRC table is `hmrc_submission_log`. The AML tab of HMRC & AML
   (`screens/compliance/AmlTab.tsx`) and the client file's `ClientAmlTab.tsx` belong to aml.
-- **work:** Go to… provider at `screens/work/searchProvider.ts`. Tasks link a deadline by id
-  (the `deadlines` table); the client file's Deadlines tab and Home open tasks with
-  `{ clientId, new: 'task' }`.
+- **work:** built. One receivables rule, `computeReceivables(invoices, receipts, today)` in
+  `src/shared/domain/money.ts` (drafts and cancelled excluded, credit notes and receipts reduce
+  what is owed oldest-first, marked paid = settled, aged buckets `AGED_BUCKETS`), with
+  `invoiceTotals(lines)` and `timeValue(minutes, ratePencePerHour)`. What work offers the other
+  domains, from `src/main/records/work/index.ts`: `receivablesSummary(db, actor, now?)` (owed,
+  overdue, credit, unbilled WIP, aged buckets, counts) and `invoiceOwed(db, actor, clientId?, now?)`
+  for Home, Forecast and Reports — never re-derive money with your own SQL; `clientReceivables`,
+  `allClientReceivables`, `unbilledWip(db, actor, clientId?)`, `openTasks(db, actor, opts)`,
+  `taskSummary(db, actor, now)` and `taskSubjectKey(id)` (`task:<id>`). Vocabulary in
+  `@shared/contracts/work` (`TASK_STATUSES`, `isOpenTaskStatus`, `taskDueWords`,
+  `INVOICE_STANDINGS`, `invoiceStanding`, `invoiceNumber`, `parseMinutes`, `formatMinutes`,
+  `VAT_RATES`). Renderer kit in `screens/work/kit.tsx` (`WORK_QUERIES` to invalidate after work
+  writes, `StandingBadge`, `TaskStatusBadge`, `PriorityBadge`, `TaskDueCell`, `ClientCell`,
+  `ClientFilter`, `useToday`); `TaskTable` + `useTaskStatus` (mark done with Undo) for Home and
+  Calendar lists; `TaskDialog`, `InvoiceDialog`, `ReceiptDialog` and `WipDialog` open with a
+  prefill (`{ clientId, deadlineId, invoiceId }`). Route params: `tasks` `{ clientId, assignee,
+  view, new: 'task', deadlineId, task }`, `billing` `{ tab: 'invoices' | 'receipts' | 'owed',
+  invoice, new: 'invoice' | 'receipt', clientId }`, `wip` `{ clientId, view, new: 'wip' }`.
+  Invoice numbers are taken on issue from billing settings and never reused; `invoices.savePdf`
+  and `invoices.print` go through `backupPlatform()`. Tables: `tasks`, `invoices`,
+  `invoice_lines`, `receipts`, `wip_entries`.
 - **integrations:** fill `screens/companies-house/ClientCompaniesHouseTab.tsx` and
   `screens/assistant/AssistantBriefing.tsx` (render null when the assistant isn't available).
   Forecast keeps `<AssistantBriefing subject={{ kind: 'forecast' }} />`; the client Overview tab
