@@ -1,0 +1,43 @@
+/**
+ * Where the Deadlines worklist was left (open or done, due window, kind,
+ * whose, search), kept while the app is open, so coming back from a client
+ * file finds it as it was. Owned by the compliance domain.
+ */
+import { create } from 'zustand'
+import { DUE_WINDOWS, isDeadlineKind, type DeadlineAssigneeFilter, type DeadlineKind, type DueWindow } from '@shared/contracts/compliance'
+import type { RouteParams } from '@renderer/navigation/routes'
+
+export interface DeadlinesState {
+  view: 'open' | 'done'
+  due: DueWindow
+  kind: DeadlineKind | null
+  assignee: DeadlineAssigneeFilter | null
+  search: string
+  set(patch: Partial<Omit<DeadlinesState, 'set' | 'reset'>>): void
+  reset(): void
+}
+
+const START = { view: 'open' as const, due: 'month' as DueWindow, kind: null, assignee: null, search: '' }
+
+export const useDeadlinesState = create<DeadlinesState>((set) => ({
+  ...START,
+  set: (patch) => set(patch),
+  reset: () => set({ ...START })
+}))
+
+/**
+ * What a link to Deadlines asks for: { due: 'overdue' | 'week' | 'month' |
+ * 'quarter' | 'all', kind, assignee: 'me' | 'unassigned' | id, search, view: 'done' }.
+ * Anything left out starts from the defaults; null when the link names nothing.
+ */
+export function stateFromParams(params: RouteParams): Partial<Omit<DeadlinesState, 'set' | 'reset'>> | null {
+  if (Object.keys(params).length === 0) return null
+  const next: Partial<Omit<DeadlinesState, 'set' | 'reset'>> = { ...START }
+  if (params.view === 'done') next.view = 'done'
+  if (typeof params.due === 'string' && (DUE_WINDOWS as readonly string[]).includes(params.due)) next.due = params.due as DueWindow
+  if (isDeadlineKind(params.kind)) next.kind = params.kind
+  if (params.assignee === 'me' || params.assignee === 'unassigned') next.assignee = params.assignee
+  else if (typeof params.assignee === 'number' && params.assignee > 0) next.assignee = params.assignee
+  if (typeof params.search === 'string') next.search = params.search
+  return next
+}
