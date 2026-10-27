@@ -1,9 +1,139 @@
 /**
- * IPC handlers for the comms domain. Register every channel declared in
- * src/shared/contracts/comms.ts here with handle(channel, (req, ctx) => …);
- * register-all.ts already calls this function. Background jobs for the
- * domain are registered here too, with registerJob() from ../jobs.
+ * IPC handlers for the comms domain: conversations and their follow-ups,
+ * email (the mail app by default; SMTP, Microsoft 365 and Resend once set
+ * up), WhatsApp, templates with merge fields and Suggest one, and stored
+ * documents. The rules live in src/main/records/comms/ and src/main/email/;
+ * every handler names the person signed in, and every write is audited
+ * there in the same transaction.
+ *
+ * Registering also: tells auth which records name a person (items they
+ * logged, follow-ups they closed, documents they added), so that person
+ * can't be removed while they do; tells clients that documents are records
+ * the practice must keep (a client with documents can't be deleted); starts
+ * the reminder that raises a notification for each follow-up due; and, once
+ * after start, adds any built-in template a newer version brought and brings
+ * documents left by an earlier build into the documents folder.
  */
+import { dataPaths, findLegacyData } from '../app/paths'
+import { registerPersonLinkCheck } from '../auth'
+import { emailSettings, emailStatus, microsoftSignIn, microsoftSignOut, saveEmailSettings, sendEmail, sendTestEmail, type EmailDeps } from '../email/service'
+import { intervalJob, registerJob } from '../jobs'
+import { registerClientDeleteCheck } from '../records/clients'
+import { clientTimeline, commsSummary, completeFollowUp, countByAuthor, countFollowUpsDoneBy, deleteCommunication, followUpNotices, getCommunication, listConversations, logCommunication, setFollowUp, updateCommunication } from '../records/comms/communications'
+import { bringDocumentsIn } from '../records/comms/documents-folder'
+import { addDocuments, countDocuments, countDocumentsBy, deleteDocument, listDocuments, openClientFolder, openDocument, showDocumentInFolder, updateDocument, type DocumentDeps } from '../records/comms/documents'
+import { commsPlatform } from '../records/comms/platform'
+import { deleteTemplate, ensureDefaultTemplates, getTemplate, listTemplates, mergeTemplate, resetTemplate, saveTemplate, suggestTemplates } from '../records/comms/templates'
+import { openWhatsApp } from '../records/comms/whatsapp'
+import { record, requiredId } from './input'
+import { handle } from './registry'
+
+const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
+const idOf = (req: unknown, label: string): number => requiredId(record(req).id, 'id', label)
+const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
+
+/** The reminder: follow-ups falling due are looked for 90 seconds after start, then every twelve hours. */
+export const FOLLOW_UP_CHECK = { name: 'comms.followUps', firstRunAfterMs: 90_000, everyMs: 12 * 60 * 60_000 } as const
+
+const emailDeps = (): EmailDeps => ({ platform: commsPlatform() })
+const documentDeps = (): DocumentDeps => {
+  const p = dataPaths()
+  return { documentsRoot: p.documents, dataRoot: p.root, platform: commsPlatform() }
+}
+
 export function registerCommsHandlers(): void {
-  // The comms domain has no channels yet.
+  registerPersonLinkCheck({
+    id: 'comms.author',
+    count: countByAuthor,
+    describe: (n) => many(n, 'conversation item they logged or sent', 'conversation items they logged or sent')
+  })
+  registerPersonLinkCheck({
+    id: 'comms.followedUp',
+    count: countFollowUpsDoneBy,
+    describe: (n) => many(n, 'follow-up they closed', 'follow-ups they closed')
+  })
+  registerPersonLinkCheck({
+    id: 'comms.documents',
+    count: countDocumentsBy,
+    describe: (n) => many(n, 'document they stored', 'documents they stored')
+  })
+  registerClientDeleteCheck({
+    id: 'comms.documents',
+    count: countDocuments,
+    describe: (n) => many(n, 'document', 'documents'),
+    tables: ['documents']
+  })
+  registerJob(
+    intervalJob(FOLLOW_UP_CHECK.name, FOLLOW_UP_CHECK, (ctx) => {
+      const n = followUpNotices(ctx.db, ctx.now())
+      if (n) ctx.log.info(`Follow-ups falling due: ${n} noted.`)
+    })
+  )
+  registerJob({
+    name: 'comms.startup',
+    start(ctx) {
+      const timer = setTimeout(() => {
+        try {
+          const added = ensureDefaultTemplates(ctx.db, ctx.now())
+          if (added) ctx.log.info(`Built-in templates added: ${added}.`)
+          const p = dataPaths()
+          void import('electron')
+            .then(({ app }) => {
+              const r = bringDocumentsIn(ctx.db, p.documents, findLegacyData(app.getPath('appData'), p.root), ctx.now())
+              if (r.copied || r.missing) ctx.log.info(`Documents: ${r.present} in place, ${r.copied} brought in from an earlier folder, ${r.missing} missing.`)
+            })
+            .catch((err: unknown) => ctx.log.warn('Documents from an earlier build couldn’t be looked for.', err))
+        } catch (err) {
+          ctx.log.error('The comms start-up check failed.', err)
+        }
+      }, 5_000)
+      timer.unref?.()
+      return () => clearTimeout(timer)
+    }
+  })
+
+  // ── Conversations ─────────────────────────────────────────────────────────
+  handle('comms.conversations', (req, ctx) => listConversations(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('comms.timeline', (req, ctx) => clientTimeline(ctx.db, ctx.requireActor(), clientIdOf(req), ctx.now()))
+  handle('comms.get', (req, ctx) => getCommunication(ctx.db, ctx.requireActor(), idOf(req, 'The item'), ctx.now()))
+  handle('comms.summary', (_req, ctx) => commsSummary(ctx.db, ctx.requireActor(), ctx.now()))
+  handle('comms.log', (req, ctx) => logCommunication(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('comms.update', (req, ctx) => updateCommunication(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('comms.setFollowUp', (req, ctx) => setFollowUp(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('comms.completeFollowUp', (req, ctx) => completeFollowUp(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('comms.delete', (req, ctx) => deleteCommunication(ctx.db, ctx.requireActor(), req, ctx.now()))
+
+  // ── Email and WhatsApp ────────────────────────────────────────────────────
+  handle('email.status', (_req, ctx) => emailStatus(ctx.db, ctx.requireActor()))
+  handle('email.send', (req, ctx) => sendEmail(ctx.db, ctx.requireActor(), req, emailDeps(), ctx.now()))
+  handle('email.settings', (_req, ctx) => emailSettings(ctx.db, ctx.requireActor()))
+  handle('email.saveSettings', (req, ctx) => saveEmailSettings(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('email.sendTest', (req, ctx) => sendTestEmail(ctx.db, ctx.requireActor(), req, emailDeps(), ctx.now()))
+  handle('email.microsoftSignIn', (_req, ctx) => microsoftSignIn(ctx.db, ctx.requireActor(), emailDeps(), ctx.now()))
+  handle('email.microsoftSignOut', (_req, ctx) => microsoftSignOut(ctx.db, ctx.requireActor(), ctx.now()))
+  handle('whatsapp.open', (req, ctx) => openWhatsApp(ctx.db, ctx.requireActor(), req, commsPlatform(), ctx.now()))
+
+  // ── Templates ─────────────────────────────────────────────────────────────
+  handle('templates.list', (_req, ctx) => {
+    ctx.requireActor()
+    return listTemplates(ctx.db)
+  })
+  handle('templates.get', (req, ctx) => {
+    ctx.requireActor()
+    return getTemplate(ctx.db, req)
+  })
+  handle('templates.save', (req, ctx) => saveTemplate(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('templates.delete', (req, ctx) => deleteTemplate(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('templates.reset', (req, ctx) => resetTemplate(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('templates.merge', (req, ctx) => mergeTemplate(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('templates.suggest', (req, ctx) => suggestTemplates(ctx.db, ctx.requireActor(), clientIdOf(req), ctx.now()))
+
+  // ── Documents ─────────────────────────────────────────────────────────────
+  handle('documents.list', (req, ctx) => listDocuments(ctx.db, ctx.requireActor(), clientIdOf(req), documentDeps()))
+  handle('documents.add', (req, ctx) => addDocuments(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.now()))
+  handle('documents.open', (req, ctx) => openDocument(ctx.db, ctx.requireActor(), req, documentDeps()))
+  handle('documents.showInFolder', (req, ctx) => showDocumentInFolder(ctx.db, ctx.requireActor(), req, documentDeps()))
+  handle('documents.openFolder', (req, ctx) => openClientFolder(ctx.db, ctx.requireActor(), req, documentDeps()))
+  handle('documents.update', (req, ctx) => updateDocument(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.now()))
+  handle('documents.delete', (req, ctx) => deleteDocument(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.now()))
 }
