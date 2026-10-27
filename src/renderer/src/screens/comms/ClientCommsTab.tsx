@@ -1,10 +1,11 @@
 /**
- * The client file’s Communications tab. Owned by the comms domain (docs/DOMAINS.md), which replaces this placeholder.
+ * The client file's Communications tab: the client's conversation, with the
+ * ways to write to them or log something, and a way to the Communications
+ * screen. Owned by the comms domain.
  */
-import { Construction } from 'lucide-react'
-import { EmptyState } from '@renderer/components/ui'
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
+import { ClientConversation } from './ClientConversation'
 
-export default function ClientCommsTab(_props: ClientFileTabProps): JSX.Element {
-  return <EmptyState icon={Construction} title="This tab is being built" body="This client’s emails, messages, calls, meetings and notes will appear here as one conversation." />
+export default function ClientCommsTab({ clientId }: ClientFileTabProps): JSX.Element {
+  return <ClientConversation clientId={clientId} place="clientFile" />
 }

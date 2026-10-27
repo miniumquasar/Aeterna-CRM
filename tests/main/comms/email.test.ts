@@ -1,0 +1,288 @@
+import { createHash } from 'node:crypto'
+import { get } from 'node:http'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { authorizeUrl, explainSignInError, graphSendMail, signIn, type FetchLike } from '@main/email/microsoft'
+import { MAILTO_LIMIT, checkEmail, mailtoLink, parseAddresses } from '@main/email/message'
+import { microsoftSignIn, microsoftSignOut, sendEmail, sendTestEmail, type EmailDeps } from '@main/email/service'
+import { sendByResend, sendBySmtp } from '@main/email/transports'
+import { setCommsPlatform } from '@main/records/comms/platform'
+import { mailServer, type MailServer } from './mail-server'
+import { manager, partner, practice, response, staff, type Practice } from './helpers'
+import { selfSignedCertificate } from './test-cert'
+
+const TLS = selfSignedCertificate()
+const EMAIL = { to: ['client@example.org'], cc: [], subject: 'Your accounts', body: 'Dear client,\n\nYour accounts are ready.\n\nKind regards' }
+const CREDENTIALS = { username: 'practice@example.org', password: 'app-password-1234' }
+
+const server = (offerTls = true): Promise<MailServer> => mailServer({ key: TLS.key, cert: TLS.cert, offerTls, ...CREDENTIALS })
+
+describe('an email as the app sends it', () => {
+  it('takes only plain addresses, and no line break into the subject', () => {
+    expect(parseAddresses('a@example.org; b@example.org, A@example.org', 'to', 'To')).toEqual(['a@example.org', 'b@example.org'])
+    expect(() => parseAddresses('Bob <bob@example.org>', 'to', 'To')).toThrow(/isn’t an email address/)
+    expect(() => parseAddresses('bob@example.org\r\nBcc: spy@example.org', 'to', 'To')).toThrow(/line break/)
+    expect(() => parseAddresses('bob@localhost', 'to', 'To')).toThrow()
+    const e = checkEmail({ to: 'x@example.org', cc: 'X@example.org, y@example.org', subject: 'Line one\r\nBcc: spy@example.org', body: 'Hi\r\nthere' })
+    expect(e).toEqual({ to: ['x@example.org'], cc: ['y@example.org'], subject: 'Line one Bcc: spy@example.org', body: 'Hi\nthere' })
+    expect(() => checkEmail({ to: '', subject: 's', body: 'b' })).toThrow(/who the email is to/)
+    expect(() => checkEmail({ to: 'x@example.org', subject: '', body: 'b' })).toThrow(/subject/)
+  })
+
+  it('opens in the mail app with a mailto: link, or with a note when it is too long', () => {
+    const short = mailtoLink({ to: ['a@example.org'], cc: ['b@example.org'], subject: 'Hello & welcome', body: 'Line 1\nLine 2' })
+    expect(short).toEqual({ url: 'mailto:a@example.org?subject=Hello%20%26%20welcome&cc=b@example.org&body=Line%201%0D%0ALine%202', tooLong: false })
+    const long = mailtoLink({ to: ['a@example.org'], cc: [], subject: 'Long', body: 'word '.repeat(1000) })
+    expect(long.tooLong).toBe(true)
+    expect(long.url.length).toBeLessThanOrEqual(MAILTO_LIMIT)
+    expect(decodeURIComponent(long.url)).toMatch(/on the clipboard/)
+  })
+})
+
+describe('sending by SMTP', () => {
+  it('sends over STARTTLS with the username and password, as plain text from the practice', async () => {
+    const s = await server()
+    try {
+      const r = await sendBySmtp({ host: '127.0.0.1', port: s.port, security: 'starttls', ...CREDENTIALS, testCa: TLS.cert }, { name: 'Made Up Accountants Ltd', address: 'practice@example.org' }, 'replies@example.org', EMAIL)
+      expect(r.messageId).toMatch(/@/)
+      expect(s.received).toHaveLength(1)
+      const m = s.received[0]
+      expect(m).toMatchObject({ from: 'practice@example.org', to: ['client@example.org'], user: 'practice@example.org', secure: true })
+      expect(m.raw).toMatch(/^From: Made Up Accountants Ltd <practice@example.org>/m)
+      expect(m.raw).toMatch(/^Reply-To: replies@example.org/m)
+      expect(m.raw).toMatch(/^Subject: Your accounts/m)
+      expect(m.raw).toMatch(/Content-Type: text\/plain/)
+      expect(m.raw).toContain('Your accounts are ready.')
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('explains a wrong password, and never sends without TLS or to an untrusted certificate', async () => {
+    const s = await server()
+    const noTls = await server(false)
+    try {
+      await expect(sendBySmtp({ host: '127.0.0.1', port: s.port, security: 'starttls', username: CREDENTIALS.username, password: 'wrong', testCa: TLS.cert }, { name: 'P', address: 'practice@example.org' }, null, EMAIL)).rejects.toThrow(/app password/)
+      await expect(sendBySmtp({ host: '127.0.0.1', port: noTls.port, security: 'starttls', ...CREDENTIALS, testCa: TLS.cert }, { name: 'P', address: 'practice@example.org' }, null, EMAIL)).rejects.toThrow()
+      await expect(sendBySmtp({ host: '127.0.0.1', port: s.port, security: 'starttls', ...CREDENTIALS }, { name: 'P', address: 'practice@example.org' }, null, EMAIL)).rejects.toThrow()
+      expect(s.received).toHaveLength(0)
+      expect(noTls.received).toHaveLength(0)
+    } finally {
+      await s.close()
+      await noTls.close()
+    }
+  })
+})
+
+describe('sending by Resend', () => {
+  it('posts the message with the key, and explains refusals', async () => {
+    const calls: Array<{ url: string; init: Parameters<FetchLike>[1] }> = []
+    const ok: FetchLike = async (url, init) => {
+      calls.push({ url, init })
+      return response(200, { id: 're-123' })
+    }
+    const r = await sendByResend(ok, 're_test_key_1234', { name: 'Made Up Accountants Ltd', address: 'office@example.org' }, null, EMAIL)
+    expect(r.messageId).toBe('re-123')
+    expect(calls[0].url).toBe('https://api.resend.com/emails')
+    expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer re_test_key_1234' })
+    expect(JSON.parse(calls[0].init?.body as string)).toEqual({ from: 'Made Up Accountants Ltd <office@example.org>', to: ['client@example.org'], subject: 'Your accounts', text: EMAIL.body })
+    await expect(sendByResend(async () => response(401, { message: 'API key is invalid' }), 're_x_12345678', { name: 'P', address: 'o@example.org' }, null, EMAIL)).rejects.toThrow(/refused the API key/)
+    await expect(sendByResend(async () => response(422, { message: 'The example.org domain is not verified.' }), 're_x_12345678', { name: 'P', address: 'o@example.org' }, null, EMAIL)).rejects.toThrow(/not verified/)
+  })
+})
+
+const TENANT = 'madeup.onmicrosoft.com'
+const CLIENT_ID = '11111111-2222-3333-4444-555555555555'
+const AUTH = 'https://login.example.test'
+const GRAPH = 'https://graph.example.test'
+
+/** Stands in for Microsoft: the token endpoint and Graph. */
+function microsoft(): { state: { challenge: string; refreshes: number; sent: unknown[]; token: string; refreshValid: boolean; failNextSend: number }; fetch: FetchLike; openBrowser: (link: string, answer?: (u: URL) => string) => Promise<void> } {
+  const state = { challenge: '', refreshes: 0, sent: [] as unknown[], token: 'access-1', refreshValid: true, failNextSend: 0 }
+  const fetch: FetchLike = async (url, init) => {
+    if (url === `${AUTH}/${TENANT}/oauth2/v2.0/token`) {
+      const form = new URLSearchParams(init?.body ?? '')
+      expect(form.get('client_id')).toBe(CLIENT_ID)
+      if (form.get('grant_type') === 'authorization_code') {
+        expect(form.get('code')).toBe('the-code')
+        expect(createHash('sha256').update(form.get('code_verifier') as string).digest('base64url')).toBe(state.challenge)
+        return response(200, { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 })
+      }
+      if (form.get('grant_type') === 'refresh_token') {
+        state.refreshes++
+        if (!state.refreshValid) return response(400, { error: 'invalid_grant', error_description: 'AADSTS70043: The refresh token has expired.' })
+        state.token = `access-${state.refreshes + 1}`
+        return response(200, { access_token: state.token, refresh_token: `refresh-${state.refreshes + 1}`, expires_in: 3600 })
+      }
+    }
+    if (url.startsWith(`${GRAPH}/v1.0/me?`)) return response(200, { mail: 'office@madeup.example.org', userPrincipalName: 'office@madeup.onmicrosoft.com' })
+    if (url === `${GRAPH}/v1.0/me/sendMail`) {
+      if (init?.headers?.Authorization !== `Bearer ${state.token}` || state.failNextSend-- > 0) return response(401, { error: { message: 'expired' } })
+      state.sent.push(JSON.parse(init?.body as string))
+      return response(202, '')
+    }
+    return response(404, {})
+  }
+  // Stands in for the browser: follows the sign-in link straight back to the app.
+  const openBrowser = async (link: string, answer: (u: URL) => string = (u) => `code=the-code&state=${u.searchParams.get('state')}`): Promise<void> => {
+    const u = new URL(link)
+    state.challenge = u.searchParams.get('code_challenge') as string
+    expect(u.origin + u.pathname).toBe(`${AUTH}/${TENANT}/oauth2/v2.0/authorize`)
+    expect(u.searchParams.get('code_challenge_method')).toBe('S256')
+    expect(u.searchParams.get('scope')).toContain('Mail.Send')
+    const back = `${u.searchParams.get('redirect_uri')?.replace('localhost', '127.0.0.1')}/?${answer(u)}`
+    await new Promise<void>((resolve, reject) =>
+      get(back, (res) => {
+        res.resume()
+        res.on('end', () => resolve())
+      }).on('error', reject)
+    )
+  }
+  return { state, fetch, openBrowser }
+}
+
+describe('Microsoft 365', () => {
+  it('signs in in the browser with PKCE, then sends through Graph', async () => {
+    const ms = microsoft()
+    const signed = await signIn({ tenant: TENANT, clientId: CLIENT_ID, fetch: ms.fetch, openBrowser: (u) => ms.openBrowser(u), endpoints: { authority: AUTH, graph: GRAPH } })
+    expect(signed).toMatchObject({ accessToken: 'access-1', refreshToken: 'refresh-1', account: 'office@madeup.example.org' })
+    await graphSendMail(ms.fetch, 'access-1', { ...EMAIL, cc: ['partner@example.org'] }, { authority: AUTH, graph: GRAPH })
+    expect(ms.state.sent[0]).toEqual({
+      message: { subject: 'Your accounts', body: { contentType: 'Text', content: EMAIL.body }, toRecipients: [{ emailAddress: { address: 'client@example.org' } }], ccRecipients: [{ emailAddress: { address: 'partner@example.org' } }] },
+      saveToSentItems: true
+    })
+  })
+
+  it('says why a sign-in failed, and ignores a reply that isn’t for this sign-in', async () => {
+    const ms = microsoft()
+    await expect(
+      signIn({ tenant: TENANT, clientId: CLIENT_ID, fetch: ms.fetch, endpoints: { authority: AUTH, graph: GRAPH }, openBrowser: (u) => ms.openBrowser(u, (x) => `error=access_denied&error_description=cancelled&state=${x.searchParams.get('state')}`) })
+    ).rejects.toThrow(/cancelled/)
+    await expect(
+      signIn({ tenant: TENANT, clientId: CLIENT_ID, fetch: ms.fetch, endpoints: { authority: AUTH, graph: GRAPH }, timeoutMs: 1500, openBrowser: (u) => ms.openBrowser(u, () => 'code=the-code&state=someone-else') })
+    ).rejects.toThrow(/5 minutes/)
+    await expect(signIn({ tenant: 'not a tenant', clientId: CLIENT_ID, fetch: ms.fetch, openBrowser: async () => undefined })).rejects.toThrow(/tenant/)
+    expect(explainSignInError('invalid_client', 'AADSTS7000218: The request body must contain client_assertion')).toMatch(/Allow public client flows/)
+    expect(explainSignInError('invalid_request', 'AADSTS50011: The redirect URI does not match')).toMatch(/http:\/\/localhost/)
+    expect(authorizeUrl({ authority: AUTH, graph: GRAPH }, TENANT, CLIENT_ID, 'http://localhost:1234', 'c', 's')).toContain('prompt=select_account')
+  })
+})
+
+describe('the email service', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id, email: 'office@alder.example' })
+    cedar = await p.client('Cedar Consulting Ltd', { assignedToId: manager.id })
+  })
+  afterEach(() => {
+    p.close()
+    setCommsPlatform(null)
+  })
+
+  it('opens the mail app by default and records it as opened, for the client’s own staff only', async () => {
+    expect(await p.ok('staff', 'email.status', undefined)).toEqual({ method: 'mail_app', sendsDirectly: false, from: 'the mail app on this computer', ready: true, problem: null, canChange: false })
+    const r = await p.ok('staff', 'email.send', { clientId: alder, to: 'client@example.org', subject: 'Documents we need', body: 'Please send your bank statements.', templateKey: 'records_request', followUpOn: '2026-11-03' })
+    expect(r).toMatchObject({ outcome: 'opened', via: 'mail_app', error: null, onClipboard: false })
+    expect(r.communication).toMatchObject({ channel: 'email', direction: 'outgoing', status: 'opened', sentVia: 'mail_app', recipients: 'client@example.org', templateKey: 'records_request', subject: 'Documents we need', author: { id: staff.id }, followUpOn: '2026-11-03', followUpState: 'due', followUpDaysLeft: 7 })
+    expect(p.platform.opened[0]).toMatch(/^mailto:client@example.org\?subject=Documents%20we%20need/)
+    expect(p.audit('comms.opened')[0].summary).toBe('Opened an email to Alder Bakeries Ltd (client@example.org) in the mail app')
+    expect((await p.refused('staff', 'email.send', { clientId: cedar, to: 'other@example.org', subject: 'Hi', body: 'Hi' })).code).toBe('forbidden')
+    expect((await p.refused('staff', 'email.send', { clientId: alder, to: 'not an address', subject: 'Hi', body: 'Hi' })).field).toBe('to')
+    const long = await p.ok('partner', 'email.send', { clientId: cedar, to: 'other@example.org', subject: 'Long one', body: 'A long message. '.repeat(300) })
+    expect(long.onClipboard).toBe(true)
+    expect(p.platform.clipboard).toHaveLength(1)
+    const timeline = await p.ok('manager', 'comms.timeline', { clientId: cedar })
+    expect(timeline.items.map((i) => i.subject)).toEqual(['Long one'])
+  })
+
+  it('keeps the settings for partners and managers, refusing a way that isn’t ready, and never gives a secret back', async () => {
+    expect((await p.refused('staff', 'email.settings', undefined)).code).toBe('forbidden')
+    expect((await p.refused('manager', 'email.saveSettings', { method: 'smtp' })).message).toMatch(/SMTP server/)
+    const s = await p.ok('manager', 'email.saveSettings', { method: 'smtp', smtp: { host: 'smtp.example.org', port: 587, security: 'starttls', username: 'practice@example.org', from: 'practice@example.org', password: 'app-password-1234' } })
+    expect(s.smtp).toEqual({ host: 'smtp.example.org', port: 587, security: 'starttls', username: 'practice@example.org', from: 'practice@example.org', hasPassword: true })
+    expect(JSON.stringify(s)).not.toContain('app-password-1234')
+    expect(JSON.stringify(p.db.prepare('SELECT * FROM settings').all())).not.toContain('app-password-1234')
+    expect(JSON.stringify(p.db.prepare('SELECT * FROM audit_log').all())).not.toContain('app-password-1234')
+    expect(p.audit('email.saveSettings')[0].after).toMatchObject({ method: 'smtp', smtp_host: 'smtp.example.org', replaced: ['smtp_password'] })
+    expect(await p.ok('staff', 'email.status', undefined)).toMatchObject({ method: 'smtp', sendsDirectly: true, ready: true, from: 'Test Practice LLP <practice@example.org> via SMTP server' })
+    expect((await p.refused('manager', 'email.saveSettings', { smtp: { host: 'not a host name!' } })).field).toBe('smtp.host')
+    expect((await p.refused('manager', 'email.saveSettings', { method: 'resend' })).message).toMatch(/Resend API key/)
+    expect((await p.refused('manager', 'email.saveSettings', { resend: { apiKey: 'nope' } })).field).toBe('resend.apiKey')
+  })
+
+  it('sends by SMTP once set up, recording sent or failed with the reason', async () => {
+    const s = await server()
+    const deps: EmailDeps = { platform: p.platform, smtpTestCa: TLS.cert }
+    try {
+      await p.ok('manager', 'email.saveSettings', { method: 'smtp', smtp: { host: '127.0.0.1', port: s.port, security: 'starttls', username: CREDENTIALS.username, from: 'practice@example.org', password: CREDENTIALS.password } })
+      const sent = await sendEmail(p.db, partner, { clientId: alder, to: 'client@example.org', cc: 'director@example.org', subject: 'Year end', body: 'Your accounts are ready.' }, deps, new Date('2026-10-27T10:00:00Z'))
+      expect(sent).toMatchObject({ outcome: 'sent', via: 'smtp', error: null })
+      expect(sent.communication).toMatchObject({ status: 'sent', recipients: 'client@example.org; cc director@example.org', sentVia: 'smtp' })
+      expect(sent.communication.messageId).toMatch(/@/)
+      expect(s.received[0].to).toEqual(['client@example.org', 'director@example.org'])
+      expect(await sendTestEmail(p.db, manager, { to: 'pat@example.org' }, deps, new Date())).toEqual({ to: 'pat@example.org', via: 'smtp', outcome: 'sent' })
+
+      await p.ok('manager', 'email.saveSettings', { smtp: { password: 'wrong-password' } })
+      const failed = await sendEmail(p.db, partner, { clientId: alder, to: 'client@example.org', subject: 'Second', body: 'x' }, deps, new Date())
+      expect(failed).toMatchObject({ outcome: 'failed', via: 'smtp' })
+      expect(failed.error).toMatch(/username or password/)
+      expect(failed.communication).toMatchObject({ status: 'failed', error: expect.stringMatching(/username or password/) })
+      const actions = (p.db.prepare("SELECT action FROM audit_log WHERE entity = 'communication' ORDER BY id").all() as Array<{ action: string }>).map((a) => a.action)
+      expect(actions).toEqual(['comms.sending', 'comms.sent', 'comms.sending', 'comms.failed'])
+      await expect(sendTestEmail(p.db, manager, { to: 'pat@example.org' }, deps, new Date())).rejects.toThrow(/username or password/)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('keeps the Microsoft 365 sign-in sealed, refreshes it when it expires, and asks to sign in again when it stops working', async () => {
+    const ms = microsoft()
+    p.platform.fetchImpl = ms.fetch
+    p.platform.openBrowser = (u) => ms.openBrowser(u)
+    const deps: EmailDeps = { platform: p.platform, microsoft: { authority: AUTH, graph: GRAPH } }
+    expect((await p.refused('manager', 'email.saveSettings', { method: 'microsoft365', microsoft365: { tenant: TENANT, clientId: CLIENT_ID } })).message).toMatch(/Sign in to Microsoft 365 first/)
+    await p.ok('manager', 'email.saveSettings', { microsoft365: { tenant: TENANT, clientId: CLIENT_ID } })
+    expect(await microsoftSignIn(p.db, manager, deps, new Date())).toEqual({ account: 'office@madeup.example.org' })
+    await p.ok('manager', 'email.saveSettings', { method: 'microsoft365' })
+    const stored = (p.db.prepare("SELECT value FROM settings WHERE \"group\" = 'email' AND key = 'm365RefreshToken_enc'").get() as { value: string }).value
+    expect(stored).toMatch(/^"v1:/)
+    expect(stored).not.toContain('refresh-1')
+    expect(await p.ok('staff', 'email.status', undefined)).toMatchObject({ method: 'microsoft365', ready: true, from: 'office@madeup.example.org via Microsoft 365' })
+
+    expect(await sendEmail(p.db, partner, { clientId: alder, to: 'client@example.org', subject: 'Hello', body: 'Hi' }, deps, new Date())).toMatchObject({ outcome: 'sent', via: 'microsoft365' })
+    // The access token is rejected: refreshed once, then sent.
+    ms.state.failNextSend = 1
+    expect(await sendEmail(p.db, partner, { clientId: alder, to: 'client@example.org', subject: 'Again', body: 'Hi' }, deps, new Date())).toMatchObject({ outcome: 'sent' })
+    expect(ms.state.refreshes).toBe(1)
+    // The refresh token stops working: the send fails, recorded, and the sign-in is dropped.
+    ms.state.failNextSend = 1
+    ms.state.refreshValid = false
+    const failed = await sendEmail(p.db, partner, { clientId: alder, to: 'client@example.org', subject: 'Third', body: 'Hi' }, deps, new Date())
+    expect(failed).toMatchObject({ outcome: 'failed' })
+    expect(failed.error).toMatch(/sign in again/)
+    expect((await p.ok('manager', 'email.settings', undefined)).microsoft365.connected).toBe(false)
+    expect(await p.ok('staff', 'email.status', undefined)).toMatchObject({ method: 'microsoft365', ready: false })
+    const log = p.db.prepare('SELECT subject, status, sent_via FROM communications WHERE client_id = ? ORDER BY id').all(alder)
+    expect(log).toEqual([
+      { subject: 'Hello', status: 'sent', sent_via: 'microsoft365' },
+      { subject: 'Again', status: 'sent', sent_via: 'microsoft365' },
+      { subject: 'Third', status: 'failed', sent_via: 'microsoft365' }
+    ])
+    expect(microsoftSignOut(p.db, manager, new Date()).method).toBe('mail_app')
+    expect((await p.refused('staff', 'email.microsoftSignOut', undefined)).code).toBe('forbidden')
+  })
+
+  it('sends a test email by the mail app and refuses it while read-only', async () => {
+    expect(await p.ok('manager', 'email.sendTest', { to: 'pat@example.org' })).toEqual({ to: 'pat@example.org', via: 'mail_app', outcome: 'opened' })
+    expect(p.platform.opened[0]).toMatch(/^mailto:pat@example.org\?subject=AETERNA%20CRM%20test%20email/)
+    expect((await p.refused('staff', 'email.sendTest', { to: 'pat@example.org' })).code).toBe('forbidden')
+    const ro = practice({ readOnly: true })
+    try {
+      expect((await ro.refused('partner', 'email.send', { clientId: 1, to: 'a@example.org', subject: 's', body: 'b' })).code).toBe('read_only')
+    } finally {
+      ro.close()
+    }
+  })
+})

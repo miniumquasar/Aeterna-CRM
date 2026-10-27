@@ -1,0 +1,156 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { personLinks } from '@main/auth'
+import { bringDocumentsIn } from '@main/records/comms/documents-folder'
+import { destinationFor, folderFor, isInside, opensDirectly, safeFileName } from '@main/records/comms/documents'
+import { setCommsPlatform } from '@main/records/comms/platform'
+import { manager, partner, practice, staff, type Practice } from './helpers'
+
+describe('document paths', () => {
+  it('keep folder and file names safe and inside the documents folder', () => {
+    expect(folderFor('CL0042')).toBe('CL0042')
+    expect(folderFor('../../etc')).toBe('__.._etc')
+    expect(folderFor('CON')).toMatch(/^client_/)
+    expect(safeFileName('C:\\Users\\jo\\accounts: 2026?.pdf')).toBe('accounts_ 2026_.pdf')
+    expect(safeFileName('..hidden')).toBe('_hidden')
+    expect(safeFileName('   ')).toMatch(/^document_/)
+    expect(isInside('/data/documents', '/data/documents/CL0001/a.pdf')).toBe(true)
+    expect(isInside('/data/documents', '/data/documents')).toBe(false)
+    expect(isInside('/data/documents', '/data/documents/../key.json')).toBe(false)
+    expect(opensDirectly('a.PDF')).toBe(true)
+    expect(opensDirectly('a.xlsm')).toBe(true)
+    expect(opensDirectly('setup.exe')).toBe(false)
+    expect(opensDirectly('macro.js')).toBe(false)
+    const taken = new Set(['/d/CL0001/a.pdf', '/d/CL0001/a (2).pdf'])
+    expect(destinationFor('/d', 'CL0001', 'a.pdf', (p) => taken.has(p))).toEqual({ absolute: '/d/CL0001/a (3).pdf', relPath: 'CL0001/a (3).pdf', fileName: 'a (3).pdf' })
+  })
+})
+
+describe('documents', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  let inbox: string
+  const file = (name: string, text = 'contents'): string => {
+    const path = join(inbox, name)
+    writeFileSync(path, text)
+    return path
+  }
+  beforeEach(async () => {
+    p = practice()
+    inbox = mkdtempSync(join(tmpdir(), 'aeterna-inbox-'))
+    alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
+    cedar = await p.client('Cedar Consulting Ltd', { assignedToId: manager.id })
+  })
+  afterEach(() => {
+    p.close()
+    rmSync(inbox, { recursive: true, force: true })
+    setCommsPlatform(null)
+  })
+
+  it('copies chosen files into the client’s folder, recorded by a relative path, and lists them', async () => {
+    const a = file('Accounts 2026.pdf', 'the accounts')
+    const b = file('Accounts 2026.pdf.bak')
+    writeFileSync(join(p.paths.root, 'aeterna.db'), 'db')
+    const r = await p.ok('staff', 'documents.add', { clientId: alder, category: 'accounts', paths: [a, b, join(inbox, 'missing.pdf'), inbox, join(p.paths.root, 'aeterna.db')] })
+    expect(r.cancelled).toBe(false)
+    expect(r.added.map((d) => [d.fileName, d.category, d.opensDirectly, d.present])).toEqual([
+      ['Accounts 2026.pdf', 'accounts', true, true],
+      ['Accounts 2026.pdf.bak', 'accounts', false, true]
+    ])
+    expect(r.skipped.map((s) => s.reason)).toEqual(['The file can’t be found.', 'Only files can be stored, not folders or shortcuts.', 'The file is part of the app’s own data, so it can’t be stored as a document.'])
+    const stored = join(p.paths.documents, 'CL0001', 'Accounts 2026.pdf')
+    expect(readFileSync(stored, 'utf8')).toBe('the accounts')
+    expect(existsSync(a)).toBe(true) // copied, never moved
+    expect((p.db.prepare('SELECT rel_path FROM documents ORDER BY id').all() as Array<{ rel_path: string }>).map((x) => x.rel_path)).toEqual(['CL0001/Accounts 2026.pdf', 'CL0001/Accounts 2026.pdf.bak'])
+    // The same name again gets a number, never overwriting.
+    await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('Accounts 2026.pdf', 'a newer version')] })
+    expect(readFileSync(stored, 'utf8')).toBe('the accounts')
+    const list = await p.ok('staff', 'documents.list', { clientId: alder })
+    expect(list.documents.map((d) => d.fileName)).toEqual(['Accounts 2026 (2).pdf', 'Accounts 2026.pdf.bak', 'Accounts 2026.pdf'])
+    expect(list).toMatchObject({ folder: join(p.paths.documents, 'CL0001'), canDelete: false, totalBytes: 12 + 8 + 15 })
+    expect(list.documents[0]).toMatchObject({ addedBy: { id: staff.id }, category: 'general', categoryLabel: 'General', extension: 'pdf', can: { change: true, delete: false } })
+    expect(p.audit('documents.add')[0].summary).toBe('Stored the document “Accounts 2026.pdf” for Alder Bakeries Ltd')
+    // The dialog, cancelled, adds nothing; chosen files are copied in.
+    expect(await p.ok('staff', 'documents.add', { clientId: alder })).toEqual({ added: [], skipped: [], cancelled: true })
+    p.platform.chosen = [file('letter.docx')]
+    expect((await p.ok('staff', 'documents.add', { clientId: alder, category: 'engagement' })).added[0]).toMatchObject({ fileName: 'letter.docx', category: 'engagement' })
+    expect((await p.refused('staff', 'documents.add', { clientId: cedar, paths: [a] })).code).toBe('forbidden')
+    expect((await p.refused('staff', 'documents.add', { clientId: alder, paths: [] })).field).toBe('paths')
+  })
+
+  it('opens documents with their own app, shows other types in their folder, and never a file outside the folder', async () => {
+    const [pdf, exe] = (await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('a.pdf'), file('setup.exe')] })).added
+    expect(await p.ok('staff', 'documents.open', { id: pdf.id })).toEqual({ shownInFolder: false })
+    expect(p.platform.openedPaths).toEqual([join(p.paths.documents, 'CL0001', 'a.pdf')])
+    expect(await p.ok('staff', 'documents.open', { id: exe.id })).toEqual({ shownInFolder: true })
+    expect(p.platform.shown).toEqual([join(p.paths.documents, 'CL0001', 'setup.exe')])
+    await p.ok('staff', 'documents.showInFolder', { id: pdf.id })
+    expect(p.platform.shown).toHaveLength(2)
+    await p.ok('staff', 'documents.openFolder', { clientId: alder })
+    expect(p.platform.openedPaths[1]).toBe(join(p.paths.documents, 'CL0001'))
+    expect((await p.refused('manager', 'documents.open', { id: pdf.id + 99 })).code).toBe('not_found')
+    p.db.prepare("UPDATE documents SET rel_path = '../../database-key.json' WHERE id = ?").run(pdf.id)
+    expect((await p.refused('partner', 'documents.open', { id: pdf.id })).message).toMatch(/isn’t in the app’s documents folder/)
+    p.db.prepare("UPDATE documents SET rel_path = 'CL0001/a.pdf' WHERE id = ?").run(pdf.id)
+    rmSync(join(p.paths.documents, 'CL0001', 'a.pdf'))
+    expect((await p.refused('staff', 'documents.open', { id: pdf.id })).message).toMatch(/missing from the documents folder/)
+    expect((await p.ok('staff', 'documents.list', { clientId: alder })).documents.find((d) => d.id === pdf.id)?.present).toBe(false)
+  })
+
+  it('renames (moving the file), recategorises and notes a document, and only a partner deletes one', async () => {
+    const [doc] = (await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('scan.jpg', 'pixels'), file('other.jpg')] })).added
+    const renamed = await p.ok('staff', 'documents.update', { id: doc.id, values: { fileName: 'Passport - Jo Alder.jpg', category: 'identity', note: 'Expires 2031' } })
+    expect(renamed).toMatchObject({ fileName: 'Passport - Jo Alder.jpg', category: 'identity', categoryLabel: 'Identity (AML)', note: 'Expires 2031', present: true })
+    expect(readFileSync(join(p.paths.documents, 'CL0001', 'Passport - Jo Alder.jpg'), 'utf8')).toBe('pixels')
+    expect(existsSync(join(p.paths.documents, 'CL0001', 'scan.jpg'))).toBe(false)
+    expect(p.audit('documents.update')[0].summary).toBe('Changed the name, category, note of the document “scan.jpg” for Alder Bakeries Ltd')
+    expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { fileName: 'other.jpg' } })).code).toBe('conflict')
+    expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { fileName: '   ' } })).field).toBe('fileName')
+    expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { category: 'secret' as never } })).field).toBe('category')
+    expect((await p.refused('staff', 'documents.delete', { id: doc.id })).message).toMatch(/Only a partner/)
+    expect((await p.refused('manager', 'documents.delete', { id: doc.id })).code).toBe('forbidden')
+    // Documents are records the practice must keep: the client can't be deleted while it has any.
+    const check = await p.ok('partner', 'clients.deleteCheck', { id: alder })
+    expect(check.canDelete).toBe(false)
+    expect(check.blockers.map((b) => b.label)).toContain('2 documents')
+    expect(personLinks(p.db, staff.id).map((l) => l.label)).toContain('2 documents they stored')
+    await p.ok('partner', 'documents.delete', { id: doc.id })
+    expect(existsSync(join(p.paths.documents, 'CL0001', 'Passport - Jo Alder.jpg'))).toBe(false)
+    expect((await p.ok('partner', 'documents.list', { clientId: alder })).documents).toHaveLength(1)
+    expect(p.audit('documents.delete')[0]).toMatchObject({ actor_name: partner.name, summary: 'Deleted the document “Passport - Jo Alder.jpg” for Alder Bakeries Ltd' })
+    expect((await p.refused('partner', 'documents.delete', { id: doc.id })).code).toBe('not_found')
+  })
+
+  it('brings documents left in an earlier build’s folder into this one, once, copying never moving', async () => {
+    const earlier = mkdtempSync(join(tmpdir(), 'aeterna-earlier-'))
+    mkdirSync(join(earlier, 'documents', 'CL0001'), { recursive: true })
+    writeFileSync(join(earlier, 'documents', 'CL0001', 'return.pdf'), 'the return')
+    writeFileSync(join(earlier, 'documents', 'CL0001', 'letter.pdf'), 'the old letter')
+    const [kept] = (await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('letter.pdf', 'a newer, different letter')] })).added
+    const add = p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, ?, ?, 'general', ?)")
+    add.run(alder, 'return.pdf', 'CL0001/return.pdf', 10)
+    add.run(alder, 'gone.pdf', 'CL0001/gone.pdf', 5)
+    // A record pointing at a name now used by a different file in this folder.
+    add.run(alder, 'letter.pdf', 'CL0001/letter (old).pdf', 14)
+    rmSync(join(p.paths.documents, 'CL0001', 'letter (old).pdf'), { force: true })
+    try {
+      expect(bringDocumentsIn(p.db, p.paths.documents, ['', earlier, p.paths.root])).toEqual({ present: 1, copied: 2, missing: 1 })
+      const paths = (p.db.prepare('SELECT rel_path FROM documents ORDER BY id').all() as Array<{ rel_path: string }>).map((r) => r.rel_path)
+      expect(kept.fileName).toBe('letter.pdf')
+      expect(paths).toEqual(['CL0001/letter.pdf', 'CL0001/return.pdf', 'CL0001/gone.pdf', 'CL0001/letter (old).pdf'])
+      expect(readFileSync(join(p.paths.documents, 'CL0001', 'return.pdf'), 'utf8')).toBe('the return')
+      // Found by its name in the client's folder, and kept under the name recorded: never on top of the different file.
+      expect(readFileSync(join(p.paths.documents, 'CL0001', 'letter (old).pdf'), 'utf8')).toBe('the old letter')
+      expect(readFileSync(join(p.paths.documents, 'CL0001', 'letter.pdf'), 'utf8')).toBe('a newer, different letter')
+      expect(existsSync(join(earlier, 'documents', 'CL0001', 'return.pdf'))).toBe(true)
+      expect(p.audit('documents.broughtIn')).toHaveLength(2)
+      // The next start finds nothing more to do.
+      expect(bringDocumentsIn(p.db, p.paths.documents, [earlier])).toEqual({ present: 3, copied: 0, missing: 1 })
+    } finally {
+      rmSync(earlier, { recursive: true, force: true })
+    }
+  })
+})
