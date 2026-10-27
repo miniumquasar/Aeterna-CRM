@@ -13,7 +13,10 @@ export interface ImportPlatform {
 
 export const electronImportPlatform: ImportPlatform = {
   async chooseWorkbook() {
-    const { dialog } = await import('electron')
+    const { app, dialog } = await import('electron')
+    // Unpackaged builds only: the screenshot script points the dialog at a fabricated workbook.
+    const scripted = process.env.AETERNA_IMPORT_WORKBOOK
+    if (scripted && !app.isPackaged) return scripted
     const { getMainWindow } = await import('../app/window')
     const parent = getMainWindow()
     const options: Electron.OpenDialogOptions = {

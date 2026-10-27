@@ -1,0 +1,248 @@
+// @vitest-environment jsdom
+/**
+ * The import domain's screens with a fake main process: the Import screen
+ * (choose, the report, Import, the done notice, earlier imports with Undo
+ * and its refusal), the setup step, Settings → Import and the Data explorer
+ * (registers by domain, a page with sealed values held back, search, sort,
+ * opening a client). Made-up data only.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ImportBatch, ImportPreview, ImportReport, ImportStatus, RegisterCatalogue, RegisterPage } from '@shared/contracts/import'
+import ImportScreen from '@renderer/screens/import/ImportScreen'
+import ImportStep from '@renderer/screens/setup/ImportStep'
+import ImportSection from '@renderer/screens/settings/ImportSection'
+import DataExplorer, { pageAsTsv } from '@renderer/screens/data/DataExplorer'
+import { useRouter } from '@renderer/stores/router'
+import { Toaster } from '@renderer/components/ui'
+import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
+
+afterEach(() => {
+  cleanup()
+  useRouter.getState().reset()
+})
+
+function report(over: Partial<ImportReport> = {}): ImportReport {
+  return {
+    adapter: { id: 'master-workbook-v2', label: 'Master client workbook (v2)', version: '2.1.0' },
+    sourceSystem: 'master-workbook',
+    file: { name: 'master.xlsx', sha256: 'f'.repeat(64), size: 240_000 },
+    generatedAt: '2026-10-20T10:00:00.000Z',
+    today: '2026-10-20',
+    rulesVersion: '2026.10',
+    fingerprint: 'a'.repeat(64),
+    totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2, issues: 9 },
+    tables: [
+      { table: 'clients', label: 'Clients', stats: { insert: 120, update: 0, unchanged: 0, link: 3, conflicts: 2 } },
+      { table: 'deadlines', label: 'Deadlines', stats: { insert: 292, update: 0, unchanged: 0, link: 0, conflicts: 0 } }
+    ],
+    clientMatching: { linked: 0, legacyRef: 0, companyNumber: 2, utr: 0, name: 1, new: 120 },
+    issues: { bySeverity: { error: 2, warning: 4, info: 3 }, byKind: [{ kind: 'invalid_identifier', label: 'A reference that doesn’t pass its check', severity: 'error', count: 2, examples: ['C0005: The Corporation Tax UTR doesn’t pass its check'] }] },
+    dueDates: [{ kind: 'accounts', label: 'Annual accounts', rule: 1, sourceMatchesRule: 3, sourceDiffersFromRule: 1, sourceOnly: 0, none: 0 }],
+    conflicts: [{ table: 'clients', tableLabel: 'Clients', key: 'C0001', column: 'name', columnLabel: 'Name', crm: 'Acme Limited', source: 'Acme Ltd' }],
+    excluded: [{ what: 'Passwords', count: 4, reason: 'Never part of the import.' }],
+    insights: [{ title: 'Director identity verification', count: 3, detail: '3 of 10 active companies have no director personal code on file.' }],
+    warnings: ['1 name in the workbook’s ASSIGNED_TO column isn’t a person who can sign in here (Nobody Here).'],
+    people: { matched: ['Pat Partner'], unknown: ['Nobody Here'] },
+    ...over
+  }
+}
+
+function batch(over: Partial<ImportBatch> = {}): ImportBatch {
+  return {
+    id: 1,
+    fileName: 'master.xlsx',
+    fileSha256: 'f'.repeat(64),
+    fileSize: 240_000,
+    adapterLabel: 'Master client workbook (v2)',
+    status: 'committed',
+    committedAt: '2026-10-20T10:00:00.000Z',
+    committedBy: { id: 1, name: 'Pat Partner' },
+    undoneAt: null,
+    undoneBy: null,
+    totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 },
+    clientMatching: null,
+    canUndo: true,
+    ...over
+  }
+}
+
+function status(over: Partial<ImportStatus> = {}): ImportStatus {
+  return { imported: false, latest: null, batches: [], clients: { total: 0, imported: 0 }, can: { preview: true, commit: true }, ...over }
+}
+
+const preview = (): ImportPreview => ({ token: 'tok', fingerprint: 'a'.repeat(64), report: report(), markdown: '# Import preview' })
+
+describe('the Import screen', () => {
+  it('chooses the workbook, shows the report, imports exactly the preview and shows the done notice', async () => {
+    let imported = false
+    const bridge = installBridge({
+      'import.status': () => ok(status(imported ? { imported: true, latest: batch(), batches: [batch()], clients: { total: 120, imported: 120 } } : {})),
+      'import.chooseFile': () => ok({ token: 'tok', fileName: 'master.xlsx', size: 240_000, adapter: { id: 'master-workbook-v2', label: 'Master client workbook (v2)' }, sheets: [] }),
+      'import.preview': () => ok(preview()),
+      'import.commit': (req) => {
+        imported = true
+        return (req as { fingerprint: string }).fingerprint === 'a'.repeat(64) ? ok({ batchId: 1, totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 }, clientMatching: report().clientMatching, deadlines: { clients: 120, added: 40 } }) : refuse('conflict', 'Preview again.')
+      },
+      'import.previewPasswords': () => refuse('unavailable', 'not in this test')
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ImportScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    await screen.findByText('Nothing imported yet')
+    await user.click(screen.getByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    expect(screen.getByText('412')).toBeTruthy()
+    expect(screen.getByText(/3 matched to clients already here/)).toBeTruthy()
+    expect(screen.getByText(/Nobody Here/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Data issues/ }))
+    expect(screen.getByText('A reference that doesn’t pass its check')).toBeTruthy()
+    await user.click(screen.getByTestId('import-commit'))
+    await screen.findByTestId('import-done')
+    expect(screen.getByTestId('import-done').textContent).toContain('412 new records')
+    expect(callsTo(bridge, 'import.commit')).toEqual([{ token: 'tok', fingerprint: 'a'.repeat(64) }])
+    await screen.findByText('Preview the passwords')
+    await waitFor(() => expect(screen.getByTestId('import-batch-1')).toBeTruthy())
+  })
+
+  it('says when the file isn’t the workbook, and keeps a manager from importing', async () => {
+    installBridge({
+      'import.status': () => ok(status({ can: { preview: true, commit: false } })),
+      'import.chooseFile': () => ok({ token: 'tok', fileName: 'other.xlsx', size: 1024, adapter: null, sheets: ['Sheet1', 'Sheet2'] })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen params={{}} />)
+    await screen.findByTestId('import-choose')
+    await user.click(screen.getByTestId('import-choose'))
+    await screen.findByText(/isn’t laid out like the master workbook/)
+    expect(screen.getByText(/This file has: Sheet1, Sheet2/)).toBeTruthy()
+    expect(screen.queryByTestId('import-commit')).toBeNull()
+  })
+
+  it('undoes the latest import after confirming, and shows the refusal when work was added since', async () => {
+    let refused = true
+    const bridge = installBridge({
+      'import.status': () => ok(status({ imported: true, latest: batch(), batches: [batch(), batch({ id: 0, status: 'undone', undoneAt: '2026-10-19T10:00:00.000Z', undoneBy: { id: 1, name: 'Pat Partner' }, canUndo: false })], clients: { total: 120, imported: 120 } })),
+      'import.undo': () => (refused ? refuse('conflict', 'This import can’t be undone: work was added or changed after it, and undoing would lose that work too. Nothing was changed.\n• Client Alder Ltd (CL0001) was changed after the import (name)') : ok({ batchId: 1, reverted: 415 }))
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ImportScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    const row = await screen.findByTestId('import-batch-1')
+    expect(within(row).getByText('In place')).toBeTruthy()
+    expect(within(screen.getByTestId('import-batch-0')).queryByTestId('import-undo')).toBeNull()
+    await user.click(within(row).getByTestId('import-undo'))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Undo the import' }))
+    await screen.findByText(/was changed after the import \(name\)/)
+    refused = false
+    await user.click(within(screen.getByTestId('import-batch-1')).getByTestId('import-undo'))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Undo the import' }))
+    await screen.findByText('The import was undone')
+    expect(callsTo(bridge, 'import.undo')).toEqual([{ batchId: 1 }, { batchId: 1 }])
+  })
+})
+
+describe('the setup step and Settings → Import', () => {
+  it('the step offers Skip until an import is in place, then Continue', async () => {
+    installBridge({ 'import.status': () => ok(status({ imported: true, latest: batch(), batches: [batch()], clients: { total: 120, imported: 120 } })) })
+    renderWithApp(<ImportStep status={{ setupNeeded: false, setupComplete: false, signedIn: true, actor: { id: 1, username: 'pat', name: 'Pat', role: 'partner' }, firmName: 'Test LLP' }} draft={{ firmName: 'Test LLP' }} updateDraft={() => undefined} next={() => undefined} back={() => undefined} isFirst={false} />)
+    await screen.findByText('The workbook is in')
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy()
+    cleanup()
+    installBridge({ 'import.status': () => ok(status()) })
+    renderWithApp(<ImportStep status={{ setupNeeded: false, setupComplete: false, signedIn: true, actor: { id: 1, username: 'pat', name: 'Pat', role: 'partner' }, firmName: 'Test LLP' }} draft={{ firmName: 'Test LLP' }} updateDraft={() => undefined} next={() => undefined} back={() => undefined} isFirst={false} />)
+    await screen.findByTestId('import-choose')
+    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy()
+  })
+
+  it('the settings section sums up the latest import and leads to the Import screen', async () => {
+    installBridge({ 'import.status': () => ok(status({ imported: true, latest: batch(), batches: [batch()], clients: { total: 130, imported: 120 } })) })
+    const user = userEvent.setup()
+    renderWithApp(<ImportSection />)
+    await screen.findByText(/120 of the 130 clients on file came from it/)
+    await user.click(screen.getByTestId('import-section-open'))
+    expect(useRouter.getState().location.id).toBe('import')
+  })
+})
+
+describe('the Data explorer', () => {
+  const catalogue: RegisterCatalogue = {
+    described: 47,
+    domains: [
+      { key: 'clients', label: 'Clients', description: 'Who the practice acts for.', tables: [{ table: 'clients', label: 'Clients', grain: 'client', description: 'The client record.', rows: 2, clientLinked: true }] },
+      { key: 'work_billing', label: 'Work and billing', description: 'Money.', tables: [{ table: 'invoices', label: 'Invoices', grain: 'invoice', description: 'Invoices raised.', rows: 1, clientLinked: true }] }
+    ]
+  }
+  const clientsPage = (over: Partial<RegisterPage> = {}): RegisterPage => ({
+    table: 'clients',
+    label: 'Clients',
+    grain: 'client',
+    description: 'The client record.',
+    columns: [
+      { name: 'id', label: 'Id', treatment: 'shown', sortable: true },
+      { name: 'name', label: 'Name', treatment: 'shown', sortable: true },
+      { name: 'nino_enc', label: 'NI number', treatment: 'sealed', sortable: false },
+      { name: 'fee_pence', label: 'Fee', treatment: 'money', sortable: true },
+      { name: 'created_at', label: 'Created', treatment: 'instant', sortable: true }
+    ],
+    rows: [
+      [1, 'Alder Ltd', 'held', 125_000, '2026-10-20T10:00:00.000Z'],
+      [2, 'Birch Ltd', null, null, '2026-10-21T10:00:00.000Z']
+    ],
+    total: 2,
+    offset: 0,
+    limit: 100,
+    clientColumn: 'id',
+    client: null,
+    ...over
+  })
+
+  it('lists registers by domain, shows a page with sealed values held back, searches, sorts and opens a client', async () => {
+    const bridge = installBridge({
+      'data.catalogue': () => ok(catalogue),
+      'data.rows': (req) => {
+        const q = req as { table: string; search: string | null; sort: { column: string; direction: string } | null }
+        if (q.table === 'invoices') return ok(clientsPage({ table: 'invoices', label: 'Invoices', grain: 'invoice', rows: [], total: 0, clientColumn: 'client_id' }))
+        if (q.search === 'birch') return ok(clientsPage({ rows: [[2, 'Birch Ltd', null, null, '2026-10-21T10:00:00.000Z']], total: 1 }))
+        if (q.sort?.direction === 'desc') return ok(clientsPage({ rows: [...clientsPage().rows].reverse() }))
+        return ok(clientsPage())
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(<DataExplorer params={{}} />)
+    const table = await screen.findByRole('table', { name: 'Clients' })
+    expect(within(table).getByText('Alder Ltd')).toBeTruthy()
+    expect(within(table).getByText('Held, sealed')).toBeTruthy()
+    expect(within(table).queryByText('held')).toBeNull()
+    expect(within(table).getAllByText(/1,250/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Rows 1–2 of 2')).toBeTruthy()
+    await user.type(screen.getByRole('searchbox', { name: 'Search clients' }), 'birch')
+    await waitFor(() => expect(screen.getByText('Rows 1–1 of 1')).toBeTruthy())
+    expect(callsTo(bridge, 'data.rows').some((r) => (r as { search: string | null }).search === 'birch')).toBe(true)
+    await user.clear(screen.getByRole('searchbox', { name: 'Search clients' }))
+    await waitFor(() => expect(screen.getByText('Rows 1–2 of 2')).toBeTruthy())
+    await user.click(within(await screen.findByRole('table', { name: 'Clients' })).getByRole('button', { name: /Name/ }))
+    await user.click(within(screen.getByRole('table', { name: 'Clients' })).getByRole('button', { name: /Name/ }))
+    await waitFor(() => expect(callsTo(bridge, 'data.rows').some((r) => (r as { sort: { direction: string } | null }).sort?.direction === 'desc')).toBe(true))
+    await user.click(await within(screen.getByRole('table', { name: 'Clients' })).findByRole('button', { name: '1' }))
+    expect(useRouter.getState().location).toEqual({ id: 'clientFile', params: { clientId: 1 } })
+    await user.click(screen.getByRole('button', { name: /Invoices/ }))
+    await screen.findByText('No rows yet')
+  })
+
+  it('opens on the table and client it is given, and copies a page as tab-separated text', () => {
+    installBridge({ 'data.catalogue': () => ok(catalogue), 'data.rows': () => ok(clientsPage({ client: { id: 1, code: 'CL0001', name: 'Alder Ltd' }, rows: [clientsPage().rows[0]], total: 1 })) })
+    renderWithApp(<DataExplorer params={{ table: 'clients', clientId: 1 }} />)
+    expect(pageAsTsv(clientsPage())).toBe('Id\tName\tNI number\tFee\tCreated\n1\tAlder Ltd\theld\t1250.00\t2026-10-20T10:00:00.000Z\n2\tBirch Ltd\t\t\t2026-10-21T10:00:00.000Z')
+  })
+})
