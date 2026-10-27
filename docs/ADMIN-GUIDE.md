@@ -1,0 +1,94 @@
+# AETERNA CRM — admin guide
+
+For the partner or manager who looks after the practice's installation: people and roles, backups and the recovery sheet, the vault, the licence, email, the Companies House key, security and moving to a new computer. Everyday use is in [USER-GUIDE.md](USER-GUIDE.md); installing and upgrading in [INSTALLING.md](INSTALLING.md).
+
+## 1. Roles
+
+| Role | Sees | Changes | Also |
+|---|---|---|---|
+| Partner | Everything | Everything | Invites and removes people, unlocks accounts, deletes records the practice must keep (invoices, receipts, HMRC submissions, AML records, documents, WIP), the vault, the licence |
+| Manager | Every client | Every client and record | Assigns clients, email and Companies House settings, backups |
+| Staff | The clients assigned to them | Those clients' records | |
+
+## 2. People — Settings → People (partners)
+
+- **Inviting someone:** make an invitation with a role; it gives a single-use code that expires. The person enters it on the sign-in screen's *I have an invitation code* and chooses a password.
+- **Changing a role, turning access off, unlocking, resetting a password:** from the person's row.
+- **Removing an account** is refused while clients or past work are under the person; turn access off instead, so their history stays.
+- **Sign-out time:** how long without use before the app signs out (30 minutes to start with).
+
+## 3. Backups and the recovery sheet — Settings → Backups
+
+A backup is a verified copy of the encrypted database and every stored document. One is made automatically each day at the chosen time (and at the next start if that was missed), and the newest 14 are kept. *Back up now* makes one at any time.
+
+- **Where:** choose a backup folder on another drive, a NAS or a USB drive. A folder in the app's own data folder is lost with the computer. Home and Security say when the last backup was made and whether the folder can be reached.
+- **The recovery sheet** holds the encryption key. Without it, a backup can't be opened on another computer, and if the key file beside the database is lost the database can't be opened at all. Save it as a PDF or print it from Settings → Backups or Security, seal it, and keep it locked away apart from the computer. The sheet asks for your password again.
+- **Restoring:** Settings → Backups → *Restore…* on the same computer; on a new computer, *Restore from a backup* on the setup wizard's first screen, with the backup and the recovery sheet. A restore is staged and swapped in at the next start, so a backup made first always lets you go back. If the key file is missing or damaged, the app opens an unlock page where the key is typed from the sheet.
+- **A restore drill:** once the practice is set up, restore the newest backup on a spare PC from the backup folder and the sheet alone. If that works, you are protected.
+
+## 4. The vault — Settings → Vault (partners)
+
+The vault holds clients' government sign-ins and codes (HMRC, Companies House and the rest), sealed with a passphrase the app never stores. Set it up once, with its one chance to print the passphrase sheet; seal that sheet apart from the recovery sheet. Opening the vault asks for the passphrase; changing it reseals every entry at once. A lost passphrase means the stored sign-ins are gone — the clients' own services issue new ones; nothing else in the practice is affected.
+
+## 5. The licence — Settings → Licence
+
+Every new installation has a 60-day free trial with every feature. A licence is one per firm, on any number of the firm's PCs, for £175 a year; the key names the firm and the days it covers, and is checked on the PC with no internet connection.
+
+- Enter the key on every PC (the same key). The licensed firm's name shows in the title bar, on reports and on exports.
+- From 30 days before the end a banner and a daily notification remind you. After the end there are 3 days of grace, then the app is read-only: everything can still be viewed, printed, exported and backed up, and settings, people and the licence can still be changed, but nothing else can be added or changed until a key is entered.
+- A renewal starts when the current licence ends, so renewing early never loses time; a renewal after a lapse still gives a full year.
+- Setting the clock back doesn't help: the latest time the app has seen is remembered. Deleting the app's data doesn't restart the trial.
+
+Renewals, transfers and questions: info@bitopi.co.uk or 07555 221010.
+
+## 6. Email — Settings → Email (managers)
+
+Email opens in each person's mail app to start with. To send from the practice's own address, set up a provider: SMTP, or Microsoft 365 (the sign-in opens in the browser). Nothing is sent without a person pressing Send, and every email sent is kept with the client's communications.
+
+## 7. The Companies House key — Settings → Companies House (managers)
+
+Companies House look-ups (searching the register, a company's profile, officers, people with significant control, filing history) and the daily check of every live client company use the firm's own, free API key. The app sends only company numbers and search terms to Companies House, and nothing else leaves the computer.
+
+**Creating the key**
+
+1. Go to <https://developer.company-information.service.gov.uk/> and sign in, or register with the firm's email address (Companies House sends a confirmation email).
+2. Choose **Your applications** → **Register an application**. Give it a name (the firm's name, or *AETERNA CRM*), choose **Live** as the environment, and leave the description simple. Register it.
+3. On the application's page, under **Keys**, choose **Create new key**. Give it a name, and set its type to **REST**. Leave *Restricted IPs* and *JavaScript domains* empty: the key is used from the practice's PCs, which may have changing addresses.
+4. Copy the key: a long string of letters, numbers and dashes.
+
+**Entering it**
+
+Settings → Companies House → paste the key → *Check and save*. The app tries a look-up straight away and says whether the key works. The key is stored encrypted in the database (so a backup carries it) and is never shown again in full.
+
+**Good to know**
+
+- The key is free. Companies House allows 600 requests every five minutes per key; the daily check paces itself well inside that.
+- One key serves every PC in the firm, since the database is shared through restore; or make one key per PC, named for it, so one can be withdrawn without affecting the others.
+- To withdraw a key: on the Companies House developer site, open the application → the key → **Delete**; then enter a new one in Settings.
+- Companies House's terms: <https://developer.company-information.service.gov.uk/terms-and-conditions>.
+
+## 8. Security — the practice → Security
+
+The sentence at the top says whether everything is in order; the tiles show the database's health, backups, the recovery sheet, the vault, the licence, the audit log's seals and recent sign-ins. The audit log keeps every change to a record with who made it and the values before and after; it is hash-chained, so a change made outside the app shows up here. Partners and managers can filter and export it.
+
+What protects the data:
+
+- The database is encrypted (SQLCipher, AES-256). The key is in a file beside it, readable by anyone signed in to that Windows account, so a locked office, a locked computer and a Windows password for each person matter.
+- NI numbers, authentication codes and ID document numbers are sealed again inside the database with a key derived from the database key.
+- The installed app checks its own code at every start and refuses to run if it has been changed; it can't be used to run other code, and no debugger can be attached to it.
+- Nothing leaves the computer except what you turn on: Companies House look-ups, email through a provider you set up, and the assistant's one-off download. The spelling checker's dictionary ships with the app, so even that never goes online.
+
+## 9. Data issues and onboarding gaps
+
+Data issues (a reference that fails its check, an import finding, an AML check overdue) are listed under Data issues and on each client's Issues tab; resolve them by correcting the record, or waive one with a note. Onboarding gaps lists clients still missing the practice's onboarding requirements (a signed 64-8, an AML check, an engagement letter) so nothing starts without them.
+
+## 10. Moving the practice to a new computer
+
+1. Make a backup on the old computer onto a drive you can carry, and have the recovery sheet to hand.
+2. Install AETERNA CRM on the new computer and choose *Restore from a backup* on the setup wizard's first screen. Point it at the backup and type the key from the sheet.
+3. Enter the licence key, the Companies House key (if the backup is older than the key) and the email provider's details if any.
+4. Once the new computer is working, uninstall from the old one and tick *Also remove my data*.
+
+## 11. Getting help
+
+About and help (the foot of the sidebar) writes a support email with this copy's version and system for your mail app; or info@bitopi.co.uk and 07555 221010. Leave clients' details out — support doesn't need them. If the app can't start, the message says which step failed; the start-up log is `%APPDATA%\AETERNA CRM\logs\startup.log`.
