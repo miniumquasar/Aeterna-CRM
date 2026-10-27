@@ -1,0 +1,212 @@
+/**
+ * The data dictionary: every table in the database, grouped by what it is
+ * for, with its grain (one row per what), how it links to a client, who may
+ * browse it, and how each column is shown. The Data explorer is driven from
+ * this list and the main process enforces it: hidden columns never leave
+ * the main process, sealed values are shown only as held or not, masked
+ * values as their last two characters. A test fails if a table exists that
+ * is not described here, so the dictionary stays complete.
+ *
+ * Pure TypeScript: no Node or browser APIs. Owned by the import domain.
+ */
+
+export type DictionaryDomainKey = 'clients' | 'people' | 'compliance' | 'payroll_pensions' | 'aml_quality' | 'work_billing' | 'communications' | 'references_access' | 'practice' | 'imports' | 'system'
+
+export interface DictionaryDomain {
+  key: DictionaryDomainKey
+  label: string
+  description: string
+}
+
+export const DICTIONARY_DOMAINS: readonly DictionaryDomain[] = [
+  { key: 'clients', label: 'Clients', description: 'Who the practice acts for: the client record, its services, sources of income, other names and links between clients.' },
+  { key: 'people', label: 'People', description: 'The people behind each client: contacts, directors, partners, members and trustees.' },
+  { key: 'compliance', label: 'Tax and compliance', description: 'What is due when, Self Assessment registrations, submissions to HMRC and onboarding marks.' },
+  { key: 'payroll_pensions', label: 'Payroll and pensions', description: 'PAYE schemes by tax year, and workplace pension duties.' },
+  { key: 'aml_quality', label: 'AML and data quality', description: 'Due diligence checks and the issues found in the data.' },
+  { key: 'work_billing', label: 'Work and billing', description: 'Tasks, work in progress, invoices and receipts.' },
+  { key: 'communications', label: 'Communications and documents', description: 'Emails, calls, meetings and notes, templates and stored documents.' },
+  { key: 'references_access', label: 'References and access', description: 'Every other reference a client is known by, agent authorisations, permissions and stored logins.' },
+  { key: 'practice', label: 'The practice', description: 'The firm itself, its references, the people who sign in and the licence.' },
+  { key: 'imports', label: 'Imports', description: 'Each workbook import, where every imported row came from, and every change an import made.' },
+  { key: 'system', label: 'System', description: 'The audit log, backups, notifications, sessions and settings.' }
+]
+
+/** How a table's rows belong to a client. */
+export type ClientLink =
+  /** A column holding the client's id. */
+  | { kind: 'column'; column: string }
+  /** A column pointing at a parent table that holds the client's id. */
+  | { kind: 'via'; column: string; table: string; key: string; clientColumn: string }
+
+/**
+ * Who sees a table on the Data explorer: 'everyone' (staff limited to their
+ * own clients' rows), 'managers' (partners and managers), or 'never'
+ * (secrets and internals: described, never browsed).
+ */
+export type Browse = 'everyone' | 'managers' | 'never'
+
+export type RegisterTreatment = 'shown' | 'masked' | 'money' | 'date' | 'instant' | 'bool' | 'sealed' | 'hidden'
+
+export interface TableSpec {
+  table: string
+  label: string
+  domain: DictionaryDomainKey
+  /** One row per … */
+  grain: string
+  description: string
+  client?: ClientLink
+  /** A second column naming a client (a link's other side). */
+  alsoClient?: string
+  browse: Browse
+  /** Never returned to the screen. */
+  hidden?: readonly string[]
+  /** Returned as •••• plus the last two characters. */
+  masked?: readonly string[]
+  /** Whole pence, shown as pounds (every `*_pence` column is money without being listed). */
+  money?: readonly string[]
+  /** Yes/no columns (0/1). */
+  bools?: readonly string[]
+  /** Default sort column. */
+  orderBy?: string
+  labels?: Readonly<Record<string, string>>
+}
+
+const CLIENT: ClientLink = { kind: 'column', column: 'client_id' }
+const BY = { created_by: 'Added by', updated_by: 'Last changed by' }
+
+export const DICTIONARY_TABLES: readonly TableSpec[] = [
+  // ── Clients ──────────────────────────────────────────────────────────────
+  {
+    table: 'clients', label: 'Clients', domain: 'clients', grain: 'client', browse: 'everyone',
+    description: 'The client record: identity, status, core tax references, address and the people who look after it.',
+    client: { kind: 'column', column: 'id' }, orderBy: 'name', bools: ['mtd_vat'],
+    labels: { ...BY, code: 'Client code', ct_utr: 'Corporation Tax UTR', utr: 'Self Assessment UTR', nino_enc: 'NI number', ch_auth_code_enc: 'Authentication code', mtd_vat: 'MTD for VAT', paye_ref: 'PAYE reference', accounts_office_ref: 'Accounts Office reference', assigned_to: 'Looked after by', partner_id: 'Responsible partner', legacy_ref: 'Workbook id', fee_pence: 'Fee' }
+  },
+  { table: 'client_services', label: 'Services', domain: 'clients', grain: 'service a client takes', browse: 'everyone', client: CLIENT, orderBy: 'service', bools: ['active'], labels: { ...BY, fee_pence: 'Fee' }, description: 'Each service the practice provides to a client, with its fee, how often it is charged and when it runs.' },
+  { table: 'client_income_sources', label: 'Sources of income', domain: 'clients', grain: 'source of income', browse: 'everyone', client: CLIENT, orderBy: 'kind', bools: ['active'], labels: BY, description: 'What a Self Assessment client earns from: employment, property, self-employment and so on.' },
+  { table: 'client_other_names', label: 'Other names', domain: 'clients', grain: 'other name for a client', browse: 'everyone', client: CLIENT, orderBy: 'name', labels: { ...BY, name_key: 'Matching key' }, description: 'Trading names, former names and other names a client is known by, found by search and Go to….' },
+  { table: 'client_links', label: 'Links between clients', domain: 'clients', grain: 'link from one client to another', browse: 'everyone', client: { kind: 'column', column: 'from_client_id' }, alsoClient: 'to_client_id', orderBy: 'kind', labels: { ...BY, from_client_id: 'Client', to_client_id: 'Linked client' }, description: 'Directors of companies, spouses and partners, group companies and connected businesses, read from both sides.' },
+
+  // ── People ───────────────────────────────────────────────────────────────
+  { table: 'client_contacts', label: 'Contacts and directors', domain: 'people', grain: 'person connected to a client', browse: 'everyone', client: CLIENT, orderBy: 'name', bools: ['is_primary'], labels: { ...BY, ch_personal_code: 'Companies House personal code', idv_status: 'Identity verification' }, description: 'Primary contacts, directors, PSCs, payroll and bookkeeping contacts, with Companies House identity verification.' },
+  { table: 'client_members', label: 'Partners, members and trustees', domain: 'people', grain: 'person on a client’s own register', browse: 'everyone', client: CLIENT, orderBy: 'name', labels: { ...BY, nino_enc: 'NI number', share_basis_points: 'Share (basis points)', capital_pence: 'Capital' }, description: 'Partners, LLP members, trustees, settlors and beneficiaries, their shares and capital. NI numbers are held sealed.' },
+
+  // ── Tax and compliance ───────────────────────────────────────────────────
+  { table: 'deadlines', label: 'Deadlines', domain: 'compliance', grain: 'deadline for one period', browse: 'everyone', client: CLIENT, orderBy: 'due_date', labels: { ...BY, assignee_id: 'Looked after by', done_by: 'Done by', rule: 'Rule version' }, description: 'Every statutory deadline worked out for a client, added by hand or brought in by an import: the period, the due date, why it is due then, and whether it is filed or not needed.' },
+  { table: 'sa_registrations', label: 'Self Assessment registrations', domain: 'compliance', grain: 'Self Assessment registration', browse: 'everyone', client: CLIENT, orderBy: 'utr', labels: BY, description: 'Who files Self Assessment, how, and for which years.' },
+  { table: 'hmrc_submission_log', label: 'HMRC submissions', domain: 'compliance', grain: 'submission to HMRC', browse: 'everyone', client: CLIENT, orderBy: 'submitted_on', labels: { ...BY, amount_pence: 'Tax due', submitted_by: 'Submitted by' }, description: 'Returns sent to HMRC, with references and outcomes. A record the practice must keep.' },
+  { table: 'onboarding_marks', label: 'Onboarding marks', domain: 'compliance', grain: 'requirement marked by hand', browse: 'everyone', client: CLIENT, orderBy: 'requirement', labels: { marked_by: 'Marked by' }, description: 'Onboarding requirements a person marked provided or waived (with a reason). The gaps themselves are worked out from the record each time.' },
+
+  // ── Payroll and pensions ─────────────────────────────────────────────────
+  { table: 'payroll_schemes', label: 'PAYE schemes', domain: 'payroll_pensions', grain: 'PAYE scheme', browse: 'everyone', client: CLIENT, orderBy: 'paye_reference', bools: ['cis_contractor'], labels: { ...BY, paye_reference: 'PAYE reference', accounts_office_ref: 'Accounts Office reference', payroll_contact_id: 'Payroll contact', cis_contractor: 'CIS contractor' }, description: 'Employer PAYE and Accounts Office references, pay frequency and whether the scheme is running.' },
+  { table: 'payroll_scheme_years', label: 'Payroll years', domain: 'payroll_pensions', grain: 'PAYE scheme per tax year', browse: 'everyone', client: { kind: 'via', column: 'scheme_id', table: 'payroll_schemes', key: 'id', clientColumn: 'client_id' }, orderBy: 'tax_year', labels: { ...BY, scheme_id: 'Scheme', rti_status: 'RTI status', cis_subcontractors: 'CIS subcontractors' }, description: 'Employees, CIS subcontractors and the RTI position for each scheme and tax year.' },
+  { table: 'pension_schemes', label: 'Workplace pensions', domain: 'payroll_pensions', grain: 'pension scheme', browse: 'everyone', client: CLIENT, orderBy: 'provider', labels: { ...BY, letter_code: 'Pensions Regulator letter code' }, description: 'Auto-enrolment duties, the provider and the declaration of compliance. The duties start date drives the re-declaration deadlines.' },
+
+  // ── AML and data quality ─────────────────────────────────────────────────
+  { table: 'aml_checks', label: 'AML checks', domain: 'aml_quality', grain: 'due diligence check', browse: 'everyone', client: CLIENT, orderBy: 'checked_on', bools: ['edd_done'], labels: { ...BY, edd_done: 'Enhanced due diligence done', edd_notes: 'Enhanced due diligence notes', id_type: 'ID evidence', id_number_enc: 'ID number', id_expires_on: 'ID expires on', pep_outcome: 'PEP screening', checked_by: 'Checked by' }, description: 'Risk rating, customer due diligence, identity evidence (its number sealed), PEP and sanctions screening and the review date. Kept five years after the relationship ends.' },
+  { table: 'data_issues', label: 'Data issues', domain: 'aml_quality', grain: 'issue found in the data', browse: 'everyone', client: CLIENT, orderBy: 'severity', labels: { resolved_by: 'Resolved by', status_by: 'Status changed by', dedupe_key: 'Key' }, description: 'Problems found in the data — references that fail their check, import findings, rows that did not join — with what to do and whether it is resolved or waived.' },
+
+  // ── Work and billing ─────────────────────────────────────────────────────
+  { table: 'tasks', label: 'Tasks', domain: 'work_billing', grain: 'task', browse: 'everyone', client: CLIENT, orderBy: 'due_date', labels: { ...BY, assignee_id: 'Assigned to', deadline_id: 'Deadline', done_by: 'Done by' }, description: 'Work to do, who does it and by when, linked to a client and a deadline.' },
+  { table: 'wip_entries', label: 'Work in progress', domain: 'work_billing', grain: 'time or work entry', browse: 'everyone', client: CLIENT, orderBy: 'entry_date', bools: ['billable'], labels: { ...BY, rate_pence: 'Rate (per hour)', value_pence: 'Value', person_id: 'Person', invoice_id: 'Invoice' }, description: 'Time and work recorded against clients, with rate and value, and the invoice it was billed on.' },
+  { table: 'invoices', label: 'Invoices', domain: 'work_billing', grain: 'invoice or credit note', browse: 'everyone', client: CLIENT, orderBy: 'invoice_date', labels: { ...BY, net_pence: 'Net', vat_pence: 'VAT', gross_pence: 'Total', credits_invoice_id: 'Credits invoice', issued_by: 'Issued by' }, description: 'Invoices raised and credit notes, their amounts and VAT, and whether they are paid or cancelled. A record the practice must keep.' },
+  { table: 'invoice_lines', label: 'Invoice lines', domain: 'work_billing', grain: 'line on an invoice', browse: 'everyone', client: { kind: 'via', column: 'invoice_id', table: 'invoices', key: 'id', clientColumn: 'client_id' }, orderBy: 'invoice_id', labels: { net_pence: 'Net', vat_pence: 'VAT', invoice_id: 'Invoice' }, description: 'Each line of an invoice: the description, service, net amount and VAT.' },
+  { table: 'receipts', label: 'Receipts', domain: 'work_billing', grain: 'payment received', browse: 'everyone', client: CLIENT, orderBy: 'received_on', labels: { ...BY, amount_pence: 'Amount', invoice_id: 'Invoice', recorded_by: 'Recorded by' }, description: 'Money received, optionally against a particular invoice. A record the practice must keep.' },
+
+  // ── Communications and documents ─────────────────────────────────────────
+  { table: 'communications', label: 'Communications', domain: 'communications', grain: 'email, message, call, meeting or note', browse: 'everyone', client: CLIENT, orderBy: 'happened_at', labels: { ...BY, author_id: 'By', follow_up_done_by: 'Follow-up done by', message_id: 'Message id', template_key: 'Template' }, description: 'Every email, WhatsApp message, call, meeting and note with a client, with follow-ups.' },
+  { table: 'email_templates', label: 'Email templates', domain: 'communications', grain: 'template', browse: 'everyone', orderBy: 'name', bools: ['built_in'], labels: { ...BY, built_in: 'Built in' }, description: 'Practice templates with merge fields, including the built-in ones.' },
+  { table: 'documents', label: 'Documents', domain: 'communications', grain: 'stored document', browse: 'everyone', client: CLIENT, orderBy: 'created_at', labels: { ...BY, rel_path: 'Path in the documents folder', size_bytes: 'Size (bytes)', added_by: 'Added by' }, description: 'Files stored for each client in the documents folder, included in backups. A record the practice must keep.' },
+
+  // ── References and access ────────────────────────────────────────────────
+  { table: 'client_identifiers', label: 'Further references', domain: 'references_access', grain: 'reference', browse: 'everyone', client: CLIENT, orderBy: 'kind', labels: { ...BY, note_verdict: 'Check' }, description: 'CIS, EORI, TRS, CGT property account, SDLT, charity and every other reference beyond the client record, each checked by its own rule.' },
+  { table: 'agent_authorisations', label: 'Agent authorisations', domain: 'references_access', grain: 'tax service per client', browse: 'everyone', client: CLIENT, orderBy: 'service', hidden: ['code_enc', 'code_key_version'], labels: BY, description: 'Whether the practice is authorised for each tax, how, the dates, and whether a posted code is waiting. The code itself is sealed in the vault and never shown here.' },
+  { table: 'credential_consents', label: 'Permission to hold sign-ins', domain: 'references_access', grain: 'permission given (history kept)', browse: 'everyone', client: CLIENT, orderBy: 'given_on', labels: { recorded_by: 'Recorded by', withdrawn_by: 'Withdrawn by' }, description: 'Each client’s permission for the practice to hold their government sign-in, and when it was withdrawn.' },
+  { table: 'credential_vault', label: 'Stored logins', domain: 'references_access', grain: 'login', browse: 'everyone', client: CLIENT, orderBy: 'platform', labels: { ...BY, login_id: 'User id', url: 'Web address' }, description: 'Portal logins for clients and the practice. Their secrets are sealed in a separate table that is never shown here.' },
+  { table: 'credential_secrets', label: 'Stored secrets', domain: 'references_access', grain: 'secret of a login', browse: 'never', description: 'The sealed secrets of stored logins (passwords, recovery words, backup codes). Never shown; opened one at a time from Stored logins, with every reveal recorded.' },
+  { table: 'vault_keys', label: 'Vault key settings', domain: 'references_access', grain: 'vault key version', browse: 'never', description: 'How the vault key is derived from the passphrase, and a check value. Never the key or the passphrase.' },
+
+  // ── The practice ─────────────────────────────────────────────────────────
+  { table: 'firm', label: 'The firm', domain: 'practice', grain: 'firm', browse: 'managers', orderBy: 'name', labels: { updated_by: 'Last changed by', paye_ref: 'PAYE reference' }, description: 'The firm’s name, address, contact details and its own tax references.' },
+  { table: 'practice_identifiers', label: 'Practice references', domain: 'practice', grain: 'reference', browse: 'managers', orderBy: 'kind', labels: { ...BY, note_verdict: 'Check' }, description: 'Agent codes, the agent reference number, AML supervision, ICO, professional body, insurance, ACSP and the firm’s other references, with renewal dates.' },
+  {
+    table: 'users', label: 'People who sign in', domain: 'practice', grain: 'person with a sign-in', browse: 'managers', orderBy: 'name',
+    hidden: ['password_hash'], bools: ['active', 'must_change_password'], labels: { ...BY, must_change_password: 'Must change password', failed_sign_ins: 'Failed sign-ins', idle_minutes: 'Signed out after (minutes)' },
+    description: 'Everyone who can sign in, with their role, last sign-in and sign-out time. Passwords are stored only as scrypt hashes and never shown.'
+  },
+  { table: 'invites', label: 'Invitations', domain: 'practice', grain: 'invitation', browse: 'never', description: 'Single-use, expiring invitations to join the practice, stored only as hashes.' },
+  { table: 'licence_keys', label: 'Licence keys', domain: 'practice', grain: 'key entered on this PC', browse: 'managers', orderBy: 'entered_at', bools: ['machine_bound'], labels: { key_id: 'Key id', entered_by: 'Entered by', entered_by_name: 'Entered by (name)' }, description: 'Every licence key entered on this PC: the firm it names, the term it covers and when it was entered.' },
+  { table: 'licence_state', label: 'Licence state', domain: 'practice', grain: 'sealed licence record', browse: 'never', description: 'The sealed trial and licence state, so winding the clock back adds nothing.' },
+
+  // ── Imports ──────────────────────────────────────────────────────────────
+  { table: 'import_batches', label: 'Imports', domain: 'imports', grain: 'import run', browse: 'managers', orderBy: 'committed_at', labels: { batch_uid: 'Batch id', file_sha256: 'File SHA-256', plan_fingerprint: 'Plan fingerprint', committed_by: 'Imported by', undone_by: 'Undone by', stats_json: 'Totals' }, description: 'Each import of the master workbook: the file and its SHA-256, the plan fingerprint, who imported it and whether it was undone.' },
+  { table: 'import_links', label: 'Imported rows', domain: 'imports', grain: 'imported row', browse: 'managers', orderBy: 'entity_table', hidden: ['snapshot_json'], labels: { entity_table: 'Register', external_key: 'Source row', entity_id: 'Record id', first_batch_id: 'First import', last_batch_id: 'Last import' }, description: 'Which source row each record came from, so a re-import updates it rather than adding it again. The merge base is not shown.' },
+  { table: 'import_changes', label: 'Import changes', domain: 'imports', grain: 'row changed by an import', browse: 'managers', orderBy: 'id', hidden: ['before_json', 'after_json', 'prev_link_json'], bools: ['link_created'], labels: { batch_id: 'Import', entity_table: 'Register', external_key: 'Source row', entity_id: 'Record id', link_created: 'Link made' }, description: 'Every row an import added, changed or linked, in order, so the latest import can be undone. The row snapshots are not shown.' },
+
+  // ── System ───────────────────────────────────────────────────────────────
+  { table: 'audit_log', label: 'Audit log', domain: 'system', grain: 'recorded action', browse: 'managers', orderBy: 'id', hidden: ['prev_hash', 'hash'], labels: { actor_kind: 'Who (kind)', actor_id: 'Who (id)', actor_name: 'Who', before_json: 'Before', after_json: 'After' }, description: 'Who changed or looked at what, and when, hash-chained so changes made outside the app show. Secret values are never written here. Security → Audit log reads it in words.' },
+  { table: 'backups', label: 'Backups', domain: 'system', grain: 'backup', browse: 'managers', orderBy: 'created_at', bools: ['test_ok'], labels: { made_by: 'Made by', tested_by: 'Tested by', bytes: 'Size (bytes)', documents_bytes: 'Documents (bytes)', key_fingerprint: 'Key fingerprint', test_ok: 'Test passed' }, description: 'Backups taken: where they are, who made them, what they hold and when each was last tested.' },
+  { table: 'backup_document_hashes', label: 'Backup fingerprints', domain: 'system', grain: 'stored document', browse: 'never', description: 'Fingerprints of stored documents, so a backup reads a document again only when it has changed.' },
+  { table: 'recovery_sheets', label: 'Recovery sheets', domain: 'system', grain: 'sheet saved or printed', browse: 'managers', orderBy: 'created_at', labels: { key_fingerprint: 'Key fingerprint', user_id: 'By (id)', user_name: 'By' }, description: 'Each time the recovery sheet was saved or printed, by whom, and for which key.' },
+  { table: 'notifications', label: 'Notifications', domain: 'system', grain: 'notification to a person or audience', browse: 'managers', orderBy: 'created_at', labels: { recipient_id: 'To', subject_key: 'Subject', dedupe_key: 'Key', route_params: 'Opens with' }, description: 'What each person has been told about — deadlines, follow-ups, renewals, backups, the licence — and when it was marked done.' },
+  { table: 'sessions', label: 'Sessions', domain: 'system', grain: 'signed-in window', browse: 'never', description: 'Each signed-in window and how it ended. The session id never leaves the main process.' },
+  { table: 'sign_in_events', label: 'Sign-in history', domain: 'system', grain: 'attempt to sign in', browse: 'managers', orderBy: 'created_at', labels: { user_id: 'Person' }, description: 'Every attempt to sign in and its outcome. Security → Sign-in history shows it.' },
+  { table: 'settings', label: 'Settings', domain: 'system', grain: 'setting', browse: 'never', description: 'Application settings as JSON values by group and key. Changed on the screens that own them.' },
+  { table: 'app_meta', label: 'Installation facts', domain: 'system', grain: 'fact', browse: 'never', description: 'Facts about this installation: its id, when it was created, the audit chain’s head, the last client code given.' },
+  { table: 'schema_migrations', label: 'Schema versions', domain: 'system', grain: 'database change applied', browse: 'never', description: 'The database changes applied, in order.' }
+]
+
+const BY_TABLE = new Map(DICTIONARY_TABLES.map((t) => [t.table, t]))
+
+export const tableSpec = (table: string): TableSpec | undefined => BY_TABLE.get(table)
+
+export const tablesIn = (domain: DictionaryDomainKey): TableSpec[] => DICTIONARY_TABLES.filter((t) => t.domain === domain)
+
+/** 'client contacts' for client_contacts: the dictionary's label in lower case, else the table's own name in words. */
+export function tableWords(table: string): string {
+  const spec = tableSpec(table)
+  return (spec?.label ?? table.replace(/_/g, ' ')).toLowerCase()
+}
+
+// ── Column labels ───────────────────────────────────────────────────────────
+
+const WORDS: Readonly<Record<string, string>> = {
+  utr: 'UTR', vat: 'VAT', paye: 'PAYE', nino: 'NI number', ct: 'CT', sa: 'SA', aml: 'AML', edd: 'EDD', pep: 'PEP', id: 'id', idv: 'IDV',
+  mtd: 'MTD', rti: 'RTI', cis: 'CIS', url: 'web address', json: 'JSON', sha256: 'SHA-256', uid: 'uid', ch: 'Companies House', ref: 'reference',
+  enc: '(sealed)', dob: 'date of birth', kdf: 'key derivation', eps: 'EPS', ico: 'ICO', hmrc: 'HMRC', ms: '(ms)', rel: 'relative path'
+}
+
+/** "accounts_office_ref" → "Accounts office reference"; a table's own labels win; money columns lose their "_pence". */
+export function columnLabel(table: string, column: string): string {
+  const own = tableSpec(table)?.labels?.[column]
+  if (own) return own
+  if (column === 'id') return 'Id'
+  if (column === 'client_id') return 'Client'
+  if (column === 'created_at') return 'Created'
+  if (column === 'updated_at') return 'Last changed'
+  const words = column.replace(/_pence$/, '').split('_').filter(Boolean).map((w) => WORDS[w] ?? w)
+  const text = words.join(' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** How a column is treated: hidden, sealed, masked, money, a date, an instant, yes/no, or shown as is. */
+export function columnTreatment(table: string, column: string): RegisterTreatment {
+  const spec = tableSpec(table)
+  if (!spec) return 'hidden'
+  if (spec.hidden?.includes(column)) return 'hidden'
+  if (column.endsWith('_enc')) return 'sealed'
+  if (spec.masked?.includes(column)) return 'masked'
+  if (column.endsWith('_pence') || spec.money?.includes(column)) return 'money'
+  if (spec.bools?.includes(column)) return 'bool'
+  if (column.endsWith('_at') || column === 'last_seen_at') return 'instant'
+  if (column.endsWith('_on') || column.endsWith('_date') || column === 'period_end' || column === 'period_start' || column === 'due_date') return 'date'
+  return 'shown'
+}
+
+/** "AB123456C" → "•••••••6C". */
+export function maskValue(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null
+  const s = String(value)
+  return s.length <= 2 ? '••' : '•'.repeat(Math.min(8, s.length - 2)) + s.slice(-2)
+}

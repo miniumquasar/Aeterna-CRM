@@ -1,0 +1,185 @@
+/**
+ * The import domain's handlers' logic: the status the Import screen, the
+ * settings section and the setup step read; the file chosen behind a token;
+ * the dry run; the commit of exactly what was previewed; undo; saving the
+ * report; and the workbook's passwords, handed to the vault's loader after
+ * the clients' permission.
+ */
+import { writeFileSync } from 'node:fs'
+import { basename } from 'node:path'
+import type { ImportBatch, ImportClientMatching, ImportCommitResult, ImportFileToken, ImportPasswordsPreview, ImportPreview, ImportSaveReportResult, ImportStatus, ImportTableStats, ImportUndoResult } from '@shared/contracts/import'
+import type { WorkbookLoginLoadResult } from '@shared/contracts/references'
+import { roleAtLeast, type Actor } from '@shared/domain/roles'
+import { recordChange } from '../access/audit'
+import { requireRole } from '../access/policy'
+import { firmName } from '../auth'
+import { backupPlatform } from '../backup/platform'
+import type { Db } from '../db/connection'
+import { UserFacingError } from '../ipc/errors'
+import { record, requiredId, requiredText } from '../ipc/input'
+import { licensedFileName } from '../licence/gate'
+import { loadWorkbookLogins, previewWorkbookLogins, vaultStatus } from '../references'
+import { writeFileAtomic } from '../system/atomic-write'
+import { ADAPTERS, detectAdapter } from './adapters'
+import { forgetWorkbook } from './adapters/master-workbook'
+import { commitPreviewed, describeFile, listImportBatches, previewImport, undoImport, workbookLogins } from './pipeline'
+import { importPlatform } from './platform'
+import { forgetSelection, rememberSelection, selectionFor } from './selections'
+
+const emptyTotals = (): ImportTableStats => ({ insert: 0, update: 0, unchanged: 0, link: 0, conflicts: 0 })
+
+function toBatch(r: Record<string, unknown>, latestCommittedId: number | null, canCommit: boolean): ImportBatch {
+  let stats: { totals?: ImportTableStats; clientMatching?: ImportClientMatching } = {}
+  try {
+    stats = JSON.parse(String(r.stats_json ?? '{}')) as typeof stats
+  } catch {
+    stats = {}
+  }
+  const id = Number(r.id)
+  const status = r.status === 'undone' ? 'undone' : 'committed'
+  return {
+    id,
+    fileName: String(r.file_name),
+    fileSha256: String(r.file_sha256),
+    fileSize: Number(r.file_size),
+    adapterLabel: ADAPTERS.find((a) => a.id === r.adapter_id)?.label ?? String(r.adapter_id),
+    status,
+    committedAt: String(r.committed_at),
+    committedBy: typeof r.committed_by === 'number' && typeof r.committed_by_name === 'string' ? { id: r.committed_by, name: r.committed_by_name } : null,
+    undoneAt: (r.undone_at as string | null) ?? null,
+    undoneBy: typeof r.undone_by === 'number' && typeof r.undone_by_name === 'string' ? { id: r.undone_by, name: r.undone_by_name } : null,
+    totals: stats.totals ?? emptyTotals(),
+    clientMatching: stats.clientMatching ?? null,
+    canUndo: canCommit && status === 'committed' && id === latestCommittedId
+  }
+}
+
+/** Whether any import is still in place (the setup wizard's probe). */
+export function importDone(db: Db): boolean {
+  return !!db.prepare("SELECT 1 FROM import_batches WHERE status = 'committed' LIMIT 1").get()
+}
+
+export function importStatus(db: Db, actor: Actor): ImportStatus {
+  const canPreview = roleAtLeast(actor.role, 'manager')
+  const canCommit = roleAtLeast(actor.role, 'partner')
+  const rows = canPreview ? listImportBatches(db) : []
+  const latestCommittedId = (db.prepare("SELECT MAX(id) AS id FROM import_batches WHERE status = 'committed'").get() as { id: number | null }).id
+  const batches = rows.map((r) => toBatch(r, latestCommittedId, canCommit))
+  const total = (db.prepare('SELECT COUNT(*) AS n FROM clients').get() as { n: number }).n
+  const imported = (db.prepare("SELECT COUNT(DISTINCT entity_id) AS n FROM import_links WHERE entity_table = 'clients'").get() as { n: number }).n
+  return {
+    imported: latestCommittedId !== null,
+    latest: batches.find((b) => b.id === latestCommittedId) ?? null,
+    batches,
+    clients: { total, imported },
+    can: { preview: canPreview, commit: canCommit }
+  }
+}
+
+/** Opens the file dialog and remembers the chosen file behind a token. Null when cancelled. */
+export async function chooseFile(actor: Actor, now: Date): Promise<ImportFileToken | null> {
+  requireRole(actor, 'manager', 'choose a workbook to import')
+  const path = await importPlatform().chooseWorkbook()
+  if (!path) return null
+  forgetWorkbook()
+  const file = await describeFile(path)
+  const adapter = await detectAdapter(file)
+  const sheets = adapter ? [] : await ADAPTERS[0].sheets(file)
+  const s = rememberSelection(file, now)
+  return { token: s.token, fileName: file.name, size: file.size, adapter: adapter ? { id: adapter.id, label: adapter.label } : null, sheets }
+}
+
+const tokenOf = (req: unknown): string => requiredText(record(req).token, 'token', 'The file')
+
+/** The dry run of the chosen file as it is on disk now. */
+export async function preview(db: Db, actor: Actor, req: unknown, now: Date): Promise<ImportPreview> {
+  requireRole(actor, 'manager', 'preview an import')
+  const s = selectionFor(tokenOf(req), now)
+  const current = await describeFile(s.file.path)
+  if (current.sha256 !== s.file.sha256) forgetWorkbook()
+  s.file = current
+  const run = await previewImport(db, s.file, {}, now)
+  s.preview = { fingerprint: run.report.fingerprint, today: run.report.today, markdown: run.markdown }
+  return { token: s.token, fingerprint: run.report.fingerprint, report: run.report, markdown: run.markdown }
+}
+
+/** Writes exactly the previewed plan. Partners only. */
+export async function commit(db: Db, actor: Actor, req: unknown, now: Date): Promise<ImportCommitResult> {
+  requireRole(actor, 'partner', 'import the workbook')
+  const body = record(req)
+  const s = selectionFor(body.token, now)
+  const fingerprint = typeof body.fingerprint === 'string' ? body.fingerprint : ''
+  if (!/^[0-9a-f]{64}$/.test(fingerprint) || !s.preview || s.preview.fingerprint !== fingerprint) throw new UserFacingError('conflict', 'Preview the workbook and check the report before importing it.')
+  const current = await describeFile(s.file.path)
+  if (current.sha256 !== s.file.sha256) {
+    forgetWorkbook()
+    throw new UserFacingError('conflict', 'The workbook has changed since it was previewed. Preview it again.')
+  }
+  const done = await commitPreviewed(db, actor, current, fingerprint, { today: s.preview.today }, now)
+  s.preview = null
+  return done
+}
+
+export function undo(db: Db, actor: Actor, req: unknown, now: Date): ImportUndoResult {
+  requireRole(actor, 'partner', 'undo an import')
+  const batchId = requiredId(record(req).batchId, 'batchId', 'The import')
+  return undoImport(db, actor, batchId, now)
+}
+
+/** Saves the last preview's report as a Markdown file the person chooses. */
+export async function saveReport(db: Db, actor: Actor, req: unknown, now: Date): Promise<ImportSaveReportResult> {
+  requireRole(actor, 'manager', 'save the import report')
+  const s = selectionFor(tokenOf(req), now)
+  if (!s.preview) throw new UserFacingError('conflict', 'Preview the workbook first; the report is what gets saved.')
+  const suggested = licensedFileName('Import preview', 'md', firmName(db), now)
+  const path = await backupPlatform().chooseSavePath({ title: 'Save the import report', defaultPath: suggested, filters: [{ name: 'Markdown', extensions: ['md'] }] })
+  if (!path) return { saved: false, path: null }
+  try {
+    writeFileAtomic(path, s.preview.markdown)
+  } catch {
+    writeFileSync(path, s.preview.markdown)
+  }
+  recordChange(db, actor, { action: 'import.saveReport', entity: 'import_batch', entityId: null, summary: `Saved the import report for ${s.file.name} as ${basename(path)}`, after: { file: s.file.name, sha256: s.file.sha256, fingerprint: s.preview.fingerprint, saved_as: basename(path) } }, now)
+  return { saved: true, path }
+}
+
+/** The Credentials sheet as the vault would load it: outcomes and counts, never a password. */
+export async function previewPasswords(db: Db, actor: Actor, req: unknown, now: Date): Promise<ImportPasswordsPreview> {
+  requireRole(actor, 'manager', 'load passwords')
+  const s = selectionFor(tokenOf(req), now)
+  const current = await describeFile(s.file.path)
+  if (current.sha256 !== s.file.sha256) forgetWorkbook()
+  s.file = current
+  const { rows, unmatched } = await workbookLogins(db, s.file, {}, now)
+  const preview = previewWorkbookLogins(db, actor, { sha256: s.file.sha256, rows }, now)
+  s.passwords = { fingerprint: preview.fingerprint }
+  return { token: s.token, preview, vault: vaultStatus(db, actor, now), unmatchedClientIds: unmatched }
+}
+
+/** Loads exactly the previewed passwords into the vault, through the references domain. */
+export async function loadPasswords(db: Db, actor: Actor, req: unknown, now: Date): Promise<WorkbookLoginLoadResult> {
+  requireRole(actor, 'manager', 'load passwords')
+  const body = record(req)
+  const s = selectionFor(body.token, now)
+  const fingerprint = typeof body.fingerprint === 'string' ? body.fingerprint : ''
+  if (!s.passwords || s.passwords.fingerprint !== fingerprint) throw new UserFacingError('conflict', 'Preview the passwords again before loading them.')
+  const current = await describeFile(s.file.path)
+  if (current.sha256 !== s.file.sha256) {
+    forgetWorkbook()
+    throw new UserFacingError('conflict', 'The workbook has changed since the passwords were previewed. Preview them again.')
+  }
+  const { rows } = await workbookLogins(db, s.file, {}, now)
+  const result = loadWorkbookLogins(db, actor, { sha256: s.file.sha256, rows }, fingerprint, now)
+  s.passwords = null
+  return result
+}
+
+/** Forgets a chosen file (after the screen is done with it). */
+export function forgetFile(token: string): void {
+  forgetSelection(token)
+}
+
+/** How many imports a person made (they can't be removed from the practice while any names them). */
+export function countImportsBy(db: Db, userId: number): number {
+  return (db.prepare('SELECT COUNT(*) AS n FROM import_batches WHERE committed_by = ? OR undone_by = ?').get(userId, userId) as { n: number }).n
+}

@@ -1,0 +1,41 @@
+/**
+ * The one place the import domain touches Electron's dialogs: choosing the
+ * workbook. Saving the report and opening folders go through the backup
+ * domain's platform (backupPlatform()). Tests swap this for a fake with
+ * setImportPlatform().
+ */
+import { PRODUCT_NAME } from '@shared/product'
+
+export interface ImportPlatform {
+  /** The workbook to import, or null when the person cancelled. */
+  chooseWorkbook(): Promise<string | null>
+}
+
+export const electronImportPlatform: ImportPlatform = {
+  async chooseWorkbook() {
+    const { dialog } = await import('electron')
+    const { getMainWindow } = await import('../app/window')
+    const parent = getMainWindow()
+    const options: Electron.OpenDialogOptions = {
+      title: `Choose the master workbook to import into ${PRODUCT_NAME}`,
+      buttonLabel: 'Choose workbook',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Excel workbooks', extensions: ['xlsx'] },
+        { name: 'All files', extensions: ['*'] }
+      ]
+    }
+    const r = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+  }
+}
+
+let current: ImportPlatform | null = null
+
+export function setImportPlatform(next: ImportPlatform | null): void {
+  current = next
+}
+
+export function importPlatform(): ImportPlatform {
+  return current ?? electronImportPlatform
+}
