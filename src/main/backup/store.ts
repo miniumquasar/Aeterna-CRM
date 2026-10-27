@@ -11,7 +11,7 @@
  * subfolder named after the key's fingerprint, so two PCs backing up to the
  * same place never mix their files.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync, type Dirent } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, type Dirent } from 'node:fs'
 import { join } from 'node:path'
 import { PRODUCT_NAME } from '@shared/product'
 import { licensedFileName } from '@shared/contracts/licence'
@@ -59,6 +59,8 @@ export function readme(fingerprint: string): string {
     '',
     `These backups need the database key with the fingerprint ${fingerprint}.`,
     'The key is on the recovery sheet a partner printed or saved from the app.',
+    'A backup made before a restore changed the key needs the sheet for that',
+    'key instead: the app names its fingerprint when you choose the file.',
     '',
     `Keep this folder together. Each .${BACKUP_EXTENSION} file holds the practice`,
     'database and the list of stored documents; the documents themselves are in',
@@ -76,11 +78,17 @@ export function readme(fingerprint: string): string {
   ].join('\r\n')
 }
 
-/** Creates the folder, its documents folder and its README. */
+/** Creates the folder, its documents folder and its README (written again when it names another key, after a restore changed it). */
 export function ensureStore(store: string, fingerprint: string): void {
   mkdirSync(join(store, DOCUMENTS), { recursive: true, mode: 0o700 })
   const notes = join(store, README)
-  if (!existsSync(notes)) writeFileSync(notes, readme(fingerprint), { mode: 0o644 })
+  let current: string | null = null
+  try {
+    current = readFileSync(notes, 'utf8')
+  } catch {
+    current = null
+  }
+  if (current === null || !current.includes(`fingerprint ${fingerprint}.`)) writeFileSync(notes, readme(fingerprint), { mode: 0o644 })
 }
 
 /** Backup files in the folder, by name. */

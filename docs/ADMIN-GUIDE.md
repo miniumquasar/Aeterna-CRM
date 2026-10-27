@@ -19,7 +19,7 @@ For the partner or manager who looks after the practice's installation: people a
 
 ## 3. Backups and the recovery sheet — Settings → Backups
 
-A backup is a verified copy of the encrypted database and every stored document. One is made automatically each day at the chosen time (and at the next start if that was missed), and the newest 14 are kept. *Back up now* makes one at any time.
+A backup is a verified copy of the encrypted database and every stored document. One is made automatically each day at the chosen time (and at the next start if that was missed), and the newest 14 are kept. No automatic backup is made while nobody can sign in (a new installation, or after a damaged database was set aside and an empty one started), so the backups already in the folder stay ready to restore; and while the newest backup holds no clients, older ones that do are kept as well. *Back up now* makes one at any time.
 
 - **Where:** choose a backup folder on another drive, a NAS or a USB drive. A folder in the app's own data folder is lost with the computer. Home and Security say when the last backup was made and whether the folder can be reached.
 - **The recovery sheet** holds the encryption key. Without it, a backup can't be opened on another computer, and if the key file beside the database is lost the database can't be opened at all. Save it as a PDF or print it from Settings → Backups or Security, seal it, and keep it locked away apart from the computer. The sheet asks for your password again.

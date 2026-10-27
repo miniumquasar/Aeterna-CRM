@@ -6,19 +6,30 @@
  * person-link checks and restore on a new PC during setup.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { recoveryGroups } from '@shared/contracts/backup'
 import { addStartupNotice, clearStartupNotices } from '@main/app/notices'
 import { personLinks, resetPersonLinkChecks } from '@main/auth/person-links'
 import { clearAllReauth } from '@main/auth/reauth'
 import { clearSetupProbes, setupProgressStates } from '@main/auth/setup-state'
-import { backupEnvironment } from '@main/backup/environment'
-import { readPendingRestore, restoreMarkerPath } from '@main/backup/restore'
+import { createMemoryLogger } from '@main/app/logger'
+import { backupEnvironment, forgetBackupKeys } from '@main/backup/environment'
+import { readBackupHeader } from '@main/backup/file'
+import { readPendingRestore, restoreMarkerPath, testBackup } from '@main/backup/restore'
+import { blobsIn } from '@main/backup/store'
 import { runAutomaticIfDue } from '@main/backup/service'
+import { openDatabase, setAside, type Db } from '@main/db/connection'
+import { writeDatabaseKey } from '@main/db/key-file'
+import { migrate } from '@main/db/migrate'
+import { MIGRATIONS } from '@main/db/migrations'
+import { dailyTick } from '@main/ipc/backup'
 import { registeredJobs } from '@main/jobs'
+import { initFieldCrypto } from '@main/security/field-crypto'
 import { keyFingerprint } from '@main/security/recovery-sheet'
+import { TEST_PASSWORD, TEST_SCRYPT_COST, actorFor } from '../../helpers/db'
 import { createTestIpc } from '../../helpers/ipc'
+import { hashPassword } from '@main/auth/passwords'
 import { KEY, OTHER_KEY, cleanUp, kit, practice, scratch, fakePlatform } from './helpers'
 
 afterEach(() => {
@@ -269,6 +280,103 @@ describe('the daily backup job', () => {
     const status = await k.ipc.ok('system.databaseStatus', undefined)
     expect(status.backup?.problem).toMatch(/automatic backup .* didn’t work/)
     expect(await runAutomaticIfDue(k.p.db, env.env, () => new Date(now.getTime() + 60_000), sink)).toEqual({ ran: false })
+  })
+
+  it('leaves the good backups alone while a damaged database is set aside and nobody can sign in, and keeps them once set up afresh', async () => {
+    const k = kit()
+    const first = backupEnvironment(k.p.db)
+    if (!first.ok) throw new Error(first.reason)
+    const sink = (): void => undefined
+    let now = new Date(2026, 9, 1, 13, 0)
+    for (let day = 0; day < 14; day++) {
+      expect(await runAutomaticIfDue(k.p.db, first.env, () => now, sink)).toMatchObject({ ran: true })
+      now = new Date(now.getTime() + 24 * 3_600_000)
+    }
+    const filesHolding = async (): Promise<number[]> => {
+      const names = readdirSync(k.p.paths.backups).filter((f) => f.endsWith('.aeterna'))
+      return Promise.all(names.map(async (n) => (await readBackupHeader(join(k.p.paths.backups, n))).header.counts.clients))
+    }
+    expect(await filesHolding()).toEqual(Array(14).fill(2))
+
+    // At the next start the database fails its check: it is set aside and a new, empty one opened with the same key.
+    k.p.close()
+    setAside(k.p.paths.database, 'damaged')
+    forgetBackupKeys()
+    const empty: Db = openDatabase({ file: k.p.paths.database, key: KEY }).db
+    migrate(empty, MIGRATIONS)
+    try {
+      const tick = (): Promise<void> => dailyTick({ db: empty, log: createMemoryLogger(), now: () => now, emit: () => undefined })
+      for (let day = 0; day < 3; day++) {
+        await tick()
+        now = new Date(now.getTime() + 24 * 3_600_000)
+      }
+      // Nobody can sign in yet: no backup of the empty database, nothing tidied away, nothing added to its list.
+      expect(await filesHolding()).toEqual(Array(14).fill(2))
+      expect((empty.prepare('SELECT count(*) AS n FROM backups').get() as { n: number }).n).toBe(0)
+
+      // Someone goes through the setup wizard instead of restoring: backups resume, but the ones holding clients stay.
+      const partner = actorFor('partner')
+      empty.prepare('INSERT INTO users (id, username, name, role, password_hash) VALUES (?, ?, ?, ?, ?)').run(partner.id, partner.username, partner.name, partner.role, hashPassword(TEST_PASSWORD, TEST_SCRYPT_COST))
+      for (let day = 0; day < 3; day++) {
+        await tick()
+        now = new Date(now.getTime() + 24 * 3_600_000)
+      }
+      const held = await filesHolding()
+      expect(held.filter((n) => n === 2)).toHaveLength(14)
+      expect(held.filter((n) => n === 0)).toHaveLength(3)
+    } finally {
+      empty.close()
+    }
+  })
+
+  it('keeps tidying the app’s own folder after a restore changes the key, leaving the old key’s backup whole', async () => {
+    // A new PC: an automatic backup of the empty database under the PC's own key, made before the restore.
+    const p = practice(OTHER_KEY)
+    p.addDocument('CL0001/old-key.pdf', 'stored under the old key')
+    const old = backupEnvironment(p.db)
+    if (!old.ok) throw new Error(old.reason)
+    const sink = (): void => undefined
+    let now = new Date(Date.now() + 30 * 86_400_000)
+    now.setHours(13, 0, 0, 0)
+    expect(await runAutomaticIfDue(p.db, old.env, () => now, sink)).toMatchObject({ ran: true })
+    const oldKeyBlobs = blobsIn(p.paths.backups)
+    const oldKeyFile = readdirSync(p.paths.backups).find((f) => f.endsWith('.aeterna'))!
+
+    // The restore swaps in the practice's database and its key (from the recovery sheet) in the same data folder.
+    p.close()
+    for (const f of readdirSync(p.paths.root)) if (f.startsWith(basename(p.paths.database))) rmSync(join(p.paths.root, f), { force: true })
+    rmSync(p.paths.documents, { recursive: true, force: true })
+    mkdirSync(join(p.paths.documents, 'CL0001'), { recursive: true })
+    rmSync(p.paths.keyFile)
+    writeDatabaseKey(p.paths.keyFile, KEY)
+    forgetBackupKeys()
+    initFieldCrypto(KEY)
+    const db: Db = openDatabase({ file: p.paths.database, key: KEY }).db
+    migrate(db, MIGRATIONS)
+    db.prepare("INSERT INTO clients (code, name) VALUES ('CL0001', 'Made Up Trading Ltd')").run()
+    try {
+      const env = backupEnvironment(db)
+      if (!env.ok) throw new Error(env.reason)
+      const doc = join(p.paths.documents, 'CL0001', 'letter.pdf')
+      for (let day = 0; day < 20; day++) {
+        writeFileSync(doc, `letter, version ${day}`)
+        expect(await runAutomaticIfDue(db, env.env, () => now, sink)).toMatchObject({ ran: true, made: expect.anything() })
+        now = new Date(now.getTime() + 24 * 3_600_000)
+      }
+      const files = readdirSync(p.paths.backups).filter((f) => f.endsWith('.aeterna'))
+      expect(files).toHaveLength(15)
+      expect(files).toContain(oldKeyFile)
+      // The newest 14 list one version each; the day's old version waits a day; the old key's documents all stay.
+      const blobs = blobsIn(p.paths.backups)
+      expect(blobs).toEqual(expect.arrayContaining(oldKeyBlobs))
+      expect(blobs.length).toBeLessThanOrEqual(oldKeyBlobs.length + 14 + 1)
+      const work = join(p.paths.root, 'test-work')
+      expect(await testBackup(join(p.paths.backups, oldKeyFile), OTHER_KEY, { workDir: work, now: new Date() })).toMatchObject({ ok: true })
+      // The folder's notes name the key its new backups need.
+      expect(readFileSync(join(p.paths.backups, 'README.txt'), 'utf8')).toContain(keyFingerprint(KEY))
+    } finally {
+      db.close()
+    }
   })
 })
 

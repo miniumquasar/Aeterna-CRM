@@ -208,6 +208,29 @@ export async function decryptFile(
   return { sha256: hash.digest('hex'), bytes }
 }
 
+/**
+ * Whether an encrypted file was made with these keys, from its first chunk
+ * alone (a large document isn't read whole). False for another key's file,
+ * or one too damaged to tell.
+ */
+export async function madeWith(keys: BackupKeys, purpose: Purpose, path: string): Promise<boolean> {
+  const fh = await open(path, 'r')
+  try {
+    const size = (await fh.stat()).size
+    if (size < SALT_BYTES + TAG_BYTES) return false
+    const salt = await readChunk(fh, SALT_BYTES)
+    const len = Math.min(CHUNK + TAG_BYTES, size - SALT_BYTES)
+    const sealed = await readChunk(fh, len)
+    if (sealed.length !== len) return false
+    unseal(keys.content(salt), purpose, 0, len === size - SALT_BYTES, sealed)
+    return true
+  } catch {
+    return false
+  } finally {
+    await fh.close()
+  }
+}
+
 /** JSON with object keys sorted, so the same header always gives the same bytes. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
