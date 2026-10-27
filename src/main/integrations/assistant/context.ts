@@ -103,7 +103,9 @@ export function forecastContext(db: Db, actor: Actor, now: Date): string {
   const aml = amlSummary(db, actor, now)
   lines.push('', 'AML')
   lines.push(`${aml.clients} current client${aml.clients === 1 ? '' : 's'}: ${aml.overdue} review${aml.overdue === 1 ? '' : 's'} overdue, ${aml.dueSoon} due soon, ${aml.noCheck} with no check, ${aml.highRisk} high risk, ${aml.notVerified} not yet verified.`)
-  return lines.join('\n')
+  // The only free text here is an 'other' deadline's own title: withhold its client's references, and anything shaped like one.
+  const typed = new Set(deadlines.filter((d) => d.kind === 'other').map((d) => d.client.id))
+  return withholdIdentifiers(lines.join('\n'), [...typed].flatMap((id) => referencesOf(db, id)))
 }
 
 interface ClientFacts {
