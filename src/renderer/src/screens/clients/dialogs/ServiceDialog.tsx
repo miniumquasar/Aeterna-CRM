@@ -68,6 +68,7 @@ export function ServiceDialog({ clientId, service, onClose }: { clientId: number
       open
       onClose={onClose}
       title={service ? `Edit ${service.label}` : 'Add a service'}
+      what="add or change services"
       saveLabel={service ? 'Save service' : 'Add service'}
       saving={save.isPending}
       onSave={submit}

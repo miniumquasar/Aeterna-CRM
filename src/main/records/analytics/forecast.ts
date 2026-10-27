@@ -9,8 +9,9 @@
  *              by how often it is billed (weekly, monthly, quarterly, yearly,
  *              one-off), from its start date; a client's own fee when its
  *              services have no fees. A fee with no start date is spread
- *              evenly over the year. A one-off fee with no date can't be
- *              placed and is counted instead.
+ *              evenly over the year. Nothing is placed after a service's
+ *              end date. A one-off fee with no date can't be placed and is
+ *              counted instead.
  *   cash       what is owed now (worked out exactly as Billing does), what
  *              falls due in each month ahead, and what was received in each
  *              month before.
@@ -191,18 +192,20 @@ export function forecast(db: Db, actor: Actor, req: ForecastQuery | undefined, n
   const clients = (db.prepare(`SELECT c.id, c.assigned_to, c.fee_pence FROM clients c WHERE ${liveClientsSql('c')} AND ${clientScope.sql}`).all(...clientScope.params) as Array<{ id: number; assigned_to: number | null; fee_pence: number | null }>).filter((c) => mine(c.assigned_to))
   const inScope = new Set(clients.map((c) => c.id))
   const fees = { annualPence: 0, byMonth: zeros(), oneOffPence: 0, clientsWithFees: 0, clientsWithout: 0, spreadEvenly: 0, unscheduled: 0 }
-  const spread = (yearly: number): void => {
-    for (let i = 0; i < q.months; i++) fees.byMonth[i] += monthlyShare(yearly, (first + i) % 12)
-  }
+  /** Whether month `i` of those shown is on or before the service's end date (if it has one). */
   const inRange = (i: number, s: ServiceRow): boolean => {
     const m = first + i
     if (s.ends_on && monthIndex(s.ends_on) < m) return false
     return true
   }
+  /** A yearly amount shared over the months shown; for a service, only up to its end date. */
+  const spread = (yearly: number, s?: ServiceRow): void => {
+    for (let i = 0; i < q.months; i++) if (!s || inRange(i, s)) fees.byMonth[i] += monthlyShare(yearly, (first + i) % 12)
+  }
   /** A fee every `step` months from its start date's month (carried forward in the same rhythm when that is past). */
   const every = (s: ServiceRow, step: number): void => {
     if (!s.starts_on) {
-      spread(s.fee_pence * (12 / step))
+      spread(s.fee_pence * (12 / step), s)
       fees.spreadEvenly += 1
       return
     }
@@ -236,9 +239,9 @@ export function forecast(db: Db, actor: Actor, req: ForecastQuery | undefined, n
     fees.annualPence += yearly
     if (s.frequency === 'weekly') {
       // Fifty-two a year, shared out over the months: no month is sold short.
-      spread(yearly)
+      spread(yearly, s)
     } else if (s.frequency === 'monthly') {
-      if (!s.starts_on) for (let i = 0; i < q.months; i++) fees.byMonth[i] += s.fee_pence
+      if (!s.starts_on) for (let i = 0; i < q.months; i++) { if (inRange(i, s)) fees.byMonth[i] += s.fee_pence }
       else every(s, 1)
     } else if (s.frequency === 'quarterly') every(s, 3)
     else every(s, 12)

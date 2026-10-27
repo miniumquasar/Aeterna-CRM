@@ -12,6 +12,7 @@ import { companyStatusLabel, companyStatusNeedsLook } from '@shared/domain/clien
 import { formatAccountsOfficeReference, formatUtr, formatVatNumber } from '@shared/domain/references'
 import { roleAtLeast } from '@shared/domain/roles'
 import { GlassBadge, GlassButton, GlassPanel, Loading, PageHeader, Skeleton, Tabs } from '@renderer/components/ui'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { ApiCallError, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import type { ScreenProps } from '@renderer/navigation/routes'
@@ -70,9 +71,9 @@ export default function ClientFileScreen({ params }: ScreenProps): JSX.Element {
             <GlassButton icon={ListPlus} onClick={() => navigate('tasks', { clientId: c.id, new: 'task' })}>
               New task
             </GlassButton>
-            <GlassButton variant="primary" icon={Pencil} onClick={() => setEditing('details')} data-testid="client-edit">
+            <WriteButton variant="primary" icon={Pencil} onClick={() => setEditing('details')} data-testid="client-edit">
               Edit
-            </GlassButton>
+            </WriteButton>
           </>
         }
       >
@@ -158,9 +159,9 @@ function ClientHeader({ client: c, onAssign, onReferences }: { client: Client; o
           </span>
         </span>
         {c.can.assign && (
-          <GlassButton size="sm" variant="ghost" icon={UserCog} onClick={onAssign} data-print="hide">
+          <WriteButton size="sm" variant="ghost" icon={UserCog} onClick={onAssign} data-print="hide">
             Assign
-          </GlassButton>
+          </WriteButton>
         )}
         {notes > 0 && (
           <GlassButton size="sm" variant="ghost" icon={TriangleAlert} onClick={onReferences} className="text-warning" data-print="hide">
@@ -182,9 +183,9 @@ function ClientHeader({ client: c, onAssign, onReferences }: { client: Client; o
       {!c.companyNumber && !c.utr && !c.ctUtr && !c.vatNumber && !c.payeRef && !c.accountsOfficeRef && !c.charityNumber && !person && !c.nino.set && (
         <p className="-mt-2 flex items-center gap-2 text-[13px] text-fg-muted">
           No references held yet.
-          <GlassButton size="sm" variant="ghost" onClick={onReferences} data-print="hide">
+          <WriteButton size="sm" variant="ghost" onClick={onReferences} data-print="hide">
             Add them
-          </GlassButton>
+          </WriteButton>
         </p>
       )}
     </GlassPanel>

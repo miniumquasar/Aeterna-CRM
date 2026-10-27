@@ -8,6 +8,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { CLIENT_TYPES, CLIENT_TYPE_LABELS, codeProblem, emailProblem, phoneProblem, typeFromName, type ClientType } from '@shared/contracts/clients'
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, type ClientStatus } from '@shared/domain/client-status'
 import { Field, GlassButton, Select, TextInput, toast } from '@renderer/components/ui'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { useDebounced } from '@renderer/lib/hooks'
 import { navigate } from '@renderer/stores/router'
@@ -92,15 +93,16 @@ export function QuickAddDialog({ onClose }: { onClose: () => void }): JSX.Elemen
       open
       onClose={onClose}
       title="Add a client"
+      what="add clients"
       description="The name and type are enough to start; fill in the rest on the client file."
       saveLabel="Add and open"
       saving={add.isPending && !andAnother}
       onSave={() => save(false)}
       problem={form.problem}
       secondary={
-        <GlassButton loading={add.isPending && andAnother} disabled={add.isPending && !andAnother} onClick={() => save(true)}>
+        <WriteButton loading={add.isPending && andAnother} disabled={add.isPending && !andAnother} onClick={() => save(true)}>
           Add and start another
-        </GlassButton>
+        </WriteButton>
       }
     >
       <Field label="Client name" error={error('name')} warning={twin ? `Already a client: ${twin.name} (${twin.code}).` : null}>

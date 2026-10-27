@@ -11,6 +11,9 @@ import { CLIENT_STATUS_LABELS, CLIENT_STATUS_TONES, type ClientStatus } from '@s
 import { MASKED } from '@shared/domain/references'
 import type { Channel } from '@shared/ipc/contract'
 import { Avatar, EmptyState, GlassBadge, GlassButton, GlassModal, LoadProblem, Reference, Tooltip, toast, type ModalSize } from '@renderer/components/ui'
+import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
+import { useReadOnly } from '@renderer/components/licence/useLicence'
 import { ApiCallError, useApiMutation } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { navigate } from '@renderer/stores/router'
@@ -283,13 +286,16 @@ export interface FormDialogProps {
   removing?: boolean
   /** A refusal that names no field, shown above the buttons. */
   problem?: string | null
-  /** Another button, beside the main one ('Add and start another'). */
+  /** Another button, beside the main one ('Add and start another'): a WriteButton when it saves. */
   secondary?: ReactNode
+  /** What saving does, for the read-only note: finishes "You can’t … while …" ('add clients'). */
+  what: string
   children: ReactNode
 }
 
-export function FormDialog({ open, onClose, title, description, size = 'md', saveLabel, saving, onSave, onRemove, removeLabel = 'Remove', removing, problem, secondary, children }: FormDialogProps): JSX.Element {
+export function FormDialog({ open, onClose, title, description, size = 'md', saveLabel, saving, onSave, onRemove, removeLabel = 'Remove', removing, problem, secondary, what, children }: FormDialogProps): JSX.Element {
   const problemId = useId()
+  const { readOnly } = useReadOnly()
   return (
     <GlassModal
       open={open}
@@ -300,26 +306,30 @@ export function FormDialog({ open, onClose, title, description, size = 'md', sav
       closeOnBackdrop={false}
       onSubmit={(e: FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        onSave()
+        // Enter in a box can still submit the form: while read-only the note above says why nothing is saved.
+        if (!readOnly) onSave()
       }}
       footer={
         <>
           {onRemove && (
-            <GlassButton variant="ghost" className="mr-auto text-danger" onClick={onRemove} loading={removing} disabled={saving}>
+            <WriteButton variant="ghost" className="mr-auto text-danger" onClick={onRemove} loading={removing} disabled={saving}>
               {removeLabel}
-            </GlassButton>
+            </WriteButton>
           )}
           <GlassButton variant="ghost" onClick={onClose} disabled={saving}>
             Cancel
           </GlassButton>
           {secondary}
-          <GlassButton variant="primary" type="submit" loading={saving} aria-describedby={problem ? problemId : undefined}>
+          <WriteButton variant="primary" type="submit" loading={saving} aria-describedby={problem ? problemId : undefined}>
             {saveLabel}
-          </GlassButton>
+          </WriteButton>
         </>
       }
     >
-      <div className="flex flex-col gap-4 pt-1">{children}</div>
+      <div className="flex flex-col gap-4 pt-1">
+        <ReadOnlyNote what={what} />
+        {children}
+      </div>
       {problem && (
         <p id={problemId} role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] leading-5 text-danger">
           <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />

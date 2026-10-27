@@ -335,6 +335,7 @@ export function ClientEditDialog({ client, onClose, startAt = 'details' }: { cli
       open
       onClose={onClose}
       title={`Edit ${client.name}`}
+      what="change clients"
       description={`${client.code} · ${CLIENT_TYPE_LABELS[client.type]}`}
       size="lg"
       saveLabel="Save changes"
