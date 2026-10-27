@@ -182,7 +182,7 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
         size="sm"
         icon={SearchX}
         title="Nothing matches"
-        body={`No open deadline ${due === 'all' ? '' : `in “${DUE_WINDOW_LABELS[due]}” `}matches${query ? ` “${query}”` : ''}${kind !== null || assignee !== null ? ' with these filters' : ''}.`}
+        body={`No open deadline ${due === 'all' ? '' : `in “${DUE_WINDOW_LABELS[due]}” `}matches${query ? ` “${query}”` : ''}${kind !== null || assignee !== null ? (query ? ' with these filters' : ' these filters') : ''}.`}
         action={
           <>
             <GlassButton onClick={clear}>Clear the search and filters</GlassButton>

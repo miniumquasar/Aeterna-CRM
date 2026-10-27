@@ -28,10 +28,10 @@ export interface DeadlineDialogProps {
 }
 
 const AUTHORITY_REFERENCE: Record<string, string> = {
-  HMRC: 'HMRC’s submission receipt or reference',
-  'Companies House': 'The Companies House barcode or submission number',
-  'The Pensions Regulator': 'The Regulator’s confirmation reference',
-  'Charity Commission': 'The Charity Commission’s submission reference',
+  HMRC: 'HMRC’s receipt or reference',
+  'Companies House': 'Barcode or submission number',
+  'The Pensions Regulator': 'The Regulator’s confirmation',
+  'Charity Commission': 'Submission reference',
   Other: 'A reference, if there is one'
 }
 
@@ -276,8 +276,8 @@ function MarkFiledForm({ deadline: d, onBack, backLabel, onDone }: { deadline: D
               autoFocus
             />
           </Field>
-          <Field label="Reference" optional hint={AUTHORITY_REFERENCE[info.authority]} error={errors.reference ?? null}>
-            <TextInput value={reference} onChange={(e) => setReference(e.target.value)} className="ref-figures" autoComplete="off" spellCheck={false} maxLength={100} />
+          <Field label="Reference" optional error={errors.reference ?? null}>
+            <TextInput value={reference} onChange={(e) => setReference(e.target.value)} className="ref-figures" placeholder={AUTHORITY_REFERENCE[info.authority]} autoComplete="off" spellCheck={false} maxLength={100} />
           </Field>
         </div>
         {d.submissionKind && (

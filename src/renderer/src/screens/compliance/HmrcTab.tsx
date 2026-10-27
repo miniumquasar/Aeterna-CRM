@@ -120,23 +120,29 @@ export default function HmrcTab(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2" data-print="hide">
-        <div className="min-w-[14rem] flex-1">
-          <SearchInput value={search} onChange={setSearch} label="Search submissions" placeholder="A client, a reference, a note" size="sm" />
+      <div className="flex flex-wrap items-center gap-3" data-print="hide">
+        <div className="min-w-[16rem] flex-1">
+          <SearchInput value={search} onChange={setSearch} label="Search submissions" placeholder="A client, a reference, a note" />
         </div>
+        {logButton}
+      </div>
+      <div className="flex flex-wrap items-center gap-2" data-print="hide">
         <Select size="sm" aria-label="Kind of return" value={kind} placeholder="Any return" options={KIND_OPTIONS} onChange={setKind} className="w-56" />
         <Select size="sm" aria-label="What HMRC said" value={outcome} placeholder="Any outcome" options={OUTCOME_OPTIONS} onChange={setOutcome} className="w-40" />
         {(data?.people.length ?? 0) > 0 && (
           <Select size="sm" aria-label="Submitted by" value={person} placeholder="Anyone" options={(data?.people ?? []).map((p) => ({ value: String(p.id), label: p.name }))} onChange={setPerson} className="w-44" />
         )}
-        <DateInput aria-label="Submitted from" value={from} onChange={setFrom} className="w-44" />
-        <DateInput aria-label="Submitted to" value={to} onChange={setTo} className="w-44" />
+        <span className="flex items-center gap-2 text-[13px] text-fg-muted">
+          <span>Submitted from</span>
+          <DateInput aria-label="Submitted from" value={from} onChange={setFrom} className="w-40" />
+          <span>to</span>
+          <DateInput aria-label="Submitted to" value={to} onChange={setTo} className="w-40" />
+        </span>
         {filtered && (
           <GlassButton size="sm" variant="ghost" icon={X} onClick={clear}>
             Clear
           </GlassButton>
         )}
-        <span className="ml-auto">{logButton}</span>
       </div>
       <GlassTable
         caption="HMRC submissions"

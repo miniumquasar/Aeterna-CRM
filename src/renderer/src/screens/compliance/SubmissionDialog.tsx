@@ -212,11 +212,11 @@ export function SubmissionDialog({ submission: s, clientId, clientName, clientCo
               clear('submittedOn')
             }} max={today} />
           </Field>
-          <Field label="HMRC reference" optional hint="The submission receipt or reference" error={errors.reference ?? null}>
+          <Field label="HMRC reference" optional error={errors.reference ?? null}>
             <TextInput value={reference} onChange={(e) => {
               setReference(e.target.value)
               clear('reference')
-            }} className="ref-figures" autoComplete="off" spellCheck={false} maxLength={100} />
+            }} className="ref-figures" placeholder="The submission receipt or reference" autoComplete="off" spellCheck={false} maxLength={100} />
           </Field>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

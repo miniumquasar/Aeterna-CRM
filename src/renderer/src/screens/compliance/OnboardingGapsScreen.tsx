@@ -193,8 +193,8 @@ export default function OnboardingGapsScreen(): JSX.Element {
         <GlassCard padding="none">
           <ul className="divide-y divide-line/10" aria-label="Clients with gaps">
             {visible.map((r) => (
-              <li key={r.client.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 py-3.5">
-                <div className="min-w-0 flex-1">
+              <li key={r.client.id} className="grid gap-x-6 gap-y-2.5 px-5 py-3.5 lg:grid-cols-[19rem_minmax(0,1fr)]">
+                <div className="min-w-0">
                   <button
                     type="button"
                     onClick={() => navigate('clientFile', { clientId: r.client.id })}
@@ -214,7 +214,7 @@ export default function OnboardingGapsScreen(): JSX.Element {
                     </span>
                   </p>
                 </div>
-                <ul className="flex max-w-full flex-wrap justify-end gap-1.5" aria-label={`What ${r.client.name} is missing`}>
+                <ul className="flex min-w-0 flex-wrap gap-1.5" aria-label={`What ${r.client.name} is missing`}>
                   {r.gaps.map((g) => (
                     <li key={g.key}>
                       <WriteButton
