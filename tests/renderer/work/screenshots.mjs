@@ -94,7 +94,7 @@ try {
   await page.getByTestId('title-bar').waitFor()
 
   // ── Made-up people, firm details and clients ─────────────────────────────
-  await invoke('firm.save', { name: 'Alder & Birch LLP', addressLine1: '12 Market Row', town: 'Leeds', postcode: 'LS1 4AP', email: 'office@alderbirch.example', phone: '0113 496 0000', vatNumber: 'GB123456788' })
+  await invoke('firm.update', { name: 'Alder & Birch LLP', addressLine1: '12 Market Row', town: 'Leeds', postcode: 'LS1 4AP', email: 'office@alderbirch.example', phone: '0113 496 0000', vatNumber: 'GB123456788' })
   const codes = {}
   for (const [name, role] of [
     ['Morgan Manager', 'manager'],
@@ -200,10 +200,10 @@ try {
   await shot('night-wip-new')
   await closeDialog()
   await mode('day')
-  await page.getByRole('radio', { name: 'Billed' }).click()
+  await page.getByRole('radio', { name: 'Billed', exact: true }).click()
   await page.waitForTimeout(400)
   await shot('day-wip-billed')
-  await page.getByRole('radio', { name: 'Unbilled' }).click()
+  await page.getByRole('radio', { name: 'Unbilled', exact: true }).click()
 
   // ── Billing ──────────────────────────────────────────────────────────────
   await both('billing', '#/billing')

@@ -85,7 +85,7 @@ describe('invoices', () => {
     expect((await p.ok('manager', 'billing.summary', undefined)).owedPence).toBe(50000)
     // Fully covered by receipts reads as paid too, without being marked.
     await p.ok('manager', 'receipts.save', { values: { clientId: cedar, invoiceId: b.id, receivedOn: TODAY, amountPence: 50000 } })
-    expect((await p.ok('manager', 'invoices.get', { id: b.id })).invoice ?? (await p.ok('manager', 'invoices.get', { id: b.id }))).toMatchObject({ status: 'open', standing: 'paid', owedPence: 0 })
+    expect(await p.ok('manager', 'invoices.get', { id: b.id })).toMatchObject({ status: 'open', standing: 'paid', owedPence: 0 })
     const owed = await p.ok('manager', 'billing.owedByClient', undefined)
     expect(owed.map((c) => [c.client.name, c.owedPence, c.creditPence])).toEqual([['Cedar Consulting Ltd', 0, 0]])
     // The client file reads the same balance.

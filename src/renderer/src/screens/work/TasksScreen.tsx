@@ -26,8 +26,7 @@ import type { ScreenProps } from '@renderer/navigation/routes'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { Chip } from '@renderer/screens/compliance/kit'
-import { ClientPicker } from '@renderer/screens/clients/kit/fields'
-import { BulkBar, WORK_QUERIES, usePeopleOptions } from './kit'
+import { BulkBar, ClientFilter, WORK_QUERIES, usePeopleOptions } from './kit'
 import { TaskDialog } from './TaskDialog'
 import { TaskTable } from './TaskTable'
 import { stateFromParams, useTasksState, type TasksState } from './tasksState'
@@ -210,9 +209,7 @@ export default function TasksScreen({ params }: ScreenProps): JSX.Element {
             onChange={(v) => state.set({ priority: v || null })}
             className="w-40"
           />
-          <div className="w-72">
-            <ClientPicker label="Client" value={clientRef.data ? { id: clientRef.data.id, name: clientRef.data.name, code: clientRef.data.code } : null} onChange={(c) => state.set({ clientId: c?.id ?? null })} />
-          </div>
+          <ClientFilter value={clientRef.data ? { id: clientRef.data.id, name: clientRef.data.name, code: clientRef.data.code } : null} onChange={(c) => state.set({ clientId: c?.id ?? null })} />
           {filtered && (
             <GlassButton size="sm" variant="ghost" icon={X} onClick={clear}>
               Clear the search and filters

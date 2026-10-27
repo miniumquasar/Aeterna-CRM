@@ -5,8 +5,9 @@
  * (its save button explains itself while read-only), and the queries a
  * change makes stale. Owned by the work domain.
  */
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { TriangleAlert } from 'lucide-react'
+import { useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Search, TriangleAlert, X } from 'lucide-react'
+import type { ClientSearchResult } from '@shared/contracts/clients'
 import {
   INVOICE_STANDING_LABELS,
   TASK_PRIORITY_LABELS,
@@ -28,6 +29,7 @@ import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatDate } from '@renderer/lib/format'
+import { useDebounced } from '@renderer/lib/hooks'
 
 /** Every query a change to a task, entry, invoice or receipt can affect. */
 export const WORK_QUERIES: readonly Channel[] = [
@@ -92,8 +94,8 @@ export function TaskDueCell({ task, today }: { task: Pick<TaskRow, 'dueDate' | '
   const overdue = open && task.daysLeft !== null && task.daysLeft < 0
   return (
     <span className="block min-w-0">
-      <span className="tabular block font-medium text-fg">{formatDate(task.dueDate)}</span>
-      <span className={cx('tabular block text-xs', overdue ? 'font-medium text-danger' : 'text-fg-muted')}>
+      <span className="tabular block whitespace-nowrap font-medium text-fg">{formatDate(task.dueDate)}</span>
+      <span className={cx('tabular block whitespace-nowrap text-xs', overdue ? 'font-medium text-danger' : 'text-fg-muted')}>
         {open ? taskDueWords(task.dueDate, today) : task.status === 'done' ? `Done ${formatDate(task.doneAt?.slice(0, 10))}` : 'Cancelled'}
       </span>
     </span>
@@ -129,6 +131,98 @@ export function usePeopleOptions(keep?: { id: number; name: string } | null): { 
     return [{ value: 'none', label: 'Nobody yet' }, ...list]
   }, [people.data, keep])
   return { options, loading: people.isPending }
+}
+
+// ── A compact client filter ─────────────────────────────────────────────────
+
+/**
+ * Narrows a list to one client: a small box that finds clients as you type
+ * (the same search as Go to…), showing the chosen one as a chip with a
+ * clear button. ↑ ↓ move through the results, Enter chooses.
+ */
+export function ClientFilter({ value, onChange, label = 'Client' }: { value: { id: number; name: string; code: string } | null; onChange: (client: { id: number; name: string; code: string } | null) => void; label?: string }): JSX.Element {
+  const id = useId()
+  const listId = `${id}-results`
+  const [text, setText] = useState('')
+  const [active, setActive] = useState(0)
+  const query = useDebounced(text.trim(), 150)
+  const results = useApiQuery('clients.search', { query, limit: 6 }, { enabled: query.length > 0 && value === null })
+  const input = useRef<HTMLInputElement>(null)
+  const rows: ClientSearchResult[] = useMemo(() => (query && results.data ? results.data : []), [query, results.data])
+  if (value) {
+    return (
+      <span className="field-control flex h-8 max-w-[18rem] items-center gap-2 rounded-[10px] pl-3 pr-1 text-[13px] text-fg" data-testid="client-filter">
+        <span className="truncate font-medium">{value.name}</span>
+        <Reference className="shrink-0 text-xs text-fg-muted">{value.code}</Reference>
+        <GlassButton size="sm" variant="ghost" iconOnly icon={X} aria-label={`Stop filtering by ${value.name}`} onClick={() => onChange(null)} />
+      </span>
+    )
+  }
+  const choose = (r: ClientSearchResult): void => {
+    onChange({ id: r.id, name: r.name, code: r.code })
+    setText('')
+  }
+  const onKey = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key === 'ArrowDown' && rows.length) {
+      e.preventDefault()
+      setActive((a) => Math.min(rows.length - 1, a + 1))
+    } else if (e.key === 'ArrowUp' && rows.length) {
+      e.preventDefault()
+      setActive((a) => Math.max(0, a - 1))
+    } else if (e.key === 'Enter' && rows[active]) {
+      e.preventDefault()
+      choose(rows[active])
+    } else if (e.key === 'Escape' && text) {
+      e.preventDefault()
+      e.stopPropagation()
+      setText('')
+    }
+  }
+  return (
+    <span className="relative block w-56">
+      <TextInput
+        ref={input}
+        size="sm"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setActive(0)
+        }}
+        onKeyDown={onKey}
+        role="combobox"
+        aria-label={label}
+        aria-expanded={rows.length > 0}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={rows[active] ? `${listId}-${rows[active].id}` : undefined}
+        placeholder="Any client"
+        leading={<Search size={14} aria-hidden />}
+        autoComplete="off"
+      />
+      {query.length > 0 && (
+        <ul id={listId} role="listbox" aria-label={`${label}: results`} className="glass-raised absolute inset-x-0 top-full z-20 mt-1.5 max-h-64 w-72 overflow-auto rounded-xl p-1">
+          {rows.map((r, i) => (
+            <li
+              key={r.id}
+              id={`${listId}-${r.id}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                choose(r)
+              }}
+              onMouseEnter={() => setActive(i)}
+              className={cx('flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm', i === active ? 'bg-accent-soft text-fg' : 'text-fg')}
+            >
+              <span className="block truncate font-medium">{r.name}</span>
+              <Reference className="shrink-0 text-xs text-fg-muted">{r.code}</Reference>
+            </li>
+          ))}
+          {rows.length === 0 && <li className="px-3 py-2 text-sm text-fg-muted">{results.isFetching && !results.data ? 'Searching…' : `No client matches “${query}”.`}</li>}
+        </ul>
+      )}
+    </span>
+  )
 }
 
 // ── Time ────────────────────────────────────────────────────────────────────

@@ -18,9 +18,8 @@ import { formatCount, formatDate, formatMoney, plural } from '@renderer/lib/form
 import { useDebounced } from '@renderer/lib/hooks'
 import type { ScreenProps } from '@renderer/navigation/routes'
 import { navigate } from '@renderer/stores/router'
-import { ClientPicker } from '@renderer/screens/clients/kit/fields'
 import { PersonChip } from '@renderer/screens/clients/kit/ui'
-import { BulkBar, ClientCell, StandingBadge, Sub, WORK_QUERIES } from './kit'
+import { BulkBar, ClientCell, ClientFilter, StandingBadge, Sub, WORK_QUERIES } from './kit'
 import { WipDialog } from './WipDialog'
 import { useWipState } from './wipState'
 
@@ -101,8 +100,8 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
   }
 
   const columns: Array<Column<WipEntry>> = [
-    { id: 'date', header: 'Date', width: '7.5rem', sortValue: (r) => r.entryDate, cell: (r) => <span className="tabular text-fg">{formatDate(r.entryDate)}</span> },
-    { id: 'client', header: 'Client', width: '14rem', sortValue: (r) => r.client.name, cell: (r) => <ClientCell client={r.client} /> },
+    { id: 'date', header: 'Date', width: '7.5rem', sortValue: (r) => r.entryDate, cell: (r) => <span className="tabular whitespace-nowrap text-fg">{formatDate(r.entryDate)}</span> },
+    { id: 'client', header: 'Client', width: '12rem', sortValue: (r) => r.client.name, cell: (r) => <ClientCell client={r.client} /> },
     {
       id: 'work',
       header: 'Work',
@@ -114,13 +113,11 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
         </span>
       )
     },
-    { id: 'who', header: 'Who', width: '11rem', hideBelow: 'xl', sortValue: (r) => r.person?.name ?? null, cell: (r) => <PersonChip person={r.person} fallback="—" /> },
-    { id: 'time', header: 'Time', width: '6rem', align: 'end', hideBelow: 'lg', sortValue: (r) => r.minutes, cell: (r) => <span className="tabular">{r.minutes === null ? <span className="text-fg-subtle">—</span> : formatMinutes(r.minutes)}</span> },
-    { id: 'value', header: 'Value', width: '7.5rem', align: 'end', sortValue: (r) => r.valuePence, cell: (r) => <Amount pence={r.valuePence} /> },
+    { id: 'value', header: 'Value', width: '7rem', align: 'end', sortValue: (r) => r.valuePence, cell: (r) => <Amount pence={r.valuePence} /> },
     {
       id: 'status',
       header: 'Status',
-      width: '9rem',
+      width: '8.5rem',
       sortValue: (r) => (r.invoice ? 2 : r.billable ? 0 : 1),
       cell: (r) =>
         r.invoice ? (
@@ -137,7 +134,8 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
             Not billable
           </GlassBadge>
         )
-    }
+    },
+    { id: 'who', header: 'Who', width: '10rem', hideBelow: 'xl', sortValue: (r) => r.person?.name ?? null, cell: (r) => <PersonChip person={r.person} fallback="—" /> }
   ]
 
   const header = (
@@ -202,7 +200,7 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
         <StatTile label="Oldest unbilled" value={data ? (oldestDays ? `${formatCount(oldestDays)} days` : '—') : ''} loading={!data} icon={Hourglass} tone={oldestDays > 60 ? 'warning' : 'neutral'} countUp={false} hint={oldestDays > 60 ? 'Worth billing soon' : undefined} />
       </div>
 
-      <div className="grid grid-cols-1 gap-[var(--gap-section)] xl:grid-cols-[19rem_1fr]">
+      <div className="grid grid-cols-1 gap-[var(--gap-section)] xl:grid-cols-[21rem_1fr]">
         <GlassCard title="By client" subtitle="Unbilled work, most first" padding="sm" className="self-start">
           {!data ? (
             <div className="px-2 py-2">
@@ -216,11 +214,13 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
                 <li key={c.client.id} className="flex items-center gap-3 px-2 py-2.5">
                   <button type="button" onClick={() => state.set({ clientId: clientId === c.client.id ? null : c.client.id })} aria-pressed={clientId === c.client.id} className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
                     <span className="block truncate text-sm font-medium text-fg">{c.client.name}</span>
-                    <Sub>
-                      {plural(c.entries, 'entry', 'entries')} · from {formatDate(c.oldest)}
-                    </Sub>
+                    <span className="flex items-baseline gap-1.5 text-xs text-fg-muted">
+                      <Amount pence={c.unbilledPence} className="text-[13px] font-medium text-fg" />
+                      <span className="truncate">
+                        · {plural(c.entries, 'entry', 'entries')} · from {formatDate(c.oldest)}
+                      </span>
+                    </span>
                   </button>
-                  <Amount pence={c.unbilledPence} className="text-sm text-fg" />
                   <WriteButton size="sm" icon={Receipt} aria-label={`Bill ${c.client.name}`} onClick={() => void billClient(c.client)} loading={bill.isPending && bill.variables?.clientId === c.client.id}>
                     Bill
                   </WriteButton>
@@ -245,15 +245,13 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
               <SearchInput value={search} onChange={(v) => state.set({ search: v })} label="Search work in progress" placeholder="A client, a description, a service" />
             </div>
           </div>
-          <div className="flex flex-wrap items-end gap-2" data-print="hide">
-            <div className="w-72">
-              <ClientPicker label="Client" value={clientRef.data ? { id: clientRef.data.id, name: clientRef.data.name, code: clientRef.data.code } : null} onChange={(c) => state.set({ clientId: c?.id ?? null })} />
-            </div>
+          <div className="flex flex-wrap items-center gap-2" data-print="hide">
+            <ClientFilter value={clientRef.data ? { id: clientRef.data.id, name: clientRef.data.name, code: clientRef.data.code } : null} onChange={(c) => state.set({ clientId: c?.id ?? null })} />
             {(data?.people.length ?? 0) > 0 && (
-              <Select size="sm" aria-label="Who did it" value={personId === null ? '' : String(personId)} placeholder="Anyone" options={(data?.people ?? []).map((p) => ({ value: String(p.id), label: p.name }))} onChange={(v) => state.set({ personId: v ? Number(v) : null })} className="mb-0.5 w-44" />
+              <Select size="sm" aria-label="Who did it" value={personId === null ? '' : String(personId)} placeholder="Anyone" options={(data?.people ?? []).map((p) => ({ value: String(p.id), label: p.name }))} onChange={(v) => state.set({ personId: v ? Number(v) : null })} className="w-44" />
             )}
             {filtered && (
-              <GlassButton size="sm" variant="ghost" icon={X} onClick={clear} className="mb-0.5">
+              <GlassButton size="sm" variant="ghost" icon={X} onClick={clear}>
                 Clear
               </GlassButton>
             )}

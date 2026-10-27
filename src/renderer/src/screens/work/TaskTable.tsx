@@ -69,9 +69,9 @@ export function TaskTable({ caption, rows, today, showClient = true, onOpen, sel
         </span>
       )
     },
-    { id: 'due', header: 'Due', width: '9.5rem', sortValue: (r) => r.dueDate ?? '9999', cell: (r) => <TaskDueCell task={r} today={today} /> }
+    { id: 'due', header: 'Due', width: '10rem', sortValue: (r) => r.dueDate ?? '9999', cell: (r) => <TaskDueCell task={r} today={today} /> }
   ]
-  if (showClient) columns.push({ id: 'client', header: 'Client', width: '14rem', hideBelow: 'xl', sortValue: (r) => r.client?.name ?? null, cell: (r) => <ClientCell client={r.client} /> })
+  if (showClient) columns.push({ id: 'client', header: 'Client', width: '13rem', hideBelow: 'xl', sortValue: (r) => r.client?.name ?? null, cell: (r) => <ClientCell client={r.client} /> })
   columns.push(
     { id: 'assignee', header: 'Who', width: '11rem', hideBelow: 'lg', sortValue: (r) => r.assignee?.name ?? null, cell: (r) => <PersonChip person={r.assignee} fallback="Nobody yet" /> },
     { id: 'status', header: 'Status', width: '8rem', hideBelow: 'md', sortValue: (r) => r.status, cell: (r) => <TaskStatusBadge status={r.status} /> },
