@@ -196,10 +196,8 @@ try {
 
   // Home as a member of staff sees it.
   await invoke('auth.signOut', undefined)
-  await page.getByTestId('sign-in-username').waitFor()
-  await page.getByTestId('sign-in-username').fill('sam.staff')
-  await page.getByTestId('sign-in-password').fill('sam.staff made-up password')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await invoke('auth.signIn', { username: 'sam.staff', password: 'sam.staff made-up password' })
+  await page.reload()
   await page.getByTestId('title-bar').waitFor()
   await invoke('notifications.refresh', undefined)
   await both('home-staff', '#/home')

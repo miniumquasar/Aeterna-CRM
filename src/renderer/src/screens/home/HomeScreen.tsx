@@ -172,7 +172,7 @@ function Figures({ s, manager }: { s: HomeSummary; manager: boolean }): JSX.Elem
       <StatTile
         label="Overdue deadlines"
         value={formatCount(s.deadlines.overdue)}
-        hint={s.deadlines.mine.overdue ? `${formatCount(s.deadlines.mine.overdue)} of them yours` : s.deadlines.dueToday ? `${formatCount(s.deadlines.dueToday)} due today` : 'Nothing overdue'}
+        hint={s.deadlines.overdue ? (s.deadlines.mine.overdue ? `${formatCount(s.deadlines.mine.overdue)} of them yours` : 'None of them yours') : s.deadlines.dueToday ? `${formatCount(s.deadlines.dueToday)} due today` : 'Nothing overdue'}
         icon={CalendarClock}
         tone={s.deadlines.overdue ? 'danger' : 'success'}
         onClick={() => navigate('deadlines', { due: 'overdue' })}
@@ -436,7 +436,7 @@ export default function HomeScreen(): JSX.Element {
   const manager = roleAtLeast(actor?.role, 'manager')
   const partner = roleAtLeast(actor?.role, 'partner')
   const queryClient = useQueryClient()
-  const summary = useApiQuery('home.summary', undefined, { staleTime: 30_000, refetchInterval: 5 * 60_000 })
+  const summary = useApiQuery('home.summary', undefined, { staleTime: 10_000, refetchOnMount: 'always', refetchInterval: 5 * 60_000 })
   const invalidate = (): void => void queryClient.invalidateQueries({ queryKey: ['home.summary'] })
   useApiEvent('notifications.changed', invalidate)
   useApiEvent('backup.changed', invalidate)

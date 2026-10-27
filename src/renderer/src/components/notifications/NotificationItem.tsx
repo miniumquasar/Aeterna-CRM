@@ -3,10 +3,11 @@
  * (where it points) with Done — or Open again, once done. `compact` for
  * the bell's panel and Home.
  */
+import { ArrowUpRight, Check, RotateCcw } from 'lucide-react'
 import type { AppNotification } from '@shared/contracts/insights'
 import { cx } from '../../lib/cx'
 import { formatRelative } from '../../lib/format'
-import { GlassButton } from '../ui'
+import { GlassButton, Tooltip } from '../ui'
 import { GROUP_ICONS, SEVERITY_BAR, SEVERITY_WORDS, groupLabel } from './kit'
 
 export interface NotificationItemProps {
@@ -40,23 +41,43 @@ export function NotificationItem({ n, compact = false, onOpen, onDone, onReopen,
           {done && n.doneReason === 'dealt_with' ? ' · Dealt with' : done && n.doneReason === 'expired' ? ' · Replaced by a newer notice' : ''}
         </p>
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-start">
-        {n.route && (
-          <GlassButton size="sm" variant="ghost" onClick={() => onOpen(n)} aria-label={`Open: ${n.title}`} data-testid="notification-open">
-            Open
-          </GlassButton>
-        )}
-        {!done && onDone && (
-          <GlassButton size="sm" variant="ghost" onClick={() => onDone(n)} disabled={busy} aria-label={`Mark done: ${n.title}`} data-testid="notification-done">
-            Done
-          </GlassButton>
-        )}
-        {done && onReopen && (
-          <GlassButton size="sm" variant="ghost" onClick={() => onReopen(n)} disabled={busy} aria-label={`Open again: ${n.title}`}>
-            Open again
-          </GlassButton>
-        )}
-      </div>
+      {compact ? (
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          {n.route && (
+            <Tooltip content="Open" describe={false}>
+              <GlassButton size="sm" variant="ghost" iconOnly icon={ArrowUpRight} onClick={() => onOpen(n)} aria-label={`Open: ${n.title}`} data-testid="notification-open" />
+            </Tooltip>
+          )}
+          {!done && onDone && (
+            <Tooltip content="Done" describe={false}>
+              <GlassButton size="sm" variant="ghost" iconOnly icon={Check} onClick={() => onDone(n)} disabled={busy} aria-label={`Mark done: ${n.title}`} data-testid="notification-done" />
+            </Tooltip>
+          )}
+          {done && onReopen && (
+            <Tooltip content="Open again" describe={false}>
+              <GlassButton size="sm" variant="ghost" iconOnly icon={RotateCcw} onClick={() => onReopen(n)} disabled={busy} aria-label={`Open again: ${n.title}`} />
+            </Tooltip>
+          )}
+        </div>
+      ) : (
+        <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-start">
+          {n.route && (
+            <GlassButton size="sm" variant="ghost" onClick={() => onOpen(n)} aria-label={`Open: ${n.title}`} data-testid="notification-open">
+              Open
+            </GlassButton>
+          )}
+          {!done && onDone && (
+            <GlassButton size="sm" variant="ghost" onClick={() => onDone(n)} disabled={busy} aria-label={`Mark done: ${n.title}`} data-testid="notification-done">
+              Done
+            </GlassButton>
+          )}
+          {done && onReopen && (
+            <GlassButton size="sm" variant="ghost" onClick={() => onReopen(n)} disabled={busy} aria-label={`Open again: ${n.title}`}>
+              Open again
+            </GlassButton>
+          )}
+        </div>
+      )}
     </li>
   )
 }
