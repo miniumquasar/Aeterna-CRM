@@ -8,6 +8,8 @@
 
 export interface ApiEvents {
   // ── system (backup domain) ────────────────────────────────────────────────
+  /** The database's health or the start-up notices changed; the status banner re-reads. */
+  'system.statusChanged': { at: string }
   // ── end system ────────────────────────────────────────────────────────────
 
   // ── appearance (design domain) ────────────────────────────────────────────
@@ -28,6 +30,12 @@ export interface ApiEvents {
   // ── end licence ───────────────────────────────────────────────────────────
 
   // ── backup ────────────────────────────────────────────────────────────────
+  /** A backup, test, restore or tidy moved on (null when it ended): Settings → Backups shows its progress. */
+  'backup.progressed': { activity: 'backup' | 'test' | 'restore' | 'tidy'; stage: string; done: number; total: number } | null
+  /** Backups were made, tested, deleted or restored, or the settings changed: screens re-read them. */
+  'backup.changed': { at: string }
+  /** The recovery sheet was saved or printed, or the key changed: the prompt re-reads. */
+  'recovery.changed': { at: string }
   // ── end backup ────────────────────────────────────────────────────────────
 
   // ── clients ───────────────────────────────────────────────────────────────
@@ -68,6 +76,7 @@ export type EventName = keyof ApiEvents & string
 /** Every event name once; a missing or extra name is a compile error. */
 const EVENT_NAMES = {
   // ── system ──
+  'system.statusChanged': true,
   // ── end system ──
 
   // ── appearance ──
@@ -84,6 +93,9 @@ const EVENT_NAMES = {
   // ── end licence ──
 
   // ── backup ──
+  'backup.progressed': true,
+  'backup.changed': true,
+  'recovery.changed': true,
   // ── end backup ──
 
   // ── clients ──
