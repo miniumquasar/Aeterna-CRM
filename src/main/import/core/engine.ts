@@ -123,11 +123,6 @@ const hashOf = (text: string): string => createHash('sha256').update(text).diges
 /** A sealed value as the plan, the snapshot and the fingerprint see it: never the value itself. */
 const sealedMark = (v: SealedToken): string => `sealed:${hashOf(v.$sealed.value).slice(0, 32)}`
 
-/** The source value in snapshot form (sealed values as their mark). */
-function snapshotValue(v: CellIn): CellIn {
-  return isSealed(v) ? sealedMark(v) : v
-}
-
 /** The plan's view of a cell, with a sealed value as its mark. */
 function planValue(v: CellIn): CellIn {
   return isSealed(v) ? sealedMark(v) : v
@@ -307,8 +302,14 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): 
 
   // ── Everything else, parents before children ──────────────────────────
   const naturalSeen = new Set<string>()
-  const primaryHeld = new Set<string>() // `${clientKey}` for clients with a primary contact (here, or planned)
-  for (const r of db.prepare('SELECT client_id FROM client_contacts WHERE is_primary = 1').all() as Array<{ client_id: number }>) primaryHeld.add(`id:${r.client_id}`)
+  /** Clients (by workbook key) that have a primary contact already, here or earlier in this plan. */
+  const primaryHeld = new Set<string>()
+  const clientKeyById = new Map<number, string>()
+  for (const [k, id] of known) if (k.startsWith('clients:') && typeof id === 'number') clientKeyById.set(id, k.slice(8))
+  for (const r of db.prepare('SELECT client_id FROM client_contacts WHERE is_primary = 1').all() as Array<{ client_id: number }>) {
+    const key = clientKeyById.get(r.client_id)
+    if (key) primaryHeld.add(`client:${key}`)
+  }
   for (const table of TABLE_ORDER) {
     if (table === 'clients') continue
     for (const i of intents) {
@@ -332,15 +333,6 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): 
         skipped.push({ table, key: i.key, reason: skip })
         continue
       }
-      if (i.adjust === 'contact_primary' && values.is_primary === 1) {
-        const owner = isParent(values.client_id) ? `key:${values.client_id.$parent.key}` : `id:${String(values.client_id)}`
-        const ownerKey = clientKey ? `key:${clientKey}` : owner
-        if (primaryHeld.has(owner) || primaryHeld.has(ownerKey)) values.is_primary = 0
-        else {
-          primaryHeld.add(owner)
-          primaryHeld.add(ownerKey)
-        }
-      }
       const resolvable = i.match.length > 0 && i.match.every((c) => !isParent(values[c]))
       if (resolvable) {
         const nk = `${table}|${stable(i.match.map((c) => values[c]))}`
@@ -361,9 +353,17 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): 
         row = db.prepare(`SELECT * FROM ${q(table)} WHERE ${i.match.map((c) => `${q(c)} IS ?`).join(' AND ')} ORDER BY id LIMIT 1`).get(...i.match.map((c) => values[c] as Scalar)) as Row | undefined
         if (row) matchedBy = 'natural_key'
       }
+      if (i.adjust === 'contact_primary') {
+        // One primary contact per client: the row that already holds the mark keeps it; another row can't take it.
+        const owner = `client:${clientKey ?? String(values.client_id)}`
+        if (row?.is_primary === 1) primaryHeld.add(owner)
+        else if (values.is_primary === 1) {
+          if (primaryHeld.has(owner)) values.is_primary = 0
+          else primaryHeld.add(owner)
+        }
+      }
       if (row && matchedBy) {
         known.set(`${table}:${i.key}`, row.id as number)
-        if (i.adjust === 'contact_primary' && row.is_primary === 1 && clientKey) primaryHeld.add(`key:${clientKey}`)
         ops.push(merge(i, row, values, matchedBy, clientKey))
       } else {
         known.set(`${table}:${i.key}`, 'pending')

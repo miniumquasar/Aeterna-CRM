@@ -1,0 +1,277 @@
+/**
+ * The whole pipeline on the fabricated master workbook: the adapter reads
+ * every sheet into this schema's registers, the dry run writes nothing and
+ * reports what it would do (counts, matches, issues, exclusions), the
+ * commit writes exactly that and has the deadlines worked out, a re-import
+ * changes nothing and keeps CRM edits, the undo leaves a clean database,
+ * and the passwords reach the vault only through the references domain.
+ */
+import { describe, expect, it } from 'vitest'
+import { masterWorkbook } from '@main/import/adapters/master-workbook'
+import { commitPreviewed, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
+import { SEALED } from '@main/records/clients'
+import { openDeadlines } from '@main/records/compliance'
+import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
+import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
+import { decryptField } from '@main/security/field-crypto'
+import { UTR_ALDER, UTR_ANN, VAT_ALDER, withRows } from '../../fixtures/workbook'
+import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
+
+describe('the adapter', () => {
+  it('recognises the master workbook by its sheets, and reads every data sheet', async () => {
+    const file = await fixtureFile()
+    expect(await masterWorkbook.detect(file)).toBe(1)
+    const bundle = await masterWorkbook.extract(file, { today: TODAY })
+    expect(bundle.clients.map((c) => c.key)).toEqual(['C0001', 'C0002', 'C0003', 'C0004', 'C0005', 'C0006', 'C0007'])
+    const alder = bundle.clients.find((c) => c.key === 'C0001')!
+    expect(alder).toMatchObject({ type: 'company', status: 'active', companyNumber: '01234567', yearEnd: '2026-03-31', ctUtr: UTR_ALDER, vatNumber: `GB${VAT_ALDER}`, mtdVat: true, payeRef: '123/AB45678', accountsOfficeRef: '123PA00123456', authCode: 'A1B2C3', otherNames: ['Alder Bakery', 'The Bakery'] })
+    expect(alder.services.map((s) => `${s.service}:${s.active ? 1 : 0}`)).toEqual(['accounts:1', 'ct600:1', 'confirmation_statement:1', 'vat:1', 'payroll:1', 'pension:1'])
+    const ann = bundle.clients.find((c) => c.key === 'C0002')!
+    expect(ann).toMatchObject({ type: 'individual', utr: UTR_ANN, nino: 'AB123456C', otherNames: ['A. Alder'] })
+    expect(ann.services).toEqual([{ service: 'self_assessment', active: true }, { service: 'vat', active: false }])
+    const cedar = bundle.clients.find((c) => c.key === 'C0003')!
+    expect(cedar).toMatchObject({ type: 'llp', companyNumber: 'OC123456', incorporated: '2017-01-04', yearEnd: '2025-12-31' })
+    expect(bundle.clients.find((c) => c.key === 'C0005')).toMatchObject({ status: 'former_client', companyStatus: 'dissolved', ctUtr: '1234567890' })
+    expect(bundle.unmappedColumns).toEqual([])
+    expect(bundle.excluded.find((e) => e.what === 'Passwords')?.count).toBe(4)
+    expect(bundle.excluded.find((e) => e.what === 'Unattributed email addresses')?.count).toBe(2)
+    // Passwords are carried only for the vault's loader, never on the client record.
+    expect(bundle.logins.map((l) => [l.credId, l.clientRef, l.loginId, l.password !== null])).toEqual([
+      ['CRED-0001', 'C0001', '998877665544', true],
+      ['CRED-0002', 'C0001', 'tom@alderbakeries.example', true],
+      ['CRED-0003', 'C0002', '112233445566', false],
+      ['CRED-0004', 'C0003', null, true]
+    ])
+  })
+
+  it('contacts: the phone’s leading zero restored, one primary kept, a director from the confirmation statement register with its personal code', async () => {
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    const tom = bundle.contacts.find((c) => c.key === 'CT-0001')!
+    expect(tom).toMatchObject({ name: 'Tom Alder', role: 'contact', phone: '07700900123', isPrimary: true, personalCode: 'Q7RK2LM9XZ4', notes: 'Title: Mr' })
+    const ann = bundle.contacts.find((c) => c.key === 'CT-0002')!
+    expect(ann).toMatchObject({ isPrimary: false, phone: '02079460000', notes: 'Title: Mrs · Second primary on purpose · Other phone: 07700900124' })
+    // A status word where the personal code belongs, with no director named: nothing to hold, and a finding.
+    expect(bundle.contacts.find((c) => c.key === 'CS-0002:director')).toBeUndefined()
+    expect(bundle.findings.find((f) => f.kind === 'status_in_code_column')).toMatchObject({ clientKey: 'C0003', field: 'PERSONAL_CODE' })
+    expect(bundle.contacts.find((c) => c.key === 'EM-0001')).toMatchObject({ clientKey: 'C0003', email: 'accounts@cedar.example', role: 'contact' })
+    expect(bundle.contacts.find((c) => c.key === 'CT-0006')).toMatchObject({ name: 'Contact (name not recorded)', phone: null, email: null })
+    expect(bundle.warnings.some((w) => /leading 0/.test(w))).toBe(true)
+  })
+
+  it('periods: the calendar drives what is live, history is archived, the payment and re-declaration rows are left to the rules', async () => {
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    const by = (key: string) => bundle.periods.find((p) => p.key === key)!
+    expect(by('CS-0001')).toMatchObject({ kind: 'confirmation_statement', periodEnd: '2026-11-05', sourceDueDate: '2026-11-19', status: 'open', assignedTo: 'Pat Partner', archived: false, notes: 'Chase Tom for the register' })
+    expect(by('AC-0001')).toMatchObject({ kind: 'accounts', periodEnd: '2026-03-31', status: 'open', assignedTo: 'Sam Staff', archived: false })
+    expect(by('AC-0004')).toMatchObject({ status: 'filed', filedDate: '2025-11-20', archived: true })
+    expect(by('CS-0004')).toMatchObject({ status: 'open', archived: true })
+    expect(by('CT-0001')).toMatchObject({ kind: 'ct600', periodEnd: '2026-03-31', periodStart: '2025-04-01', status: 'open', archived: false })
+    expect(by('VAT-0003')).toMatchObject({ kind: 'vat_return', periodEnd: '2026-09-30', sourceDueDate: '2026-11-07' })
+    expect(by('DL-0007')).toMatchObject({ kind: 'p11d', status: 'filed', filedDate: '2026-07-01', taxYear: '2025-26' })
+    expect(by('DL-0009')).toMatchObject({ kind: 'self_assessment', periodEnd: '2026-04-05', taxYear: '2025-26', assignedTo: 'Morgan Manager' })
+    expect(by('RET-0002')).toMatchObject({ kind: 'self_assessment', taxYear: '2024-25', status: 'filed', filedDate: '2026-01-20', archived: false })
+    expect(by('RET-0003')).toMatchObject({ taxYear: '2023-24', status: 'open', archived: true })
+    expect(bundle.periods.some((p) => p.kind === 'ct_payment')).toBe(false)
+    expect(bundle.warnings.some((w) => /left to the app’s own rules/.test(w))).toBe(true)
+    expect(bundle.findings.map((f) => f.kind)).toEqual(expect.arrayContaining(['duplicate_id', 'orphan_row', 'invalid_date', 'invalid_identifier', 'invalid_contact', 'multiple_primary', 'missing_name', 'status_in_code_column', 'scheme_without_employees', 'missing_input', 'invalid_value']))
+  })
+
+  it('payroll, pensions and Self Assessment into this schema’s registers', async () => {
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    expect(bundle.payrollSchemes).toHaveLength(2)
+    const alder = bundle.payrollSchemes[0]
+    expect(alder).toMatchObject({ clientKey: 'C0001', payeRef: '123/AB45678', accountsOfficeRef: '123PA00123456', frequency: 'monthly', status: 'running', payrollContactKey: 'CT-0003' })
+    expect(alder.years.map((y) => [y.taxYear, y.employees, y.cisSubcontractors, y.rtiStatus])).toEqual([
+      ['2025-26', 12, 0, 'submitting'],
+      ['2026-27', 14, 2, 'submitting']
+    ])
+    expect(bundle.clients.find((c) => c.key === 'C0004')?.notes).toContain('PAYE registration: NOT REG')
+    expect(bundle.pensionSchemes.map((p) => [p.clientKey, p.letterCode, p.dutiesStart, p.provider, p.declarationStatus])).toEqual([
+      ['C0001', '1234567890', '2017-04-01', 'NEST', 'made'],
+      ['C0003', '2345678901', null, null, null]
+    ])
+    const ann = bundle.saRegistrations.find((r) => r.clientKey === 'C0002')!
+    expect(ann).toMatchObject({ utr: UTR_ANN, status: 'registered', filingRoutes: ['own_agent', 'software'], firstYearOnFile: '2019-20', lastYearOnFile: '2025-26' })
+    expect(ann.incomeSources).toEqual([
+      { kind: 'property', detail: '' },
+      { kind: 'company_director', detail: '' }
+    ])
+    expect(bundle.saRegistrations.find((r) => r.clientKey === 'C0006')?.incomeSources).toEqual([
+      { kind: 'self_employment', detail: '' },
+      { kind: 'employment', detail: '' },
+      { kind: 'self_employment', detail: 'Minicab' }
+    ])
+    expect(bundle.links).toEqual([expect.objectContaining({ fromClientKey: 'C0002', toClientKey: 'C0001', kind: 'director_of', basis: 'Director of' })])
+    expect(bundle.issues.map((i) => [i.key, i.severity, i.status, i.clientKey])).toEqual([
+      ['workbook:ISS-0001', 'error', 'open', 'C0006'],
+      ['workbook:ISS-0002', 'info', 'waived', 'C0001'],
+      ['workbook:ISS-0003', 'warning', 'resolved', null]
+    ])
+  })
+})
+
+describe('the pipeline', () => {
+  it('previews read-only, commits exactly the preview, works out deadlines, re-imports idempotently and undoes cleanly', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+
+    const before = changes(db)
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    expect(changes(db)).toBe(before)
+    const r = preview.report
+    expect(r.fingerprint).toMatch(/^[0-9a-f]{64}$/)
+    expect(r.tables.find((t) => t.table === 'clients')?.stats.insert).toBe(7)
+    expect(r.clientMatching).toEqual({ linked: 0, legacyRef: 0, companyNumber: 0, utr: 0, name: 0, new: 7 })
+    expect(r.totals.update + r.totals.conflicts).toBe(0)
+    expect(r.issues.bySeverity.error).toBeGreaterThan(0)
+    expect(r.excluded.map((e) => e.what)).toEqual(['Passwords', 'Login IDs', 'Unattributed email addresses', 'Historic periods'])
+    expect(r.people).toEqual({ matched: ['Morgan Manager', 'Pat Partner', 'Sam Staff'], unknown: ['Nobody Here'] })
+    expect(r.warnings.some((w) => w.includes('Nobody Here'))).toBe(true)
+    expect(r.dueDates.find((d) => d.kind === 'accounts')).toMatchObject({ sourceMatchesRule: 3, sourceDiffersFromRule: 1 })
+    expect(preview.markdown).toContain('# Import preview')
+    expect(preview.markdown).not.toContain('made-up-gateway-password')
+    // No password reaches a row, by construction.
+    expect(preview.projection.intents.every((i) => !Object.keys(i.values).some((k) => /pass/i.test(k)))).toBe(true)
+    expect(JSON.stringify(preview.projection.intents)).not.toContain('made-up-')
+
+    const done = await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    expect(done.totals.insert).toBe(r.totals.insert)
+    expect(done.deadlines.clients).toBeGreaterThan(0)
+    expect(db.pragma('foreign_key_check')).toEqual([])
+    expect(db.pragma('integrity_check', { simple: true })).toBe('ok')
+
+    const alder = clientByLegacy(db, 'C0001')
+    expect(alder).toMatchObject({ code: 'ALD01', name: 'Alder Bakeries Ltd', type: 'company', status: 'active', company_number: '01234567', year_end_month: 3, year_end_day: 31, ct_utr: UTR_ALDER, vat_number: `GB${VAT_ALDER}`, vat_stagger: '1', vat_scheme: 'standard', mtd_vat: 1, paye_ref: '123/AB45678' })
+    expect(decryptField(alder.ch_auth_code_enc as string, SEALED.clientAuthCode)).toBe('A1B2C3')
+    const ann = clientByLegacy(db, 'C0002')
+    expect(decryptField(ann.nino_enc as string, SEALED.clientNino)).toBe('AB123456C')
+    expect(ann.code).toBe('ANN01')
+    expect(clientByLegacy(db, 'C0004').code).toBe('CL0001')
+    expect(clientByLegacy(db, 'C0006').code).toBe('CL0002')
+    expect(clientByLegacy(db, 'C0005')).toMatchObject({ status: 'former_client', company_status: 'dissolved', relationship_ended_on: null })
+
+    expect(count(db, 'client_contacts', 'client_id = ? AND is_primary = 1', alder.id)).toBe(1)
+    expect(count(db, 'client_other_names', 'client_id = ?', alder.id)).toBe(2)
+    expect(count(db, 'client_links')).toBe(1)
+    expect(count(db, 'payroll_schemes')).toBe(2)
+    expect(count(db, 'payroll_scheme_years')).toBe(3)
+    expect(count(db, 'pension_schemes')).toBe(2)
+    expect(count(db, 'sa_registrations')).toBe(2)
+    expect(count(db, 'client_income_sources')).toBe(5)
+    expect((db.prepare('SELECT payroll_contact_id FROM payroll_schemes WHERE client_id = ?').get(alder.id) as { payroll_contact_id: number }).payroll_contact_id).toBe((db.prepare("SELECT id FROM client_contacts WHERE email = 'payroll@alderbakeries.example'").get() as { id: number }).id)
+
+    // Deadlines: the workbook's rows, plus those compliance worked out from the registers (no duplicates).
+    const imported = db.prepare("SELECT kind, period_end, due_date, status, assignee_id, done_on FROM deadlines WHERE origin = 'imported' AND client_id = ? ORDER BY kind, period_end").all(alder.id) as Array<Record<string, unknown>>
+    expect(imported).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'confirmation_statement', period_end: '2026-11-05', due_date: '2026-11-19', status: 'open', assignee_id: 1 }),
+        expect.objectContaining({ kind: 'accounts', period_end: '2026-03-31', due_date: '2026-12-31', status: 'open', assignee_id: 3 }),
+        expect.objectContaining({ kind: 'accounts', period_end: '2025-03-31', status: 'filed', done_on: '2025-11-20' }),
+        expect.objectContaining({ kind: 'p11d', period_end: '2026-04-05', status: 'filed', done_on: '2026-07-01' }),
+        expect.objectContaining({ kind: 'vat_return', period_end: '2026-09-30', status: 'open', assignee_id: null })
+      ])
+    )
+    expect(count(db, 'deadlines', "client_id = ? AND kind = 'ct_payment' AND origin = 'generated'", alder.id)).toBe(1)
+    expect(count(db, 'deadlines', "kind = 'vat_return' AND period_end = '2026-09-30' AND client_id = ?", alder.id)).toBe(1)
+    const open = openDeadlines(db, partner, { includeOverdue: true, now: NOW })
+    expect(open.some((d) => d.client.id === alder.id && d.kind === 'confirmation_statement')).toBe(true)
+    expect(open.some((d) => d.client.code === 'OLD01')).toBe(false)
+
+    // Issues: the workbook's own, the findings, and the references that fail their check (flagged the clients domain's way).
+    expect(count(db, 'data_issues', "source = 'import'")).toBe(r.totals.issues)
+    expect(count(db, 'data_issues', "source = 'reference_check' AND status = 'open'")).toBeGreaterThanOrEqual(2)
+    expect(db.prepare("SELECT status, waived_reason FROM data_issues WHERE dedupe_key = 'import:workbook:ISS-0002'").get()).toEqual({ status: 'waived', waived_reason: 'Accepted as a risk in the master workbook' })
+    expect(db.prepare("SELECT status, client_id FROM data_issues WHERE dedupe_key = 'import:workbook:ISS-0003'").get()).toEqual({ status: 'resolved', client_id: null })
+    expect(count(db, 'data_issues', "dedupe_key = ? AND status = 'open'", `reference:client:${clientByLegacy(db, 'C0005').id}:ct_utr`)).toBe(1)
+
+    // Re-import: nothing to do, and an edit made here is kept.
+    db.prepare("UPDATE clients SET notes = 'Edited here', email = 'office@alderbakeries.example' WHERE id = ?").run(alder.id)
+    const again = await previewImport(db, file, { today: TODAY }, NOW)
+    expect(again.report.totals.insert + again.report.totals.update).toBe(0)
+    // The workbook didn't change, so the edit here isn't even a conflict: it is simply kept.
+    expect(again.report.totals.conflicts).toBe(0)
+    expect(again.report.clientMatching.linked).toBe(7)
+    await commitPreviewed(db, partner, file, again.report.fingerprint, { today: TODAY }, NOW)
+    expect(clientByLegacy(db, 'C0001').notes).toBe('Edited here')
+    expect(count(db, 'import_batches', "status = 'committed'")).toBe(2)
+
+    // Undo: the second import first (it linked only), then the first, which removes everything it added.
+    expect(() => undoImport(db, partner, done.batchId, NOW)).toThrow(/most recent/)
+    undoImport(db, partner, done.batchId + 1, NOW)
+    expect(() => undoImport(db, partner, done.batchId, NOW)).toThrow(/changed after the import \(email, notes\)/)
+    db.prepare('UPDATE clients SET notes = ?, email = NULL WHERE id = ?').run(alder.notes, alder.id)
+    const undone = undoImport(db, partner, done.batchId, NOW)
+    expect(undone.reverted).toBeGreaterThan(50)
+    for (const table of ['clients', 'client_contacts', 'client_services', 'client_other_names', 'client_links', 'deadlines', 'payroll_schemes', 'payroll_scheme_years', 'pension_schemes', 'sa_registrations', 'client_income_sources', 'data_issues', 'import_links']) {
+      expect(count(db, table), table).toBe(0)
+    }
+    expect(db.pragma('foreign_key_check')).toEqual([])
+  }, 60_000)
+
+  it('a workbook change comes through on re-import; a filed deadline is recorded against a generated one', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const first = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, first.report.fingerprint, { today: TODAY }, NOW)
+    const alder = clientByLegacy(db, 'C0001')
+    // The workbook now says the VAT return was submitted, and the client's status changed.
+    const changed = await fixtureFile('master-2.xlsx', withRows('VAT', (rows) => rows.map((r) => (r[0] === 'VAT-0001' ? [...r.slice(0, 8), new Date('2026-11-01T00:00:00.000Z'), ...r.slice(9)] : r))).map((s) => (s.name === 'Clients' ? { ...s, rows: s.rows.map((r) => (r[0] === 'C0001' && r[2] === 'Alder Bakeries Ltd' ? r.map((c, i) => (i === 8 ? 'Dormant' : c)) : r)) } : s)))
+    // Meanwhile the status was changed here too: both changed, so the value here is kept and the clash reported.
+    db.prepare("UPDATE clients SET status = 'review_required' WHERE id = ?").run(alder.id)
+    const second = await previewImport(db, changed, { today: TODAY }, NOW)
+    expect(second.report.totals.update).toBeGreaterThanOrEqual(1)
+    expect(second.report.totals.conflicts).toBe(1)
+    expect(second.report.conflicts[0]).toMatchObject({ table: 'clients', key: 'C0001', column: 'status', columnLabel: 'Status', crm: 'review_required', source: 'dormant' })
+    await commitPreviewed(db, partner, changed, second.report.fingerprint, { today: TODAY }, NOW)
+    expect(clientByLegacy(db, 'C0001').status).toBe('review_required')
+    expect(db.prepare("SELECT status, done_on FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end = '2026-09-30'").get(alder.id)).toEqual({ status: 'filed', done_on: '2026-11-01' })
+  }, 60_000)
+
+  it('refuses a commit after the workbook changed, and a stale fingerprint', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    const other = await fixtureFile('master-3.xlsx', withRows('Clients', (rows) => rows.filter((r) => r[0] !== 'C0007')))
+    await expect(commitPreviewed(db, partner, { ...other, path: other.path }, preview.report.fingerprint, { today: TODAY }, NOW)).rejects.toThrow(/changed after the preview/)
+    expect(count(db, 'clients')).toBe(0)
+    expect(count(db, 'import_batches')).toBe(0)
+  })
+
+  it('the Credentials sheet reaches the vault only through the references domain, after permission, and never shows a password', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const { rows, unmatched } = await workbookLogins(db, file, { today: TODAY }, NOW)
+    expect(unmatched).toEqual([])
+    expect(rows.map((r) => [r.credId, r.clientId !== null])).toEqual([
+      ['CRED-0001', true],
+      ['CRED-0002', true],
+      ['CRED-0003', true],
+      ['CRED-0004', true]
+    ])
+    setUpVault(db, partner, { passphrase: 'a made-up vault passphrase', confirm: 'a made-up vault passphrase' }, NOW)
+    setGovernmentSignIn(db, partner, { allowed: true }, NOW)
+    const before = previewWorkbookLogins(db, manager, { sha256: file.sha256, rows }, NOW)
+    expect(before.passwordRows).toBe(3)
+    expect(before.counts.needs_permission).toBe(2)
+    expect(JSON.stringify(before)).not.toContain('made-up-')
+    recordConsents(db, partner, { clientIds: before.clientsNeedingPermission.map((c) => c.id), givenOn: TODAY, method: 'signed_agreement' }, NOW)
+    const ready = previewWorkbookLogins(db, manager, { sha256: file.sha256, rows }, NOW)
+    expect(ready.counts.load).toBe(4)
+    const loaded = loadWorkbookLogins(db, manager, { sha256: file.sha256, rows }, ready.fingerprint, NOW)
+    expect(loaded).toMatchObject({ loaded: 4, withPassword: 3 })
+    expect(count(db, 'credential_vault')).toBe(4)
+    expect(count(db, 'credential_secrets')).toBe(3)
+    expect(JSON.stringify(db.prepare('SELECT * FROM credential_secrets').all())).not.toContain('made-up-')
+    expect(JSON.stringify(db.prepare('SELECT * FROM audit_log').all())).not.toContain('made-up-')
+  }, 60_000)
+
+  it('scopes nothing by role at the pipeline level: that is the handlers’ job', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    expect(preview.report.totals.insert).toBeGreaterThan(0)
+    void staff
+  })
+})

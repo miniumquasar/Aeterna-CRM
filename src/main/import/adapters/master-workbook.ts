@@ -13,8 +13,7 @@
  */
 import type ExcelJS from 'exceljs'
 import { addDays, addMonths, daysBetween, endOfMonth, civilDate, type CivilDate } from '@shared/domain/dates'
-import { taxYearEnd } from '@shared/domain/deadlines'
-import type { WorkbookLoginRow } from '@shared/contracts/references'
+import { taxYearEnd, type DeadlineKind } from '@shared/domain/deadlines'
 import { nameKey } from '../../records/clients'
 import type { AdapterContext, CanonicalBundle, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
 import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yesNo, type CellValue, type Checked } from '../core/normalise'
@@ -87,6 +86,30 @@ const joinNotes = (...parts: Array<string | null | undefined>): string | null =>
 
 /** A VAT period end worked back from a due date (1 month and 7 days after a month end). */
 const vatPeriodEndFromDue = (due: CivilDate): CivilDate => endOfMonth(addMonths(addDays(due, -7), -1))
+
+/** The period a calendar row is for, worked back from its due date when the PERIOD cell is blank. */
+function periodEndFromDue(kind: DeadlineKind, due: CivilDate): CivilDate | null {
+  const year = Number(due.slice(0, 4))
+  switch (kind) {
+    case 'confirmation_statement':
+      return addDays(due, -14)
+    case 'vat_return':
+      return vatPeriodEndFromDue(due)
+    case 'p11d':
+    case 'payroll_year_end':
+      return civilDate(year, 4, 5) // due in the July or April after the tax year
+    case 'self_assessment':
+    case 'partnership_return':
+    case 'trust_return':
+      return civilDate(year - 1, 4, 5) // due the 31 January after the tax year
+    case 'accounts':
+      return addMonths(due, -9)
+    case 'ct600':
+      return addMonths(due, -12)
+    default:
+      return null
+  }
+}
 
 export const masterWorkbook: ImportAdapter = {
   id: 'master-workbook-v2',
@@ -265,19 +288,18 @@ export const masterWorkbook: ImportAdapter = {
       if (em.problem) finding('invalid_contact', 'info', source, clientKey, em.problem, null, 'EMAIL')
       const name = text(v.CONTACT_NAME)
       if (!name) finding('missing_name', 'info', source, clientKey, 'Contact with no name', 'Add the person’s name.', 'CONTACT_NAME')
-      const title = text(v.TITLE)
       addContact({
         key: source.id,
         source,
         clientKey,
         role: V.CONTACT_TYPE[lc(v.CONTACT_TYPE)] ?? 'other',
-        name: name ? (title ? `${title} ${name}` : name) : em.value ? em.value : 'Contact (name not recorded)',
+        name: name ?? (em.value ? em.value : 'Contact (name not recorded)'),
         position: text(v.ROLE),
         phone: ph.value,
         email: em.value,
         isPrimary: yesNo(v.IS_PRIMARY) === true || lc(v.CONTACT_TYPE) === 'primary',
         personalCode: null,
-        notes: joinNotes(cleanNote(v.NOTES), ph.extra.length ? `Other phone: ${ph.extra.join(', ')}` : null)
+        notes: joinNotes(text(v.TITLE) ? `Title: ${text(v.TITLE)}` : null, cleanNote(v.NOTES), ph.extra.length ? `Other phone: ${ph.extra.join(', ')}` : null)
       })
     }
     for (const [clientKey, list] of byClient) {
@@ -694,7 +716,7 @@ export const masterWorkbook: ImportAdapter = {
         calendarLeftToRules += 1
         continue
       }
-      const periodEnd = per ?? (due && kind === 'confirmation_statement' ? addDays(due, -14) : due && kind === 'vat_return' ? vatPeriodEndFromDue(due) : null)
+      const periodEnd = per ?? (due ? periodEndFromDue(kind, due) : null)
       if (!periodEnd) {
         finding('missing_input', 'warning', source, clientKey, 'Calendar row with no period, so it was not imported', 'Add the period the deadline is for.', 'PERIOD')
         continue
