@@ -192,8 +192,30 @@ the foundation settled while it was being built.
   and Practice details have no sidebar entry: insights links to Activity from the bell and
   Home, clients and compliance link to Onboarding gaps from Clients and Home, and Settings →
   Firm details already links to Practice details. All three are in Go to….
-- **references:** fill `screens/settings/VaultSection.tsx` (partner only: per-firm switch,
-  passphrase change, sheet) and `screens/practice/searchProvider.ts` ("whose reference is this?").
+- **references:** built. The catalogue of reference types is the clients domain's (`@shared/domain/references`);
+  this domain adds to it in `@shared/domain/reference-types` (`ALL_REFERENCE_TYPES`, `referenceTypesFor(scope)`,
+  `checkReferenceType(kind, raw)`, `renewalFor`, the authorisation services, statuses, methods and `codeStatusFor`,
+  the consent methods, `SECRET_FIELDS`, `loginFlags`, `isGovernmentSignIn`, `passphraseProblem`). What references
+  offers the other domains, from `src/main/references/index.ts`: `authorisationsProvided(db, clientIds)` (the
+  'signed_64_8' onboarding evidence, registered with compliance), `waitingAuthorisations(db, actor, now)` and
+  `authorisationSubjectKey(id)` (Risk's "missing or expiring authorisations"), `practiceIdentifiers(db, now)` with
+  each renewal's countdown and `practiceIdentifierSubjectKey(id)`, `vaultStatus(db, actor, now)` / `vaultSetUp(db)` /
+  `vaultUnlocked(db, now)` (Security's vault tile), `activeConsent(db, clientId)` / `clientsWithConsent`,
+  `lookupReferences(db, actor, { query })` (never a sealed value), and for the import domain the workbook password
+  loader: `previewWorkbookLogins(db, actor, { sha256, rows }, now)` (one outcome per row, no password shown, a
+  fingerprint), permission in one step through the `vault.recordConsents` channel, then
+  `loadWorkbookLogins(db, actor, source, fingerprint, now)` (exactly the preview; `WorkbookLoginRow` in
+  `@shared/contracts/references` is a Credentials-sheet row). Notification kinds `references.renewalDue`,
+  `references.renewalOverdue` (managers, route `practice`) and `references.authorisationOverdue` (the client's
+  assignee, route `clientFile { tab: 'references' }`); event `vault.changed`. Tables: `practice_identifiers`,
+  `client_identifiers`, `agent_authorisations`, `vault_keys`, `credential_consents` (kept: no CASCADE),
+  `credential_vault`, `credential_secrets`. Renderer kit in `screens/practice/kit.tsx` (`REFERENCE_QUERIES`,
+  `VAULT_QUERIES`, `useVaultStatus`, `VaultLine`, `VaultUnlock`, `SecretReveal` with the 30-second clipboard
+  clearing, `RenewalBadge`, `AuthorisationStatusBadge`, `CodeStatusBadge`, `LoginFlagBadges`), `VaultPanel`
+  (stored logins for a client or the practice), `IdentifierDialog`, `AuthorisationDialog`, `ConsentDialog`,
+  `LoginDialog`. `vault.withdrawConsent` and `vault.changePassphrase` stay open while read-only; `vault.lock` is a
+  read (it changes nothing stored). Screenshots: `npx electron-vite build && xvfb-run -a node
+  tests/renderer/references/screenshots.mjs`.
 - **compliance:** built. The statutory rules live in `src/shared/domain/deadlines.ts`
   (`DEADLINE_KINDS`, `DEADLINE_KIND_INFO`, `deadlineOccurrences`, `deadlinePeriod`, `dueInWords`,
   `deadlineUrgency`, `HMRC_SUBMISSION_KINDS`), re-exported with the contract types from
