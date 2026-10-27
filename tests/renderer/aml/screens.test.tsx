@@ -1,0 +1,417 @@
+// @vitest-environment jsdom
+/**
+ * The aml domain's screens with a fake main process: the AML tab (reviews
+ * due first, tiles, chips, Record a check), the client file's AML tab (the
+ * standing, the retention rule, the check dialog's enhanced due diligence
+ * rule), Data issues (bulk resolve, waiving with a reason, the dialog's
+ * record link) and the audit log (changed fields in words, the detail, the
+ * chain check). Made-up data only.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { AmlCheck, AmlClientRow, AmlList, AuditChainReport, AuditPage, ClientAml, DataIssue, IssueList, IssueSummary } from '@shared/contracts/aml'
+import AmlTab from '@renderer/screens/compliance/AmlTab'
+import ClientAmlTab from '@renderer/screens/compliance/ClientAmlTab'
+import ClientIssuesTab from '@renderer/screens/data/ClientIssuesTab'
+import IssuesScreen from '@renderer/screens/data/IssuesScreen'
+import AuditLogTab, { prettyValue, shortValue } from '@renderer/screens/security/AuditLogTab'
+import { screeningWords } from '@renderer/screens/aml/kit'
+import { useRouter } from '@renderer/stores/router'
+import { Toaster } from '@renderer/components/ui'
+import { callsTo, installBridge, ok, renderWithApp } from '../clients/kit'
+
+const TODAY = '2026-10-27'
+const ALDER = { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd', type: 'company' as const, noLonger: null }
+const CEDAR = { id: 2, code: 'CL0002', name: 'Cedar Consulting Ltd', type: 'company' as const, noLonger: null }
+
+function check(over: Partial<AmlCheck> = {}): AmlCheck {
+  return {
+    id: 10,
+    client: ALDER,
+    kind: 'cdd',
+    kindLabel: 'Customer due diligence',
+    checkedOn: '2026-10-20',
+    riskLevel: 'low',
+    riskReasons: 'UK trading company, known directors.',
+    eddDone: false,
+    eddNotes: null,
+    sourceOfFunds: null,
+    sourceOfWealth: null,
+    idType: 'passport',
+    idTypeLabel: 'Passport',
+    idNumber: { set: true },
+    idExpiresOn: '2031-05-04',
+    idExpired: false,
+    verificationMethod: 'in_person',
+    electronicCheckRef: null,
+    pepOutcome: 'clear',
+    sanctionsOutcome: 'clear',
+    outcome: 'verified',
+    outcomeLabel: 'Verified',
+    reviewDueOn: '2029-10-20',
+    notes: null,
+    checkedBy: { id: 3, name: 'Sam Staff' },
+    latest: true,
+    createdAt: '2026-10-20T10:00:00.000Z',
+    updatedAt: '2026-10-20T10:00:00.000Z',
+    updatedBy: 'Sam Staff',
+    can: { edit: true, delete: false },
+    ...over
+  }
+}
+
+const retention = { noLonger: false, relationshipEndedOn: null, keepUntil: null, deletable: false }
+
+function row(over: Partial<AmlClientRow> & { client: AmlClientRow['client'] }): AmlClientRow {
+  return {
+    assignee: { id: 3, name: 'Sam Staff' },
+    standing: { state: 'in_date', label: 'In date', riskLevel: 'low', reviewDueOn: '2029-10-20', daysToReview: 1089, cddDone: true, checks: 1 },
+    latest: { id: 10, kind: 'cdd', kindLabel: 'Customer due diligence', checkedOn: '2026-10-20', outcome: 'verified', outcomeLabel: 'Verified', riskLevel: 'low', pepOutcome: 'clear', sanctionsOutcome: 'clear', idType: 'passport', idExpiresOn: '2031-05-04', idExpired: false, checkedBy: { id: 3, name: 'Sam Staff' } },
+    retention,
+    ...over
+  }
+}
+
+const overdueRow = row({
+  client: CEDAR,
+  assignee: { id: 2, name: 'Morgan Manager' },
+  standing: { state: 'overdue', label: 'Review overdue', riskLevel: 'medium', reviewDueOn: '2025-06-01', daysToReview: -513, cddDone: true, checks: 1 },
+  latest: { id: 11, kind: 'cdd', kindLabel: 'Customer due diligence', checkedOn: '2023-06-01', outcome: 'verified', outcomeLabel: 'Verified', riskLevel: 'medium', pepOutcome: 'clear', sanctionsOutcome: 'not_checked', idType: 'driving_licence', idExpiresOn: '2026-01-01', idExpired: true, checkedBy: null }
+})
+const noneRow = row({ client: { id: 3, code: 'CL0003', name: 'Birch Farms', type: 'partnership', noLonger: null }, assignee: null, standing: { state: 'none', label: 'No check yet', riskLevel: null, reviewDueOn: null, daysToReview: null, cddDone: false, checks: 0 }, latest: null })
+
+function list(rows: AmlClientRow[]): AmlList {
+  return {
+    rows,
+    total: rows.length,
+    facets: {
+      states: { overdue: 1, due_soon: 0, none: 1, not_verified: 0, pending: 0, in_date: 1, retained: 0 },
+      risks: { low: 1, medium: 1, high: 0 },
+      filters: { all: 3, due: 1, overdue: 1, none: 1, high: 0, not_verified: 0 },
+      people: [
+        { id: 2, name: 'Morgan Manager', count: 1 },
+        { id: 3, name: 'Sam Staff', count: 1 }
+      ],
+      mine: 0,
+      unassigned: 1
+    },
+    today: TODAY,
+    canDelete: true
+  }
+}
+
+function issue(over: Partial<DataIssue> = {}): DataIssue {
+  return {
+    id: 7,
+    status: 'open',
+    severity: 'warning',
+    source: 'reference_check',
+    sourceLabel: 'Reference checks',
+    kind: 'utr_check',
+    title: 'The UTR doesn’t pass its check',
+    detail: 'The check digit is wrong. It was saved as entered.',
+    client: { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd' },
+    entity: 'client',
+    entityLabel: 'Client',
+    entityId: '1',
+    field: 'utr',
+    fieldLabel: 'UTR',
+    note: null,
+    firstSeenAt: '2026-10-20T10:00:00.000Z',
+    lastSeenAt: '2026-10-26T10:00:00.000Z',
+    statusBy: null,
+    statusAt: null,
+    resolvedAt: null,
+    waivedReason: null,
+    target: { route: 'clientFile', params: { clientId: 1, tab: 'overview' }, label: 'Open the client' },
+    ...over
+  }
+}
+
+const issues = (rows: DataIssue[]): IssueList => ({ rows, total: rows.length, facets: { status: { open: rows.length, in_progress: 0, resolved: 0, waived: 0 }, severity: { error: 1, warning: 1, info: 0 }, sources: [{ source: 'reference_check', label: 'Reference checks', count: rows.length }] } })
+const issueSummary: IssueSummary = { open: 2, inProgress: 0, needFixing: 1, waived: 0, resolvedRecently: 3 }
+
+beforeEach(() => {
+  useRouter.getState().reset()
+})
+
+afterEach(() => {
+  cleanup()
+  delete window.aeterna
+})
+
+describe('the AML tab', () => {
+  it('lists clients reviews due first, with tiles and chips that narrow the list, and opens a client’s AML tab', async () => {
+    const bridge = installBridge({ 'aml.list': () => ok(list([overdueRow, noneRow, row({ client: ALDER })])) })
+    const user = userEvent.setup()
+    renderWithApp(<AmlTab />)
+    await screen.findByText('Cedar Consulting Ltd')
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(rows[0].textContent).toContain('Cedar Consulting Ltd')
+    expect(rows[0].textContent).toContain('Review overdue')
+    expect(rows[0].textContent).toContain('Overdue by 513 days')
+    expect(rows[0].textContent).toContain('Expired 1 Jan 2026')
+    expect(rows[1].textContent).toContain('No check yet')
+    expect(rows[2].textContent).toContain('In date')
+    expect(screen.getByRole('button', { name: 'Overdue 1' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'No check yet 1' }))
+    await waitFor(() => expect(callsTo(bridge, 'aml.list').some((q) => (q as { filter: string }).filter === 'none')).toBe(true))
+    await user.click(rows[0])
+    expect(useRouter.getState().location).toMatchObject({ id: 'clientFile', params: { clientId: 2, tab: 'aml' } })
+  })
+
+  it('says what to do when there are no clients yet', async () => {
+    installBridge({ 'aml.list': () => ok({ ...list([]), facets: { ...list([]).facets, filters: { all: 0, due: 0, overdue: 0, none: 0, high: 0, not_verified: 0 } } }) })
+    renderWithApp(<AmlTab />)
+    expect(await screen.findByText('No clients to check yet')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open Clients' })).toBeTruthy()
+  })
+})
+
+describe('the client file’s AML tab', () => {
+  const file = (over: Partial<ClientAml> = {}): ClientAml => ({
+    client: ALDER,
+    assignee: { id: 3, name: 'Sam Staff' },
+    standing: { state: 'in_date', label: 'In date', riskLevel: 'low', reviewDueOn: '2029-10-20', daysToReview: 1089, cddDone: true, checks: 1 },
+    checks: [check()],
+    retention,
+    today: TODAY,
+    canDelete: false,
+    ...over
+  })
+
+  it('shows the standing from the latest check and the checks on file', async () => {
+    installBridge({ 'aml.forClient': () => ok(file()) })
+    renderWithApp(<ClientAmlTab clientId={1} />)
+    expect(await screen.findByText('AML standing')).toBeTruthy()
+    expect(screen.getAllByText('In date').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Low risk').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Passport').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Record a review' })).toBeTruthy()
+    expect(screen.getByRole('row', { name: /Open the customer due diligence of 20 Oct 2026/ })).toBeTruthy()
+  })
+
+  it('asks for customer due diligence when none is recorded, and explains the retention of a former client’s records', async () => {
+    installBridge({ 'aml.forClient': () => ok(file({ checks: [], standing: { state: 'none', label: 'No check yet', riskLevel: null, reviewDueOn: null, daysToReview: null, cddDone: false, checks: 0 } })) })
+    renderWithApp(<ClientAmlTab clientId={1} />)
+    expect(await screen.findByText('Customer due diligence not yet recorded')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Record customer due diligence' })).toBeTruthy()
+    cleanup()
+    delete window.aeterna
+    installBridge({
+      'aml.forClient': () => ok(file({ client: { ...ALDER, noLonger: 'Former client' }, standing: { state: 'retained', label: 'Kept on file', riskLevel: 'low', reviewDueOn: '2029-10-20', daysToReview: 1089, cddDone: true, checks: 1 }, retention: { noLonger: true, relationshipEndedOn: '2026-06-30', keepUntil: '2031-06-30', deletable: false } }))
+    })
+    renderWithApp(<ClientAmlTab clientId={1} />)
+    expect(await screen.findByText('Kept on file until 30 Jun 2031')).toBeTruthy()
+  })
+
+  it('records a check, refusing a high-risk one until enhanced due diligence is done, and shows the refusal under the field', async () => {
+    const bridge = installBridge({
+      'aml.forClient': () => ok(file({ checks: [], standing: { state: 'none', label: 'No check yet', riskLevel: null, reviewDueOn: null, daysToReview: null, cddDone: false, checks: 0 } })),
+      'people.directory': () => ok([{ id: 1, name: 'Pat Partner', role: 'partner' }]),
+      'aml.save': (req) => {
+        const v = (req as { values: { riskLevel: string; eddDone: boolean } }).values
+        if (v.riskLevel === 'high' && !v.eddDone) return { ok: false, error: { code: 'invalid', message: 'A high-risk client needs enhanced due diligence before the check can be saved. Tick it and say what was done.', field: 'eddDone' } }
+        return ok({ check: check({ riskLevel: 'high', eddDone: true, reviewDueOn: '2027-10-27' }), note: 'Next review due in 12 months, on 27 Oct 2027.' })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ClientAmlTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Record customer due diligence' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Only needed for high-risk clients.')).toBeTruthy()
+    await user.click(within(dialog).getByRole('radio', { name: /High/ }))
+    expect(within(dialog).getByText('Required before this check can be saved')).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Record check' }))
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('enhanced due diligence')
+    await user.click(within(dialog).getByRole('checkbox', { name: /Enhanced due diligence done/ }))
+    await user.type(within(dialog).getByLabelText(/What was done/), 'Senior approval; source of wealth checked.')
+    await user.click(within(dialog).getByRole('button', { name: 'Record check' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const sent = callsTo(bridge, 'aml.save').at(-1) as { values: Record<string, unknown> }
+    expect(sent.values).toMatchObject({ clientId: 1, kind: 'cdd', riskLevel: 'high', eddDone: true, eddNotes: 'Senior approval; source of wealth checked.', outcome: 'verified', reviewDueOn: null })
+    expect(await screen.findByText('Next review due in 12 months, on 27 Oct 2027.')).toBeTruthy()
+  })
+})
+
+describe('the Data issues screen', () => {
+  it('lists issues, resolves several with the tick boxes, and waives one with a reason', async () => {
+    const bridge = installBridge({
+      'issues.list': () => ok(issues([issue({ id: 8, severity: 'error', title: 'Two rows in the workbook name this client', client: { id: 2, code: 'CL0002', name: 'Cedar Consulting Ltd' }, source: 'import', sourceLabel: 'Workbook import' }), issue()])),
+      'issues.summary': () => ok(issueSummary),
+      'issues.setStatus': (req) => {
+        const r = req as { ids: number[] }
+        return ok({ changed: r.ids.length, issues: [] })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <IssuesScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    expect(await screen.findByText('2 issues open · 1 needs fixing')).toBeTruthy()
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(rows[0].textContent).toContain('Needs fixing')
+    expect(rows[0].textContent).toContain('Cedar Consulting Ltd')
+    expect(rows[1].textContent).toContain('UTR')
+    const boxes = within(screen.getByRole('table')).getAllByRole('checkbox')
+    await user.click(boxes[1])
+    await user.click(boxes[2])
+    expect(screen.getByText('2 issues ticked')).toBeTruthy()
+    await user.click(screen.getByTestId('issues-bulk-resolve'))
+    await waitFor(() => expect(callsTo(bridge, 'issues.setStatus')).toEqual([{ ids: [8, 7], status: 'resolved', reason: null }]))
+    expect(await screen.findByText('2 issues marked resolved')).toBeTruthy()
+    // Waiving asks why.
+    await user.click(within(screen.getByRole('table')).getAllByRole('checkbox')[2])
+    await user.click(screen.getByRole('button', { name: 'Waive…' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByTestId('issues-waive-confirm'))
+    expect(within(dialog).getByText('Say why it isn’t a problem, for whoever reads the register later.')).toBeTruthy()
+    await user.type(within(dialog).getByLabelText(/Why it isn’t a problem/), 'HMRC confirmed it by letter.')
+    await user.click(within(dialog).getByTestId('issues-waive-confirm'))
+    await waitFor(() => expect(callsTo(bridge, 'issues.setStatus').at(-1)).toEqual({ ids: [7], status: 'waived', reason: 'HMRC confirmed it by letter.' }))
+  })
+
+  it('opens an issue with the way to put it right, and a note', async () => {
+    const bridge = installBridge({
+      'issues.list': () => ok(issues([issue()])),
+      'issues.summary': () => ok(issueSummary),
+      'issues.setNote': (req) => ok(issue({ note: (req as { note: string }).note }))
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <IssuesScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    await user.click(await screen.findByRole('row', { name: /Open the issue “The UTR doesn’t pass its check”/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Field: UTR')).toBeTruthy()
+    await user.type(within(dialog).getByLabelText(/Note/), 'Asked the client for the HMRC letter.')
+    await user.click(within(dialog).getByTestId('issue-save-note'))
+    await waitFor(() => expect(callsTo(bridge, 'issues.setNote')).toEqual([{ id: 7, note: 'Asked the client for the HMRC letter.' }]))
+    await user.click(within(dialog).getByRole('button', { name: 'Open the client' }))
+    expect(useRouter.getState().location).toMatchObject({ id: 'clientFile', params: { clientId: 1, tab: 'overview' } })
+  })
+
+  it('celebrates an empty register', async () => {
+    installBridge({ 'issues.list': () => ok({ rows: [], total: 0, facets: { status: { open: 0, in_progress: 0, resolved: 0, waived: 0 }, severity: { error: 0, warning: 0, info: 0 }, sources: [] } }), 'issues.summary': () => ok({ open: 0, inProgress: 0, needFixing: 0, waived: 0, resolvedRecently: 0 }) })
+    renderWithApp(<IssuesScreen params={{}} />)
+    expect(await screen.findByText('No data issues')).toBeTruthy()
+  })
+
+  it('shows a client’s own issues on the client file', async () => {
+    installBridge({ 'issues.list': () => ok(issues([issue()])) })
+    renderWithApp(<ClientIssuesTab clientId={1} />)
+    expect(await screen.findByText('1 issue open')).toBeTruthy()
+    expect(screen.getByRole('row', { name: /Open the issue/ })).toBeTruthy()
+  })
+})
+
+describe('the audit log', () => {
+  const page: AuditPage = {
+    entries: [
+      {
+        id: 12,
+        at: '2026-10-27T09:30:00.000Z',
+        actor: { kind: 'user', id: 1, name: 'Pat Partner' },
+        who: 'Pat Partner',
+        action: 'clients.update',
+        actionLabel: 'Clients · changed',
+        entity: 'client',
+        entityLabel: 'Client',
+        entityId: '1',
+        client: { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd' },
+        summary: 'Changed Alder Bakeries Ltd (VAT number, email)',
+        changed: [
+          { field: 'vat_number', label: 'VAT number', before: null, after: 'GB999999973' },
+          { field: 'email', label: 'email', before: 'old@alder.example', after: 'office@alder.example' }
+        ],
+        before: { vat_number: null, email: 'old@alder.example' },
+        after: { vat_number: 'GB999999973', email: 'office@alder.example' },
+        truncated: false
+      },
+      {
+        id: 11,
+        at: '2026-10-26T09:00:00.000Z',
+        actor: { kind: 'system', id: null, name: 'Deadline check' },
+        who: 'Deadline check',
+        action: 'deadlines.recheck',
+        actionLabel: 'Deadlines · rechecked',
+        entity: 'deadline',
+        entityLabel: 'Deadline',
+        entityId: null,
+        client: null,
+        summary: 'Worked out deadlines again',
+        changed: [],
+        before: null,
+        after: null,
+        truncated: false
+      }
+    ],
+    total: 2,
+    nextBeforeId: null,
+    people: [{ id: 1, name: 'Pat Partner', count: 1 }],
+    systemEntries: 1,
+    actions: [
+      { action: 'clients.update', label: 'Clients · changed', count: 1 },
+      { action: 'deadlines.recheck', label: 'Deadlines · rechecked', count: 1 }
+    ],
+    entities: [
+      { entity: 'client', label: 'Client', count: 1 },
+      { entity: 'deadline', label: 'Deadline', count: 1 }
+    ]
+  }
+  const intact: AuditChainReport = { ok: true, entries: 2, checkedAt: '2026-10-27T10:00:00.000Z', head: { id: 12, at: '2026-10-27T09:30:00.000Z', fingerprint: 'A1B2 C3D4 E5F6 A7B8' }, problem: null, ms: 3 }
+
+  it('lists entries with the fields changed in words, opens the detail, and says the chain is intact', async () => {
+    installBridge({ 'audit.list': () => ok(page), 'audit.check': () => ok(intact) })
+    const user = userEvent.setup()
+    renderWithApp(<AuditLogTab />)
+    expect(await screen.findByText('The log is intact')).toBeTruthy()
+    expect(screen.getByText('A1B2 C3D4 E5F6 A7B8')).toBeTruthy()
+    const items = within(screen.getByTestId('audit-entries')).getAllByRole('listitem')
+    expect(items[0].textContent).toContain('Pat Partner')
+    expect(items[0].textContent).toContain('Changed: VAT number, email')
+    expect(items[1].textContent).toContain('Deadline check')
+    await user.click(within(items[0]).getByRole('button', { name: 'Show the detail of entry 12' }))
+    expect(within(items[0]).getByRole('table', { name: 'Fields changed in entry 12' })).toBeTruthy()
+    expect(within(items[0]).getByText('GB999999973')).toBeTruthy()
+    expect(screen.getByText('Showing 2 of 2 entries.')).toBeTruthy()
+  })
+
+  it('names an entry changed outside the app, and narrows by person', async () => {
+    const bridge = installBridge({
+      'audit.list': () => ok(page),
+      'audit.check': () => ok({ ...intact, ok: false, problem: { firstBadId: 11, reason: 'changed', message: 'Audit entry 11 was changed outside the app.' } })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<AuditLogTab />)
+    expect(await screen.findByText('The log was changed outside the app')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('Audit entry 11 was changed outside the app.')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Who' }), 'system')
+    await waitFor(() => expect(callsTo(bridge, 'audit.list').some((q) => (q as { actor: unknown }).actor === 'system')).toBe(true))
+  })
+
+  it('reads values and screening for the screen', () => {
+    expect(prettyValue({ a: 1 })).toBe('{\n  "a": 1\n}')
+    expect(prettyValue('text')).toBe('text')
+    expect(prettyValue(null)).toBe('')
+    expect(shortValue(null)).toBe('—')
+    expect(shortValue('x'.repeat(100))).toHaveLength(80)
+    expect(screeningWords('clear', 'clear')).toEqual({ text: 'Clear', tone: 'success' })
+    expect(screeningWords('not_checked', 'not_checked')).toEqual({ text: 'Not screened', tone: 'neutral' })
+    expect(screeningWords('pep', 'clear')).toEqual({ text: 'PEP', tone: 'danger' })
+    expect(screeningWords('clear', 'potential_match').text).toBe('possible sanctions match')
+    expect(screeningWords('associate', 'not_checked')).toEqual({ text: 'PEP associate · sanctions not screened', tone: 'warning' })
+  })
+})
