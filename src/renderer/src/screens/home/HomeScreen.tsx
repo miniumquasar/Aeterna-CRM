@@ -165,7 +165,7 @@ function Figures({ s, manager }: { s: HomeSummary; manager: boolean }): JSX.Elem
       <StatTile
         label={manager ? 'Live clients' : 'Your clients'}
         value={formatCount(s.clients.live)}
-        hint={s.clients.noLonger ? `${formatCount(s.clients.noLonger)} no longer clients` : 'None no longer clients'}
+        hint={s.clients.noLonger ? `${formatCount(s.clients.noLonger)} no longer ${s.clients.noLonger === 1 ? 'a client' : 'clients'}` : 'Every one a current client'}
         icon={Users}
         onClick={() => navigate('clients', manager ? {} : { assignee: 'me' })}
       />

@@ -31,6 +31,9 @@ function Tip({ active, payload }: TooltipProps<number, string>): JSX.Element | n
   )
 }
 
+/** The axis shows the month alone ('Jan'); the year is in the tooltip and the table. */
+export const axisLabel = (label: string): string => label.split(' ')[0]
+
 export function DeadlinesChart({ months, onOpenMonth }: DeadlinesChartProps): JSX.Element {
   const { tokens, mode } = useTheme()
   const reduced = useReducedMotion()
@@ -99,7 +102,7 @@ export function DeadlinesChart({ months, onOpenMonth }: DeadlinesChartProps): JS
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={months} margin={{ top: 8, right: 4, bottom: 0, left: -18 }} barCategoryGap="30%" onClick={(s) => onOpenMonth && s?.activePayload?.[0] && onOpenMonth(s.activePayload[0].payload as MonthBucket)}>
               <CartesianGrid vertical={false} stroke={grid} strokeWidth={1} />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: tokens.textMuted }} axisLine={{ stroke: grid }} tickLine={false} interval={0} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: tokens.textMuted }} axisLine={{ stroke: grid }} tickLine={false} interval={0} tickFormatter={axisLabel} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: tokens.textMuted }} axisLine={false} tickLine={false} domain={[0, peak < 4 ? 4 : 'auto']} width={40} />
               <Tooltip content={<Tip />} cursor={{ fill: grid }} isAnimationActive={false} />
               <Bar dataKey="overdue" name="Overdue" stackId="a" fill={overdue} maxBarSize={22} isAnimationActive={!reduced} radius={hasOverdue ? [0, 0, 0, 0] : [4, 4, 0, 0]} />
