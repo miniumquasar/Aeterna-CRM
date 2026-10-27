@@ -4,5 +4,6 @@
  * Tables may reference core tables and lower-numbered domains only.
  */
 import type { Migration } from '../../migrate'
+import { migration0601Work } from './0601_work'
 
-export const workMigrations: readonly Migration[] = []
+export const workMigrations: readonly Migration[] = [migration0601Work]
