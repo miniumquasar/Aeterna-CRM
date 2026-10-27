@@ -186,6 +186,46 @@ describe('invoices', () => {
     expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ owedPence: 50000, creditPence: 0 })
   })
 
+  it('won’t delete an invoice that has a credit note against it, so the credit isn’t left against nothing', async () => {
+    const a = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts', 60000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: a.id })
+    const cn = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: a.id, lines: [line('Raised in error', 60000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: cn.id })
+    expect(await p.refused('partner', 'invoices.delete', { id: a.id })).toMatchObject({
+      code: 'conflict',
+      message: 'Credit note CN-0001 is against INV-0001, so INV-0001 can’t be deleted: the credit would be left against nothing and count as money on account. Delete CN-0001 first, or keep the invoice.'
+    })
+    expect((await p.ok('manager', 'invoices.get', { id: a.id })).status).toBe('open')
+    const b = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts, corrected', 50000, 'zero')] } })).invoice
+    expect((await p.ok('manager', 'invoices.issue', { id: b.id })).invoice).toMatchObject({ number: 'INV-0002', standing: 'open', owedPence: 50000 })
+    expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ owedPence: 50000, creditPence: 0 })
+    // A cancelled credit note still holds it (reopened against nothing it would go on account), and so does a draft one.
+    await p.ok('manager', 'invoices.cancel', { id: cn.id, reason: 'Not needed' })
+    expect((await p.refused('partner', 'invoices.delete', { id: a.id })).message).toMatch(/^Credit note CN-0001 is against INV-0001/)
+    await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: a.id, lines: [line('Part', 100, 'zero')] } })
+    expect((await p.refused('partner', 'invoices.delete', { id: a.id })).message).toMatch(/^Credit notes CN-0001 and a draft credit note are against INV-0001, so INV-0001 can’t be deleted: .* Delete them first, or keep the invoice\.$/)
+    // With them gone, the invoice can be deleted.
+    for (const c of (await p.ok('manager', 'invoices.get', { id: a.id })).creditNotes) await p.ok('partner', 'invoices.delete', { id: c.id })
+    await p.ok('partner', 'invoices.delete', { id: a.id })
+    expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ owedPence: 50000, creditPence: 0 })
+  })
+
+  it('doesn’t count a credit note against an invoice already cancelled before this check, in a database left that way', async () => {
+    const a = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts', 60000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: a.id })
+    const cn = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: a.id, lines: [line('Raised in error', 60000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: cn.id })
+    // As an older version allowed: the invoice cancelled with its credit note still open.
+    p.db.prepare("UPDATE invoices SET status = 'cancelled', cancelled_reason = 'Tidying up', cancelled_at = '2026-10-01T09:00:00.000Z' WHERE id = ?").run(a.id)
+    const b = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts, corrected', 50000, 'zero')] } })).invoice
+    expect((await p.ok('manager', 'invoices.issue', { id: b.id })).invoice).toMatchObject({ number: 'INV-0002', standing: 'open', owedPence: 50000 })
+    expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ invoicedPence: 50000, creditedPence: 0, owedPence: 50000, creditPence: 0, clientsOwing: 1 })
+    expect((await p.ok('manager', 'billing.owedByClient', undefined)).find((c) => c.client.id === cedar)).toMatchObject({ owedPence: 50000, creditPence: 0 })
+    // Reopening the invoice puts the credit back against it.
+    await p.ok('manager', 'invoices.reopen', { id: a.id })
+    expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ invoicedPence: 110000, creditedPence: 60000, owedPence: 50000, creditPence: 0 })
+  })
+
   it('checks a credit note again when it is reopened', async () => {
     const a = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts', 10000, 'zero')] } })).invoice
     await p.ok('manager', 'invoices.issue', { id: a.id })
@@ -238,6 +278,31 @@ describe('invoices', () => {
     await p.ok('manager', 'invoices.issue', { id: cn.id })
     await p.ok('partner', 'invoices.delete', { id: cn.id })
     expect(await p.refused('manager', 'billing.saveSettings', { nextCreditNoteNumber: 1 })).toMatchObject({ field: 'nextCreditNoteNumber' })
+    const cn2 = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: ids[0], lines: [line('Credit', 100)] } })).invoice
+    expect((await p.ok('manager', 'invoices.issue', { id: cn2.id })).invoice.number).toBe('CN-0002')
+  })
+
+  it('takes the numbers given before the mark was kept from the next number stored, so a deletion then is still never reused', async () => {
+    const ids: number[] = []
+    for (const d of ['A', 'B', 'C']) {
+      const draft = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line(d, 100)] } })).invoice
+      await p.ok('manager', 'invoices.issue', { id: draft.id })
+      ids.push(draft.id)
+    }
+    const cn = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: ids[0], lines: [line('Credit', 100)] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: cn.id })
+    await p.ok('partner', 'invoices.delete', { id: cn.id })
+    await p.ok('partner', 'invoices.delete', { id: ids[2] })
+    // As a database from before the mark was kept: only the next numbers (4 and 2) remember INV-0003 and CN-0001.
+    p.db.prepare("DELETE FROM settings WHERE \"group\" = 'billing' AND key IN ('highestInvoiceIssued', 'highestCreditNoteIssued')").run()
+    expect(await p.ok('manager', 'billing.settings', undefined)).toMatchObject({ highestInvoiceNumber: 3, nextInvoiceNumber: 4, highestCreditNoteNumber: 1, nextCreditNoteNumber: 2 })
+    expect(await p.refused('manager', 'billing.saveSettings', { nextInvoiceNumber: 3 })).toMatchObject({ field: 'nextInvoiceNumber', message: 'The next invoice number must be above 3, the highest already used: a number is never reused.' })
+    expect(await p.refused('manager', 'billing.saveSettings', { nextCreditNoteNumber: 1 })).toMatchObject({ field: 'nextCreditNoteNumber' })
+    // Raising the next number keeps the mark where it was, so it can be brought back down to it.
+    await p.ok('manager', 'billing.saveSettings', { nextInvoiceNumber: 50 })
+    expect(await p.ok('manager', 'billing.saveSettings', { nextInvoiceNumber: 4 })).toMatchObject({ nextInvoiceNumber: 4, highestInvoiceNumber: 3 })
+    const next = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('D', 100)] } })).invoice
+    expect((await p.ok('manager', 'invoices.issue', { id: next.id })).invoice.number).toBe('INV-0004')
     const cn2 = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: ids[0], lines: [line('Credit', 100)] } })).invoice
     expect((await p.ok('manager', 'invoices.issue', { id: cn2.id })).invoice.number).toBe('CN-0002')
   })

@@ -99,6 +99,28 @@ describe('what clients owe', () => {
     expect(computeReceivables([a, inv({ kind: 'credit_note', status: 'draft', grossPence: 5000 })], [], TODAY).get(1)).toMatchObject({ owedPence: 10000, creditedPence: 0 })
   })
 
+  it('counts a credit note against an invoice that is cancelled or gone for nothing: it credited an invoice that no longer counts', () => {
+    const withdrawn = inv({ status: 'cancelled', dueDate: '2026-08-01', grossPence: 60000 })
+    const corrected = inv({ dueDate: '2026-09-01', grossPence: 50000 })
+    const cn = inv({ kind: 'credit_note', invoiceDate: '2026-08-05', grossPence: 60000, creditsInvoiceId: withdrawn.id })
+    const owed = new Map<number, number>()
+    // Neither reduces another invoice nor sits as money on account.
+    expect(computeReceivables([withdrawn, corrected, cn], [], TODAY, owed).get(1)).toMatchObject({ invoicedPence: 50000, creditedPence: 0, owedPence: 50000, creditPence: 0, openInvoices: 1 })
+    expect([owed.get(withdrawn.id), owed.get(corrected.id), owed.get(cn.id)]).toEqual([0, 50000, 0])
+    // The same for one whose invoice isn't there at all, or is another client's.
+    const missing = inv({ kind: 'credit_note', grossPence: 7000, creditsInvoiceId: 99999 })
+    const elsewhere = inv({ clientId: 2, grossPence: 7000 })
+    const crossed = inv({ kind: 'credit_note', grossPence: 7000, creditsInvoiceId: elsewhere.id })
+    const all = computeReceivables([corrected, missing, elsewhere, crossed], [], TODAY)
+    expect(all.get(1)).toMatchObject({ creditedPence: 0, owedPence: 50000, creditPence: 0 })
+    expect(all.get(2)).toMatchObject({ owedPence: 7000 })
+    // Money received still pays the open invoice as before, and a credit note against nothing still goes on account.
+    const loose = inv({ kind: 'credit_note', grossPence: 1000 })
+    expect(computeReceivables([withdrawn, corrected, cn, loose], [rec({ amountPence: 20000 })], TODAY).get(1)).toMatchObject({ creditedPence: 1000, owedPence: 29000, creditPence: 0 })
+    // Reopened, the invoice is credited again.
+    expect(computeReceivables([{ ...withdrawn, status: 'open' }, corrected, cn], [], TODAY).get(1)).toMatchObject({ invoicedPence: 110000, creditedPence: 60000, owedPence: 50000, creditPence: 0 })
+  })
+
   it('ages by the full 30/60/90-day brackets, and an invoice with no due date as not yet due', () => {
     const due = (days: number): string => new Date(Date.parse(`${TODAY}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10)
     const lines = [0, 1, 30, 31, 60, 61, 90, 91].map((d) => inv({ dueDate: due(d), grossPence: 100 }))

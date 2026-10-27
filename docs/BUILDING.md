@@ -237,7 +237,8 @@ the foundation settled while it was being built.
   (`screens/compliance/AmlTab.tsx`) and the client file's `ClientAmlTab.tsx` belong to aml.
 - **work:** built. One receivables rule, `computeReceivables(invoices, receipts, today)` in
   `src/shared/domain/money.ts` (drafts and cancelled excluded, credit notes and receipts reduce
-  what is owed oldest-first, marked paid = settled, aged buckets `AGED_BUCKETS`), with
+  what is owed oldest-first, a credit note against a cancelled or missing invoice counts for
+  nothing, marked paid = settled, aged buckets `AGED_BUCKETS`), with
   `invoiceTotals(lines)` and `timeValue(minutes, ratePencePerHour)`. What work offers the other
   domains, from `src/main/records/work/index.ts`: `receivablesSummary(db, actor, now?)` (owed,
   overdue, credit, unbilled WIP, aged buckets, counts) and `invoiceOwed(db, actor, clientId?, now?)`
