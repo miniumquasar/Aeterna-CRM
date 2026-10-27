@@ -4,5 +4,6 @@
  * Tables may reference core tables and lower-numbered domains only.
  */
 import type { Migration } from '../../migrate'
+import { migration1101NotificationSeen } from './1101_notification_seen'
 
-export const insightsMigrations: readonly Migration[] = []
+export const insightsMigrations: readonly Migration[] = [migration1101NotificationSeen]

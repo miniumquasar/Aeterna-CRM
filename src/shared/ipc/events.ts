@@ -62,6 +62,10 @@ export interface ApiEvents {
   // ── insights ──────────────────────────────────────────────────────────────
   /** The signed-in person's notifications changed; the bell re-reads its count. */
   'notifications.changed': { unread: number }
+  /** Notifications were raised for the signed-in person just now: a toast for each (the newest few). */
+  'notifications.raised': { items: Array<{ id: number; kind: string; severity: 'info' | 'success' | 'warning' | 'danger'; title: string; body: string | null; route: string | null; routeParams: Record<string, string | number> | null }>; open: number; unread: number; urgent: number }
+  /** The person clicked a desktop notification: the app opens Activity → Notifications. */
+  'notifications.openRequested': { at: string }
   // ── end insights ──────────────────────────────────────────────────────────
 
   // ── analytics ─────────────────────────────────────────────────────────────
@@ -121,6 +125,8 @@ const EVENT_NAMES = {
 
   // ── insights ──
   'notifications.changed': true,
+  'notifications.raised': true,
+  'notifications.openRequested': true,
   // ── end insights ──
 
   // ── analytics ──
