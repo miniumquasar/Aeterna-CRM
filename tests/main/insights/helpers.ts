@@ -110,6 +110,7 @@ export function facts(over: Partial<HealthDeps> = {}): HealthDeps {
       remind: false,
       trialStartedOn: local(-19),
       trialEndsOn: local(40),
+      trialChosenAt: null,
       pendingFrom: null,
       graceEndsOn: null,
       licensedTo: null,

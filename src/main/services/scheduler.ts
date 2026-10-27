@@ -81,7 +81,6 @@ export interface RefreshOptions {
 const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
 const daysText = (n: number): string => many(n, 'day', 'days')
 const clip = (s: string, max = 80): string => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
-const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1)
 
 /** The person who should hear about something: its own person when they sign in, else partners and managers. */
 export function targetFor(ownerId: number | null, active: ReadonlySet<number>): Target {
@@ -91,7 +90,6 @@ export function targetFor(ownerId: number | null, active: ReadonlySet<number>): 
 export function deadlineDraft(d: DeadlineRow, today: string): Draft {
   const overdue = d.daysLeft < 0
   const when = d.daysLeft === 0 ? 'today' : d.daysLeft === 1 ? 'tomorrow' : `in ${daysText(d.daysLeft)}`
-  const what = `${lowerFirst(d.kindLabel)} (${lowerFirst(d.period)})`
   return {
     family: 'deadlines',
     seenKey: `deadline:${d.id}:${d.dueDate}:${overdue ? 'overdue' : 'soon'}`,
@@ -99,8 +97,8 @@ export function deadlineDraft(d: DeadlineRow, today: string): Draft {
     severity: overdue ? 'danger' : d.daysLeft <= 7 ? 'warning' : 'info',
     title: overdue ? `${d.kindLabel} overdue: ${d.client.name}` : `${d.kindLabel} due ${when}: ${d.client.name}`,
     body: overdue
-      ? `The ${what} was due on ${formatCivilDate(d.dueDate, 'long')}, ${daysText(-d.daysLeft)} ago.`
-      : `The ${what} is due on ${formatCivilDate(d.dueDate, 'long')}${d.assignee ? `. With ${d.assignee.name}` : ''}.`,
+      ? `${d.period}. It was due on ${formatCivilDate(d.dueDate, 'long')}, ${daysText(-d.daysLeft)} ago.`
+      : `${d.period}. It is due on ${formatCivilDate(d.dueDate, 'long')}${d.assignee ? `, with ${d.assignee.name}` : ''}.`,
     subjectKey: deadlineSubjectKey(d.id),
     clientId: d.client.id,
     route: 'clientFile',

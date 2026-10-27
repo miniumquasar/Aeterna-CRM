@@ -40,7 +40,7 @@ describe('deadlines', () => {
       client: { id: gamma, name: 'Gamma Ltd' },
       route: 'clientFile',
       routeParams: { clientId: gamma, tab: 'deadlines' },
-      body: expect.stringMatching(/^The self Assessment return \(.+\) was due on .+, 3 days ago\.$/)
+      body: expect.stringMatching(/^.+\. It was due on .+, 3 days ago\.$/)
     })
   })
 
