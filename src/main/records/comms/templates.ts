@@ -328,10 +328,10 @@ export function suggestTemplates(db: Db, actor: Actor, clientId: number, now: Da
   }
   const name = client.client_name
   for (const d of ctx.deadlines.filter((d) => d.daysLeft < 0)) {
-    add(templateForDeadline(d.kind), `The ${lowerFirst(d.kindLabel)} for the ${lowerFirst(d.period)} was due on ${formatCivilDate(d.dueDate)}: ${many(-d.daysLeft, 'day', 'days')} overdue.`, 'overdue', deadlineValues(d))
+    add(templateForDeadline(d.kind), `The ${lowerFirst(d.kindLabel)} for the ${lowerFirst(d.period)} fell due on ${formatCivilDate(d.dueDate)}: ${many(-d.daysLeft, 'day', 'days')} overdue.`, 'overdue', deadlineValues(d))
   }
   for (const i of ctx.invoices.filter((i) => i.dueDate && daysBetween(i.dueDate, today) > 0)) {
-    add('fee_payment_reminder', `Invoice ${i.number} for ${formatPence(i.grossPence)} was due on ${formatCivilDate(i.dueDate)}: ${formatPence(i.owedPence)} is still owed, ${many(daysBetween(i.dueDate!, today), 'day', 'days')} late.`, 'overdue', invoiceValues(i))
+    add('fee_payment_reminder', `Invoice ${i.number} for ${formatPence(i.grossPence)} fell due on ${formatCivilDate(i.dueDate)}: ${formatPence(i.owedPence)} is still owed, ${many(daysBetween(i.dueDate!, today), 'day', 'days')} late.`, 'overdue', invoiceValues(i))
   }
   for (const d of ctx.deadlines.filter((d) => d.daysLeft >= 0 && d.daysLeft <= 30)) {
     add(templateForDeadline(d.kind), `The ${lowerFirst(d.kindLabel)} for the ${lowerFirst(d.period)} is due on ${formatCivilDate(d.dueDate)}${d.daysLeft === 0 ? ' (today)' : ` (in ${many(d.daysLeft, 'day', 'days')})`}.`, 'due', deadlineValues(d))

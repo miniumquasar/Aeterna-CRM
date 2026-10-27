@@ -109,7 +109,7 @@ describe('documents', () => {
     expect(p.audit('documents.update')[0].summary).toBe('Changed the name, category, note of the document “scan.jpg” for Alder Bakeries Ltd')
     expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { fileName: 'other.jpg' } })).code).toBe('conflict')
     expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { fileName: '   ' } })).field).toBe('fileName')
-    expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { category: 'secret' } })).field).toBe('category')
+    expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { category: 'secret' as never } })).field).toBe('category')
     expect((await p.refused('staff', 'documents.delete', { id: doc.id })).message).toMatch(/Only a partner/)
     expect((await p.refused('manager', 'documents.delete', { id: doc.id })).code).toBe('forbidden')
     // Documents are records the practice must keep: the client can't be deleted while it has any.

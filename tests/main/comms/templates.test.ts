@@ -109,14 +109,14 @@ describe('templates', () => {
       ['engagement_letter', 'missing'],
       ['general_update', 'routine']
     ])
-    expect(s.suggestions[0].reason).toBe('The annual accounts for the year ending 31 Dec 2025 was due on 30 Sep 2026: 27 days overdue.')
-    expect(s.suggestions[1].reason).toBe('Invoice INV-0001 for £1,200.00 was due on 1 Sep 2026: £1,200.00 is still owed, 56 days late.')
+    expect(s.suggestions[0].reason).toBe('The annual accounts for the year ending 31 Dec 2025 fell due on 30 Sep 2026: 27 days overdue.')
+    expect(s.suggestions[1].reason).toBe('Invoice INV-0001 for £1,200.00 fell due on 1 Sep 2026: £1,200.00 is still owed, 56 days late.')
     expect(s.suggestions[1].body).toContain('our invoice INV-0001, dated 1 August 2026, fell due on 1 September 2026. £1,200.00 is still outstanding.')
     expect(s.suggestions[2].reason).toBe('No verified AML check is on file for Alder Bakeries Ltd, so identity documents are still needed.')
     // Once the records are in order, only the check-in is left.
     await p.ok('partner', 'invoices.markPaid', { id: draft.invoice.id })
     await p.ok('partner', 'clients.update', { id: alder, values: { engagementLetterOn: '2026-01-10' } })
-    await p.ok('partner', 'aml.save', { values: { clientId: alder, kind: 'cdd', checkedOn: '2026-10-01', riskLevel: 'low', outcome: 'verified', idEvidenceType: 'passport', verificationMethod: 'in_person' } }).catch(() => undefined)
+    await p.ok('partner', 'aml.save', { values: { clientId: alder, kind: 'cdd', checkedOn: '2026-10-01', riskLevel: 'low', outcome: 'verified', idEvidenceType: 'passport', verificationMethod: 'in_person' } as never }).catch(() => undefined)
     const deadlines = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
     for (const d of deadlines.open) await p.ok('partner', 'deadlines.markFiled', { id: d.id, doneOn: '2026-09-20' }).catch(() => undefined)
     const quiet = await p.ok('staff', 'templates.suggest', { clientId: alder })

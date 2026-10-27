@@ -50,7 +50,7 @@ describe('conversations', () => {
 
   it('checks what is sent', async () => {
     expect((await p.refused('staff', 'comms.log', { clientId: alder, channel: 'call', body: '   ' })).field).toBe('body')
-    expect((await p.refused('staff', 'comms.log', { clientId: alder, channel: 'fax', body: 'x' })).field).toBe('channel')
+    expect((await p.refused('staff', 'comms.log', { clientId: alder, channel: 'fax' as never, body: 'x' })).field).toBe('channel')
     expect((await p.refused('staff', 'comms.log', { clientId: alder, channel: 'call', body: 'x', happenedAt: '2027-01-01T00:00:00Z' })).message).toMatch(/future/)
     expect((await p.refused('staff', 'comms.log', { clientId: alder, channel: 'call', body: 'x', happenedAt: 'yesterday-ish' })).field).toBe('happenedAt')
     expect((await p.refused('staff', 'comms.log', { clientId: alder, channel: 'call', body: 'x', followUpOn: '2026-02-30' })).field).toBe('followUpOn')
