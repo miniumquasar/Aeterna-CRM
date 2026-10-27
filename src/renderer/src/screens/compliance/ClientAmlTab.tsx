@@ -15,7 +15,7 @@ import { formatDate, plural } from '@renderer/lib/format'
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
 import { ClientProblem, PersonChip, QuietEmpty } from '@renderer/screens/clients/kit/ui'
 import { AmlCheckDialog } from '@renderer/screens/aml/AmlCheckDialog'
-import { AmlStateBadge, Fact, OutcomeBadge, ReviewCell, RiskBadge, ScreeningBadge, orDash, screeningWords } from '@renderer/screens/aml/kit'
+import { AmlStateBadge, Fact, OutcomeBadge, ReviewCell, RiskBadge, ScreeningBadge, SealedIdNumber, orDash, screeningWords } from '@renderer/screens/aml/kit'
 
 export default function ClientAmlTab({ clientId }: ClientFileTabProps): JSX.Element {
   const q = useApiQuery('aml.forClient', { clientId })
@@ -117,19 +117,21 @@ export default function ClientAmlTab({ clientId }: ClientFileTabProps): JSX.Elem
                 <span className="text-fg-subtle">None recorded</span>
               )}
             </Fact>
+            <Fact label="Document number">
+              <SealedIdNumber checkId={latest.id} set={latest.idNumber.set} />
+            </Fact>
             <Fact label="Screening">
               {screeningWords(latest.pepOutcome, latest.sanctionsOutcome).text}
               {latest.electronicCheckRef && <span className="ref-figures block text-[13px] text-fg-muted">Ref {latest.electronicCheckRef}</span>}
             </Fact>
-            <Fact label="Enhanced due diligence">{latest.eddDone ? <span>Done{latest.eddNotes ? <span className="block text-[13px] text-fg-muted">{latest.eddNotes}</span> : null}</span> : <span className="text-fg-muted">Not needed</span>}</Fact>
             <Fact label="Checked by">
               <PersonChip person={latest.checkedBy} fallback="—" size="sm" />
             </Fact>
-            {(latest.sourceOfFunds || latest.sourceOfWealth) && (
-              <Fact label="Source of funds and wealth" className="sm:col-span-2">
-                {orDash([latest.sourceOfFunds, latest.sourceOfWealth].filter(Boolean).join(' · '))}
-              </Fact>
-            )}
+            <Fact label="Enhanced due diligence" className="sm:col-span-2">
+              {latest.eddDone ? <span>Done{latest.eddNotes ? <span className="block text-[13px] text-fg-muted">{latest.eddNotes}</span> : null}</span> : <span className="text-fg-muted">Not needed</span>}
+            </Fact>
+            {latest.sourceOfFunds && <Fact label="Source of funds">{orDash(latest.sourceOfFunds)}</Fact>}
+            {latest.sourceOfWealth && <Fact label="Source of wealth">{orDash(latest.sourceOfWealth)}</Fact>}
             {latest.notes && (
               <Fact label="Notes" className="sm:col-span-2">
                 {latest.notes}

@@ -90,7 +90,7 @@ export function IssueDialog({ issue: i, onClose }: { issue: DataIssue; onClose: 
             {i.entityLabel ? (
               <>
                 {i.entityLabel}
-                {i.entityId ? <span className="text-fg-muted"> {i.entityId}</span> : null}
+                {i.entityId && i.entity !== 'firm' ? <span className="text-fg-muted"> {i.entityId}</span> : null}
                 {i.fieldLabel && <span className="block text-[13px] text-fg-muted">Field: {i.fieldLabel}</span>}
               </>
             ) : (

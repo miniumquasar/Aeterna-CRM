@@ -124,7 +124,7 @@ function EntryRow({ e, open, onToggle }: { e: AuditEntry; open: boolean; onToggl
           ) : (
             <span>
               {e.entityLabel}
-              {e.entityId ? ` ${e.entityId}` : ''}
+              {e.entityId && e.entity !== 'firm' ? ` ${e.entityId}` : ''}
             </span>
           )}
         </span>
@@ -133,7 +133,7 @@ function EntryRow({ e, open, onToggle }: { e: AuditEntry; open: boolean; onToggl
         <div className="mt-2 space-y-3 pl-10 text-xs">
           <p className="text-fg-muted">
             Entry {formatCount(e.id)}: {e.entityLabel.toLowerCase()}
-            {e.entityId ? ` ${e.entityId}` : ''}
+            {e.entityId && e.entity !== 'firm' ? ` ${e.entityId}` : ''}
             {e.client ? `, client ${e.client.code}` : ''}.{e.truncated ? ' The values were shortened to fit on screen; the CSV holds them in full.' : ''}
           </p>
           {e.changed.length > 0 && (
@@ -287,14 +287,14 @@ export default function AuditLogTab(): JSX.Element {
         />
         <Select size="sm" aria-label="Action" value={action} placeholder="Every action" options={(data?.actions ?? []).map((a) => ({ value: a.action, label: `${a.label} (${formatCount(a.count)})` }))} onChange={setAction} className="w-64" />
         <Select size="sm" aria-label="Kind of record" value={entity} placeholder="Every kind of record" options={(data?.entities ?? []).map((x) => ({ value: x.entity, label: `${x.label} (${formatCount(x.count)})` }))} onChange={setEntity} className="w-56" />
-        <div className="w-72">
-          <ClientPicker label="Client" value={client} onChange={setClient} />
-        </div>
         {filtered && (
-          <GlassButton size="sm" variant="ghost" icon={X} onClick={clear} className="mb-0.5">
+          <GlassButton size="sm" variant="ghost" icon={X} onClick={clear}>
             Clear
           </GlassButton>
         )}
+      </div>
+      <div className="max-w-md" data-print="hide">
+        <ClientPicker label="Only one client’s entries" value={client} onChange={setClient} />
       </div>
 
       {first.isError && !data ? (
@@ -305,7 +305,7 @@ export default function AuditLogTab(): JSX.Element {
         <EmptyState size="sm" icon={filtered ? SearchX : ScrollText} title={filtered ? 'No entries match' : 'Nothing recorded yet'} body={filtered ? 'No entry matches the days, person, action, record, client and words chosen.' : 'Every change made in the app will be listed here.'} action={filtered ? <GlassButton onClick={clear}>Clear the choices</GlassButton> : undefined} />
       ) : (
         <GlassPanel padding="none" className={cx('px-5 transition-opacity', first.isFetching && 'opacity-70')} aria-busy={first.isFetching}>
-          <div className="hidden gap-4 border-b border-line py-2 pl-10 text-xs text-fg-muted md:flex" aria-hidden>
+          <div className="hidden gap-4 border-b border-line/60 py-2 pl-10 text-xs text-fg-muted md:flex" aria-hidden>
             <span className="w-36">When</span>
             <span className="w-36">Who</span>
             <span className="flex-1">What</span>
@@ -316,7 +316,7 @@ export default function AuditLogTab(): JSX.Element {
               <EntryRow key={e.id} e={e} open={opened.has(e.id)} onToggle={() => toggle(e.id)} />
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3 text-[13px] text-fg-muted">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 py-3 text-[13px] text-fg-muted">
             <span>
               Showing {formatCount(entries.length)} of {plural(data.total, 'entry', 'entries')}.
             </span>

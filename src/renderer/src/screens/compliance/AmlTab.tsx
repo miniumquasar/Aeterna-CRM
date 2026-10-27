@@ -17,7 +17,6 @@ import { useDebounced } from '@renderer/lib/hooks'
 import { navigate } from '@renderer/stores/router'
 import { AmlCheckDialog } from '@renderer/screens/aml/AmlCheckDialog'
 import { AmlStateBadge, ReviewCell, RiskBadge, ScreeningBadge } from '@renderer/screens/aml/kit'
-import { PersonChip } from '@renderer/screens/clients/kit/ui'
 import { Chip } from './kit'
 
 type View = 'current' | 'no_longer' | 'all'
@@ -55,26 +54,26 @@ export default function AmlTab(): JSX.Element {
       header: 'Client',
       sortValue: (r) => r.client.name,
       cell: (r) => (
-        <span className="block min-w-0">
+        <span className="block min-w-0 max-w-[18rem]">
           <span className="block truncate font-medium text-fg">{r.client.name}</span>
           <span className="block truncate text-xs text-fg-muted">
             <Reference>{r.client.code}</Reference>
-            {r.client.noLonger ? ` · ${r.client.noLonger}` : ''}
+            {r.client.noLonger ? ` · ${r.client.noLonger}` : r.assignee ? ` · ${r.assignee.name}` : ' · Nobody looks after them yet'}
           </span>
         </span>
       )
     },
-    { id: 'standing', header: 'Standing', width: '10rem', sortValue: (r) => r.standing.label, cell: (r) => <AmlStateBadge state={r.standing.state} /> },
-    { id: 'risk', header: 'Risk', width: '8.5rem', sortValue: (r) => r.standing.riskLevel ?? null, cell: (r) => <RiskBadge risk={r.standing.riskLevel} /> },
+    { id: 'standing', header: 'Standing', width: '9.5rem', sortValue: (r) => r.standing.label, cell: (r) => <AmlStateBadge state={r.standing.state} /> },
+    { id: 'risk', header: 'Risk', width: '8rem', sortValue: (r) => r.standing.riskLevel ?? null, cell: (r) => <RiskBadge risk={r.standing.riskLevel} /> },
     {
       id: 'last',
       header: 'Last check',
-      width: '13rem',
+      width: '11rem',
       hideBelow: 'lg',
       sortValue: (r) => r.latest?.checkedOn ?? null,
       cell: (r) =>
         r.latest ? (
-          <span className="block min-w-0">
+          <span className="block min-w-0 max-w-[11rem]">
             <span className="tabular block text-fg">{formatDate(r.latest.checkedOn)}</span>
             <span className="block truncate text-xs text-fg-muted">
               {r.latest.kindLabel}
@@ -88,28 +87,28 @@ export default function AmlTab(): JSX.Element {
     {
       id: 'review',
       header: 'Review due',
-      width: '10rem',
+      width: '11rem',
       sortValue: (r) => r.standing.reviewDueOn ?? null,
       cell: (r) => <ReviewCell reviewDueOn={r.standing.reviewDueOn} today={data?.today ?? ''} muted={r.standing.state === 'retained'} />
     },
     {
       id: 'screening',
       header: 'Screening',
-      width: '10rem',
-      hideBelow: 'xl',
+      width: '9rem',
+      hideBelow: 'lg',
       cell: (r) => (r.latest ? <ScreeningBadge pep={r.latest.pepOutcome} sanctions={r.latest.sanctionsOutcome} /> : <span className="text-fg-subtle">—</span>)
     },
     {
       id: 'evidence',
       header: 'ID evidence',
-      width: '12rem',
+      width: '10rem',
       hideBelow: 'xl',
       cell: (r) =>
         r.latest?.idType ? (
-          <span className="block min-w-0">
+          <span className="block min-w-0 max-w-[10rem]">
             <span className="block truncate text-fg">{ID_EVIDENCE_LABELS[r.latest.idType]}</span>
             {r.latest.idExpiresOn && (
-              <span className={r.latest.idExpired ? 'block text-xs font-medium text-danger' : 'block text-xs text-fg-muted'}>
+              <span className={r.latest.idExpired ? 'block truncate text-xs font-medium text-danger' : 'block truncate text-xs text-fg-muted'}>
                 {r.latest.idExpired ? 'Expired' : 'Expires'} {formatDate(r.latest.idExpiresOn)}
               </span>
             )}
@@ -117,8 +116,7 @@ export default function AmlTab(): JSX.Element {
         ) : (
           <span className="text-fg-subtle">—</span>
         )
-    },
-    { id: 'assignee', header: 'Looked after by', width: '11rem', hideBelow: 'xl', sortValue: (r) => r.assignee?.name ?? null, cell: (r) => <PersonChip person={r.assignee} /> }
+    }
   ]
 
   const dialog = open && <AmlCheckDialog check={null} client={open.client} onClose={() => setOpen(null)} />

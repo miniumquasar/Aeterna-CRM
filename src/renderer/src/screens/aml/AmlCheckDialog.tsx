@@ -45,7 +45,7 @@ import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatDate } from '@renderer/lib/format'
 import { ClientPicker, PersonSelect } from '@renderer/screens/clients/kit/fields'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
-import { AML_QUERIES } from './kit'
+import { AML_QUERIES, SealedIdNumber } from './kit'
 
 export interface AmlCheckDialogProps {
   /** The check to edit, or null for a new one. */
@@ -208,7 +208,7 @@ export function AmlCheckDialog({ check: c, client: given, defaultKind, onClose }
         </>
       }
     >
-      <div className="flex flex-col gap-5 pt-1">
+      <div className="-mr-2 flex max-h-[calc(100vh-17rem)] flex-col gap-5 overflow-y-auto pr-2 pt-1">
         <ReadOnlyNote what="record AML checks" />
         {!c && !given && (
           <ClientPicker
@@ -330,11 +330,10 @@ export function AmlCheckDialog({ check: c, client: given, defaultKind, onClose }
               />
             </Field>
             {idNumber === undefined ? (
-              <Field label="Document number" optional hint="Held sealed; the eye on the check shows it.">
+              <Field label="Document number" optional hint="Held sealed; shown only on request, and that is recorded.">
                 <div className="flex items-center gap-2">
-                  <span className="field-control flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-sm text-fg-muted" aria-label="Document number: held, sealed">
-                    <Reference>{MASKED}</Reference>
-                    <span className="truncate text-xs">held, sealed</span>
+                  <span className="field-control flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-sm text-fg-muted">
+                    {c ? <SealedIdNumber checkId={c.id} set /> : <Reference>{MASKED}</Reference>}
                   </span>
                   <GlassButton size="sm" onClick={() => setIdNumber('')}>
                     Change
@@ -358,17 +357,19 @@ export function AmlCheckDialog({ check: c, client: given, defaultKind, onClose }
             ) : (
               <Field label="Document number" optional hint="Sealed when saved; shown only on request, and that is recorded." error={errors.idNumber ?? null}>
                 <div className="flex items-center gap-2">
-                  <TextInput
-                    value={idNumber}
-                    onChange={(e) => {
-                      setIdNumber(e.target.value)
-                      clear('idNumber')
-                    }}
-                    className="ref-figures"
-                    maxLength={60}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
+                  <div className="min-w-0 flex-1">
+                    <TextInput
+                      value={idNumber}
+                      onChange={(e) => {
+                        setIdNumber(e.target.value)
+                        clear('idNumber')
+                      }}
+                      className="ref-figures"
+                      maxLength={60}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </div>
                   {c?.idNumber.set && (
                     <GlassButton size="sm" variant="ghost" onClick={() => setIdNumber(undefined)}>
                       Keep the one held

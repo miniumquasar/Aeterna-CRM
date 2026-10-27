@@ -4,7 +4,8 @@
  * pills, the review date with how far off it is, the screening words, the
  * queries a change makes stale, and a "when" cell. Owned by the aml domain.
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Copy, Eye, EyeOff } from 'lucide-react'
 import {
   AML_STATE_LABELS,
   AML_STATE_TONES,
@@ -29,9 +30,11 @@ import {
 } from '@shared/contracts/aml'
 import type { CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
-import { GlassBadge } from '@renderer/components/ui'
+import { GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
+import { useApiMutation } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
+import { copyText } from '@renderer/screens/clients/kit/ui'
 
 /** Every query a change to an AML check can affect. */
 export const AML_QUERIES: readonly Channel[] = ['aml.list', 'aml.summary', 'aml.forClient', 'aml.get', 'onboarding.gaps', 'onboarding.forClient', 'clients.deleteCheck']
@@ -140,4 +143,60 @@ export function Fact({ label, children, className }: { label: string; children: 
 /** A value, or a quiet dash when there is none. */
 export function orDash(value: string | null | undefined): ReactNode {
   return value ? value : <span className="text-fg-subtle">—</span>
+}
+
+const MASKED = '•••• •••• ••'
+
+/**
+ * The sealed ID document number of a check: dots until shown with the eye
+ * (which the main process records in the audit log), with a copy button.
+ */
+export function SealedIdNumber({ checkId, set, label = 'ID document number' }: { checkId: number; set: boolean; label?: string }): JSX.Element {
+  const [shown, setShown] = useState<string | null>(null)
+  const look = useApiMutation('aml.reveal', { onError: (err) => toast.error(`The ${label.toLowerCase()} couldn’t be shown`, { description: err.message }) })
+  const open = async (): Promise<string | null> => {
+    if (shown) return shown
+    const r = await look.mutateAsync({ id: checkId }).catch(() => null)
+    if (!r?.value) return null
+    setShown(r.value)
+    return r.value
+  }
+  if (!set) return <span className="text-fg-subtle">Not held</span>
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1">
+      <Reference className="truncate">{shown ?? MASKED}</Reference>
+      <Tooltip content={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()} (recorded in the audit log)`} describe={false}>
+        <GlassButton
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon={shown ? EyeOff : Eye}
+          loading={look.isPending}
+          aria-label={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
+          data-print="hide"
+          onClick={(e) => {
+            e.stopPropagation()
+            if (shown) setShown(null)
+            else void open()
+          }}
+        />
+      </Tooltip>
+      <Tooltip content={`Copy the ${label.toLowerCase()}`} describe={false}>
+        <GlassButton
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon={Copy}
+          aria-label={`Copy the ${label.toLowerCase()}`}
+          data-print="hide"
+          onClick={(e) => {
+            e.stopPropagation()
+            void open().then((v) => {
+              if (v) void copyText(v, label)
+            })
+          }}
+        />
+      </Tooltip>
+    </span>
+  )
 }

@@ -152,7 +152,7 @@ export function IssuesTable({ rows, loading, selected, onSelectionChange, onOpen
       header: 'Issue',
       sortValue: (r) => r.title,
       cell: (r) => (
-        <span className="block min-w-0">
+        <span className="block min-w-0 max-w-[30rem]">
           <span className="block truncate font-medium text-fg">{r.title}</span>
           <span className="block truncate text-xs text-fg-muted">{r.note ? `Note: ${r.note}` : (r.detail ?? '—')}</span>
         </span>
