@@ -46,5 +46,7 @@ Commits are on `claude/aeterna-crm-build`. Earlier rounds (foundation, design, a
 | 15 | second round on the two billing branches | Fix check | Billing records and billing screens | Both pass | Two non-blocking notes: a stale comment, and a number message that said "used" for a number set aside |
 | 16 | `62dc673` | Full check | Both billing branches merged, with the two notes dealt with | 1,491 tests pass; build and smoke pass; no lint warnings | Nothing |
 | 17 | `62dc673` | Installer | Final source | Windows x64 installer, 89.4 MB, unsigned. SHA-256 `ef91e660dff93bcfd0b58d18531e3af33a7d3261f146b8860d4552e72a8e1980`. | Nothing |
+| 18 | `17f12eb` | Full check | The vendor's signing key (id 0) trusted by installed copies, after `npm run licence -- init` | 1,491 tests pass; build and smoke pass; no lint warnings | The trusted-keys test pinned an empty list; it now checks the file is exactly what the tool writes and never trusts the development key |
+| 19 | `17f12eb` | Installer | Same source | Windows x64 installer, 89.4 MB, unsigned; the packaged app carries public key id 0. SHA-256 `4b53af94bdf2480516b7932d98d0ea13973d2fd1b3156d5417a61ea956c4b9e3`. | Nothing |
 
-Last pass: **17, on `62dc673`**. Nothing has changed since, so no pass is due.
+Last pass: **19, on `17f12eb`**.
