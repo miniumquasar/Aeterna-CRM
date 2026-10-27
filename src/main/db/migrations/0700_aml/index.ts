@@ -4,5 +4,7 @@
  * Tables may reference core tables and lower-numbered domains only.
  */
 import type { Migration } from '../../migrate'
+import { migration0701AmlChecks } from './0701_aml_checks'
+import { migration0702IssueNotes } from './0702_issue_notes'
 
-export const amlMigrations: readonly Migration[] = []
+export const amlMigrations: readonly Migration[] = [migration0701AmlChecks, migration0702IssueNotes]
