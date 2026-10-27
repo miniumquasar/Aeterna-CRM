@@ -1,0 +1,388 @@
+/**
+ * The backup engine, ported from the earlier build's tests: the encryption,
+ * making a backup (the database and every file in the documents folder,
+ * encrypted, each document kept once, never the key), testing one, and
+ * restoring on the same PC and on a new one, with the swap at start-up safe
+ * against a restored database that won't open and a start cut off part-way.
+ */
+import { appendFileSync, copyFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { recoveryGroups } from '@shared/contracts/backup'
+import { readDatabaseKey } from '@main/db/key-file'
+import { namedFor, blobPath, blobsIn, storeFolderIn } from '@main/backup/store'
+import { backupKeys, CHUNK, decryptFile, encryptFile, openBuffer, sealBuffer } from '@main/backup/crypto'
+import { makeBackup, type BackupSource } from '@main/backup/create'
+import { openCopy, opensWithKey } from '@main/backup/database-copy'
+import { MAGIC, readBackupHeader } from '@main/backup/file'
+import { cleanUpStore } from '@main/backup/maintain'
+import { applyPendingRestore, inspectBackup, readPendingRestore, restoreMarkerPath, stageRestore, testBackup } from '@main/backup/restore'
+import { AUTOMATIC_ACTOR } from '@main/backup/service'
+import { keyFingerprint, keyFromSheet } from '@main/security/recovery-sheet'
+import { actorFor } from '../../helpers/db'
+import { KEY, OTHER_KEY, cleanUp, practice, scratch, type Practice } from './helpers'
+
+afterEach(cleanUp)
+
+const partner = actorFor('partner')
+
+function source(p: Practice, at = '2026-10-12T09:00:00Z'): BackupSource & { setNow(iso: string): void } {
+  let clock = new Date(at)
+  return {
+    db: p.db,
+    dbPath: p.paths.database,
+    docsDir: p.paths.documents,
+    workDir: join(p.paths.root, 'backup-work'),
+    databaseKey: p.key,
+    appVersion: '1.0.0-test',
+    fileName: namedFor('Alder & Birch LLP'),
+    now: () => clock,
+    setNow: (iso) => (clock = new Date(iso))
+  }
+}
+
+const read = (dbPath: string, key: string, sql: string): unknown => {
+  const db = openCopy(dbPath, key, { readonly: true })
+  try {
+    return db.prepare(sql).all()
+  } finally {
+    db.close()
+  }
+}
+
+const restorePaths = (p: Practice) => ({ root: p.paths.root, database: p.paths.database, keyFile: p.paths.keyFile, documents: p.paths.documents })
+
+describe('backup encryption', () => {
+  it('round-trips every chunk boundary, and refuses anything changed, cut short, added to or under another key', async () => {
+    const keys = backupKeys(KEY)
+    const dir = scratch()
+    for (const size of [0, 1, CHUNK - 1, CHUNK, CHUNK + 1, 2 * CHUNK + 5]) {
+      const plain = Buffer.alloc(size, 7)
+      plain.write(`size ${size}`, 0)
+      const src = join(dir, `p${size}`)
+      const enc = join(dir, `e${size}`)
+      writeFileSync(src, plain)
+      const written = await encryptFile(keys, 'document', src, enc)
+      expect(written.bytes).toBe(size)
+      const pieces: Buffer[] = []
+      const back = await decryptFile(keys, 'document', enc, (b) => void pieces.push(Buffer.from(b)))
+      expect(Buffer.concat(pieces).equals(plain)).toBe(true)
+      expect(back.sha256).toBe(written.sha256)
+      await expect(decryptFile(keys, 'index', enc, null)).rejects.toThrow()
+      await expect(decryptFile(backupKeys(OTHER_KEY), 'document', enc, null)).rejects.toThrow()
+    }
+    const big = join(dir, `e${2 * CHUNK + 5}`)
+    const bytes = readFileSync(big)
+    bytes[CHUNK + 100] ^= 1
+    writeFileSync(join(dir, 'flipped'), bytes)
+    await expect(decryptFile(keys, 'document', join(dir, 'flipped'), null)).rejects.toThrow(/changed or damaged/)
+    writeFileSync(join(dir, 'cut'), readFileSync(big).subarray(0, 16 + 2 * (CHUNK + 16)))
+    await expect(decryptFile(keys, 'document', join(dir, 'cut'), null)).rejects.toThrow()
+    copyFileSync(big, join(dir, 'longer'))
+    appendFileSync(join(dir, 'longer'), Buffer.alloc(40))
+    await expect(decryptFile(keys, 'document', join(dir, 'longer'), null)).rejects.toThrow()
+
+    const sealed = sealBuffer(keys, 'index', Buffer.from('{"version":1}'))
+    expect(openBuffer(keys, 'index', sealed).toString()).toBe('{"version":1}')
+    expect(() => openBuffer(keys, 'document', sealed)).toThrow()
+  })
+
+  it('reads a key back from the recovery sheet, and names the sheet a backup needs', () => {
+    expect(keyFingerprint(KEY)).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/)
+    expect(keyFingerprint(KEY)).not.toBe(keyFingerprint(OTHER_KEY))
+    const typed = recoveryGroups(KEY).join(' ').toLowerCase()
+    expect(keyFromSheet(typed, keyFingerprint(KEY))).toEqual({ ok: true, key: KEY, fingerprint: keyFingerprint(KEY) })
+    const wrong = keyFromSheet(recoveryGroups(OTHER_KEY).join(''), keyFingerprint(KEY))
+    expect(wrong.ok).toBe(false)
+    expect(!wrong.ok && wrong.message).toContain(keyFingerprint(KEY))
+    expect(keyFromSheet('not a key', null).ok).toBe(false)
+  })
+})
+
+describe('making a backup', () => {
+  it('holds the database and every document, encrypted, each document kept once, and never the key', async () => {
+    const p = practice()
+    const a = p.addDocument('CL0001/passport scan.pdf', 'PASSPORT OF A MADE UP PERSON')
+    p.addDocument('CL0002/copy.pdf', 'PASSPORT OF A MADE UP PERSON')
+    p.addDocument('CL0002/letter.pdf', Buffer.alloc(CHUNK * 2 + 3, 1))
+    const src = source(p)
+    const store = join(p.paths.root, 'backups')
+    const made = await makeBackup(src, store, { kind: 'manual', actor: partner, note: 'before year end' })
+
+    expect(made.fileName).toBe('AETERNA CRM backup - Alder & Birch LLP - 2026-10-12 10.00.aeterna')
+    expect(made.header).toMatchObject({ format: 'aeterna-crm-backup', version: 3, keyFingerprint: keyFingerprint(KEY), kind: 'manual', migration: '0301_backups' })
+    expect(made.header.counts).toEqual({ clients: 2, users: 3 })
+    expect(made.header.documents).toMatchObject({ listed: 3, stored: 3, missing: 0 })
+    expect(blobsIn(store)).toHaveLength(2)
+    expect(made.newDocuments).toBe(2)
+    const file = readFileSync(made.path)
+    expect(file.subarray(0, 8).equals(MAGIC)).toBe(true)
+    for (const secret of ['Made Up Trading Ltd', 'PASSPORT OF A MADE UP PERSON', 'passport scan.pdf', 'CL0001', KEY, 'SQLite format 3']) {
+      expect(file.includes(Buffer.from(secret)), secret).toBe(false)
+      for (const b of blobsIn(store)) expect(readFileSync(blobPath(store, b)).includes(Buffer.from(secret))).toBe(false)
+    }
+    expect(readdirSync(store).some((f) => f.includes('database-key'))).toBe(false)
+    expect(readFileSync(join(store, 'README.txt'), 'utf8')).toContain(keyFingerprint(KEY))
+    expect(p.db.prepare('SELECT kind, key_fingerprint, clients, documents, made_by, note FROM backups').get()).toEqual({
+      kind: 'manual',
+      key_fingerprint: keyFingerprint(KEY),
+      clients: 2,
+      documents: 3,
+      made_by: partner.id,
+      note: 'before year end'
+    })
+    expect(p.db.prepare("SELECT actor_name, summary FROM audit_log WHERE action = 'backup.create'").get()).toEqual({ actor_name: 'Pat Partner', summary: 'Made a backup' })
+
+    // Nothing changed: the next backup adds no documents. A changed document is stored again.
+    src.setNow('2026-10-12T10:00:00Z')
+    const again = await makeBackup(src, store, { kind: 'automatic', actor: AUTOMATIC_ACTOR, note: null })
+    expect(again.newDocuments).toBe(0)
+    writeFileSync(a, 'PASSPORT, RENEWED')
+    src.setNow('2026-10-12T11:00:00Z')
+    const third = await makeBackup(src, store, { kind: 'automatic', actor: AUTOMATIC_ACTOR, note: null })
+    expect(third.newDocuments).toBe(1)
+    expect(blobsIn(store)).toHaveLength(3)
+    expect(readdirSync(store).filter((f) => f.endsWith('.aeterna'))).toHaveLength(3)
+    expect(readdirSync(store).some((f) => f.endsWith('.partial'))).toBe(false)
+    expect(readdirSync(join(p.paths.root, 'backup-work'))).toEqual([])
+  })
+
+  it('takes a consistent copy while the database has changes waiting in its log', async () => {
+    const p = practice()
+    for (let i = 0; i < 50; i++) p.db.prepare('INSERT INTO clients (code, name) VALUES (?, ?)').run(`TC${i}`, `Made-up client ${i}`)
+    expect(statSync(`${p.paths.database}-wal`).size).toBeGreaterThan(0)
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    expect(made.header.counts.clients).toBe(52)
+  })
+
+  it('never copies the folder of documents it isn’t, and lists a document it can’t read', async () => {
+    const p = practice()
+    writeFileSync(join(p.paths.root, 'elsewhere.pdf'), 'NOT IN THE DOCUMENTS FOLDER')
+    p.addDocument('CL0001/ok.pdf', 'fine')
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    expect(made.header.documents).toMatchObject({ listed: 1, stored: 1, missing: 0 })
+  })
+})
+
+describe('testing a backup', () => {
+  it('passes a good backup, and finds missing or damaged documents and a changed header', async () => {
+    const p = practice()
+    p.addDocument('CL0001/a.pdf', 'first document')
+    p.addDocument('CL0001/b.pdf', 'second document')
+    const store = join(p.paths.root, 'backups')
+    const made = await makeBackup(source(p), store, { kind: 'manual', actor: partner, note: null })
+    const work = join(p.paths.root, 'work')
+    const now = new Date()
+    const good = await testBackup(made.path, KEY, { workDir: work, now })
+    expect(good).toMatchObject({ ok: true, counts: { clients: 2 }, documents: { expected: 2, checked: 2, notInFolder: 0, damaged: 0 } })
+    expect(good.summary).toMatch(/^Everything restores/)
+    expect(readdirSync(work)).toEqual([])
+
+    const wrongKey = await testBackup(made.path, OTHER_KEY, { workDir: work, now })
+    expect(wrongKey.ok).toBe(false)
+    expect(wrongKey.problems[0]).toContain(keyFingerprint(KEY))
+
+    const [first, second] = blobsIn(store)
+    rmSync(blobPath(store, first))
+    const bytes = readFileSync(blobPath(store, second))
+    bytes[bytes.length - 20] ^= 1
+    writeFileSync(blobPath(store, second), bytes)
+    const bad = await testBackup(made.path, KEY, { workDir: work, now })
+    expect(bad).toMatchObject({ ok: false, documents: { expected: 2, checked: 0, notInFolder: 1, damaged: 1 } })
+
+    const text = readFileSync(made.path).toString('latin1').replace('"clients":2', '"clients":3')
+    writeFileSync(made.path, Buffer.from(text, 'latin1'))
+    const changed = await testBackup(made.path, KEY, { workDir: work, now })
+    expect(changed.problems[0]).toMatch(/header has been changed or damaged/)
+  })
+
+  it('says when a backup file is incomplete, or not a backup at all, or from the earlier build', async () => {
+    const p = practice()
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    truncateSync(made.path, statSync(made.path).size - 10)
+    await expect(readBackupHeader(made.path)).rejects.toThrow(/incomplete/)
+    const other = join(p.paths.root, 'notes.aeterna')
+    writeFileSync(other, 'hello')
+    await expect(inspectBackup(other)).rejects.toThrow(/isn’t an AETERNA CRM backup/)
+    writeFileSync(other, Buffer.concat([Buffer.from('AETBAK02'), Buffer.alloc(40)]))
+    await expect(inspectBackup(other)).rejects.toThrow(/before version 1.0/)
+  })
+})
+
+describe('restoring', () => {
+  it('on the same PC: database back as it was, documents put back, changed ones kept aside, a safety copy kept', async () => {
+    const p = practice()
+    const kept = p.addDocument('CL0001/engagement.pdf', 'ORIGINAL ENGAGEMENT LETTER')
+    const deleted = p.addDocument('CL0002/id.pdf', 'ORIGINAL ID')
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+
+    p.db.exec("UPDATE clients SET name = 'Renamed After Backup' WHERE code = 'CL0001'")
+    writeFileSync(kept, 'EDITED AFTER THE BACKUP')
+    rmSync(deleted)
+    const later = p.addDocument('CL0001/later.pdf', 'ADDED AFTER THE BACKUP')
+
+    const staged = await stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: partner, now: new Date('2026-10-13T07:59:00Z') })
+    expect(staged.documents).toEqual({ toRestore: 2, unchanged: 0, notInFolder: 0, damaged: 0, outside: 0 })
+    expect(readPendingRestore(p.paths.root)).toMatchObject({ fileName: made.fileName, requestedBy: 'Pat Partner', clients: 2, documents: 2, changesKey: false })
+    // Nothing live has changed yet.
+    expect(readFileSync(kept, 'utf8')).toBe('EDITED AFTER THE BACKUP')
+
+    p.close()
+    const outcome = applyPendingRestore(restorePaths(p), new Date('2026-10-13T08:00:00Z'))
+    expect(outcome).toMatchObject({ restored: true, level: 'info' })
+    expect(outcome.notice).toMatch(/^Restored the backup made /)
+    expect(outcome.notice).toMatch(/kept in the data folder as aeterna\.before-restore-20261013-080000\.db/)
+    expect(read(p.paths.database, KEY, "SELECT name FROM clients WHERE code = 'CL0001'")).toEqual([{ name: 'Made Up Trading Ltd' }])
+    expect(readFileSync(kept, 'utf8')).toBe('ORIGINAL ENGAGEMENT LETTER')
+    expect(readFileSync(deleted, 'utf8')).toBe('ORIGINAL ID')
+    expect(readFileSync(later, 'utf8')).toBe('ADDED AFTER THE BACKUP')
+    const aside = readdirSync(p.paths.root).find((f) => f.startsWith('kept-before-restore-')) as string
+    expect(readFileSync(join(p.paths.root, aside, 'CL0001', 'engagement.pdf'), 'utf8')).toBe('EDITED AFTER THE BACKUP')
+    // The safety copy is the database as it was, and opens with the key.
+    expect(read(join(p.paths.root, 'aeterna.before-restore-20261013-080000.db'), KEY, "SELECT name FROM clients WHERE code = 'CL0001'")).toEqual([{ name: 'Renamed After Backup' }])
+    expect(existsSync(join(p.paths.root, 'restore-staging'))).toBe(false)
+    expect(existsSync(restoreMarkerPath(p.paths.root))).toBe(false)
+    expect(read(p.paths.database, KEY, "SELECT actor_name FROM audit_log WHERE action = 'backup.restore'")).toEqual([{ actor_name: 'Pat Partner' }])
+  })
+
+  it('on a new PC: the key from the recovery sheet goes in the key file (the PC’s own set aside), documents land in the new folder', async () => {
+    const old = practice()
+    old.addDocument('CL0001/accounts 2025.pdf', 'ACCOUNTS')
+    const made = await makeBackup(source(old), join(old.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    // The whole backup folder copied to "a USB drive".
+    const usb = storeFolderIn(scratch('usb-'), keyFingerprint(KEY))
+    copyFolder(join(old.paths.root, 'backups'), usb)
+
+    // The new PC: a fresh installation with its own key and nobody set up.
+    const pc = practice(OTHER_KEY, { users: false })
+    const typed = keyFromSheet(recoveryGroups(KEY).join(' '), keyFingerprint(KEY))
+    expect(typed.ok).toBe(true)
+    const onUsb = join(usb, made.fileName)
+    expect(await inspectBackup(onUsb)).toMatchObject({ header: { keyFingerprint: keyFingerprint(KEY), counts: { clients: 2 } }, documentsInFolder: 1 })
+    await stageRestore(onUsb, KEY, { dataDir: pc.paths.root, docsDir: pc.paths.documents, writeKey: true, actor: AUTOMATIC_ACTOR, now: new Date() })
+    expect(readPendingRestore(pc.paths.root)?.changesKey).toBe(true)
+    pc.close()
+    const outcome = applyPendingRestore(restorePaths(pc))
+    expect(outcome.restored).toBe(true)
+    expect(readDatabaseKey(pc.paths.keyFile)).toBe(KEY)
+    const asideKey = readdirSync(pc.paths.root).find((f) => f.startsWith('database-key.json.before-restore-')) as string
+    expect(readDatabaseKey(join(pc.paths.root, asideKey))).toBe(OTHER_KEY)
+    expect(read(pc.paths.database, KEY, 'SELECT count(*) AS n FROM users')).toEqual([{ n: 3 }])
+    expect(readFileSync(join(pc.paths.documents, 'CL0001', 'accounts 2025.pdf'), 'utf8')).toBe('ACCOUNTS')
+  })
+
+  it('puts the database and the key file back when the restored database won’t open', async () => {
+    const p = practice()
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    await stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: true, actor: partner, now: new Date() })
+    p.db.exec("UPDATE clients SET name = 'Current' WHERE code = 'CL0001'")
+    p.close()
+    const refused = applyPendingRestore(restorePaths(p), new Date(), () => false)
+    expect(refused).toMatchObject({ restored: false, level: 'warning' })
+    expect(refused.notice).toMatch(/didn’t work .* as it was before/)
+    expect(read(p.paths.database, KEY, "SELECT name FROM clients WHERE code = 'CL0001'")).toEqual([{ name: 'Current' }])
+    expect(readDatabaseKey(p.paths.keyFile)).toBe(KEY)
+    expect(existsSync(restoreMarkerPath(p.paths.root))).toBe(false)
+    expect(applyPendingRestore(restorePaths(p))).toEqual({ restored: false, notice: null, level: 'info' })
+  })
+
+  it('rolls a new key back too when the restored database won’t open with it', async () => {
+    const old = practice()
+    const made = await makeBackup(source(old), join(old.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    const pc = practice(OTHER_KEY, { users: false })
+    await stageRestore(made.path, KEY, { dataDir: pc.paths.root, docsDir: pc.paths.documents, writeKey: true, actor: AUTOMATIC_ACTOR, now: new Date() })
+    pc.close()
+    expect(applyPendingRestore(restorePaths(pc), new Date(), () => false).restored).toBe(false)
+    expect(readDatabaseKey(pc.paths.keyFile)).toBe(OTHER_KEY)
+    expect(opensWithKey(pc.paths.database, OTHER_KEY)).toBe(true)
+    expect(readdirSync(pc.paths.root).some((f) => f.startsWith('database-key.json.before-restore-'))).toBe(false)
+  })
+
+  it('finishes a swap an earlier start was cut off in, either side of the database going in', async () => {
+    const p = practice()
+    const doc = p.addDocument('CL0001/letter.pdf', 'THE LETTER')
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    rmSync(doc)
+    p.close()
+
+    // Cut off after the live database was moved aside: it is put back, then the restore goes ahead.
+    await stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: partner, now: new Date() })
+    const marker = JSON.parse(readFileSync(restoreMarkerPath(p.paths.root), 'utf8'))
+    copyFileSync(p.paths.database, join(p.paths.root, 'aeterna.before-restore-x.db'))
+    rmSync(p.paths.database)
+    rmSync(`${p.paths.database}-wal`, { force: true })
+    rmSync(`${p.paths.database}-shm`, { force: true })
+    writeFileSync(restoreMarkerPath(p.paths.root), JSON.stringify({ ...marker, safety: 'aeterna.before-restore-x.db' }))
+    expect(applyPendingRestore(restorePaths(p)).restored).toBe(true)
+    expect(readFileSync(doc, 'utf8')).toBe('THE LETTER')
+
+    // Cut off after the restored database went in: the start finishes the job.
+    rmSync(doc)
+    await stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: partner, now: new Date() })
+    const m2 = JSON.parse(readFileSync(restoreMarkerPath(p.paths.root), 'utf8'))
+    copyFileSync(p.paths.database, join(p.paths.root, 'aeterna.before-restore-cut.db'))
+    copyFileSync(join(p.paths.root, m2.database), p.paths.database)
+    rmSync(join(p.paths.root, m2.database))
+    writeFileSync(restoreMarkerPath(p.paths.root), JSON.stringify({ ...m2, safety: 'aeterna.before-restore-cut.db' }))
+    const resumed = applyPendingRestore(restorePaths(p))
+    expect(resumed.restored).toBe(true)
+    expect(resumed.notice).toMatch(/kept in the data folder as aeterna\.before-restore-cut\.db.*1 document was put back/)
+    expect(readFileSync(doc, 'utf8')).toBe('THE LETTER')
+  })
+
+  it('keeps a document it can’t put in place, and says where', async () => {
+    const q = practice()
+    q.addDocument('CL0001/letter.pdf', 'ANOTHER LETTER')
+    const made = await makeBackup(source(q), join(q.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    rmSync(join(q.paths.documents, 'CL0001'), { recursive: true })
+    await stageRestore(made.path, KEY, { dataDir: q.paths.root, docsDir: q.paths.documents, writeKey: false, actor: partner, now: new Date() })
+    q.close()
+    writeFileSync(join(q.paths.documents, 'CL0001'), 'a file where the folder was')
+    const kept = applyPendingRestore(restorePaths(q))
+    expect(kept).toMatchObject({ restored: true, level: 'warning' })
+    expect(kept.notice).toMatch(/1 document couldn’t be put in place/)
+    const left = readdirSync(q.paths.root).find((f) => f.startsWith('restored-documents-not-placed-')) as string
+    expect(readFileSync(join(q.paths.root, left, 'CL0001', 'letter.pdf'), 'utf8')).toBe('ANOTHER LETTER')
+  })
+
+  it('refuses a backup from a newer version or under another key, leaving nothing behind', async () => {
+    const p = practice()
+    p.db.prepare("INSERT INTO schema_migrations (id) VALUES ('9999_from_the_future')").run()
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    await expect(stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: partner, now: new Date() })).rejects.toThrow(/newer version/)
+    expect(existsSync(restoreMarkerPath(p.paths.root))).toBe(false)
+    expect(existsSync(join(p.paths.root, 'restore-staging'))).toBe(false)
+    const test = await testBackup(made.path, KEY, { workDir: join(p.paths.root, 'w'), now: new Date() })
+    expect(test.ok).toBe(false)
+    expect(test.problems.join(' ')).toMatch(/newer version/)
+    await expect(stageRestore(made.path, OTHER_KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: true, actor: partner, now: new Date() })).rejects.toThrow(keyFingerprint(KEY))
+  })
+})
+
+describe('the backup folder', () => {
+  it('removes stored documents no backup lists, but not new ones, and nothing when a backup can’t be read', async () => {
+    const p = practice()
+    const doc = p.addDocument('CL0001/a.pdf', 'version one')
+    const src = source(p)
+    const store = join(p.paths.root, 'backups')
+    const first = await makeBackup(src, store, { kind: 'manual', actor: partner, note: null })
+    writeFileSync(doc, 'version two')
+    src.setNow('2026-10-12T10:00:00Z')
+    await makeBackup(src, store, { kind: 'manual', actor: partner, note: null })
+    expect(blobsIn(store)).toHaveLength(2)
+    rmSync(first.path)
+    const keys = backupKeys(KEY)
+    expect(await cleanUpStore(store, keys)).toMatchObject({ removed: 0, skipped: null })
+    const dayLater = Date.now() + 25 * 3_600_000
+    expect(await cleanUpStore(store, keys, dayLater)).toMatchObject({ removed: 1, kept: 1 })
+
+    const q = practice(OTHER_KEY)
+    const foreign = await makeBackup(source(q), join(q.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    copyFileSync(foreign.path, join(store, foreign.fileName.replace('.aeterna', ' other.aeterna')))
+    expect((await cleanUpStore(store, keys, dayLater)).skipped).toMatch(/different key/)
+  })
+})
+
+function copyFolder(from: string, to: string): void {
+  cpSync(from, to, { recursive: true })
+}
