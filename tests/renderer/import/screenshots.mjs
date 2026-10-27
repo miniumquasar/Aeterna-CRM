@@ -196,7 +196,7 @@ try {
     await page.waitForTimeout(300)
     await shot(`${m}-data`)
   }
-  await page.getByRole('button', { name: /^Deadlines/ }).first().click()
+  await page.getByRole('navigation', { name: 'Registers' }).getByRole('button', { name: /^Deadlines/ }).click()
   await page.waitForTimeout(500)
   await shot('night-data-deadlines')
   await page.getByRole('searchbox').first().fill('alder')

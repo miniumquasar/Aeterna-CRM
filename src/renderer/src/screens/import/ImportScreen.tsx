@@ -41,10 +41,8 @@ export default function ImportScreen(): JSX.Element {
             The workbook is read and checked first: the report says what would be new, changed, linked or kept as it is here, which clients matched ones already on file and how, every data issue found, and what is left out and why. Nothing changes until Import is pressed, and then it all goes in or none of it does. Importing the same workbook again changes nothing; edits made here are kept.
           </p>
           <ImportFlow can={status.data.can} />
-          <GlassCard title="Earlier imports" subtitle="Newest first. Only the most recent import still in place can be undone, and only while nothing it brought in has been changed since." padding={status.data.batches.length ? 'sm' : 'md'}>
-            <div className={status.data.batches.length ? 'px-2' : undefined}>
-              <BatchList batches={status.data.batches} emptyIcon={History} />
-            </div>
+          <GlassCard title="Earlier imports" subtitle="Newest first. Only the most recent import still in place can be undone, and only while nothing it brought in has been changed since.">
+            <BatchList batches={status.data.batches} emptyIcon={History} />
           </GlassCard>
         </div>
       )}

@@ -29,6 +29,16 @@ const OUTCOME_TONE: Record<WorkbookLoginOutcome, 'success' | 'neutral' | 'warnin
   duplicate: 'info'
 }
 
+/** The outcomes as the count tiles name them, short. */
+const OUTCOME_SHORT: Record<WorkbookLoginOutcome, string> = {
+  load: 'To load',
+  stored: 'Already stored',
+  needs_permission: 'Need permission',
+  switch_off: 'Switch is off',
+  unknown_client: 'No client matched',
+  duplicate: 'Repeated rows'
+}
+
 const columns: Array<Column<WorkbookLoginPreviewRow>> = [
   { id: 'cred', header: 'Row', width: '7rem', cell: (r) => <span className="ref-figures">{r.credId}</span>, sortValue: (r) => r.credId },
   { id: 'client', header: 'Client', cell: (r) => (r.client ? `${r.client.name} (${r.client.code})` : <span className="text-fg-muted">{r.clientRef ?? 'No client'}</span>), sortValue: (r) => r.client?.name ?? '' },
@@ -98,7 +108,9 @@ export function PasswordsPanel({ token, compact = false }: { token: string; comp
       <div className={compact ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6'}>
         {(Object.keys(WORKBOOK_OUTCOME_LABELS) as WorkbookLoginOutcome[]).map((o) => (
           <div key={o} className="hairline rounded-xl border px-3 py-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{WORKBOOK_OUTCOME_LABELS[o]}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted" title={WORKBOOK_OUTCOME_LABELS[o]}>
+              {OUTCOME_SHORT[o]}
+            </p>
             <p className={`tabular mt-0.5 text-lg font-semibold ${p.counts[o] ? 'text-fg' : 'text-fg-subtle'}`}>{n(p.counts[o])}</p>
           </div>
         ))}

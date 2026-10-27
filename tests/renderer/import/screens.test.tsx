@@ -90,7 +90,7 @@ describe('the Import screen', () => {
     const user = userEvent.setup()
     renderWithApp(
       <>
-        <ImportScreen params={{}} />
+        <ImportScreen />
         <Toaster />
       </>
     )
@@ -116,7 +116,7 @@ describe('the Import screen', () => {
       'import.chooseFile': () => ok({ token: 'tok', fileName: 'other.xlsx', size: 1024, adapter: null, sheets: ['Sheet1', 'Sheet2'] })
     })
     const user = userEvent.setup()
-    renderWithApp(<ImportScreen params={{}} />)
+    renderWithApp(<ImportScreen />)
     await screen.findByTestId('import-choose')
     await user.click(screen.getByTestId('import-choose'))
     await screen.findByText(/isn’t laid out like the master workbook/)
@@ -133,7 +133,7 @@ describe('the Import screen', () => {
     const user = userEvent.setup()
     renderWithApp(
       <>
-        <ImportScreen params={{}} />
+        <ImportScreen />
         <Toaster />
       </>
     )

@@ -111,7 +111,7 @@ export function ReportView({ report, compact = false }: { report: ImportReport; 
   const tables = report.tables.filter((r) => r.stats.insert + r.stats.update + r.stats.unchanged + r.stats.link + r.stats.conflicts > 0)
   return (
     <div className="flex flex-col gap-4" data-testid="import-report">
-      <div className={cx('grid gap-3', compact ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6')}>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <StatTile label="New records" value={n(t.insert)} tone={t.insert ? 'success' : 'neutral'} countUp={false} />
         <StatTile label="Changed" value={n(t.update)} tone={t.update ? 'accent' : 'neutral'} countUp={false} />
         <StatTile label="Already the same" value={n(t.unchanged)} countUp={false} />
