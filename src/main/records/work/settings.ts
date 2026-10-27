@@ -99,7 +99,7 @@ export function billingSettings(db: Db, actor: Actor): BillingSettings {
 function nextNumberOf(value: unknown, field: string, label: string, highest: number): number {
   const n = optionalInteger(value, field, label, { min: 1, max: BILLING_LIMITS.number })
   if (n === null) throw invalid(`Enter ${label.charAt(0).toLowerCase()}${label.slice(1)}.`, field)
-  if (n <= highest) throw invalid(`${label} must be above ${highest.toLocaleString('en-GB')}, the highest already used: a number is never reused.`, field)
+  if (n <= highest) throw invalid(`${label} must be above ${highest.toLocaleString('en-GB')}, the highest already used or set aside: a number is never reused.`, field)
   return n
 }
 

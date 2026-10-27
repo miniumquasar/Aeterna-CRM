@@ -553,7 +553,7 @@ export function cancelInvoice(db: Db, actor: Actor, req: { id: number; reason: s
     const before = invoiceFor(db, actor, id)
     if (before.status === 'draft') throw conflict('A draft isn’t cancelled: delete it instead.')
     if (before.status !== 'open') throw conflict(`${nameOf(before)} is already ${before.status}.`)
-    // A credit note against a cancelled invoice would count as money on account and reduce later invoices again.
+    // A credit note must stay against a live invoice: once the invoice is cancelled, the credit counts for nothing, and the two records would no longer agree.
     const credits = (db.prepare("SELECT number FROM invoices WHERE credits_invoice_id = ? AND status IN ('open', 'paid') ORDER BY sequence, id").all(id) as Array<{ number: string }>).map((c) => c.number)
     if (credits.length > 0) {
       const list = credits.length === 1 ? credits[0] : `${credits.slice(0, -1).join(', ')} and ${credits[credits.length - 1]}`

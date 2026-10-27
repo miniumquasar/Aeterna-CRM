@@ -270,7 +270,7 @@ describe('invoices', () => {
     }
     await p.ok('partner', 'invoices.delete', { id: ids[2] })
     expect((await p.ok('manager', 'billing.settings', undefined)).highestInvoiceNumber).toBe(3)
-    expect(await p.refused('manager', 'billing.saveSettings', { nextInvoiceNumber: 3 })).toMatchObject({ field: 'nextInvoiceNumber', message: 'The next invoice number must be above 3, the highest already used: a number is never reused.' })
+    expect(await p.refused('manager', 'billing.saveSettings', { nextInvoiceNumber: 3 })).toMatchObject({ field: 'nextInvoiceNumber', message: 'The next invoice number must be above 3, the highest already used or set aside: a number is never reused.' })
     const next = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('D', 100)] } })).invoice
     expect((await p.ok('manager', 'invoices.issue', { id: next.id })).invoice.number).toBe('INV-0004')
     // Credit notes keep the same mark.
@@ -296,7 +296,7 @@ describe('invoices', () => {
     // As a database from before the mark was kept: only the next numbers (4 and 2) remember INV-0003 and CN-0001.
     p.db.prepare("DELETE FROM settings WHERE \"group\" = 'billing' AND key IN ('highestInvoiceIssued', 'highestCreditNoteIssued')").run()
     expect(await p.ok('manager', 'billing.settings', undefined)).toMatchObject({ highestInvoiceNumber: 3, nextInvoiceNumber: 4, highestCreditNoteNumber: 1, nextCreditNoteNumber: 2 })
-    expect(await p.refused('manager', 'billing.saveSettings', { nextInvoiceNumber: 3 })).toMatchObject({ field: 'nextInvoiceNumber', message: 'The next invoice number must be above 3, the highest already used: a number is never reused.' })
+    expect(await p.refused('manager', 'billing.saveSettings', { nextInvoiceNumber: 3 })).toMatchObject({ field: 'nextInvoiceNumber', message: 'The next invoice number must be above 3, the highest already used or set aside: a number is never reused.' })
     expect(await p.refused('manager', 'billing.saveSettings', { nextCreditNoteNumber: 1 })).toMatchObject({ field: 'nextCreditNoteNumber' })
     // Raising the next number keeps the mark where it was, so it can be brought back down to it.
     await p.ok('manager', 'billing.saveSettings', { nextInvoiceNumber: 50 })
