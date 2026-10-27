@@ -1,10 +1,318 @@
 /**
- * Workbook import and the data explorer.
- * Owned by the import domain (docs/DOMAINS.md). Add channels here as
- * '<area>.<verb>' (camelCase), each with a flags entry in the table below.
+ * Workbook import and the data explorer. Owned by the import domain
+ * (docs/DOMAINS.md).
+ *
+ *   Import      the practice's master workbook (14 sheets keyed by CLIENT_ID)
+ *               read into every register through a dry run first: nothing is
+ *               written until a partner has seen the report and pressed
+ *               Import, and then exactly the plan that was previewed (its
+ *               fingerprint) goes in, all or none. A re-import changes
+ *               nothing and keeps CRM edits; the latest import can be undone
+ *               unless a row it wrote has been edited since.
+ *   Passwords   the workbook's Credentials sheet is loaded into the vault
+ *               through the references domain's loader, after the clients'
+ *               permission; passwords go nowhere else and are never shown.
+ *   Data        every register, by domain, searchable and sortable, driven
+ *               by the data dictionary (import-dictionary.ts).
+ *
+ * The dictionary (every table, its domain and how each column is shown) is
+ * in import-dictionary.ts; the request and response shapes and the channels
+ * are here.
  */
-import type { ChannelTable } from '../ipc/spec'
+import type { CivilDate } from '../domain/dates'
+import type { DeadlineKind } from '../domain/deadlines'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
+import type { PersonRef } from './clients'
+import type { VaultStatus, WorkbookLoginLoadResult, WorkbookLoginPreview } from './references'
 
-export interface ImportContract {}
+export type { RegisterTreatment, DictionaryDomainKey } from './import-dictionary'
 
-export const importChannels = {} as const satisfies ChannelTable<ImportContract>
+// ── The file ────────────────────────────────────────────────────────────────
+
+/**
+ * A file chosen through the main process. The renderer never sees a path:
+ * it holds a token that expires after IMPORT_TOKEN_MINUTES.
+ */
+export interface ImportFileToken {
+  token: string
+  fileName: string
+  size: number
+  /** The adapter that recognised the file, or null when none does. */
+  adapter: { id: string; label: string } | null
+  /** The sheets found in the workbook, for the message when it isn't recognised. */
+  sheets: string[]
+}
+
+export const IMPORT_TOKEN_MINUTES = 30
+
+// ── The dry run's report ────────────────────────────────────────────────────
+
+export interface ImportTableStats {
+  /** Rows that would be added. */
+  insert: number
+  /** Rows already here (from an earlier import) whose source values changed. */
+  update: number
+  /** Rows already here and the same. */
+  unchanged: number
+  /** Rows already here (typed in by hand) matched for the first time: only their blank fields are filled. */
+  link: number
+  /** Values that differ between here and the workbook, where the value here is kept. */
+  conflicts: number
+}
+
+export type ImportIssueSeverity = 'error' | 'warning' | 'info'
+
+export const IMPORT_SEVERITY_LABELS: Record<ImportIssueSeverity, string> = { error: 'Needs fixing', warning: 'Worth a look', info: 'For information' }
+
+export interface ImportIssueGroup {
+  /** The kind, as stored on the data issue ('invalid_identifier'). */
+  kind: string
+  label: string
+  severity: ImportIssueSeverity
+  count: number
+  /** Up to three, each 'CLIENT_ID: what'. */
+  examples: string[]
+}
+
+export interface ImportConflict {
+  table: string
+  tableLabel: string
+  /** The source's own key for the row (its CLIENT_ID, CONTACT_ID…). */
+  key: string
+  column: string
+  columnLabel: string
+  /** The value here, or null when blank; '(sealed)' for a sealed value. */
+  crm: string | null
+  source: string | null
+}
+
+export interface ImportDueDateStat {
+  kind: DeadlineKind
+  label: string
+  /** Due dates the workbook left blank, worked out from the statutory rule. */
+  rule: number
+  sourceMatchesRule: number
+  sourceDiffersFromRule: number
+  /** The workbook gave a date and no rule applies (no period end to work from). */
+  sourceOnly: number
+  none: number
+}
+
+export interface ImportExclusion {
+  what: string
+  count: number
+  reason: string
+}
+
+export interface ImportInsight {
+  title: string
+  count: number
+  detail: string
+}
+
+export interface ImportClientMatching {
+  /** Matched to the row an earlier import wrote. */
+  linked: number
+  /** Matched by the workbook id kept on the client record. */
+  legacyRef: number
+  companyNumber: number
+  utr: number
+  name: number
+  new: number
+}
+
+export interface ImportReport {
+  adapter: { id: string; label: string; version: string }
+  sourceSystem: string
+  file: { name: string; sha256: string; size: number }
+  generatedAt: string
+  /** The practice's calendar day the plan was made for. */
+  today: CivilDate
+  rulesVersion: string
+  /** SHA-256 over every planned operation: the commit must give it back. */
+  fingerprint: string
+  totals: ImportTableStats & { issues: number }
+  tables: Array<{ table: string; label: string; stats: ImportTableStats }>
+  clientMatching: ImportClientMatching
+  issues: { bySeverity: Record<ImportIssueSeverity, number>; byKind: ImportIssueGroup[] }
+  dueDates: ImportDueDateStat[]
+  /** The first 200. */
+  conflicts: ImportConflict[]
+  excluded: ImportExclusion[]
+  insights: ImportInsight[]
+  warnings: string[]
+  /** Names in the workbook's ASSIGNED_TO column: matched to people who can sign in, or not. */
+  people: { matched: string[]; unknown: string[] }
+}
+
+export interface ImportPreview {
+  token: string
+  fingerprint: string
+  report: ImportReport
+  /** The report as Markdown, for saving and passing on. */
+  markdown: string
+}
+
+// ── Imports made ────────────────────────────────────────────────────────────
+
+export type ImportBatchStatus = 'committed' | 'undone'
+
+export interface ImportBatch {
+  id: number
+  fileName: string
+  fileSha256: string
+  fileSize: number
+  adapterLabel: string
+  status: ImportBatchStatus
+  committedAt: string
+  committedBy: PersonRef | null
+  undoneAt: string | null
+  undoneBy: PersonRef | null
+  totals: ImportTableStats
+  clientMatching: ImportClientMatching | null
+  /** The most recent import still in place, which a partner can undo. */
+  canUndo: boolean
+}
+
+export interface ImportCommitResult {
+  batchId: number
+  totals: ImportTableStats
+  clientMatching: ImportClientMatching
+  /** Deadlines worked out by compliance for the clients written. */
+  deadlines: { clients: number; added: number }
+}
+
+export interface ImportUndoResult {
+  batchId: number
+  /** Rows put back as they were (added rows removed, changed values restored). */
+  reverted: number
+}
+
+export interface ImportStatus {
+  /** Any import still in place. */
+  imported: boolean
+  latest: ImportBatch | null
+  batches: ImportBatch[]
+  /** Clients on file now, and how many of them came from an import. */
+  clients: { total: number; imported: number }
+  can: {
+    /** Choose a file and see the report (managers and partners). */
+    preview: boolean
+    /** Press Import and Undo (partners). */
+    commit: boolean
+  }
+}
+
+export interface ImportSaveReportResult {
+  /** False when the person cancelled the save dialog. */
+  saved: boolean
+  path: string | null
+}
+
+// ── The workbook's passwords ────────────────────────────────────────────────
+
+export interface ImportPasswordsPreview {
+  token: string
+  /** The Credentials sheet's rows as the references domain plans them (never a password). */
+  preview: WorkbookLoginPreview
+  vault: VaultStatus
+  /** Rows the sheet holds that name no client the import knows (not matched by CLIENT_ID). */
+  unmatchedClientIds: string[]
+}
+
+// ── The data explorer ───────────────────────────────────────────────────────
+
+export type RegisterValue = string | number | null
+
+export interface RegisterColumn {
+  name: string
+  label: string
+  /** How to show it: as is, masked to its last two characters, money in pence, a date, an instant, yes/no, or 'sealed' (held, never shown). */
+  treatment: 'shown' | 'masked' | 'money' | 'date' | 'instant' | 'bool' | 'sealed'
+  /** True when the column can be sorted and searched. */
+  sortable: boolean
+}
+
+export interface RegisterCatalogueTable {
+  table: string
+  label: string
+  grain: string
+  description: string
+  /** Rows the person may see. */
+  rows: number
+  clientLinked: boolean
+}
+
+export interface RegisterCatalogueDomain {
+  key: string
+  label: string
+  description: string
+  tables: RegisterCatalogueTable[]
+}
+
+export interface RegisterCatalogue {
+  domains: RegisterCatalogueDomain[]
+  /** Every described table, including those the person may not browse, for the dictionary view. */
+  described: number
+}
+
+export interface RegisterQuery {
+  table: string
+  clientId?: number | null
+  search?: string | null
+  sort?: { column: string; direction: 'asc' | 'desc' } | null
+  offset?: number
+  limit?: number
+}
+
+export const REGISTER_PAGE_SIZE = 100
+export const REGISTER_MAX_PAGE_SIZE = 500
+
+export interface RegisterPage {
+  table: string
+  label: string
+  grain: string
+  description: string
+  columns: RegisterColumn[]
+  rows: RegisterValue[][]
+  total: number
+  offset: number
+  limit: number
+  /** The column that names the client (its id), when the table is kept per client, so a cell can open the client. */
+  clientColumn: string | null
+  /** The client the page is filtered to, when it is. */
+  client: { id: number; code: string; name: string } | null
+}
+
+// ── Channels ────────────────────────────────────────────────────────────────
+
+export interface ImportContract {
+  'import.status': ChannelSpec<void, ImportStatus>
+  /** Opens the file dialog in the main process; the renderer gets a token, never a path. Null when cancelled. */
+  'import.chooseFile': ChannelSpec<void, ImportFileToken | null>
+  'import.preview': ChannelSpec<{ token: string }, ImportPreview>
+  'import.commit': ChannelSpec<{ token: string; fingerprint: string }, ImportCommitResult>
+  'import.undo': ChannelSpec<{ batchId: number }, ImportUndoResult>
+  'import.saveReport': ChannelSpec<{ token: string }, ImportSaveReportResult>
+  'import.previewPasswords': ChannelSpec<{ token: string }, ImportPasswordsPreview>
+  'import.loadPasswords': ChannelSpec<{ token: string; fingerprint: string }, WorkbookLoginLoadResult>
+
+  'data.catalogue': ChannelSpec<void, RegisterCatalogue>
+  'data.rows': ChannelSpec<RegisterQuery, RegisterPage>
+}
+
+export const importChannels = {
+  'import.status': { kind: 'read' },
+  // Choosing a file changes nothing stored.
+  'import.chooseFile': { kind: 'read' },
+  'import.preview': { kind: 'read' },
+  'import.commit': { kind: 'write' },
+  'import.undo': { kind: 'write' },
+  // An export: saving the report works while the licence has run out.
+  'import.saveReport': { kind: 'write', allowWhenReadOnly: true },
+  'import.previewPasswords': { kind: 'read' },
+  'import.loadPasswords': { kind: 'write' },
+
+  'data.catalogue': { kind: 'read' },
+  'data.rows': { kind: 'read' }
+} as const satisfies ChannelTable<ImportContract>

@@ -1,0 +1,452 @@
+/**
+ * Projector: canonical bundle → row intents for the engine.
+ *
+ * Source-format-agnostic. This is where the app's own rules meet imported
+ * data: references are checked with the shared rules (a failing one is
+ * kept as entered and flagged by the engine, as everywhere), due dates are
+ * set against the statutory rules (the workbook's date is kept, the rule's
+ * recorded alongside), the workbook's assignees are matched to the people
+ * who sign in, vocabularies are mapped to this schema's, and sealed values
+ * are marked for sealing.
+ */
+import { SERVICE_KINDS, VAT_SCHEMES, VAT_STAGGERS, type VatScheme, type VatStagger } from '@shared/contracts/clients'
+import type { ImportDueDateStat } from '@shared/contracts/import'
+import { addDays, addMonths, formatCivilDate, type CivilDate } from '@shared/domain/dates'
+import { DEADLINE_KIND_INFO, accountsDue, cisReturnDue, confirmationStatementDue, ct600Due, ctPaymentDue, p11dDue, payrollYearEndDue, selfAssessmentDue, vatReturnDue, type DeadlineKind } from '@shared/domain/deadlines'
+import type { ReferenceResult } from '@shared/domain/references'
+import { checkAccountsOfficeReference, checkAuthenticationCode, checkCompanyNumber, checkLetterCode, checkNino, checkPayeReference, checkUtr, checkVatNumber } from '@shared/domain/references'
+import { SEALED, nameKey } from '../../records/clients'
+import type { ReferenceEntity } from '../../records/clients/reference-issues'
+import type { CanonicalBundle, CanonicalIssue, CanonicalPeriod, SourceRef } from './canonical'
+
+export type Scalar = string | number | null
+export interface ClientToken {
+  $client: string
+}
+export interface ParentToken {
+  $parent: { table: EntityTable; key: string }
+}
+/** A value to seal with field-crypto under `context` (never written in clear, never in a snapshot). */
+export interface SealedToken {
+  $sealed: { context: string; value: string }
+}
+export type CellIn = Scalar | ClientToken | ParentToken | SealedToken
+
+export type EntityTable = 'clients' | 'client_services' | 'client_other_names' | 'client_contacts' | 'client_links' | 'deadlines' | 'payroll_schemes' | 'payroll_scheme_years' | 'pension_schemes' | 'sa_registrations' | 'client_income_sources' | 'data_issues'
+
+/** Dependency order: parents before children. Commit follows it; undo reverses it. */
+export const TABLE_ORDER: readonly EntityTable[] = ['clients', 'client_services', 'client_other_names', 'client_contacts', 'client_links', 'deadlines', 'payroll_schemes', 'payroll_scheme_years', 'pension_schemes', 'sa_registrations', 'client_income_sources', 'data_issues']
+
+/** A reference on a row: checked here, kept as entered, flagged by the engine once the row's id is known. */
+export interface IntentReference {
+  column: string
+  entity: ReferenceEntity
+  what: string
+  result: ReferenceResult
+}
+
+export interface RowIntent {
+  table: EntityTable
+  key: string
+  source: SourceRef
+  /** Natural-key columns used to find an existing row when no link is known. */
+  match: string[]
+  values: Record<string, CellIn>
+  /** `sync` = three-way merge on re-import; `insert_only` = never touch an existing row. */
+  policy: 'sync' | 'insert_only'
+  references?: IntentReference[]
+  /**
+   * Columns the source may overwrite on a row matched for the first time
+   * (normally only blanks are filled), judged on the row as it stands: a
+   * generated deadline that the workbook says was filed takes its filing.
+   */
+  takeOnFirstMatch?: (row: Record<string, Scalar>) => string[]
+  /** 'contact_primary': only one primary contact per client (the row loses the mark when the client has one). */
+  adjust?: 'contact_primary'
+}
+
+export interface ProjectPerson {
+  id: number
+  name: string
+}
+
+export interface ProjectOptions {
+  today: CivilDate
+  /** Everyone who can sign in, so the workbook's ASSIGNED_TO names become people. */
+  people: readonly ProjectPerson[]
+}
+
+export interface Projection {
+  intents: RowIntent[]
+  findings: CanonicalIssue[]
+  dueDates: ImportDueDateStat[]
+  /** Resolved periods (due date and basis) for the report's insights. */
+  periods: Array<CanonicalPeriod & { dueDate: CivilDate; basis: string }>
+  excluded: Array<{ what: string; count: number; reason: string }>
+  people: { matched: string[]; unknown: string[] }
+}
+
+const client = (key: string): ClientToken => ({ $client: key })
+const parent = (table: EntityTable, key: string): ParentToken => ({ $parent: { table, key } })
+const sealed = (context: string, value: string): SealedToken => ({ $sealed: { context, value } })
+
+/** The statutory due date for a period, or null when no rule applies. */
+export function ruleDueDate(p: Pick<CanonicalPeriod, 'kind' | 'periodEnd' | 'taxYear' | 'ruleInputs'>): CivilDate | null {
+  switch (p.kind) {
+    case 'accounts':
+      return accountsDue(p.periodEnd, { incorporated: p.ruleInputs.incorporated ?? null })
+    case 'confirmation_statement':
+      return confirmationStatementDue(p.periodEnd)
+    case 'ct600':
+      return ct600Due(p.periodEnd)
+    case 'ct_payment':
+      return ctPaymentDue(p.periodEnd)
+    case 'vat_return':
+      return vatReturnDue(p.periodEnd)
+    case 'self_assessment':
+    case 'partnership_return':
+    case 'trust_return':
+      return p.taxYear ? selfAssessmentDue(p.taxYear) : null
+    case 'p11d':
+      return p.taxYear ? p11dDue(p.taxYear) : null
+    case 'payroll_year_end':
+      return p.taxYear ? payrollYearEndDue(p.taxYear) : null
+    case 'cis_return':
+      return cisReturnDue(p.periodEnd)
+    case 'pension_redeclaration':
+      return addDays(addMonths(p.periodEnd, 5), -1)
+    default:
+      return null
+  }
+}
+
+/** Obligations where the statute, not a register, defines the date. */
+const RULE_AUTHORITATIVE = new Set<DeadlineKind>(['ct600', 'ct_payment', 'vat_return', 'self_assessment', 'p11d', 'payroll_year_end', 'pension_redeclaration'])
+
+const VAT_STAGGER_WORDS: ReadonlyArray<[RegExp, VatStagger]> = [
+  [/monthly/i, 'monthly'],
+  [/annual/i, 'annual'],
+  [/\b1\b|mar.*jun.*sep.*dec|march/i, '1'],
+  [/\b2\b|apr.*jul.*oct.*jan|april/i, '2'],
+  [/\b3\b|may.*aug.*nov.*feb/i, '3']
+]
+function vatStagger(raw: string | null): VatStagger | null {
+  if (!raw) return null
+  const t = raw.trim().toLowerCase()
+  if ((VAT_STAGGERS as readonly string[]).includes(t)) return t as VatStagger
+  for (const [re, value] of VAT_STAGGER_WORDS) if (re.test(t)) return value
+  return null
+}
+
+function vatScheme(raw: string | null): VatScheme | null {
+  if (!raw) return null
+  const t = raw.trim().toLowerCase().replace(/[^a-z]+/g, '_')
+  if ((VAT_SCHEMES as readonly string[]).includes(t)) return t as VatScheme
+  if (/flat/.test(t)) return 'flat_rate'
+  if (/cash/.test(t)) return 'cash_accounting'
+  if (/annual/.test(t)) return 'annual_accounting'
+  if (/standard|normal|invoice/.test(t)) return 'standard'
+  return null
+}
+
+const serviceFrequency = (service: string): string => SERVICE_KINDS.find((s) => s.key === service)?.frequency ?? 'annual'
+
+/** The workbook's ASSIGNED_TO names matched to people who sign in, by name ('Pat Partner', 'pat partner', 'PAT PARTNER' all match). */
+function peopleMatcher(people: readonly ProjectPerson[]): (name: string | null) => number | null {
+  const byKey = new Map<string, number>()
+  for (const p of people) byKey.set(nameKey(p.name), p.id)
+  return (name) => {
+    if (!name) return null
+    const k = nameKey(name)
+    return byKey.get(k) ?? byKey.get(name.trim().toLowerCase()) ?? null
+  }
+}
+
+export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projection {
+  const intents: RowIntent[] = []
+  const findings: CanonicalIssue[] = []
+  const stats = new Map<DeadlineKind, ImportDueDateStat>()
+  const excluded: Projection['excluded'] = []
+  const add = (i: Omit<RowIntent, 'policy'> & { policy?: RowIntent['policy'] }): void => {
+    intents.push({ policy: 'sync', ...i })
+  }
+  const personFor = peopleMatcher(opts.people)
+  const peopleMatched = new Set<string>()
+  const peopleUnknown = new Set<string>()
+  const assignee = (name: string | null): number | null => {
+    if (!name) return null
+    const id = personFor(name)
+    if (id === null) peopleUnknown.add(name)
+    else peopleMatched.add(name)
+    return id
+  }
+
+  const live = new Map(bundle.clients.map((c) => [c.key, !['former_client', 'ceased', 'dissolved'].includes(c.status) && c.companyStatus !== 'dissolved']))
+
+  // ── Periods: resolve due dates first ────────────────────────────────────
+  let historic = 0
+  const resolved: Projection['periods'] = []
+  for (const p of bundle.periods) {
+    const rule = ruleDueDate(p)
+    const src = p.sourceDueDate
+    const basisKind = src && rule ? (src === rule ? 'source_matches_rule' : 'source_differs_from_rule') : src ? 'source' : rule ? 'rule' : null
+    const s = stats.get(p.kind) ?? { kind: p.kind, label: DEADLINE_KIND_INFO[p.kind].label, rule: 0, sourceMatchesRule: 0, sourceDiffersFromRule: 0, sourceOnly: 0, none: 0 }
+    if (basisKind === 'rule') s.rule += 1
+    else if (basisKind === 'source_matches_rule') s.sourceMatchesRule += 1
+    else if (basisKind === 'source_differs_from_rule') s.sourceDiffersFromRule += 1
+    else if (basisKind === 'source') s.sourceOnly += 1
+    else s.none += 1
+    stats.set(p.kind, s)
+    if (basisKind === 'source_differs_from_rule' && RULE_AUTHORITATIVE.has(p.kind) && !p.archived && live.get(p.clientKey)) {
+      findings.push({
+        key: `due_rule:${p.key}`,
+        source: p.source,
+        clientKey: p.clientKey,
+        severity: 'warning',
+        kind: 'due_date_differs_from_rule',
+        entity: 'deadline',
+        field: 'due_date',
+        title: `${DEADLINE_KIND_INFO[p.kind].label} for the period ending ${formatCivilDate(p.periodEnd)}: the workbook says due ${formatCivilDate(src)}, the statutory rule gives ${formatCivilDate(rule)}`,
+        detail: 'The workbook’s date was kept. Confirm the period end and the due date.',
+        status: 'open',
+        resolvedAt: null,
+        waivedReason: null
+      })
+    }
+    if (p.archived && p.status === 'open') {
+      historic += 1
+      continue
+    }
+    const dueDate = src ?? rule
+    if (!dueDate) {
+      findings.push({ key: `no_due:${p.key}`, source: p.source, clientKey: p.clientKey, severity: 'warning', kind: 'missing_input', entity: 'deadline', field: 'DUE_DATE', title: `${DEADLINE_KIND_INFO[p.kind].label} for the period ending ${formatCivilDate(p.periodEnd)} has no due date and no rule to work one out, so it was not imported`, detail: 'Add the due date in the workbook.', status: 'open', resolvedAt: null, waivedReason: null })
+      continue
+    }
+    const where = `the master workbook (${p.source.sheet} ${p.source.id})`
+    const basis =
+      basisKind === 'rule'
+        ? `Worked out from the statutory rule for ${where}: ${DEADLINE_KIND_INFO[p.kind].label.toLowerCase()} for the period ending ${formatCivilDate(p.periodEnd)}.`
+        : basisKind === 'source_matches_rule'
+          ? `Recorded in ${where}, and the statutory rule agrees.`
+          : basisKind === 'source_differs_from_rule'
+            ? `Recorded in ${where}; the statutory rule would give ${formatCivilDate(rule)}.`
+            : `Recorded in ${where}; no rule applies.`
+    resolved.push({ ...p, dueDate, basis })
+  }
+  if (historic) excluded.push({ what: 'Historic periods', count: historic, reason: 'Register rows the workbook’s calendar no longer lists as live work, with no filing date: kept out so they don’t show as overdue.' })
+
+  // ── Clients ─────────────────────────────────────────────────────────────
+  const refOf = (column: string, entity: ReferenceEntity, what: string, result: ReferenceResult | null): IntentReference | null => (result ? { column, entity, what, result } : null)
+  for (const c of bundle.clients) {
+    const references: IntentReference[] = []
+    const values: Record<string, CellIn> = {
+      legacy_ref: c.key,
+      name: c.name,
+      type: c.type,
+      status: c.status,
+      company_status: c.companyStatus,
+      incorporation_date: c.incorporated,
+      year_end_month: c.yearEnd ? Number(c.yearEnd.slice(5, 7)) : null,
+      year_end_day: c.yearEnd ? Number(c.yearEnd.slice(8, 10)) : null,
+      vat_stagger: vatStagger(c.vatStagger),
+      vat_scheme: vatScheme(c.vatScheme),
+      notes: c.notes
+    }
+    if (c.vatStagger && !values.vat_stagger) values.notes = [values.notes, `VAT periods in the workbook: ${c.vatStagger}`].filter(Boolean).join(' · ')
+    if (c.vatScheme && !values.vat_scheme) values.notes = [values.notes, `VAT scheme in the workbook: ${c.vatScheme}`].filter(Boolean).join(' · ')
+    if (c.mtdVat !== null) values.mtd_vat = c.mtdVat ? 1 : 0
+    const plain: Array<[string, string | null, (raw: string) => ReferenceResult, string]> = [
+      ['company_number', c.companyNumber, checkCompanyNumber, 'The company number'],
+      ['utr', c.utr, checkUtr, 'The UTR'],
+      ['ct_utr', c.ctUtr, checkUtr, 'The Corporation Tax UTR'],
+      ['vat_number', c.vatNumber, checkVatNumber, 'The VAT number'],
+      ['paye_ref', c.payeRef, checkPayeReference, 'The PAYE reference'],
+      ['accounts_office_ref', c.accountsOfficeRef, checkAccountsOfficeReference, 'The Accounts Office reference']
+    ]
+    for (const [column, raw, check, what] of plain) {
+      const result = raw ? check(raw) : null
+      values[column] = result?.value ?? null
+      const r = refOf(column, 'client', what, result)
+      if (r) references.push(r)
+    }
+    if (c.nino) {
+      const result = checkNino(c.nino)
+      values.nino_enc = sealed(SEALED.clientNino, result.value)
+      references.push({ column: 'nino_enc', entity: 'client', what: 'The National Insurance number', result })
+    }
+    if (c.authCode) {
+      const result = checkAuthenticationCode(c.authCode)
+      values.ch_auth_code_enc = sealed(SEALED.clientAuthCode, result.value)
+      references.push({ column: 'ch_auth_code_enc', entity: 'client', what: 'The Companies House authentication code', result })
+    }
+    if (c.code) values.code = c.code
+    add({ table: 'clients', key: c.key, source: c.source, match: [], values, references })
+
+    for (const s of c.services) {
+      add({ table: 'client_services', key: `${c.key}:svc:${s.service}`, source: c.source, match: ['client_id', 'service'], values: { client_id: client(c.key), service: s.service, frequency: serviceFrequency(s.service), active: s.active ? 1 : 0 } })
+    }
+    for (const name of c.otherNames) {
+      const key = nameKey(name)
+      if (!key) continue
+      add({ table: 'client_other_names', key: `${c.key}:name:${key}`, source: c.source, match: ['client_id', 'name_key'], values: { client_id: client(c.key), name, name_key: key, kind: 'also_known_as' } })
+    }
+  }
+
+  // ── Contacts and links ──────────────────────────────────────────────────
+  for (const ct of bundle.contacts) {
+    const values: Record<string, CellIn> = {
+      client_id: client(ct.clientKey),
+      name: ct.name,
+      role: ct.role,
+      position: ct.position,
+      phone: ct.phone,
+      email: ct.email,
+      is_primary: ct.isPrimary ? 1 : 0,
+      ch_personal_code: ct.personalCode,
+      idv_status: ct.personalCode ? 'code_held' : 'unknown',
+      notes: ct.notes
+    }
+    add({ table: 'client_contacts', key: ct.key, source: ct.source, match: ct.email ? ['client_id', 'email'] : ['client_id', 'name'], values, adjust: 'contact_primary' })
+  }
+  for (const l of bundle.links) {
+    add({ table: 'client_links', key: l.key, source: l.source, match: ['from_client_id', 'to_client_id', 'kind'], values: { from_client_id: client(l.fromClientKey), to_client_id: client(l.toClientKey), kind: l.kind, basis: l.basis } })
+  }
+
+  // ── Deadlines ───────────────────────────────────────────────────────────
+  for (const p of resolved) {
+    const doneOn = p.status === 'filed' ? (p.filedDate ?? p.sourceDueDate ?? p.periodEnd) : null
+    const notes = [p.notes, p.statusText ? `Status in the workbook: ${p.statusText}` : null, p.status === 'filed' && !p.filedDate ? 'Marked filed in the workbook without a date; the due date is shown.' : null].filter(Boolean)
+    const values: Record<string, CellIn> = {
+      client_id: client(p.clientKey),
+      kind: p.kind,
+      period_end: p.periodEnd,
+      period_start: p.periodStart,
+      tax_year: p.taxYear,
+      source: '',
+      title: null,
+      due_date: p.dueDate,
+      basis: p.basis,
+      rule: 'workbook',
+      origin: 'imported',
+      status: p.status,
+      assignee_id: assignee(p.assignedTo),
+      done_on: doneOn,
+      reference: p.reference,
+      not_needed_reason: p.status === 'not_needed' ? 'Not applicable in the master workbook' : null,
+      done_at: p.status === 'open' ? null : `${doneOn ?? p.dueDate}T00:00:00.000Z`,
+      note: notes.length ? notes.join(' · ') : null
+    }
+    add({
+      table: 'deadlines',
+      key: p.key,
+      source: p.source,
+      match: ['client_id', 'kind', 'period_end', 'source'],
+      values,
+      takeOnFirstMatch: (row) => (row.origin === 'generated' && row.status === 'open' && p.status !== 'open' ? ['status', 'done_on', 'done_at', 'not_needed_reason', 'note', 'basis', 'rule', 'origin'] : [])
+    })
+  }
+
+  // ── Payroll and pensions ────────────────────────────────────────────────
+  for (const s of bundle.payrollSchemes) {
+    const paye = checkPayeReference(s.payeRef)
+    const ao = s.accountsOfficeRef ? checkAccountsOfficeReference(s.accountsOfficeRef) : null
+    const references: IntentReference[] = [{ column: 'paye_reference', entity: 'payroll_scheme', what: `The PAYE reference of scheme ${paye.value}`, result: paye }]
+    if (ao) references.push({ column: 'accounts_office_ref', entity: 'payroll_scheme', what: `The Accounts Office reference of PAYE scheme ${paye.value}`, result: ao })
+    add({
+      table: 'payroll_schemes',
+      key: s.key,
+      source: s.source,
+      match: ['client_id', 'paye_reference'],
+      values: {
+        client_id: client(s.clientKey),
+        paye_reference: paye.value,
+        accounts_office_ref: ao?.value ?? null,
+        frequency: s.frequency,
+        status: s.status,
+        payroll_contact_id: s.payrollContactKey ? parent('client_contacts', s.payrollContactKey) : null,
+        cis_contractor: s.years.some((y) => (y.cisSubcontractors ?? 0) > 0) ? 1 : 0,
+        notes: [s.notes, s.frequencyText ? `Pay frequency in the workbook: ${s.frequencyText}` : null].filter(Boolean).join(' · ') || null
+      },
+      references
+    })
+    for (const y of s.years) {
+      add({
+        table: 'payroll_scheme_years',
+        key: `${s.key}:${y.taxYear}`,
+        source: s.source,
+        match: ['scheme_id', 'tax_year'],
+        values: { scheme_id: parent('payroll_schemes', s.key), tax_year: y.taxYear, employees: y.employees, cis_subcontractors: y.cisSubcontractors, rti_status: y.rtiStatus, payroll_file: y.payrollFile }
+      })
+    }
+  }
+  for (const p of bundle.pensionSchemes) {
+    const letter = p.letterCode ? checkLetterCode(p.letterCode) : null
+    add({
+      table: 'pension_schemes',
+      key: p.key,
+      source: p.source,
+      match: p.letterCode ? ['letter_code'] : ['client_id', 'letter_code', 'duties_start_date'],
+      values: { client_id: client(p.clientKey), provider: p.provider, letter_code: letter?.value ?? null, duties_start_date: p.dutiesStart, declaration_date: p.declarationDate, declaration_status: p.declarationStatus, last_payment_date: p.lastPaymentDate, notes: p.notes },
+      references: letter ? [{ column: 'letter_code', entity: 'pension_scheme', what: 'The Pensions Regulator letter code', result: letter }] : []
+    })
+  }
+
+  // ── Self Assessment ─────────────────────────────────────────────────────
+  for (const r of bundle.saRegistrations) {
+    const utr = r.utr ? checkUtr(r.utr) : null
+    add({
+      table: 'sa_registrations',
+      key: r.key,
+      source: r.source,
+      match: ['client_id'],
+      values: {
+        client_id: client(r.clientKey),
+        utr: utr?.value ?? null,
+        status: r.status,
+        business_description: r.businessDescription,
+        filing_routes: JSON.stringify(r.filingRoutes),
+        first_year_on_file: r.firstYearOnFile,
+        last_year_on_file: r.lastYearOnFile && r.firstYearOnFile && r.lastYearOnFile < r.firstYearOnFile ? r.firstYearOnFile : r.lastYearOnFile,
+        notes: r.notes
+      },
+      references: utr ? [{ column: 'utr', entity: 'sa_registration', what: 'The UTR of the Self Assessment registration', result: utr }] : []
+    })
+    for (const inc of r.incomeSources) {
+      add({ table: 'client_income_sources', key: `${r.clientKey}:income:${inc.kind}:${inc.detail}`, source: r.source, match: ['client_id', 'kind', 'detail'], values: { client_id: client(r.clientKey), kind: inc.kind, detail: inc.detail, active: 1 } })
+    }
+  }
+
+  // ── Data issues: the workbook's own log plus everything found while reading ──
+  for (const i of [...bundle.issues, ...bundle.findings, ...findings]) {
+    add({
+      table: 'data_issues',
+      key: i.key,
+      source: i.source,
+      match: ['dedupe_key'],
+      values: {
+        dedupe_key: `import:${i.key}`,
+        source: 'import',
+        kind: i.kind,
+        severity: i.severity,
+        status: i.status,
+        title: i.title.slice(0, 300),
+        detail: [i.detail, `From ${bundle.file.name}, sheet ${i.source.sheet}, row ${i.source.row} (${i.source.id}).`].filter(Boolean).join(' '),
+        client_id: i.clientKey ? client(i.clientKey) : null,
+        entity: i.entity,
+        entity_id: i.source.id,
+        field: i.field,
+        resolved_at: i.resolvedAt ? `${i.resolvedAt}T00:00:00.000Z` : null,
+        waived_reason: i.waivedReason
+      }
+    })
+  }
+
+  return {
+    intents,
+    findings,
+    dueDates: [...stats.values()].sort((a, b) => a.kind.localeCompare(b.kind)),
+    periods: resolved,
+    excluded,
+    people: { matched: [...peopleMatched].sort(), unknown: [...peopleUnknown].sort() }
+  }
+}
