@@ -164,6 +164,20 @@ describe('fees', () => {
     expect(weekly.byMonth.reduce((a, b) => a + b, 0)).toBe(4 * 9_000 + 3 * 1_000 + 52 * 1_200)
   })
 
+  it('stops weekly, undated monthly and spread fees after the service’s end date', async () => {
+    const ending = async (name: string, service: string, frequency: string, feePence: number): Promise<void> => {
+      const id = await p.client(name, {}, [{ service, frequency, feePence }])
+      const s = (await p.ok('partner', 'clients.services', { clientId: id })).find((x) => x.service === service)!
+      await p.ok('partner', 'clients.saveService', { clientId: id, id: s.id, values: { endsOn: '2026-12-31' } })
+    }
+    await ending('Alder Ltd', 'bookkeeping', 'monthly', 10_000) // no start date
+    expect(forecast(p.db, partner, { months: 6 }, NOW).fees.byMonth).toEqual([10_000, 10_000, 10_000, 0, 0, 0])
+    await ending('Birch Ltd', 'management_accounts', 'weekly', 1_200) // 52 × £12 = £624 a year, £52 a month
+    expect(forecast(p.db, partner, { months: 6 }, NOW).fees.byMonth).toEqual([15_200, 15_200, 15_200, 0, 0, 0])
+    await ending('Cedar Ltd', 'vat', 'quarterly', 30_000) // no start date: £1,200 a year spread, £100 a month
+    expect(forecast(p.db, partner, { months: 6 }, NOW).fees.byMonth).toEqual([25_200, 25_200, 25_200, 0, 0, 0])
+  })
+
   it('narrows fees by the client’s person, and staff see their own clients’ only', async () => {
     await p.client('Alder Ltd', { assignedToId: staff.id }, [{ service: 'accounts', frequency: 'annual', feePence: 240_000 }])
     const cedar = await p.client('Cedar Ltd')

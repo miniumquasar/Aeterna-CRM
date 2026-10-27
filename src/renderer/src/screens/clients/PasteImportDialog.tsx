@@ -11,6 +11,8 @@ import { CLIENT_TYPES, CLIENT_TYPE_LABELS, IMPORT_FIELD_LABELS, MAX_IMPORT_ROWS,
 import { CLIENT_STATUS_LABELS } from '@shared/domain/client-status'
 import { roleAtLeast } from '@shared/domain/roles'
 import { Field, GlassBadge, GlassButton, GlassModal, GlassTable, Select, TextArea, toast, type Column } from '@renderer/components/ui'
+import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
@@ -156,9 +158,9 @@ export function PasteImportDialog({ onClose }: { onClose: () => void }): JSX.Ele
         <GlassButton variant="ghost" onClick={onClose} disabled={add.isPending}>
           Cancel
         </GlassButton>
-        <GlassButton variant="primary" onClick={addThem} loading={add.isPending} disabled={!preview?.ready} data-testid="paste-add">
+        <WriteButton variant="primary" onClick={addThem} loading={add.isPending} disabled={!preview?.ready} data-testid="paste-add">
           {preview?.ready ? `Add ${plural(preview.ready, 'client')}` : 'Nothing to add'}
-        </GlassButton>
+        </WriteButton>
       </>
     )
 
@@ -178,6 +180,7 @@ export function PasteImportDialog({ onClose }: { onClose: () => void }): JSX.Ele
       }
       footer={footer}
     >
+      <ReadOnlyNote what="add clients" className="mb-3" />
       {step === 'paste' && (
         <div className="flex flex-col gap-3 pt-1">
           <Field label="The rows" hint="Headings on the first row help (Client name, Type, Email, Company number…), but aren’t needed. A name with a comma in it stays whole.">

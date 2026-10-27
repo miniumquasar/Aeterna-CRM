@@ -5,7 +5,8 @@
  * type from the name, a client of that name already), the edit dialog
  * (only what changed is sent, a failing reference warned about but saved,
  * a refusal shown under its field) and the client file (references, a
- * sealed value shown on request, a missing client). Made-up data only.
+ * sealed value shown on request, a missing client), and every save held
+ * back with a reason while AETERNA CRM is read-only. Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -16,6 +17,7 @@ import { ClientEditDialog } from '@renderer/screens/clients/ClientEditDialog'
 import { QuickAddDialog } from '@renderer/screens/clients/QuickAddDialog'
 import { useClientList } from '@renderer/screens/clients/listState'
 import { useRouter } from '@renderer/stores/router'
+import { licenceStatus } from '../licence/fixtures'
 import { callsTo, client, installBridge, listItem, ok, page, refuse, renderWithApp } from './kit'
 
 beforeEach(() => {
@@ -179,5 +181,68 @@ describe('the client file', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Client not found' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy()
     expect(await screen.findByText('This client isn’t in the practice')).toBeTruthy()
+  })
+})
+
+describe('while AETERNA CRM is read-only', () => {
+  const readOnly = { 'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2027-10-01', graceEndsOn: '2027-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })) }
+  const heldBack = (button: HTMLElement): boolean => button.getAttribute('aria-disabled') === 'true'
+
+  it('holds back adding, pasting and the bulk changes on the list, and N opens nothing', async () => {
+    installBridge({ ...readOnly, 'clients.list': () => ok(page([listItem({}), listItem({ id: 2, code: 'CL0002', name: 'Cedar LLP', type: 'llp' })])) })
+    const user = userEvent.setup()
+    renderWithApp(<ClientsScreen params={{}} />)
+    await screen.findByText('Cedar LLP')
+    await waitFor(() => expect(heldBack(screen.getByRole('button', { name: 'Add a client' }))).toBe(true))
+    expect(heldBack(screen.getByRole('button', { name: 'Paste a list' }))).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Add a client' }))
+    await user.keyboard('n')
+    expect(screen.queryByRole('dialog', { name: 'Add a client' })).toBeNull()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Tick: Open Alder Bakeries Ltd' }))
+    const bar = screen.getByRole('region', { name: 'Ticked clients' })
+    expect(within(bar).queryByRole('combobox', { name: 'Give the ticked clients to' })).toBeNull()
+    expect(within(bar).queryByRole('combobox', { name: 'Change the ticked clients’ status' })).toBeNull()
+    expect(within(bar).getByText(/You can’t assign clients or change their status while the licence has ended/)).toBeTruthy()
+  })
+
+  it('says so in the add dialog, and neither add button sends anything', async () => {
+    const bridge = installBridge({ ...readOnly, 'clients.nextCode': () => ok({ code: 'CL0043' }), 'clients.search': () => ok([]) })
+    const user = userEvent.setup()
+    renderWithApp(<QuickAddDialog onClose={() => undefined} />)
+    expect(await screen.findByText(/You can’t add clients while the licence has ended: AETERNA CRM is read-only/)).toBeTruthy()
+    await user.type(screen.getByTestId('quick-add-name'), 'Birch Accountants LLP')
+    expect(heldBack(screen.getByRole('button', { name: 'Add and open' }))).toBe(true)
+    expect(heldBack(screen.getByRole('button', { name: 'Add and start another' }))).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Add and open' }))
+    await user.click(screen.getByRole('button', { name: 'Add and start another' }))
+    await user.type(screen.getByTestId('quick-add-name'), '{Enter}')
+    expect(callsTo(bridge, 'clients.quickAdd')).toEqual([])
+  })
+
+  it('holds back saving and deleting in the edit dialog, and Edit on the client file', async () => {
+    const bridge = installBridge({
+      ...readOnly,
+      'clients.get': () => ok(client()),
+      'clients.services': () => ok([]),
+      'clients.contacts': () => ok([]),
+      'clients.registers': () => ok({ payroll: [], pensions: [], sa: null, incomeSources: [], links: [], otherNames: [], members: [] })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ClientEditDialog client={client()} startAt="details" onClose={() => undefined} />)
+    expect(await screen.findByText(/You can’t change clients while the licence has ended/)).toBeTruthy()
+    expect(heldBack(screen.getByRole('button', { name: 'Save changes' }))).toBe(true)
+    expect(heldBack(screen.getByRole('button', { name: 'Delete client…' }))).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await user.click(screen.getByRole('button', { name: 'Delete client…' }))
+    expect(callsTo(bridge, 'clients.update')).toEqual([])
+    expect(callsTo(bridge, 'clients.deleteCheck')).toEqual([])
+    cleanup()
+
+    renderWithApp(<ClientFileScreen params={{ clientId: 1 }} />)
+    await screen.findByRole('heading', { level: 1, name: 'Alder Bakeries Ltd' })
+    await waitFor(() => expect(heldBack(screen.getByTestId('client-edit'))).toBe(true))
+    await user.click(screen.getByTestId('client-edit'))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

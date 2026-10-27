@@ -7,7 +7,8 @@
 import { useState } from 'react'
 import { Star, UserPlus, Users } from 'lucide-react'
 import { CONTACT_ROLE_LABELS, IDV_STATUS_LABELS, type ClientContact, type IdvStatus } from '@shared/contracts/clients'
-import { EmptyState, GlassBadge, GlassButton, GlassTable, Loading, Reference, type Column } from '@renderer/components/ui'
+import { EmptyState, GlassBadge, GlassTable, Loading, Reference, type Column } from '@renderer/components/ui'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
@@ -85,9 +86,9 @@ export default function ContactsTab({ clientId }: ClientFileTabProps): JSX.Eleme
 
   const list = contacts.data
   const add = (
-    <GlassButton variant="primary" icon={UserPlus} onClick={() => setOpen('new')}>
+    <WriteButton variant="primary" icon={UserPlus} onClick={() => setOpen('new')}>
       Add a contact
-    </GlassButton>
+    </WriteButton>
   )
   return (
     <div className="flex flex-col gap-3">

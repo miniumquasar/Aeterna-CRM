@@ -121,6 +121,7 @@ export function PayrollSchemeDialog({ clientId, scheme, contacts, onClose }: { c
       open
       onClose={onClose}
       title={scheme ? `PAYE scheme ${scheme.payeReference}` : 'Add a PAYE scheme'}
+      what="add or change PAYE schemes"
       description="The employer’s references with HMRC, and how the payroll runs. Add a line for each tax year once it is saved."
       size="lg"
       saveLabel={scheme ? 'Save scheme' : 'Add scheme'}
@@ -227,6 +228,7 @@ export function PayrollYearDialog({ scheme, year, onClose }: { scheme: PayrollSc
       open
       onClose={onClose}
       title={year ? `${year.taxYear} on ${scheme.payeReference}` : `A tax year on ${scheme.payeReference}`}
+      what="add or change payroll tax years"
       saveLabel={year ? 'Save tax year' : 'Add tax year'}
       saving={save.isPending}
       onSave={submit}
@@ -293,6 +295,7 @@ export function PensionDialog({ clientId, pension, onClose }: { clientId: number
       open
       onClose={onClose}
       title={pension ? `Workplace pension${pension.provider ? ` with ${pension.provider}` : ''}` : 'Add a workplace pension'}
+      what="add or change workplace pensions"
       description="The re-declaration of compliance is due within five months of each third anniversary of the duties start date; the deadlines follow this date."
       size="lg"
       saveLabel={pension ? 'Save pension' : 'Add pension'}
@@ -391,6 +394,7 @@ export function SaDialog({ clientId, sa, onClose }: { clientId: number; sa: SaRe
       open
       onClose={onClose}
       title="Self Assessment registration"
+      what="change Self Assessment registrations"
       size="lg"
       saveLabel="Save registration"
       saving={save.isPending}
@@ -480,6 +484,7 @@ export function IncomeSourceDialog({ clientId, source, onClose }: { clientId: nu
       open
       onClose={onClose}
       title={source ? INCOME_SOURCE_LABELS[source.kind] : 'Add a source of income'}
+      what="add or change sources of income"
       saveLabel={source ? 'Save' : 'Add source'}
       saving={save.isPending}
       onSave={submit}
@@ -547,6 +552,7 @@ export function LinkDialog({ clientId, clientName, link, onClose }: { clientId: 
       open
       onClose={onClose}
       title={link ? 'Change the link' : 'Link to another client'}
+      what="link clients or change their links"
       description="A link shows on both clients’ files."
       size="lg"
       saveLabel={link ? 'Save link' : 'Add link'}
@@ -632,6 +638,7 @@ export function OtherNameDialog({ clientId, name, onClose }: { clientId: number;
       open
       onClose={onClose}
       title={name ? `Edit ${name.name}` : 'Add another name'}
+      what="add or change other names"
       description="Search, Go to… and every client picker find the client by it."
       saveLabel={name ? 'Save name' : 'Add name'}
       saving={save.isPending}
@@ -724,6 +731,7 @@ export function MemberDialog({ clientId, kinds, member, onClose }: { clientId: n
       open
       onClose={onClose}
       title={member ? `Edit ${member.name}` : `Add ${MEMBER_KIND_LABELS[kind].toLowerCase()}`}
+      what="add or change the people on a client’s file"
       size="lg"
       saveLabel={member ? 'Save' : 'Add'}
       saving={save.isPending}

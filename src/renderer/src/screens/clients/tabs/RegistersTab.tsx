@@ -32,6 +32,7 @@ import {
 } from '@shared/contracts/clients'
 import { formatAccountsOfficeReference, formatUtr } from '@shared/domain/references'
 import { Amount, GlassBadge, GlassButton, GlassCard, GlassTable, Loading, Reference, type Column } from '@renderer/components/ui'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiQuery } from '@renderer/lib/api'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
@@ -102,9 +103,9 @@ export default function RegistersTab({ clientId }: ClientFileTabProps): JSX.Elem
 type OnOpen = (open: Open) => void
 
 const AddButton = ({ children, onClick }: { children: ReactNode; onClick: () => void }): JSX.Element => (
-  <GlassButton size="sm" icon={Plus} onClick={onClick}>
+  <WriteButton size="sm" icon={Plus} onClick={onClick}>
     {children}
-  </GlassButton>
+  </WriteButton>
 )
 
 /** A list of rows, each a button that opens it. */
@@ -246,9 +247,9 @@ function Scheme({ scheme: s, onOpen }: { scheme: PayrollScheme; onOpen: OnOpen }
           <GlassButton size="sm" variant="ghost" onClick={() => onOpen({ kind: 'scheme', scheme: s })} aria-label={`Edit PAYE scheme ${s.payeReference}`}>
             Edit
           </GlassButton>
-          <GlassButton size="sm" icon={Plus} onClick={() => onOpen({ kind: 'year', scheme: s, year: null })}>
+          <WriteButton size="sm" icon={Plus} onClick={() => onOpen({ kind: 'year', scheme: s, year: null })}>
             Add a tax year
-          </GlassButton>
+          </WriteButton>
         </div>
       </div>
       <p className="mb-3 text-[13px] text-fg-muted">
@@ -305,9 +306,15 @@ function SelfAssessment({ registers, onOpen }: { registers: ClientRegisters; onO
       title="Self Assessment"
       actions={
         <>
-          <GlassButton size="sm" variant={sa ? 'ghost' : 'secondary'} icon={sa ? undefined : Plus} onClick={() => onOpen({ kind: 'sa' })}>
-            {sa ? 'Edit' : 'Add the registration'}
-          </GlassButton>
+          {sa ? (
+            <GlassButton size="sm" variant="ghost" onClick={() => onOpen({ kind: 'sa' })}>
+              Edit
+            </GlassButton>
+          ) : (
+            <WriteButton size="sm" variant="secondary" icon={Plus} onClick={() => onOpen({ kind: 'sa' })}>
+              Add the registration
+            </WriteButton>
+          )}
           <AddButton onClick={() => onOpen({ kind: 'income', source: null })}>Add income</AddButton>
         </>
       }

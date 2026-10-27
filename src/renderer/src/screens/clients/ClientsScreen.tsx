@@ -32,6 +32,9 @@ import {
   type RowKey,
   type SortState
 } from '@renderer/components/ui'
+import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
+import { useReadOnly } from '@renderer/components/licence/useLicence'
 import { call, errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatCount, plural } from '@renderer/lib/format'
@@ -64,6 +67,7 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
   const [adding, setAdding] = useState(false)
   const [pasting, setPasting] = useState(false)
   const confirm = useConfirm()
+  const { readOnly } = useReadOnly()
 
   // A link may open the list filtered (Home's "my clients", a status, a view).
   const paramsKey = JSON.stringify(params)
@@ -97,7 +101,7 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
     searchBox.current?.focus()
   })
   useHotkey('n', (e) => {
-    if (dialogOpen()) return
+    if (dialogOpen() || readOnly) return
     e.preventDefault()
     setAdding(true)
   })
@@ -244,13 +248,13 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
             Onboarding gaps
           </GlassButton>
           {options.data?.canImport && (
-            <GlassButton icon={ClipboardPaste} onClick={() => setPasting(true)}>
+            <WriteButton icon={ClipboardPaste} onClick={() => setPasting(true)}>
               Paste a list
-            </GlassButton>
+            </WriteButton>
           )}
-          <GlassButton variant="primary" icon={UserPlus} onClick={() => setAdding(true)} data-testid="clients-add">
+          <WriteButton variant="primary" icon={UserPlus} onClick={() => setAdding(true)} data-testid="clients-add">
             Add a client
-          </GlassButton>
+          </WriteButton>
         </>
       }
     >
@@ -418,28 +422,34 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
             </GlassButton>
           )}
           <span className="mx-1 hidden h-5 w-px bg-line/20 sm:block" aria-hidden />
-          {options.data?.canAssign && (
-            <Select
-              size="sm"
-              aria-label="Give the ticked clients to"
-              value=""
-              placeholder="Assign to…"
-              options={[...(options.data?.people ?? []).map((p) => ({ value: String(p.id), label: p.name })), { value: 'none', label: 'Nobody' }]}
-              onChange={(v) => void bulkAssign(v)}
-              className="w-44"
-              disabled={assign.isPending}
-            />
+          {readOnly ? (
+            <ReadOnlyNote what="assign clients or change their status" className="min-w-0 flex-1 py-2" />
+          ) : (
+            <>
+              {options.data?.canAssign && (
+                <Select
+                  size="sm"
+                  aria-label="Give the ticked clients to"
+                  value=""
+                  placeholder="Assign to…"
+                  options={[...(options.data?.people ?? []).map((p) => ({ value: String(p.id), label: p.name })), { value: 'none', label: 'Nobody' }]}
+                  onChange={(v) => void bulkAssign(v)}
+                  className="w-44"
+                  disabled={assign.isPending}
+                />
+              )}
+              <Select
+                size="sm"
+                aria-label="Change the ticked clients’ status"
+                value=""
+                placeholder="Change status…"
+                options={STATUS_OPTIONS}
+                onChange={(v) => void bulkStatus(v)}
+                className="w-44"
+                disabled={setStatus.isPending}
+              />
+            </>
           )}
-          <Select
-            size="sm"
-            aria-label="Change the ticked clients’ status"
-            value=""
-            placeholder="Change status…"
-            options={STATUS_OPTIONS}
-            onChange={(v) => void bulkStatus(v)}
-            className="w-44"
-            disabled={setStatus.isPending}
-          />
           <GlassButton size="sm" variant="ghost" icon={X} className="ml-auto" onClick={() => state.set({ ticked: new Set() })}>
             Untick all
           </GlassButton>
@@ -472,9 +482,9 @@ function NoClientsYet({ canImport, partner, staff, onAdd, onPaste }: { canImport
         title="No clients are yours yet"
         body="A manager or a partner chooses who looks after each client. Any client you add yourself is yours."
         action={
-          <GlassButton variant="primary" icon={UserPlus} onClick={onAdd}>
+          <WriteButton variant="primary" icon={UserPlus} onClick={onAdd}>
             Add a client
-          </GlassButton>
+          </WriteButton>
         }
       />
     )
@@ -486,13 +496,13 @@ function NoClientsYet({ canImport, partner, staff, onAdd, onPaste }: { canImport
       body="Add your first client, paste a short list from a spreadsheet, or bring in the practice’s workbook."
       action={
         <>
-          <GlassButton variant="primary" icon={UserPlus} onClick={onAdd}>
+          <WriteButton variant="primary" icon={UserPlus} onClick={onAdd}>
             Add a client
-          </GlassButton>
+          </WriteButton>
           {canImport && (
-            <GlassButton icon={ClipboardPaste} onClick={onPaste}>
+            <WriteButton icon={ClipboardPaste} onClick={onPaste}>
               Paste a list
-            </GlassButton>
+            </WriteButton>
           )}
           {partner && (
             <GlassButton variant="ghost" icon={FileSpreadsheet} onClick={() => navigate('import')}>

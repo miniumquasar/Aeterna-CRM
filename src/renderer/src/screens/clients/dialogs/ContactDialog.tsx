@@ -100,6 +100,7 @@ export function ContactDialog({ clientId, contact, onClose }: { clientId: number
       open
       onClose={onClose}
       title={contact ? `Edit ${contact.name}` : 'Add a contact'}
+      what="add or change contacts"
       size="lg"
       saveLabel={contact ? 'Save contact' : 'Add contact'}
       saving={save.isPending}

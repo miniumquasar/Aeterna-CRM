@@ -24,6 +24,7 @@ import { companyStatusLabel } from '@shared/domain/client-status'
 import { todayInLondon } from '@shared/domain/dates'
 import { formatUtr, formatVatNumber } from '@shared/domain/references'
 import { Amount, GlassBadge, GlassButton, GlassCard, Loading, Reference, Skeleton } from '@renderer/components/ui'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiQuery } from '@renderer/lib/api'
 import { formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
@@ -162,9 +163,9 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
         title="Services and fees"
         subtitle={running.length ? `${plural(running.length, 'service')} running` : undefined}
         actions={
-          <GlassButton size="sm" icon={Plus} onClick={() => setService('new')}>
+          <WriteButton size="sm" icon={Plus} onClick={() => setService('new')}>
             Add a service
-          </GlassButton>
+          </WriteButton>
         }
         footer={
           running.length > 0 ? (
@@ -204,7 +205,7 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
         )}
       </GlassCard>
 
-      <GlassCard title="Key dates" actions={<GlassButton size="sm" variant="ghost" icon={CalendarDays} onClick={() => setEditing(true)}>Change</GlassButton>}>
+      <GlassCard title="Key dates" actions={<WriteButton size="sm" variant="ghost" icon={CalendarDays} onClick={() => setEditing(true)}>Change</WriteButton>}>
         <Facts items={dates} />
       </GlassCard>
 
@@ -227,9 +228,9 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
             title="No contacts yet"
             body={isPerson(c.type) ? 'Add anyone else the practice deals with for them: a spouse, an adviser, a bookkeeper.' : 'Add the directors, the people with significant control, and whoever you speak to.'}
             action={
-              <GlassButton size="sm" onClick={() => setAddingContact(true)}>
+              <WriteButton size="sm" onClick={() => setAddingContact(true)}>
                 Add a contact
-              </GlassButton>
+              </WriteButton>
             }
           />
         ) : (
@@ -270,16 +271,16 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
       </GlassCard>
 
       {c.notes ? (
-        <GlassCard title="Notes" className="lg:col-span-2" actions={<GlassButton size="sm" variant="ghost" icon={StickyNote} onClick={() => setEditing(true)}>Edit</GlassButton>}>
+        <GlassCard title="Notes" className="lg:col-span-2" actions={<WriteButton size="sm" variant="ghost" icon={StickyNote} onClick={() => setEditing(true)}>Edit</WriteButton>}>
           <p className="whitespace-pre-line text-sm leading-6 text-fg">{c.notes}</p>
         </GlassCard>
       ) : (
         <p className="flex items-center gap-2 text-[13px] text-fg-muted lg:col-span-2">
           <ClipboardList size={15} aria-hidden />
           Anything the practice should remember about {c.name} goes in its notes.
-          <GlassButton size="sm" variant="ghost" onClick={() => setEditing(true)}>
+          <WriteButton size="sm" variant="ghost" onClick={() => setEditing(true)}>
             Add notes
-          </GlassButton>
+          </WriteButton>
         </p>
       )}
 
