@@ -3,8 +3,9 @@
  * The invoice editor with a fake main process: Save and issue refreshes
  * the Billing list and switches an issued draft to its details, a retry
  * after the issue step is refused changes the draft already saved rather
- * than making another, Save draft is held while issuing, and a line whose
- * amount box shows a typing mistake is never saved at its last good amount.
+ * than making another and can't switch the draft's kind, Save draft is
+ * held while issuing, and a line whose amount box shows a typing mistake
+ * is never saved at its last good amount.
  * Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -209,6 +210,46 @@ describe('Save and issue', () => {
     expect(saves).toHaveLength(2)
     expect(saves[0].id).toBeUndefined()
     expect(saves[1].id).toBe(7)
+  })
+
+  it('once the save step has made a draft, its kind can no longer be switched, so a retry can’t issue a different kind', async () => {
+    let issueTries = 0
+    const bridge = installBridge(
+      base({
+        'invoices.save': (req) => ok({ invoice: { ...draft, id: (req as { id?: number }).id ?? 7 }, note: null }),
+        'invoices.issue': () => {
+          issueTries += 1
+          return issueTries === 1 ? refuse('conflict', 'The invoice numbers are being changed. Try again in a moment.') : ok({ invoice: issued, note: null })
+        },
+        'invoices.get': () => ok(issued)
+      })
+    )
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <InvoiceDialog invoiceId={null} prefill={{ clientId: 1 }} onClose={() => undefined} />
+        <Toaster />
+      </>
+    )
+    await screen.findByRole('dialog', { name: 'New invoice' })
+    // Before anything is saved, the kind can still be chosen.
+    expect(await screen.findByRole('radiogroup', { name: 'Kind' })).toBeTruthy()
+    await user.type(await screen.findByRole('textbox', { name: 'Line 1: description' }), 'Annual accounts')
+    await user.type(screen.getByRole('textbox', { name: 'Line 1: amount before VAT' }), '1000')
+    await issueAfterAsking(user)
+    expect(await screen.findByText('The invoice numbers are being changed. Try again in a moment.')).toBeTruthy()
+    // Draft 7 is an invoice now: the Kind switch is gone, so a credit note can't be confirmed for it.
+    expect(screen.queryByRole('radiogroup', { name: 'Kind' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Credit note' })).toBeNull()
+    await user.click(screen.getByTestId('invoice-issue'))
+    const question = await screen.findByRole('alertdialog')
+    expect(within(question).getByText('Issue this invoice for £1,200.00?')).toBeTruthy()
+    await user.click(within(question).getByRole('button', { name: 'Issue' }))
+    await waitFor(() => expect(callsTo(bridge, 'invoices.issue')).toHaveLength(2))
+    const saves = callsTo(bridge, 'invoices.save') as Array<{ id?: number; values: { kind: string } }>
+    expect(saves).toHaveLength(2)
+    expect(saves[1].id).toBe(7)
+    expect(saves.map((s) => s.values.kind)).toEqual(['invoice', 'invoice'])
   })
 
   it('holds Save draft and Enter while the invoice is being issued', async () => {

@@ -230,7 +230,8 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
           }}
           error={errors.clientId ?? null}
         />
-        {!invoice && !prefill?.kind && (
+        {/* Once a draft exists its kind is fixed (invoices.save keeps the stored kind), so the switch goes: a retry can't confirm one kind and issue another. */}
+        {draftId === null && !prefill?.kind && (
           <Field label="Kind">
             <Segmented label="Kind" value={kind} onChange={setKind} options={INVOICE_KINDS.map((k) => ({ value: k, label: INVOICE_KIND_LABELS[k] }))} />
           </Field>
