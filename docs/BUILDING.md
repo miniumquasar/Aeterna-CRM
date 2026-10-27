@@ -295,6 +295,30 @@ the foundation settled while it was being built.
   { clientId, compose: 'email' | 'whatsapp', log: 'call' | 'meeting' | 'note', tab: 'templates' }`;
   client-file tabs `communications` and `documents`. Tables: `communications`, `email_templates`,
   `documents`.
+- **analytics:** built. Risk, Forecast, Reports and Security → Overview read the owning domains'
+  helpers (openDeadlines, allClientReceivables, the AML standing, the onboarding gaps, backupOverview,
+  the licence status, checkAuditChain), so every figure matches the screen it links to. What
+  analytics offers the other domains, from `src/main/records/analytics/index.ts`:
+  `registerRiskReasonSource({ id, reasons(db, clientIds, now) })` adds reasons to each client's
+  risk score — integrations registers Companies House red flags (codes `ch_strike_off`, `ch_status`,
+  `ch_accounts`, `ch_confirmation`), references its authorisations (`authorisation_missing`,
+  `authorisation_expired`, `authorisation_expiring`) — each reason `{ clientId, code, points, label,
+  target? }` with points on the `RISK_POINTS` scale (`@shared/contracts/analytics`) and a target
+  `{ route, params?, label }`; one reason per code per client, the higher points winning, so a
+  source's `ch_status` supersedes the client record's. `registerVaultStatusSource((db, actor, now)
+  => SecurityVaultTile | null)` lets references describe the vault on Security → Overview (until
+  then the tile says it isn't set up yet). `riskReport`, `forecast`, `practiceReport` and
+  `securityOverview` give the figures behind each screen (for Home's tiles or the assistant's
+  briefing). Renderer: the chart kit in `screens/forecast/charts/` (`ColumnChart`, `StackedBars`,
+  `HeatTable`, `FiguresToggle`, `FiguresTable`; `scale.ts` for `niceScale`, `compactPounds`,
+  `heatFill`) draws in the theme's tokens for any screen that needs a chart. Forecast keeps
+  `<AssistantBriefing subject={{ kind: 'forecast' }} />`. Exports (`risk.exportCsv`,
+  `reports.exportPdf`) stay open read-only and are audited.
+- **cross-domain:** `src/main/app/cross-domain.ts`, registered by `registerAllHandlers()` after every
+  domain, is where domains built side by side meet: Risk reads Companies House red flags
+  (integrations) and agent authorisations past or within a week of expiry (references), and
+  Security → Overview's vault tile reads `vaultStatus` (references). Each domain keeps its own
+  rule; the bridge only translates shapes.
 - **integrations:** built. Companies House and the local assistant, all re-exported from
   `src/main/integrations/index.ts`. Risk: `registerRiskReasonSource({ id, reasons(db, clientIds,
   now) })`, `riskReasonsFor(db, clientIds, now)` and `companiesHouseRiskReasons(db, clientIds)`

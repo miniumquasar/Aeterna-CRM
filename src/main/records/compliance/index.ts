@@ -39,4 +39,4 @@ export {
   type OpenDeadlineOptions,
   type RegenerateResult
 } from './deadlines'
-export { registerOnboardingEvidence, clearOnboardingEvidence, REQUIREMENTS, requirementLabel, type OnboardingEvidence } from './onboarding'
+export { registerOnboardingEvidence, clearOnboardingEvidence, gapsWorklist, REQUIREMENTS, requirementLabel, type OnboardingEvidence } from './onboarding'

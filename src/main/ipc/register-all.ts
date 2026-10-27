@@ -3,6 +3,7 @@
  * pre-wired, so a domain only edits its own src/main/ipc/<domain>.ts.
  */
 import type { ContractDomain } from '@shared/ipc/contract'
+import { registerCrossDomainSources } from '../app/cross-domain'
 import { registerAmlHandlers } from './aml'
 import { registerAnalyticsHandlers } from './analytics'
 import { registerAppearanceHandlers } from './appearance'
@@ -39,4 +40,6 @@ export const DOMAIN_REGISTRARS: ReadonlyArray<readonly [ContractDomain, () => vo
 
 export function registerAllHandlers(): void {
   for (const [, register] of DOMAIN_REGISTRARS) register()
+  // Where domains built side by side meet (Risk and Security reading integrations and references).
+  registerCrossDomainSources()
 }
