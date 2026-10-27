@@ -351,3 +351,22 @@ the foundation settled while it was being built.
   Only `dependencies` are packed, so a package the main process loads must not sit in
   devDependencies. Problem reports emailed to support (the earlier build's `problem-report`)
   are not ported yet.
+- **insights:** built. Raise a notification with core `notify()` (`src/main/access/notify.ts`), naming
+  its `subjectKey` so `completeSubject()` marks it done once that is dealt with, and `kind` as
+  `<area>.<what>` (`aml.reviewDue`, `backup.failed`): the bell, the list, toasts and desktop
+  notifications follow by themselves — the notifier (`src/main/services/notifier.ts`) announces
+  anything raised since its last five-minute tick, and `notificationGroup(kind)` in
+  `@shared/contracts/insights` files it under Deadlines, Tasks, Follow-ups, AML, Backups and licence
+  or People by the area. Deadline and task notices are the scheduler's (`src/main/services/scheduler.ts`:
+  `refreshNotifications(db, now)`, once each, overdue replacing the first, a summary for many, nobody's
+  routed to managers); `notification_seen` remembers what was told. From `src/main/records/insights`:
+  `notificationCounts`, `listNotifications`, `audiencesOf`, `practiceSettings` / `personalSettings`
+  (the `notifications` settings group), `homeSummary(db, actor, now, liveFacts)`, `recentActivity`,
+  `activityDay`, `activityHealth`, `calendarRange`. Events: `notifications.changed` (the bell re-reads),
+  `notifications.raised` (toasts), `notifications.openRequested` (a desktop notification was clicked).
+  Renderer: `NotificationItem` and `NOTIFICATION_QUERIES`, `openNotification`, `groupNotifications`,
+  `useBellStore` in `components/notifications/`. Routes: `activity { tab: 'today' | 'notifications' }`,
+  `calendar { month: 'YYYY-MM', day: 'YYYY-MM-DD', view: 'week' }`; Settings → Notifications is
+  `section: 'notifications'`. Channels: `home.summary`, `activity.day`, `activity.health`,
+  `notifications.*` (list, count, refresh, markRead, markDone, reopen, settings, saveSettings),
+  `calendar.range`. Table: `notification_seen`.

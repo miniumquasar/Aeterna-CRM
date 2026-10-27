@@ -1,0 +1,108 @@
+/**
+ * Home (records/insights/home.ts): every figure from the domain that owns
+ * it, the first-day state, today's priorities (overdue and due this week,
+ * one's own first), deadlines by month with the overdue counted against
+ * this month, and what staff see of it all.
+ */
+import { describe, expect, it } from 'vitest'
+import { deadlinesByMonth, homeSummary, monthsFrom } from '@main/records/insights'
+import { facts, local, manager, partner, practice, staff, NOW, TODAY } from './helpers'
+
+describe('Home', () => {
+  it('knows the first day', async () => {
+    const p = practice()
+    const home = await p.ok('partner', 'home.summary', undefined)
+    expect(home).toMatchObject({ today: TODAY, firstDay: true, clients: { live: 0, noLonger: 0, mine: 0 }, priorities: [], myTasks: [], engagementGaps: 0 })
+    expect(home.deadlinesByMonth).toHaveLength(12)
+    expect(home.deadlinesByMonth[0]).toEqual({ month: '2026-10', label: 'Oct', overdue: 0, due: 0, mine: 0 })
+    expect(home.deadlinesByMonth[3]).toEqual({ month: '2027-01', label: 'Jan 2027', overdue: 0, due: 0, mine: 0 })
+    expect(home.backup).not.toBeNull()
+  })
+
+  it('counts clients, deadlines, tasks, money, gaps and activity through the domains that own them', async () => {
+    const p = practice()
+    const alpha = await p.client('Alpha Ltd', { assignedToId: staff.id })
+    const gamma = await p.client('Gamma Ltd', { assignedToId: manager.id, engagementLetterOn: local(-100) })
+    const gone = await p.client('Old Ltd')
+    await p.ok('partner', 'clients.setStatus', { ids: [gone], status: 'former_client' })
+    p.deadline(alpha, 'vat_return', -3, staff.id)
+    p.deadline(alpha, 'accounts', 5, partner.id)
+    p.deadline(gamma, 'ct600', 20)
+    p.deadline(gamma, 'self_assessment', 70)
+    p.deadline(gone, 'vat_return', 1)
+    await p.task({ title: 'Chase the bank', clientId: alpha, assigneeId: partner.id, dueDate: local(0) })
+    await p.task({ title: 'Someone else’s', clientId: alpha, assigneeId: staff.id, dueDate: local(-1) })
+    await p.task({ title: 'Later', assigneeId: partner.id, dueDate: local(30) })
+
+    const home = homeSummary(p.db, partner, NOW, facts())
+    expect(home.firstDay).toBe(false)
+    expect(home.clients).toEqual({ live: 2, noLonger: 1, mine: 0 })
+    expect(home.deadlines).toMatchObject({ overdue: 1, dueThisWeek: 1, dueIn30Days: 2, mine: { overdue: 0, dueThisWeek: 1 } })
+    expect(home.tasks).toMatchObject({ open: 3, overdue: 1, dueToday: 1, mine: { open: 2, dueToday: 1 } })
+    expect(home.money).toEqual({ owedPence: 0, overduePence: 0, overdueInvoices: 0, clientsOwing: 0, unbilledWipPence: 0 })
+    expect(home.aml.noCheck).toBe(2)
+    expect(home.engagementGaps).toBe(1)
+    expect(home.priorities.map((x) => [x.kind, x.title, x.mine, x.daysLeft])).toEqual([
+      ['task', 'Chase the bank', true, 0],
+      ['deadline', 'Annual accounts', true, 5],
+      ['deadline', 'VAT return', false, -3],
+      ['task', 'Someone else’s', false, -1]
+    ])
+    expect(home.priorities[1]).toMatchObject({ route: 'clientFile', routeParams: { clientId: alpha, tab: 'deadlines' }, client: { name: 'Alpha Ltd' }, assignee: { id: partner.id } })
+    expect(home.priorities[0]).toMatchObject({ route: 'tasks', routeParams: { task: expect.any(Number) } })
+    expect(home.myTasks.map((t) => t.title)).toEqual(['Chase the bank', 'Later'])
+    // Accounts (5 days) and the CT600 (20 days) both fall in November; the overdue VAT return counts against this month.
+    expect(home.deadlinesByMonth.slice(0, 3)).toEqual([
+      { month: '2026-10', label: 'Oct', overdue: 1, due: 0, mine: 0 },
+      { month: '2026-11', label: 'Nov', overdue: 0, due: 2, mine: 1 },
+      { month: '2026-12', label: 'Dec', overdue: 0, due: 0, mine: 0 }
+    ])
+    expect(home.deadlinesByMonth.find((m) => m.month === '2027-01')).toMatchObject({ due: 1 })
+    expect(home.recentActivity.length).toBeGreaterThan(0)
+    expect(home.recentActivity[0]).toMatchObject({ kind: 'work', byApp: false, who: 'Pat Partner' })
+    expect(home.licence).toMatchObject({ state: 'trial', readOnly: false, daysRemaining: 41 })
+    expect(home.backup).toMatchObject({ available: true, lastBackupAt: '2026-10-26T23:30:00.000Z', problem: null, automatic: true })
+    expect(home.health).toEqual({ health: 'ok', message: null })
+    expect(home.notifications).toEqual({ open: 0, unread: 0, urgent: 0 })
+  })
+
+  it('shows a member of staff their own clients only, and no backup tile', async () => {
+    const p = practice()
+    const alpha = await p.client('Alpha Ltd', { assignedToId: staff.id })
+    const gamma = await p.client('Gamma Ltd', { assignedToId: manager.id })
+    p.deadline(alpha, 'vat_return', 2)
+    p.deadline(gamma, 'vat_return', 2)
+    const home = homeSummary(p.db, staff, NOW, facts())
+    expect(home.clients).toEqual({ live: 1, noLonger: 0, mine: 1 })
+    expect(home.deadlines.dueThisWeek).toBe(1)
+    expect(home.priorities.map((x) => x.client?.name)).toEqual(['Alpha Ltd'])
+    expect(home.backup).toBeNull()
+    expect(home.recentActivity.every((a) => a.client?.name !== 'Gamma Ltd' || a.who === 'Sam Staff')).toBe(true)
+  })
+
+  it('carries on when the licence or the backups can’t be read', async () => {
+    const p = practice()
+    const home = homeSummary(p.db, partner, NOW, facts({ licence: () => null, backup: () => null, database: () => ({ health: 'low_space', message: 'Only 300 MB are free.', freeBytes: 300 * 1024 * 1024 }) }))
+    expect(home.licence).toBeNull()
+    expect(home.backup).toEqual({ available: false, lastBackupAt: null, nextDue: null, problem: 'The backup settings couldn’t be read.', automatic: false })
+    expect(home.health).toEqual({ health: 'low_space', message: 'Only 300 MB are free.' })
+  })
+
+  it('buckets deadlines by month, the overdue against this month', () => {
+    expect(monthsFrom('2026-12-15', 3)).toEqual([
+      { month: '2026-12', label: 'Dec' },
+      { month: '2027-01', label: 'Jan 2027' },
+      { month: '2027-02', label: 'Feb 2027' }
+    ])
+    const rows = [
+      { dueDate: '2026-08-31', daysLeft: -57, assignee: { id: 3 } },
+      { dueDate: '2026-10-30', daysLeft: 3, assignee: null },
+      { dueDate: '2026-11-30', daysLeft: 34, assignee: { id: 3 } },
+      { dueDate: '2028-01-31', daysLeft: 400, assignee: null }
+    ]
+    const buckets = deadlinesByMonth(rows, '2026-10-27', 3)
+    expect(buckets[0]).toEqual({ month: '2026-10', label: 'Oct', overdue: 1, due: 1, mine: 1 })
+    expect(buckets[1]).toEqual({ month: '2026-11', label: 'Nov', overdue: 0, due: 1, mine: 1 })
+    expect(buckets.reduce((n, b) => n + b.due + b.overdue, 0)).toBe(3)
+  })
+})
