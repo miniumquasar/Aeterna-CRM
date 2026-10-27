@@ -157,8 +157,7 @@ function CompaniesHouseChanges({ manager }: { manager: boolean }): JSX.Element {
   useApiEvent('companiesHouse.checkProgressed', refresh)
   const check = useApiMutation('companiesHouse.checkNow', { invalidates: ['companiesHouse.status'], onError: (e) => toast.error('The check couldn’t start', { description: e.message }) })
   const s = status.data
-  const list = changes.data ?? []
-  const sorted = useMemo(() => [...list].sort((a, b) => Number(b.redFlag) - Number(a.redFlag)), [list])
+  const sorted = useMemo(() => [...(changes.data ?? [])].sort((a, b) => Number(b.redFlag) - Number(a.redFlag)), [changes.data])
   return (
     <GlassPanel as="section" aria-labelledby="today-companies-house" data-testid="today-companies-house">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
