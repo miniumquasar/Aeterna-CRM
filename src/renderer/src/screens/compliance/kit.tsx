@@ -87,7 +87,12 @@ export function Chip({ label, count, on, onToggle, disabled }: { label: ReactNod
   return (
     <GlassButton size="sm" variant="secondary" aria-pressed={on} onClick={onToggle} disabled={disabled} className={cx(on && 'bg-accent-soft ring-1 ring-accent/45')}>
       <span>{label}</span>
-      {count !== undefined && <span className="tabular text-fg-muted">{formatCount(count)}</span>}
+      {count !== undefined && (
+        <>
+          {' '}
+          <span className="tabular text-fg-muted">{formatCount(count)}</span>
+        </>
+      )}
     </GlassButton>
   )
 }
