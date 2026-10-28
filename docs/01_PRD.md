@@ -1,6 +1,6 @@
 # 01 — Product Requirements Document (PRD)
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `8a01ebf`; last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, written against `8a01ebf` and committed as `50457fa` (docs only; no code changed between them); last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the first of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code: every statement of current behaviour cites the file it comes from. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and who owns what) remain the detailed references.** Where this PRD and the code disagree, the code describes what happens today and this PRD describes what is required.
 
@@ -28,13 +28,13 @@ An **offline, local-first Electron desktop app** for Windows, sold per firm by a
 
 | Principle | What the code does | Source |
 |---|---|---|
-| Everything stays on the PC | One encrypted SQLite database (SQLCipher, `cipher = 'sqlcipher'`, `legacy = 4`) in `%APPDATA%\AETERNA CRM`, per Windows account | `docs/ARCHITECTURE.md` (Database); `src/main/app/paths.ts`; `docs/INSTALLING.md` |
+| Everything stays on the PC | One encrypted SQLite database (SQLCipher, `cipher = 'sqlcipher'`, `legacy = 4`) in `%APPDATA%\AETERNA CRM`, per Windows account | `src/main/db/connection.ts:54-55`; `docs/ARCHITECTURE.md` (Database); `src/main/app/paths.ts`; `docs/INSTALLING.md` |
 | Nothing goes online unless switched on | Outbound calls exist only for Companies House (firm's own key), email through a provider the firm sets up, Microsoft 365 sign-in, and the local assistant on `127.0.0.1:11434` | `src/main/integrations/companies-house/client.ts:18`, `stream.ts:17`, `src/main/email/microsoft.ts`, `src/main/email/transports.ts:84`, `src/main/integrations/assistant/ollama.ts` |
 | Spelling checker offline | en-GB dictionary bundled; Chromium's download address pointed at this PC | `src/main/release/spellcheck.ts`, `electron-builder.yml` (`extraResources`) |
 | One firm per installation | The `firm` table holds exactly one row (`CHECK (id = 1)`) | `src/main/db/migrations/0001_core.ts:126` |
 | Deadlines from rules, not typing | Statutory due-date rules as pure, unit-tested functions; each deadline carries its basis sentence and rule | `src/shared/domain/deadlines.ts` |
 | One number everywhere | One open-deadline list and one receivables rule feed Home, Deadlines, Billing, Forecast, Reports and notifications | `src/main/records/compliance/deadlines.ts` (header), `src/shared/domain/money.ts` (`computeReceivables`) |
-| Every change accountable | Every write audited in the same transaction, hash-chained, tamper-evident | `src/main/access/audit.ts`, `src/main/ipc/registry.ts` |
+| Every change accountable | Every write channel not flagged `audited: false` is expected to call `recordChange()` in the same transaction, and the registry reports one that changed rows without it; entries are hash-chained and tamper-evident. 15 write channels are flagged `audited: false` (sign-in and sign-out, which go to `sign_in_events`; `auth.reauth`, `auth.activity`; `appearance.set`; the four own-list `notifications.*` actions; `setup.progress`; `assistant.chat` and `assistant.deleteConversation`; `backup.restartToRestore`; `unlock.submit`, `unlock.quit`) | `src/main/access/audit.ts`, `src/main/ipc/registry.ts:107-113`, `src/shared/contracts/*.ts` |
 | References kept, never refused | A reference that fails its check is saved as typed, with a note and a data issue that resolves itself when corrected | `src/main/records/clients/reference-issues.ts` |
 
 ### 1.3 Product facts
@@ -61,7 +61,7 @@ There is no web server, no HTTP API and no multi-tenant database. The equivalent
 |---|---|---|
 | Row-Level Security (database engine) | **None in SQLite.** Data-access rules are enforced in the main process by `src/main/access/policy.ts`: `requireRole()` (line 21), `requirePartnerToDelete()` (31), `assertClientAccess()` (44) and `clientScopeSql()` (65), called from each domain's service | Current |
 | API gateway / middleware | The IPC registry `src/main/ipc/registry.ts` `dispatch()`: channel must exist in `CHANNELS`; session resolved from the calling window (the renderer never holds a token); `unauthenticated` unless the channel is `auth: 'public'`; writes refused with `read_only` while the licence gate says so, unless `allowWhenReadOnly` (line 99); thrown `UserFacingError` returned, anything else logged and returned as `internal`; a write that changed rows without an audit entry is reported | Current |
-| Endpoint allow-list | 278 typed channels declared in `src/shared/contracts/*.ts`, composed into `CHANNELS`; the preload refuses any channel or event not listed | Current |
+| Endpoint allow-list | 278 typed channels declared in `src/shared/contracts/*.ts`, composed into `CHANNELS` (`src/shared/ipc/contract.ts:87`); one of them, `dev.firstUser`, refuses in packaged builds (`src/main/ipc/auth.ts:58-59`); the preload refuses any channel or event not listed (`src/preload/index.ts:28-35`) | Current |
 | CORS / origin check | **No CORS.** Instead: `installIpc()` refuses calls from anything but the app's own top frame (`src/main/index.ts:134`, `isTrustedSender`); a strict Content-Security-Policy with `connect-src 'self'`, `object-src 'none'`, `frame-src 'none'`, `form-action 'none'` (`src/renderer/index.html:6-7`), so the page itself cannot reach the network | Current |
 | Client SDK surface | One bridge, `window.aeterna` (`invoke`, `on`, `info`), via `contextBridge.exposeInMainWorld` (`src/preload/index.ts:53`); `contextIsolation`, `sandbox`, no Node in the page, `webSecurity` on (`src/main/app/window.ts:125-129`) | Current |
 | Outbound link policy | `isAllowedExternalUrl()` (`src/main/app/external-links.ts`): `mailto:`, `https://wa.me/`, and HTTPS to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains; no credentials or ports in the URL | Current |
@@ -92,7 +92,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 |---|---|---|---|---|
 | See and change clients and their registers, contacts, services | Own | All | All | `src/main/records/clients/clients.ts`, `registers.ts` |
 | Add a client (becomes theirs if staff) | Yes | Yes | Yes | `clients.ts` header |
-| Assign clients; change a client code; bulk-add pasted clients | — | Yes | Yes | `clients.ts:461`, `codes.ts`, `paste-import.ts:182` |
+| Assign clients; change a client code; bulk-add pasted clients | — | Yes | Yes | `clients.ts:461`, `clients.ts:173`, `paste-import.ts:182` |
 | Delete a client (refused while kept records exist) | — | Yes | Yes | `clients.ts:605` |
 | Reveal NI number / Companies House auth code (audited) | Own | All | All | `clients.reveal`, `clients.ts` header |
 | Mark deadlines filed / not needed / reopen | Own | All | All | `src/main/records/compliance/deadlines.ts` |
@@ -132,7 +132,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 
 Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contracts/auth.ts:463`) is required to restore a backup, print the recovery sheet, change the vault passphrase, print the passphrase sheet and set a temporary password (`src/main/ipc/backup.ts:289,431`, `references.ts:120,127`, `auth.ts:170`).
 
-**GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` says the partner owns "the licence" (`src/shared/contracts/auth.ts:475`) and `docs/ADMIN-GUIDE.md` §1 and §4 present the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same.
+**GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` says the partner owns "the licence" (`src/shared/contracts/auth.ts:475`) and `docs/ADMIN-GUIDE.md` §1 and §4 present the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above), while Settings → Vault itself is `minRole: 'partner'` (`src/renderer/src/screens/settings/sections.ts:51`). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same.
 
 **GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested.
 
@@ -172,11 +172,11 @@ Acceptance criteria:
 Acceptance criteria:
 - The wizard's steps, in order: Firm details, First partner, Recovery sheet, Vault passphrase, Trial or licence, Import, Ready; it resumes at the first step not done; Recovery, Vault, Licence and Import can be deferred, each naming where to do it later (`src/renderer/src/screens/setup/steps.ts`). A *Restore from a backup* offer is shown while nobody can sign in (`components/recovery/RestoreOffer.tsx`; `docs/DOMAINS.md`).
 - Passwords: 10 to 200 characters (`MIN_PASSWORD_LENGTH`, `MAX_PASSWORD_LENGTH`, `src/shared/contracts/auth.ts:443-444`), hashed with scrypt and stored as `scrypt$N$r$p$salt$hash` (`src/main/auth/passwords.ts`).
-- Lockout: 5 wrong passwords in a row lock the account, with a warning from the 3rd; a partner unlocks it in Settings → People; a lock no other partner could lift lifts by itself after 15 minutes (`LOCK_AFTER_FAILURES`, `WARN_FROM_FAILURE`, `SELF_UNLOCK_MINUTES`; `src/main/auth/lockout.ts`).
+- Lockout: 5 wrong passwords in a row lock the account, with a warning from the 3rd; a partner unlocks it in Settings → People; a lock no other partner could lift lifts by itself after 15 minutes (`LOCK_AFTER_FAILURES`, `WARN_FROM_FAILURE`, `SELF_UNLOCK_MINUTES`, `src/shared/contracts/auth.ts:447-450`; applied in `src/main/auth/lockout.ts`).
 - Idle sign-out after 5, 10, 15, 30 (default), 60, 120 or 240 minutes, with a warning 60 seconds before; the main process allows a further 60 seconds so the renderer's sign-out comes first (`IDLE_CHOICES`, `DEFAULT_IDLE_MINUTES`, `IDLE_WARNING_SECONDS`, `IDLE_GRACE_SECONDS`; job `auth.idleSignOut` every 30 s, `src/main/auth/sessions.ts:155-161`).
-- Invitations: single-use codes of 12 characters from an unambiguous alphabet, lasting 1, 3, 7 (default), 14 or 30 days, cancellable and renewable; after 10 codes that don't match within 10 minutes, the window must wait (`INVITE_CODE_LENGTH`, `INVITE_EXPIRY_CHOICES`, `DEFAULT_INVITE_DAYS`; `src/main/auth/invites.ts:41-42`).
+- Invitations: single-use codes of 12 characters from an unambiguous alphabet, lasting 1, 3, 7 (default), 14 or 30 days, cancellable and renewable; after 10 codes that don't match within 10 minutes, the window must wait (`INVITE_CODE_LENGTH`, `INVITE_ALPHABET`, `INVITE_EXPIRY_CHOICES`, `DEFAULT_INVITE_DAYS`, `src/shared/contracts/auth.ts:471-472`, `:587-588`; `INVITE_ATTEMPT_LIMIT`, `INVITE_ATTEMPT_WINDOW_MS`, `src/main/auth/invites.ts:41-42`).
 - Removing a person is refused while clients or past work are under them; turning access off is offered instead (`docs/DOMAINS.md`, auth; `people.removalCheck`).
-- Firm details (name required; address, contact, company number, VAT number, UTR, PAYE reference) in Settings → Firm (`FIRM_FIELDS`, `src/shared/contracts/auth.ts:605`).
+- Firm details (name required; trading name, address, email, phone, website, company number, VAT number, UTR, PAYE reference) in Settings → Firm details (`FIRM_FIELDS`, `src/shared/contracts/auth.ts:605-621`).
 - Every sign-in attempt is recorded with an outcome of `success`, `wrong_password`, `unknown_user`, `locked` or `access_off` (`sign_in_events`, `0001_core.ts:114-121`).
 - **GAP-06.** Username and password only; no second factor, passkey or OS account integration (no TOTP, WebAuthn or passkey code in `src/`). **Target:** an optional second factor for partners and managers, at minimum for vault, restore and people management.
 
@@ -229,7 +229,7 @@ Acceptance criteria:
 - A failing reference is saved as typed and raises one data issue per place (dedupe key such as `reference:client:42:utr`); the issue names what fails, never the number, and resolves itself when corrected, cleared or removed (`reference-issues.ts`).
 - NI number and Companies House authentication code are sealed (AES-256-GCM, `*_enc` columns) and shown only on request, each look audited (`SENSITIVE_FIELDS`; `clients.ts` header; `src/main/security/field-crypto.ts`).
 - Moving a client to Former client, Ceased or Dissolved records the day the relationship ended (AML retention counts from it); bringing them back clears it (`clients.ts` header).
-- Delete is refused while records the practice must keep exist (invoices, receipts, HMRC submissions, AML checks, documents, WIP) and *Former client* is suggested instead (`clients.ts` header; `hooks.ts`).
+- Delete is refused while records the practice must keep exist (invoices, receipts, HMRC submissions, AML checks, documents, WIP, a recorded vault permission), or any row in a table whose foreign key to `clients` is neither `CASCADE` nor `SET NULL`, and *Former client* is suggested instead (`clients.ts` header; `hooks.ts:69-105`; checks registered in `src/main/ipc/{work,aml,comms,compliance,references}.ts`).
 - Client-file tabs: Overview, Contacts, Registers, Deadlines, Work, AML, Communications, Documents, References, Companies House, Issues (`src/renderer/src/screens/clients/clientFileTabs.ts`).
 - Paste a short list from a spreadsheet: preview writes nothing and explains every row; adding re-runs the preview and adds exactly the rows marked ready; at most 500 rows (`paste-import.ts`; `MAX_IMPORT_ROWS`).
 - Links between clients are read from both sides; spouse or partner, group member and connected-to are symmetric (`SYMMETRIC_LINKS`).
@@ -252,7 +252,7 @@ Acceptance criteria:
 - Filters: overdue, 7, 30, 90 days or all (`DUE_WINDOWS`, `DUE_WINDOW_DAYS`); by kind and by person; filed ones under Done.
 - Filed requires a date; Not needed requires a reason (database CHECKs, `0501_compliance.ts:80-81`); each change is audited and marks the deadline's notifications done.
 - A deadline's assignee starts as the client's and follows the client when reassigned.
-- HMRC log: kind (`HMRC_SUBMISSION_KINDS`, `deadlines.ts:55`), period, reference, outcome (`accepted`, `pending`, `rejected`, `SUBMISSION_OUTCOMES`); logging against an open deadline marks it filed; partner-only delete (`hmrc.ts`). **The log is a record of a filing made elsewhere: the app makes no HMRC API call** (no HMRC host in `src/main`; see §7).
+- HMRC log: kind (`HMRC_SUBMISSION_KINDS`, `src/shared/domain/deadlines.ts:55`), period, reference, outcome (`accepted`, `pending`, `rejected`, `SUBMISSION_OUTCOMES`); logging against an open deadline marks it filed; partner-only delete (`hmrc.ts`). **The log is a record of a filing made elsewhere: the app makes no HMRC API call** (no HMRC host in `src/main`; see §7).
 - Onboarding gaps: rules by client type and service (email, phone, engagement letter, AML due diligence, 64-8, named contact, company number, incorporation date, director, year end, auth code, UTRs, NI number, partners, trustees, charity number, VAT number and periods, PAYE reference, pension duties start date: `src/main/records/compliance/onboarding.ts`); individuals are never asked company fields; contact records count; Provided / Waived (with reason) marks are kept until the record itself has the item; clearing a field flags it again; gaps are computed on read.
 
 ### 4.7 work — tasks, work in progress, billing
@@ -269,7 +269,7 @@ Acceptance criteria:
 - WIP: time (minutes at an hourly rate) or fixed fee, in whole pence, billable or not; views unbilled, billed, not billable, all; an entry on an invoice can't be changed (`wip.ts`; `WIP_KINDS`, `WIP_VIEWS`).
 - Invoices: draft → issued (number from the practice's prefix and next number, never reused) → open → paid or cancelled; issued lines are fixed; cancelled keeps its number and unbills its WIP; an invoice with an issued credit note against it can't be cancelled (`invoices.ts` header). VAT rates standard 20 %, reduced 5 %, zero, exempt (`VAT_RATE_PERCENT`). Print and save as PDF, both open while read-only (`invoices.print`, `invoices.savePdf`).
 - Receipts: optionally for one invoice; below zero for a refund; methods bank transfer, card, direct debit, cheque, cash, other (`receipts.ts`; `RECEIPT_METHODS`).
-- Receivables, one rule (`computeReceivables`, `src/shared/domain/money.ts:255-280`): drafts and cancelled don't count; credit notes reduce their invoice first; money on account pays open invoices oldest first by due date; paid means settled; aged into Not yet due, 1–30, 31–60, 61–90, over 90 days (`AGED_BUCKETS`, line 199). Staff see their own clients' figures.
+- Receivables, one rule (`computeReceivables`, `src/shared/domain/money.ts:253-279`): drafts and cancelled don't count; credit notes reduce their invoice first; money on account pays open invoices oldest first by due date; paid means settled; aged into Not yet due, 1–30, 31–60, 61–90, over 90 days (`AGED_BUCKETS`, line 199). Staff see their own clients' figures.
 - Billing settings (prefixes, next numbers, days to pay, default VAT rate) are manager-only (`work/settings.ts`).
 
 ### 4.8 aml — AML checks, data issues, audit log
@@ -306,7 +306,7 @@ Acceptance criteria:
 - Channels email, WhatsApp, call, meeting, note; direction to/from the client; statuses logged, opened, pending, sent, failed; the author is the person signed in, whatever a screen sends (`COMM_CHANNELS`, `COMM_STATUSES`; `communications.ts`).
 - Email methods: mail app (default; recorded as "opened in the mail app"), SMTP, Microsoft 365 (Graph, browser sign-in), Resend; the three senders are off until a partner or manager sets one up; secrets sealed and never shown again; each email recorded before sending and then as sent (with message id) or not sent (with why) (`src/main/email/service.ts`). Nothing is sent without a person pressing Send (`docs/ADMIN-GUIDE.md` §6).
 - WhatsApp opens `https://wa.me/` (`src/main/records/comms/whatsapp.ts`).
-- Twelve default templates including *Fee Payment Reminder* (`DEFAULT_TEMPLATES`, `src/shared/contracts/comms.ts:237-394`); defaults can be reset, never deleted; merge fields from the client, main contact, receivables, next deadline, firm and sender; *Suggest one* chooses and says why (`templates.ts`).
+- Twelve default templates including *Fee Payment Reminder* (`DEFAULT_TEMPLATES`, `src/shared/contracts/comms.ts:237-403`); defaults can be reset, never deleted; merge fields from the client, main contact, receivables, next deadline, firm and sender; *Suggest one* chooses and says why (`templates.ts`).
 - Documents: one folder per client named from the code with unsafe characters replaced; the file is copied in, never moved; opened by id, never by a path from the screen; only document types open in their app, anything else is shown in its folder; categories (`DOCUMENT_CATEGORIES`); up to 200 MB each (`MAX_DOCUMENT_BYTES`); partner-only delete (`documents.ts`).
 
 ### 4.10 references — references, authorisations, vault
@@ -341,7 +341,7 @@ Acceptance criteria:
 - Recognised only with the sheets Clients, Contacts, Deadline_Calendar and Self_Assessment (`REQUIRED_SHEETS`, `master-workbook.ts:42`).
 - Preview is read-only and reports per-table counts, matches, issues and exclusions (plain-text passwords and unattributed emails left out). Commit re-plans inside one transaction and writes only if the plan's fingerprint equals the reviewed one, then works out deadlines for every client written (`src/main/import/pipeline.ts`). The chosen file is held behind a token for 30 minutes (`IMPORT_TOKEN_MINUTES`).
 - Re-import that changes nothing keeps CRM edits (`docs/DOMAINS.md`, import).
-- Undo applies to the most recent import only, and is refused while an imported row has since been edited, naming it (`src/main/import/core/engine.ts:22`, `:586`).
+- Undo applies to the most recent import only, and is refused while an imported row has since been edited, naming it (`src/main/import/core/engine.ts:22`, `:585`).
 - Workbook passwords go into the vault only through its loader: preview shows outcomes and counts, never a password; permission for waiting clients in one step; load exactly what was previewed (`src/main/references/workbook.ts`).
 - Data explorer: only tables in the data dictionary; hidden columns never leave the main process; sealed columns leave as "held" or null; masked columns leave as their last two characters and can't be searched or sorted; staff see their own clients' rows (`src/main/import/explorer.ts`).
 - **GAP-08.** The Import route and Settings → Import are partner-only (`routes.ts`, `sections.ts`), while preview and report are allowed to managers in the main process (`import/service.ts:81-131`); managers cannot reach a capability the code grants them. **Required:** one rule.
@@ -356,7 +356,7 @@ Acceptance criteria:
 | US-INS-04 | As a manager, I want to see today's changes across the practice. |
 
 Acceptance criteria:
-- Home figures (`HomeSummary`, `src/shared/contracts/insights.ts:211-241`): live clients with the no-longer count and mine; deadline and task summaries; owed, overdue, overdue invoices, clients owing, unbilled WIP; AML no check / overdue / due soon; engagement gaps; open issues; follow-ups; priorities; my tasks; deadlines by month; recent activity; licence; backup; database health. Staff see their own clients' figures (`home.ts`).
+- Home figures (`HomeSummary`, `src/shared/contracts/insights.ts:210-241`): live clients with the no-longer count and mine; deadline and task summaries; owed, overdue, overdue invoices, clients owing, unbilled WIP; AML no check / overdue / due soon; live clients with no engagement letter (`engagementGaps`); open issues; follow-ups; priorities; my tasks (first 8); deadlines by month; recent activity; notification counts; licence; backup (partners and managers only, null for staff); database health. Staff see their own clients' figures (`home.ts`).
 - Deadlines are announced to the deadline's person (else the client's) once on entering the alert window (30 days by default; 7/14/30/60/90 choices) and once on becoming overdue; unassigned or not-signing-in go to partners and managers; tasks on their due date; more than the threshold at once (default 5) arrive as one summary (`src/main/services/scheduler.ts`; `DEFAULT_NOTIFICATION_SETTINGS`, `insights.ts:153`).
 - A notice stays until marked done, or until its subject is dealt with; never merely because time passed (`scheduler.ts`). Working one's own list is unaudited and open while read-only (`notifications.*` flags).
 - Desktop notifications only when the app isn't in front, and never while nobody is signed in (`src/main/services/notifier.ts`).
@@ -404,7 +404,7 @@ Acceptance criteria:
 
 Acceptance criteria:
 - NSIS x64 installer, per user by default, directory choice, desktop and Start-menu shortcuts; uninstall keeps data unless *Also remove my data* is ticked; no differential packages (`electron-builder.yml`, `nsis`).
-- Fuses: `runAsNode` off, `NODE_OPTIONS` off, `--inspect` off, embedded asar integrity on, only load from asar (`electron-builder.yml`, `electronFuses`). No Reload or developer tools in packaged builds (`src/main/app/menu.ts`).
+- Fuses: `runAsNode` off, `NODE_OPTIONS` off, `--inspect` off, embedded asar integrity on, only load from asar (`electron-builder.yml`, `electronFuses`). No Reload or developer tools in packaged builds (`src/main/release/menu-template.ts:80`, installed by `src/main/app/menu.ts`; `devTools: !isPackaged`, `src/main/app/window.ts:134`).
 - Installers recorded with SHA-256: pass 17 (`ef91e660…`, 89.4 MB) and pass 19 (`4b53af94…`, 89.4 MB, carrying public key id 0) (`docs/PASSES.md`).
 - About and help: the support form composes a `mailto:` to `info@bitopi.co.uk` with this copy's version and system for the PC's mail app (`src/renderer/src/screens/about/support.ts:65`).
 - **Target:** install, upgrade, uninstall and the asar-integrity refusal proven on real Windows 10 and 11 (`docs/RELEASING.md` §3; reported unproven in scratchpad `known-issues.md`).
@@ -436,7 +436,7 @@ Measurable in a local-first app with no telemetry. "Source" says where the numbe
 | M-10 | Open overdue deadlines, and the oldest | `deadlines.summary` / Home (`openDeadlines`) | Current |
 | M-11 | Deadlines filed on time | `deadlines` rows with `status = 'filed'` and `done_on <= due_date` (`0501_compliance.ts`) | Data **Current**; no in-app figure → **Target** |
 | M-12 | Live clients with an in-date AML check | `aml.summary`; Home `aml` | Current |
-| M-13 | Onboarding gaps outstanding | `onboarding.gaps`; Home `engagementGaps` | Current |
+| M-13 | Onboarding gaps outstanding | `onboarding.gaps`; Home `engagementGaps` counts only live clients with no engagement letter, not every onboarding gap (`src/shared/contracts/insights.ts:225-226`) | Current |
 | M-14 | Open data issues needing fixing | `issues.summary`; Home `issues.needFixing` | Current |
 | M-15 | Money overdue, aged | `billing.summary` (`AGED_BUCKETS`) | Current |
 | M-16 | Clients scored high risk | `risk.report` | Current |
@@ -477,17 +477,17 @@ Measurable in a local-first app with no telemetry. "Source" says where the numbe
 
 ### 6.2 Licence states (runtime levels)
 
-From `LicenceState` (`src/shared/contracts/licence.ts`):
+From `LicenceState` (`src/shared/contracts/licence.ts:42`). The label is `licenceLabel()` (`src/shared/contracts/licence.ts:292-296`); the banner is `bannerFor()` (`src/renderer/src/components/licence/words.ts:39-82`).
 
-| State | Meaning | Writes | Banner / label |
+| State | Meaning | Writes | Label / banner |
 |---|---|---|---|
-| `trial` | Within 60 days of first run | Allowed | "Free trial"; reminders in the last 30 days |
-| `licensed` | A key covers today | Allowed | "Licensed to {firm}"; reminders in the last 30 days |
-| `grace` | Licence ended within 3 days | Allowed | Danger reminder: ends, then read-only |
-| `trial_expired` | Trial over, no key covers today | **Read-only** | "Trial ended" |
-| `expired` | Licence and grace over | **Read-only** | "Licence ended" |
+| `trial` | Within 60 days of first run | Allowed | Label "Free trial"; quiet banner "Free trial: N days left"; warning banner "The free trial ends in N days" in the last 30 days |
+| `licensed` | A key covers today | Allowed | Label "Licensed to {firm}"; no banner until the last 30 days, then a reminder |
+| `grace` | Licence ended within 3 days | Allowed | Label "Licensed to {firm}"; danger banner "The licence ended on {date}", saying when read-only starts |
+| `trial_expired` | Trial over, no key covers today | **Read-only** | Label "Trial ended"; banner "The free trial has ended, so AETERNA CRM is read-only" |
+| `expired` | Licence and grace over | **Read-only** | Label "Licensed to {firm}" (or "Licence ended" when no holder is known); banner "The licence ended on {date}, so AETERNA CRM is read-only" |
 
-The clock job runs every 5 minutes and switches read-only on or off without a restart (`licence.changed` event); the reminder job runs hourly (`reminders.ts`).
+The clock job runs every 5 minutes and switches read-only on or off without a restart (`licence.changed` event); the reminder job runs hourly (`licence.clock` and `licence.reminder`, `src/main/ipc/licence.ts:66-67`; `reminders.ts`).
 
 ### 6.3 Read-only behaviour
 
@@ -515,7 +515,7 @@ Every write channel is refused centrally with `read_only` unless flagged `allowW
 | Trusted keys | Production key id 0 (`ROXwuGuMM11822uu5DUkAHPhJ5jqHUsM_NpiBmSwQ-8`); the development key is trusted only by copies run from source | `src/main/licence/public-keys.ts`; `dev-key.ts` |
 | Revocation | `REVOKED` set shipped in each release; currently empty | `public-keys.ts` |
 | Optional machine binding | A key may be locked to one PC's machine code (Windows `MachineGuid`) | `src/main/licence/machine.ts` |
-| Clock rollback | Latest time seen is sealed hourly; winding the clock back adds nothing; a clock-reset key exists for a corrected clock | `store.ts`; `README.md` (`clock-reset`) |
+| Clock rollback | Latest time seen is sealed by the `licence.clock` job every 5 minutes, kept to the hour; winding the clock back adds nothing; a clock-reset key exists for a corrected clock | `store.ts`; `src/main/ipc/licence.ts:66`; `reminders.ts` header; `README.md` (`clock-reset`) |
 | Trial restart | State sealed in four places (data-folder file, database row, file beside the data folder, `HKCU\Software\Bitopi\AETERNA CRM`) with a per-PC HMAC; tampered copies forfeit the trial | `src/main/licence/store.ts` |
 | Firm name visible | Licensed firm in the title bar, Licence screen, reports and export file names | `gate.ts` (`licenceHolder`, `licensedFileName`) |
 | Accepted residual risks | Patching the binary; a VM snapshot rewind; PCs that never install a new release keep revoked keys | `RELEASE_PLAN.md`, Loophole defences |
@@ -547,7 +547,7 @@ The plan states that the pilot (Level 6) gates the public release.
 | Updates | Manual: each release is a full installer that upgrades in place and keeps the data; `publish: null`, no update feed | `electron-builder.yml:52`; `docs/RELEASING.md` |
 | Code signing | Off; SmartScreen "More info → Run anyway"; signing activates when `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` exist | `electron-builder.yml` (`win`); `docs/INSTALLING.md` |
 | Architecture | Windows x64 only | `electron-builder.yml:71-72` |
-| Earlier builds | Data left by earlier builds is moved at start-up; `AETBAK02` backups from the earlier build are refused | `docs/ARCHITECTURE.md` (start-up step 2); `src/main/backup/file.ts:24` |
+| Earlier builds | Data left by earlier builds is **not** moved: start-up step 2 leaves it in place and adds the info start-up notice "Data from an earlier version of the app was found at {path}. It has been left where it is." (the code's reason: earlier builds used another schema and cipher, and the import domain reads them); `comms.startup` copies documents found in an earlier build's folder into the current one. `docs/ARCHITECTURE.md` (start-up step 2, "moving data left by earlier builds") says otherwise and needs correcting. `AETBAK02` backups from the earlier build are refused | `src/main/index.ts:90-93`; `src/main/ipc/comms.ts:72-90`; `src/main/backup/file.ts:24` |
 
 ---
 
@@ -602,7 +602,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-05 | Compliance | Go to… deadline results open the client file's Deadlines tab; there is no per-deadline route | Verified: `screens/compliance/searchProvider.ts:53` |
 | KL-06 | Work | Owed by client and the client Work tab tables scroll horizontally at 1440 px | Reported |
 | KL-07 | Work | Credit notes are deliberately simple; no per-practice invoice template or logo | Reported |
-| KL-08 | Work | Credit notes whose invoice was deleted by an older version lost their link (`ON DELETE SET NULL`) and count as money on account; the original invoice isn't recorded | Reported |
+| KL-08 | Work | Credit notes whose invoice was deleted by an older version lost their link (`ON DELETE SET NULL`) and count as money on account; the original invoice isn't recorded | Foreign key verified (`invoices.credits_invoice_id` → `invoices`, `ON DELETE SET NULL`, `0601_work.ts:78`); behaviour reported |
 | KL-09 | Work | An older database whose next invoice number had been raised reports "highest used or set aside" as that value minus 1 (safe side) | Reported |
 | KL-10 | AML | The AML list is computed over every visible client in memory: fine for thousands, not tens of thousands | Reported |
 | KL-11 | AML | No notification for an expiring ID document | Reported |
@@ -615,7 +615,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-18 | Import | Import route is partner-only, so managers can't reach preview | Verified: `routes.ts` (GAP-08) |
 | KL-19 | Import | Historic periods without a filing date are left out; "filed" with no date is imported as filed on the due date | Reported |
 | KL-20 | Import | Data explorer shows client id, not name | Reported |
-| KL-21 | Import | Only the most recent import can be undone | Verified: `src/main/import/core/engine.ts:586` |
+| KL-21 | Import | Only the most recent import can be undone | Verified: `src/main/import/core/engine.ts:585` |
 | KL-22 | Insights | Home's code chunk is about 850 kB because the chart library is bundled there | Reported |
 | KL-23 | Insights | Desktop notifications only for the person signed in on the main window | Reported; consistent with `notifier.ts` |
 | KL-24 | Analytics | Practice report PDF has no page numbers | Reported |
@@ -628,7 +628,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-31 | Release | Windows ARM64 not built | Verified: `electron-builder.yml:71-72` |
 | KL-32 | Release | Asar-integrity refusal and install / upgrade / uninstall only provable on real Windows | Reported |
 | KL-33 | Release | GitHub Actions workflow present but never run | Reported (file exists: `.github/workflows/build.yml`) |
-| KL-34 | Release | App version is `1.0.0`, while the earlier build was 5.0.0 | Verified: `package.json:4` |
+| KL-34 | Release | App version is `1.0.0`, while the earlier build was 5.0.0 | `1.0.0` verified: `package.json:4`; 5.0.0 reported (the earlier build is not in this repository) |
 
 ---
 

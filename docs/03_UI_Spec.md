@@ -1,6 +1,6 @@
 # 03 — UI Specification (Design System)
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `8a01ebf`; last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **Owner:** the *design* domain (`docs/DOMAINS.md`, "design — theme, design system, shell")
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, code as at `8a01ebf` (the branch head `50457fa` adds only the numbered documents under `docs/`); last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **Owner:** the *design* domain (`docs/DOMAINS.md`, "design — theme, design system, shell")
 
 > **How this document relates to the others.** This is the third of the numbered specification set (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code: every statement of current behaviour cites the file it comes from. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and who owns what) remain the detailed references.** The palette study (`docs/design/PALETTES.md`, `palettes.json`, `validate.py`, `validation.txt`) remains the source of the colour values and their rationale; this document records how the code applies them. Where this document and the code disagree, the code describes what happens today and this document describes what is required.
 
@@ -35,7 +35,7 @@ The vendor's legal name is not recorded in the code (`src/shared/product.ts` say
 | Calm across a ten-hour day; nothing moves unless the user does something | `PALETTES.md` §2.2 | Static glows (`styles/glass.css` `.app-backdrop`); one orchestrated moment: stat tiles count up once per session (`ui/countUp.ts`) |
 | Ink that photocopies | `PALETTES.md` §2.3 | Print always uses Day tokens with opaque surfaces and `accentActive` as ink (`src/shared/theme/variables.ts` `printVariables`, `src/renderer/src/theme/apply.ts`) |
 | No traffic-light overload | `PALETTES.md` §2.4 | Status is a dot plus a word in a soft pill (`ui/GlassBadge.tsx`); negatives in brackets, not red (`ui/Amount.tsx`); `GlassTable` exposes no per-row colour prop (`ui/GlassTable.tsx`) |
-| Measured, not eyeballed | `PALETTES.md` §2.5 | `docs/design/validate.py` (920 checks), `tests/shared/design/palettes.test.ts`, `tests/shared/design/combinations.test.ts` |
+| Measured, not eyeballed | `PALETTES.md` §2.5 | `docs/design/validate.py` (`PALETTES.md` line 7 says 920 checks; the summary table in `validation.txt` totals 1,024, i.e. 64 per palette and mode — the two figures disagree and the count is unverified), `tests/shared/design/palettes.test.ts`, `tests/shared/design/combinations.test.ts` |
 | Screens use the design system and nothing else for surfaces and controls | `ui/index.ts` header; `docs/ARCHITECTURE.md` "The design system" | Convention and review; not lint-enforced (see GAP-UI-11) |
 
 ### 1.3 Files that make up the design system
@@ -98,7 +98,7 @@ Every token below exists for every palette in both modes. "TW" is the Tailwind c
 | `chartDiverging[0..4]` | Cool pole, inner cool, grey midpoint, inner warm, warm pole | `--chart-div-1` … `--chart-div-5` | `div-1` … `div-5` |
 | (derived) `solid.surface`, `solid.surfaceRaised`, `solid.surfaceSunken`, `solid.selected` | Glass layers made opaque | `--solid-surface`, `--solid-raised`, `--solid-sunken`, `--solid-selected` | `surface`, `surface-raised`, `surface-sunken`, `surface-selected` |
 
-**Rule (current, `variables.ts` header; `docs/BUILDING.md` design hooks):** the CSS variable names in `variables.ts` are a stable contract. `ModeTokens` may be extended only if every use is updated.
+**Rule (current, `docs/BUILDING.md` "Domain-specific hooks", design; the `variables.ts` header itself does not state it):** the CSS variable names in `variables.ts` are a stable contract. `ModeTokens` may be extended only if every use is updated.
 
 ### 2.3 Variables built from the tokens
 
@@ -141,7 +141,7 @@ Declared on `:root` and on every `[data-theme-scope]` so previews take their own
 | `accent2`, `success`, `warning`, `danger`, `info`, `focus` | Channels | |
 | `chart-1…8`, `seq-1…5`, `div-1…5` | Chart variables | |
 
-`darkMode: ['selector', '[data-scheme="dark"]']`. One `dark:` class exists in the renderer at baseline; the scheme-dependent behaviour is carried by the variables in §2.3 instead.
+`darkMode: ['selector', '[data-scheme="dark"]']`. No `dark:` utility class is used in the renderer at baseline (the only occurrence of `dark:` is the warning in `theme/ThemeScope.tsx`'s header); the scheme-dependent behaviour is carried by the variables in §2.3 instead.
 
 ### 2.5 The eight palettes
 
@@ -551,7 +551,7 @@ The Burgundy Night row equals the fallback values in `styles/index.css` (`--soli
 
 ### 2.9 Contrast validation
 
-`docs/design/validate.py` (thresholds at lines 59–62) runs every check at four glass levels (`EFFECTS = full 0.85, balanced 1.0, lite 1.15, solid`), compositing translucent layers over the darkest and lightest backdrop colours and both glows. Last result: **ALL CHECKS PASS** (`validation.txt`).
+`docs/design/validate.py` (thresholds at lines 59–63) runs every check at four glass levels (`EFFECTS = full 0.85, balanced 1.0, lite 1.15, solid`), compositing translucent layers over the darkest and lightest backdrop colours and both glows. Last result: **ALL CHECKS PASS** (`validation.txt`).
 
 | Pair | Required | Worst across 16 themes (`PALETTES.md` §3) |
 |---|---|---|
@@ -616,7 +616,7 @@ Sources: `styles/index.css` (effects blocks), `styles/glass.css` (`.app-grain` h
 |---|---|---|
 | On when the app setting is on **or** `prefers-reduced-motion: reduce` | Current | `ThemeProvider.tsx` |
 | `html[data-motion='reduce']` and the media query both force every animation and transition to 0.01ms, one iteration, and `scroll-behavior: auto` | Current | `styles/index.css` (end) |
-| framer-motion follows it: `<MotionConfig reducedMotion="always">` | Current | `ThemeProvider.tsx` |
+| framer-motion follows it: `<MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'}>` | Current | `ThemeProvider.tsx` |
 | No theme cross-fade; no splash; no stat count-up; no chart animation; no pointer specular; Tabs scroll without smoothing | Current | `theme/apply.ts` `morph()`; `layout/Splash.tsx`; `ui/StatTile.tsx`; chart files; `ui/specular.ts` via `useFullEffects()`; `ui/Tabs.tsx` |
 | `useReducedMotion()` works outside a provider by reading `<html data-motion>` | Current | `theme/motion.ts` |
 
@@ -676,7 +676,7 @@ There is no named font-size scale in `tailwind.config.ts`; sizes are Tailwind de
 | Unlock page title | 26px / 32px | 600, −0.01em, serif | `components/recovery/UnlockApp.tsx:123` |
 | Empty-state and load-problem headline | md 22px / 32px; sm 17px / 24px | 600, −0.01em, serif | `ui/EmptyState.tsx`, `ui/LoadProblem.tsx` |
 | Stat figure | 30px / 1.1 | 600, −0.02em, sans | `ui/StatTile.tsx` |
-| Hero figures | 40px (About), 28px (licence days) | 600, display, `tabular-nums` | `screens/about/AboutScreen.tsx:87`, `licence/LicenceSummary.tsx` |
+| Hero figures | 40px (About version); licence valid-until 44px (28px when `compact`); licence days left 28px (`text-xl` when `compact`) | 600, display, `tabular-nums` | `screens/about/AboutScreen.tsx:87`, `licence/LicenceSummary.tsx:51`, `:79` |
 | Dialog title | 18px (`text-lg`) / 28px | 600, −0.01em | `ui/GlassModal.tsx`, `ui/Confirm.tsx` |
 | Card title | 15px / 24px | 600, −0.005em | `ui/GlassPanel.tsx` (`GlassCard`) |
 | Body, inputs, md buttons | 14px (`text-sm`) | 400; buttons 500 | throughout |
@@ -764,7 +764,7 @@ From `styles/glass.css` (recipe in `PALETTES.md` §7):
 | `animate-fade-in` | 160ms ease-out | ″ |
 | `animate-dialog-in` | 220ms, from 8px down and 0.98 scale | ″ |
 | `animate-toast-in` | 240ms, from 10px down and 0.98 scale | ″ |
-| `animate-pop-in` | 160ms, from 4px up | ″ |
+| `animate-pop-in` | 160ms, from 4px up and 0.98 scale | ″ |
 | `animate-rise-in` | 260ms, from 6px down | ″ (full-screen pages, `layout/FullScreen.tsx`) |
 | `animate-shimmer` | 1.6s linear, infinite | ″ (`Skeleton`, `StatTile` loading) |
 | Focus ring draw-in | 120ms | `styles/index.css` |
@@ -819,7 +819,7 @@ From `styles/glass.css` (recipe in `PALETTES.md` §7):
 
 ### 6.4 Breakpoints
 
-`tailwind.config.ts` does not set `screens`, so Tailwind 3.4's defaults apply: `sm` 640px, `md` 768px, `lg` 1024px, `xl` 1280px, `2xl` 1536px. Uses at baseline: `sm:` 84, `md:` 37, `lg:` 36, `xl:` 40. `GlassTable` columns may set `hideBelow: 'md' | 'lg' | 'xl'`; `RadioCards` `columns={4|5}` add `xl:` columns.
+`tailwind.config.ts` does not set `screens`, so Tailwind 3.4's defaults apply: `sm` 640px, `md` 768px, `lg` 1024px, `xl` 1280px, `2xl` 1536px. Uses at baseline (a variant prefix followed by a utility, in `src/renderer/src`): `sm:` 76, `md:` 27, `lg:` 26, `xl:` 37, `2xl:` 0. `GlassTable` columns may set `hideBelow: 'md' | 'lg' | 'xl'`; `RadioCards` `columns={4|5}` add `xl:` columns.
 
 **GAP-UI-05 — breakpoints do not describe the space screens get.** Breakpoints measure the window, but screens live in the main panel (window minus the 244px sidebar, three 12px gaps and 64px of padding). With the 1024px minimum window, `sm`, `md` and `lg` always match at 100% zoom, so `hideBelow: 'md'` and `'lg'` only take effect when the person zooms in (View → Zoom in, `src/main/release/menu-template.ts`). **Required:** container queries on the main panel (or breakpoints restated as panel widths), and a check that every screen works at 1024 × 680 at 100%, 125% and 150% zoom.
 
@@ -833,7 +833,7 @@ From `styles/glass.css` (recipe in `PALETTES.md` §7):
 |---|---|---|
 | Screens use `@renderer/components/ui` and nothing else for surfaces and controls | Current (convention) | `ui/index.ts`, `docs/ARCHITECTURE.md`, `docs/DOMAINS.md` |
 | Props only ever gain optional additions; each prop is documented in the component file | Current | `ui/index.ts` header; `docs/DOMAINS.md` |
-| Every component is shown in every state in the design gallery | Current | `ui/index.ts` header; `screens/system/DesignGallery.tsx` |
+| Every component is shown in every state in the design gallery | Current as stated in the `ui/index.ts` header; not checked state by state for this document (unverified) | `ui/index.ts` header; `screens/system/DesignGallery.tsx` |
 | No component hard-codes a colour | Mostly current; see GAP-UI-02 | `palettes.ts` header, `docs/ARCHITECTURE.md` |
 | A save button is a `WriteButton` so it explains itself while read-only | Current | `docs/BUILDING.md`, `licence/WriteButton.tsx` |
 | Destructive actions confirm through `useConfirm()`, never `window.confirm` | Current | `ui/Confirm.tsx`, `docs/ARCHITECTURE.md` |
@@ -846,7 +846,7 @@ Every interactive component must support the states below. "Current" columns say
 | State | Required behaviour | How it is drawn today |
 |---|---|---|
 | Default | Token colours only | Variant classes in `glass.css` and Tailwind tokens |
-| Hover | A visible change that never relies on colour alone; Night lifts rather than lightening the accent | Buttons: Day shade (`--hover-shade` 0.08), Night −1px lift and stronger shadow; ghost `fg/0.07`; fields border `text/0.28`; rows `fg/0.035`; `.lift` surfaces −1px |
+| Hover | A visible change that never relies on colour alone; Night lifts rather than lightening the accent | Primary and danger buttons: Day shade (`--hover-shade` 0.08), Night −1px lift and stronger shadow; secondary `text/0.07` wash plus the lift; ghost `fg/0.07`; fields border `text/0.28`; rows `fg/0.035`; `.lift` surfaces −1px |
 | Focus-visible | 2px `--focus` ring with a 2px gap, on every focusable element | Global `:focus-visible` outline (`index.css`); fields: `--focus` border and 3px ring at 0.22 (`.field-control`); tick boxes: outline on the drawn box; table rows: accent tint and 3px bar |
 | Active (pressed) | Immediate feedback | `.btn` translates 1px; primary fills `accent-active`; secondary `text/0.11`; danger `--press-shade` |
 | Selected / checked | Never colour alone | `segment-on`, `tint-accent` + ring + check (RadioCards), accent fill + tick (Checkbox), knob position (Toggle), 2px underline (line Tabs), `aria-selected` / `aria-checked` set |
@@ -964,9 +964,9 @@ Seven files render their own `<table>`: the chart kit's `FiguresTable` and `Heat
 | Rule | Status | Source |
 |---|---|---|
 | **Money** in the UI is `<Amount pence={n} />`: tabular, £ at 0.85em, pence muted, negatives in brackets `(£12.50)`, `—` for none; `whole` for pounds only, `symbol={false}` under a "£" heading | Current component; **partly applied**, see GAP-UI-06 | `ui/Amount.tsx`; `docs/BUILDING.md` |
-| Money in text strings uses `formatMoney` / `formatPence` (`£1,234.56`, negatives `-£12.50`) | Current | `src/shared/domain/money.ts:113`, `src/renderer/src/lib/format.ts` |
+| Money in text strings uses `formatMoney` / `formatPence` (`£1,234.56`, negatives `-£12.50`); `formatMoney` is `formatPence` re-exported under another name | Current | `src/shared/domain/money.ts:113` (`formatPence`), `src/renderer/src/lib/format.ts:8` (`export { formatPence as formatMoney }`) |
 | Money is held as whole pence; typed amounts go through `MoneyInput` and `parsePounds` | Current | `ui/MoneyInput.tsx`, `src/shared/domain/money.ts` |
-| **References** (UTR, VAT, company, NI, PAYE, Accounts Office, charity, licence numbers) use `<Reference>` or the `ref-figures` class; never translated; one line | Current (42 files use `<Reference>`, 32 places use `ref-figures` directly) | `ui/Reference.tsx`, `styles/index.css` |
+| **References** (UTR, VAT, company, NI, PAYE, Accounts Office, charity, licence numbers) use `<Reference>` or the `ref-figures` class; never translated; one line | Current (38 files use `<Reference>`, including the design gallery; 32 places outside `ui/Reference.tsx` and the stylesheet use `ref-figures` directly) | `ui/Reference.tsx`, `styles/index.css` |
 | References that fail a check are saved as typed and shown with a warning, never refused | Current | `ui/Field.tsx` `warning`; `docs/ARCHITECTURE.md` copy rules |
 | **Statuses** are `<GlassBadge tone dot>Word</GlassBadge>`; **never colour a whole row**; danger is for overdue, lapsed and at-risk items | Current; no row tone exists in `GlassTable` | `ui/GlassBadge.tsx`; `docs/BUILDING.md`; `PALETTES.md` §2.4 |
 | **Dates** show as `20 Oct 2026` (short), `20 October 2026` (long), `Tue 20 Oct 2026` (weekday); times `20 Oct 2026, 15:36` in UK time; "today" is today in **Europe/London** whatever the PC's zone | Current | `src/shared/domain/dates.ts` (`UK_TIME_ZONE`, `formatCivilDate`, `formatInstant`), `lib/format.ts` (`formatDate`, `formatDateTime`, `formatRelative`) |
@@ -977,7 +977,7 @@ Seven files render their own `<table>`: the chart kit's `FiguresTable` and `Heat
 | Stat figures are real, never placeholders | Current (convention) | `ui/StatTile.tsx` header |
 | Curly apostrophes and en dashes in study prose shown on screen | Current | `palettes.ts` `prose()` |
 
-**GAP-UI-06 — money shown as plain strings.** 53 calls to `formatMoney` / `formatPence` in 12 screen files (for example `StatTile` values in `screens/work/ClientWorkTab.tsx:60–63`, figures in `screens/forecast/ForecastScreen.tsx:232–235`, `FiguresTable` rows) bypass `<Amount>`, so those figures lose the muted pence and small £, and a negative reads `-£12.50` instead of `(£12.50)`. Some are legitimately text (sentences, `aria-label`s, chart axes). **Required:** a string formatter that follows the same negative rule as `<Amount>` for text, and `<Amount>` wherever a figure is shown on its own (including `StatTile`, which takes a `ReactNode`).
+**GAP-UI-06 — money shown as plain strings.** 61 calls to `formatMoney` / `formatPence` in 12 `.tsx` screen files (plus 3 in `screens/forecast/words.ts` and `screens/work/searchProvider.ts`) (for example `StatTile` values in `screens/work/ClientWorkTab.tsx:60–63`, figures in `screens/forecast/ForecastScreen.tsx:232–235`, `FiguresTable` rows) bypass `<Amount>`, so those figures lose the muted pence and small £, and a negative reads `-£12.50` instead of `(£12.50)`. Some are legitimately text (sentences, `aria-label`s, chart axes). **Required:** a string formatter that follows the same negative rule as `<Amount>` for text, and `<Amount>` wherever a figure is shown on its own (including `StatTile`, which takes a `ReactNode`).
 
 ---
 
@@ -990,7 +990,7 @@ Seven files render their own `<table>`: the chart kit's `FiguresTable` and `Heat
 | GAP-UI-03 | Shape | `rounded-card`, `rounded-control`, `shadow-glass` defined, never used; radius scale lives in arbitrary classes | Named radius scale, used | §5.2, §5.3 |
 | GAP-UI-04 | Type | No named type scale; 17 arbitrary pixel sizes | `fontSize` tokens for the roles in §4.3 | §4.3 |
 | GAP-UI-05 | Layout | Viewport breakpoints; `sm`/`md`/`lg` always match at the 1024px minimum window and 100% zoom | Container queries on the main panel; tested at 100/125/150% zoom | §6.4 |
-| GAP-UI-06 | Content | 53 `formatMoney`/`formatPence` calls bypass `<Amount>`; negatives as `-£` | Bracket rule everywhere; `<Amount>` for standalone figures | §9 |
+| GAP-UI-06 | Content | 61 `formatMoney`/`formatPence` calls in 12 screen `.tsx` files bypass `<Amount>`; negatives as `-£` | Bracket rule everywhere; `<Amount>` for standalone figures | §9 |
 | GAP-UI-07 | Components | Seven files render raw `<table>` outside `GlassTable`; not verified against its checklist | Use `GlassTable` or meet its checklist (caption, `scope`, tabular, density) | §7.5 |
 | GAP-UI-08 | A11y | `Tabs` panel focusable with no visible focus | Visible focus on the panel, or not focusable when it holds focusable content | §8.2 |
 | GAP-UI-09 | A11y | Clear-search and toast-dismiss targets under 24px | ≥ 24 × 24px targets | §8.2 |

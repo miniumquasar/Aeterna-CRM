@@ -1,6 +1,6 @@
 # 04 — Technical Requirements Document (TRD)
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `8a01ebf`. The last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`). Since then only `CLAUDE.md` has changed (`git diff --stat 17f12eb HEAD`), so the installer in `release/` (pass 19) was built from the code described here. · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, code as at `8a01ebf` (the branch head `50457fa` adds only the numbered documents under `docs/`). The last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`). Between `17f12eb` and `8a01ebf` only `CLAUDE.md` and `docs/PASSES.md` changed (`git diff --stat 17f12eb 8a01ebf`), so the installer in `release/` (pass 19) was built from the code described here. · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is document 04 of the numbered specification set (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code and config, and every statement of current behaviour names the file it comes from. A few facts were measured, and say so: running the bundled Electron binary, reading the packaged installer's fuses, `npm audit`, and the GitHub Actions run history. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** This document does not repeat them wholesale; it points to them. Where this document and the code disagree, the code says what happens today and this document says what is required.
 
@@ -81,7 +81,7 @@ Measured on 28 Oct 2026 by running the bundled binary (`ELECTRON_RUN_AS_NODE=1 n
 | V8 | 14.6.202.33-electron.0 | `process.versions.v8` |
 | `NODE_MODULE_VERSION` (ABI) | 145 | `process.versions.modules` |
 | SQLite | 3.53.2 | `SELECT sqlite_version()` |
-| SQLite3 Multiple Ciphers | 2.3.5 | `SELECT sqlite3mc_version()`; `deps/update-sqlite3mc.sh:25` (`v2.3.5`) |
+| SQLite3 Multiple Ciphers | 2.3.5 | `SELECT sqlite3mc_version()`; `node_modules/better-sqlite3-multiple-ciphers/deps/update-sqlite3mc.sh:25` (`SQLITE3MC_VERSION="v2.3.5"`) |
 
 ### 2.2 Runtime dependencies (`dependencies`, shipped in `app.asar`)
 
@@ -93,7 +93,7 @@ Every version in `package.json` is an exact pin (no `^` or `~`). The resolved ve
 | `exceljs` | 4.4.0 | 4.4.0 | Reading the master workbook for import (`src/main/import/`) | node `>=8.3.0` |
 | `nodemailer` | 10.0.15 | 10.0.15 | SMTP sending (`src/main/email/transports.ts`) | node `>=20.0.0` |
 
-The packaged `app.asar` from pass 19 holds 193 production modules under `node_modules/` (listed with `@electron/asar`), and its `package.json` lists exactly these three dependencies. React and the other renderer libraries are bundled into `out/renderer` by Vite, so they are deliberately `devDependencies` (moved in commit `738cbcd`).
+The packaged `app.asar` from pass 19 has 193 entries directly under `node_modules/` (194 top-level packages when the two scope folders `@fast-csv` and `@types` are expanded; 217 `package.json` files including nested copies; listed with `@electron/asar`), and its `package.json` lists exactly these three dependencies. React and the other renderer libraries are bundled into `out/renderer` by Vite, so they are deliberately `devDependencies` (moved in commit `738cbcd`).
 
 ### 2.3 Development dependencies
 
@@ -227,7 +227,7 @@ The packaged `app.asar` from pass 19 holds 193 production modules under `node_mo
 
 ### 3.5 Lint (`eslint.config.mjs`)
 
-ESLint 9 flat config: `@eslint/js` recommended, `typescript-eslint` recommended, and react-hooks v7 recommended rules as errors for renderer files. Project rules: `consistent-type-imports` (inline), `no-unused-vars` (underscore-prefixed ignored), `eqeqeq` (null ignored), `no-empty-object-type` (interfaces allowed). Ignored paths: `node_modules`, `out`, `release`, `dist`, `coverage`, `test-results`, `recovered-from-claude-chat`, `docs`. `npm run lint` must report 0 errors (`docs/ARCHITECTURE.md`, Scripts). Passes 14 to 19 record no warnings either.
+ESLint 9 flat config: `@eslint/js` recommended, `typescript-eslint` recommended, and the react-hooks v7 `recommended` rule set for renderer files and renderer tests (mostly errors; `exhaustive-deps`, `incompatible-library` and `unsupported-syntax` are warnings in that set). Project rules: `consistent-type-imports` (inline), `no-unused-vars` (underscore-prefixed ignored), `eqeqeq` (null ignored), `no-empty-object-type` (interfaces allowed). Ignored paths: `node_modules`, `out`, `release`, `dist`, `coverage`, `test-results`, `recovered-from-claude-chat`, `docs`. `npm run lint` must report 0 errors (`docs/ARCHITECTURE.md`, Scripts). The full-check passes 14, 16 and 18 record no lint warnings (17 and 19 are installer passes, 15 a fix check); warnings do not fail the lint.
 
 ---
 
@@ -355,7 +355,7 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError }
 
 `message` is a sentence a person can act on, never a stack trace or SQL (`result.ts:1-5`).
 
-### 5.2 Channel flags (`src/shared/ipc/spec.ts:66-80`)
+### 5.2 Channel flags (`src/shared/ipc/spec.ts:18-32`)
 
 | Flag | Values | Rule |
 |---|---|---|
@@ -387,10 +387,12 @@ Counted from `CHANNELS` on 28 Oct 2026 (running `src/shared/ipc/contract.ts` und
 | integrations | 21 | 13 | 8 | — | — | `assistant.chat`, `assistant.deleteConversation` |
 | **Total** | **278** | **119** | **159** | **21** | **57** | **15** |
 
-Of the public channels, 11 are writes: `appearance.set`, `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `backup.restoreFile`, `backup.restartToRestore`, `unlock.submit`, `unlock.quit`. Each public write guards itself:
+Of the public channels, 11 are writes: `appearance.set`, `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `backup.restoreFile`, `backup.restartToRestore`, `unlock.submit`, `unlock.quit`. Two public channels carry an explicit guard of their own:
 
-- `backup.restoreFile` signed out only in setup mode, when nobody can sign in (`restoreActor`, `src/main/ipc/backup.ts:116-120`).
-- `dev.firstUser` refuses in a packaged copy (`src/main/ipc/auth.ts:58-59`).
+- `backup.restoreFile` (a public write) works signed out only in setup mode, when nobody can sign in (`restoreActor`, `src/main/ipc/backup.ts:116-120`).
+- `dev.firstUser` (a public read) refuses in a packaged copy (`src/main/ipc/auth.ts:58-59`).
+
+How each of the other public writes limits itself is not tabulated here (unverified).
 
 How read-only maps to the licence policy is PRD GAP-11.
 
@@ -554,7 +556,7 @@ The practice's idle time is chosen by a partner from 5, 10, 15, 30 (default), 60
 ### 8.6 Invitations (`src/main/auth/invites.ts`)
 
 - Codes are 12 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, drawn with `crypto.randomInt` (`INVITE_ALPHABET`, `INVITE_CODE_LENGTH`, `src/shared/contracts/auth.ts:587-588`).
-- **Only the code's SHA-256 is stored.** It is shown once, and works once.
+- **Only a SHA-256 of the code is stored** (of `aeterna-invite:<code>`, `src/main/auth/invites.ts:53`). It is shown once, and works once.
 - Expiry is 1, 3, 7 (default), 14 or 30 days.
 - After 10 non-matching codes in 10 minutes, the window must wait (`INVITE_ATTEMPT_LIMIT`, `INVITE_ATTEMPT_WINDOW_MS`, `:41-42`), keyed by `window:<senderId>` (`src/main/ipc/auth.ts:66`).
 
@@ -704,6 +706,7 @@ Set in `electron-builder.yml` (`electronFuses`) and read back from the pass 19 p
 | `resetAdHocDarwinSignature` | `true` (macOS only) | n/a | current |
 | `loadBrowserProcessSpecificV8Snapshot` | not set | false | current (default) |
 | `grantFileProtocolExtraPrivileges` | **not set** | **true** | **gap, GAP-TRD-12** |
+| A ninth fuse byte, unnamed in `scripts/release/fuses.mjs` (printed as `fuse8`) | not set | true | **unverified**: the script's `FUSE_NAMES` lists eight names, so what this fuse controls is not established here |
 
 - `asar: true`. `asarUnpack` covers `**/*.{node,dll,dylib,so}` and the whole `better-sqlite3-multiple-ciphers` package.
 - `scripts/release/asar-tamper-check.mjs` proves an edited `app.asar` refuses to start (run by the Windows CI job and by hand, `docs/RELEASING.md` §3).
@@ -728,13 +731,13 @@ Set in `electron-builder.yml` (`electronFuses`) and read back from the pass 19 p
 `isAllowedExternalUrl(raw)` returns true only for:
 
 - `mailto:` (any);
-- `https:` URLs with no username, password or port, whose host is `wa.me`, or is or ends in `.gov.uk`, `.ollama.com`, `.bitopi.co.uk` or `.login.microsoftonline.com` (`ALLOWED_HOSTS`, `:7`).
+- `https:` URLs with no username, password or port, whose host is `wa.me`, or is `gov.uk`, `ollama.com`, `bitopi.co.uk` or `login.microsoftonline.com` or a subdomain of one of them (`ALLOWED_HOSTS`, `:7`; `:17-22`).
 
 It gates `shell.openExternal` for the main window (`window.ts:99-105`). The comms platform narrows it further: `openExternal` accepts only `mailto:` and `https://wa.me/`, and `openBrowser` only `https://login.microsoftonline.com/` (`src/main/records/comms/platform.ts:37`, `:55-64`).
 
 ### 9.12 Offline spelling checker (`src/main/release/spellcheck.ts`)
 
-`build/dictionaries/en-GB-10-1.bdic` ships as `resources/dictionaries` (`electron-builder.yml` `extraResources`) and is copied into the profile's `Dictionaries` folder. `setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/dictionaries/')` points Chromium's downloader at the local discard port (`:27`, `:94`), and `setSpellCheckerLanguages(['en-GB'])` (`:101`). macOS uses its own checker. `electronLanguages: [en-GB, en-US]` drops Chromium's other locales.
+`build/dictionaries/en-GB-10-1.bdic` ships as `resources/dictionaries` (`electron-builder.yml` `extraResources`) and is copied into the profile's `Dictionaries` folder. `setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/dictionaries/')` points Chromium's downloader at the local discard port (`:27`, `:94`), and `setSpellCheckerLanguages(['en-GB'])` is called only when the bundled dictionary was installed and Chromium lists `en-GB`; otherwise the language list is left empty (`:99-101`). macOS uses its own checker. `electronLanguages: [en-GB, en-US]` drops Chromium's other locales.
 
 ### 9.13 Licence signature (`src/main/licence/`; summary, full policy in PRD §6)
 
@@ -758,7 +761,7 @@ It gates `shell.openExternal` for the main window (`window.ts:99-105`). The comm
 
 ### 9.15 Secrets and the repository
 
-`.gitignore` excludes `*.db*`, `database-key.json`, `.aeterna-licensing`, `release/`, `out/` and logs. The development signing key in `tools/licence-generator/dev/` is committed on purpose (`docs/ARCHITECTURE.md`, Git). There is **no secret-scanning configuration or pre-commit hook** in the repository (GAP-TRD-20, GAP-TRD-21).
+`.gitignore` excludes `*.db`, `*.db-wal`, `*.db-shm`, `*.db-journal`, `database-key.json`, `.aeterna-licensing`, `/release/`, `out/`, `dist/`, `coverage/`, `test-results/` and `*.log`. The development signing key in `tools/licence-generator/dev/` is committed on purpose (`docs/ARCHITECTURE.md`, Git). There is **no secret-scanning configuration or pre-commit hook** in the repository (GAP-TRD-20, GAP-TRD-21).
 
 ---
 
@@ -772,7 +775,7 @@ From `grep` of `https?://` in `src/main` and `src/shared`, plus the SMTP host th
 |---|---|---|---|---|---|---|
 | `https://api.company-information.service.gov.uk` | HTTPS GET, Node `https.request` | `integrations/companies-house/client.ts:18`, `http.ts` | Search and lookup; daily check (if a key is saved) | REST API key as HTTP Basic username (`client.ts:358`); sealed `companies_house.api_key` | 15 s (`client.ts:347`) | No (Node `https`) |
 | `https://stream.companieshouse.gov.uk` | Long-lived HTTPS GET, newline-delimited JSON | `integrations/companies-house/stream.ts:17` | Only if streaming is switched on | Separate stream key, Basic; sealed `companies_house.stream_key` | Treated as dead after 120 s silent (`SILENT_MS`, `:20`) | No |
-| `http://127.0.0.1:11434` | HTTP, Node `http.request` (loopback) | `integrations/assistant/ollama.ts:28` | Assistant status, model list, pull, generate | None | `/api/version` 2.5 s, `/api/tags` 5 s, `/api/generate` 90 s (`:126`, `:134`, `:245`) | n/a |
+| `http://127.0.0.1:11434` | HTTP, Node `http.request` (loopback) | `integrations/assistant/ollama.ts:28` | Assistant status, model list, pull, generate | None | `/api/version` 2.5 s, `/api/tags` 5 s, `/api/generate` 90 s (`:126`, `:134`, `:246`) | n/a |
 | `https://login.microsoftonline.com/<tenant>/oauth2/v2.0/{authorize,token}` | Browser (authorize); `net.fetch` POST (token) | `email/microsoft.ts:41`, `:68-81`, `:107-112` | Microsoft 365 sign-in and token refresh | Public client, no secret; refresh token sealed `settings.email.m365RefreshToken_enc`; access token in memory only | Sign-in 5 min overall (`:210`); **token call none** | Yes (`net.fetch`) |
 | `https://graph.microsoft.com/v1.0/me`, `/v1.0/me/sendMail` | `net.fetch` | `email/microsoft.ts:127-131`, `:248-280` | Sign-in check; sending | Bearer access token | **none** | Yes |
 | `https://api.resend.com/emails` | `net.fetch` POST | `email/transports.ts:84-122` | Sending, if Resend is chosen | API key, Bearer; sealed `settings.email.resendApiKey_enc` | **none** | Yes |
@@ -793,7 +796,7 @@ The app makes no other outbound calls. Ollama itself downloads models from its o
 
 ### 10.3 Companies House Streaming
 
-- Endpoints: `/companies`, `/filings`, `/officers`, `/persons-with-significant-control`, `/charges`, `/insolvency-cases` (the defaults), plus `/disqualified-officers` and `/company-exemptions` (`src/shared/contracts/integrations.ts:36-49`).
+- Endpoints: `/companies`, `/filings`, `/officers`, `/persons-with-significant-control`, `/charges`, `/insolvency-cases` (the defaults, `DEFAULT_STREAMS`), plus `/disqualified-officers`, `/company-exemptions` and `/persons-with-significant-control-statements` (`CH_STREAM_ENDPOINTS`, `src/shared/contracts/integrations.ts:23-49`).
 - Resumes from the saved `?timepoint=` (`stream.ts:202`). On HTTP 416 (further back than Companies House keeps) it starts again from now.
 - Reconnects with backoff: starting at 5 s, growing ×1.5, ×2 or ×4 by cause, capped at 60 s or 120 s (`stream.ts:160`, `:211-269`). Statuses 401, 403 and 429 are handled separately (`:216-227`).
 - Only events about the practice's clients are kept (`watch.ts`).
@@ -839,12 +842,12 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 | Variable | Read in | Purpose | Honoured by an installed app? |
 |---|---|---|---|
 | `AETERNA_DATA_DIR` | `src/main/app/paths.ts:33-37`; `src/main/index.ts:57`; `src/main/licence/startup.ts:35` | Data folder override for tests and smoke runs; also moves Chromium's `userData` into it. When unpackaged, it also keeps the licence markers inside it (`boot.ts:54-56`). | **Yes**: the data-folder and profile override apply when packaged; only licence isolation is limited to unpackaged runs. **GAP-TRD-17.** |
-| `ELECTRON_RENDERER_URL` | `src/main/index.ts:102` | electron-vite dev server URL | No (`!app.isPackaged` guard) |
+| `ELECTRON_RENDERER_URL` | `src/main/index.ts:102`; deleted from the child environment by `e2e/smoke.mjs:42` | electron-vite dev server URL | No (`!app.isPackaged` guard) |
 | `AETERNA_IMPORT_WORKBOOK` | `src/main/import/platform.ts:18` | Screenshot script: skip the file dialog | No (`!app.isPackaged`) |
 | `AETERNA_COMPANIES_HOUSE_BASE` | `src/main/ipc/integrations.ts:137` | Local stand-in Companies House (loopback only) | No (`runtimeInfo().packaged` guard) |
 | `AETERNA_OLLAMA_PORT` | `src/main/ipc/integrations.ts:139` | Local stand-in Ollama port | No |
 | `LOCALAPPDATA`, `ProgramFiles`, `PATH` / `Path` | `src/main/integrations/assistant/ollama.ts:76-80` | Finding an installed Ollama to give next steps | Yes (read-only lookup) |
-| `ELECTRON_RUN_AS_NODE` | set by `scripts/electron-node.mjs`; deleted by `e2e/smoke.mjs:43`; used by `asar-tamper-check.mjs:92`, `make-icons.mjs:238` | Run Electron as Node for tests and scripts | No: the `runAsNode` fuse is off in packaged builds |
+| `ELECTRON_RUN_AS_NODE` | set by `scripts/electron-node.mjs:26`; deleted from child environments by `e2e/smoke.mjs:43`, `scripts/release/asar-tamper-check.mjs:92` and `scripts/release/make-icons.mjs:238`, so the app they launch runs as Electron | Run Electron as Node for tests and scripts | No: the `runAsNode` fuse is off in packaged builds |
 | `SMOKE_VERBOSE` | `e2e/smoke.mjs:53-54` | Echo main-process output during smoke | n/a (dev) |
 | `DISPLAY`, `WAYLAND_DISPLAY` | `scripts/smoke.mjs:21`, `make-icons.mjs:240` | Decide whether to run under `xvfb-run` | n/a (dev) |
 | `AETERNA_ICON_PREVIEW` | `scripts/release/make-icons.mjs:218-224` | Icon preview output | n/a (dev) |
@@ -872,8 +875,8 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 | `dist:win` | `build`, `electron-builder --win --publish never`, `release:checksums` | — (CI calls electron-builder directly) |
 | `dist:win:linux` | `scripts/release/build-win-on-linux.mjs` (unsigned test installer from Linux) | — |
 | `dist:unpack` | `electron-vite build && electron-builder --dir --publish never` | — |
-| `release:checksums` | `scripts/release/checksums.mjs release` → `SHA256SUMS.txt` | yes (Windows job) |
-| `release:tamper-check` | `scripts/release/asar-tamper-check.mjs` | yes (Windows job) |
+| `release:checksums` | `scripts/release/checksums.mjs release` → `SHA256SUMS.txt` | the Windows job calls the script directly, not the npm script (and that job has never run, §12.6) |
+| `release:tamper-check` | `scripts/release/asar-tamper-check.mjs` | the Windows job calls the script directly with `release/win-unpacked` (never run, §12.6) |
 | `icons` | `scripts/release/make-icons.mjs` | — |
 | `licence` | `tsx tools/licence-generator/cli.ts` | — |
 | `postinstall` | `electron-builder install-app-deps` (rebuilds the native module for Electron's ABI) | yes (via `npm ci`) |

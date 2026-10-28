@@ -43,7 +43,7 @@ The screen-by-screen state machine of AETERNA CRM: how the process starts, how t
 | Partner | A partner at a small UK accounting practice | `src/shared/domain/roles.ts` (`ROLES`, rank 3) | Everything. Only role that sees Import, Settings → People, Vault and Import sections, deletes kept records, restores backups, prints the recovery sheet. `ROLE_DESCRIPTIONS.partner` in `src/shared/contracts/auth.ts`: "Everything, including people, the vault, deleting kept records and the licence". |
 | Manager | A manager at the practice | `roles.ts` (rank 2) | Every client; Forecast, Reports, Security, Data explorer; most settings; enters licence keys. `ROLE_DESCRIPTIONS.manager`: "Every client and the practice’s work; assigns clients and changes most settings". |
 | Staff | A member of staff | `roles.ts` (rank 1) | The clients assigned to them and those clients’ records. `ROLE_DESCRIPTIONS.staff`. |
-| Vendor | Bitopi Services Limited, who issues the yearly licence keys | `tools/licence-generator/` (never shipped in the app, `docs/ARCHITECTURE.md` → Repository layout) | Not a user of the app. Reaches the app only through a signed key typed or pasted on the Licence screen (§7). |
+| Vendor | Bitopi, who issues the yearly licence keys. The code names the vendor only as `Bitopi` (`src/shared/product.ts`); the legal entity (given in the brief as Bitopi Services Limited) is not recorded in the repository, so it is unverified here (`docs/01_PRD.md` GAP-01) | `tools/licence-generator/` (never shipped in the app: `electron-builder.yml` `files` lists only `out/**/*`, to which electron-builder adds `package.json` and the production `node_modules`) | Not a user of the app. Reaches the app only through a signed key typed or pasted on the Licence screen (§7). |
 
 `roleAtLeast(role, minimum)` (`roles.ts`) is the only comparison: partner ≥ manager ≥ staff. A route's `minRole` (`src/renderer/src/navigation/routes.ts`) and `canOpen()` (`src/renderer/src/navigation/nav.ts`) use it.
 
@@ -62,7 +62,7 @@ AETERNA CRM is an offline Electron app with one SQLite (SQLCipher) database and 
 | Allowed endpoints | The preload exposes one bridge, `window.aeterna` = `{ invoke, on, info }`, and refuses any channel not in `CHANNELS` or event not in `EVENTS` | `src/preload/index.ts` | current |
 | Content-Security-Policy | `default-src 'self'; script-src 'self'; … object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'` | `src/renderer/index.html` | current |
 | Outbound links | Allow-list: `mailto:`, `https://wa.me/`, and HTTPS to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains; no credentials or ports in the URL | `src/main/app/external-links.ts`, applied by `openExternalIfAllowed` in `src/main/app/window.ts` | current |
-| Navigation | `will-navigate` to anything but the app page is prevented; new windows denied; webviews refused | `src/main/app/window.ts`, `src/main/index.ts` (`web-contents-created`) | current |
+| Navigation | In the main window, `will-navigate` to anything but the app page is prevented and the URL is handed to `openExternalIfAllowed` (opened in the OS only if allow-listed); `will-redirect` off the app page is prevented; new windows denied (`setWindowOpenHandler`, same allow-list); webviews refused. Every other page (error window, PDF window) may not navigate at all | `src/main/app/window.ts:141-153`, `src/main/index.ts:192-198` (`web-contents-created`) | current |
 
 **Rule.** A route's `minRole` is a renderer convenience that hides screens. It is not a security boundary: the main process re-checks in each handler or service (for example `requireRole(ctx.actor, 'partner', 'restore a backup')` in `src/main/ipc/backup.ts`; `partnerOnly(ctx.actor)` before `people.resetPassword` in `src/main/ipc/auth.ts`).
 
@@ -131,7 +131,7 @@ stateDiagram-v2
 |---|---|---|---|
 | 1 Single-instance lock and app ID | `app.requestSingleInstanceLock()`; `setAppUserModelId(APP_ID)`; a second launch restores and focuses the existing window (`second-instance`) | Not a failure: "Another copy is already running; this one closes." is logged and the second process quits. | current |
 | 2 Data folder | `dataPathsFor(resolveDataRoot(appData))` (or `AETERNA_DATA_DIR`), folders made, log attached, crash reports started; data from earlier builds is left in place with an info start-up notice | Start-up error window. | current |
-| 3 Database | `openPracticeDatabase()` → `applyPendingRestore` → `loadOrCreateDatabaseKey` → `openDatabase` (probe, `quick_check`, set-aside rules) → `migrate(MIGRATIONS)` → `closeAbandonedSessions` | Key problems (`missing_key`, `unreadable_key`, `wrong_key`) open the **unlock window** first (§3.2). Anything else, or the unlock window closed without a key, goes to the start-up error window with the `PlainError` message (`DatabaseOpenError`, `KeyFileError`, `MigrationError` in `src/main/db/`). `DatabaseOpenError.reason` is one of `wrong_key`, `busy`, `orphaned_log`, `set_aside_failed`, `invalid_key`, `create_failed` (`src/main/db/connection.ts`). | current |
+| 3 Database | `openPracticeDatabase()` → `applyPendingRestore` → `loadOrCreateDatabaseKey` → `openDatabase` (probe, `quick_check`, set-aside rules) → `initFieldCrypto(key)` → `migrate(MIGRATIONS)` → `closeAbandonedSessions` (`src/main/index.ts:104-120`, `src/main/startup/database.ts`) | Key problems (`missing_key`, `unreadable_key`, `wrong_key`) open the **unlock window** first (§3.2). Anything else, or the unlock window closed without a key, goes to the start-up error window with the `PlainError` message (`DatabaseOpenError`, `KeyFileError`, `MigrationError` in `src/main/db/`). `DatabaseOpenError.reason` is one of `wrong_key`, `busy`, `orphaned_log`, `set_aside_failed`, `invalid_key`, `create_failed` (`src/main/db/connection.ts`). | current |
 | 4 Conversion of older sealed values | `runConversions(getDb(), …)` once | Start-up error window. | current |
 | 5 Licence | `startLicence({ db, paths, log, now })` | Start-up error window. | current |
 | 6 Handlers | `registerAllHandlers()`; `installIpc(ipcMain, …, { isTrustedSender })` | Start-up error window. | current |
@@ -161,7 +161,7 @@ On success a start-up notice says "The practice database was unlocked with its r
 | Event | Behaviour | Source | Status |
 |---|---|---|---|
 | Renderer process crashes | Reloaded, at most 3 times in a minute (`MAX_CRASHES_PER_MINUTE`); then a plain page "AETERNA CRM stopped" — "AETERNA CRM’s window stopped working several times in a minute, so it hasn’t been reopened. Everything saved before then is safe. …" | `src/main/app/window.ts` | current |
-| Page gone | The window's session is ended (`endSessionForSender`) | `src/main/index.ts` step 8 | current |
+| Window's page destroyed (the window closed) | The window's session is ended (`endSessionForSender`). A renderer crash is not this path: it reloads the same page (row above) | `wc.on('destroyed')` in `src/main/app/window.ts`; `onPageGone` in `src/main/index.ts` step 8 | current |
 | Window hangs | No `unresponsive` handler | `src/main/app/window.ts` | target (GAP-AF-12) |
 | Quit | `stopAssistantDownloads`, `stopJobs`, `closeDb` on `will-quit` | `src/main/index.ts` | current |
 
@@ -173,14 +173,15 @@ Registered by each domain with `registerJob()` (`src/main/jobs.ts`); never run i
 |---|---|---|---|
 | `auth.idleSignOut` | 30 s / 30 s | Ends idle sessions; emits `session.ended { reason: 'idle' }` | `src/main/auth/sessions.ts` |
 | `insights.notifications` | 5 s / 5 min | Raises notifications; `notifications.raised` / `notifications.changed` | `src/main/services/notifier.ts`, `src/main/ipc/insights.ts` |
-| `licence.clock` | 20 s / 5 min | Emits `licence.changed { readOnly }` when the state changes | `src/main/licence/reminders.ts` |
-| `licence.reminder` | 90 s / 60 min | One desktop notification a day from 30 days before the end and through grace; an in-app notification for managers | `src/main/licence/reminders.ts` |
+| `licence.clock` | 20 s / 5 min | Seals the latest time seen; emits `licence.changed { readOnly }` when what the screens show changes | registered `src/main/ipc/licence.ts:66`; tick in `src/main/licence/reminders.ts` |
+| `licence.reminder` | 90 s / 60 min | One desktop notification a day from 30 days before the end and through grace; an in-app notification to the `managers` audience, which partners also receive (`src/main/records/insights/notifications.ts:36-37`) | registered `src/main/ipc/licence.ts:67`; tick in `src/main/licence/reminders.ts` |
 | `backup.daily` | 60 s / 5 min | Scheduled backups; `backup.changed` | `src/main/ipc/backup.ts` |
 | `system.health` | 30 s / 60 s | Database health; `system.statusChanged` | `src/main/ipc/system.ts` |
-| Deadline check (`DEADLINE_CHECK`) | constant in compliance | Regenerates deadlines | `src/main/ipc/compliance.ts` |
-| AML review check (`REVIEW_CHECK`) | constant in aml | AML review notices | `src/main/ipc/aml.ts` |
-| Follow-up check (`FOLLOW_UP_CHECK`), `comms.startup` | constants in comms | Follow-up notices; built-in templates added | `src/main/ipc/comms.ts` |
-| References reminders (`REFERENCES_REMINDERS`) | constant in references | Renewal and authorisation notices | `src/main/ipc/references.ts` |
+| `compliance.deadlines` (`DEADLINE_CHECK`) | 60 s / 6 h | Regenerates deadlines | `src/main/ipc/compliance.ts:44` |
+| `aml.reviews` (`REVIEW_CHECK`) | 120 s / 12 h | AML review notices | `src/main/ipc/aml.ts:30` |
+| `comms.followUps` (`FOLLOW_UP_CHECK`) | 90 s / 12 h | Follow-up notices | `src/main/ipc/comms.ts:36` |
+| `comms.startup` | once, 5 s after start | Built-in templates added; documents from an earlier build's folder brought in | `src/main/ipc/comms.ts:72-90` |
+| `references.reminders` (`REFERENCES_REMINDERS`) | 180 s / 12 h | Renewal and authorisation notices | `src/main/ipc/references.ts:55` |
 | `integrations.companiesHouse` | watch start/stop | `companiesHouse.changed`, `companiesHouse.checkProgressed` | `src/main/ipc/integrations.ts` |
 | `appearance.osTheme` | OS event | `appearance.osChanged`; recolours the window | `src/main/ipc/appearance.ts` |
 
@@ -344,9 +345,9 @@ stateDiagram-v2
 | Asked | Sidebar **Sign out** (`auth.signOut`, public) | Session ended | `auth.status` invalidated → sign-in |
 | Idle in the window | `IdleWarning` clock reaches the idle limit | `auth.signOut { reason: 'idle' }` | Notice `idle` |
 | Idle in the background | `auth.idleSignOut` job | Ends the session after the idle time plus `IDLE_GRACE_SECONDS` = 60 | `session.ended` → notice |
-| Locked, access removed, expired | Main process ends the session | `session.ended { reason }` | Notice by reason |
+| Locked, access removed, expired | Main process ends the session | `session.ended { reason }` (reasons `signed_out`, `idle`, `access_removed`, `expired`, `locked`: `src/shared/ipc/events.ts:22`) | Notice by reason |
 | Any refused call | `unauthenticated` from any channel | — | Gate re-reads `auth.status` |
-| Page gone | Renderer process gone | `endSessionForSender` | — |
+| Window closed | The main window's web contents are destroyed (`destroyed`) | `endSessionForSender` | — |
 
 ### 6.3 Idle sign-out
 
@@ -476,8 +477,8 @@ Providers asked in order (`navigation/searchProviders.ts`); results show in this
 | Provider | Heading | Minimum characters | Channel | Opens |
 |---|---|---|---|---|
 | clients | Clients | 1 | `clients.search` | `clientFile { clientId }` |
-| references | Whose reference is this? | 4 (`LOOKUP_MIN_LENGTH`) | `references.lookup` | `clientFile { clientId }` |
-| compliance | Deadlines | 2 | `deadlines.list` | Shortcuts ("my…", "over…", "unassigned") → `deadlines` with params; a deadline → `clientFile { clientId, tab: 'deadlines' }` |
+| references | Whose reference is this? | 4 (`LOOKUP_MIN_LENGTH`) | `references.lookup` | A client's reference → `clientFile { clientId, tab: 'references' }`; the practice's own → `settings { section: 'firm' }` (firm details) or `practice` |
+| deadlines | Deadlines | 2 | `deadlines.list` | Shortcuts ("my…", "over…", "unassigned") → `deadlines` with params; a deadline → `clientFile { clientId, tab: 'deadlines' }` |
 | work | Tasks and invoices | 2 | `invoices.list`, `tasks.list` | Shortcuts → `tasks { assignee: 'me' }`, `billing { tab: 'owed' }`, `wip`; an invoice → `billing { tab: 'invoices', invoice }`; a task → `tasks { task }` |
 | screens | Screens | 0 | none | Every route the person can open that needs no parameter |
 
@@ -867,7 +868,7 @@ Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_f
 | Transitions | `licence`, each guide's route (`screens/about/guides.ts`) | current |
 | Loading | "Reading this copy’s details" | current |
 | Error | `LoadProblem` with the default headline "This couldn’t be loaded" and Try again | current |
-| Gap | The phone link is `tel:07555221010`; `isAllowedExternalUrl` accepts only `mailto:` and `https:`, so the click is refused and logged (GAP-AF-09) | gap |
+| Gap | The phone link is `tel:07555221010` (built from `PRODUCT.supportPhone`); `isAllowedExternalUrl` accepts only `mailto:` and `https:`, so the click is refused and logged if it reaches the main window's navigation handler (inferred, not exercised; GAP-AF-09) | gap |
 
 ### 11.24 `settings` — Settings
 
@@ -1057,7 +1058,7 @@ stateDiagram-v2
 | Panel list | `notifications.list { view: 'open', limit: 8 }`; loading "Reading your notifications…"; empty "You’re all caught up."; error "The notifications couldn’t be read. {message}" (no retry: GAP-AF-05) | gap |
 | Open | `openNotification(n)` navigates to `n.route` with `n.routeParams` when the id is a known route; otherwise toast "This notification doesn’t open a screen" | current |
 | Full list | **See all notifications** → `activity { tab: 'notifications' }` (§11.14) | current |
-| Licence reminders | In-app for managers ("The licence ends on {date}" …); desktop once a day; desktop click → `licence` via `licence.reminderOpened` | current |
+| Licence reminders | In-app for partners and managers (audience `managers`) ("The licence ends on {date}" …); desktop once a day; desktop click → `licence` via `licence.reminderOpened` | current |
 
 ---
 
@@ -1085,12 +1086,12 @@ stateDiagram-v2
 | GAP-AF-01 | `src/renderer/src/App.tsx`, `components/layout/AppShell.tsx` | Only the route screen is inside an error boundary. A render error in the Gate, `SignInScreen`, `SetupWizard`, `TitleBar`, `Sidebar`, the banners, `CommandPalette`, `IdleWarning`/`ReauthHost`, `ConfirmHost` or `Toaster` unmounts the React tree and leaves an empty window; the main process reloads only when the renderer process itself dies. | A root boundary around `App`'s children and one around the shell chrome, each with a plain message, **Try again** (remount) and **Restart AETERNA CRM**; the setup wizard and sign-in each inside their own boundary. |
 | GAP-AF-02 | `components/layout/ScreenBoundary.tsx`; `src/main/app/window.ts`; `src/main/system/crash-reports.ts` | Renderer render errors go to `console.error` only; there is no `window.onerror` / `unhandledrejection` handler and the main process does not record `console-message`, so they never reach `logs/` or `crash-reports/`. | Renderer errors (boundaries, `error`, `unhandledrejection`) reported to the main process through a declared write channel (`audited: false`, `allowWhenReadOnly`) and saved as crash reports, without client data. |
 | GAP-AF-03 | `screens/work/BillingScreen.tsx` (lines 41, 99–102) | `billing.summary` has no error branch; on failure the four tiles keep their loading placeholder indefinitely. | On error: tiles replaced by `LoadProblem size="sm"` "The totals couldn’t be worked out" with Try again; the tabs below keep working. |
-| GAP-AF-04 | `screens/data/IssuesScreen.tsx` (lines 45, 61–69) | `issues.summary` has no error branch; tiles stay loading on failure. | As GAP-AF-03. |
+| GAP-AF-04 | `screens/data/IssuesScreen.tsx` (line 45 the query; lines 91–105 the tiles, `loading={!s}`; the only error branch, lines 63–70, is the list's) | `issues.summary` has no error branch; tiles stay loading on failure. | As GAP-AF-03. |
 | GAP-AF-05 | `components/notifications/NotificationBell.tsx` | The panel's error is a line of text with no retry. | `LoadProblem size="sm"` with Try again (`list.refetch()`). |
 | GAP-AF-06 | `components/layout/CommandPalette.tsx` | A provider that throws returns no results, so a failing search reads "Nothing matches …". | A failed provider shows a short line under its heading ("Clients couldn’t be searched just now") while the other providers' results still show. |
 | GAP-AF-07 | `screens/work/TasksScreen.tsx` (`TaskById`) | Opening a task by link draws nothing while it loads; on failure only a toast. | A modal with `Loading` "Opening the task…" and `LoadProblem` with Try again, as `InvoiceDialog` does. |
 | GAP-AF-08 | `screens/home/HomeScreen.tsx` line 367; `screens/security/SecurityScreen.tsx`; `routes.ts` | Home offers **Security** to every role, but `security.minRole` is `manager`, so staff land on "Security isn’t open to you". `SecurityScreen` contains a staff branch that cannot be reached. | Decide one rule and make both agree: either `security.minRole` = `staff` with the staff overview, or Home shows the Security action to managers only and the dead branch goes. |
-| GAP-AF-09 | `screens/about/AboutScreen.tsx` (`PHONE_LINK`); `src/main/app/external-links.ts` | The support phone is a `tel:` link; the allow-list accepts only `mailto:` and `https:`, so it is refused and logged. | Either add `tel:` to the allow-list (with a test) or show the number as copyable text only. |
+| GAP-AF-09 | `screens/about/AboutScreen.tsx` (`PHONE_LINK`); `src/main/app/external-links.ts` | The support phone is a `tel:` link (`AboutScreen.tsx:23`, `:232`); the allow-list accepts only `mailto:` and `https:`, so a `tel:` URL that reaches `openExternalIfAllowed` is refused and logged. That Electron routes the click through `will-navigate` is inferred from the handlers, not exercised (unverified). | Either add `tel:` to the allow-list (with a test) or show the number as copyable text only. |
 | GAP-AF-10 | `screens/clients/ClientFileScreen.tsx` | With no `clientId` the file shows a plain panel of text. | `EmptyState` "No client chosen" with **Open the client list** and the Go to… hint. |
 | GAP-AF-11 | `screens/calendar/CalendarScreen.tsx` | While `calendar.range` loads only the summary line changes ("Reading the deadlines and tasks…"); the grid shows days with no items, which reads as empty. | Day cells in a loading style (or `Skeleton`) until the range is read. |
 | GAP-AF-12 | `src/main/app/window.ts` | No handler for an unresponsive (hung) page. | On `unresponsive`: log it, record a crash report, and offer Wait / Reload after a delay; on `responsive`: log. |

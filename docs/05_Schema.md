@@ -1,6 +1,6 @@
 # 05 — Database schema and data-access security
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `8a01ebf`; last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **Schema source:** a database freshly migrated with every migration in `src/main/db/migrations/` (15 applied, 54 tables, 731 columns, 131 foreign keys, 133 indexes, 2 triggers, 0 views)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `50457fa` (code identical to `8a01ebf`; `50457fa` adds documentation only, and the last code commit is `17f12eb`); last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **Schema source:** a database freshly migrated with every migration in `src/main/db/migrations/` (15 applied, 54 tables, 731 columns, 131 foreign keys, 133 indexes, 2 triggers, 0 views)
 
 > **How this document relates to the others.** This is the fifth of the numbered specification set (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code and a schema dump of a freshly migrated database: every statement of current behaviour cites the file it comes from. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and who owns what) remain the detailed references**; this document points to them rather than repeating them. Where this document and the code disagree, the code describes what happens today and this document describes what is required.
 
@@ -40,7 +40,7 @@ This document specifies the practice database: every table, column, constraint, 
 | **Staff** | `roles.ts` (rank 1) | Only the clients assigned to them (`clients.assigned_to`) and those clients' records. |
 | **Vendor** — Bitopi Services Limited | `tools/licence-generator/` | Nothing in the practice database. Licence keys the vendor signs are recorded in `licence_keys` and the sealed `licence_state`; the vendor's signing key never touches the app (`src/main/licence/public-keys.ts` holds only public keys). |
 
-The *system actor* (`SYSTEM_ACTOR`, `src/main/access/audit.ts:29`) writes on no person's behalf: background jobs such as the Companies House check, the vault's idle lock and the notification scheduler.
+*System actors* (`actor_kind = 'system'`) write on no person's behalf: `SYSTEM_ACTOR` (`'AETERNA CRM'`, `src/main/access/audit.ts:29`) for the vault's idle lock (`src/main/references/vault.ts:156`), seeding built-in templates (`src/main/records/comms/templates.ts:175`) and documents-folder upkeep (`src/main/records/comms/documents-folder.ts:80`); a `'Deadline check'` variant for the deadline job (`src/main/ipc/compliance.ts:73`); and `CH_ACTOR` (`'Companies House check'`, `src/main/integrations/companies-house/watch.ts:36`) for the Companies House check. The notification scheduler writes no audit entries of its own.
 
 ---
 
@@ -50,13 +50,13 @@ The *system actor* (`SYSTEM_ACTOR`, `src/main/access/audit.ts:29`) writes on no 
 
 | Property | Value | Source |
 |---|---|---|
-| Engine | SQLite via `better-sqlite3-multiple-ciphers` 12 | `package.json`; `src/main/db/connection.ts` |
+| Engine | SQLite via `better-sqlite3-multiple-ciphers` 12.11.1 (pinned) | `package.json:31`; `src/main/db/connection.ts` |
 | Location | `aeterna.db` with its key file `database-key.json` beside it, in the data folder (`app.getPath('appData')/AETERNA CRM`, or `AETERNA_DATA_DIR`) | `src/main/app/paths.ts:27`, `:28`; `docs/ARCHITECTURE.md` (Start-up, step 2) |
 | Encryption | SQLCipher 4 settings (`cipher = 'sqlcipher'`, `legacy = 4`) with a raw 256-bit key from `database-key.json` | `connection.ts:52` (`applyKey`) |
 | Connection pragmas | `busy_timeout = 5000`, `journal_mode = WAL`, `foreign_keys = ON`, `synchronous = NORMAL` | `connection.ts:63` (`applyConnectionPragmas`) |
 | Who opens it | The main process only, once, at start-up step 3; services take `db` as a parameter | `connection.ts:200`, `:280` (`getDb`) |
-| Integrity | `PRAGMA quick_check` on open; a file that fails is set aside with its `-wal`/`-shm`, never emptied or replaced | `connection.ts:110`, `:200` |
-| Tests | Unencrypted in-memory database with the same pragmas (`openMemoryDatabase`), every migration applied, a partner, a manager and a staff user seeded (`tests/helpers/db.ts`) | `connection.ts:267` |
+| Integrity | `PRAGMA quick_check` on open. A file that opens but fails the check is set aside (renamed) with its `-wal`/`-shm` as a matching set and a new database is started, with a notice saying where the old one went; a file that cannot be opened at all (wrong or missing key, not a database) is never renamed, emptied or replaced, and start-up stops | `connection.ts:1`–`:18`, `:110`, `:200` |
+| Tests | Unencrypted in-memory database with the same pragmas except WAL (`openMemoryDatabase` passes `wal: false`), every migration applied, a partner, a manager and a staff user seeded (`tests/helpers/db.ts`) | `connection.ts:267` |
 
 The renderer has no database access of any kind. Every read and write is an IPC call to a handler in the main process.
 
@@ -69,7 +69,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | Row-Level Security (database-enforced row policies) | **None in the engine.** SQLite has no RLS. Row access is enforced in the main process by `src/main/access/policy.ts`: `requireRole()` (`:21`), `requirePartnerToDelete()` (`:31`), `assertClientAccess()` (`:44`) for a single client's record and `clientScopeSql()` (`:65`) for lists. Every domain's service calls them; see §7. | Current, by convention per handler (GAP-SC-09) |
 | Database roles and grants | None. There is one connection with full rights, held by the main process. | Current; by design |
 | API gateway / middleware | The IPC registry, `src/main/ipc/registry.ts:87` (`dispatch`): channel exists → session for the calling window → signed in unless `auth: 'public'` → licence read-only gate for writes → handler; errors become plain `Result`s; unaudited writes are noticed (`:107`–`:115`). | Current |
-| CORS | No HTTP origin to protect. The equivalents: the Content-Security-Policy in `src/renderer/index.html:6` (`default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `frame-src 'none'`, `form-action 'none'`); the preload's single bridge `window.aeterna` (`src/preload/index.ts:53`), which refuses any channel not in `CHANNELS` (`:29`) or event not in `EVENTS` (`:35`); IPC accepted only from the app's own top frame (`isTrustedSender`, `src/main/index.ts:134`; `registry.ts:144`); and the external-link allow-list (`src/main/app/external-links.ts`: `mailto:`, `https://wa.me`, and `https` to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains). | Current |
+| CORS | No HTTP origin to protect. The equivalents: the Content-Security-Policy meta tag in `src/renderer/index.html:5`–`:8` (`default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `frame-src 'none'`, `form-action 'none'`); the preload's single bridge `window.aeterna` (`src/preload/index.ts:53`), which refuses any channel not in `CHANNELS` (`:29`) or event not in `EVENTS` (`:35`); IPC accepted only from the app's own top frame (`isTrustedSender`, `src/main/index.ts:134`; `registry.ts:144`); and the external-link allow-list (`src/main/app/external-links.ts`: `mailto:`, `https://wa.me`, and `https` to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains). | Current |
 | Encryption at rest | SQLCipher for the whole file, plus field-level sealing for the most sensitive values and a passphrase vault for stored logins (§8). | Current; key custody is a gap (GAP-SC-11) |
 | Typed API schema (OpenAPI, GraphQL SDL) | The typed channel contract in `src/shared/contracts/<domain>.ts`, composed in `src/shared/ipc/contract.ts`. | Current |
 | ORM / generated row types | None: hand-written SQL and hand-written row interfaces (§3.4). | GAP-SC-01 |
@@ -81,7 +81,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 ### 3.1 STRICT tables
 
-**All 54 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:12`). The schema uses three types only: `TEXT` (493 columns), `INTEGER` (236) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+**All 54 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (493 columns), `INTEGER` (236) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
 
 ### 3.2 Column conventions
 
@@ -93,11 +93,11 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | Instant | `TEXT`, ISO 8601 UTC with milliseconds, `2026-10-20T15:36:18.992Z` | Default `NOW` = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`; **no CHECK on shape** | `NOW`, `nowIso()` `sql.ts:4`, `:26` | Current; unchecked (GAP-SC-06) |
 | Boolean | `INTEGER` 0/1 | `CHECK (c IN (0, 1))` | `boolCheck()` `sql.ts:12` | Current on every yes/no column |
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
-| Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:11`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
+| Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
 | Vault sealed | `TEXT` `vault1:<base64>` | `CHECK (… GLOB 'vault[0-9]*:*')` | local `vaultSealed()` in 0901 | Current (2 columns) |
-| Row timestamps | `created_at` everywhere, `updated_at` where rows change | `NOT NULL DEFAULT NOW` | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
+| Row timestamps | `created_at` on 52 of 54 tables (not `notification_seen`, which has `seen_at`, or `schema_migrations`, which has `applied_at`); `updated_at` on 39 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
 | Who changed it | `created_by`, `updated_by` → `users(id) ON DELETE SET NULL` | FK | local `BY` constant per migration | Current |
-| Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; index `clients_name` | — | Current |
+| Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; indexes `clients_name` and `sign_in_events_username` | — | Current |
 | Enumerations | `TEXT` | `CHECK (c IN (…))` with the list written out in the migration "so this migration never changes once released" (e.g. `0501_compliance.ts:21`–`:22`) | — | Current; drift risk (GAP-SC-02) |
 
 SQLite passes a `CHECK` whose result is NULL, so a nullable column with `CHECK (c IN (…))` also accepts NULL. The column tables in §6 say "(or null)" wherever that applies.
@@ -107,7 +107,7 @@ SQLite passes a `CHECK` whose result is NULL, so a nullable column with `CHECK (
 Beyond column CHECKs, the schema itself holds these business rules (all listed per table in §6):
 
 - **State coherence** — e.g. an invoice's number, prefix, sequence and issue time come together and only drafts lack them (`invoices`, four CHECKs); a closed task has `done_at` and an open one does not (`tasks`); an open deadline has no `done_at` (`deadlines`).
-- **Reasons required** — waiving an issue, waiving an onboarding requirement, marking a deadline not needed and cancelling an invoice each need a non-blank reason.
+- **Reasons required** — waiving an onboarding requirement, marking a deadline not needed and cancelling an invoice each need a non-blank reason (`length(trim(…)) > 0`). Waiving a data issue needs a reason that is not NULL, but the schema does not refuse a blank one (`data_issues`: `CHECK (status <> 'waived' OR waived_reason IS NOT NULL)`).
 - **AML** — a high-risk check cannot be saved without enhanced due diligence (`aml_checks`: `CHECK (risk_level <> 'high' OR edd_done = 1)`).
 - **Uniqueness by meaning** — one primary contact per client, one active consent per client, one submission per deadline, one Pensions Regulator letter code per employer, one PAYE reference per client case-insensitively (partial and expression UNIQUE indexes).
 - **Append-only audit** — two triggers (§9).
@@ -186,7 +186,7 @@ There are no down-migrations. Recovery from a bad release is by restoring a back
 
 ### 5.1 The shape
 
-`clients.id` is the hub: 28 foreign keys point at it. `users.id` is the other: 88 foreign keys point at it, 67 of them `created_by`/`updated_by`-style stamps. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
+`clients.id` is the hub: 28 foreign keys point at it. `users.id` is the other: 88 foreign keys point at it — 67 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 18 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
 
 ```
 users ─┬─< sessions, notifications(recipient), assistant_conversations      (CASCADE: personal)
@@ -561,7 +561,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Every change the Companies House check or stream noticed for a client company, recorded once, with red flags marked. Each change recorded once (`change_key` UNIQUE), however often the stream repeats it. |
+| Purpose | Every change the Companies House check or stream noticed for a client company, recorded once (`change_key` UNIQUE), however often the stream repeats it, with red flags marked. |
 | Grain | One row per change noticed at Companies House. |
 | Created by | `1201_companies_house` (`src/main/db/migrations/1200_integrations/1201_companies_house.ts`) |
 | Owning domain | integrations |
@@ -686,7 +686,7 @@ Columns:
 | `utr` | TEXT |  |  |  |  |
 | `nino_enc` | TEXT |  |  | field-crypto sealed value `v<n>:…` (or null) | **sealed** (field-crypto, context `client_members.nino`, `rows.ts:39`) |
 | `date_of_birth` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
-| `share_basis_points` | INTEGER |  |  | 0–10000 (or null) | A share as hundredths of a per cent: 3333 is 33.33%. hundredths of a per cent: 3333 is 33.33% |
+| `share_basis_points` | INTEGER |  |  | 0–10000 (or null) | A share as hundredths of a per cent: 3333 is 33.33%. |
 | `capital_pence` | INTEGER |  |  |  | money, whole pence; no sign CHECK (GAP-SC-07) |
 | `appointed_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
 | `resigned_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
@@ -843,7 +843,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Returns sent to HMRC, with references and outcomes. A record the practice must keep. A record the practice must keep: no CASCADE, so a client with submissions cannot be deleted; only a partner deletes one (`src/main/records/compliance/hmrc.ts`). |
+| Purpose | Returns sent to HMRC, with references and outcomes. A record the practice must keep: no CASCADE, so a client with submissions cannot be deleted; only a partner deletes one (`src/main/records/compliance/hmrc.ts`). |
 | Grain | One row per submission to HMRC. |
 | Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`) |
 | Owning domain | compliance |
@@ -896,7 +896,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Onboarding requirements a person marked provided or waived (with a reason). The gaps themselves are worked out from the record each time. The gaps themselves are worked out from the client record each time; only the manual marks are stored. |
+| Purpose | Onboarding requirements a person marked provided or waived (with a reason). The gaps themselves are worked out from the client record each time; only the manual marks are stored. |
 | Grain | One row per requirement marked by hand. |
 | Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`) |
 | Owning domain | compliance |
@@ -1039,7 +1039,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Auto-enrolment duties, the provider and the declaration of compliance. The duties start date drives the re-declaration deadlines. The duties start date drives the re-declaration deadlines (compliance). |
+| Purpose | Auto-enrolment duties, the provider and the declaration of compliance. The duties start date drives the re-declaration deadlines (compliance). |
 | Grain | One row per pension scheme. |
 | Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
 | Owning domain | clients (compliance reads `duties_start_date`) |
@@ -1576,7 +1576,7 @@ Indexes:
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
 | Client link (dictionary) | none |
-| Data explorer | everyone (staff: their clients' rows only) |
+| Data explorer | everyone (no client link, so staff see every row; `src/main/import/explorer.ts:48`) |
 
 Columns:
 
@@ -1611,7 +1611,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Files stored for each client in the documents folder, included in backups. A record the practice must keep. Files copied into the data folder's documents folder, one folder per client, recorded by a path relative to that folder. Records the practice must keep. |
+| Purpose | Files stored for each client in the documents folder, included in backups: copied into the data folder's documents folder, one folder per client, and recorded by a path relative to that folder. A record the practice must keep. |
 | Grain | One row per stored document. |
 | Created by | `0801_comms` (`src/main/db/migrations/0800_comms/0801_comms.ts`) |
 | Owning domain | comms |
@@ -1716,7 +1716,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Whether the practice is authorised for each tax, how, the dates, and whether a posted code is waiting. The code itself is sealed in the vault and never shown here. One row per client per tax service. The code HMRC posted is sealed under the vault key until the authorisation is active. |
+| Purpose | Whether the practice is authorised for each tax, how, the dates, and whether a posted code is waiting. One row per client per tax service. The code HMRC posted is sealed under the vault key until the authorisation is active, and is hidden from the Data explorer. |
 | Grain | One row per tax service per client. |
 | Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
 | Owning domain | references |
@@ -1919,7 +1919,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | How the vault key is derived from the passphrase, and a check value. Never the key or the passphrase. One row per passphrase version: scrypt parameters, salt and an HMAC verifier. Never the key or the passphrase (`src/main/references/vault.ts:1`). |
+| Purpose | How the vault key is derived from the passphrase, and a check value: one row per passphrase version, holding the scrypt parameters, salt and an HMAC verifier. Never the key or the passphrase (`src/main/references/vault.ts:1`). |
 | Grain | One row per vault key version. |
 | Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
 | Owning domain | references |
@@ -2107,7 +2107,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Single-use, expiring invitations to join the practice, stored only as hashes. Only the token's hash is stored. `accepted_at` and `cancelled_at` are mutually exclusive. |
+| Purpose | Single-use, expiring invitations to join the practice, where only the token's hash is stored. `accepted_at` and `cancelled_at` are mutually exclusive. |
 | Grain | One row per invitation. |
 | Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds index `invites_open`) |
 | Owning domain | auth |
@@ -2451,7 +2451,7 @@ Columns:
 | `bytes` | INTEGER | yes |  | ≥ 0 |  |
 | `key_fingerprint` | TEXT | yes |  | key fingerprint `XXXX-XXXX` (upper-case hex) |  |
 | `app_version` | TEXT | yes |  |  |  |
-| `schema_version` | TEXT |  |  |  | The newest schema change in the backed-up database. newest migration id in the backed-up database |
+| `schema_version` | TEXT |  |  |  | The newest migration id in the backed-up database. |
 | `clients` | INTEGER | yes | `0` | ≥ 0 |  |
 | `documents` | INTEGER | yes | `0` | ≥ 0 |  |
 | `documents_bytes` | INTEGER | yes | `0` | ≥ 0 |  |
@@ -2490,7 +2490,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Fingerprints of stored documents, so a backup reads a document again only when it has changed. Keyed by the document's relative path, so a backup re-reads only changed documents. |
+| Purpose | Fingerprints of stored documents, so a backup reads a document again only when it has changed. Keyed by the document's relative path. |
 | Grain | One row per stored document. |
 | Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`) |
 | Owning domain | backup |
@@ -2723,7 +2723,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Each signed-in window and how it ended. The session id never leaves the main process. One row per signed-in window. The id never leaves the main process (0001 comment; resolved per window in `src/main/ipc/context.ts`). |
+| Purpose | One row per signed-in window and how it ended. The session id never leaves the main process (0001 comment; resolved per window in `src/main/ipc/context.ts`). |
 | Grain | One row per signed-in window. |
 | Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
 | Owning domain | auth |
@@ -2961,7 +2961,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `data_issues` | everyone | Client access; practice-wide issues (no client) managers+ only | Status and note: client access (system raises and resolves) | Never deleted by a channel (resolved or waived) | `records/aml/issues.ts` (`scopeFor`, line 145) |
 | `tasks` | everyone | Staff: tasks on their clients, given to them, or their own client-less tasks; managers and partners: all | Same rule (`taskFor()` also guards `assignTasks()`) | Same rule | `records/work/tasks.ts` (`taskFor`, line 130) |
 | `wip_entries` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/work/wip.ts` |
-| `invoices` | everyone | Client access | Client access | Drafts: client access. Issued: **partner only**; refused while credit notes point at it; blocks client delete | `records/work/invoices.ts` |
+| `invoices` | everyone | Client access | Client access | Drafts: client access. Issued: **partner only**. Either is refused while credit notes point at it; blocks client delete | `records/work/invoices.ts` |
 | `invoice_lines` | everyone | Client access (via the invoice) | With the invoice | With the invoice (CASCADE) | `records/work/invoices.ts` |
 | `receipts` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/work/receipts.ts` |
 | `communications` | everyone | Client access (lists via clientScopeSql) | Log: client access. Edit: the author or manager+ | The author or manager+ | `records/comms/communications.ts` |
@@ -3013,13 +3013,13 @@ Deleting a client needs a manager or partner with access to it (`clients.ts:604`
 | `aml.checks` | `aml_checks` | `src/main/ipc/aml.ts:34` |
 | `comms.documents` | `documents` | `src/main/ipc/comms.ts:60` |
 | `references.consents` | `credential_consents` | `src/main/ipc/references.ts:60` |
-| *schema fallback* | any table whose foreign key to `clients` is neither CASCADE nor SET NULL and is not covered above | `blockingReferences()`, `hooks.ts:70` |
+| *schema fallback* | any table whose foreign key to `clients` is neither CASCADE nor SET NULL and is not covered above | `blockingReferences()`, `hooks.ts:69` |
 
 The seven NO ACTION foreign keys to `clients` (§5.2) are exactly the seven tables above, so the fallback finds nothing extra today; it exists so a new kept table cannot be missed. Partner-only deletion of the kept records themselves:
 
 | Record | Rule | Source |
 |---|---|---|
-| Invoice or credit note | A draft: anyone with client access. Issued: partner only, and refused while credit notes point at it | `src/main/records/work/invoices.ts` (`deleteInvoice`) |
+| Invoice or credit note | A draft: anyone with client access. Issued: partner only. Draft or issued, refused while credit notes point at it | `src/main/records/work/invoices.ts` (`deleteInvoice`) |
 | Receipt | Partner only | `src/main/records/work/receipts.ts` (`deleteReceipt`) |
 | Work in progress | Partner only | `src/main/records/work/wip.ts` (`deleteWip`) |
 | HMRC submission | Partner only | `src/main/records/compliance/hmrc.ts` (`deleteSubmission`) |
@@ -3138,7 +3138,7 @@ The import engine seals and opens with the same contexts (`src/main/import/core/
 | No edits or deletions through SQL | Triggers `audit_log_append_only_update` (BEFORE UPDATE) and `audit_log_append_only_delete` (BEFORE DELETE) both `RAISE(ABORT, 'The audit log can only be added to.')` | `0001_core.ts:284`–`:287`; `tests/main/schema.test.ts:36` |
 | No foreign keys | Entries outlive the people and clients they name | `0001_core.ts:263` (comment) |
 | Uniqueness | `hash` is UNIQUE; `prev_hash` and `hash` are exactly 64 characters | schema (§6.11) |
-| Every write audited | The registry compares `total_changes()` and the newest audit id before and after each write channel; a change without an entry is reported (`onUnauditedWrite`: a test failure under `createTestIpc`, a warning in the app's log otherwise) | `registry.ts:66`–`:71`, `:107`–`:115` |
+| Every write audited | The registry compares `total_changes()` and the newest audit id before and after each write channel; a change without an entry is reported (`onUnauditedWrite`: a test failure under `createTestIpc`, a warning in the app's log otherwise) | `registry.ts:67`–`:71`, `:107`–`:115` |
 | Detection: `verifyAuditChain()` | Walks every entry from the genesis hash and the head, and names the first entry that is `changed` (content no longer matches its hash), `missing_before` (a gap in ids), `reordered` (`prev_hash` does not follow), `missing_at_end` (head is beyond the last row) or `added_outside` (rows after the head) | `audit.ts:205`; tests `audit.test.ts:50`–`:139` |
 | Who checks | Security → Audit log (`aml.*` audit channels: see, check, export CSV; manager+) and the Security overview | `src/main/records/aml/audit-log.ts`; `src/main/records/analytics/security.ts:125` |
 
@@ -3156,7 +3156,7 @@ The import engine seals and opens with the same contexts (`src/main/import/core/
 |---|---|---|---|---|
 | GAP-SC-01 | Type safety | No generated row types or schema description; ~60 hand-written `…Row` interfaces cast with `as`; the compiler cannot see a renamed or retyped column (§3.4). | A schema description generated from a freshly migrated database, checked in, with a staleness test; row types derived from it or a typed query layer. | Medium |
 | GAP-SC-02 | Type safety | Enum lists in migrations are module-private copies of TypeScript unions with no test that they agree; `0801_comms.ts` imports `DEFAULT_TEMPLATES`, so a fresh install's seed changes when that constant does (§3.4). | A test per CHECK list comparing it with its union; migrations seed from data written into the migration. | Low |
-| GAP-SC-03 | Indexes | No index on two foreign keys that a client deletion walks: `notifications.client_id` (CASCADE) and `assistant_conversations.client_id` (SET NULL); each client delete scans those tables. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`) — rare (person removal only). `payroll_schemes.payroll_contact_id`, `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are also unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
+| GAP-SC-03 | Indexes | No index on two foreign keys that a client deletion walks: `notifications.client_id` (CASCADE) and `assistant_conversations.client_id` (SET NULL); each client delete scans those tables. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`, `backups.made_by`/`tested_by`, `recovery_sheets.user_id`, `licence_keys.entered_by`) — rare (person removal only); so does SQLite's own ON DELETE handling of the 68 unindexed `*_by` columns on `users` when a person is removed. `payroll_schemes.payroll_contact_id`, `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are also unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
 | GAP-SC-04 | Indexes | No test asserts that every foreign key has a covering index or a recorded reason not to. | A schema test listing foreign keys without a leading index, against an allow-list with reasons. | Low |
 | GAP-SC-05 | Orphans | `ch_company_state` (keyed by company number, no foreign key) keeps a row after the client is deleted or its number changes; polymorphic references (`audit_log`, `data_issues`, `import_links`, `import_changes`) have no referential check by design. | A documented clean-up for `ch_company_state` rows no client references, or a statement that they are kept on purpose. | Low |
 | GAP-SC-06 | Value checks | Instants (`*_at`) have no shape CHECK; `import_batches.plan_date` is a civil date by comment with no `dateCheck`; tax years check shape only (`2026-99` passes). | `CHECK` on instants (`GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z'`), `dateCheck('plan_date')`, and a tax-year rule that the second part is the first plus one, in a new migration (table rebuild with `foreignKeys: 'off'`). | Low |

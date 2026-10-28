@@ -48,5 +48,6 @@ Commits are on `claude/aeterna-crm-build`. Earlier rounds (foundation, design, a
 | 17 | `62dc673` | Installer | Final source | Windows x64 installer, 89.4 MB, unsigned. SHA-256 `ef91e660dff93bcfd0b58d18531e3af33a7d3261f146b8860d4552e72a8e1980`. | Nothing |
 | 18 | `17f12eb` | Full check | The vendor's signing key (id 0) trusted by installed copies, after `npm run licence -- init` | 1,491 tests pass; build and smoke pass; no lint warnings | The trusted-keys test pinned an empty list; it now checks the file is exactly what the tool writes and never trusts the development key |
 | 19 | `17f12eb` | Installer | Same source | Windows x64 installer, 89.4 MB, unsigned; the packaged app carries public key id 0. SHA-256 `4b53af94bdf2480516b7932d98d0ea13973d2fd1b3156d5417a61ea956c4b9e3`. | Nothing |
+| 20 | `8a01ebf` (code as at pass 19; only `CLAUDE.md` changed) | Review | Gap analysis of the whole codebase against production standards and the new `CLAUDE.md` rules, with the six spec documents reverse-engineered from the code and fact-checked against it (97 corrections) | 12 green, 18 red (1 not reproduced), 16 drift items; 317 tasks planned. See `docs/GAP_ANALYSIS.md` and `docs/06_Plan.md` | Nothing: no code changed. The findings are scheduled in `docs/06_Plan.md` |
 
-Last pass: **19, on `17f12eb`**.
+Last pass: **20, on `8a01ebf`** (a review; the last code pass is 18, on `17f12eb`).
