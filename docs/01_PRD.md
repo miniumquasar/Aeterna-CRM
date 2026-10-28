@@ -336,6 +336,11 @@ Acceptance criteria:
 | US-IMP-01 | As a partner, I want to bring in the master workbook and see exactly what will happen before anything is written. |
 | US-IMP-02 | As a partner, I want to undo an import that went wrong. |
 | US-IMP-03 | As a manager, I want to browse every register read-only. |
+| US-IMP-04 | **Target (Phase 5).** As a partner, I want what the import held back — email addresses it could not attribute, logins with no matching client — kept for a set time behind my password, so I can attach each to a client or discard it. |
+| US-IMP-05 | **Target (Phase 5).** As a partner, I want periods the workbook listed with no outcome kept on each client's file as history, hidden from the worklist, so nothing shows as overdue that isn't and nothing is lost. |
+| US-IMP-06 | **Target (Phase 5).** As a partner, I want to leave chosen clients or sheets out of an import and bring them in later by running the import again. |
+| US-IMP-07 | **Target (Phase 5).** As a partner, I want to load the workbook's logins into the vault at any time, not only right after an import. |
+| US-IMP-08 | **Target (Phase 5).** As anyone working through the data issues, I want to see them by kind, act on a whole kind at once, go straight to the record, and fix a two-value issue in one click. |
 
 Acceptance criteria:
 - Recognised only with the sheets Clients, Contacts, Deadline_Calendar and Self_Assessment (`REQUIRED_SHEETS`, `master-workbook.ts:42`).
@@ -344,6 +349,8 @@ Acceptance criteria:
 - Undo applies to the most recent import only, and is refused while an imported row has since been edited, naming it (`src/main/import/core/engine.ts:22`, `:585`).
 - Workbook passwords go into the vault only through its loader: preview shows outcomes and counts, never a password; permission for waiting clients in one step; load exactly what was previewed (`src/main/references/workbook.ts`).
 - Data explorer: only tables in the data dictionary; hidden columns never leave the main process; sealed columns leave as "held" or null; masked columns leave as their last two characters and can't be searched or sorted; staff see their own clients' rows (`src/main/import/explorer.ts`).
+- **Target (Phase 5; `docs/07_Onboarding_Corrections.md`).** Held rows live in `import_held_rows`, sealed, with a retention date (OD-20) and the states held / attributed / discarded / expired; showing one needs a recent password re-entry and is audited without the value; discarding works while read-only. Historic periods are `deadlines` rows with `historic = 1`, hidden by `openWhere()`. An omission set (clients, optional sheets) is bound into the plan fingerprint and recorded on the batch. The passwords panel is reachable whenever a recognised workbook is chosen after an import (P3.94a). Security model: `07_Onboarding_Corrections.md` §10.
+- **GAP-15.** Of what the import leaves out, two kinds (unattributed email addresses, historic open periods) are dropped with no way to recover them in the app, and two (passwords, login IDs) are reachable only in the render after a commit while the report says they are "never part of the import" (`src/main/import/adapters/master-workbook.ts:775-776`, `:808-819`; `src/main/import/core/project.ts:216-219`; `src/renderer/src/screens/import/ImportFlow.tsx:173-183`). **Required:** the correction area of `07_Onboarding_Corrections.md` (Phase 5) and the wording and reachability fixes P3.94a, P3.111a, P3.111b.
 - **GAP-08.** The Import route and Settings → Import are partner-only (`routes.ts`, `sections.ts`), while preview and report are allowed to managers in the main process (`import/service.ts:81-131`); managers cannot reach a capability the code grants them. **Required:** one rule.
 
 ### 4.12 insights — Home, activity, notifications, calendar
@@ -504,6 +511,8 @@ Every write channel is refused centrally with `read_only` unless flagged `allowW
 | Exports and prints: audit CSV, risk CSV, practice report PDF, invoice print/PDF, import report | Vault set-up, storing logins, printing the passphrase sheet |
 | Reveals: `clients.reveal`, `aml.reveal`, `vault.reveal`, `references.revealAuthorisationCode`; vault unlock, passphrase change, permission withdrawal | Import commit and undo |
 
+**Target (Phase 5, P5.23).** `import.revealHeld` (a look) and `import.discardHeld` (deleting held personal data) join the allowed-while-read-only list; `import.attributeHeld`, `deadlines.setHistoric` and `deadlines.sweep` are refused (`docs/07_Onboarding_Corrections.md` §10).
+
 **GAP-11 (policy versus code).** The policy says "sign-in, backups, settings and licence entry keep working" (`src/shared/contracts/licence.ts` header; `tools/licence-generator/README.md`; `docs/ADMIN-GUIDE.md` §5). In code, several settings are refused: email, Companies House, assistant, billing numbering, practice identifiers and vault set-up. **Required:** either flag those settings `allowWhenReadOnly` or change the policy text to list exactly what stays open.
 
 ### 6.4 Keys and loophole defences
@@ -613,7 +622,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-16 | Comms | No drag-and-drop for adding documents | Reported |
 | KL-17 | References | The vault's idle lock is checked lazily; the lock is recorded in the audit log only at the next touch | Reported |
 | KL-18 | Import | Import route is partner-only, so managers can't reach preview | Verified: `routes.ts` (GAP-08) |
-| KL-19 | Import | Historic periods without a filing date are left out; "filed" with no date is imported as filed on the due date | Reported |
+| KL-19 | Import | Historic periods without a filing date are left out; "filed" with no date is imported as filed on the due date | Reported; the first half is retired by P5.5 (`docs/07_Onboarding_Corrections.md` §6) |
 | KL-20 | Import | Data explorer shows client id, not name | Reported |
 | KL-21 | Import | Only the most recent import can be undone | Verified: `src/main/import/core/engine.ts:585` |
 | KL-22 | Insights | Home's code chunk is about 850 kB because the chart library is bundled there | Reported |
@@ -650,6 +659,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-12 | CI never run; real-Windows install checks not done; unsigned | Run CI; Windows 10/11 checks; signing when a certificate exists |
 | GAP-13 | Level 6 pilot, performance and drills not recorded | Run and record before public release |
 | GAP-14 | Database key protected only by Windows account access | Evaluate DPAPI / OS keychain wrapping |
+| GAP-15 | The import drops unattributed email addresses and historic open periods with no way back, and hides the passwords panel after the commit while saying passwords are never imported | The correction area (`docs/07_Onboarding_Corrections.md`, Phase 5) and P3.94a, P3.111a, P3.111b |
 
 ---
 

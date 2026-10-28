@@ -372,6 +372,7 @@ The renderer either asks first (`ensureRecentReauth`, which skips the question w
 | `vault.printSheet`, `vault.saveSheetPdf` | print the passphrase sheet | `src/main/ipc/references.ts` |
 | `vault.changePassphrase` | change the vault passphrase | `src/main/ipc/references.ts` |
 | `people.resetPassword` | set a temporary password | `src/main/ipc/auth.ts` |
+| `import.revealHeld` (**target**, Phase 5 P5.17) | show a held email address / show a held user ID | `src/main/ipc/import.ts` |
 
 `vault.unlock` is not re-auth protected: it requires the vault passphrase itself (§13.4).
 
@@ -588,6 +589,7 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `licence` | Licence | — | staff | — | `screens/licence/LicenceScreen.tsx` |
 | `assistant` | Assistant | — | staff | `conversation` (id), `clientId` | `screens/assistant/AssistantScreen.tsx` |
 | `about` | About and help | — | staff | — | `screens/about/AboutScreen.tsx` |
+| `importCorrections` (**target**, Phase 5 P5.24) | Import corrections | — | partner (OD-19) | `tab` (`emails` \| `history` \| `logins` \| `issues` \| `leftOut`) | `screens/import/CorrectionsScreen.tsx` (proposed) |
 | `design` | Design gallery | — | staff, development builds only (`devOnly`) | — | `screens/system/DesignGallery.tsx` |
 
 ---
@@ -880,6 +882,10 @@ Every component in the current theme (`screens/system/DesignGallery.tsx`). `canO
 
 ---
 
+### 11.26 `importCorrections` — Import corrections (target, Phase 5)
+
+Not in the code. The screen table (Channels, Tiles, Actions, Transitions, Loading, Empty, Error, assurance copy) is `docs/07_Onboarding_Corrections.md` §4.2; the re-authentication states of its **Show** action are §4.4 there. P5.38 moves both tables here when the screen is current.
+
 ## 12. Settings sections
 
 `SETTINGS_SECTIONS` in `src/renderer/src/screens/settings/sections.ts`; the list shows only sections the role opens; the first one is the default; choosing one does `navigate('settings', { section }, { replace: true })`.
@@ -1014,6 +1020,10 @@ Source: `src/renderer/src/screens/practice/kit.tsx` (`VaultUnlock`, `VaultLine`)
 | Unlocked | Toast "The vault is unlocked" — "It locks itself after 15 minutes without use."; badge "Unlocked until {time}" with **Lock now** (`vault.lock`, toast "The vault is locked") | current |
 | Auto-lock | `useVaultChanged(locksAt)` re-reads at the lock time and on `vault.changed` | current |
 | Reveal | `vault.reveal` (allowed read-only); copied values cleared from the clipboard after `CLIPBOARD_CLEAR_SECONDS` | current |
+
+### 13.4a Show a held value (target, Phase 5)
+
+`import.revealHeld` refuses without a recent password (`forbidden`, field `reauth`); the renderer's `withReauth` opens the §6.4 dialog with the action "show a held email address"; the states are `docs/07_Onboarding_Corrections.md` §4.4.
 
 ### 13.5 Other state-changing dialogs (inventory)
 

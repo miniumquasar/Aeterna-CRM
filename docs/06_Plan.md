@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `50457fa` (code identical to `8a01ebf`; the last code commit is `17f12eb`) · **Last recorded pass:** 19, on `17f12eb` (`docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/onboarding-correction-area` (stacked on `chore/pre-commit-hook`); the last code commit is `037f1ed` · **Last recorded pass:** 22, on `037f1ed` (`docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -35,9 +35,10 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 3 of 58 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 0 of 174 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 0 of 177 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| **All** | | **3 of 317 done** |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 0 of 55 done |
+| **All** | | **3 of 375 done** |
 
 ---
 
@@ -80,6 +81,12 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-16 | Outbound proxy | Every outbound call follows the OS proxy, or none does | `04_TRD.md` §10.6 | GAP-TRD-13 | P2.8 |
 | OD-17 | Ollama loopback endpoint | Accept an unauthenticated loopback responder in the threat model, or verify it | `04_TRD.md` §10.4 | GAP-TRD-19 | P2.50 |
 | OD-18 | GitHub Actions billing | Restore it (5 of the latest 6 runs failed in 4-5 s, before any step; GAP-TRD-21) | `04_TRD.md` §12.6 | GAP-TRD-21 | P1.5 |
+| OD-19 | Who opens Import corrections | (a) partners only; (b) managers too (follows OD-4) — recommended (a), (b) if OD-4 chooses (a) | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.16, P5.24 |
+| OD-20 | Retention for held email addresses | A number of days from the import, then automatic deletion; recommended 90, no per-row extension | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.1, P5.20 |
+| OD-21 | Historic periods | (a) import as `not_needed` with a reason; (b) a `historic` flag on `deadlines` — recommended; (c) a separate table | `07_Onboarding_Corrections.md` §11 | GAP-15, KL-19 | P5.2 |
+| OD-22 | Omission unit | Per client and per optional sheet — recommended; or per row | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.6 |
+| OD-23 | Reveal rule for held values | Recent password re-entry yes/no; partner-only yes/no — recommended yes to both, aligned with OD-7 | `07_Onboarding_Corrections.md` §11; `01_PRD.md` §3.2 | GAP-15, GAP-SC-13 | P5.16, P5.17 |
+| OD-24 | Workbook passwords | (a) loaded from the workbook whenever it is chosen — recommended; (b) sealed into a holding store at import time | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.29 |
 
 ---
 
@@ -2005,6 +2012,15 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-import-flow`
   - Commit: `refactor(import): split ImportFlow into a hook and a presenter`
 
+- [ ] P3.94a Reach the passwords panel whenever a workbook is chosen after an import
+  - Why: `07_Onboarding_Corrections.md` §1, §8; GAP-15. `PasswordsPanel` is mounted only in the render after a commit, while the file token lives (`ImportFlow.tsx:173-183`); Settings → Import's button promises "load the passwords" but leads to a flow that needs another Import
+  - Files: `src/renderer/src/screens/import/ImportFlow.tsx` (or `ImportFlowView.tsx` and `useImportFlow.ts` if P3.94 has run), `src/renderer/src/screens/import/ImportScreen.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P1.1
+  - Acceptance: `ImportFlow` takes an optional `imported: boolean` (ImportScreen passes `status.data.imported`; the wizard passes nothing); when it is true and a recognised file is chosen, the shell "The workbook's passwords" with `PasswordsPanel` shows under the report before Import is pressed, and still after the done panel; with no import in place the panel shows only after the commit, as today; every existing test id and the fold titles are unchanged; the renderer test covers the three cases.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/passwords-panel-reachable`
+  - Commit: `fix(import): reach the passwords panel whenever a workbook is chosen after an import`
+
 - [ ] P3.95 Split the assistant kit
   - Why: R-06 (162 lines; 1 q, 2 m, 1 e, 0 c)
   - Files: `src/renderer/src/screens/assistant/kit.tsx`, `src/renderer/src/screens/assistant/AssistantKitView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantKit.ts` (new)
@@ -2157,6 +2173,24 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-import-kit`
   - Commit: `refactor(import): split the import kit into a hook and a presenter`
+
+- [ ] P3.111a Say in the report which exclusions are loaded later, and where
+  - Why: `07_Onboarding_Corrections.md` §1, §8 (3); GAP-15. The report says passwords are "Never part of the import" while the panel loads them (`master-workbook.ts:775-776`); `ImportExclusion` carries only what, count and reason (`src/shared/contracts/import.ts:101-105`)
+  - Files: `src/shared/contracts/import.ts`, `src/main/import/adapters/master-workbook.ts`, `src/main/import/core/project.ts`
+  - Depends on: P1.1
+  - Acceptance: `ImportExclusion` gains `later?: string` (where and how the data comes in later); Passwords: reason "Not written by the import. Loaded into the vault afterwards, from the workbook, once each client's permission is on record." with `later` "Import → The workbook's passwords (Settings → Import → Import again, or load the passwords)"; Login IDs: reason "Loaded into the vault with the passwords, not into the client record." with the same `later`; the unattributed-emails and historic-periods entries keep their reasons and no `later` until Phase 5; the `what` values are unchanged (`tests/main/import/workbook.test.ts:127`).
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/report-held-wording`
+  - Commit: `fix(import): say which exclusions are loaded later, and where`
+
+- [ ] P3.111b Show "Held for later" and "Left out" apart in the report and the Markdown
+  - Why: `07_Onboarding_Corrections.md` §4.3; GAP-15
+  - Files: `src/renderer/src/screens/import/kit.tsx` (or `ImportKitView.tsx` after P3.111), `src/main/import/core/report.ts`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P3.111a
+  - Acceptance: the fold keeps its title "Not imported, and why" and test id `import-report-excluded` (`tests/renderer/import/screenshots.mjs:144`) and lists two groups — *Held for later* (every exclusion with `later`, each with its `later` sentence) and *Left out* (the rest); `renderMarkdown`'s "## Not imported" gets the same two sub-lists; no button or link inside the fold (the kit stays free of `navigate`); the renderer test asserts both headings and the `later` text.
+  - Verify: `npm test -- tests/renderer/import tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/report-held-wording`
+  - Commit: `fix(import): show what is held for later apart from what is left out`
 
 - [ ] P3.112 Split `screens/data/DataExplorer.tsx`
   - Why: R-06 (234 lines; 2 q, 0 m, 0 e, 0 c)
@@ -3021,12 +3055,530 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 ---
 
+## Phase 5 — Import corrections (after P2.53)
+
+The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`: held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import on purpose, the workbook's logins reachable at any time, and the data-issues workbench. **No task here may start before P2.53 is ticked** (`CLAUDE.md`), and none before the owner decision it names (OD-19 to OD-24) is recorded in `07_Onboarding_Corrections.md` §11. Read `07_Onboarding_Corrections.md` before any of them; its section numbers are cited as §n. Tasks come in pairs where a table or channel and its tests would make four code files: the lettered task carries the tests and must be ticked before the next pair starts. Row types come from `schema.generated.ts` (P1.28), regenerated in the same task as each migration.
+
+### 5A. Schema
+
+- [ ] P5.1 Add the `import_held_rows` table (import migration 1003)
+  - Why: §3.2, §7.1; PRD GAP-15
+  - Files: `src/main/db/migrations/1000_import/1003_import_held_rows.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-20
+  - Acceptance: the table as §7.1 (STRICT; `kind` CHECK `email`/`login`; `status` CHECK `held`/`attributed`/`discarded`/`expired`; `payload_enc` with `encryptedCheck()`; `expires_on` with `dateCheck()`; the two table CHECKs tying `payload_enc` and `resolved_at` to `held`; UNIQUE `(source_system, external_key)`; `client_id` → `clients` ON DELETE CASCADE; `contact_id` → `client_contacts` ON DELETE SET NULL; `resolved_by`, `created_by`, `updated_by` → `users` SET NULL; indexes on `(status, expires_on)` and `(client_id) WHERE client_id IS NOT NULL`); `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; the generated types carry the new row.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-schema`
+  - Commit: `feat(import): add the import_held_rows table`
+
+- [ ] P5.1a Describe `import_held_rows` in the data dictionary and the schema document
+  - Why: `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14`); §7.1
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6.10.4, §7.3, §8.3 — the document edits are not code files
+  - Depends on: P5.1
+  - Acceptance: a `TableSpec` under domain `imports`, grain "row the import held back", `browse: 'managers'`, `orderBy: 'expires_on'`, labels for `payload_enc` ("Held value (sealed)"), `external_key`, `client_ref`, `match_words`; the explorer shows the sealed column as "held" and never the value; `tests/main/import/explorer.test.ts` passes with the 'never' list unchanged; `05_Schema.md` gets the §6.10.4 entry in the per-table form, a §7.3 row and the `import_held_rows.payload` context in §8.3.
+  - Verify: `npm test -- tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-schema`
+  - Commit: `feat(import): describe import_held_rows in the data dictionary`
+
+- [ ] P5.2 Add `deadlines.historic` (compliance migration 0503)
+  - Why: §3.3 (b), §6; PRD KL-19
+  - Files: `src/main/db/migrations/0500_compliance/0503_deadline_historic.ts` (new, proposed id; 0502 is P1.39's), `src/main/db/migrations/0500_compliance/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-21
+  - Acceptance: `ALTER TABLE deadlines ADD COLUMN historic INTEGER NOT NULL DEFAULT 0 CHECK (historic IN (0, 1))` (pattern `0410_client_registers.ts:47`) and `CREATE INDEX deadlines_historic ON deadlines(client_id, period_end) WHERE historic = 1`; existing rows read 0; the three status CHECKs and the UNIQUE key of `0501_compliance.ts:79-82` are untouched; migrate and schema tests pass.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): add the historic flag to deadlines`
+
+- [ ] P5.2a Describe `deadlines.historic` in the dictionary and the schema document
+  - Why: `05_Schema.md` §4.3 rule 9; §6
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6.3.1 — the document edit is not a code file
+  - Depends on: P5.2
+  - Acceptance: the `deadlines` entry lists `historic` under `bools` with the label "Historic (no known outcome)"; the explorer shows Yes/No; `05_Schema.md` §6.3.1 gains the column, the index and the sentence "A historic row is open with no known outcome; it is hidden from every open list (`openWhere`)".
+  - Verify: `npm test -- tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): describe the historic flag`
+
+### 5B. The pipeline: held rows, history, omission
+
+- [ ] P5.3 Carry held email and orphan credential rows in the bundle
+  - Why: §7.2; the rows are counted and dropped today (`src/main/import/adapters/master-workbook.ts:808-819`, `:756`)
+  - Files: `src/main/import/core/canonical.ts`, `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.1a
+  - Acceptance: `CanonicalBundle` gains `heldEmails: CanonicalHeldEmail[]` (key `email:<EMAIL_ID>`, source, `clientRef`, `matchWords`, and the sealed payload fields `address`, `nameOnRecord`, `matchedTo`, `action`, `source`, `notes`) and `heldLogins: CanonicalHeldLogin[]` (key `login:<CRED_ID>`, `clientRef`, `platform`, `loginId`, `lastVerified`, `notes` — no password field exists on the type); an unattributed `Email_Directory` row goes to `heldEmails` instead of only being counted; an orphan `Credentials` row goes to `heldLogins` and still raises its `orphan_row` finding; the `excluded` counts and `what` values are unchanged (`workbook.test.ts:127`); the fixture yields one held email and one orphan login; a test asserts `JSON.stringify(bundle.heldLogins)` contains no password from the fixture.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-pipeline`
+  - Commit: `feat(import): carry held email and orphan credential rows in the bundle`
+
+- [ ] P5.4 Write held rows through the engine, and keep undo whole
+  - Why: §2 (5), §7.2; `engine.ts:598-610` would otherwise refuse an undo after any triage
+  - Files: `src/main/import/core/project.ts`, `src/main/import/core/engine.ts`, `tests/main/import/engine.test.ts`
+  - Depends on: P5.3
+  - Acceptance: `import_held_rows` joins `EntityTable` and `TABLE_ORDER` after `data_issues`; one intent per held row with `match: ['source_system', 'external_key']`, `policy: 'insert_only'`, `payload_enc` as a `$sealed` token with context `import_held_rows.payload`, `expires_on` = plan date + `HELD_RETENTION_DAYS`, status `held`; the engine seals the payload at commit and the plan, snapshot and fingerprint hold only the hash mark (`engine.ts:123-129`); undo excludes the table from `settleRemovedRecord` (`:631`); a per-table bookkeeping set makes `status`, `payload_enc`, `client_id`, `contact_id`, `resolved_at`, `resolved_by` invisible to the "changed after the import" check; `DERIVED_ROWS` gains `import_held_rows: '1 = 1'`; tests: a commit writes the rows, a discard then an undo succeeds and deletes them, a re-import inserts nothing for a row already held, discarded or attributed.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-pipeline`
+  - Commit: `feat(import): write held rows through the engine and undo them with the batch`
+
+- [ ] P5.5 Import archived open periods as historic deadlines, and say so in the report
+  - Why: §6; `project.ts:216-219` drops them today; PRD KL-19
+  - Files: `src/main/import/core/project.ts`, `src/main/import/core/report.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.2a, P3.111a
+  - Acceptance: an archived, open period produces the ordinary `deadlines` intent with `historic: 1` (origin `imported`, status `open`, `done_at` null); the "Historic periods" exclusion becomes a *Held for later* line ("Imported as history on each client's file, hidden from the worklist", with `later` set); the *Open deadlines already past their due date* insight (`report.ts:108-119`) excludes historic periods; the fixture's archived open rows land in `deadlines` with `historic = 1` and never in the open list; `due_date_differs_from_rule` is still not raised for them.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(import): import archived open periods as history`
+
+- [ ] P5.6 Accept an omission set on preview and replay it at commit
+  - Why: §5; the preview request takes only `{ token }` (`src/shared/contracts/import.ts:293`) and the selection replays only `today` (`service.ts:102`, `:118`)
+  - Files: `src/shared/contracts/import.ts`, `src/main/import/service.ts`, `src/main/import/selections.ts`
+  - Depends on: P2.53, OD-22
+  - Acceptance: `import.preview` takes `{ token, omit?: { clientKeys?: string[]; sheets?: string[] } }` (≤ 500 keys, ≤ 20 sheets, a sheet in `REQUIRED_SHEETS` refused `invalid`); `ImportRunOptions` carries `omit`; `Selection.preview` stores it and `commit` replays it; `ImportReport` gains `leftOut: { clientKeys: string[]; sheets: string[]; cascade: Array<{ table: string; label: string; count: number }> }`; a commit after a preview with a different omission set is refused `conflict` like a changed fingerprint.
+  - Verify: `npm test -- tests/main/import/ipc.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): accept an omission set on preview and replay it at commit`
+
+- [ ] P5.7 Apply the omission in the adapter and the projector, and bind it into the fingerprint
+  - Why: §5; the fingerprint covers ops only (`engine.ts:376-381`)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `src/main/import/core/project.ts`, `src/main/import/core/engine.ts`
+  - Depends on: P5.6
+  - Acceptance: `ExtractOptions` gains `skipSheets`: a skipped sheet is not read, so none of its rows, findings or held rows exist; `ProjectOptions` gains `omitClientKeys`: the client intent and every intent whose client token is in the set are dropped and counted per table into `projection.leftOut.cascade`; `planImport(db, sourceSystem, intents, { omitted })` updates the hash with `stable(omitted)` after the ops, so two previews that differ only in the omission set have different fingerprints.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): leave chosen clients and sheets out of a plan, bound into the fingerprint`
+
+- [ ] P5.8 Report what is left out, and record it on the batch and in the audit log
+  - Why: §5
+  - Files: `src/main/import/core/report.ts`, `src/main/import/core/engine.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.7
+  - Acceptance: the report and the Markdown gain *Left out on purpose* ("n clients and k sheets; this also leaves out …" from the cascade; "Run the import again without them to bring them in: only what is missing is added"); `commitImport` writes `omitted` into `import_batches.stats_json` and into the `import.commit` audit entry's `after`; `importStatus` returns each batch's `omitted`; the test commits with one client left out, then re-imports without the omission and sees exactly that client's rows inserted and nothing else changed.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): report and record what an import left out on purpose`
+
+- [ ] P5.9 Pin the omission rules in the engine and IPC tests
+  - Why: §5; `tests/main/import/engine.test.ts:57-66` pins the fingerprint today
+  - Files: `tests/main/import/engine.test.ts`, `tests/main/import/ipc.test.ts`
+  - Depends on: P5.8
+  - Acceptance: same intents, different `omitted` → different fingerprints; a required sheet in `sheets` is refused `invalid` with field `sheets`; a manager may preview with an omission, only a partner commits it; the done result and the batch list carry it.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `test(import): pin the omission rules`
+
+### 5C. History in the compliance domain
+
+- [ ] P5.10 Hide historic rows from every open list and give the client file its own list
+  - Why: §6; every overdue figure goes through `openWhere()` (`src/main/records/compliance/deadlines.ts:218-248`)
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/shared/contracts/compliance.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P5.2a
+  - Acceptance: `openWhere()` adds `d.historic = 0`, as does the client file's open query (`:395`); `DeadlineRow` gains `historic: boolean` and `ClientDeadlines` gains `historic: DeadlineRow[]` (the client's rows with `historic = 1`, oldest first); `toRow` gives a historic row `urgency: null`; `countOpenDeadlines` still equals `openDeadlines().length`; tests: a historic row is in none of the open lists, the summary, the notifications scan or Home's counts, and is in the client file's historic list.
+  - Verify: `npm test -- tests/main/compliance tests/main/insights`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): hide historic periods from the open lists and list them on the client file`
+
+- [ ] P5.11 Show a historic row as "Historic" with no overdue tone
+  - Why: §6; `statusWords` falls back to "Upcoming" and `DueCell` to "Not needed" for anything unknown (`screens/compliance/kit.tsx:41-45`, `:57-68`)
+  - Files: `src/renderer/src/screens/compliance/kit.tsx`, `src/renderer/src/screens/compliance/DeadlineTable.tsx`, `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P5.10
+  - Acceptance: `statusWords` → "Historic" (neutral tone, dot and word); `DueCell` → "No filing date recorded" and never the danger tone; the table sorts historic rows after open ones; the test renders one.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): show historic periods as history`
+
+- [ ] P5.12 A Historic periods card on the client file
+  - Why: §6; the tab has only Open and Done cards (`ClientDeadlinesTab.tsx:92-119`)
+  - Files: `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (or its presenter, if §3H has split it), `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P5.11
+  - Acceptance: a third `GlassCard` "Historic periods" fed by `d.historic`, same `DeadlineTable` and `DeadlineDialog`, shown only when non-empty, with the sentence "Periods the master workbook listed with no outcome. They are not on the worklist."; a no-longer client shows it too.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): add the historic periods card to the client file`
+
+- [ ] P5.13 `deadlines.setHistoric`: treat a period as live work, or as history
+  - Why: §6 "Changing"
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `src/main/ipc/compliance.ts`
+  - Depends on: P5.10
+  - Acceptance: channel `deadlines.setHistoric: ChannelSpec<{ id: number; historic: boolean }, DeadlineRow>` (write); manager or above with client access; refused `conflict` on a row that is not open; audited `deadlines.setHistoric` with before/after `historic`; clearing the flag brings the row into the open lists at once (overdue if it is).
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): treat a period as live work or as history`
+
+- [ ] P5.13a The two actions in the deadline dialog
+  - Why: §6
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialog.tsx` (or its presenter and hook after §3H), `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P5.13
+  - Acceptance: a historic row's dialog offers **Treat as live work** beside Mark filed and Not needed; an open live row's dialog offers **Treat as history** (managers and partners); both confirm with `useConfirm` and call `deadlines.setHistoric`; `ReadOnlyNote` as the other actions.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): offer treat-as-live and treat-as-history in the deadline dialog`
+
+- [ ] P5.14 Clear the flag when a historic row is filed or not needed
+  - Why: §6 ("Historic" means exactly "open, outcome unknown")
+  - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P5.13
+  - Acceptance: `markFiled` and `markNotNeeded` set `historic = 0` in the same UPDATE; `reopen` leaves it 0; a test files a historic row and sees it in the done list with the flag cleared.
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/historic-periods`
+  - Commit: `fix(compliance): clear the historic flag when a period is filed or not needed`
+
+- [ ] P5.15 `deadlines.sweep`: file, archive or leave the old open periods in bulk
+  - Why: §6.4; 343 open imported periods already past due in the real preview
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/sweep.ts` (new), `src/main/ipc/compliance.ts`
+  - Depends on: P5.14
+  - Acceptance: `deadlines.sweep: ChannelSpec<{ kind: DeadlineKind; olderThanDays: number; action: 'file_on_due_date' | 'historic'; preview?: true }, { matched: number; changed: number }>` (write; partner only); it selects open, non-historic rows of that kind with `origin = 'imported'` and `due_date` more than `olderThanDays` before today for live clients; `preview: true` only counts; `file_on_due_date` marks each filed with `done_on = due_date` and reference null; `historic` sets the flag; one audit entry per row (`deadlines.sweep`) plus one summary with counts; caps at 5,000 rows per call.
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-sweep`
+  - Commit: `feat(compliance): sweep old open imported periods in bulk`
+
+- [ ] P5.15a Sweep tests, and resolve the matching import issues
+  - Why: §6.4; the workbook's own "passed with no filing date" issues point at the same rows
+  - Files: `src/main/records/compliance/sweep.ts`, `tests/main/compliance/sweep.test.ts` (new)
+  - Depends on: P5.15
+  - Acceptance: after a sweep, every `data_issues` row with `source = 'import'`, `entity = 'deadline'` and the swept row's workbook id as `entity_id` is resolved through `resolveIssue` (`src/main/access/issues.ts:79`); tests cover the preview count, both actions, the live-client and origin filters, the cap, and the audit entries.
+  - Verify: `npm test -- tests/main/compliance/sweep.test.ts tests/main/aml/issues.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-sweep`
+  - Commit: `test(compliance): pin the sweep and its issue resolution`
+
+### 5D. Held rows: service and channels
+
+- [ ] P5.16 The held-rows service: summary and masked list
+  - Why: §7.3; §4.2 tiles
+  - Files: `src/main/import/held.ts` (new), `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
+  - Depends on: P5.4, OD-19, OD-23
+  - Acceptance: `import.heldSummary` (read) returns counts by kind and status, the next `expires_on`, and the last passwords preview's waiting counts when a selection holds one; `import.heldList` (read) takes `{ kind, status?, search? }` and returns rows with id, source ref ("Email_Directory row 212 (EM-0457)"), `clientRef`, `matchWords`, status, `expiresOn`, `resolvedAt`, `resolvedBy`, and `masked` computed in main from the sealed payload (`j•••@example.org`; `ab•••` for a user ID) — never the value; both require the role OD-19 records (`requireRole`); search matches the source ref, `clientRef` and the masked domain only.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): list what the import held back, masked`
+
+- [ ] P5.16a Tests for the summary and list
+  - Why: §7.3
+  - Files: `tests/main/import/held.test.ts` (new), `tests/main/import/ipc.test.ts`
+  - Depends on: P5.16
+  - Acceptance: a held email lists masked and never in clear (the test searches the whole JSON reply for the fixture address); the summary's counts and next expiry; the role refusal; staff refused `forbidden`.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin the held-rows summary and list`
+
+- [ ] P5.17 `import.revealHeld`: show one held value after a recent password, audited
+  - Why: §4.4, §7.3, §7.5; `requireRecentReauth` (`src/main/auth/reauth.ts:71-75`)
+  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
+  - Depends on: P5.16
+  - Acceptance: channel `{ kind: 'write', allowWhenReadOnly: true }`; the handler runs actor → role → `requireRecentReauth(ctx, 'show a held email address')` (or "a held user ID") → service; without a proof it refuses `forbidden` with field `reauth`; the service decrypts with context `import_held_rows.payload` (a value that will not open → `unavailable`), writes `recordChange` action `import.revealHeld`, entity `import_held_row`, summary "Looked at the held email address from Email_Directory row 212 (EM-0457)", `after: { shown: 'email address' }`, and returns the payload; a row that is not `held` is refused `conflict`.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): reveal a held value behind a recent password`
+
+- [ ] P5.17a Tests for the reveal
+  - Why: §7.5 (the value must never reach the audit log)
+  - Files: `tests/main/import/held.test.ts`, `tests/main/import/ipc.test.ts`
+  - Depends on: P5.17
+  - Acceptance: refused without a proof with the exact `{ code: 'forbidden', field: 'reauth' }` shape; allowed after `auth.reauth`; allowed while read-only; the audit row's `summary`, `before_json` and `after_json` contain neither the address nor the name on record; refused on a discarded row.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin the held-value reveal`
+
+- [ ] P5.18 `import.attributeHeld`: attach a held row to a client
+  - Why: §7.3
+  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/records/clients/index.ts` (exports `saveContact` from `./contacts`)
+  - Depends on: P5.17
+  - Acceptance: `{ id, clientId, name?: string }`; `assertClientAccess` on the client; an email row creates the client's contact through `saveContact` (role `contact`, position "From the email directory", the address, name from the payload unless given) then sets `client_id`, `contact_id`, status `attributed`, payload NULL, `resolved_at/by`; a login row sets `client_id`, status `attributed`, payload NULL; a contact that already holds the address is reused, not duplicated; audited `import.attributeHeld` with `after: { status: 'attributed', client_id, contact_id }` and a summary naming the source ref; refused `conflict` unless `held`.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): attach a held row to a client`
+
+- [ ] P5.18a Handler and tests for attribution
+  - Why: §7.3
+  - Files: `src/main/ipc/import.ts`, `tests/main/import/held.test.ts`
+  - Depends on: P5.18
+  - Acceptance: the handler is registered (`wiringReport` clean); refused while read-only; the contact exists afterwards with the address and the held row holds no value; a second attribution of the same row is refused; a client the actor may not see → `forbidden`/`not_found` as `assertClientAccess` gives.
+  - Verify: `npm test -- tests/main/import tests/contract.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin held-row attribution`
+
+- [ ] P5.19 `import.discardHeld`: discard held rows, even while read-only
+  - Why: §7.3 (data minimisation must work with a lapsed licence, as `vault.withdrawConsent`, `src/shared/contracts/references.ts:594-595`)
+  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
+  - Depends on: P5.18a
+  - Acceptance: `{ ids: number[] }` (1–5,000, de-duplicated); each held row becomes `discarded` with payload NULL and `resolved_at/by`; one `import.discardHeld` audit entry per row plus one summary with the count; rows not `held` are skipped and counted; channel `{ kind: 'write', allowWhenReadOnly: true }`.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): discard held rows`
+
+- [ ] P5.19a Tests for discarding
+  - Why: §7.3
+  - Files: `tests/main/import/held.test.ts`, `tests/main/import/ipc.test.ts`
+  - Depends on: P5.19
+  - Acceptance: works while read-only; the value is gone from the row and absent from every audit entry; a re-import of the same workbook does not revive a discarded row (policy `insert_only`); the cap.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin held-row discarding`
+
+- [ ] P5.20 Delete held values automatically at the retention date
+  - Why: §7.4; OD-20
+  - Files: `src/main/import/held.ts`, `src/main/ipc/import.ts`, `src/shared/contracts/import.ts` (`HELD_RETENTION_DAYS`)
+  - Depends on: P5.19a, OD-20
+  - Acceptance: `HELD_RETENTION_DAYS` (90 unless OD-20 says otherwise) is the one constant the projector and the screen read; `registerImportHandlers` registers an interval job `import.heldExpiry` (first run after 2 minutes, then every 6 hours; unique name) that sets `status = 'expired'`, `payload_enc = NULL`, `resolved_at = now` on every held row with `expires_on` before today and writes one `SYSTEM_ACTOR` audit entry `import.expireHeld` with the count (none when nothing expired).
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): delete held values at the retention date`
+
+- [ ] P5.20a Tests for the expiry job
+  - Why: §7.4
+  - Files: `tests/main/import/held.test.ts`, `tests/main/app.test.ts`
+  - Depends on: P5.20
+  - Acceptance: a row past its date is expired and its value gone, a row on its date is kept; the job name is unique and registered; the audit entry carries only the count.
+  - Verify: `npm test -- tests/main/import tests/main/app.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin the held-row expiry`
+
+- [ ] P5.21 Mark a held email attributed when a later import matches it
+  - Why: §7.2 last bullet
+  - Files: `src/main/import/pipeline.ts`, `src/main/import/held.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.20a
+  - Acceptance: after `commitImport`, inside the same transaction, every held email whose `EMAIL_ID` is now an `import_links` key for `client_contacts` is set `attributed` with that contact and client, payload NULL, and audited once per row as `import.attributeHeld` with `after.by: 'workbook'`; the fixture's second import with the row matched exercises it.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): settle held emails a later import matches`
+
+- [ ] P5.22 Let the passwords loader find an orphan login once it is attached
+  - Why: §8 (2); `workbookLogins()` maps `clientRef` through `import_links` and `legacy_ref` only (`src/main/import/pipeline.ts:106-119`)
+  - Files: `src/main/import/pipeline.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.18a
+  - Acceptance: a credentials row whose `CRED_ID` is an attributed held login is mapped to that `client_id`, so its outcome is no longer `unknown_client`; the password is still read from the workbook at load time only; the `unmatched` list leaves it out.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts tests/main/references/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): match an attached orphan login when loading passwords`
+
+- [ ] P5.23 Classify the new channels and record the read-only ones
+  - Why: P1.42/P1.47's access-matrix test; P1.55 pins `allowWhenReadOnly` against `01_PRD.md` §6.3
+  - Files: `tests/main/access-matrix.test.ts`; `docs/01_PRD.md` §6.3, §3.2 — the document edits are not code files
+  - Depends on: P5.22
+  - Acceptance: `import.heldSummary`, `import.heldList`, `import.revealHeld`, `import.discardHeld`, `deadlines.sweep` classified *no client data*; `import.attributeHeld`, `deadlines.setHistoric` *client-scoped* with fixtures; §6.3 lists `import.revealHeld` and `import.discardHeld` as allowed while read-only; §3.2 gains the rows of `07_Onboarding_Corrections.md` §10 marked current.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(access): classify the import corrections channels`
+
+### 5E. The Import corrections screen
+
+Every rendering file here is a presenter with a hook beside it (the presenter ratchet, P3.3). The route is in `navigation/routes.ts`, a shared file: the task names it and the integrator makes the change.
+
+- [ ] P5.24 The route and the screen shell
+  - Why: §4.1, §4.2; the smoke run visits every route (`e2e/smoke.mjs:32-35`)
+  - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/screens/import/CorrectionsScreen.tsx` (new, presenter), `src/renderer/src/screens/import/useCorrections.ts` (new, hook)
+  - Depends on: P5.16a, OD-19
+  - Acceptance: route `importCorrections`, title "Import corrections", description "What the import held back, to attach, file or discard", group null, `minRole` as OD-19, keywords `held`, `workbook`, `corrections`; a `PageHeader` h1, the four tiles from `import.heldSummary` and `issues.summary`, the assurance sentence of §4.2, `Tabs` for emails · history · logins · issues · left out (param `tab`), the empty and error states of §4.2; nothing opens a dialog or asks for a password at load, so the smoke's h1 settles within 8 s.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): add the Import corrections screen`
+
+- [ ] P5.25 The emails tab: masked rows, Show, Discard
+  - Why: §4.2, §4.4
+  - Files: `src/renderer/src/screens/import/HeldEmailsTab.tsx` (new), `src/renderer/src/screens/import/useHeldEmails.ts` (new), `tests/renderer/import/corrections.test.tsx` (new)
+  - Depends on: P5.24, P5.19a
+  - Acceptance: a `GlassTable` (dense, tick boxes) of `import.heldList { kind: 'email' }` with Row, Match words, Client ref, Address (masked), Expires, Status; **Show** on a row calls `import.revealHeld` through `withReauth(…, { action: 'show a held email address' })` and expands the row to the address, name on record and notes with the toast "This look is recorded in the audit log"; **Discard** (ticked rows; `useConfirm`, tone danger) and **Discard all unreviewed**; `WriteButton`s; the test drives a refusal → dialog → retry with the fake bridge and asserts the masked cell never shows the address before Show.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the held emails tab`
+
+- [ ] P5.26 Attach to a client
+  - Why: §4.2; `ClientPicker` (`screens/clients/kit/fields`) is the existing picker
+  - Files: `src/renderer/src/screens/import/AttachHeldDialog.tsx` (new), `src/renderer/src/screens/import/useAttachHeld.ts` (new), `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.25
+  - Acceptance: a `GlassModal` with `ClientPicker`, an optional contact name, the sentence "The address becomes a contact on the client's file; it is no longer held here", **Attach** (`WriteButton`) → `import.attributeHeld`; after success the list refreshes and a toast names the client; the same dialog serves an orphan login ("The login is matched to this client the next time the workbook's passwords are previewed").
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): attach a held row to a client from the screen`
+
+- [ ] P5.27 The history tab
+  - Why: §4.2, §6
+  - Files: `src/renderer/src/screens/import/HistoryTab.tsx` (new), `src/renderer/src/screens/import/useHistoryTab.ts` (new), `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.24, P5.13a
+  - Acceptance: historic rows grouped by client (a client search, `clients.list` or the summary channel's client list), each group a `DeadlineTable` whose row opens `DeadlineDialog` (Mark filed, Not needed, Treat as live work); a **Sweep…** button; the tab explains "These were listed in the workbook with no outcome. They are on each client's file as history and not on the worklist."
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the history tab`
+
+- [ ] P5.28 The sweep dialog
+  - Why: §6.4
+  - Files: `src/renderer/src/screens/import/SweepDialog.tsx` (new), `src/renderer/src/screens/import/useSweep.ts` (new), `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.27, P5.15a
+  - Acceptance: per deadline kind a row with "older than" (days, default 365), the action (`RadioCards`: Mark filed on the due date · Treat as history · Leave open) and the live count from `deadlines.sweep { preview: true }`; **Apply** confirms with the totals ("Mark 97 accounts periods filed on their due date and treat 140 confirmation statements as history?") and calls the channel per kind; the result toast carries the counts.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the sweep dialog`
+
+- [ ] P5.29 The logins tab: the passwords panel from any workbook, plus orphan rows
+  - Why: §8
+  - Files: `src/renderer/src/screens/import/LoginsTab.tsx` (new), `src/renderer/src/screens/import/useLoginsTab.ts` (new), `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.26, P3.94a
+  - Acceptance: **Choose the workbook…** (`import.chooseFile`) then `PasswordsPanel` with that token — no preview of the import, no Import button; an unrecognised file shows the same "Workbook not recognised" banner as the flow; a second table lists held logins (`import.heldList { kind: 'login' }`, user ID masked, **Show** behind re-auth, **Attach to a client…**); the vault banners and `VaultUnlock` as in the panel today.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the logins tab`
+
+- [ ] P5.30 Entry points: the done panel, Settings → Import, and the report
+  - Why: §4.3
+  - Files: `src/renderer/src/screens/import/ImportFlow.tsx` (or `ImportFlowView.tsx` after P3.94), `src/renderer/src/screens/settings/ImportSection.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P5.24
+  - Acceptance: the done panel gains the assurance sentence and **Open Import corrections** (`navigate('importCorrections')`); Settings → Import shows **Import again** and **Open Import corrections** (test id `import-section-open` stays on the first); the report's *Held for later* lines get a callback-driven **Open Import corrections** link rendered by the host, so `kit.tsx` stays free of `navigate`.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): reach Import corrections from the import, the report and Settings`
+
+- [ ] P5.31 Leave out clients or sheets before importing
+  - Why: §5
+  - Files: `src/renderer/src/screens/import/LeaveOutPanel.tsx` (new), `src/renderer/src/screens/import/useImportFlow.ts` (P3.94's hook; or `ImportFlow.tsx` if not yet split), `tests/renderer/import/screens.test.tsx`
+  - Depends on: P5.9, P5.30
+  - Acceptance: under the report, **Leave out…** opens a panel with the optional sheets (tick boxes) and the clients that have a *Needs fixing* issue (search, tick boxes); **Preview again with these left out** re-runs `import.preview` with `omit`; the report then shows *Left out on purpose* with the cascade; the Import button sends the same omission; the test asserts `import.preview` is called with the chosen keys and `import.commit` after it.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): leave chosen clients and sheets out of an import`
+
+- [ ] P5.32 The left-out and issues tabs, and the screenshots
+  - Why: §4.2; `tests/renderer/import/screenshots.mjs` documents the import screens
+  - Files: `src/renderer/src/screens/import/LeftOutTab.tsx` (new, with its hook inlined as a `useLeftOut` export of `useCorrections.ts`), `src/renderer/src/screens/import/IssuesTab.tsx` (new), `tests/renderer/import/screenshots.mjs`
+  - Depends on: P5.31, P5.33a
+  - Acceptance: the left-out tab lists each batch's `omitted` (clients, sheets, cascade) with **Import again** → `import`; the issues tab shows counts by kind from `issues.summary` (P5.33) with **Open the register** → `issues { source: 'import', kind }`; the screenshot script visits `#/importCorrections?tab=…` for every tab in Day and Night.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the left-out and issues tabs`
+
+### 5F. The data-issues workbench
+
+- [ ] P5.33 A kind facet and one label map for issue kinds
+  - Why: §9 row 1; `kind` has no label, filter or facet in the register (`src/main/records/aml/issues.ts:211-222`); labels live only in the import report (`report.ts:19-45`)
+  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `src/main/import/core/report.ts`
+  - Depends on: P2.53
+  - Acceptance: `ISSUE_KIND_LABELS` and `issueKindLabel()` move to the aml contract (pattern kinds `<field>_check`, `firm_*_check`, `workbook_<table>` covered); the report imports them; `IssueListQuery` gains `kind`; `IssueFacets` gains `kinds: Array<{ kind; label; count }>` within scope; `issues.summary` gains `byKind` for open issues; `DataIssue` gains `kindLabel`.
+  - Verify: `npm test -- tests/main/aml tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): filter and count data issues by kind`
+
+- [ ] P5.33a The kind select and column
+  - Why: §9 row 1
+  - Files: `src/renderer/src/screens/data/IssuesScreen.tsx` (or its hook after §3G), `src/renderer/src/screens/aml/IssuesTable.tsx`, `tests/renderer/aml/screens.test.tsx` (or the issues screen's test file)
+  - Depends on: P5.33
+  - Acceptance: a Kind `Select` fed by the facet (label and count), the `kind` route param, a Kind column (`hideBelow: 'lg'`), and the dialog shows the kind label.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): show and filter issues by kind`
+
+- [ ] P5.34 Change the status of every issue that matches the current filters
+  - Why: §9 row 2; `issues.setStatus` takes ids only, ≤ 1,000 (`issues.ts:254-256`)
+  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `tests/main/aml/issues.test.ts`
+  - Depends on: P5.33
+  - Acceptance: `IssueStatusInput` becomes `{ ids: number[] } | { query: IssueListQuery }` plus `status`, `reason?`, `preview?: true`; a query selection runs through the same scope and access checks row by row, caps at 5,000 (`invalid` above it), `preview: true` returns the count only; every change is audited per row inside one transaction plus a summary entry `issues.setStatusBulk` with the query and counts.
+  - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): change every issue matching the filters in one step`
+
+- [ ] P5.34a The count-first bulk bar
+  - Why: §9 row 2
+  - Files: `src/renderer/src/screens/aml/IssuesTable.tsx`, `src/renderer/src/screens/data/IssuesScreen.tsx` (or its hook), `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.34
+  - Acceptance: with nothing ticked, the bulk bar offers **All 110 matching…** which previews the count, confirms ("Waive 110 issues of this kind?" with the reason box for waiving) and sends the query; ticked rows keep today's path.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): act on every matching issue from the bulk bar`
+
+- [ ] P5.35 Point an import finding at its record
+  - Why: §9 row 3; `entity_id` of an import finding is the workbook's row id (`project.ts:437`), so the target is a tab only (`issues.ts:105-115`)
+  - Files: `src/main/records/aml/issues.ts`, `src/shared/contracts/aml.ts`, `tests/main/aml/issues.test.ts`
+  - Depends on: P5.33
+  - Acceptance: `issueTarget` resolves `source = 'import'` findings through `import_links (source_system, entity_table, external_key)` to the CRM row and adds `recordId` to `target.params` when found; `IssueTarget` documents the param; unresolved findings keep today's tab-only target.
+  - Verify: `npm test -- tests/main/aml tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): point an import finding at the record it concerns`
+
+- [ ] P5.35a Open the record on the client-file tabs that can
+  - Why: §9 row 3
+  - Files: `src/renderer/src/screens/practice/ClientReferencesTab.tsx` (or its presenter), `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (or its presenter), `tests/renderer/clients/screens.test.tsx` (or the two tabs' test files)
+  - Depends on: P5.35
+  - Acceptance: with `params.recordId`, the references tab scrolls to and highlights the reference row and the deadlines tab opens that deadline's dialog; other tabs ignore the param.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(clients): open the record a data issue points at`
+
+- [ ] P5.36 Next issue
+  - Why: §9 row 4; the dialog closes after every status change (`screens/aml/IssueDialog.tsx:31`)
+  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook after §3G), `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.33a
+  - Acceptance: after a status change the dialog stays open on the next issue in the list (the previous one's new status is shown in a toast); **Next** and **Previous** buttons; Escape closes as before; the test walks three issues.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): work through issues without closing the dialog`
+
+- [ ] P5.37 `data_issues.params_json` (aml migration 0703)
+  - Why: §9 row 5; the alternative value exists only in the text
+  - Files: `src/main/db/migrations/0700_aml/0703_issue_params.ts` (new, proposed id), `src/main/db/migrations/0700_aml/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P5.33
+  - Acceptance: `ALTER TABLE data_issues ADD COLUMN params_json TEXT CHECK (params_json IS NULL OR json_valid(params_json))`; migrate and schema tests pass; `05_Schema.md` §6 data_issues entry gains the column (document edit).
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): add params_json to data_issues`
+
+- [ ] P5.37a Fill the params for the two choose-a-value kinds, and hide the column
+  - Why: §9 row 5
+  - Files: `src/main/import/core/project.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.37
+  - Acceptance: `conflicting_value` findings carry `{ table, column, kept, other }` and `due_date_differs_from_rule` findings carry `{ workbook: CivilDate, rule: CivilDate }` in `params_json` (the import intent includes the column; the schema-drift guard passes); the dictionary lists `params_json` under `hidden`; a test reads both back.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(import): carry both values on a choose-a-value finding`
+
+- [ ] P5.37b `issues.applyValue`: use the other value in one step
+  - Why: §9 row 5
+  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `src/main/ipc/aml.ts`
+  - Depends on: P5.37a
+  - Acceptance: `issues.applyValue: ChannelSpec<{ id: number; choice: 'other' | 'rule' }, DataIssue>` (write); for `conflicting_value` it writes `other` to the named client column through the clients domain's save path (never raw SQL on another domain's table); for `due_date_differs_from_rule` it sets the deadline's `due_date` to the rule's date with a basis sentence through compliance; then resolves the issue; audited through the domain that wrote plus `issues.applyValue`; refused `conflict` when `params_json` is missing.
+  - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): apply the other value of a choose-a-value issue`
+
+- [ ] P5.37c The one-click fixer in the dialog, with tests
+  - Why: §9 row 5
+  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook), `tests/renderer/aml/screens.test.tsx`, `tests/main/aml/issues.test.ts`
+  - Depends on: P5.37b
+  - Acceptance: the dialog shows both values and **Use the workbook's value** / **Use the rule's date** (`WriteButton`, `useConfirm`); main tests cover both kinds, the audit entries and the refusal; the renderer test clicks one.
+  - Verify: `npm test -- tests/main/aml tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): fix a choose-a-value issue in one click`
+
+### 5G. Documents and passes
+
+- [ ] P5.38 Bring the documents to current
+  - Why: `CLAUDE.md` (documents are read before every task); `07_Onboarding_Corrections.md` was written as target
+  - Files: `docs/01_PRD.md` (§3.2, §4.11 US-IMP-04 to US-IMP-08 and their acceptance lines from target to current, §6.3, KL-19 retired, GAP-15 closed), `docs/02_AppFlow.md` (§6.4 table, §10 route row, §11.26, §13.6), `docs/03_UI_Spec.md` (the masked-value cell and any new component), `docs/05_Schema.md`, `docs/07_Onboarding_Corrections.md` (status line), `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/legal/PRIVACY-NOTICE.md` §2 (the retention sentence, marked for solicitor review) — documentation only
+  - Depends on: P5.32, P5.37c
+  - Acceptance: every *target* line that P5 made true reads *current* with its file and line; the guides say where the correction area is, that showing a held value asks for the password again, and how long held addresses are kept; `git diff --name-only` shows only `docs/**`.
+  - Verify: `git diff --name-only`
+  - Branch: `docs/import-corrections-current`
+  - Commit: `docs(import): record the import corrections area as built`
+
+- [ ] P5.39 Record the Phase 5 full check
+  - Why: `CLAUDE.md` "Passes"
+  - Files: `docs/PASSES.md`
+  - Depends on: P5.38
+  - Acceptance: a *Full check* row on the merge commit (`npm run build`, `npm run smoke`, `npm run smoke -- --flows` if P4 added it); CI green on it.
+  - Verify: `npm run build`, `npm run smoke`
+  - Branch: integration branch (record only)
+  - Commit: `docs(passes): record the Phase 5 full check`
+
+- [ ] P5.40 Record the Phase 5 installer pass
+  - Why: `CLAUDE.md` "Passes"; the screens changed
+  - Files: `docs/PASSES.md`
+  - Depends on: P5.39
+  - Acceptance: an *Installer* row with the SHA-256, and the real-Windows checklist items that touch the import (P4.31's list) re-run on it.
+  - Verify: `npm run dist:win:linux`
+  - Branch: integration branch (record only)
+  - Commit: `docs(passes): record the Phase 5 installer pass`
+
+---
+
 ## Parked until Phases 1 and 2 are complete
 
 New capabilities. None may start before P2.53 is ticked (`CLAUDE.md`); each then needs its own entry in 01 PRD and its own tasks here.
 
 | Idea | Source | Note |
 |---|---|---|
+| Import corrections: held email addresses and orphan logins behind password re-entry, historic periods as history, omission, the logins reachable any time, the issues workbench | Owner request, 28 Oct 2026; `docs/07_Onboarding_Corrections.md` | Specified and planned as **Phase 5** above (P5.1–P5.40); PRD entry US-IMP-04 to US-IMP-08; starts after P2.53 and OD-19 to OD-24 |
 | Optional second factor for partners and managers | PRD GAP-06 | New sign-in step and recovery path |
 | Opt-in support bundle (logs, crash reports, version, no client data), replacing the earlier build's emailed problem reports | PRD GAP-09; `docs/BUILDING.md:354-355` ("not ported yet") | Uses the crash reports P2.4 and P3.10 start collecting |
 | Audit log retention and an archive path that keeps the chain verifiable | GAP-SC-16 | Needs a retention period decided with the practice's regulators in mind |
