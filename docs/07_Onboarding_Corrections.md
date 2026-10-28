@@ -1,6 +1,6 @@
-# 07 — Import corrections (the onboarding correction area)
+# 07 — Import corrections and onboarding additions (the onboarding correction area)
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Status:** **target** — a new capability. Nothing in this document exists in the code yet except where a line is marked *current*. Its tasks are Phase 5 of `docs/06_Plan.md` and may not start before P2.53 is ticked (`CLAUDE.md`). Three small corrections to today's screens are scheduled in Phase 3 (P3.94a, P3.111a, P3.111b) because they fix existing states rather than add a capability.
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Status:** **target** — a new capability. Nothing in this document exists in the code yet except where a line is marked *current*. Its tasks are Phase 5 of `docs/06_Plan.md` and may not start before P2.53 is ticked (`CLAUDE.md`). Three small corrections to today's screens are scheduled in Phase 3 (P3.94a, P3.111a, P3.111b) because they fix existing states rather than add a capability. **Part B (§15–§21)** holds the owner's second request of the same day — the data folder at first run and on a shared folder, the Companies House red-flags page and the check's confirmation, the vault ready for the workbook's logins, and HMRC in Settings — as a design and a candidate task list that is **not yet in `06_Plan.md`**.
 
 > **What this answers.** The import preview of the practice's real master workbook listed four things under *Not imported, and why*: 225 passwords, 235 login IDs, 457 unattributed email addresses and 478 historic periods; it listed 1,243 data issues to work through. The owner asked for a way to keep that data reachable behind password authentication, and for a correction area where the practice can put things right, leave things out of an import on purpose, and be sure it can bring the data in later. This document is the design and the development plan for that, read against the code as it is.
 
@@ -274,3 +274,251 @@ A second store for passwords; per-row omission; extending a held row's retention
 ## 14. Sources
 
 Read for this document: `src/main/import/**`, `src/main/references/workbook.ts`, `vault.ts`, `src/main/records/aml/issues.ts`, `src/main/access/issues.ts`, `src/main/records/compliance/deadlines.ts`, `src/main/db/migrations/0500_compliance/0501_compliance.ts`, `1000_import/1001_import.ts`, `src/main/auth/reauth.ts`, `src/main/security/field-crypto.ts`, `src/main/access/audit.ts`, `src/renderer/src/screens/import/**`, `screens/data/**`, `screens/aml/Issue*.tsx`, `navigation/routes.ts`, `tests/main/import/*.test.ts`, `tests/contract.test.ts`, `e2e/smoke.mjs`, and `docs/01_PRD.md` §3.2, §4.6, §4.8, §4.10, §4.11, §6.3, §9; `docs/02_AppFlow.md` §6.4, §11.18–11.20, §13.4; `docs/05_Schema.md` §3, §4, §6.3.1, §6.10, §7, §8.3, §9; `docs/DOMAINS.md`; `docs/legal/PRIVACY-NOTICE.md`.
+
+---
+
+# Part B — Onboarding and settings additions (owner request, 28 Oct 2026)
+
+**Status:** **target**, *not yet planned*. This part answers the owner's second request of 28 Oct 2026 (the data folder at first run, a page for the Companies House red flags, confirmation after a check, the vault ready for the workbook's logins, and HMRC in Settings). It is a design and a candidate task list only: nothing here is in `docs/06_Plan.md` yet, no task has a plan number, and none may start before the owner has checked the app further and said so. When they do, §20 becomes a phase (or extra rows) in `06_Plan.md`, with the PRD, AppFlow and Schema entries §20 names. Lines marked *current* were read from the code at `fe3c92b`.
+
+## 15. Where the practice's data lives
+
+### 15.1 Today (*current*)
+
+- Everything is one folder, `<appData>\AETERNA CRM\`: `aeterna.db` (with `-wal` and `-shm`), `database-key.json`, `documents\`, `backups\`, `logs\` (`src/main/app/paths.ts:1-11`). Start-up step 2 resolves it as `app.getPath('appData')` + the product's folder name, or `AETERNA_DATA_DIR` for tests and smoke runs; there is no other way to choose it (`src/main/app/paths.ts:33-37`; `src/main/index.ts:80-97`).
+- The database runs in WAL mode (`src/main/db/connection.ts:63-65`); the one caller that opens without WAL is the backup snapshot (`:269`).
+- The key file sits beside the database and is readable by anyone signed in to that Windows account (`docs/01_PRD.md` §8). The recovery sheet lets another PC open a copy (US-BAK-01); the unlock window at `#/unlock` asks for it when the key file is missing or wrong (`src/main/startup/database.ts`).
+- Backups can already live elsewhere: Settings → Backups → *Choose a folder for backups, ideally on another drive* (`backup.chooseFolder`, `src/main/ipc/backup.ts:261-265`; `SaveBackupSettingsInput.folder`, `src/shared/contracts/backup.ts:154`).
+- Moving to another PC is backup → restore on the new PC's first screen (*Moving to a new PC?*, `RestoreOffer.tsx`; `docs/ADMIN-GUIDE.md` §10).
+- **Multi-PC shared database is a stated non-goal**: "One database per Windows account per PC … data moves between PCs only by backup and restore. A licence covers many PCs, but each PC holds its own data" (`docs/01_PRD.md` §7). The single-instance lock is per PC (`src/main/index.ts:62`), so nothing today stops two PCs opening one shared file at once.
+
+### 15.2 What the owner asked for
+
+At first onboarding, let the practice create or choose where its databases are saved — one place, or both/all — and let it point the app at a database on a shared location so another PC can open it and work on it directly.
+
+Read against the code, "one, both/all" maps onto three things the app can honestly offer:
+
+| Choice | Meaning | Exists today |
+|---|---|---|
+| **This PC** | The default folder under the Windows profile | Yes (the only option) |
+| **A folder you choose** | The whole data folder on another drive or a network share | No |
+| **Both** | The data folder in one place and automatic backups in another | Backups elsewhere: yes (Settings → Backups); offered at first run: no |
+
+### 15.3 The shared folder, honestly
+
+SQLite's own documentation says a database on a network file system must not be opened by more than one process at a time, and WAL mode does not work across machines at all (`-shm` is a memory-mapped file). The honest shape of "another PC can work on it directly" is therefore **one PC at a time, never two at once**, and the app must enforce that rather than hope:
+
+1. **A lease file.** `data-lease.json` in the data folder — `{ pc, user, since, heartbeat }`, refreshed every minute while the app is open, removed at exit. Start-up step 2 refuses to open a folder whose lease is fresh (heartbeat under 3 minutes) and shows *In use on another PC* with the PC's name and the time; a stale lease (the other PC crashed) is taken over after a confirmation. The single-instance lock keeps covering one PC.
+2. **No WAL on a network root.** When the root is a UNC path or a mapped network drive, `openDatabase` is called with `wal: false` (`journal_mode = DELETE`, which the code already supports, `connection.ts:63-65`) and `synchronous = FULL`. Local folders keep WAL. The existing set-aside and orphaned-`-wal` rules apply unchanged.
+3. **The key file stays on each PC**, not on the share (recommended; OD-26). The share then holds only ciphertext, documents and backups; the second PC is given the key once from the recovery sheet through the existing unlock window, and keeps its own `database-key.json` locally. The sealed Companies House and email keys open on both PCs because they are sealed under the same database key (`docs/04_TRD.md` §10, "a key sealed under another database key … reads as 'no key'" is avoided this way).
+4. **Background jobs run on the PC holding the lease**: the daily Companies House check, the stream, automatic backups and the vault's idle lock. Nothing changes in them; they simply run where the app is open.
+5. **The Chromium profile, logs and crash reports stay local** (as they already do for `AETERNA_DATA_DIR`, `src/main/index.ts:57`). Only `aeterna.db`, `documents\` and `backups\` move.
+6. **Licence**: a key bound to one machine code still binds one PC (`src/main/licence/machine.ts`); the practice needs an unbound key or one per PC. Nothing to build; a line in the guide.
+
+What this does **not** give: two people on two PCs at the same time. That needs a server, which stays out of scope (`01_PRD.md` §7). The screen copy must say "one PC at a time" in those words.
+
+### 15.4 Options considered
+
+| Option | For | Against |
+|---|---|---|
+| **A. A pointer file plus a wizard step** — `<appData>\AETERNA CRM\data-location.json` names the root; step 2 reads it; the wizard's first screen offers the choice and the app moves its (still nearly empty) data folder and relaunches, as a restore does today (`backup.restartToRestore`) | Uses the existing relaunch path; the database is tiny before the first partner, so the move is instant; the same block in Settings → Backups moves it later | The choice happens after the database has been created in the default place; one relaunch |
+| B. A chooser window before step 3, like the unlock window | No move, no relaunch | A second pre-start window to build, test and smoke; blocks every first start on a question most practices skip |
+| C. Settings only (no wizard step) | Smallest | Misses the request: the owner wants it at first onboarding |
+
+**Chosen: A, with the Settings block from C** as the later path. The pointer file is deliberately outside the database (the database is what it points at) and outside backups (a restore on another PC must not inherit a path).
+
+### 15.5 Screen spec (the `02_AppFlow.md` §5 and §12 forms)
+
+**Wizard step 0 — "Where the data lives"** (before Firm details; shown only while `setupNeeded` and only to the first partner-to-be, like *Restore from a backup*):
+
+| Card | Copy | Action |
+|---|---|---|
+| This PC (recommended) | "Kept under your Windows profile at `<path>`. Backups can go to another drive." | **Continue** (nothing changes) |
+| A folder you choose | "On another drive or a shared folder. One PC at a time can use it; the key stays on this PC." | **Choose a folder…** → `data.chooseFolder` → confirmation "Move the data folder and restart?" → `data.relocate` → relaunch |
+| Both | "This PC, with automatic backups to a folder you choose." | **Choose the backup folder…** → the existing `backup.chooseFolder`, then **Continue** |
+
+Step-level states: `Loading` "Reading where the data is…"; `LoadProblem` "The data folder couldn't be read"; the chosen folder already holds a practice ("A practice's data is already here. Open it instead?" → `data.relocate` with `adopt: true`, then the unlock window if the key file is missing); folder not writable; folder in use (lease fresh) — "In use on *PC-NAME* since 09:12. Try again when it has closed the app."
+
+**Settings → Backups → new block "The data folder"** (partners): the current path, *This PC* / *Shared folder* badge, **Move the data folder…** (same dialog and relaunch), and **Open the folder**. Read-only state: shown, buttons off.
+
+**Start-up "In use on another PC" window** (`#/in-use`, like `#/unlock`): PC, person, since; **Try again**, **Take over** (only when the lease is stale; confirmation), **Quit**.
+
+### 15.6 Data and channels (*proposed*)
+
+- `data-location.json` in `<appData>\AETERNA CRM\`: `{ version: 1, root: string }`. Absent → the default root. `resolveDataRoot` gains it after the `AETERNA_DATA_DIR` override.
+- `data-lease.json` in the root: `{ version: 1, pc, user, since, heartbeat }`.
+- Channels (system contract; names match `^[a-z][a-zA-Z0-9]*\.[a-z][a-zA-Z0-9]*$`): `data.location` (read; path, kind local/network, lease), `data.chooseFolder` (write, partner, `allowWhenReadOnly`), `data.relocate` (write, partner, re-auth; moves `aeterna.db` set, `documents\`, `backups\` unless they are elsewhere; writes the pointer; relaunches), `data.openFolder` (read).
+- No migration. `app_meta` is not touched; the pointer is a file so that a database never knows where it is.
+
+### 15.7 Security notes
+
+Moving the folder is audited (`data.relocate`, from → to, no secrets). The pointer file and lease are not secrets. The key file is never copied onto a network root by the app (OD-26 a); if the owner chooses OD-26 b, the privacy notice and `ADMIN-GUIDE.md` §8 must say that anyone with the share can open the database.
+
+## 16. Companies House: the red flags page, and confirming a check
+
+### 16.1 Today (*current*)
+
+What the daily check and the stream write, per company, in one transaction (`recordProfile`, `src/main/integrations/companies-house/watch.ts:398-424`):
+
+| Written | Where | Note |
+|---|---|---|
+| The company as last seen | `ch_company_state` (one row per company number) | status, strike-off detail, accounts and confirmation due dates and overdue flags, the raw profile |
+| Each change since the last look | `ch_changes` (`INSERT OR IGNORE` on `change_key`, `watch.ts:309-317`) | category, red flag yes/no, summary |
+| A notification per **red-flag change** | `notifications`, kind `companiesHouse.redFlag`, to managers and to the client's assignee, opening the client's Companies House tab (`watch.ts:321-334`) | "Found at Companies House. Open the client's Companies House tab to see the register." |
+| The client's company status | `clients.company_status`, audited by the *Companies House check* actor (`applyCompanyStatus`, `watch.ts:363-380`) | Only the status; name, year end and address are applied by hand through *Update from Companies House* (`companiesHouse.preview` / `applyToClient`) |
+| A "not found" data issue | `data_issues` key `ch:not-found:<clientId>`, resolved when found again | |
+| The run's summary | settings `companiesHouse.last_run` (`settings.ts:156-162`): checked, changes, problems, stopped-because | Written once at the end (`service.ts:229-233`) |
+
+What the person sees afterwards: the status line and four tiles in Settings → Companies House (`CompaniesHouseSection.tsx:63-66`: *Red flags* is a number, nowhere to click), the *Today* panel in Activity (last **one day**, 50 changes, `TodayTab.tsx:151-152`), the client's Companies House tab (its own changes, last year, `ClientCompaniesHouseTab.tsx:161`), the Risk screen's points (strike-off 35, non-active status 30, accounts overdue 15, confirmation overdue 10) and the per-change notifications. `companiesHouse.changes` already takes `days` (1–400), `redFlagsOnly`, `category`, `clientId` and `limit` ≤ 1,000 (`integrations.ts:328-336`), so a list screen needs no new query for changes.
+
+**Not done today:** no notification or toast when a check finishes (the start shows a toast, `CompaniesHouseSection.tsx:44`; the end only logs and emits `companiesHouse.changed` when something changed, `service.ts:238-239`); no page that lists the companies with a red flag *as last seen* (the tile counts `ch_company_state`, the notifications are per change, so a flag from months ago has no list to appear in once its notification is done).
+
+**To verify, not assumed:** the owner's screenshot says "Checked 262 companies … 181 changes found" beside "Client companies 196". `checked` counts the companies due at that run (`companiesDue`, every live company with a number older than 20 hours, `watch.ts:96`), and `companies` counts live client companies now; 262 > 196 means either clients became former since, or a company number is shared by several clients, or something else. Task C2.1 reconciles the two in a test before anything is built on them.
+
+### 16.2 Target: the Companies House watch screen
+
+Route `companiesHouseWatch` ("Companies House", group *clients*, managers and partners; staff see only their own clients' rows through `clientScopeSql`), screen `screens/companies-house/WatchScreen.tsx` with `useWatch.ts` holding every call (`CLAUDE.md`, state separation). Three tabs:
+
+| Tab | Rows | Source | Row actions |
+|---|---|---|---|
+| **Red flags** (default) | Every watched company with a red flag as last seen: client, company, the flags in words (`profileRedFlags`, `client.ts:103-111`), since when, the client's status in the app | new `companiesHouse.flagged` (read) over `ch_company_state` joined to live clients | **Open client** (Companies House tab), **Update from Companies House** (existing dialog), **Open Risk** |
+| **Changes** | `ch_changes`, newest first, red flags first | existing `companiesHouse.changes`; filters: period (today, 7, 30, 90, 365 days), red flags only, category, client | **Open client** |
+| **Not found** | Companies the check could not find, with the number as held | new `companiesHouse.notFoundList` (read) | **Open client** (Registers tab, to fix the number), **Search the register** |
+
+Header: the status line and the four tiles from Settings, **Check every client company now** (the same mutation), and a *Last check* line. Empty states: "No red flags as last seen"; "No changes in this period"; "Every client company was found". Error: "The Companies House watch couldn't be read". Loading: "Reading the Companies House watch…".
+
+**Entry points:** the *Red flags* and *Not found* tiles in Settings → Companies House become buttons (and a **See the red flags** button under the status line); the Activity → Today panel's footer gets **See every change**; the end-of-check notification (§16.3) opens the screen; Go to… (Ctrl K) lists it. Nothing new is stored: the screen is a view over tables the check already writes, so there is no migration and no "seen" state (notifications already carry done/undone; the Risk screen carries the score).
+
+### 16.3 Confirming that the check updated the database
+
+Three signals, all from the one `finally` block that already writes `last_run` (`service.ts:227-243`):
+
+1. **A notification when the check finishes** (new), kind `companiesHouse.checkFinished`, audience managers, dedupe key `companiesHouse.checkFinished:<finishedAt>`, severity `info` when nothing changed, `warning` when red flags were found, `danger` when it stopped. Title: "Companies House check done: 196 companies, 3 changes, 1 red flag"; body: what was updated — "Company statuses brought in line for 2 clients; 1 company not found." Route: `companiesHouseWatch`. The nightly check therefore leaves a line in the bell even when nobody was watching.
+2. **A toast while someone is in the app**: the renderer already receives `companiesHouse.checkProgressed` (`TodayTab.tsx:157`); when it goes from running to `null`, Settings → Companies House and Today show `toast.success('The check finished', { description })` with the same counts. (A small Phase 3 state fix, since the start already toasts.)
+3. **The status line names what was updated**, not only what was found: "Checked 196 companies at 11:16 on 28 Oct; 181 changes found; 12 client statuses updated; 0 not found." `ChLastRun` gains `clientsUpdated` and `notFound` (the service already counts `clientsUpdated`, `service.ts:239`).
+
+"Updated properly" also means the counts agree: C2.1 adds the reconciliation test (checked = due at the start of the run; companies = watched now; the status line says both when they differ: "262 checked, 196 watched now").
+
+**Owner decision OD-27 — what the daily check may change on the client record.** Today it changes only `company_status`. Options: (a) status only, as now, with the watch screen showing "n clients differ from the register" and the existing *Update from Companies House* dialog to apply the rest (recommended: the dialog previews each field and is audited per client); (b) also name, year end and registered address automatically (changes deadlines through year end; needs its own audit summary and an undo path).
+
+### 16.4 Channels (*proposed*, integrations contract)
+
+`companiesHouse.flagged` (read; `{ limit? }` → rows as in §16.2), `companiesHouse.notFoundList` (read). Both `kind: 'read'`, manager and above or staff-scoped. `ChLastRun` gains `clientsUpdated: number` and `notFound: number` (older stored values read as 0).
+
+## 17. The vault at first run: ready for the workbook's logins
+
+### 17.1 Today (*current*)
+
+- The wizard's order is Firm → First partner → Recovery sheet → **Vault passphrase** → Trial or licence → **Import** → Ready (`screens/setup/steps.ts:39-47`). Setting the vault up derives the key and leaves the vault **unlocked** (`setUpVault`, `vault.ts:291`, `state.key = key`), until 15 minutes without use (`VAULT_IDLE_MINUTES`, `reference-types.ts:386`).
+- **The practice's switch for storing HMRC and GOV.UK sign-ins is off on a fresh installation** (`governmentSignIn`, `vault.ts:226-229`: `allowed === true` only once a partner has switched it on; Settings → Vault says so, `VaultSection.tsx:142`). While it is off, every government sign-in row in the workbook's Credentials sheet gets the outcome *Switch is off* (`workbook.ts:78`; `PasswordsPanel.tsx:27, 37, 126`) — and the workbook's logins are all government sign-ins (`workbook.ts:24-25`).
+- Each client's **written permission** must be on record before their government sign-in is stored (`workbook.ts:84-87`; `GOVERNMENT_SIGN_IN_NEEDS_PERMISSION`). The passwords panel records it in one step for every waiting client, with the date and method (`PasswordsPanel.tsx:159-208`, *Record permission for n clients*).
+- The import step's copy says "Passwords never come in with the records. They can be loaded into the vault afterwards, once each client's permission is on record" (`ImportStep.tsx:15`), and the panel appears only after a commit (P3.94a makes it reachable whenever a workbook is chosen).
+- Why it is off by default: HMRC's Standard for Agents treats a client's Government Gateway or One Login details as the client's own; the notice the switch carries says the practice holds them only with written permission, shows them only with the client present or asking, and deletes them when permission is withdrawn (`GOVERNMENT_SIGN_IN_NOTICE`, `reference-types.ts:310`; `docs/legal/PRIVACY-NOTICE.md`).
+
+So the owner's experience — "the import refuses to store the logins and passwords" — comes from two gates, not from the vault being locked: the switch is off, and no permission is on record. The vault itself is open for 15 minutes after the Vault step.
+
+### 17.2 Options
+
+| Option | What changes | For | Against |
+|---|---|---|---|
+| (a) Switch **on** by default on a fresh installation | `governmentSignIn()` returns `allowed: true` when nothing is stored | One line; the wizard's import can load logins straight away | Nobody chose it, nothing is audited; the legal position in the notice and the privacy notice ("only once a partner switches that on") becomes untrue |
+| **(b) The Vault step asks, default *Store them*** | The Vault step gains the switch (the same `Toggle` and confirmation as Settings → Vault, `VaultSection.tsx:135-142`), checked by default, saved through `vault.setGovernmentSignIn` when the step continues; the audit log records the partner's choice as it does today | Same outcome as (a) for the owner, in the wizard, with a partner's name on it; the notice stays true | One more control on the step |
+| (c) Keep it off; make the import step explain the two gates and link to Settings → Vault | Copy only | Nothing to decide | Does not meet the request |
+
+**Recommended: (b)**, with three companions:
+
+1. **Permission in the wizard.** The import step's passwords panel (reachable after P3.94a) keeps *Record permission for n clients* as the one-step path; its method list already offers *Engagement letter* (`CONSENT_METHODS`, `reference-types.ts:298`), so a practice whose letters cover it records that truthfully today. The panel's first line changes to: "Logins are loaded into the vault, after this practice's switch is on and each client's permission is on record. Both can be done here."
+2. **The vault stays open through the wizard.** The idle lock is paused while `setup.status` reports the wizard open (the main process knows; `vault.ts` idle check takes a `paused` flag), so a long import does not end with a locked vault at the passwords panel. The inline unlock stays as the fallback (`PasswordsPanel.tsx:129-133`).
+3. **Copy.** `ImportStep.tsx:15` becomes "Passwords are loaded into the vault in the same step, once the practice's switch is on and each client's permission is recorded; they never go into the records." (Aligns with P3.111a's wording change.)
+
+**Owner decision OD-28 — the switch's default in the wizard:** (a) on by default with no question; **(b) asked in the Vault step, default on** (recommended); (c) off, as now.
+
+## 18. HMRC in Settings
+
+**There is no HMRC section in Settings, by design** (*current*: `SETTINGS_SECTIONS`, `sections.ts:43-54` — Appearance, Your sign-in, Firm details, People, Email, Backups, Licence, Notifications, Vault, Companies House, Assistant, Import). The product makes **no HMRC API call** of any kind: "HMRC filing or MTD submission through HMRC APIs" is a stated non-goal, and there is no HMRC host in `src/main` (`docs/01_PRD.md` §4.6 and §7). So there is no key to enter and nothing to configure — unlike Companies House, which has a key and a daily check.
+
+Where HMRC lives today, for the owner's tour of the app:
+
+| What | Where | Source |
+|---|---|---|
+| The practice's own HMRC agent references (agent codes, the agent dedicated line reference) | *The practice* → Practice details (identifiers, category `hmrc`, issuer HMRC) | `reference-types.ts:30-74` |
+| Storing clients' HMRC and GOV.UK sign-ins (the switch, the passphrase, its sheet) | Settings → **Vault** | `VaultSection.tsx:135` |
+| A client's HMRC sign-ins, agent authorisations (64-8 and the like) and the codes HMRC posts | Client file → **References** tab; permission to hold sign-in details is recorded there | `ClientReferencesTab.tsx`, `AuthorisationDialog.tsx`, `reference-types.ts:197-199, 271` |
+| What was filed with HMRC and what HMRC said | Compliance → **HMRC & AML** → HMRC tab (`hmrcAml`) | `HmrcAmlScreen.tsx`, `SubmissionDialog.tsx` |
+| HMRC deadlines, including MTD quarterly updates computed from the rules | Compliance → **Deadlines** | `src/shared/domain/deadlines.ts:250` |
+| Loading the workbook's HMRC logins | Import → the passwords panel (§17) | `PasswordsPanel.tsx` |
+
+If the owner wants an HMRC area in Settings, the plan is theirs to give (they said they would). Two things to settle in it before any task is written: whether it is a **view** (one place that gathers the rows above, no new data) or an **integration** (HMRC APIs: agent services, MTD, the Agent Authorisation API — each needs HMRC developer-hub registration, OAuth, a production-credentials review, and lifts the §7 non-goal), and which roles see it. This document holds the place: **§18.1 — awaiting the owner's plan.**
+
+### 18.1 Awaiting the owner's plan
+
+*(to be written from the owner's description)*
+
+## 19. Owner decisions this part needs
+
+Candidates (OD-25 to OD-28), numbered after OD-24; to be copied into `docs/06_Plan.md` with Part B's tasks.
+
+| Id | Decision | Recommended |
+|---|---|---|
+| OD-25 | Lift the §7 non-goal to "one PC at a time on a shared folder, enforced by a lease" (§15.3), or keep backup-and-restore as the only way between PCs | Lift it, one PC at a time, with the copy saying so |
+| OD-26 | The key file on a shared folder: (a) never — each PC keeps its own, given once from the recovery sheet; (b) beside the database on the share | (a) |
+| OD-27 | What the daily check may change on the client record: (a) company status only, the rest through *Update from Companies House*; (b) also name, year end and address | (a) |
+| OD-28 | The government sign-in switch at first run: (a) on, no question; (b) asked in the Vault step, default on; (c) off | (b) |
+
+## 20. Candidate task map (not in `06_Plan.md` yet)
+
+Numbered **C-n** so they do not collide with plan numbers; each is at most three code files (`CLAUDE.md`), documentation does not count, and a lettered task carries tests where a table, channel or screen plus its tests would make four. Placement: **C1, C2.2–C2.6 and C3 are new capabilities and wait for P2.53** like Phase 5; **C2.1, C2.7 and C3.3 fix existing states** and could join Phase 3 (the owner decides when the plan is adopted).
+
+### C1. The data folder (§15) — after P2.53; OD-25, OD-26
+
+| Id | Task | Files | Depends on |
+|---|---|---|---|
+| C1.1 | `data-location.json`: read in `resolveDataRoot` after the env override; `dataPathsFor` reports `kind: 'local' \| 'network'` (UNC or mapped drive) | `src/main/app/paths.ts`, `tests/main/app/paths.test.ts` (new) | — |
+| C1.2 | The lease: write, refresh, release, staleness; `openDatabase` with `wal: false` on a network root | `src/main/app/lease.ts` (new), `src/main/startup/database.ts`, `tests/main/app/lease.test.ts` (new) | C1.1 |
+| C1.3 | The *In use on another PC* window at `#/in-use` (take over only when stale) | `src/main/startup/in-use-window.ts` (new), `src/main/index.ts`, `src/renderer/src/InUse.tsx` (new) | C1.2 |
+| C1.4 | Contract: `data.location`, `data.chooseFolder`, `data.relocate`, `data.openFolder` with flags | `src/shared/contracts/system.ts`, `tests/contract.test.ts` | C1.1 |
+| C1.5 | Handlers: relocate moves the database set, documents and backups, writes the pointer, audits, relaunches (reusing the restore relaunch) | `src/main/ipc/system.ts`, `src/main/app/relocate.ts` (new), `tests/main/app/relocate.test.ts` (new) | C1.2, C1.4 |
+| C1.6 | Wizard step 0 *Where the data lives* (three cards; states of §15.5) | `screens/setup/steps.ts`, `screens/setup/DataStep.tsx` (new), `screens/setup/useDataLocation.ts` (new) | C1.5 |
+| C1.6a | Step 0 tests and smoke (`e2e/smoke.mjs` visits the step) | `tests/renderer/auth/data-step.test.tsx` (new), `e2e/smoke.mjs` | C1.6 |
+| C1.7 | Settings → Backups block *The data folder* (path, kind, Move, Open) | `screens/settings/BackupsSection.tsx`, `screens/settings/DataFolderBlock.tsx` (new), its test | C1.5 |
+| C1.8 | Guide and notices: `ADMIN-GUIDE.md` §10a "Sharing the data folder between PCs, one at a time", the licence note, `PRIVACY-NOTICE.md` if OD-26 (b) | docs only | C1.7 |
+
+### C2. Companies House watch (§16) — C2.1 and C2.7 are state fixes; the rest after P2.53; OD-27
+
+| Id | Task | Files | Depends on |
+|---|---|---|---|
+| C2.1 | Reconcile the counts: test that `checked` equals the companies due at the run's start and that the status line says both when `checked` ≠ `companies`; `ChLastRun` gains `clientsUpdated`, `notFound` | `src/shared/contracts/integrations.ts`, `src/main/integrations/companies-house/service.ts`, `tests/main/integrations/service.test.ts` | — |
+| C2.2 | `companiesHouse.flagged` and `companiesHouse.notFoundList`: queries over `ch_company_state` joined to live clients, staff-scoped | `src/main/integrations/companies-house/watch.ts`, `src/shared/contracts/integrations.ts`, `tests/main/integrations/watch.test.ts` | C2.1 |
+| C2.2a | Handlers and contract flags for the two channels | `src/main/ipc/integrations.ts`, `tests/main/integrations/handlers.test.ts`, `tests/contract.test.ts` | C2.2 |
+| C2.3 | The end-of-check notification (`companiesHouse.checkFinished`, dedupe by `finishedAt`, severity by outcome, route to the screen) | `service.ts`, `src/main/access/notify.ts` (only if a kind registry exists by then), `tests/main/integrations/service.test.ts` | C2.1 |
+| C2.4 | Route `companiesHouseWatch`, `WatchScreen.tsx` with `useWatch.ts`, the Red flags tab | `navigation/routes.ts`, `screens/companies-house/WatchScreen.tsx` (new), `screens/companies-house/useWatch.ts` (new) | C2.2a |
+| C2.5 | Changes and Not found tabs with filters | `screens/companies-house/ChangesTab.tsx` (new), `screens/companies-house/NotFoundTab.tsx` (new), `WatchScreen.tsx` | C2.4 |
+| C2.5a | Screen tests and smoke (`main[data-route] h1`, every tab) | `tests/renderer/integrations/watch.test.tsx` (new), `e2e/smoke.mjs` | C2.5 |
+| C2.6 | Entry points: tiles as buttons and **See the red flags** in Settings; **See every change** in Today; Go to… keywords | `screens/settings/CompaniesHouseSection.tsx`, `screens/activity/TodayTab.tsx`, `navigation/routes.ts` | C2.4 |
+| C2.7 | The finish toast on `checkProgressed` running → null, in Settings and Today, with the counts | `screens/settings/CompaniesHouseSection.tsx`, `screens/activity/TodayTab.tsx`, their test | C2.1 |
+
+### C3. The vault at first run (§17) — after P2.53 except C3.3; OD-28
+
+| Id | Task | Files | Depends on |
+|---|---|---|---|
+| C3.1 | The switch in the Vault step, default on, saved on Continue through `vault.setGovernmentSignIn` (the existing confirmation copy) | `screens/setup/VaultStep.tsx`, `screens/setup/useVaultStep.ts` (new), its test | OD-28 |
+| C3.2 | Idle lock paused while the wizard is open (`setup.status` not finished); resumes at `setup.finish` | `src/main/references/vault.ts`, `src/main/ipc/auth.ts`, `tests/main/references/vault.test.ts` | — |
+| C3.3 | Copy: the import step's point and the passwords panel's first line (§17.2, 3) | `screens/setup/ImportStep.tsx`, `screens/import/PasswordsPanel.tsx`, `tests/renderer/import/screens.test.tsx` | P3.111a |
+
+### C4. HMRC in Settings (§18) — awaiting the owner's plan
+
+No tasks until §18.1 is written.
+
+### C5. Documents
+
+| Id | Task |
+|---|---|
+| C5.1 | `01_PRD.md`: US-SYS (data folder) and US-INT (watch screen, check notice) stories; §7 row for the shared folder reworded per OD-25; GAP-16 (red flags have no list), GAP-17 (no confirmation after a check), GAP-18 (the two gates at first run) |
+| C5.2 | `02_AppFlow.md`: §3 step 2 (pointer, lease, `#/in-use`), §5 step 0, §10/§11 `companiesHouseWatch`, §12 Backups block and Vault step switch, §13 relocate and take-over dialogs |
+| C5.3 | `04_TRD.md`: the lease and WAL rule; `05_Schema.md` §2.1 (network roots), §6.11 `last_run` fields; `ADMIN-GUIDE.md` §10a; `PASSES.md` entries as the tasks land |
+
+**Counts:** C1 9 tasks, C2 10, C3 3, C5 3 — 25, before the HMRC plan. Migrations needed: **none** (every new thing is a file beside the database, a settings value, a notification or a view over existing tables).
+
+## 21. Sources for Part B
+
+`src/main/app/paths.ts`, `src/main/index.ts:40-112`, `src/main/startup/database.ts`, `src/main/db/connection.ts:60-120, 269`, `src/main/ipc/backup.ts:255-270`, `src/shared/contracts/backup.ts:148-160`, `src/renderer/src/components/recovery/RestoreOffer.tsx`; `src/main/integrations/companies-house/{watch,service,settings,client}.ts`, `src/shared/contracts/integrations.ts:314-440, 618-653`, `src/renderer/src/screens/settings/CompaniesHouseSection.tsx`, `screens/activity/TodayTab.tsx:150-180`, `screens/companies-house/ClientCompaniesHouseTab.tsx`, `screens/risk/RiskScreen.tsx`, `src/main/access/notify.ts`; `src/main/references/{vault,workbook}.ts`, `src/shared/domain/reference-types.ts:30-74, 197-199, 271, 310, 358-392`, `src/renderer/src/screens/setup/{steps.ts,VaultStep.tsx,ImportStep.tsx}`, `screens/settings/{VaultSection.tsx,sections.ts}`, `screens/import/PasswordsPanel.tsx`; `docs/01_PRD.md` §4.6, §7, §8, `docs/02_AppFlow.md` §3, §5, §12, `docs/04_TRD.md` §10, `docs/05_Schema.md` §2.1, §6.1.6–6.1.7, `docs/ADMIN-GUIDE.md` §7, §10; the owner's screenshot of Settings → Companies House (28 Oct 2026, counts only).
