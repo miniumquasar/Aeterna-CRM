@@ -13,7 +13,7 @@
   - `refactor(scope): ...` for architectural optimization without feature changes
 
 ## Code Quality & Architecture Limits
-- **Strict File Modification Sandbox**: You are permitted to modify a maximum of three (3) code files per user prompt to prevent accidental regression bugs.
+- **Strict File Limits (File Modification Sandbox)**: read as widely as you need, but modify a maximum of three (3) code files per user prompt to prevent accidental regression bugs.
 - **State Separation**: Do not write data fetching, business logic, or state management inside UI rendering components. UI components must remain visual-only ("dumb components").
 - **Verification Gates**: Code is not considered "complete" until it successfully passes local type-checking, linting scripts, and build commands specified in the package manifests.
 
@@ -36,6 +36,21 @@ Every check, review or installer build is a pass and is recorded in `docs/PASSES
 
 ### Commits
 Semantic commits as above; `docs(scope)`, `test(scope)`, `chore(scope)` and `ci(scope)` are used for changes that are not application code. Documentation files (`docs/**`, `*.md`) don't count towards the three-code-file limit.
+
+### Schema changes only through migrations
+Never change the database schema ad hoc: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or a handler, and no edits to a released migration. Every schema change is a new migration file under `src/main/db/migrations/<range>/`, `{ id: 'NNNN_name', up(db) }` in the owning domain's number range (`src/main/db/migrate.ts`), described in `docs/05_Schema.md` and the import data dictionary (`src/shared/contracts/import-dictionary.ts`) in the same task. `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` must pass.
+
+### Types follow the schema
+Row types must match the migrated schema. Until P1.28 lands, a hand-written `…Row` interface is changed in the same task as the migration it describes. Once P1.28 lands, row types come from the generated `schema.generated.ts`: regenerate it after every migration, and never edit it by hand. A feature whose types don't compile, or whose generated file is stale, is not complete.
+
+### Review & retrospective gate (clean slate)
+After every five tasks ticked in `docs/06_Plan.md`, stop. Start a new, clean session for an alignment review: read `docs/01_PRD.md` to `docs/06_Plan.md` and `docs/GAP_ANALYSIS.md`, compare them with the code written since the last review, and list every deviation, including minor ones. Record the review as a *Review* pass in `docs/PASSES.md`. File each deviation as a lettered task in `06_Plan.md`. Only then pick up the next task. The pass rule applies: if nothing has changed since the last pass, point to that pass and don't run the review again.
+
+### Clean reversals
+If a task goes wrong, discard it on its own branch with `git stash` or `git checkout -- .`, or delete the branch. Never undo it with a force-push to `main` or to the integration branch.
+
+### Other agents
+`.cursorrules` repeats these rules for Cursor. This file is the source of truth: when a rule changes, change it here first, then copy it there.
 
 ### Secrets and client data
 Both GitHub repositories are private, but treat them as if public: never commit the master workbook, `database-key.json`, a licence signing key from `~/.aeterna-licensing`, its passphrase, a printed recovery sheet or real client data. The one deliberate exception is the development signing key in `tools/licence-generator/dev/`, which only unpackaged builds trust.
