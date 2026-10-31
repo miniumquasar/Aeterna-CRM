@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 /**
  * The import domain's screens with a fake main process: the Import screen
- * (choose, the report, Import, the done notice, earlier imports with Undo
- * and its refusal), the setup step, Settings → Import and the Data explorer
+ * (choose, the report, Import, the done notice, the workbook's passwords
+ * before Import once an import is in place, earlier imports with Undo and
+ * its refusal), the setup step, Settings → Import and the Data explorer
  * (registers by domain, a page with sealed values held back, search, sort,
  * opening a client). Made-up data only.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ImportBatch, ImportPreview, ImportReport, ImportStatus, RegisterCatalogue, RegisterPage } from '@shared/contracts/import'
+import type { ImportBatch, ImportCommitResult, ImportFileToken, ImportPasswordsPreview, ImportPreview, ImportReport, ImportStatus, RegisterCatalogue, RegisterPage } from '@shared/contracts/import'
 import ImportScreen from '@renderer/screens/import/ImportScreen'
 import ImportStep from '@renderer/screens/setup/ImportStep'
 import ImportSection from '@renderer/screens/settings/ImportSection'
@@ -17,6 +18,7 @@ import DataExplorer, { pageAsTsv } from '@renderer/screens/data/DataExplorer'
 import { useRouter } from '@renderer/stores/router'
 import { Toaster } from '@renderer/components/ui'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
+import { licenceStatus } from '../licence/fixtures'
 
 afterEach(() => {
   cleanup()
@@ -74,6 +76,27 @@ function status(over: Partial<ImportStatus> = {}): ImportStatus {
 
 const preview = (): ImportPreview => ({ token: 'tok', fingerprint: 'a'.repeat(64), report: report(), markdown: '# Import preview' })
 
+/** A recognised workbook behind the given token. */
+const workbook = (token = 'tok'): ImportFileToken => ({ token, fileName: 'master.xlsx', size: 240_000, adapter: { id: 'master-workbook-v2', label: 'Master client workbook (v2)' }, sheets: [] })
+
+const committed = (batchId = 1): ImportCommitResult => ({ batchId, totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 }, clientMatching: report().clientMatching, deadlines: { clients: 120, added: 40 } })
+
+/** An import in place, as import.status says it. */
+const inPlace = (): ImportStatus => status({ imported: true, latest: batch(), batches: [batch()], clients: { total: 120, imported: 120 } })
+
+/** The Credentials sheet read for one token: no logins, the vault open. */
+function passwords(token: string): ImportPasswordsPreview {
+  return {
+    token,
+    preview: { rows: [], rowsRead: 0, passwordRows: 0, switchOn: true, counts: { load: 0, stored: 0, needs_permission: 0, switch_off: 0, unknown_client: 0, duplicate: 0 }, flagged: { no_user_id: 0, no_password: 0 }, clientsNeedingPermission: [], fingerprint: 'b'.repeat(64) },
+    vault: { setUp: true, unlocked: true, locksAt: null, keyVersion: 1, governmentSignIn: { allowed: true, changedBy: null, changedAt: null }, sheet: { availableUntil: null, last: null, outOfDate: false }, pausedUntil: null, counts: { logins: 0, clientsWithPermission: 0, toFollowUp: 0 }, can: { manage: true, setUp: false, administer: true } },
+    unmatchedClientIds: []
+  }
+}
+
+/** Whether `later` comes after `first` in the page. */
+const follows = (first: Element, later: Element): boolean => (first.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
 describe('the Import screen', () => {
   it('chooses the workbook, shows the report, imports exactly the preview and shows the done notice', async () => {
     let imported = false
@@ -97,6 +120,9 @@ describe('the Import screen', () => {
     await screen.findByText('Nothing imported yet')
     await user.click(screen.getByTestId('import-choose'))
     await screen.findByTestId('import-report')
+    // No import in place yet: the passwords come only after the commit.
+    expect(screen.queryByText('The workbook’s passwords')).toBeNull()
+    expect(screen.queryByTestId('passwords-preview')).toBeNull()
     expect(screen.getByText('412')).toBeTruthy()
     expect(screen.getByText(/3 matched to clients already here/)).toBeTruthy()
     expect(screen.getByText(/Nobody Here/)).toBeTruthy()
@@ -107,7 +133,84 @@ describe('the Import screen', () => {
     expect(screen.getByTestId('import-done').textContent).toContain('412 new records')
     expect(callsTo(bridge, 'import.commit')).toEqual([{ token: 'tok', fingerprint: 'a'.repeat(64) }])
     await screen.findByText('Preview the passwords')
+    expect(follows(screen.getByTestId('import-done'), screen.getByTestId('passwords-preview'))).toBe(true)
     await waitFor(() => expect(screen.getByTestId('import-batch-1')).toBeTruthy())
+  })
+
+  it('with an import in place, shows the workbook’s passwords under the report before Import, and still after the done notice', async () => {
+    let chosen = 0
+    const bridge = installBridge({
+      'import.status': () => ok(inPlace()),
+      'import.chooseFile': () => ok(workbook(`tok${++chosen}`)),
+      'import.preview': () => ok(preview()),
+      'import.commit': () => ok(committed(2)),
+      'import.previewPasswords': (req) => ok(passwords((req as { token: string }).token))
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ImportScreen />
+        <Toaster />
+      </>
+    )
+    await user.click(await screen.findByTestId('import-choose'))
+    const shown = await screen.findByTestId('import-report')
+    expect(screen.getByText('The workbook’s passwords')).toBeTruthy()
+    expect(follows(shown, screen.getByTestId('passwords-preview'))).toBe(true)
+    expect(screen.queryByTestId('import-done')).toBeNull()
+    expect(screen.getByTestId('import-commit')).toBeTruthy()
+
+    // The panel reads this file's Credentials sheet, with no Import pressed.
+    await user.click(screen.getByTestId('passwords-preview'))
+    await screen.findByTestId('passwords-panel')
+    expect(callsTo(bridge, 'import.previewPasswords')).toEqual([{ token: 'tok1' }])
+    expect(callsTo(bridge, 'import.commit')).toEqual([])
+
+    // After Import the done notice shows and the passwords stay below it, started afresh for the clients the import wrote.
+    await user.click(screen.getByTestId('import-commit'))
+    const done = await screen.findByTestId('import-done')
+    expect(follows(done, screen.getByTestId('passwords-preview'))).toBe(true)
+    expect(screen.queryByTestId('passwords-panel')).toBeNull()
+
+    // Another file starts the panel afresh, with that file's token.
+    await user.click(screen.getByTestId('passwords-preview'))
+    await screen.findByTestId('passwords-panel')
+    await user.click(screen.getByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    expect(screen.queryByTestId('import-done')).toBeNull()
+    expect(screen.queryByTestId('passwords-panel')).toBeNull()
+    await user.click(screen.getByTestId('passwords-preview'))
+    await screen.findByTestId('passwords-panel')
+    expect(callsTo(bridge, 'import.previewPasswords')).toEqual([{ token: 'tok1' }, { token: 'tok1' }, { token: 'tok2' }])
+  })
+
+  it('says why Load is held back when the passwords show while AETERNA CRM is read-only', async () => {
+    const bridge = installBridge({
+      'licence.status': () => ok(licenceStatus({ state: 'trial_expired', readOnly: true, daysRemaining: 0 })),
+      'import.status': () => ok(inPlace()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok(preview())
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await waitFor(() => expect(callsTo(bridge, 'licence.status').length).toBeGreaterThan(0))
+    await user.click(await screen.findByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    expect(await screen.findByText(/You can’t load the passwords or record permission while the free trial has ended/)).toBeTruthy()
+    expect(screen.getByTestId('passwords-preview')).toBeTruthy()
+  })
+
+  it('never shows the passwords for a file that isn’t the workbook, even with an import in place', async () => {
+    installBridge({
+      'import.status': () => ok(inPlace()),
+      'import.chooseFile': () => ok({ token: 'tok', fileName: 'other.xlsx', size: 1024, adapter: null, sheets: ['Sheet1'] })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    await screen.findByText(/isn’t laid out like the master workbook/)
+    expect(screen.queryByText('The workbook’s passwords')).toBeNull()
+    expect(screen.queryByTestId('passwords-preview')).toBeNull()
   })
 
   it('says when the file isn’t the workbook, and keeps a manager from importing', async () => {
@@ -163,6 +266,26 @@ describe('the setup step and Settings → Import', () => {
     renderWithApp(<ImportStep status={{ setupNeeded: false, setupComplete: false, signedIn: true, actor: { id: 1, username: 'pat', name: 'Pat', role: 'partner' }, firmName: 'Test LLP' }} draft={{ firmName: 'Test LLP' }} updateDraft={() => undefined} next={() => undefined} back={() => undefined} isFirst={false} />)
     await screen.findByTestId('import-choose')
     expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy()
+  })
+
+  it('the step shows the workbook’s passwords only after its own Import, even with an import in place', async () => {
+    installBridge({
+      'import.status': () => ok(inPlace()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok(preview()),
+      'import.commit': () => ok(committed(2))
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportStep status={{ setupNeeded: false, setupComplete: false, signedIn: true, actor: { id: 1, username: 'pat', name: 'Pat', role: 'partner' }, firmName: 'Test LLP' }} draft={{ firmName: 'Test LLP' }} updateDraft={() => undefined} next={() => undefined} back={() => undefined} isFirst={false} />)
+    await screen.findByText('The workbook is in')
+    await user.click(screen.getByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    expect(screen.queryByText('The workbook’s passwords')).toBeNull()
+    expect(screen.queryByTestId('passwords-preview')).toBeNull()
+    await user.click(screen.getByTestId('import-commit'))
+    await screen.findByTestId('import-done')
+    expect(screen.getByText('The workbook’s passwords')).toBeTruthy()
+    expect(screen.getByTestId('passwords-preview')).toBeTruthy()
   })
 
   it('the settings section sums up the latest import and leads to the Import screen', async () => {

@@ -2,8 +2,9 @@
  * The import itself, as the Import screen and the setup wizard's step use
  * it: choose the workbook (a main-process dialog; the file stays where it
  * is), read it and check the report (nothing changes), then Import (a
- * partner) and, afterwards, load its passwords into the vault. Owned by
- * the import domain.
+ * partner) and load its passwords into the vault. The passwords come after
+ * the commit or, once an import is in place, straight under the report, so
+ * they can be loaded without importing again. Owned by the import domain.
  */
 import { useState } from 'react'
 import { CheckCircle2, FileSpreadsheet, FileText, ShieldCheck, Upload } from 'lucide-react'
@@ -21,6 +22,13 @@ import { ReportView, n, sizeWords, useRefreshEverything } from './kit'
 export interface ImportFlowProps {
   /** What the person may do (from import.status). */
   can: { preview: boolean; commit: boolean }
+  /**
+   * An import is already in place (import.status `imported`): the workbook's
+   * passwords then show under the report as soon as a recognised workbook is
+   * read, before Import. The wizard leaves it out, so there they come only
+   * after the commit.
+   */
+  imported?: boolean
   /** The wizard's version: tighter, and it tells the wizard when an import is in place. */
   compact?: boolean
   onImported?: (result: ImportCommitResult) => void
@@ -28,7 +36,7 @@ export interface ImportFlowProps {
 
 type Busy = 'choose' | 'preview' | 'import' | 'save' | null
 
-export function ImportFlow({ can, compact = false, onImported }: ImportFlowProps): JSX.Element {
+export function ImportFlow({ can, imported = false, compact = false, onImported }: ImportFlowProps): JSX.Element {
   const [file, setFile] = useState<ImportFileToken | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [done, setDone] = useState<ImportCommitResult | null>(null)
@@ -170,7 +178,7 @@ export function ImportFlow({ can, compact = false, onImported }: ImportFlowProps
         </GlassPanel>
       )}
 
-      {file?.adapter && done && (
+      {file?.adapter && (done || (imported && preview)) && (
         <Shell {...(compact ? { padding: 'md' as const } : { title: 'The workbook’s passwords', subtitle: 'Loaded into the vault, after each client’s permission is on record; they go nowhere else and are never shown.' })}>
           {compact && (
             <p className="mb-3 flex items-center gap-2 text-sm font-medium text-fg">
@@ -178,7 +186,9 @@ export function ImportFlow({ can, compact = false, onImported }: ImportFlowProps
               The workbook’s passwords
             </p>
           )}
-          <PasswordsPanel token={file.token} compact={compact} />
+          <ReadOnlyNote what="load the passwords or record permission" className="mb-3" />
+          {/* A new file or a commit starts the panel afresh, so it never shows another file's rows, or client matches from before the import. */}
+          <PasswordsPanel key={done ? `${file.token}:${done.batchId}` : file.token} token={file.token} compact={compact} />
         </Shell>
       )}
     </div>

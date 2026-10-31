@@ -38,9 +38,9 @@ export default function ImportScreen(): JSX.Element {
             <StatTile label="Imports made" value={n(status.data.batches.length)} icon={History} hint={status.data.batches.some((b) => b.status === 'undone') ? `${n(status.data.batches.filter((b) => b.status === 'undone').length)} undone` : 'The most recent can be undone'} countUp={false} />
           </div>
           <p className="max-w-prose text-[13px] leading-5 text-fg-muted">
-            The workbook is read and checked first: the report says what would be new, changed, linked or kept as it is here, which clients matched ones already on file and how, every data issue found, and what is left out and why. Nothing changes until Import is pressed, and then it all goes in or none of it does. Importing the same workbook again changes nothing; edits made here are kept.
+            The workbook is read and checked first: the report says what would be new, changed, linked or kept as it is here, which clients matched ones already on file and how, every data issue found, and what is left out and why. Nothing in the records changes until Import is pressed, and then it all goes in or none of it does. Importing the same workbook again changes nothing; edits made here are kept. Once an import is in place, the workbook’s passwords can be loaded into the vault from under the report, without importing again.
           </p>
-          <ImportFlow can={status.data.can} />
+          <ImportFlow can={status.data.can} imported={status.data.imported} />
           <GlassCard title="Earlier imports" subtitle="Newest first. Only the most recent import still in place can be undone, and only while nothing it brought in has been changed since.">
             <BatchList batches={status.data.batches} emptyIcon={History} />
           </GlassCard>

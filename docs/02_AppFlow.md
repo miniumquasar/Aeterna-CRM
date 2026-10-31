@@ -812,6 +812,7 @@ Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_f
 |---|---|---|
 | Channels | `import.status`, `import.chooseFile`, `import.preview`, `import.commit`, `import.saveReport` (allowed read-only), `import.undo`; passwords panel `import.previewPasswords`, `import.loadPasswords`, `vault.recordConsents`, `vault.status`, `vault.unlock` | current |
 | Actions | **Data explorer**; **Choose the workbook…** / **Choose another file…**; **Import** (only after the report); **Save the report…**; **Try again**; undo the most recent batch (confirm) | current |
+| The workbook’s passwords | **Preview the passwords**, then **Load** (`PasswordsPanel`), for a recognised workbook: after the commit, below the done notice; or, once an import is in place (`import.status` `imported`), under the report before Import, so the logins can be loaded without importing again (P3.94a). A new file or a commit starts the panel afresh. The setup step's flow shows it only after its own commit | current |
 | Transitions | `data`; `settings { section: 'vault' }` | current |
 | Loading | "Reading the import’s status…"; "Reading and checking the workbook… a large one takes a minute." | current |
 | Empty | Tiles say "None from the workbook yet" / "Nothing imported yet"; the batch list's own empty state | current |
