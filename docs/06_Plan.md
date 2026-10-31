@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 added 31 Oct 2026 · **Code baseline:** branch `docs/onboarding-correction-area` (stacked on `chore/pre-commit-hook`); the last code commit is `037f1ed` · **Last recorded pass:** 25, on `bd9dd29` (a document check of Phases 6–8; code as at pass 22, `037f1ed`; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/onboarding-correction-area` (stacked on `chore/pre-commit-hook`); the last code commit is `037f1ed` · **Last recorded pass:** 25, on `bd9dd29` (a document check of Phases 6–8; code as at pass 22, `037f1ed`; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -18,6 +18,7 @@
 8. **Ratchets.** Several tasks add a test that holds a count at its current value (row interfaces, rendering files that call the API, duplicated messages, unclassified channels). A later task that lowers the count lowers the baseline in the same commit; nothing may raise it.
 9. **Review gate.** After every five ticked tasks, run the clean-slate alignment review in `CLAUDE.md`. Record it as a *Review* pass, and add any deviation as a lettered task before you start the next task.
 10. **Rolling tasks.** A few tasks produce a list that is only known when they run (for example P2.3). When such a task runs, add the follow-up rows here with letter suffixes, each within the three-file limit, before starting them.
+11. **Order.** Take tasks in the order of the *Build order* section below, not phase by phase. It also lists the owner's actions and the stage steps (releases, re-imports, health checks) between the stages.
 
 ### Status words used below
 
@@ -42,6 +43,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 0 of 99 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 155 done |
 | **All** | | **4 of 653 done** |
+| Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.1 (*Build order*) | 0 of 26 done |
 
 ---
 
@@ -83,10 +85,10 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-15 | CSP `style-src 'unsafe-inline'` | Remove (needs every inline style moved), or record as an accepted risk | `04_TRD.md` §9.8 | GAP-TRD-11 | P2.45 |
 | OD-16 | Outbound proxy | Every outbound call follows the OS proxy, or none does | `04_TRD.md` §10.6 | GAP-TRD-13 | P2.8 |
 | OD-17 | Ollama loopback endpoint | Accept an unauthenticated loopback responder in the threat model, or verify it | `04_TRD.md` §10.4 | GAP-TRD-19 | P2.50 |
-| OD-18 | GitHub Actions billing | Restore it (5 of the latest 6 runs failed in 4-5 s, before any step; GAP-TRD-21) | `04_TRD.md` §12.6 | GAP-TRD-21 | P1.5 |
+| OD-18 | GitHub Actions billing | Restore it (5 of the latest 6 runs failed in 4-5 s, before any step; GAP-TRD-21) | `04_TRD.md` §12.6 | GAP-TRD-21 | P1.5, P8.96 |
 | OD-19 | Who opens Import corrections | (a) partners only; (b) managers too (follows OD-4) — recommended (a), (b) if OD-4 chooses (a) | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.16, P5.24 |
 | OD-20 | Retention for held email addresses | A number of days from the import, then automatic deletion; recommended 90, no per-row extension | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.1, P5.20 |
-| OD-21 | Historic periods | (a) import as `not_needed` with a reason; (b) a `historic` flag on `deadlines` — recommended; (c) a separate table | `07_Onboarding_Corrections.md` §11 | GAP-15, KL-19 | P5.2 |
+| OD-21 | Historic periods | (a) import as `not_needed` with a reason; (b) a `historic` flag on `deadlines` — recommended; (c) a separate table | `07_Onboarding_Corrections.md` §11 | GAP-15, KL-19 | P5.2, P7.12 |
 | OD-22 | Omission unit | Per client and per optional sheet — recommended; or per row | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.6 |
 | OD-23 | Reveal rule for held values | Recent password re-entry yes/no; partner-only yes/no — recommended yes to both, aligned with OD-7 | `07_Onboarding_Corrections.md` §11; `01_PRD.md` §3.2 | GAP-15, GAP-SC-13 | P5.16, P5.17 |
 | OD-24 | Workbook passwords | (a) loaded from the workbook whenever it is chosen — recommended; (b) sealed into a holding store at import time | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.29 |
@@ -122,6 +124,115 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-54 | Sign-off of the statutory readings the rules will use: CA 2006 s442(3) (a first period over 12 months, including one extended or shortened), s442(4) (a shortened period: 3 months from the notice), s390(3) (the 7-day rule), s391(5) (only the first period as set at incorporation) and s392 (shortening has no minimum; extensions capped at 18 months by s392(5) and once in 5 years by s392(3), both errors with their listed exceptions; no change to a previous period after its filing deadline, s392(4)), s853A (the next confirmation statement runs from the date actually used), FA 1998 Sch 18 para 14(1) (the CT600 date of a split period), CTA 2009 s10(1)(a) (CT periods of at most 12 months) and s10(1)(d) and s12 (a CT period ends when trading stops or winding up begins, never on dissolution) | Recommended: A qualified person at the practice signs them off before C15.7 and C15.26; each basis cites its section, and any date can be changed by hand | `07_Onboarding_Corrections.md` §32 | GAP-19 | P7.27, P7.46; also cited in P6.33, P7.25c, P7.51 |
 | OD-55 | Extend OD-29's early set with OD-46's fixes C15.1–C15.7 (except C15.5c and C15.6b) and C15.13 (data lost on a year-end edit, a reopen or a touched row; a period not ended marked filed; wording). DC-20, the missing next deadline after a filing, is not in this set: it comes with C15.8 and C15.9 in Stage 4 | Recommended: (a) yes, as Phase 3 correction tasks under C14.7, because they stop data loss today | `07_Onboarding_Corrections.md` §32 | GAP-19 | P7.21–P7.27, P7.33, P8.107; also cited in P6.33 |
 | OD-56 | Annual VAT stays on the client's year end when the accounting period changes; the preview warns | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-19 | — (cited in P7.46, P8.106) |
+
+## Build order
+
+This is the order to take every task in, with the owner's actions and the checks between stages. It follows `07_Onboarding_Corrections.md` §34 (Stages 0 to 8) and extends it to Phases 1 to 4. Each of the 653 tasks appears once in *The order in full*, after everything its *Depends on* names. A script checked this when the section was written (pass 26).
+
+1. **Take tasks in the order listed.** A range such as `P7.28a–P7.31` means every task this plan lists from the first to the last, lettered tasks included, in the plan's order. The phase still says what a task is; this section says when it is done.
+2. **When the next task waits for a decision,** take the next task in the same stage that doesn't, and come back to it once the decision is recorded. If everything left in a stage is waiting, the next stage may start, and the waiting tasks are taken as soon as they are free.
+3. **Stage 0 runs alongside everything.** Its owner actions and document tasks never wait for code. Code waits for them only where a task names them.
+4. **Owner actions and stage steps are ticked below like tasks,** with the date. The owner actions are A1–A9, written out in 07 §32; the stage steps have S-ids. A step that is a check is also recorded in `docs/PASSES.md`. Neither counts towards the review gate's five tasks.
+5. **A release** is a full check and an installer pass on one commit (`npm run build`, `npm run smoke`, `npm run dist:win:linux`), both recorded in `docs/PASSES.md`. The owner then installs it on every PC.
+6. **OD-29 and OD-55 change Stage 2.**
+   - **OD-29 (a) and OD-55 (a):** Stage 2 runs as listed, before Stage 3.
+   - **OD-29 (a) and OD-55 (b):** OD-55's two groups move to the start of Stage 4, in the same order.
+   - **OD-29 (b):** all of Stage 2's deadline tasks and steps S2.1–S2.4 move to the start of Stage 4, in the same order, and P8.107 is closed by OD-29. Only the three import-report corrections stay in Stage 2.
+   - **OD-29 still open when coding starts:** start Stage 3. Once OD-29 (a) is recorded, finish the task in hand, do P8.107 and Stage 2, then return to Stage 3.
+7. **Branches this order separates.** Tasks that share a branch are done in order on it (rule 4), and this order keeps them together, with four exceptions it makes on purpose: `docs/hmrc-specs`, `refactor/contract-logic-reexports`, `refactor/presenter-lint` and `feat/hmrc-report`. For those, merge the branch after the earlier group, and start the later group from the integration branch under the same name.
+
+| Stage | What | Tasks | Starts | Ends (recorded) |
+|---|---|---|---|---|
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions | 10 (1 done) | Now | Never a gate; runs alongside everything |
+| **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
+| **2. Corrections before P2.53** | Three import-report corrections; OD-55's first fixes; OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 41 | P8.107 (the three corrections need nothing) | S2.4 |
+| **3. Foundation** | Phases 1 and 2 | 112 (3 done) | Now, or after Stage 2's tasks | P2.53 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits Stage 4 needs; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B | 200 | P2.53 | S4.6 |
+| **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, Income Tax read-only, the weekly regression, the HMRC guide | 135 | Stage 4 done; OD-30 to OD-45 recorded | S5.3 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B production readiness, HMRC's approval, shadow mode and the pilot | 154 | Stage 5 done; OD-33 settled for 6B | S6.3 |
+| **7. Income Tax live** | HMRC's approval after SDST's answer; shadow mode and the pilot | 1 | SDST confirms (A4 a) | S7.1 |
+| **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
+
+### The order in full
+
+Only the code spans are the order; the words around them say what each group is.
+
+- **Stage 0.** The document tasks, which need only decisions (the plan's adoption is done; the freeze exception is only for OD-29 (a)): `P8.106, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32, P6.33`.
+- **Stage 1.** No tasks; the owner's A9.
+- **Stage 2.** The import-report corrections that wait for nothing: `P3.94a, P3.111a, P3.111b`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
+- **Stage 3.** Phases 1 and 2 (the first three tasks are done), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.1–P1.47, P1.50, P1.48, P1.49, P1.51–P1.58, P2.1–P2.40, P3.171, P2.41–P2.53`.
+- **Stage 4.**
+  - **4B.** Part A's history, then the rest of the workbook corrections: `P5.2, P5.2a, P5.5, P5.10–P5.15a, P7.1a, P7.3b, P7.12, P7.12a, P7.13, P7.16, P7.18b, P7.18c`. Then S4.1 and S4.2.
+  - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each file the rest of Stage 4 changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42, P3.50, P3.51, P3.52, P3.72, P3.73, P3.92, P3.94, P3.109, P3.113, P3.123, P3.126, P3.129, P3.141, P3.153`.
+  - **4D.** OD-46, with S4.3 before the group and S4.4 once the year in progress and its fixtures are in: `P7.25c, P7.26b, P7.28, P7.28a, P7.28b, P7.20, P7.29–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.5.
+  - **4E.** The rest of Part A, then Part B: `P5.1, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37c, P5.24–P5.32, P5.38, P5.39, P5.40, P6.1–P6.12a, P6.14–P6.16, P6.13, P6.17–P6.23`. Then S4.6.
+- **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification, Income Tax read-only, the weekly regression and the guide: `P8.20, P8.1–P8.19, P8.21–P8.41, P8.46–P8.48, P8.42–P8.45a, P8.51–P8.59, P8.60a, P8.60, P8.61–P8.62c, P8.64, P8.63–P8.63d, P8.64a–P8.83, P8.96, P8.105`. Then S5.2 and S5.3.
+- **Stage 6.**
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114–P3.122, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6B.** Production readiness, with the second-factor tasks only under OD-33 (b), then HMRC's approval and the pilot: `P8.91–P8.94, P8.98, P8.95–P8.95d, P8.97, P8.100`. S6.2 comes before the pilot, and S6.3 closes the stage.
+- **Stage 7.** `P8.99`, then S7.1.
+
+### Owner actions and stage steps
+
+- [ ] **A1** Make one sandbox API call **before about 11 Jan 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. The steps are in 07 §32. The secret stays in a password manager, never in the repository, a document or a chat. Note the date here.
+- [ ] **A2** Prune the sandbox subscriptions as 07 §32 lists, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (HMRC takes about 2 weeks).
+- [ ] **A3** Register the four fallback redirect addresses (07 §32).
+- [ ] **A4** Write to SDST with questions (a) to (j) of 07 §32. The answer to (a) gates Stage 7.
+- [ ] **A5** Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC".
+- [ ] **A6** Publish a product-specific privacy policy and terms on bitopi.co.uk.
+- [ ] **A7** Name the responsible individual and have the registration evidence ready.
+- [ ] **A8** Keep the research bundle outside the repository. The fresh secret is S5.1.
+- [ ] **A9** Count the deadline problems on a copy of the database, as 07 §23.4 sets out, and send the counts without names. The developer records them as the Stage 1 pass.
+- [ ] **S2.1** Release Stage 2.
+- [ ] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy. The in-app panel arrives with P7.18b in Stage 4.
+- [ ] **S2.3** Re-import the workbook, with §24's check of the rows a re-import would delete; then run *Recheck all clients* for Companies House.
+- [ ] **S2.4** Take the health check again, as S2.2, and record it as the Stage 2 pass. It passes when:
+  - H1–H4, H7 and H8 are at zero, or each remaining client is explained;
+  - H5 and H6 are recorded as the baseline Stage 4 must clear;
+  - every VAT client with a stagger and the service shows its next return in the 90-day view.
+- [ ] **S4.1** Release 4B.
+- [ ] **S4.2** Do the second re-import, now that P5.5, P7.13 and P7.23 are in. Run the in-app health check (Compliance → Deadlines → Health check) before and after, and record it as a pass.
+- [ ] **S4.3** Rollout check before P7.28: copy the practice's data folder to a spare PC or Windows account, open it with the current release, run the health check and record the counts.
+- [ ] **S4.4** Rollout check after P7.28 and P7.28a: open the same copy with a build that has them, compare with S4.3, explain each difference and record. The year in progress reaches the practice only with S4.5.
+- [ ] **S4.5** Release 4D, then run the health check in the app and record it.
+- [ ] **S4.6** Release 4E and record the Stage 4 exit. It passes when:
+  - the health check and coverage show no client without a latest and a next period, or a stated reason;
+  - every live client has its period in progress stored and, after each filing, the next one (H16, H17);
+  - the overdue count is real work only.
+- [ ] **S5.1** Before P8.20, generate a fresh sandbox secret and delete the old one (07 §32 A8).
+- [ ] **S5.2** Run the manual acceptance script of 07 §29.10 in the sandbox, and record it as a pass.
+- [ ] **S5.3** Record the Stage 5 exit. From here the weekly run keeps the sandbox application alive, so A1's manual call is no longer needed. It passes when:
+  - the §29.9 scenario matrix and the fault and idempotency suites pass (P8.65–P8.65b);
+  - the fraud headers are VALID in the sandbox (P8.96's first scheduled run);
+  - S5.2 has passed.
+- [ ] **S6.1** Install the release candidate (P4.32) at the practice.
+- [ ] **S6.2** After P8.97, with production credentials in hand, a partner switches Settings → HMRC to production with password re-entry. The first run that applies HMRC's data is normally held for a partner to review and accept (07 §34).
+- [ ] **S6.3** Record the Stage 6 exit. It passes when:
+  - the shadow sign-off and the pilot at 5, 25 and all are recorded (P8.100);
+  - every fed client has its latest and next VAT period from HMRC.
+- [ ] **S7.1** After P8.99, run Income Tax shadow mode, the sign-off and the pilot as in 07 §29.11, and record them. This is the Stage 7 exit: Income Tax quarterly updates and the tax return come from HMRC for authorised clients.
+
+### Decisions in the order they're needed
+
+| Needed | Decisions |
+|---|---|
+| Before more code | OD-18, because CI billing blocks P1.5, Stage 3's second open task, and P2.53 needs every Phase 1 task; OD-29 and OD-55, which settle whether Stage 2 runs now; OD-54, for P7.27 in Stage 2 under OD-55 (a) |
+| For Stage 0's documents | OD-25 to OD-28 (P6.31–P6.33); OD-30, OD-33, OD-36, OD-38 and OD-53 (P8.101) |
+| Stage 3 | OD-1, OD-3 to OD-13, OD-15 to OD-17 |
+| Stage 4 | OD-21 and OD-41 (4B); OD-2, which opens Phase 3, and OD-14 (4C); OD-56 (4D); OD-19, OD-20, OD-22, OD-23, OD-24, OD-34 and OD-43 (4E) |
+| Stage 5 | OD-31, OD-32, OD-35, OD-37, OD-39, OD-40, OD-42, OD-44 and OD-45; OD-47 to OD-52 are decided |
+| Stage 6 | OD-33, if not already settled for P8.101; it decides whether P8.95–P8.95d run |
+
+### Why this order
+
+- **Correct data first.** The practice already uses the app, so the deadline corrections that stop wrong or missing deadlines come before the foundation, as 07 §34 says (Stage 2, with OD-29 (a)). Part A's history and the rest of the workbook corrections then open Stage 4.
+- **Keep before change.** OD-55's first fixes come before OD-29's deadline set: the single planner, retiring a touched deadline instead of deleting it, and the filing guard. That way every regeneration the set causes keeps a person's work. 07 §34 lists the two sets together; this order puts the first fixes first for that reason.
+- **The second re-import comes sooner than in 07 §34's text,** as soon as P5.5, P7.13 and P7.23 are in. Old open rows stop showing as overdue earlier, and the rollout check around P7.28 then measures the year in progress on its own.
+- **Groundwork before new screens.** Phase 3's sections 3A to 3F come before the year-in-progress, Part A and Part B screens, so every new screen is built on them: the presenter rule, error boundaries and states, the design-system components, the chart kit and the UI stores. Each existing file a Stage 4 task changes is split first (4C). The few Stage 2 tasks that touch those files come before P2.53, so their splits carry the change.
+- **Documents before code.** The Parts B and C entries in the PRD, app flow, UI spec, TRD and schema need only decisions, so Stage 0 writes them before the code they describe. `CLAUDE.md`'s freeze covers application features, not documents.
+- **The release candidate before HMRC production.** The sandbox work (Stage 5) needs only P2.53, and its screens are built on 3A to 3F. Nothing touches live HMRC data until the rest of Phase 3 and all of Phase 4 are done (6A): the coverage floors, the channel-test ratchet, the accessibility scan, Windows CI, the installer and the real-Windows checklist. The release candidate is what HMRC approves and what the practice files with.
+- **The owner's HMRC paperwork can run early.** A5–A7, then P8.91 and P8.92, have no code dependency. Done during Stages 4 and 5, they leave 6B waiting only for HMRC's review.
+- **No health check screen before Stage 4.** The in-app panel (P7.18b) needs P2.53, so Stage 2's health checks are taken the way A9 is, on a copy of the database. That gap is in 07 §34, which offers C6.18 as a replacement for A9 before the panel exists.
 
 ---
 
@@ -3442,7 +3553,7 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 - [ ] P5.29 The logins tab: the passwords panel from any workbook, plus orphan rows
   - Why: §8
   - Files: `src/renderer/src/screens/import/LoginsTab.tsx` (new), `src/renderer/src/screens/import/useLoginsTab.ts` (new), `tests/renderer/import/corrections.test.tsx`
-  - Depends on: P5.26, P3.94a
+  - Depends on: P5.26, P3.94a, OD-24
   - Acceptance: **Choose the workbook…** (`import.chooseFile`) then `PasswordsPanel` with that token — no preview of the import, no Import button; an unrecognised file shows the same "Workbook not recognised" banner as the flow; a second table lists held logins (`import.heldList { kind: 'login' }`, user ID masked, **Show** behind re-auth, **Attach to a client…**); the vault banners and `VaultUnlock` as in the panel today.
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
@@ -3607,7 +3718,7 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 
 ## Phase 6 — Part B: the data folder, Companies House watch, the vault at first run (after P2.53)
 
-Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the data lives, with one PC at a time on a shared folder held by a lease; the Companies House watch list and a notice after each check; the vault switch at first run; and the documents that describe them. **No task here may start before P2.53 is ticked** (`CLAUDE.md`), and none before the owner decision it names (OD-25 to OD-28) is recorded in `07_Onboarding_Corrections.md` §19. Three state fixes (P6.11, P6.17 and P6.23) may be moved into Phase 3 as lettered tasks if the owner chooses when recording OD-25 to OD-28; until then they wait for P2.53 like the rest. Read 07 §15–§20 before any task; its section numbers are cited as §n. A channel is declared, handled and classified in the access matrix in one task (07 §33); where that and its tests would make four code files, the pair is one unit, built on one branch and ticked together once `npm test` passes.
+Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the data lives, with one PC at a time on a shared folder held by a lease; the Companies House watch list and a notice after each check; the vault switch at first run; and the documents that describe them. **No code task here may start before P2.53 is ticked** (`CLAUDE.md`), and none before the owner decision it names (OD-25 to OD-28) is recorded in `07_Onboarding_Corrections.md` §19. The three document tasks (P6.31–P6.33) need only those decisions, so the build order puts them in Stage 0. Three state fixes (P6.11, P6.17 and P6.23) may be moved into Phase 3 as lettered tasks if the owner chooses when recording OD-25 to OD-28; until then they wait for P2.53 like the rest. Read 07 §15–§20 before any task; its section numbers are cited as §n. A channel is declared, handled and classified in the access matrix in one task (07 §33); where that and its tests would make four code files, the pair is one unit, built on one branch and ticked together once `npm test` passes.
 
 ### 6A. The data folder (C1)
 
@@ -4775,7 +4886,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 - production readiness;
 - the documents.
 
-**Gate.** No task may start before P2.53 is ticked (`CLAUDE.md`), and none before OD-30 (lift the PRD non-goal) is recorded in `07_Onboarding_Corrections.md` §32. P8.101 brings `01_PRD.md` in line first; every other task depends on it.
+**Gate.** No code task may start before P2.53 is ticked (`CLAUDE.md`), and none before OD-30 (lift the PRD non-goal) is recorded in `07_Onboarding_Corrections.md` §32. P8.101 brings `01_PRD.md` in line first, and every code task here depends on it. The document tasks need only their decisions and the tasks they name, so the build order puts P8.101–P8.104, P8.107 and P8.108 in Stage 0.
 
 **Rules that apply to every task.**
 - **HMRC deadline data.** It reaches deadlines only through the shadow run, then a small pilot group, then everyone (`hmrc.feedsDeadlines` off → pilot → all). A partner records a sign-off before each step (OD-47).
@@ -6246,6 +6357,7 @@ New capabilities. None may start before P2.53 is ticked (`CLAUDE.md`); each then
 | Import corrections: held email addresses and orphan logins behind password re-entry, historic periods as history, omission, the logins reachable any time, the issues workbench | Owner request, 28 Oct 2026; `docs/07_Onboarding_Corrections.md` | Specified and planned as **Phase 5** above (P5.1–P5.40); PRD entry US-IMP-04 to US-IMP-08; starts after P2.53 and OD-19 to OD-24 |
 | Part B: the data folder, Companies House watch, the vault at first run | Owner request, 28 Oct 2026; `07_Onboarding_Corrections.md` Part B | Specified and planned as **Phase 6** (P6.1–P6.33); starts after P2.53 and OD-25 to OD-28 |
 | Current and next-period deadlines; the HMRC integration | Owner request and research, 30–31 Oct 2026; `07_Onboarding_Corrections.md` Part C | Specified and planned as **Phase 7** (P7.1–P7.53) and **Phase 8** (P8.1–P8.108); Phase 7 after P2.53 (or earlier for OD-29's set), Phase 8 after P2.53 and OD-30 |
+| HMRC later: Income Tax filing to HMRC's standards, Self Assessment Assist and VAT Assist, the Self Assessment account, legacy pre-population | `07_Onboarding_Corrections.md` C12; build order Stage 8 | Each needs its own design pass, HMRC availability and owner decisions |
 | Optional second factor for partners and managers | PRD GAP-06; GAP-21 | Planned as P8.95–P8.95d if OD-33 (b); otherwise still parked |
 | Opt-in support bundle (logs, crash reports, version, no client data), replacing the earlier build's emailed problem reports | PRD GAP-09; `docs/BUILDING.md:354-355` ("not ported yet") | Uses the crash reports P2.4 and P3.10 start collecting |
 | Audit log retention and an archive path that keeps the chain verifiable | GAP-SC-16 | Needs a retention period decided with the practice's regulators in mind |
