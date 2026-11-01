@@ -2,7 +2,8 @@
  * The import domain through the real registry: who may choose, preview,
  * import and undo; the file held behind a token; the status the screens
  * and the setup wizard read; the report saved; the passwords previewed and
- * loaded through the vault; the data explorer's channels.
+ * loaded through the vault; the commit held to the file its report was made
+ * from; the data explorer's channels.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -13,7 +14,8 @@ import { clearSelections } from '@main/import/selections'
 import { setupProgressStates } from '@main/auth/setup-state'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
 import { createTestDb } from '../../helpers/db'
-import { fixtureFile, NOW, tempDir } from './helpers'
+import { fixtureSheets, writeFixtureWorkbook } from '../../fixtures/workbook'
+import { changes, count, fixtureFile, NOW, tempDir } from './helpers'
 
 let workbookPath: string | null = null
 let savedTo: string | null = null
@@ -142,6 +144,34 @@ describe('import handlers', () => {
     expect(loaded).toMatchObject({ loaded: 4, withPassword: 3 })
     const again = await ipc.ok('import.previewPasswords', { token: chosen!.token })
     expect(again.preview.counts).toMatchObject({ stored: 4, load: 0 })
+  }, 60_000)
+
+  it('holds the commit to the file its report was made from, whatever a passwords preview read since', async () => {
+    const { ipc, db } = practice()
+    ipc.signInAs('partner')
+    const original = await fixtureFile()
+    workbookPath = original.path
+    const chosen = await ipc.ok('import.chooseFile', undefined)
+    const preview = await ipc.ok('import.preview', { token: chosen!.token })
+    // Only a password changes, which the plan doesn't read, so the report's fingerprint still matches the file.
+    const sheets = fixtureSheets()
+    sheets.find((s) => s.name === 'Credentials')!.rows[0][4] = 'another-made-up-gateway-password'
+    await writeFixtureWorkbook(original.path, { sheets })
+    await ipc.ok('import.previewPasswords', { token: chosen!.token })
+    savedTo = join(tempDir(), 'report.md')
+    await ipc.ok('import.saveReport', { token: chosen!.token })
+    const saved = db.prepare("SELECT after_json FROM audit_log WHERE action = 'import.saveReport'").get() as { after_json: string }
+    expect(JSON.parse(saved.after_json)).toMatchObject({ sha256: original.sha256, fingerprint: preview.fingerprint })
+    const before = changes(db)
+    expect(await ipc.call('import.commit', { token: chosen!.token, fingerprint: preview.fingerprint })).toMatchObject({ ok: false, error: { code: 'conflict', message: 'The workbook has changed since it was previewed. Preview it again.' } })
+    expect(changes(db)).toBe(before)
+    expect(count(db, 'import_batches')).toBe(0)
+    expect(count(db, 'clients')).toBe(0)
+    // A new preview of the file as it is now can be imported, under the new file's hash.
+    const again = await ipc.ok('import.preview', { token: chosen!.token })
+    const done = await ipc.ok('import.commit', { token: chosen!.token, fingerprint: again.fingerprint })
+    const batch = db.prepare('SELECT file_sha256 FROM import_batches WHERE id = ?').get(done.batchId) as { file_sha256: string }
+    expect(batch.file_sha256).not.toBe(original.sha256)
   }, 60_000)
 
   it('the data explorer answers the catalogue and a page', async () => {

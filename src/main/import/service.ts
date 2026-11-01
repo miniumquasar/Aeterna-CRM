@@ -99,7 +99,7 @@ export async function preview(db: Db, actor: Actor, req: unknown, now: Date): Pr
   if (current.sha256 !== s.file.sha256) forgetWorkbook()
   s.file = current
   const run = await previewImport(db, s.file, {}, now)
-  s.preview = { fingerprint: run.report.fingerprint, today: run.report.today, markdown: run.markdown }
+  s.preview = { fingerprint: run.report.fingerprint, today: run.report.today, markdown: run.markdown, sha256: s.file.sha256 }
   return { token: s.token, fingerprint: run.report.fingerprint, report: run.report, markdown: run.markdown }
 }
 
@@ -110,8 +110,9 @@ export async function commit(db: Db, actor: Actor, req: unknown, now: Date): Pro
   const s = selectionFor(body.token, now)
   const fingerprint = typeof body.fingerprint === 'string' ? body.fingerprint : ''
   if (!/^[0-9a-f]{64}$/.test(fingerprint) || !s.preview || s.preview.fingerprint !== fingerprint) throw new UserFacingError('conflict', 'Preview the workbook and check the report before importing it.')
+  // Against the file the report was made from: a passwords preview since then may have read a newer one.
   const current = await describeFile(s.file.path)
-  if (current.sha256 !== s.file.sha256) {
+  if (current.sha256 !== s.preview.sha256) {
     forgetWorkbook()
     throw new UserFacingError('conflict', 'The workbook has changed since it was previewed. Preview it again.')
   }
@@ -139,7 +140,7 @@ export async function saveReport(db: Db, actor: Actor, req: unknown, now: Date):
   } catch {
     writeFileSync(path, s.preview.markdown)
   }
-  recordChange(db, actor, { action: 'import.saveReport', entity: 'import_batch', entityId: null, summary: `Saved the import report for ${s.file.name} as ${basename(path)}`, after: { file: s.file.name, sha256: s.file.sha256, fingerprint: s.preview.fingerprint, saved_as: basename(path) } }, now)
+  recordChange(db, actor, { action: 'import.saveReport', entity: 'import_batch', entityId: null, summary: `Saved the import report for ${s.file.name} as ${basename(path)}`, after: { file: s.file.name, sha256: s.preview.sha256, fingerprint: s.preview.fingerprint, saved_as: basename(path) } }, now)
   return { saved: true, path }
 }
 
@@ -149,6 +150,7 @@ export async function previewPasswords(db: Db, actor: Actor, req: unknown, now: 
   const s = selectionFor(tokenOf(req), now)
   const current = await describeFile(s.file.path)
   if (current.sha256 !== s.file.sha256) forgetWorkbook()
+  // The import's preview keeps the hash of its own file, so this never moves what a commit checks.
   s.file = current
   const { rows, unmatched } = await workbookLogins(db, s.file, {}, now)
   const preview = previewWorkbookLogins(db, actor, { sha256: s.file.sha256, rows }, now)
