@@ -14,8 +14,8 @@ export interface Selection {
   token: string
   file: SourceFile
   expires: number
-  /** The last preview of this file, which a commit must match. */
-  preview: { fingerprint: string; today: CivilDate; markdown: string } | null
+  /** The last preview of this file, which a commit must match, with the SHA-256 of the file it was made from. */
+  preview: { fingerprint: string; today: CivilDate; markdown: string; sha256: string } | null
   /** The last preview of its passwords, which a load must match. */
   passwords: { fingerprint: string } | null
 }
