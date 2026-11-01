@@ -1,0 +1,3172 @@
+# 05 — Database schema and data-access security
+
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `50457fa` (code identical to `8a01ebf`; `50457fa` adds documentation only, and the last code commit is `17f12eb`); last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **Schema source:** a database freshly migrated with every migration in `src/main/db/migrations/` (15 applied, 54 tables, 731 columns, 131 foreign keys, 133 indexes, 2 triggers, 0 views)
+
+> **How this document relates to the others.** This is the fifth of the numbered specification set (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code and a schema dump of a freshly migrated database: every statement of current behaviour cites the file it comes from. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and who owns what) remain the detailed references**; this document points to them rather than repeating them. Where this document and the code disagree, the code describes what happens today and this document describes what is required.
+
+## Status markers used throughout
+
+| Marker | Meaning |
+|---|---|
+| **Current** | The code does this today. A path (and line where useful) says where. |
+| **Target** | Required for production but not built. |
+| **GAP-SC-nn** | The code falls short of a production standard. Each is listed with its requirement in §10. |
+
+Paths are relative to the repository root. `src/main/…` is the Electron main process, `src/shared/…` code both processes use, `src/renderer/…` the React app.
+
+## Contents
+
+1. Scope and personas
+2. Storage model, and how web-centric standards map onto it
+3. Conventions and type safety
+4. Migrations
+5. Relationships and delete behaviour
+6. Table reference (all 54 tables, by data-dictionary domain)
+7. Data-access permissions (the Row-Level Security equivalent)
+8. Encryption at rest
+9. The audit log and its hash chain
+10. Gap register
+
+---
+
+## 1. Scope and personas
+
+This document specifies the practice database: every table, column, constraint, foreign key and index; the rules that keep values well-typed; how the schema changes; who may read and write each table and where that is enforced; what is encrypted and how; and how the audit log proves it has not been edited.
+
+| Persona | Where it comes from | What the schema holds for them |
+|---|---|---|
+| **Partner** | `src/shared/domain/roles.ts` (`ROLES`, rank 3) | Everything a manager can, plus deleting records the practice must keep, people management, the vault passphrase, restores, the recovery sheet, committing and undoing imports. |
+| **Manager** | `roles.ts` (rank 2) | Every client and every client record; practice settings, templates, backups, the audit log, licence keys, the vault (unlock, store, reveal). |
+| **Staff** | `roles.ts` (rank 1) | Only the clients assigned to them (`clients.assigned_to`) and those clients' records. |
+| **Vendor** — Bitopi Services Limited | `tools/licence-generator/` | Nothing in the practice database. Licence keys the vendor signs are recorded in `licence_keys` and the sealed `licence_state`; the vendor's signing key never touches the app (`src/main/licence/public-keys.ts` holds only public keys). |
+
+*System actors* (`actor_kind = 'system'`) write on no person's behalf: `SYSTEM_ACTOR` (`'AETERNA CRM'`, `src/main/access/audit.ts:29`) for the vault's idle lock (`src/main/references/vault.ts:156`), seeding built-in templates (`src/main/records/comms/templates.ts:175`) and documents-folder upkeep (`src/main/records/comms/documents-folder.ts:80`); a `'Deadline check'` variant for the deadline job (`src/main/ipc/compliance.ts:73`); and `CH_ACTOR` (`'Companies House check'`, `src/main/integrations/companies-house/watch.ts:36`) for the Companies House check. The notification scheduler writes no audit entries of its own.
+
+---
+
+## 2. Storage model, and how web-centric standards map onto it
+
+### 2.1 Engine and file
+
+| Property | Value | Source |
+|---|---|---|
+| Engine | SQLite via `better-sqlite3-multiple-ciphers` 12.11.1 (pinned) | `package.json:31`; `src/main/db/connection.ts` |
+| Location | `aeterna.db` with its key file `database-key.json` beside it, in the data folder (`app.getPath('appData')/AETERNA CRM`, or `AETERNA_DATA_DIR`) | `src/main/app/paths.ts:27`, `:28`; `docs/ARCHITECTURE.md` (Start-up, step 2) |
+| Encryption | SQLCipher 4 settings (`cipher = 'sqlcipher'`, `legacy = 4`) with a raw 256-bit key from `database-key.json` | `connection.ts:52` (`applyKey`) |
+| Connection pragmas | `busy_timeout = 5000`, `journal_mode = WAL`, `foreign_keys = ON`, `synchronous = NORMAL` | `connection.ts:63` (`applyConnectionPragmas`) |
+| Who opens it | The main process only, once, at start-up step 3; services take `db` as a parameter | `connection.ts:200`, `:280` (`getDb`) |
+| Integrity | `PRAGMA quick_check` on open. A file that opens but fails the check is set aside (renamed) with its `-wal`/`-shm` as a matching set and a new database is started, with a notice saying where the old one went; a file that cannot be opened at all (wrong or missing key, not a database) is never renamed, emptied or replaced, and start-up stops | `connection.ts:1`–`:18`, `:110`, `:200` |
+| Tests | Unencrypted in-memory database with the same pragmas except WAL (`openMemoryDatabase` passes `wal: false`), every migration applied, a partner, a manager and a staff user seeded (`tests/helpers/db.ts`) | `connection.ts:267` |
+
+The renderer has no database access of any kind. Every read and write is an IPC call to a handler in the main process.
+
+### 2.2 Web-centric standards, mapped honestly
+
+AETERNA CRM is a local-first desktop app with no web server and no database server. The table below says what stands in for each familiar control, and where it is weaker or simply absent.
+
+| Web or server standard | Here | Status |
+|---|---|---|
+| Row-Level Security (database-enforced row policies) | **None in the engine.** SQLite has no RLS. Row access is enforced in the main process by `src/main/access/policy.ts`: `requireRole()` (`:21`), `requirePartnerToDelete()` (`:31`), `assertClientAccess()` (`:44`) for a single client's record and `clientScopeSql()` (`:65`) for lists. Every domain's service calls them; see §7. | Current, by convention per handler (GAP-SC-09) |
+| Database roles and grants | None. There is one connection with full rights, held by the main process. | Current; by design |
+| API gateway / middleware | The IPC registry, `src/main/ipc/registry.ts:87` (`dispatch`): channel exists → session for the calling window → signed in unless `auth: 'public'` → licence read-only gate for writes → handler; errors become plain `Result`s; unaudited writes are noticed (`:107`–`:115`). | Current |
+| CORS | No HTTP origin to protect. The equivalents: the Content-Security-Policy meta tag in `src/renderer/index.html:5`–`:8` (`default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `frame-src 'none'`, `form-action 'none'`); the preload's single bridge `window.aeterna` (`src/preload/index.ts:53`), which refuses any channel not in `CHANNELS` (`:29`) or event not in `EVENTS` (`:35`); IPC accepted only from the app's own top frame (`isTrustedSender`, `src/main/index.ts:134`; `registry.ts:144`); and the external-link allow-list (`src/main/app/external-links.ts`: `mailto:`, `https://wa.me`, and `https` to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains). | Current |
+| Encryption at rest | SQLCipher for the whole file, plus field-level sealing for the most sensitive values and a passphrase vault for stored logins (§8). | Current; key custody is a gap (GAP-SC-11) |
+| Typed API schema (OpenAPI, GraphQL SDL) | The typed channel contract in `src/shared/contracts/<domain>.ts`, composed in `src/shared/ipc/contract.ts`. | Current |
+| ORM / generated row types | None: hand-written SQL and hand-written row interfaces (§3.4). | GAP-SC-01 |
+| Tamper-evident audit | Hash-chained, trigger-protected `audit_log` (§9). | Current; unkeyed chain (GAP-SC-10) |
+
+---
+
+## 3. Conventions and type safety
+
+### 3.1 STRICT tables
+
+**All 54 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (493 columns), `INTEGER` (236) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+
+### 3.2 Column conventions
+
+| Kind of value | Storage | Rule in the schema | Helper | Status |
+|---|---|---|---|---|
+| Money | `INTEGER`, whole pence, column named `*_pence` | Sign rules per column (`>= 0`, `<> 0` for receipts; none where negatives mean something) | — | Current (8 tables, §6) |
+| Civil date | `TEXT` `YYYY-MM-DD` | `CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) = c))`: the right shape and a real calendar day (`2026-02-30` is refused, `schema.test.ts:8`) | `dateCheck()` `src/main/db/sql.ts:7` | Current, except `import_batches.plan_date` (GAP-SC-06) |
+| Tax year | `TEXT` `YYYY-YY` | `GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'` (shape only; the second part is not checked to follow the first) | local `TAX_YEAR()` in 0410 and 0501 | Current (GAP-SC-06 for the follow-on rule) |
+| Instant | `TEXT`, ISO 8601 UTC with milliseconds, `2026-10-20T15:36:18.992Z` | Default `NOW` = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`; **no CHECK on shape** | `NOW`, `nowIso()` `sql.ts:4`, `:26` | Current; unchecked (GAP-SC-06) |
+| Boolean | `INTEGER` 0/1 | `CHECK (c IN (0, 1))` | `boolCheck()` `sql.ts:12` | Current on every yes/no column |
+| JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
+| Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
+| Vault sealed | `TEXT` `vault1:<base64>` | `CHECK (… GLOB 'vault[0-9]*:*')` | local `vaultSealed()` in 0901 | Current (2 columns) |
+| Row timestamps | `created_at` on 52 of 54 tables (not `notification_seen`, which has `seen_at`, or `schema_migrations`, which has `applied_at`); `updated_at` on 39 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
+| Who changed it | `created_by`, `updated_by` → `users(id) ON DELETE SET NULL` | FK | local `BY` constant per migration | Current |
+| Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; indexes `clients_name` and `sign_in_events_username` | — | Current |
+| Enumerations | `TEXT` | `CHECK (c IN (…))` with the list written out in the migration "so this migration never changes once released" (e.g. `0501_compliance.ts:21`–`:22`) | — | Current; drift risk (GAP-SC-02) |
+
+SQLite passes a `CHECK` whose result is NULL, so a nullable column with `CHECK (c IN (…))` also accepts NULL. The column tables in §6 say "(or null)" wherever that applies.
+
+### 3.3 Integrity rules held in the schema
+
+Beyond column CHECKs, the schema itself holds these business rules (all listed per table in §6):
+
+- **State coherence** — e.g. an invoice's number, prefix, sequence and issue time come together and only drafts lack them (`invoices`, four CHECKs); a closed task has `done_at` and an open one does not (`tasks`); an open deadline has no `done_at` (`deadlines`).
+- **Reasons required** — waiving an onboarding requirement, marking a deadline not needed and cancelling an invoice each need a non-blank reason (`length(trim(…)) > 0`). Waiving a data issue needs a reason that is not NULL, but the schema does not refuse a blank one (`data_issues`: `CHECK (status <> 'waived' OR waived_reason IS NOT NULL)`).
+- **AML** — a high-risk check cannot be saved without enhanced due diligence (`aml_checks`: `CHECK (risk_level <> 'high' OR edd_done = 1)`).
+- **Uniqueness by meaning** — one primary contact per client, one active consent per client, one submission per deadline, one Pensions Regulator letter code per employer, one PAYE reference per client case-insensitively (partial and expression UNIQUE indexes).
+- **Append-only audit** — two triggers (§9).
+
+### 3.4 TypeScript row types and the schema
+
+| Question | Answer | Status |
+|---|---|---|
+| Are row types generated from the schema? | **No.** There is no generator, ORM or query builder in `package.json` (runtime dependencies are `better-sqlite3-multiple-ciphers`, `exceljs`, `nodemailer`), and no script under `scripts/` produces types. | GAP-SC-01 |
+| How are rows typed today? | Hand-written interfaces next to the SQL that reads them, applied with a cast: about 60 `interface …Row` declarations in `src/main` (e.g. `ClientRow` `src/main/records/clients/rows.ts:42`, `DeadlineDbRow` `src/main/records/compliance/deadlines.ts:96`, `InvoiceDbRow` `src/main/records/work/invoices.ts:72`), used as `db.prepare(…).get(…) as XRow`. The same table can have several partial shapes (`ClientRow` also in `src/main/references/sheet.ts:37` and `src/main/records/analytics/risk.ts:77`). | Current |
+| What the renderer sees | Never a row: the channel contracts in `src/shared/contracts/<domain>.ts` define response shapes, which handlers build from rows (`toRow()`, `toItem()` and similar). | Current |
+| What catches a drift between SQL and types | Only tests that exercise the query, and the database's own CHECKs at write time. The compiler cannot see a renamed column or a wrong nullability. | GAP-SC-01 |
+| Do enum lists agree between migrations and TypeScript? | The migrations write their lists out locally and do not export them (e.g. `CLIENT_TYPES` in `0001_core.ts:16`, `DEADLINE_KINDS` in `0501_compliance.ts:22`), so no test compares them with the TypeScript unions in `src/shared`. A value added to a union without a migration is refused by the CHECK at run time. `0801_comms.ts` departs from the rule: it seeds templates from `DEFAULT_TEMPLATES` imported from `@shared/contracts/comms`, so editing that constant changes what a fresh install's migration writes. | GAP-SC-02 |
+
+**Required (target):** a generated, checked-in description of every table's columns (name, type, nullability) derived from a freshly migrated database, with a test that fails when it is stale; row interfaces derived from it (or a typed query layer) so a renamed or retyped column fails the type check; and a test that each schema CHECK list equals the matching TypeScript union.
+
+---
+
+## 4. Migrations
+
+### 4.1 The range-per-domain scheme
+
+Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core's migration is `src/main/db/migrations/0001_core.ts`; every other domain keeps its own in `src/main/db/migrations/<range>_<domain>/`, lists them in that folder's `index.ts`, and `src/main/db/migrations/index.ts:30` (`MIGRATION_GROUPS`) composes the folders with each domain's number range. Of the 15 domains in `docs/DOMAINS.md`, *design* and *release* own no tables and have no range.
+
+| Domain | Range | Folder | Migrations today | Creates | Alters |
+|---|---|---|---|---|---|
+| core | 0001–0099 | `migrations/0001_core.ts` | `0001_core` | `app_meta`, `users`, `sessions`, `invites`, `sign_in_events`, `firm`, `settings`, `clients`, `client_services`, `client_contacts`, `audit_log` (+2 triggers), `data_issues`, `notifications` | — |
+| auth | 0100–0199 | `0100_auth/` | `0101_people` | — | `users` (+`idle_minutes`); indexes on `sign_in_events`, `invites` |
+| licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
+| backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
+| clients | 0400–0499 | `0400_clients/` | `0410_client_registers` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number` |
+| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance` | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | — |
+| work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
+| aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
+| comms | 0800–0899 | `0800_comms/` | `0801_comms` | `communications`, `email_templates` (seeded), `documents` | — |
+| references | 0900–0999 | `0900_references/` | `0901_references` | `practice_identifiers`, `client_identifiers`, `agent_authorisations`, `vault_keys`, `credential_consents`, `credential_vault`, `credential_secrets` | — |
+| import | 1000–1099 | `1000_import/` | `1001_import` | `import_batches`, `import_links`, `import_changes` | — |
+| insights | 1100–1149 | `1100_insights/` | `1101_notification_seen` | `notification_seen` | `notifications` (2 indexes) |
+| analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
+| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages` | — |
+
+`schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:53`) creates it on first use.
+
+### 4.2 How `migrate()` applies and records them
+
+`migrate(db, migrations)` (`migrate.ts:70`):
+
+1. **Validates** the list (`validateMigrations()`, `:39`): every id matches `^\d{4}_[a-z0-9_]+$`, no id repeats, and no two share a four-digit number (`0401_a` and `0401_b` are refused).
+2. **Reads what has run** from `schema_migrations` (`appliedMigrations()`, `:60`).
+3. **Refuses a newer database**: if `schema_migrations` holds an id this build does not know, it throws a `MigrationError` saying a newer version made changes and that *the database has not been changed* (`:75`–`:81`).
+4. **Applies the pending ones in id order**, compared character by character, never by locale (`compareMigrationIds()`, `:34`). Each runs inside its own transaction: `up(db)`, then `INSERT INTO schema_migrations (id)` with `applied_at` defaulting to now. A failure rolls that migration back, logs it, and stops start-up with a plain message (`:83`–`:109`).
+5. **Table rebuilds**: a migration with `foreignKeys: 'off'` runs with foreign keys switched off around its transaction, and `PRAGMA foreign_key_check` must be empty before it commits (`:86`–`:105`). No migration uses this today.
+
+Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges and core first (`:22`), rollback (`:36`), newer-database refusal (`:51`), id validation (`:58`), character-by-character order (`:64`), folders listed oldest first (`:73`), foreign-key check on rebuild (`:80`).
+
+### 4.3 The rule for adding a migration
+
+| # | Rule | Enforced by | Status |
+|---|---|---|---|
+| 1 | One file per migration in your domain's folder, exporting `{ id: 'NNNN_name', up(db) }`, added to that folder's `index.ts` array in id order | `migrate.test.ts:73` | Current |
+| 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
+| 3 | A released migration is never edited or renamed; write a new one | `migrate.ts:5` (comment); applied ids stay in `schema_migrations` | Convention (GAP-SC-08) |
+| 4 | Never drop user data | `migrate.ts:4` (comment) | Convention (GAP-SC-08) |
+| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 54 tables |
+| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment | Convention, not tested (GAP-SC-08). Holds today: every foreign key points to a table created by the same or an earlier migration. |
+| 7 | Write enum lists out in the migration rather than importing them | comments in 0501, 0601, 0701, 0801, 0901 | Convention; broken once by 0801's template seed (GAP-SC-02) |
+| 8 | Changing a core table: in your own range, by `ALTER TABLE … ADD COLUMN` or an index (as 0410 and 0702 do) | `docs/DOMAINS.md` (shared files) | Current |
+| 9 | Describe every new table in the data dictionary (`src/shared/contracts/import-dictionary.ts`) with a `browse` level | `tests/main/import/explorer.test.ts:14` fails if a table is not described | Current |
+| 10 | Every new foreign key to `clients` is CASCADE (belongs to the client) or NO ACTION (kept record, with a `registerClientDeleteCheck`); every foreign key to `users` that is not SET NULL gets a `registerPersonLinkCheck` | §5, §7.4, §7.5 | Convention; holds today |
+
+There are no down-migrations. Recovery from a bad release is by restoring a backup (`docs/ARCHITECTURE.md`, backup domain), and a database migrated by a newer build is refused rather than altered.
+
+---
+
+## 5. Relationships and delete behaviour
+
+### 5.1 The shape
+
+`clients.id` is the hub: 28 foreign keys point at it. `users.id` is the other: 88 foreign keys point at it — 67 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 18 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
+
+```
+users ─┬─< sessions, notifications(recipient), assistant_conversations      (CASCADE: personal)
+       ├─< clients.assigned_to / partner_id, deadlines, tasks, wip_entries,
+       │   invoices.issued_by, receipts.recorded_by, hmrc_submission_log,
+       │   aml_checks.checked_by, communications, documents,
+       │   credential_consents, import_batches                              (NO ACTION: attributable)
+       └─< created_by / updated_by on most tables                           (SET NULL: stamp)
+
+clients ─┬─< client_services, client_contacts, client_other_names, client_links (both sides),
+         │   client_income_sources, client_members, sa_registrations, payroll_schemes ─< payroll_scheme_years,
+         │   pension_schemes, deadlines, onboarding_marks, tasks, communications,
+         │   client_identifiers, agent_authorisations, credential_vault ─< credential_secrets,
+         │   data_issues, notifications, ch_changes                          (CASCADE: belongs to the client)
+         ├─< invoices ─< invoice_lines, receipts, wip_entries, hmrc_submission_log,
+         │   aml_checks, documents, credential_consents                      (NO ACTION: kept records)
+         └─< assistant_conversations                                         (SET NULL)
+```
+
+Tables with no foreign keys at all: `app_meta`, `audit_log` (deliberately: entries outlive what they name), `backup_document_hashes`, `ch_company_state` (keyed by company number, joined to `clients.company_number`), `licence_state`, `notification_seen`, `schema_migrations`. Polymorphic references that are not foreign keys: `audit_log.entity`/`entity_id`/`client_id`, `data_issues.entity`/`entity_id`, `import_links.entity_table`/`entity_id`, `import_changes.entity_table`/`entity_id`. The import engine copes with a linked row deleted since (`src/main/import/core/engine.ts:374`, `:605`).
+
+### 5.2 Kept records versus cascades
+
+| ON DELETE | Count | Meaning | Examples |
+|---|---|---|---|
+| CASCADE | 27 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation; a person's sessions; an invoice's lines. |
+| SET NULL | 74 | The child stays; the link is cleared. | Who-did-it stamps; a task's deadline; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client. |
+| NO ACTION | 30 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, AML checks, documents, consents); **attribution** of people on those records and on deadlines, tasks and communications; the import journal; vault key versions. |
+
+The code turns each NO ACTION refusal into a plain sentence *before* the database refuses: kept-record delete checks for clients (§7.4) and person-link checks for people (§7.5). The schema is the last line of defence (`tests/main/schema.test.ts:30`).
+
+**Note:** `communications` cascade with the client. They are not on the kept-record list in `docs/DOMAINS.md` or `src/main/access/policy.ts:7`, so a client with no kept records can be deleted together with its whole conversation history (the deletion is audited with the counts of rows removed and unlinked, `src/main/records/clients/clients.ts:604`, `:618`).
+
+---
+
+## 6. Table reference
+
+Tables are grouped by the data dictionary's domains (`DICTIONARY_DOMAINS`, `src/shared/contracts/import-dictionary.ts`), in its order, with its label, grain and description. For each: purpose, migration and owning domain, a column table (SQLite type, NOT NULL, default, CHECKs in words, keys, sealed values and their context, money and date kinds), table-level constraints, foreign keys with ON DELETE and why, and indexes with what they serve. Unless a note says otherwise, a `*_at` column is an instant (ISO 8601 UTC) with no shape CHECK, and a `*_on`/`*_date` column is a checked civil date. Partial indexes with `WHERE c IS NOT NULL` serve equality look-ups on `c` (SQLite infers `c IS NOT NULL` from `c = ?`). Foreign keys with no leading index are marked in the foreign-key tables where they matter (GAP-SC-03); nothing tests for them (GAP-SC-04).
+
+
+### 6.1 Clients
+
+Who the practice acts for: the client record, its services, sources of income, other names and links between clients. (7 tables: `clients`, `client_services`, `client_income_sources`, `client_other_names`, `client_links`, `ch_company_state`, `ch_changes`.)
+
+#### 6.1.1 `clients` — Clients
+
+| | |
+|---|---|
+| Purpose | The client record: identity, status, core tax references, address and the people who look after it. `id` is the key every client-linked table references; `code` (`CL0001`) is the human-facing code, changeable but never empty. `assigned_to` drives staff scoping (`src/main/access/policy.ts:44`). |
+| Grain | One row per client. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0410_client_registers` (adds `date_of_birth`, `charity_number`, `website`, indexes `clients_type`, `clients_updated`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | is the client (`id`) |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `code` | TEXT | yes |  | not blank; UNIQUE; case-insensitive (NOCASE) |  |
+| `name` | TEXT | yes |  | not blank |  |
+| `trading_name` | TEXT |  |  |  |  |
+| `type` | TEXT | yes | `'company'` | one of `company`, `llp`, `partnership`, `sole_trader`, `individual`, `trust`, `charity` |  |
+| `status` | TEXT | yes | `'active'` | one of `prospect`, `onboarding`, `active`, `review_required`, `dormant`, `former_client`, `ceased`, `dissolved` |  |
+| `company_number` | TEXT |  |  |  |  |
+| `company_status` | TEXT |  |  |  | As Companies House reports it: active, dissolved, liquidation, … |
+| `incorporation_date` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `year_end_month` | INTEGER |  |  | 1–12 (or null) |  |
+| `year_end_day` | INTEGER |  |  | 1–31 (or null) |  |
+| `utr` | TEXT |  |  |  |  |
+| `ct_utr` | TEXT |  |  |  |  |
+| `nino_enc` | TEXT |  |  | field-crypto sealed value `v<n>:…` (or null) | **sealed** (field-crypto, context `clients.nino`, `src/main/records/clients/rows.ts:37`) |
+| `vat_number` | TEXT |  |  |  |  |
+| `vat_stagger` | TEXT |  |  | one of `1`, `2`, `3`, `monthly`, `annual` (or null) | Quarterly stagger 1 (Mar/Jun/Sep/Dec), 2 (Apr/Jul/Oct/Jan), 3 (May/Aug/Nov/Feb), or monthly / annual returns. |
+| `vat_scheme` | TEXT |  |  | one of `standard`, `flat_rate`, `cash_accounting`, `annual_accounting` (or null) |  |
+| `mtd_vat` | INTEGER | yes | `0` | boolean 0 or 1 |  |
+| `paye_ref` | TEXT |  |  |  |  |
+| `accounts_office_ref` | TEXT |  |  |  |  |
+| `ch_auth_code_enc` | TEXT |  |  | field-crypto sealed value `v<n>:…` (or null) | **sealed** (field-crypto, context `clients.ch_auth_code`, `rows.ts:38`) |
+| `email` | TEXT |  |  |  |  |
+| `phone` | TEXT |  |  |  |  |
+| `address_line1` | TEXT |  |  |  |  |
+| `address_line2` | TEXT |  |  |  |  |
+| `town` | TEXT |  |  |  |  |
+| `county` | TEXT |  |  |  |  |
+| `postcode` | TEXT |  |  |  |  |
+| `country` | TEXT |  |  |  |  |
+| `assigned_to` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | Who looks after the client day to day (staff see only their own clients), and the responsible partner. No ON DELETE action: removing the person is refused while they are assigned. |
+| `partner_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | Responsible partner; no ON DELETE action, as above. |
+| `engagement_letter_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `relationship_ended_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) | When the relationship ended (AML records are kept five years after it). |
+| `fee_pence` | INTEGER |  |  | ≥ 0 (or null) | money, whole pence |
+| `notes` | TEXT |  |  |  |  |
+| `legacy_ref` | TEXT |  |  |  | The client's id in the workbook or system it was imported from. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `date_of_birth` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) | Added by `0410_client_registers`. |
+| `charity_number` | TEXT |  |  |  | Added by `0410_client_registers`. |
+| `website` | TEXT |  |  |  | Added by `0410_client_registers`. |
+
+Table constraints:
+
+- Year end month and day are both set or both empty. `CHECK ((year_end_month IS NULL) = (year_end_day IS NULL))`
+- The year-end day exists in that month (29 February allowed). `CHECK (year_end_day IS NULL OR year_end_day <= CASE year_end_month WHEN 2 THEN 29 WHEN 4 THEN 30 WHEN 6 THEN 30 WHEN 9 THEN 30 WHEN 11 THEN 30 ELSE 31 END)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `assigned_to` | `users.id` | NO ACTION | NO ACTION | Staff scoping. NO ACTION: removing the person is refused while they look after clients (`person-links.ts` built-in check `clients.assigned`). |
+| `partner_id` | `users.id` | NO ACTION | NO ACTION | NO ACTION: refused while they are responsible partner (`clients.partner`). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `clients_assigned` | assigned_to |  |  | Staff scoping (`clientScopeSql`), "My clients", person-link check `clients.assigned`. |
+| `clients_company_number` | company_number |  | `company_number IS NOT NULL` | Duplicate company number check; Companies House join. |
+| `clients_legacy_ref` | legacy_ref |  | `legacy_ref IS NOT NULL` | Import matching by workbook id. |
+| `clients_name` | name COLLATE NOCASE |  |  | Name order and look-up, case-insensitive. |
+| `clients_partner` | partner_id |  |  | Person-link check `clients.partner`. |
+| `clients_status` | status |  |  | Current / no-longer views. |
+| `clients_type` | type |  |  | Client list filter by type. |
+| `clients_updated` | updated_at |  |  | Recently changed clients. |
+| `sqlite_autoindex_clients_1` | code | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.1.2 `client_services` — Services
+
+| | |
+|---|---|
+| Purpose | Each service the practice provides to a client, with its fee, how often it is charged and when it runs. |
+| Grain | One row per service a client takes. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `service` | TEXT | yes |  | not empty | accounts, ct600, vat, payroll, self_assessment, confirmation_statement, bookkeeping, cis, p11d, pension, … |
+| `frequency` | TEXT | yes | `'annual'` | one of `one_off`, `weekly`, `monthly`, `quarterly`, `annual` |  |
+| `fee_pence` | INTEGER |  |  | ≥ 0 (or null) | money, whole pence |
+| `starts_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `ends_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `active` | INTEGER | yes | `1` | boolean 0 or 1 |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- A service does not end before it starts. `CHECK (ends_on IS NULL OR starts_on IS NULL OR ends_on >= starts_on)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `client_services_client` | client_id |  |  | A client's services. |
+| `client_services_service` | service |  | `active = 1` | Clients taking an active service (filters, deadline generation). |
+
+#### 6.1.3 `client_income_sources` — Sources of income
+
+| | |
+|---|---|
+| Purpose | What a Self Assessment client earns from: employment, property, self-employment and so on. |
+| Grain | One row per source of income. |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `kind` | TEXT | yes |  | one of `self_employment`, `property`, `partnership`, `employment`, `company_director`, `cis_subcontractor`, `pension`, `savings_investments`, `foreign`, `capital_gains`, `other` |  |
+| `detail` | TEXT | yes | `''` |  |  |
+| `active` | INTEGER | yes | `1` | boolean 0 or 1 |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- `UNIQUE (client_id, kind, detail)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `client_income_sources_client` | client_id |  |  | A client's income sources. |
+| `sqlite_autoindex_client_income_sources_1` | client_id, kind, detail | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.1.4 `client_other_names` — Other names
+
+| | |
+|---|---|
+| Purpose | Trading names, former names and other names a client is known by, found by search and Go to…. `name_key` is `nameKey()` of the name (`src/main/records/clients/search.ts`), so search and duplicate checks agree. |
+| Grain | One row per other name for a client. |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `name` | TEXT | yes |  | not blank |  |
+| `name_key` | TEXT | yes |  | not empty | nameKey() of the name (src/main/records/clients/search.ts), for search and duplicates. |
+| `kind` | TEXT | yes | `'also_known_as'` | one of `trading_as`, `former_name`, `also_known_as` |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- `UNIQUE (client_id, name_key)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `client_other_names_key` | name_key |  |  | Search and Go to… by other name; duplicate checks. |
+| `sqlite_autoindex_client_other_names_1` | client_id, name_key | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.1.5 `client_links` — Links between clients
+
+| | |
+|---|---|
+| Purpose | Directors of companies, spouses and partners, group companies and connected businesses, read from both sides. |
+| Grain | One row per link from one client to another. |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `from_client_id`, and `to_client_id` as the other side |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `from_client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `to_client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `kind` | TEXT | yes |  | one of `director_of`, `shareholder_of`, `psc_of`, `partner_in`, `member_of`, `trustee_of`, `beneficiary_of`, `parent_company_of`, `spouse_or_partner`, `group_member`, `connected_to` |  |
+| `basis` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- `UNIQUE (from_client_id, to_client_id, kind)`
+- A client cannot be linked to itself. `CHECK (from_client_id <> to_client_id)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `from_client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `to_client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `client_links_to` | to_client_id |  |  | Links read from the other side (both clients' files show a link). |
+| `sqlite_autoindex_client_links_1` | from_client_id, to_client_id, kind | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.1.6 `ch_company_state` — Companies House as last seen
+
+| | |
+|---|---|
+| Purpose | Each client company as the daily Companies House check last saw it: status, filing dates and red flags, kept for the client file when the network is away. Keyed by company number; a client is joined on its own `company_number`. The whole profile is kept as JSON for offline display. No foreign key: a row outlives a deleted client or a changed company number (GAP-SC-05). |
+| Grain | One row per client company number. |
+| Created by | `1201_companies_house` (`src/main/db/migrations/1200_integrations/1201_companies_house.ts`) |
+| Owning domain | integrations |
+| STRICT | yes |
+| Primary key | (`company_number`) (TEXT, with an automatic unique index) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners; hidden columns: `profile_json` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `company_number` | TEXT | yes |  | **PK**; exactly 8 characters |  |
+| `company_name` | TEXT |  |  |  |  |
+| `status` | TEXT |  |  |  |  |
+| `status_detail` | TEXT |  |  |  |  |
+| `accounts_next_due` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `accounts_overdue` | INTEGER |  |  | boolean 0 or 1 (or null) |  |
+| `last_accounts_made_up_to` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `cs_next_due` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `cs_overdue` | INTEGER |  |  | boolean 0 or 1 (or null) |  |
+| `cs_last_made_up_to` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `registered_office` | TEXT |  |  |  |  |
+| `has_insolvency_history` | INTEGER |  |  | boolean 0 or 1 (or null) |  |
+| `has_charges` | INTEGER |  |  | boolean 0 or 1 (or null) |  |
+| `profile_json` | TEXT |  |  | valid JSON (or null) | The profile as Companies House sent it, for the client file when the network is away. hidden in the Data explorer |
+| `checked_at` | TEXT | yes |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `problem` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+_None._
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_ch_company_state_1` | company_number | yes (primary key) |  | Primary key look-ups. |
+
+#### 6.1.7 `ch_changes` — Companies House changes
+
+| | |
+|---|---|
+| Purpose | Every change the Companies House check or stream noticed for a client company, recorded once (`change_key` UNIQUE), however often the stream repeats it, with red flags marked. |
+| Grain | One row per change noticed at Companies House. |
+| Created by | `1201_companies_house` (`src/main/db/migrations/1200_integrations/1201_companies_house.ts`) |
+| Owning domain | integrations |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` (nullable) |
+| Data explorer | everyone (staff: their clients' rows only); hidden columns: `change_key`, `detail` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `company_number` | TEXT | yes |  | exactly 8 characters |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE |  |
+| `source` | TEXT | yes |  | one of `check`, `stream` |  |
+| `category` | TEXT | yes |  | one of `status`, `strike_off`, `accounts_overdue`, `confirmation_overdue`, `accounts`, `confirmation`, `officers`, `psc`, `charges`, `insolvency`, `address`, `name`, `filing`, `other` |  |
+| `red_flag` | INTEGER | yes | `0` | boolean 0 or 1 |  |
+| `summary` | TEXT | yes |  | not blank |  |
+| `detail` | TEXT |  |  | valid JSON (or null) | hidden in the Data explorer |
+| `change_key` | TEXT | yes |  | UNIQUE | One change is recorded once, however often the stream repeats it. hidden in the Data explorer |
+| `published_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `found_at` | TEXT | yes |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Changes go with the client they are about (1201 comment). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `ch_changes_client` | client_id, found_at |  |  | The client file's Companies House changes. |
+| `ch_changes_company` | company_number, found_at |  |  | Changes for one company number. |
+| `ch_changes_found` | found_at |  |  | Activity → Today's Companies House panel. |
+| `sqlite_autoindex_ch_changes_1` | change_key | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+### 6.2 People
+
+The people behind each client: contacts, directors, partners, members and trustees. (2 tables: `client_contacts`, `client_members`.)
+
+#### 6.2.1 `client_contacts` — Contacts and directors
+
+| | |
+|---|---|
+| Purpose | Primary contacts, directors, PSCs, payroll and bookkeeping contacts, with Companies House identity verification. |
+| Grain | One row per person connected to a client. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0410_client_registers` (adds `position`, `idv_status`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `name` | TEXT | yes |  | not blank |  |
+| `role` | TEXT | yes | `'contact'` | one of `contact`, `director`, `psc`, `secretary`, `shareholder`, `partner`, `member`, `trustee`, `beneficiary`, `payroll`, `bookkeeper`, `other` |  |
+| `email` | TEXT |  |  |  |  |
+| `phone` | TEXT |  |  |  |  |
+| `mobile` | TEXT |  |  |  |  |
+| `is_primary` | INTEGER | yes | `0` | boolean 0 or 1 |  |
+| `ch_personal_code` | TEXT |  |  |  | The Companies House personal code (identity verification). |
+| `date_of_birth` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `address_line1` | TEXT |  |  |  |  |
+| `address_line2` | TEXT |  |  |  |  |
+| `town` | TEXT |  |  |  |  |
+| `county` | TEXT |  |  |  |  |
+| `postcode` | TEXT |  |  |  |  |
+| `country` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `position` | TEXT |  |  |  | Added by `0410_client_registers`. |
+| `idv_status` | TEXT | yes | `'unknown'` | one of `unknown`, `code_held`, `verified`, `not_required` | Added by `0410_client_registers`. |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `client_contacts_client` | client_id |  |  | A client's contacts; the CASCADE on client delete. |
+| `client_contacts_one_primary` | client_id | yes | `is_primary = 1` | Enforces one primary contact per client (UNIQUE partial). |
+
+#### 6.2.2 `client_members` — Partners, members and trustees
+
+| | |
+|---|---|
+| Purpose | Partners, LLP members, trustees, settlors and beneficiaries, their shares and capital. NI numbers are held sealed. |
+| Grain | One row per person on a client’s own register. |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `kind` | TEXT | yes |  | one of `partner`, `general_partner`, `limited_partner`, `designated_member`, `member`, `trustee`, `settlor`, `beneficiary`, `protector` |  |
+| `name` | TEXT | yes |  | not blank |  |
+| `utr` | TEXT |  |  |  |  |
+| `nino_enc` | TEXT |  |  | field-crypto sealed value `v<n>:…` (or null) | **sealed** (field-crypto, context `client_members.nino`, `rows.ts:39`) |
+| `date_of_birth` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `share_basis_points` | INTEGER |  |  | 0–10000 (or null) | A share as hundredths of a per cent: 3333 is 33.33%. |
+| `capital_pence` | INTEGER |  |  |  | money, whole pence; no sign CHECK (GAP-SC-07) |
+| `appointed_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `resigned_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `email` | TEXT |  |  |  |  |
+| `phone` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- Resignation is not before appointment. `CHECK (resigned_on IS NULL OR appointed_on IS NULL OR resigned_on >= appointed_on)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `client_members_client` | client_id |  |  | A client's members register. |
+
+### 6.3 Tax and compliance
+
+What is due when, Self Assessment registrations, submissions to HMRC and onboarding marks. (4 tables: `deadlines`, `sa_registrations`, `hmrc_submission_log`, `onboarding_marks`.)
+
+#### 6.3.1 `deadlines` — Deadlines
+
+| | |
+|---|---|
+| Purpose | Every statutory deadline worked out for a client, added by hand or brought in by an import: the period, the due date, why it is due then, and whether it is filed or not needed. Generated from services and dates, added by hand, or imported (`origin`). Status rules are table CHECKs. |
+| Grain | One row per deadline for one period. |
+| Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`) |
+| Owning domain | compliance |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `kind` | TEXT | yes |  | one of `accounts`, `ct600`, `ct_payment`, `confirmation_statement`, `vat_return`, `self_assessment`, `partnership_return`, `trust_return`, `payroll_year_end`, `p11d`, `cis_return`, `mtd_update`, `pension_redeclaration`, `other` |  |
+| `period_end` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) | The period it is for: a year end, quarter end, the tax year's end, a confirmation or re-enrolment date. |
+| `period_start` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `tax_year` | TEXT |  |  | tax year `YYYY-YY` (or null) |  |
+| `source` | TEXT | yes | `''` |  | The register row it comes from ('pension:3', 'payroll:2'), or ''. |
+| `title` | TEXT |  |  |  | For an 'other' deadline: what it is. |
+| `due_date` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `basis` | TEXT | yes |  | not blank | Why it is due then, in a sentence, and the rule (with its version) that made it. |
+| `rule` | TEXT | yes | `''` |  |  |
+| `origin` | TEXT | yes | `'generated'` | one of `generated`, `manual`, `imported` |  |
+| `status` | TEXT | yes | `'open'` | one of `open`, `filed`, `not_needed` |  |
+| `assignee_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `done_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) | Filed (or paid) on, with the filing's reference. |
+| `reference` | TEXT |  |  |  |  |
+| `not_needed_reason` | TEXT |  |  |  |  |
+| `done_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `done_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `note` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- `UNIQUE (client_id, kind, period_end, source)`
+- A filed deadline has its filing date. `CHECK (status <> 'filed' OR done_on IS NOT NULL)`
+- "Not needed" needs a non-blank reason. `CHECK (status <> 'not_needed' OR (not_needed_reason IS NOT NULL AND length(trim(not_needed_reason)) > 0))`
+- Only open deadlines lack `done_at`. `CHECK ((status = 'open') = (done_at IS NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `assignee_id` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `done_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `deadlines_assignee` | assignee_id |  |  | Worklist by person; person-link check `compliance.deadlines`. |
+| `deadlines_client` | client_id, due_date |  |  | A client's deadlines by due date. |
+| `deadlines_done_by` | done_by |  | `done_by IS NOT NULL` | Person-link check `compliance.deadlinesClosed`. |
+| `deadlines_open_due` | due_date |  | `status = 'open'` | The one open-deadline list (Home, Deadlines, notifications, forecast, reports). |
+| `sqlite_autoindex_deadlines_1` | client_id, kind, period_end, source | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.3.2 `sa_registrations` — Self Assessment registrations
+
+| | |
+|---|---|
+| Purpose | Who files Self Assessment, how, and for which years. One per client (`client_id` UNIQUE). |
+| Grain | One row per Self Assessment registration. |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | UNIQUE; → `clients.id` ON DELETE CASCADE |  |
+| `utr` | TEXT |  |  |  |  |
+| `status` | TEXT | yes | `'registered'` | one of `registered`, `to_register`, `dormant`, `ceased` |  |
+| `registered_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `business_description` | TEXT |  |  |  |  |
+| `filing_routes` | TEXT | yes | `'[]'` | valid JSON array | A JSON list of filing routes: ["own_agent", "client_account"]. |
+| `first_year_on_file` | TEXT |  |  | tax year `YYYY-YY` (or null) |  |
+| `last_year_on_file` | TEXT |  |  | tax year `YYYY-YY` (or null) |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- The last year on file is not before the first. `CHECK (first_year_on_file IS NULL OR last_year_on_file IS NULL OR last_year_on_file >= first_year_on_file)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_sa_registrations_1` | client_id | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.3.3 `hmrc_submission_log` — HMRC submissions
+
+| | |
+|---|---|
+| Purpose | Returns sent to HMRC, with references and outcomes. A record the practice must keep: no CASCADE, so a client with submissions cannot be deleted; only a partner deletes one (`src/main/records/compliance/hmrc.ts`). |
+| Grain | One row per submission to HMRC. |
+| Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`) |
+| Owning domain | compliance |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE NO ACTION | No CASCADE: a client with submissions logged can't be deleted. |
+| `kind` | TEXT | yes |  | one of `ct600`, `vat_return`, `self_assessment`, `partnership_return`, `trust_return`, `payroll_year_end`, `p11d`, `cis_return`, `mtd_update`, `other` |  |
+| `period_end` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `tax_year` | TEXT |  |  | tax year `YYYY-YY` (or null) |  |
+| `submitted_on` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `reference` | TEXT |  |  |  |  |
+| `outcome` | TEXT | yes | `'accepted'` | one of `accepted`, `pending`, `rejected` |  |
+| `amount_pence` | INTEGER |  |  |  | Tax due on the return (below zero for a repayment). money, whole pence; below zero for a repayment (no sign CHECK) |
+| `notes` | TEXT |  |  |  |  |
+| `deadline_id` | INTEGER |  |  | → `deadlines.id` ON DELETE SET NULL |  |
+| `submitted_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | NO ACTION | NO ACTION | Kept record: blocks deleting the client. |
+| `deadline_id` | `deadlines.id` | SET NULL | NO ACTION | The deadline may be worked out again; the submission stays. |
+| `submitted_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `hmrc_submission_log_by` | submitted_by |  |  | Person-link check `compliance.hmrcSubmissions`. |
+| `hmrc_submission_log_client` | client_id, submitted_on |  |  | A client's submissions by date. |
+| `hmrc_submission_log_one_per_deadline` | deadline_id | yes | `deadline_id IS NOT NULL` | Enforces at most one submission per deadline (UNIQUE partial). |
+| `hmrc_submission_log_submitted` | submitted_on |  |  | Submissions log by date. |
+
+#### 6.3.4 `onboarding_marks` — Onboarding marks
+
+| | |
+|---|---|
+| Purpose | Onboarding requirements a person marked provided or waived (with a reason). The gaps themselves are worked out from the client record each time; only the manual marks are stored. |
+| Grain | One row per requirement marked by hand. |
+| Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`) |
+| Owning domain | compliance |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `requirement` | TEXT | yes |  | not empty |  |
+| `status` | TEXT | yes |  | one of `provided`, `waived` |  |
+| `reason` | TEXT |  |  |  |  |
+| `marked_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- `UNIQUE (client_id, requirement)`
+- A waiver needs a non-blank reason. `CHECK (status <> 'waived' OR (reason IS NOT NULL AND length(trim(reason)) > 0))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `marked_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_onboarding_marks_1` | client_id, requirement | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+### 6.4 Payroll and pensions
+
+PAYE schemes by tax year, and workplace pension duties. (3 tables: `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`.)
+
+#### 6.4.1 `payroll_schemes` — PAYE schemes
+
+| | |
+|---|---|
+| Purpose | Employer PAYE and Accounts Office references, pay frequency and whether the scheme is running. One PAYE reference per client, case-insensitively (`payroll_schemes_one_reference`). |
+| Grain | One row per PAYE scheme. |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `paye_reference` | TEXT | yes |  | not blank |  |
+| `accounts_office_ref` | TEXT |  |  |  |  |
+| `frequency` | TEXT |  |  | one of `weekly`, `fortnightly`, `four_weekly`, `monthly`, `quarterly`, `annually` (or null) |  |
+| `status` | TEXT | yes | `'running'` | one of `running`, `not_started`, `dormant`, `closed`, `unknown` |  |
+| `payroll_contact_id` | INTEGER |  |  | → `client_contacts.id` ON DELETE SET NULL |  |
+| `cis_contractor` | INTEGER | yes | `0` | boolean 0 or 1 |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `payroll_contact_id` | `client_contacts.id` | SET NULL | NO ACTION | The scheme stays if the contact goes. **No index** on this column (small table; low impact). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `payroll_schemes_client` | client_id |  |  | A client's PAYE schemes. |
+| `payroll_schemes_one_reference` | client_id, upper(paye_reference) | yes |  | UNIQUE expression index: one PAYE reference per client, case-insensitive. |
+
+#### 6.4.2 `payroll_scheme_years` — Payroll years
+
+| | |
+|---|---|
+| Purpose | Employees, CIS subcontractors and the RTI position for each scheme and tax year. |
+| Grain | One row per PAYE scheme per tax year. |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Owning domain | clients |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | via `scheme_id` → `payroll_schemes.client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `scheme_id` | INTEGER | yes |  | → `payroll_schemes.id` ON DELETE CASCADE |  |
+| `tax_year` | TEXT | yes |  | tax year `YYYY-YY` (or null) |  |
+| `employees` | INTEGER |  |  | ≥ 0 (or null) |  |
+| `cis_subcontractors` | INTEGER |  |  | ≥ 0 (or null) |  |
+| `rti_status` | TEXT |  |  | one of `submitting`, `nil_eps`, `not_started`, `dormant`, `ceased` (or null) |  |
+| `payroll_file` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- `UNIQUE (scheme_id, tax_year)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `scheme_id` | `payroll_schemes.id` | CASCADE | NO ACTION | A year line is part of its scheme. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_payroll_scheme_years_1` | scheme_id, tax_year | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.4.3 `pension_schemes` — Workplace pensions
+
+| | |
+|---|---|
+| Purpose | Auto-enrolment duties, the provider and the declaration of compliance. The duties start date drives the re-declaration deadlines (compliance). |
+| Grain | One row per pension scheme. |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Owning domain | clients (compliance reads `duties_start_date`) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `provider` | TEXT |  |  |  |  |
+| `letter_code` | TEXT |  |  |  | The Pensions Regulator's letter code: one employer each. |
+| `duties_start_date` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `declaration_date` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `declaration_status` | TEXT |  |  | one of `not_yet_due`, `due`, `made` (or null) |  |
+| `last_payment_date` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `pension_schemes_client` | client_id |  |  | A client's pension schemes. |
+| `pension_schemes_letter_code` | letter_code | yes | `letter_code IS NOT NULL` | UNIQUE partial: a Pensions Regulator letter code belongs to one employer. |
+
+### 6.5 AML and data quality
+
+Due diligence checks and the issues found in the data. (2 tables: `aml_checks`, `data_issues`.)
+
+#### 6.5.1 `aml_checks` — AML checks
+
+| | |
+|---|---|
+| Purpose | Risk rating, customer due diligence, identity evidence (its number sealed), PEP and sanctions screening and the review date. Kept five years after the relationship ends. Each check is kept; the newest gives the client's standing. Deletable only by a partner, and only once the five-year retention after the relationship ended has passed (`src/main/records/aml/checks.ts`, `deleteCheck`). |
+| Grain | One row per due diligence check. |
+| Created by | `0701_aml_checks` (`src/main/db/migrations/0700_aml/0701_aml_checks.ts`) |
+| Owning domain | aml |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE NO ACTION | No CASCADE: a client with AML checks can't be deleted. |
+| `kind` | TEXT | yes | `'cdd'` | one of `cdd`, `review`, `event` |  |
+| `checked_on` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `risk_level` | TEXT | yes |  | one of `low`, `medium`, `high` |  |
+| `risk_reasons` | TEXT |  |  |  |  |
+| `edd_done` | INTEGER | yes | `0` | boolean 0 or 1 | Enhanced due diligence: required before a high-risk check can be saved, with what was done. |
+| `edd_notes` | TEXT |  |  |  |  |
+| `source_of_funds` | TEXT |  |  |  |  |
+| `source_of_wealth` | TEXT |  |  |  |  |
+| `id_type` | TEXT |  |  | one of `passport`, `driving_licence`, `national_id`, `biometric_residence_permit`, `birth_certificate`, `company_documents`, `electronic`, `other` (or null) | The ID evidence: its number is sealed (field-crypto, context 'aml_checks.id_number'). |
+| `id_number_enc` | TEXT |  |  | field-crypto sealed value `v<n>:…` (or null) | **sealed** (field-crypto, context `aml_checks.id_number`, `src/main/records/aml/checks.ts:83`) |
+| `id_expires_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `verification_method` | TEXT |  |  | one of `in_person`, `certified_copy`, `electronic`, `video_call`, `other` (or null) |  |
+| `electronic_check_ref` | TEXT |  |  |  |  |
+| `pep_outcome` | TEXT | yes | `'not_checked'` | one of `not_checked`, `clear`, `pep`, `associate` |  |
+| `sanctions_outcome` | TEXT | yes | `'not_checked'` | one of `not_checked`, `clear`, `potential_match`, `match` |  |
+| `outcome` | TEXT | yes |  | one of `verified`, `conditions`, `pending`, `not_verified` |  |
+| `review_due_on` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `notes` | TEXT |  |  |  |  |
+| `checked_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | Who carried out the check (they can't be removed from the practice while this names them). |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- A high-risk check cannot be saved without enhanced due diligence done. `CHECK (risk_level <> 'high' OR edd_done = 1)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | NO ACTION | NO ACTION | Kept record: blocks deleting the client. |
+| `checked_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `aml_checks_checked_by` | checked_by |  | `checked_by IS NOT NULL` | Person-link count `aml.checkedBy`. |
+| `aml_checks_client` | client_id, checked_on, id |  |  | A client's checks in date order; the newest check gives the standing. |
+| `aml_checks_review` | review_due_on |  |  | Reviews falling due (the AML review reminder job, `src/main/ipc/aml.ts`). |
+
+#### 6.5.2 `data_issues` — Data issues
+
+| | |
+|---|---|
+| Purpose | Problems found in the data — references that fail their check, import findings, rows that did not join — with what to do and whether it is resolved or waived. One row per `dedupe_key`, raised and resolved through `raiseIssue()` / `resolveIssue()` (`src/main/access/issues.ts`). |
+| Grain | One row per issue found in the data. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0702_issue_notes` (adds `note`, `status_by`, `status_at`, index `data_issues_severity_open`) |
+| Owning domain | core (`src/main/access/issues.ts`); register screens by aml |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` (nullable) |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `dedupe_key` | TEXT | yes |  | UNIQUE |  |
+| `source` | TEXT | yes |  | not empty | reference_check, import, migration, onboarding, … |
+| `kind` | TEXT | yes |  | not empty |  |
+| `severity` | TEXT | yes | `'warning'` | one of `info`, `warning`, `error` |  |
+| `status` | TEXT | yes | `'open'` | one of `open`, `in_progress`, `resolved`, `waived` |  |
+| `title` | TEXT | yes |  | not blank |  |
+| `detail` | TEXT |  |  |  |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE |  |
+| `entity` | TEXT |  |  |  |  |
+| `entity_id` | TEXT |  |  |  | text id of the record concerned; not a foreign key |
+| `field` | TEXT |  |  |  |  |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `resolved_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `resolved_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `waived_reason` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `note` | TEXT |  |  |  | Added by `0702_issue_notes`. |
+| `status_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Added by `0702_issue_notes`. |
+| `status_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) Added by `0702_issue_notes`. |
+
+Table constraints:
+
+- A waived issue has a reason. `CHECK (status <> 'waived' OR waived_reason IS NOT NULL)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Issues about a client go with it. |
+| `resolved_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `status_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `data_issues_client` | client_id |  | `client_id IS NOT NULL` | A client's issues tab. |
+| `data_issues_entity` | entity, entity_id |  |  | Issues about one record; auto-resolve on correction. |
+| `data_issues_severity_open` | severity |  | `status IN ('open', 'in_progress')` | Open issues by severity (the register's default order). |
+| `data_issues_status` | status |  |  | Register filter by status. |
+| `sqlite_autoindex_data_issues_1` | dedupe_key | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+### 6.6 Work and billing
+
+Tasks, work in progress, invoices and receipts. (5 tables: `tasks`, `wip_entries`, `invoices`, `invoice_lines`, `receipts`.)
+
+#### 6.6.1 `tasks` — Tasks
+
+| | |
+|---|---|
+| Purpose | Work to do, who does it and by when, linked to a client and a deadline. May belong to a client and to one of its deadlines. `done` and `cancelled` are both closed (`done_at` set). |
+| Grain | One row per task. |
+| Created by | `0601_work` (`src/main/db/migrations/0600_work/0601_work.ts`) |
+| Owning domain | work |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` (nullable) |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE |  |
+| `deadline_id` | INTEGER |  |  | → `deadlines.id` ON DELETE SET NULL |  |
+| `title` | TEXT | yes |  | not blank |  |
+| `notes` | TEXT |  |  |  |  |
+| `assignee_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `due_date` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `priority` | TEXT | yes | `'normal'` | one of `urgent`, `high`, `normal`, `low` |  |
+| `status` | TEXT | yes | `'open'` | one of `open`, `in_progress`, `done`, `cancelled` |  |
+| `done_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `done_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- Only done or cancelled tasks have `done_at`. `CHECK ((status IN ('done', 'cancelled')) = (done_at IS NOT NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | A client's tasks go with it. |
+| `deadline_id` | `deadlines.id` | SET NULL | NO ACTION | A deadline worked out again leaves its task behind (0601 comment). |
+| `assignee_id` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `done_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `tasks_assignee` | assignee_id |  |  | "My tasks"; person-link check `work.tasks`. |
+| `tasks_client` | client_id |  |  | A client's tasks; CASCADE on client delete. |
+| `tasks_deadline` | deadline_id |  | `deadline_id IS NOT NULL` | Tasks for a deadline. |
+| `tasks_done` | done_at |  | `done_at IS NOT NULL` | Recently completed tasks. |
+| `tasks_open_due` | due_date |  | `status IN ('open', 'in_progress')` | Open tasks by due date (Home, Calendar). |
+
+#### 6.6.2 `wip_entries` — Work in progress
+
+| | |
+|---|---|
+| Purpose | Time and work recorded against clients, with rate and value, and the invoice it was billed on. Time (minutes at an hourly rate) or a fixed fee, valued in pence; `invoice_id` set when billed and cleared (SET NULL) if that invoice goes, so the work is unbilled again. |
+| Grain | One row per time or work entry. |
+| Created by | `0601_work` (`src/main/db/migrations/0600_work/0601_work.ts`) |
+| Owning domain | work |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE NO ACTION | No CASCADE: a client with work in progress can't be deleted. |
+| `entry_date` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `kind` | TEXT | yes | `'time'` | one of `time`, `fee` |  |
+| `description` | TEXT | yes |  | not blank |  |
+| `service` | TEXT |  |  |  |  |
+| `minutes` | INTEGER |  |  | ≥ 0 (or null) |  |
+| `rate_pence` | INTEGER |  |  | ≥ 0 (or null) | Per hour. money, whole pence |
+| `value_pence` | INTEGER | yes |  | ≥ 0 | money, whole pence |
+| `billable` | INTEGER | yes | `1` | boolean 0 or 1 |  |
+| `person_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `invoice_id` | INTEGER |  |  | → `invoices.id` ON DELETE SET NULL | The invoice this was billed on; null while unbilled. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- A time entry has minutes and an hourly rate. `CHECK (kind <> 'time' OR (minutes IS NOT NULL AND rate_pence IS NOT NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | NO ACTION | NO ACTION | Kept record: blocks deleting the client. |
+| `person_id` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `invoice_id` | `invoices.id` | SET NULL | NO ACTION | The work becomes unbilled again if the invoice goes (0601 comment). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `wip_entries_client` | client_id, entry_date |  |  | A client's work in progress by date. |
+| `wip_entries_invoice` | invoice_id |  | `invoice_id IS NOT NULL` | Work billed on an invoice (released when it goes). |
+| `wip_entries_person` | person_id |  | `person_id IS NOT NULL` | Person-link check `work.wip`. |
+| `wip_entries_unbilled` | client_id |  | `invoice_id IS NULL AND billable = 1` | Unbilled billable work per client (Home figure, billing). |
+
+#### 6.6.3 `invoices` — Invoices
+
+| | |
+|---|---|
+| Purpose | Invoices raised and credit notes, their amounts and VAT, and whether they are paid or cancelled. A record the practice must keep. A draft has no number; issuing gives `prefix`, `sequence`, `number` and `issued_at` together. The number is never reused (a cancelled invoice keeps it). Totals are kept on the invoice. |
+| Grain | One row per invoice or credit note. |
+| Created by | `0601_work` (`src/main/db/migrations/0600_work/0601_work.ts`) |
+| Owning domain | work |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE NO ACTION | No CASCADE: a client with invoices can't be deleted. |
+| `kind` | TEXT | yes | `'invoice'` | one of `invoice`, `credit_note` |  |
+| `status` | TEXT | yes | `'draft'` | one of `draft`, `open`, `paid`, `cancelled` |  |
+| `number` | TEXT |  |  | UNIQUE; case-insensitive (NOCASE) | Given when issued ('INV-0012'); the number (and its sequence) is never reused. |
+| `prefix` | TEXT |  |  |  |  |
+| `sequence` | INTEGER |  |  | ≥ 1 (or null) |  |
+| `credits_invoice_id` | INTEGER |  |  | → `invoices.id` ON DELETE SET NULL | For a credit note: the invoice it is against. |
+| `invoice_date` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `due_date` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `reference` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `net_pence` | INTEGER | yes | `0` | ≥ 0 | money, whole pence |
+| `vat_pence` | INTEGER | yes | `0` | ≥ 0 | money, whole pence |
+| `gross_pence` | INTEGER | yes | `0` | ≥ 0 | money, whole pence |
+| `paid_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `cancelled_reason` | TEXT |  |  |  |  |
+| `cancelled_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `issued_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `issued_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- Only drafts lack a number. `CHECK ((status = 'draft') = (number IS NULL))`
+- Number, sequence, prefix and issue time come together (four CHECKs). `CHECK ((number IS NULL) = (sequence IS NULL))`
+- (as above) `CHECK ((number IS NULL) = (prefix IS NULL))`
+- (as above) `CHECK ((number IS NULL) = (issued_at IS NULL))`
+- A paid invoice has its paid date. `CHECK (status <> 'paid' OR paid_on IS NOT NULL)`
+- Only cancelled invoices have a cancellation time. `CHECK ((status = 'cancelled') = (cancelled_at IS NOT NULL))`
+- A cancellation needs a non-blank reason. `CHECK (status <> 'cancelled' OR (cancelled_reason IS NOT NULL AND length(trim(cancelled_reason)) > 0))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | NO ACTION | NO ACTION | Kept record: blocks deleting the client. |
+| `credits_invoice_id` | `invoices.id` | SET NULL | NO ACTION | A credit note keeps existing if its invoice goes; `deleteInvoice()` refuses while credit notes point at it (`src/main/records/work/invoices.ts`). |
+| `issued_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `invoices_client` | client_id, invoice_date |  |  | A client's invoices by date. |
+| `invoices_credits` | credits_invoice_id |  | `credits_invoice_id IS NOT NULL` | Credit notes against an invoice (delete refusal). |
+| `invoices_issued_by` | issued_by |  | `issued_by IS NOT NULL` | Person-link check `work.invoices`. |
+| `invoices_open_due` | due_date |  | `status = 'open'` | Open invoices by due date (aged receivables). |
+| `invoices_sequence` | kind, sequence |  | `sequence IS NOT NULL` | Next invoice number per kind; numbers never reused. |
+| `invoices_status` | status |  |  | Billing filter by status. |
+| `sqlite_autoindex_invoices_1` | number | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.6.4 `invoice_lines` — Invoice lines
+
+| | |
+|---|---|
+| Purpose | Each line of an invoice: the description, service, net amount and VAT. |
+| Grain | One row per line on an invoice. |
+| Created by | `0601_work` (`src/main/db/migrations/0600_work/0601_work.ts`) |
+| Owning domain | work |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | via `invoice_id` → `invoices.client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `invoice_id` | INTEGER | yes |  | → `invoices.id` ON DELETE CASCADE |  |
+| `position` | INTEGER | yes |  | ≥ 1 |  |
+| `description` | TEXT | yes |  | not blank |  |
+| `service` | TEXT |  |  |  | The service the work was for ('accounts', 'vat'), when it was one. |
+| `net_pence` | INTEGER | yes |  | ≥ 0 | money, whole pence |
+| `vat_rate` | TEXT | yes | `'standard'` | one of `standard`, `reduced`, `zero`, `exempt` |  |
+| `vat_pence` | INTEGER | yes | `0` | ≥ 0 | money, whole pence |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- `UNIQUE (invoice_id, position)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `invoice_id` | `invoices.id` | CASCADE | NO ACTION | Lines are part of the invoice. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_invoice_lines_1` | invoice_id, position | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.6.5 `receipts` — Receipts
+
+| | |
+|---|---|
+| Purpose | Money received, optionally against a particular invoice. A record the practice must keep. Below zero for a refund (`amount_pence <> 0`). |
+| Grain | One row per payment received. |
+| Created by | `0601_work` (`src/main/db/migrations/0600_work/0601_work.ts`) |
+| Owning domain | work |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE NO ACTION | No CASCADE: a client with receipts can't be deleted. |
+| `invoice_id` | INTEGER |  |  | → `invoices.id` ON DELETE SET NULL |  |
+| `received_on` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `amount_pence` | INTEGER | yes |  | ≠ 0 | Below zero for a refund. money, whole pence |
+| `method` | TEXT |  |  | one of `bank_transfer`, `card`, `direct_debit`, `cheque`, `cash`, `other` (or null) |  |
+| `reference` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `recorded_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | NO ACTION | NO ACTION | Kept record: blocks deleting the client. |
+| `invoice_id` | `invoices.id` | SET NULL | NO ACTION | The money stays received (on account) if the invoice goes. |
+| `recorded_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `receipts_client` | client_id, received_on |  |  | A client's receipts by date. |
+| `receipts_invoice` | invoice_id |  | `invoice_id IS NOT NULL` | Receipts against an invoice (what is owed). |
+| `receipts_received` | received_on |  |  | Money received by date (forecast, reports). |
+| `receipts_recorded_by` | recorded_by |  | `recorded_by IS NOT NULL` | Person-link check `work.receipts`. |
+
+### 6.7 Communications and documents
+
+Emails, calls, meetings and notes, templates and stored documents. (3 tables: `communications`, `email_templates`, `documents`.)
+
+#### 6.7.1 `communications` — Communications
+
+| | |
+|---|---|
+| Purpose | Every email, WhatsApp message, call, meeting and note with a client, with follow-ups. Emails and WhatsApp messages sent from the app (recipients, method, whole text, message id, error) and calls, meetings, notes logged by hand. |
+| Grain | One row per email, message, call, meeting or note. |
+| Created by | `0801_comms` (`src/main/db/migrations/0800_comms/0801_comms.ts`) |
+| Owning domain | comms |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `channel` | TEXT | yes |  | one of `email`, `whatsapp`, `call`, `meeting`, `note` |  |
+| `direction` | TEXT |  |  | one of `outgoing`, `incoming` (or null) |  |
+| `subject` | TEXT |  |  |  |  |
+| `body` | TEXT | yes |  |  |  |
+| `status` | TEXT | yes | `'logged'` | one of `logged`, `opened`, `pending`, `sent`, `failed` |  |
+| `recipients` | TEXT |  |  |  | Who it went to: the addresses, or the WhatsApp number. |
+| `sent_via` | TEXT |  |  | one of `mail_app`, `smtp`, `microsoft365`, `resend`, `whatsapp` (or null) |  |
+| `message_id` | TEXT |  |  |  |  |
+| `error` | TEXT |  |  |  |  |
+| `template_key` | TEXT |  |  |  |  |
+| `happened_at` | TEXT | yes |  |  | When it happened: the call, the meeting, the sending. ISO 8601 UTC. instant, ISO 8601 UTC (by comment; not CHECKed) |
+| `duration_minutes` | INTEGER |  |  | ≥ 0 (or null) |  |
+| `with_whom` | TEXT |  |  |  |  |
+| `follow_up_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `follow_up_done_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `follow_up_done_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `author_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- A follow-up can only be done if one was set. `CHECK (follow_up_done_at IS NULL OR follow_up_on IS NOT NULL)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `follow_up_done_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `author_id` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `communications_author` | author_id |  |  | Person-link count `comms.author`. |
+| `communications_client_time` | client_id, happened_at |  |  | One client's conversation in time order. |
+| `communications_follow_up` | follow_up_on |  | `follow_up_on IS NOT NULL AND follow_up_done_at IS NULL` | Open follow-ups falling due (follow-up job). |
+| `communications_time` | happened_at |  |  | Communications screen across clients, by time. |
+
+#### 6.7.2 `email_templates` — Email templates
+
+| | |
+|---|---|
+| Purpose | Practice templates with merge fields, including the built-in ones. The built-in templates are seeded by 0801 from `DEFAULT_TEMPLATES` (`src/shared/contracts/comms.ts`) with `built_in = 1`; they can be reset, not deleted. |
+| Grain | One row per template. |
+| Created by | `0801_comms` (`src/main/db/migrations/0800_comms/0801_comms.ts`) |
+| Owning domain | comms |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | everyone (no client link, so staff see every row; `src/main/import/explorer.ts:48`) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `key` | TEXT | yes |  | 1–60 characters; UNIQUE |  |
+| `name` | TEXT | yes |  | not blank |  |
+| `channel` | TEXT | yes | `'both'` | one of `email`, `whatsapp`, `both` |  |
+| `subject` | TEXT | yes |  |  |  |
+| `body` | TEXT | yes |  | not blank |  |
+| `built_in` | INTEGER | yes | `0` | boolean 0 or 1 |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_email_templates_1` | key | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.7.3 `documents` — Documents
+
+| | |
+|---|---|
+| Purpose | Files stored for each client in the documents folder, included in backups: copied into the data folder's documents folder, one folder per client, and recorded by a path relative to that folder. A record the practice must keep. |
+| Grain | One row per stored document. |
+| Created by | `0801_comms` (`src/main/db/migrations/0800_comms/0801_comms.ts`) |
+| Owning domain | comms |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE NO ACTION | No CASCADE: a client with documents can't be deleted. |
+| `file_name` | TEXT | yes |  | not blank |  |
+| `rel_path` | TEXT | yes |  | not empty; UNIQUE | Relative to the documents folder, with / between parts: 'CL0042/Accounts 2026.pdf'. |
+| `category` | TEXT | yes | `'general'` | one of `general`, `accounts`, `tax`, `vat`, `payroll`, `companies_house`, `identity`, `engagement`, `correspondence`, `bank`, `other` |  |
+| `size_bytes` | INTEGER | yes |  | ≥ 0 |  |
+| `note` | TEXT |  |  |  |  |
+| `added_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | NO ACTION | NO ACTION | Kept record: blocks deleting the client. |
+| `added_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `documents_added_by` | added_by |  |  | Person-link count `comms.documents`. |
+| `documents_client` | client_id, created_at |  |  | A client's documents, newest first. |
+| `sqlite_autoindex_documents_1` | rel_path | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+### 6.8 References and access
+
+Every other reference a client is known by, agent authorisations, permissions and stored logins. (6 tables: `client_identifiers`, `agent_authorisations`, `credential_consents`, `credential_vault`, `credential_secrets`, `vault_keys`.)
+
+#### 6.8.1 `client_identifiers` — Further references
+
+| | |
+|---|---|
+| Purpose | CIS, EORI, TRS, CGT property account, SDLT, charity and every other reference beyond the client record, each checked by its own rule. |
+| Grain | One row per reference. |
+| Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
+| Owning domain | references |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `kind` | TEXT | yes |  | not empty |  |
+| `value` | TEXT | yes |  | 1–200 characters after trimming |  |
+| `issuer` | TEXT |  |  |  |  |
+| `context` | TEXT |  |  |  |  |
+| `issued_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `valid_to` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `status` | TEXT | yes | `'active'` | one of `active`, `closed` |  |
+| `note_verdict` | TEXT |  |  | one of `invalid`, `unusual` (or null) |  |
+| `note` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- `UNIQUE (client_id, kind, value)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `client_identifiers_client` | client_id |  |  | A client's references. |
+| `client_identifiers_value` | value |  |  | "Whose reference is this?" look-up by value. |
+| `sqlite_autoindex_client_identifiers_1` | client_id, kind, value | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.8.2 `agent_authorisations` — Agent authorisations
+
+| | |
+|---|---|
+| Purpose | Whether the practice is authorised for each tax, how, the dates, and whether a posted code is waiting. One row per client per tax service. The code HMRC posted is sealed under the vault key until the authorisation is active, and is hidden from the Data explorer. |
+| Grain | One row per tax service per client. |
+| Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
+| Owning domain | references |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only); hidden columns: `code_enc`, `code_key_version` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
+| `service` | TEXT | yes |  | not empty |  |
+| `method` | TEXT |  |  | one of `asa_request`, `online_code`, `form_64_8`, `auth_code`, `other` (or null) |  |
+| `status` | TEXT | yes | `'not_requested'` | one of `not_requested`, `requested`, `code_posted`, `active`, `expired`, `removed` |  |
+| `requested_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `code_posted_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `code_received_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `authorised_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `expires_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `removed_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `code_enc` | TEXT |  |  | vault-sealed value `vault<n>:…` (or null) | The code HMRC posted, sealed under the vault key, until the authorisation is active. **vault-sealed** (AES-256-GCM under the vault key, AAD `aeterna-vault:code:<id>`, `src/main/references/vault.ts:222`); hidden in the Data explorer |
+| `code_key_version` | INTEGER |  |  | → `vault_keys.version` ON DELETE NO ACTION | passphrase version that sealed `code_enc`; hidden in the Data explorer |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- `UNIQUE (client_id, service)`
+- A sealed code always names the key version that sealed it, and vice versa. `CHECK ((code_enc IS NULL) = (code_key_version IS NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `code_key_version` | `vault_keys.version` | NO ACTION | NO ACTION | Names the passphrase version that sealed the code. NO ACTION: a passphrase change reseals every code before deleting older `vault_keys` rows (`vault.ts:436`–`:444`). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `agent_authorisations_waiting` | status, expires_on |  |  | Authorisations waiting or expiring (`waitingAuthorisations()`, `authorisationNotices()`). |
+| `sqlite_autoindex_agent_authorisations_1` | client_id, service | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.8.3 `credential_consents` — Permission to hold sign-ins
+
+| | |
+|---|---|
+| Purpose | Each client’s permission for the practice to hold their government sign-in, and when it was withdrawn. History kept: at most one active (unwithdrawn) permission per client (`credential_consents_one_active`). A record the practice must keep (no CASCADE). |
+| Grain | One row per permission given (history kept). |
+| Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
+| Owning domain | references |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE NO ACTION | No CASCADE: a client's permission record is kept. |
+| `given_on` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `method` | TEXT | yes |  | one of `signed_agreement`, `engagement_letter`, `email`, `in_person`, `other` |  |
+| `evidence` | TEXT |  |  |  |  |
+| `scope` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `recorded_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | Who recorded it (they can't be removed from the practice while this names them). |
+| `recorded_at` | TEXT | yes |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `withdrawn_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `withdrawn_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes |  |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- A withdrawal always names who recorded it. `CHECK ((withdrawn_on IS NULL) = (withdrawn_by IS NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | NO ACTION | NO ACTION | Kept record: blocks deleting the client (`references.consents` delete check). |
+| `recorded_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `withdrawn_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `credential_consents_client` | client_id |  |  | A client's permission history; delete check `references.consents`. |
+| `credential_consents_one_active` | client_id | yes | `withdrawn_on IS NULL` | Enforces at most one active permission per client (UNIQUE partial). |
+
+#### 6.8.4 `credential_vault` — Stored logins
+
+| | |
+|---|---|
+| Purpose | Portal logins for clients and the practice. Their secrets are sealed in a separate table that is never shown here. `owner` is `client` (with `client_id`) or `practice` (without). |
+| Grain | One row per login. |
+| Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
+| Owning domain | references |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` (nullable) |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `owner` | TEXT | yes |  | one of `client`, `practice` |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE |  |
+| `kind` | TEXT | yes | `'other'` | one of `government_sign_in`, `other` |  |
+| `platform` | TEXT | yes |  | 1–120 characters after trimming |  |
+| `login_id` | TEXT |  |  |  |  |
+| `url` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- A client login has a client; a practice login has none. `CHECK ((owner = 'client') = (client_id IS NOT NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | A client's stored logins go with it; withdrawal of permission also deletes them at once (`vault.ts:1`). |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `credential_vault_client` | client_id |  | `client_id IS NOT NULL` | A client's stored logins. |
+| `credential_vault_kind` | kind |  |  | Government sign-ins versus other logins. |
+
+#### 6.8.5 `credential_secrets` — Stored secrets
+
+| | |
+|---|---|
+| Purpose | The sealed secrets of stored logins (passwords, recovery words, backup codes). Never shown; opened one at a time from Stored logins, with every reveal recorded. Each secret sealed on its own under the vault key, bound to its login, field and label; `key_version` names the passphrase version that sealed it. |
+| Grain | One row per secret of a login. |
+| Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
+| Owning domain | references |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `credential_id` | INTEGER | yes |  | → `credential_vault.id` ON DELETE CASCADE |  |
+| `field` | TEXT | yes |  | one of `password`, `recovery_word`, `backup_codes`, `memorable_info`, `pin`, `other` |  |
+| `label` | TEXT | yes | `''` | at most 60 characters |  |
+| `secret_enc` | TEXT | yes |  | vault-sealed value `vault<n>:…` | **vault-sealed** (AAD `aeterna-vault:secret:<credential_id>:<field>:<label>`, `vault.ts:216`) |
+| `key_version` | INTEGER | yes |  | → `vault_keys.version` ON DELETE NO ACTION | passphrase version that sealed it |
+| `reveal_count` | INTEGER | yes | `0` | ≥ 0 |  |
+| `last_revealed_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `last_revealed_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- `UNIQUE (credential_id, field, label)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `credential_id` | `credential_vault.id` | CASCADE | NO ACTION | Secrets are part of their login. |
+| `key_version` | `vault_keys.version` | NO ACTION | NO ACTION | As above. |
+| `last_revealed_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `credential_secrets_credential` | credential_id |  |  | A login's secrets. |
+| `sqlite_autoindex_credential_secrets_1` | credential_id, field, label | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.8.6 `vault_keys` — Vault key settings
+
+| | |
+|---|---|
+| Purpose | How the vault key is derived from the passphrase, and a check value: one row per passphrase version, holding the scrypt parameters, salt and an HMAC verifier. Never the key or the passphrase (`src/main/references/vault.ts:1`). |
+| Grain | One row per vault key version. |
+| Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
+| Owning domain | references |
+| STRICT | yes |
+| Primary key | `version` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `version` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `kdf` | TEXT | yes |  | always `scrypt` |  |
+| `salt` | TEXT | yes |  |  |  |
+| `n` | INTEGER | yes |  |  |  |
+| `r` | INTEGER | yes |  |  |  |
+| `p` | INTEGER | yes |  |  |  |
+| `verifier` | TEXT | yes |  |  |  |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `created_at` | TEXT | yes |  |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+_None beyond the primary key._
+
+### 6.9 The practice
+
+The firm itself, its references, the people who sign in and the licence. (6 tables: `firm`, `practice_identifiers`, `users`, `invites`, `licence_keys`, `licence_state`.)
+
+#### 6.9.1 `firm` — The firm
+
+| | |
+|---|---|
+| Purpose | The firm’s name, address, contact details and its own tax references. Exactly one row once set up (`CHECK (id = 1)`). |
+| Grain | One row per firm. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Owning domain | auth |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias); always 1 (single-row table) |  |
+| `name` | TEXT | yes |  | not blank |  |
+| `trading_name` | TEXT |  |  |  |  |
+| `address_line1` | TEXT |  |  |  |  |
+| `address_line2` | TEXT |  |  |  |  |
+| `town` | TEXT |  |  |  |  |
+| `county` | TEXT |  |  |  |  |
+| `postcode` | TEXT |  |  |  |  |
+| `country` | TEXT | yes | `'United Kingdom'` |  |  |
+| `email` | TEXT |  |  |  |  |
+| `phone` | TEXT |  |  |  |  |
+| `website` | TEXT |  |  |  |  |
+| `company_number` | TEXT |  |  |  |  |
+| `vat_number` | TEXT |  |  |  |  |
+| `utr` | TEXT |  |  |  |  |
+| `paye_ref` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+_None beyond the primary key._
+
+#### 6.9.2 `practice_identifiers` — Practice references
+
+| | |
+|---|---|
+| Purpose | Agent codes, the agent reference number, AML supervision, ICO, professional body, insurance, ACSP and the firm’s other references, with renewal dates. |
+| Grain | One row per reference. |
+| Created by | `0901_references` (`src/main/db/migrations/0900_references/0901_references.ts`) |
+| Owning domain | references |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `kind` | TEXT | yes |  | not empty |  |
+| `value` | TEXT | yes |  | 1–200 characters after trimming |  |
+| `issuer` | TEXT |  |  |  |  |
+| `context` | TEXT |  |  |  |  |
+| `issued_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `renewal_due` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `valid_to` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `note_verdict` | TEXT |  |  | one of `invalid`, `unusual` (or null) | 'invalid' or 'unusual' with the sentence, when the value doesn't pass its check. |
+| `note` | TEXT |  |  |  |  |
+| `notes` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Table constraints:
+
+- `UNIQUE (kind, value)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `practice_identifiers_renewal` | renewal_due |  | `renewal_due IS NOT NULL` | Renewal countdowns and reminders. |
+| `sqlite_autoindex_practice_identifiers_1` | kind, value | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.9.3 `users` — People who sign in
+
+| | |
+|---|---|
+| Purpose | Everyone who can sign in, with their role, last sign-in and sign-out time. Passwords are stored only as scrypt hashes and never shown. A person is never deleted while clients or past work are under them; access is turned off instead (0001 comment; `src/main/auth/person-links.ts`). |
+| Grain | One row per person with a sign-in. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds `idle_minutes`) |
+| Owning domain | auth |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners; hidden columns: `password_hash` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `username` | TEXT | yes |  | 3–64 characters; UNIQUE; case-insensitive (NOCASE) |  |
+| `name` | TEXT | yes |  | not blank |  |
+| `email` | TEXT |  |  |  |  |
+| `role` | TEXT | yes |  | one of `partner`, `manager`, `staff` |  |
+| `password_hash` | TEXT |  |  |  | scrypt$N$r$p$salt$hash; null until the person sets a password from an invite. hidden in the Data explorer; no channel response type carries it |
+| `active` | INTEGER | yes | `1` | boolean 0 or 1 |  |
+| `must_change_password` | INTEGER | yes | `0` | boolean 0 or 1 |  |
+| `failed_sign_ins` | INTEGER | yes | `0` | ≥ 0 |  |
+| `locked_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `last_sign_in_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `password_changed_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `idle_minutes` | INTEGER |  |  | 1–1440 (or null) | null: the practice's setting (`settings` auth / idleMinutes) Added by `0101_people`. |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `created_by` | `users.id` | SET NULL | NO ACTION | Self-reference stamp; cleared if the creator is removed. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Self-reference stamp. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_users_1` | username | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+| `users_role` | role |  | `active = 1` | Active people by role (audiences, pickers). |
+
+#### 6.9.4 `invites` — Invitations
+
+| | |
+|---|---|
+| Purpose | Single-use, expiring invitations to join the practice, where only the token's hash is stored. `accepted_at` and `cancelled_at` are mutually exclusive. |
+| Grain | One row per invitation. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds index `invites_open`) |
+| Owning domain | auth |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `token_hash` | TEXT | yes |  | UNIQUE | hash of the single-use token; the token itself is not stored |
+| `name` | TEXT | yes |  | not blank |  |
+| `email` | TEXT |  |  |  |  |
+| `username` | TEXT |  |  | case-insensitive (NOCASE) |  |
+| `role` | TEXT | yes |  | one of `partner`, `manager`, `staff` |  |
+| `invited_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `expires_at` | TEXT | yes |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `accepted_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `accepted_user_id` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `cancelled_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `cancelled_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- An invitation is not both accepted and cancelled. `CHECK (accepted_at IS NULL OR cancelled_at IS NULL)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `invited_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `accepted_user_id` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+| `cancelled_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `invites_open` | expires_at |  | `accepted_at IS NULL AND cancelled_at IS NULL` | Finding open invitations (0101 comment). |
+| `sqlite_autoindex_invites_1` | token_hash | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.9.5 `licence_keys` — Licence keys
+
+| | |
+|---|---|
+| Purpose | Every licence key entered on this PC: the firm it names, the term it covers and when it was entered. The record of keys entered. The keys themselves live in the sealed state. |
+| Grain | One row per key entered on this PC. |
+| Created by | `0201_licence` (`src/main/db/migrations/0200_licence/0201_licence.ts`) |
+| Owning domain | licence |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `key_id` | TEXT | yes |  | `<signing key id>:<serial>`, digits each side; UNIQUE | '<signing key id>:<serial>', as the key itself carries them. |
+| `serial` | TEXT | yes |  | not empty |  |
+| `kind` | TEXT | yes |  | one of `term`, `clock_reset` |  |
+| `firm` | TEXT | yes |  |  |  |
+| `term` | TEXT | yes |  |  |  |
+| `issued_on` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `starts_on` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `valid_until` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
+| `machine_bound` | INTEGER | yes | `0` | boolean 0 or 1 |  |
+| `entered_at` | TEXT | yes |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `entered_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `entered_by_name` | TEXT |  |  |  | Kept as it was, so the history still names a person who has since been removed. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `entered_by` | `users.id` | SET NULL | NO ACTION | Cleared if the person goes; `entered_by_name` keeps the name. A person-link check (`licence.keys`) still refuses removal while keys name them. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `licence_keys_entered` | entered_at |  |  | Key history on the Licence screen. |
+| `sqlite_autoindex_licence_keys_1` | key_id | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.9.6 `licence_state` — Licence state
+
+| | |
+|---|---|
+| Purpose | The sealed trial and licence state, so winding the clock back adds nothing. Written only by the licence service; one of several sealed copies of the licence markers, each HMAC-sealed to this PC (`src/main/licence/store.ts:1`). An edited copy fails its seal and counts for nothing. |
+| Grain | One row per sealed licence record. |
+| Created by | `0201_licence` (`src/main/db/migrations/0200_licence/0201_licence.ts`) |
+| Owning domain | licence |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias); always 1 (single-row table) |  |
+| `sealed` | TEXT | yes |  | valid JSON | HMAC-sealed marker document (`src/main/licence/store.ts`) |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+_None._
+
+Indexes:
+
+_None beyond the primary key._
+
+### 6.10 Imports
+
+Each workbook import, where every imported row came from, and every change an import made. (3 tables: `import_batches`, `import_links`, `import_changes`.)
+
+#### 6.10.1 `import_batches` — Imports
+
+| | |
+|---|---|
+| Purpose | Each import of the master workbook: the file and its SHA-256, the plan fingerprint, who imported it and whether it was undone. Append-only by use; nothing cascades to clients, because the journal must outlive what it describes (1001 comment). |
+| Grain | One row per import run. |
+| Created by | `1001_import` (`src/main/db/migrations/1000_import/1001_import.ts`) |
+| Owning domain | import |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `batch_uid` | TEXT | yes |  | UNIQUE |  |
+| `adapter_id` | TEXT | yes |  | not empty |  |
+| `adapter_version` | TEXT | yes |  |  |  |
+| `source_system` | TEXT | yes |  | not empty |  |
+| `file_name` | TEXT | yes |  |  |  |
+| `file_sha256` | TEXT | yes |  | exactly 64 characters | SHA-256 hex |
+| `file_size` | INTEGER | yes |  | ≥ 0 |  |
+| `plan_date` | TEXT | yes |  |  | The practice's calendar day the plan was made for. civil date by comment ("the practice's calendar day") but **no date CHECK** (GAP-SC-06) |
+| `plan_fingerprint` | TEXT | yes |  | exactly 64 characters | SHA-256 hex of the previewed plan |
+| `status` | TEXT | yes |  | one of `committed`, `undone` |  |
+| `stats_json` | TEXT | yes | `'{}'` | valid JSON |  |
+| `committed_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `committed_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `undone_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `undone_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- An undone batch has its undo time, and only an undone one. `CHECK ((status = 'undone') = (undone_at IS NOT NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `committed_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+| `undone_by` | `users.id` | NO ACTION | NO ACTION | Names a person on a record that must stay attributable: the person cannot be removed while this row names them (access is turned off instead). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `import_batches_committed_by` | committed_by |  | `committed_by IS NOT NULL` | Person-link count `import.batches`. |
+| `import_batches_status` | status, id |  |  | Latest committed import (undo applies to the latest only). |
+| `import_batches_undone_by` | undone_by |  | `undone_by IS NOT NULL` | Person-link count `import.batches`. |
+| `sqlite_autoindex_import_batches_1` | batch_uid | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.10.2 `import_links` — Imported rows
+
+| | |
+|---|---|
+| Purpose | Which source row each record came from, so a re-import updates it rather than adding it again. The merge base is not shown. `snapshot_json` holds the values the source gave last time (sealed values as a fingerprint), the base for the next three-way merge. |
+| Grain | One row per imported row. |
+| Created by | `1001_import` (`src/main/db/migrations/1000_import/1001_import.ts`) |
+| Owning domain | import |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners; hidden columns: `snapshot_json` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `source_system` | TEXT | yes |  |  |  |
+| `entity_table` | TEXT | yes |  |  |  |
+| `external_key` | TEXT | yes |  |  |  |
+| `entity_id` | INTEGER | yes |  |  | row id in `entity_table`; not a foreign key (polymorphic) |
+| `snapshot_json` | TEXT | yes | `'{}'` | valid JSON | The values the source gave last time (sealed values as a fingerprint), the merge base next time. hidden in the Data explorer |
+| `first_batch_id` | INTEGER |  |  | → `import_batches.id` ON DELETE NO ACTION |  |
+| `last_batch_id` | INTEGER |  |  | → `import_batches.id` ON DELETE NO ACTION |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- `UNIQUE (source_system, entity_table, external_key)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `first_batch_id` | `import_batches.id` | NO ACTION | NO ACTION | Journal: an import batch cannot be deleted while links name it. |
+| `last_batch_id` | `import_batches.id` | NO ACTION | NO ACTION | As above. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `import_links_entity` | entity_table, entity_id |  |  | Which source row a record came from. |
+| `sqlite_autoindex_import_links_1` | source_system, entity_table, external_key | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.10.3 `import_changes` — Import changes
+
+| | |
+|---|---|
+| Purpose | Every row an import added, changed or linked, in order, so the latest import can be undone. The row snapshots are not shown. Every insert, update and link an import made, in order, with the row before and after, so the latest import can be undone exactly. |
+| Grain | One row per row changed by an import. |
+| Created by | `1001_import` (`src/main/db/migrations/1000_import/1001_import.ts`) |
+| Owning domain | import |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners; hidden columns: `before_json`, `after_json`, `prev_link_json` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `batch_id` | INTEGER | yes |  | → `import_batches.id` ON DELETE NO ACTION |  |
+| `entity_table` | TEXT | yes |  |  |  |
+| `entity_id` | INTEGER | yes |  |  | row id in `entity_table`; not a foreign key (polymorphic) |
+| `external_key` | TEXT | yes |  |  |  |
+| `action` | TEXT | yes |  | one of `insert`, `update`, `link` |  |
+| `before_json` | TEXT |  |  | valid JSON (or null) | hidden in the Data explorer |
+| `after_json` | TEXT |  |  | valid JSON (or null) | hidden in the Data explorer |
+| `link_created` | INTEGER | yes | `0` | boolean 0 or 1 | 1 when this change created the link row (undo removes it); otherwise the link before, to put back. |
+| `prev_link_json` | TEXT |  |  | valid JSON (or null) | hidden in the Data explorer |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `batch_id` | `import_batches.id` | NO ACTION | NO ACTION | Journal: an import batch cannot be deleted while its changes exist. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `import_changes_batch` | batch_id, id |  |  | Replaying one batch's changes in order for undo. |
+| `import_changes_entity` | entity_table, entity_id |  |  | Has an imported row been touched since (undo refusal). |
+
+### 6.11 System
+
+The audit log, backups, notifications, sessions and settings. (13 tables: `audit_log`, `backups`, `backup_document_hashes`, `recovery_sheets`, `notifications`, `notification_seen`, `assistant_conversations`, `assistant_messages`, `sessions`, `sign_in_events`, `settings`, `app_meta`, `schema_migrations`.)
+
+#### 6.11.1 `audit_log` — Audit log
+
+| | |
+|---|---|
+| Purpose | Who changed or looked at what, and when, hash-chained so changes made outside the app show. Secret values are never written here. Security → Audit log reads it in words. Append-only (two triggers) and hash-chained; see §9. No foreign keys: entries outlive the people and clients they name (0001 comment). |
+| Grain | One row per recorded action. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Owning domain | core (`src/main/access/audit.ts`); screens by aml |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` column exists, but the dictionary declares no client link |
+| Data explorer | managers and partners; hidden columns: `prev_hash`, `hash` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `actor_kind` | TEXT | yes |  | one of `user`, `system` |  |
+| `actor_id` | INTEGER |  |  |  |  |
+| `actor_name` | TEXT | yes |  |  |  |
+| `action` | TEXT | yes |  | not empty |  |
+| `entity` | TEXT | yes |  | not empty |  |
+| `entity_id` | TEXT |  |  |  |  |
+| `client_id` | INTEGER |  |  |  |  |
+| `summary` | TEXT |  |  |  |  |
+| `before_json` | TEXT |  |  | valid JSON (or null) | redacted before writing (§9) |
+| `after_json` | TEXT |  |  | valid JSON (or null) | redacted before writing (§9) |
+| `prev_hash` | TEXT | yes |  | exactly 64 characters | hidden in the Data explorer |
+| `hash` | TEXT | yes |  | exactly 64 characters; UNIQUE | SHA-256 hex; hidden in the Data explorer |
+| `created_at` | TEXT | yes |  |  | instant, ISO 8601 UTC; set by `recordChange()` (no default) |
+
+Foreign keys:
+
+_None._
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `audit_log_actor` | actor_id, id |  |  | Audit log filtered by person. |
+| `audit_log_client` | client_id, id |  | `client_id IS NOT NULL` | A client's history. |
+| `audit_log_entity` | entity, entity_id |  |  | History of one record. |
+| `audit_log_time` | created_at |  |  | Activity → Today and date filters on the audit log. |
+| `sqlite_autoindex_audit_log_1` | hash | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.11.2 `backups` — Backups
+
+| | |
+|---|---|
+| Purpose | Backups taken: where they are, who made them, what they hold and when each was last tested. |
+| Grain | One row per backup. |
+| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`) |
+| Owning domain | backup |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `file_name` | TEXT | yes |  | not empty |  |
+| `file_path` | TEXT | yes |  | not empty; UNIQUE |  |
+| `folder` | TEXT | yes |  | not empty |  |
+| `kind` | TEXT | yes |  | one of `automatic`, `manual` |  |
+| `bytes` | INTEGER | yes |  | ≥ 0 |  |
+| `key_fingerprint` | TEXT | yes |  | key fingerprint `XXXX-XXXX` (upper-case hex) |  |
+| `app_version` | TEXT | yes |  |  |  |
+| `schema_version` | TEXT |  |  |  | The newest migration id in the backed-up database. |
+| `clients` | INTEGER | yes | `0` | ≥ 0 |  |
+| `documents` | INTEGER | yes | `0` | ≥ 0 |  |
+| `documents_bytes` | INTEGER | yes | `0` | ≥ 0 |  |
+| `documents_missing` | INTEGER | yes | `0` | ≥ 0 |  |
+| `new_documents` | INTEGER | yes | `0` | ≥ 0 |  |
+| `note` | TEXT |  |  |  |  |
+| `made_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who pressed Back up now; null for an automatic backup or one found in the folder. |
+| `tested_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `test_ok` | INTEGER |  |  | boolean 0 or 1 (or null) |  |
+| `test_summary` | TEXT |  |  |  |  |
+| `test_problems` | TEXT |  |  | valid JSON (or null) |  |
+| `tested_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- A test time and a test result come together. `CHECK ((tested_at IS NULL) = (test_ok IS NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `made_by` | `users.id` | SET NULL | NO ACTION | SET NULL in the schema, but the `backup.backups` person-link check refuses removal while backups name the person (`src/main/ipc/backup.ts:191`). |
+| `tested_by` | `users.id` | SET NULL | NO ACTION | As above. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `backups_created` | created_at |  |  | Backup list, newest first. |
+| `backups_kind` | kind, created_at |  |  | Pruning automatic backups (newest 14 kept). |
+| `sqlite_autoindex_backups_1` | file_path | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.11.3 `backup_document_hashes` — Backup fingerprints
+
+| | |
+|---|---|
+| Purpose | Fingerprints of stored documents, so a backup reads a document again only when it has changed. Keyed by the document's relative path. |
+| Grain | One row per stored document. |
+| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`) |
+| Owning domain | backup |
+| STRICT | yes |
+| Primary key | (`rel`) (TEXT, with an automatic unique index) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `rel` | TEXT | yes |  | **PK**; not empty | The document's place in the documents folder, with forward slashes. |
+| `size` | INTEGER | yes |  | ≥ 0 |  |
+| `mtime_ms` | REAL | yes |  |  | file modified time, ms since epoch (REAL) |
+| `ctime_ms` | REAL | yes |  |  | file change time, ms since epoch (REAL) |
+| `sha256` | TEXT | yes |  | exactly 64 characters |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+_None._
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_backup_document_hashes_1` | rel | yes (primary key) |  | Primary key look-ups. |
+
+#### 6.11.4 `recovery_sheets` — Recovery sheets
+
+| | |
+|---|---|
+| Purpose | Each time the recovery sheet was saved or printed, by whom, and for which key. The database key itself is never stored here, only its fingerprint (which is printed on the sheet). |
+| Grain | One row per sheet saved or printed. |
+| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`) |
+| Owning domain | backup |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `key_fingerprint` | TEXT | yes |  | key fingerprint `XXXX-XXXX` (upper-case hex) |  |
+| `method` | TEXT | yes |  | one of `pdf`, `print` |  |
+| `user_id` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `user_name` | TEXT | yes |  | not blank | Kept as it was, so the record still names a person whose account has since gone. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `user_id` | `users.id` | SET NULL | NO ACTION | Cleared if the person goes; `user_name` keeps the name as it was. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `recovery_sheets_key` | key_fingerprint, created_at |  |  | Has the sheet for the current key been saved or printed. |
+
+#### 6.11.5 `notifications` — Notifications
+
+| | |
+|---|---|
+| Purpose | What each person has been told about — deadlines, follow-ups, renewals, backups, the licence — and when it was marked done. Exactly one of `recipient_id` or `audience`. `subject_key` (e.g. `deadline:42`) lets a notification be marked done automatically (`src/main/access/notify.ts`). |
+| Grain | One row per notification to a person or audience. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `1101_notification_seen` (adds indexes `notifications_audience`, `notifications_kind`) |
+| Owning domain | core (`src/main/access/notify.ts`); screens and scheduler by insights |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` column exists, but the dictionary declares no client link |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `recipient_id` | INTEGER |  |  | → `users.id` ON DELETE CASCADE |  |
+| `audience` | TEXT |  |  | one of `everyone`, `managers`, `partners` (or null) |  |
+| `kind` | TEXT | yes |  | not empty |  |
+| `severity` | TEXT | yes | `'info'` | one of `info`, `success`, `warning`, `danger` |  |
+| `title` | TEXT | yes |  | not blank |  |
+| `body` | TEXT |  |  |  |  |
+| `subject_key` | TEXT |  |  |  | e.g. `deadline:42` |
+| `dedupe_key` | TEXT |  |  | UNIQUE |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE |  |
+| `route` | TEXT |  |  |  |  |
+| `route_params` | TEXT |  |  | valid JSON (or null) |  |
+| `read_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `done_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `done_reason` | TEXT |  |  | one of `dealt_with`, `dismissed`, `expired` (or null) |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- Exactly one of a recipient or an audience. `CHECK ((recipient_id IS NULL) <> (audience IS NULL))`
+- A done time and its reason come together. `CHECK ((done_at IS NULL) = (done_reason IS NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `recipient_id` | `users.id` | CASCADE | NO ACTION | A person's notifications go with them. |
+| `client_id` | `clients.id` | CASCADE | NO ACTION | A client's notifications go with it. **No index on `client_id`** (GAP-SC-03). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `notifications_audience` | audience, done_at |  | `audience IS NOT NULL` | The bell: a person's audiences' notifications (1101 comment). |
+| `notifications_kind` | kind, done_at |  |  | Notifications by kind (scheduler). |
+| `notifications_open_subject` | subject_key |  | `done_at IS NULL` | Marking open notifications done when their subject is dealt with (`completeSubject()`). |
+| `notifications_recipient` | recipient_id, done_at |  |  | A person's own notifications, open or done. |
+| `sqlite_autoindex_notifications_1` | dedupe_key | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.11.6 `notification_seen` — Notifications announced
+
+| | |
+|---|---|
+| Purpose | Which deadlines and tasks each person has already been told about, so the bell and desktop announce each one once (and again when it falls overdue). `recipient` is `user:<id>` or `audience:everyone`, `audience:managers` or `audience:partners`; `seen_key` names the thing announced and its state (`deadline:42:2026-11-30:soon`). |
+| Grain | One row per deadline or task announced to a person. |
+| Created by | `1101_notification_seen` (`src/main/db/migrations/1100_insights/1101_notification_seen.ts`) |
+| Owning domain | insights |
+| STRICT | yes |
+| Primary key | (`recipient`, `seen_key`) (composite) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `recipient` | TEXT | yes |  | **PK**; not empty |  |
+| `seen_key` | TEXT | yes |  | **PK**; not empty |  |
+| `seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+_None._
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `notification_seen_time` | seen_at |  |  | Age-based tidying of the memory of announcements. |
+| `sqlite_autoindex_notification_seen_1` | recipient, seen_key | yes (primary key) |  | Primary key look-ups. |
+
+#### 6.11.7 `assistant_conversations` — Assistant conversations
+
+| | |
+|---|---|
+| Purpose | Each person’s own conversations with the local assistant. Kept private to that person (managers can read them on the Assistant screen); never browsed here. The person's own notes, not records the practice must keep: they go with the person (CASCADE) and lose their client link if the client goes (SET NULL). |
+| Grain | One row per conversation with the assistant. |
+| Created by | `1202_assistant` (`src/main/db/migrations/1200_integrations/1202_assistant.ts`) |
+| Owning domain | integrations |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` column exists, but the dictionary declares no client link |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `user_id` | INTEGER | yes |  | → `users.id` ON DELETE CASCADE |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE SET NULL |  |
+| `title` | TEXT | yes |  | not blank |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `user_id` | `users.id` | CASCADE | NO ACTION | The person's own notes go with them. |
+| `client_id` | `clients.id` | SET NULL | NO ACTION | The conversation stays; its client link is cleared. **No index on `client_id`** (GAP-SC-03). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `assistant_conversations_user` | user_id, updated_at |  |  | A person's conversations, newest first. |
+
+#### 6.11.8 `assistant_messages` — Assistant messages
+
+| | |
+|---|---|
+| Purpose | The messages of each assistant conversation and the look-ups the assistant made. Never browsed here. Messages in order, with the look-ups the assistant made (`tool_calls_json`) and the model that wrote each reply. |
+| Grain | One row per message in an assistant conversation. |
+| Created by | `1202_assistant` (`src/main/db/migrations/1200_integrations/1202_assistant.ts`) |
+| Owning domain | integrations |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `conversation_id` | INTEGER | yes |  | → `assistant_conversations.id` ON DELETE CASCADE |  |
+| `role` | TEXT | yes |  | one of `user`, `assistant` |  |
+| `content` | TEXT | yes |  |  |  |
+| `tool_calls_json` | TEXT |  |  | valid JSON (or null) |  |
+| `model` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `conversation_id` | `assistant_conversations.id` | CASCADE | NO ACTION | Messages are part of the conversation. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `assistant_messages_conversation` | conversation_id, id |  |  | Messages of a conversation in order. |
+
+#### 6.11.9 `sessions` — Sessions
+
+| | |
+|---|---|
+| Purpose | One row per signed-in window and how it ended. The session id never leaves the main process (0001 comment; resolved per window in `src/main/ipc/context.ts`). |
+| Grain | One row per signed-in window. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Owning domain | auth |
+| STRICT | yes |
+| Primary key | (`id`) (TEXT, with an automatic unique index) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | TEXT | yes |  | **PK**; at least 32 characters | random session id; never leaves the main process |
+| `user_id` | INTEGER | yes |  | → `users.id` ON DELETE CASCADE |  |
+| `started_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `ended_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
+| `end_reason` | TEXT |  |  | one of `signed_out`, `idle`, `window_closed`, `expired`, `access_removed`, `app_restarted` (or null) |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- An ended session has its reason, and only an ended one. `CHECK ((ended_at IS NULL) = (end_reason IS NULL))`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `user_id` | `users.id` | CASCADE | NO ACTION | A session is meaningless without its person. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sessions_open` | user_id |  | `ended_at IS NULL` | A person's open sessions (sign out everywhere, access removed). |
+| `sessions_user` | user_id |  |  | A person's sessions; the CASCADE on person delete. |
+| `sqlite_autoindex_sessions_1` | id | yes (primary key) |  | Primary key look-ups. |
+
+#### 6.11.10 `sign_in_events` — Sign-in history
+
+| | |
+|---|---|
+| Purpose | Every attempt to sign in and its outcome. Security → Sign-in history shows it. Written on every attempt by the auth channels, which are `audited: false` (ARCHITECTURE.md, IPC contract). |
+| Grain | One row per attempt to sign in. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds index `sign_in_events_username`) |
+| Owning domain | auth |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `username` | TEXT | yes |  |  |  |
+| `user_id` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `outcome` | TEXT | yes |  | one of `success`, `wrong_password`, `unknown_user`, `locked`, `access_off` |  |
+| `detail` | TEXT |  |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `user_id` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sign_in_events_time` | created_at |  |  | Security → Sign-in history by time. |
+| `sign_in_events_user` | user_id, created_at |  |  | A person's sign-in history. |
+| `sign_in_events_username` | username COLLATE NOCASE, created_at |  |  | Counting recent attempts by the username typed, for lockout warnings (0101 comment). |
+
+#### 6.11.11 `settings` — Settings
+
+| | |
+|---|---|
+| Purpose | Application settings as JSON values by group and key. Changed on the screens that own them. JSON values by `group` and `key`, read and written only through `src/main/db/settings.ts`. Secret settings are sealed with field-crypto before they are stored as JSON strings (see §8.3). |
+| Grain | One row per setting. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Owning domain | core; each group is written by the domain that owns the setting |
+| STRICT | yes |
+| Primary key | (`group`, `key`) (composite) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `group` | TEXT | yes |  | **PK**; not empty |  |
+| `key` | TEXT | yes |  | **PK**; not empty |  |
+| `value` | TEXT | yes |  | valid JSON | JSON; secret settings hold a field-crypto sealed string (§8.3) |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_settings_1` | group, key | yes (primary key) |  | Primary key look-ups. |
+
+#### 6.11.12 `app_meta` — Installation facts
+
+| | |
+|---|---|
+| Purpose | Facts about this installation: its id, when it was created, the audit chain’s head, the last client code given. Key/value facts. Keys written by the code: `install_id` and `created_at` (seeded by 0001_core), `clients_last_code_number` (seeded by 0410, so a deleted client's code is never reused; `src/main/records/clients/codes.ts:14`), `audit_head` (the audit chain head, `src/main/access/audit.ts:82`), and `conversion:<id>` for start-up step 4 conversions (`src/main/startup/conversions.ts`; none defined yet). |
+| Grain | One row per fact. |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Owning domain | core (shared file; no domain edits it) |
+| STRICT | yes |
+| Primary key | (`key`) (TEXT, with an automatic unique index) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `key` | TEXT | yes |  | **PK** |  |
+| `value` | TEXT | yes |  |  |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+_None._
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_app_meta_1` | key | yes (primary key) |  | Primary key look-ups. |
+
+#### 6.11.13 `schema_migrations` — Schema versions
+
+| | |
+|---|---|
+| Purpose | The database changes applied, in order. Created by `ensureMigrationTable()` (`src/main/db/migrate.ts:53`), not by a migration. One row per applied migration id. |
+| Grain | One row per database change applied. |
+| Created by | `ensureMigrationTable()` in `src/main/db/migrate.ts:53` |
+| Owning domain | core (`src/main/db/migrate.ts`) |
+| STRICT | yes |
+| Primary key | (`id`) (TEXT, with an automatic unique index) |
+| Client link (dictionary) | none |
+| Data explorer | **never** (described, not browsable) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | TEXT | yes |  | **PK** |  |
+| `applied_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Foreign keys:
+
+_None._
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_schema_migrations_1` | id | yes (primary key) |  | Primary key look-ups. |
+
+---
+
+## 7. Data-access permissions (the Row-Level Security equivalent)
+
+SQLite has no row-level security, no database roles and no grants. Every row a person reads or changes passes through a main-process handler, and the handler enforces who may do it. This section specifies those rules per table and says where each is enforced. The renderer's route guards (`minRole` in `src/renderer/src/navigation/routes.ts`) are presentation only (`docs/01_PRD.md`, GAP-05).
+
+### 7.1 Enforcement layers, in the order a call meets them
+
+| # | Layer | What it enforces | Where | Status |
+|---|---|---|---|---|
+| 1 | Preload bridge | Only channels in `CHANNELS` and events in `EVENTS` cross; nothing else is exposed | `src/preload/index.ts:29`, `:35`, `:53` | Current |
+| 2 | Trusted sender | A call from any page but the app's own top frame is refused `forbidden` | `src/main/index.ts:134`; `src/main/ipc/registry.ts:144` | Current |
+| 3 | Registry | Channel exists; the session is the one bound to the calling window (the renderer never holds a token); `unauthenticated` unless `auth: 'public'`; writes refused `read_only` while the licence gate says so, unless `allowWhenReadOnly` | `registry.ts:87`–`:103` | Current; the read-only gate is tested over every write channel (`tests/main/licence/handlers.test.ts:101`) |
+| 4 | Role | `requireRole(actor, minimum, action)`: partner ≥ manager ≥ staff; refusal names who may | `src/main/access/policy.ts:21`; ranks in `src/shared/domain/roles.ts` | Current |
+| 5 | Client scope (single record) | `assertClientAccess(db, actor, clientId)`: the client exists (`not_found`) and, for staff, `clients.assigned_to = actor.id` (`forbidden`) | `policy.ts:44` | Current |
+| 6 | Client scope (lists) | `clientScopeSql(actor, alias)` returns `1 = 1` for managers and partners and `alias.assigned_to = ?` for staff; the alias is checked against `^[A-Za-z_][A-Za-z0-9_]*$` | `policy.ts:65` | Current |
+| 7 | Partner-only deletes | `requirePartnerToDelete(actor, record)` for records the practice must keep | `policy.ts:31` | Current (§7.3) |
+| 8 | Kept-record delete checks | A client is not deleted while kept records exist; the refusal names them | `src/main/records/clients/hooks.ts:53`, `:89` | Current (§7.4) |
+| 9 | Person-link checks | A person is not removed while records name them; access is turned off instead | `src/main/auth/person-links.ts:34`, `:62` | Current (§7.5) |
+| 10 | Recent re-authentication | The password re-entered on this window in the last 5 minutes (`docs/BUILDING.md`, auth) for: change the vault passphrase, print the passphrase sheet, set a temporary password, restore a backup, print the recovery sheet | `requireRecentReauth()` in `src/main/ipc/references.ts:120`, `:127`, `ipc/auth.ts:170`, `ipc/backup.ts:289`, `:345`, `:431` | Current |
+| 11 | Vault unlocked | Vault secrets and posted authorisation codes open only with the vault key in main-process memory (manager+ to unlock; locks after 15 idle minutes) | `src/main/references/vault.ts:168`, `:341` | Current |
+| 12 | Data explorer dictionary | Only described tables; `browse` level; hidden columns never leave the main process; sealed columns leave as `held` or null; staff limited to their clients' rows, including through a parent table; column names come from the database, never from the screen | `src/main/import/explorer.ts:26`, `:45`, `:79`, `:149`; `src/shared/contracts/import-dictionary.ts` | Current; tested (`tests/main/import/explorer.test.ts:46`, `:90`, `:114`) |
+| 13 | Database constraints | Foreign keys refuse deleting a kept record's client or an attributed person; CHECKs refuse malformed values; triggers refuse audit edits | schema (§6) | Current |
+| 14 | Audit | Every audited write must add an audit entry in the same transaction; the registry logs one that does not | `registry.ts:107`–`:115`; `src/main/access/audit.ts:140` | Current; in production a missed entry is logged, not refused (GAP-SC-12) |
+
+### 7.2 The staff scoping rule and its variants
+
+The base rule: **a member of staff sees and changes only clients whose `assigned_to` is them, and those clients' records; managers and partners see everything** (`policy.ts:1`–`:9`). A member of staff's quick-added client is assigned to them (`src/main/records/clients/clients.ts:384`). Variants, each in the owning module:
+
+| Table | Staff see | Source |
+|---|---|---|
+| `tasks` | Tasks on their clients, tasks given to them, and client-less tasks they created | `src/main/records/work/tasks.ts:130` (`taskFor`) |
+| `data_issues` | Issues on their clients; practice-wide issues (no client) are for managers and partners | `src/main/records/aml/issues.ts:145` |
+| `notifications` | Their own and those of their audiences (`everyone`; `managers` and `partners` by rank) — scoped by recipient, not by client | `src/main/records/insights/notifications.ts:34`, `:42` |
+| `audit_log` | Not the log itself (manager+). Activity → Today shows summaries of their own actions and their clients' entries, without the before/after values | `src/main/records/aml/audit-log.ts`; `src/main/records/insights/activity.ts:158` |
+| `assistant_conversations`, `assistant_messages` | Their own conversations; managers and partners read anyone's | `src/main/integrations/assistant/chat.ts:107`, `:114` |
+| `credential_vault` | Their clients' login metadata (platform, user id, address) on the reference sheet; no practice logins; no secrets | `src/main/references/sheet.ts:111`; `vault.ts:746`, `:751` |
+| Forecast, Reports, Security | A view scoped to their own clients rather than a refusal | `docs/01_PRD.md` GAP-05 |
+
+### 7.3 Per-table access matrix
+
+"Client access" means `assertClientAccess` for one record and `clientScopeSql` for lists (§7.1, rows 5–6): staff limited to their assigned clients, managers and partners unrestricted. "Manager+" means manager or partner. "Data explorer" is the dictionary's `browse` level for the read-only Data explorer (`src/main/import/explorer.ts`), separate from the screens that own the table. Every write named here is recorded in the audit log unless its channel is `audited: false` (`notifications.refresh`, `notifications.markRead`, `notifications.markDone`, `notifications.reopen`, `assistant.chat`, `assistant.deleteConversation`, `auth.signIn`, `auth.signOut`, `auth.activity`, `auth.reauth`, `setup.progress`, `backup.restartToRestore`, `unlock.submit`, `unlock.quit`, `appearance.set`; from `src/shared/contracts/*.ts`).
+
+| Table | Data explorer | Read | Write | Delete | Enforced in (`src/main/…`) |
+|---|---|---|---|---|---|
+| `clients` | everyone | Everyone; staff only clients assigned to them | Create: everyone (a member of staff's new client is assigned to them, `clients.ts:384`). Update, status: anyone with access. Assign, change code: manager+ | Manager+, refused while kept records exist (§7.4) | `records/clients/clients.ts`, `list.ts` (assertClientAccess, clientScopeSql); `hooks.ts` kept-record checks |
+| `client_services` | everyone | Client access | Client access | Client access | `records/clients/services.ts` (assertClientAccess) |
+| `client_income_sources` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` (assertClientAccess via the row's client) |
+| `client_other_names` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
+| `client_links` | everyone | Client access to either side | Client access | Client access | `records/clients/registers.ts` |
+| `client_contacts` | everyone | Client access | Client access | Client access | `records/clients/contacts.ts` (assertClientAccess) |
+| `client_members` | everyone | Client access; NI number revealed only through `clients.reveal` (audited) | Client access | Client access | `records/clients/registers.ts`, `clients.ts` `revealSealed` |
+| `deadlines` | everyone | Client access (lists via clientScopeSql) | Mark filed / not needed / reopen: client access. Assign to someone, recheck all: manager+ | With the client (CASCADE); regenerated by the rules | `records/compliance/deadlines.ts` |
+| `sa_registrations` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
+| `hmrc_submission_log` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/compliance/hmrc.ts` (requirePartnerToDelete) |
+| `onboarding_marks` | everyone | Client access | Client access | Client access (unmark) | `records/compliance/onboarding.ts` |
+| `payroll_schemes` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
+| `payroll_scheme_years` | everyone | Client access (via the scheme's client) | Client access | Client access | `records/clients/registers.ts` |
+| `pension_schemes` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
+| `aml_checks` | everyone | Client access; ID number revealed only through `aml.reveal` (audited) | Client access | **Partner only**, and only after five years from the relationship's end; blocks client delete | `records/aml/checks.ts` |
+| `data_issues` | everyone | Client access; practice-wide issues (no client) managers+ only | Status and note: client access (system raises and resolves) | Never deleted by a channel (resolved or waived) | `records/aml/issues.ts` (`scopeFor`, line 145) |
+| `tasks` | everyone | Staff: tasks on their clients, given to them, or their own client-less tasks; managers and partners: all | Same rule (`taskFor()` also guards `assignTasks()`) | Same rule | `records/work/tasks.ts` (`taskFor`, line 130) |
+| `wip_entries` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/work/wip.ts` |
+| `invoices` | everyone | Client access | Client access | Drafts: client access. Issued: **partner only**. Either is refused while credit notes point at it; blocks client delete | `records/work/invoices.ts` |
+| `invoice_lines` | everyone | Client access (via the invoice) | With the invoice | With the invoice (CASCADE) | `records/work/invoices.ts` |
+| `receipts` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/work/receipts.ts` |
+| `communications` | everyone | Client access (lists via clientScopeSql) | Log: client access. Edit: the author or manager+ | The author or manager+ | `records/comms/communications.ts` |
+| `email_templates` | everyone | Everyone (no client link) | Manager+ | Manager+ (built-in: reset, not delete) | `records/comms/templates.ts` |
+| `documents` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/comms/documents.ts` |
+| `client_identifiers` | everyone | Client access | Client access | Client access | `references/identifiers.ts` |
+| `agent_authorisations` | everyone | Client access; code only when the vault is unlocked (manager+), audited | Client access; setting a code needs the vault unlocked | Client access | `references/authorisations.ts`, `vault.ts` |
+| `credential_consents` | everyone | Client access (reference sheet) | Record / withdraw: manager+ with client access; bulk: partner | Never (history kept); blocks client delete | `references/vault.ts:562`, `:591`, `:635` |
+| `credential_vault` | everyone | Client logins: client access (metadata only); practice logins: manager+ | Manager+ with client access | Manager+ | `references/vault.ts:746`, `:839`, `:901` |
+| `credential_secrets` | never | Never listed; one secret revealed at a time, manager+, vault unlocked, audited | Manager+, vault unlocked | Manager+; withdrawal of permission deletes a client's sign-ins | `references/vault.ts:928`, `:946` |
+| `vault_keys` | never | Main process only | Set up, change passphrase: partner (with re-entered password for the change) | Older versions deleted by a passphrase change after every secret is resealed (`vault.ts:444`) | `references/vault.ts:291`, `:398`; `ipc/references.ts:120` |
+| `firm` | managers | Everyone (`firm.get`) | Manager+ (`firm.update`); `setup.saveFirm` only while nobody can sign in (`auth/setup.ts:35`) | Never | `auth/firm.ts` |
+| `practice_identifiers` | managers | Everyone | Manager+ | Manager+ | `references/practice.ts:118`, `:193` |
+| `users` | managers | `people.directory` (names for pickers): everyone. `people.list`: partner (`auth/people.ts:105`) | Partner (`manage people`); own password and idle time: self | Partner, refused while person-link checks find records (§7.5) | `auth/people.ts:92`, `person-links.ts` |
+| `invites` | never | Partner (listed with `people.list`) | Create, renew: partner | Cancel (kept, `cancelled_at` set): partner | `auth/invites.ts:116`, `:153`, `:175` |
+| `licence_keys` | managers | Any signed-in person (`licence.keys`, `ipc/licence.ts:71`) | Manager+ (enter key, choose trial) | Never | `ipc/licence.ts` |
+| `licence_state` | never | Main process only | Licence service only | Never | `licence/store.ts` |
+| `import_batches` | managers | Manager+ (explorer) | Commit, undo: **partner**. Preview: manager+ | Never | `import/service.ts` |
+| `import_links` | managers | Manager+ (explorer; snapshot hidden) | Import engine (partner commit) | Undo of the latest import | `import/service.ts`, `import/core/engine.ts` |
+| `import_changes` | managers | Manager+ (explorer; snapshots hidden) | Import engine | Never (journal) | `import/service.ts` |
+| `audit_log` | managers | Audit log screen, check and CSV export: manager+. Activity → Today: summaries, staff scoped to their own actions and their clients | `recordChange()` only (append-only triggers) | Never (trigger refuses) | `records/aml/audit-log.ts`, `records/insights/activity.ts:158` |
+| `backups` | managers | Manager+ | Make, test, settings: manager+. Restore: partner with re-entered password | **Partner** (`requirePartnerToDelete`) | `ipc/backup.ts` |
+| `backup_document_hashes` | never | Main process only | Backup creation | Backup maintenance | `backup/create.ts` |
+| `recovery_sheets` | managers | Any signed-in person, as recovery status (`recovery.status`) | Save or print the sheet: partner with re-entered password | Never | `ipc/backup.ts:422`–`:439` |
+| `notifications` | managers | Own and own audiences' (`mineSql`) | Mark read / done / reopen: own and audiences'. Practice notification settings: manager+ | Not by a channel; the scheduler deletes done notifications after 90 days (`services/scheduler.ts:286`) | `records/insights/notifications.ts:42` |
+| `notification_seen` | never | Main process only | Scheduler | Scheduler, after 400 days (`services/scheduler.ts:287`) | `services/scheduler.ts` |
+| `ch_company_state` | managers | Through the client file (client access); explorer: managers | System (daily check, stream) and manager-started checks | System | `integrations/companies-house/watch.ts`; `ipc/integrations.ts` (manager to start a check) |
+| `ch_changes` | everyone | Client access | System (audited as the system actor) | With the client (CASCADE) | `integrations/companies-house/watch.ts` (assertClientAccess) |
+| `assistant_conversations` | never | The person who had it, or manager+ | Started by the person; a client link needs client access | With the person (CASCADE) | `integrations/assistant/chat.ts:107`, `:151` |
+| `assistant_messages` | never | As its conversation | `assistant.chat` on a conversation the person may open (owner or manager+, `chat.ts:104`) | With the conversation | `integrations/assistant/chat.ts` |
+| `sessions` | never | Own session info; Security: manager+ see everyone | Auth channels (`audited: false`) | With the person | `auth/sessions.ts`, `records/analytics/security.ts:338` |
+| `sign_in_events` | managers | Security → Sign-in history: manager+ see everyone | Auth channels (`audited: false`) | Never | `records/analytics/security.ts` |
+| `settings` | never | Through the owning domain's channels | Per owning domain (email, Companies House, notification and billing settings: manager+; appearance: own) | Per owning domain | `db/settings.ts` and each domain |
+| `app_meta` | never | Main process only | Main process only | Never | `access/audit.ts`, `records/clients/codes.ts` |
+| `schema_migrations` | never | Main process only | `migrate()` only | Never | `db/migrate.ts` |
+
+Every table in the database has a row above, and every table has an entry in the data dictionary (enforced by `tests/main/import/explorer.test.ts:14`). There is no table without an access rule. The rules are, however, enforced by each handler calling the policy functions, and no test walks every channel as each role to prove it (GAP-SC-09).
+
+### 7.4 Kept records: what stops a client being deleted
+
+Deleting a client needs a manager or partner with access to it (`clients.ts:604`–`:606`) and is refused while any of these hold rows for it. Each domain registers its check from its own `register…Handlers()`; the refusal lists them in words and suggests "Former client" instead.
+
+| Check id | Tables | Registered in |
+|---|---|---|
+| `work.invoices` | `invoices`, `invoice_lines` | `src/main/ipc/work.ts:62` |
+| `work.receipts` | `receipts` | `src/main/ipc/work.ts:68` |
+| `work.wip` | `wip_entries` | `src/main/ipc/work.ts:74` |
+| `compliance.hmrcSubmissions` | `hmrc_submission_log` | `src/main/ipc/compliance.ts:64` |
+| `aml.checks` | `aml_checks` | `src/main/ipc/aml.ts:34` |
+| `comms.documents` | `documents` | `src/main/ipc/comms.ts:60` |
+| `references.consents` | `credential_consents` | `src/main/ipc/references.ts:60` |
+| *schema fallback* | any table whose foreign key to `clients` is neither CASCADE nor SET NULL and is not covered above | `blockingReferences()`, `hooks.ts:69` |
+
+The seven NO ACTION foreign keys to `clients` (§5.2) are exactly the seven tables above, so the fallback finds nothing extra today; it exists so a new kept table cannot be missed. Partner-only deletion of the kept records themselves:
+
+| Record | Rule | Source |
+|---|---|---|
+| Invoice or credit note | A draft: anyone with client access. Issued: partner only. Draft or issued, refused while credit notes point at it | `src/main/records/work/invoices.ts` (`deleteInvoice`) |
+| Receipt | Partner only | `src/main/records/work/receipts.ts` (`deleteReceipt`) |
+| Work in progress | Partner only | `src/main/records/work/wip.ts` (`deleteWip`) |
+| HMRC submission | Partner only | `src/main/records/compliance/hmrc.ts` (`deleteSubmission`) |
+| AML check | Partner only, and only when the client is a former client and five years have passed since `relationship_ended_on` | `src/main/records/aml/checks.ts` (`deleteCheck`) |
+| Document | Partner only | `src/main/records/comms/documents.ts` (`deleteDocument`) |
+| Backup | Partner only | `src/main/ipc/backup.ts` (`backup.delete`) |
+| Consent record | Never deleted; withdrawn (`withdrawn_on`, `withdrawn_by`) | `src/main/references/vault.ts:635` |
+
+### 7.5 Person links: what stops a person being removed
+
+Removing a person is a partner's action (`src/main/auth/people.ts:92`) and is refused while any check below counts rows naming them; the person's access is turned off instead, which keeps every record that names them. A removal the checks miss but a foreign key refuses is turned into the same answer (`person-links.ts:16`–`:18`).
+
+| Check id | Counts | Registered in |
+|---|---|---|
+| `clients.assigned`, `clients.partner` | `clients.assigned_to`, `clients.partner_id` | built in, `src/main/auth/person-links.ts:45`; again in `src/main/ipc/clients.ts:46`, `:51` |
+| `compliance.deadlines`, `compliance.deadlinesClosed`, `compliance.hmrcSubmissions` | `deadlines.assignee_id`, `deadlines.done_by`, `hmrc_submission_log.submitted_by` | `src/main/ipc/compliance.ts:49`–`:63` |
+| `work.tasks`, `work.tasksClosed`, `work.wip`, `work.invoices`, `work.receipts` | `tasks.assignee_id`, `tasks.done_by`, `wip_entries.person_id`, `invoices.issued_by`, `receipts.recorded_by` | `src/main/ipc/work.ts:37`–`:61` |
+| `aml.checkedBy` | `aml_checks.checked_by` | `src/main/ipc/aml.ts:40` |
+| `comms.author`, `comms.followedUp`, `comms.documents` | `communications.author_id`, `communications.follow_up_done_by`, `documents.added_by` | `src/main/ipc/comms.ts:45`–`:59` |
+| `references.consents` | `credential_consents.recorded_by` or `withdrawn_by` | `src/main/ipc/references.ts:66` |
+| `import.batches` | `import_batches.committed_by` or `undone_by` | `src/main/ipc/import.ts:31` |
+| `backup.backups`, `backup.recoverySheets` | `backups.made_by` or `tested_by`; `recovery_sheets.user_id` | `src/main/ipc/backup.ts:191`, `:196` |
+| `licence.keys` | `licence_keys.entered_by` | `src/main/ipc/licence.ts:61` |
+
+All 18 NO ACTION foreign keys to `users` are covered. `backups`, `recovery_sheets` and `licence_keys` are SET NULL in the schema but are still checked, so their history keeps naming a current person.
+
+### 7.6 What never reaches the renderer
+
+| Category | Tables or columns | Rule | Source |
+|---|---|---|---|
+| Never browsable in the Data explorer (12) | `credential_secrets`, `vault_keys`, `invites`, `licence_state`, `backup_document_hashes`, `notification_seen`, `assistant_conversations`, `assistant_messages`, `sessions`, `settings`, `app_meta`, `schema_migrations` | `browse: 'never'`; the list is pinned by a test | `import-dictionary.ts`; `tests/main/import/explorer.test.ts:46`–`:48` |
+| Hidden columns (never leave the main process from the Data explorer) | `users.password_hash`; `agent_authorisations.code_enc`, `code_key_version`; `import_links.snapshot_json`; `import_changes.before_json`, `after_json`, `prev_link_json`; `audit_log.prev_hash`, `hash`; `ch_company_state.profile_json`; `ch_changes.change_key`, `detail` | `hidden` in the dictionary; filtered before the SELECT is built | `explorer.ts:79` |
+| Sealed columns | every `*_enc` column | Shown as `held` or empty; not searchable or sortable | `explorer.ts:149`; `import-dictionary.ts` (`columnTreatment`) |
+| Values that never leave the main process at all | `sessions.id`; `users.password_hash`; `invites.token_hash`; `vault_keys` (salt, verifier); `licence_state.sealed`; the vault key; the database key (except onto the recovery sheet, `src/main/security/recovery-sheet.ts:7`) | No channel's response type carries them (none of these names appears in `src/shared/contracts/` outside the dictionary) | `0001_core.ts:81`; contracts |
+| Values released one at a time, each audited | NI numbers and Companies House authentication code (`clients.reveal`), ID document number (`aml.reveal`), a vault secret (`vault.reveal`, manager+, vault unlocked, with "client present" for a government sign-in), a posted authorisation code (`references.revealAuthorisationCode`, vault unlocked) | Explicit reveal channels writing `recordChange()` | `src/main/ipc/clients.ts:75`, `aml.ts:59`, `references.ts:92`, `:148` |
+| Never given to the local assistant | A client's tax references, NI number and authentication codes, and anything shaped like one | Replaced by `[withheld]` | `src/main/integrations/assistant/redact.ts` |
+
+"Never browsable" is a Data explorer rule, not a claim that nothing from the table reaches a screen: `settings` values reach their owning screens (sealed secrets as held or not), a person's own assistant conversations reach them, invitations reach partners through `people.list`, and session and sign-in history reach Security.
+
+**Gaps in this section:** reveals need client access (and the vault, for secrets) but no recent re-authentication (GAP-SC-13); notification visibility is by recipient and audience, not by client, so a notification carrying a `client_id` sent to an audience would reach staff not assigned to that client — no code sends one today (the audiences used are `managers` and `partners`), but nothing prevents it (GAP-SC-14).
+
+
+---
+
+## 8. Encryption at rest
+
+### 8.1 Layers
+
+| Layer | Protects | Key | Cipher and format | Source | Status |
+|---|---|---|---|---|---|
+| Whole database | Every table, index and the WAL, against anyone reading the file without the key | 32 random bytes (`createDatabaseKey()`, `src/main/db/key-file.ts:75`), hex in `database-key.json` beside the database, used as a raw key | SQLCipher 4 settings: `cipher = 'sqlcipher'`, `legacy = 4`, `key = "x'<hex>'"` | `src/main/db/connection.ts:52` | Current |
+| Field-crypto | NI numbers, Companies House authentication codes, ID document numbers, and secret settings — so they never appear in screens, exports, logs or the audit log in clear, and a value copied into another column will not open | HKDF-SHA256 from the database key (salt `aeterna-crm/field-crypto`, info `v1 aes-256-gcm`), 32 bytes | AES-256-GCM, fresh 12-byte nonce per value, the column's *context* as associated data; stored `v1:` + base64(nonce ‖ tag ‖ ciphertext) | `src/main/security/field-crypto.ts:1`–`:92` | Current |
+| Vault | Stored logins' secrets and posted HMRC authorisation codes, even against someone holding the database and its key | scrypt(passphrase NFKC, salt, 32 bytes) with N = 2^17, r = 8, p = 1 (`DEFAULT_KDF`, `src/main/references/vault.ts:88`); the passphrase is never stored; only an HMAC-SHA256 verifier of `aeterna-vault-verifier-v1` is (`vault_keys`) | AES-256-GCM, fresh 12-byte IV, AAD per item; stored `vault1:` + base64(iv ‖ tag ‖ ciphertext) | `vault.ts:1`–`:32`, `:138`–`:200` | Current |
+| Licence markers | The trial and licence state, against editing or copying between PCs | HMAC keyed to this PC | HMAC seal on each copy (data folder, database row, beside the data folder, outside every app folder) | `src/main/licence/store.ts:1`–`:20` | Current |
+| Backups | The database copy's header, the stored documents and the document index | HKDF-SHA256 from the database key: header, names and per-stream content keys (`backup-*-v3`) | AES-256-GCM in 1 MiB chunks, nonce = chunk number, chunk number, purpose and last-flag authenticated; header MAC; keyed document names | `src/main/backup/crypto.ts:1`–`:53` | Current. Backups never contain the key (`docs/ARCHITECTURE.md`, backup domain). |
+| Stored documents (live) | Files under the data folder's `documents` folder | — | **None**: copied in as plain files (`copyFileSync`, `src/main/records/comms/documents.ts:218`) | — | GAP-SC-15 |
+
+### 8.2 The database key
+
+- Created once, only where no key file exists, written in full under a temporary name, flushed and linked into place (`key-file.ts:68`–`:76`, `:90`); a key file is never overwritten (`docs/ARCHITECTURE.md`, Database).
+- A database that will not open with the key is never renamed, emptied or replaced; start-up stops with an explanation (`connection.ts:1`–`:22`).
+- The recovery sheet holds the key in short groups with check characters, printable or saved as PDF by a partner who has just re-entered their password; each saving is recorded in `recovery_sheets` with the key's fingerprint, never the key (`src/main/security/recovery-sheet.ts`; `0301_backups.ts:12`).
+- **Custody gap.** The key file sits in the data folder beside the database, so anyone who can copy that folder — another user of the Windows account, malware, or a copy of the folder taken off the PC — can open the database, and with it every field-crypto value, because field-crypto keys derive from the same database key. Only the vault resists that. See GAP-SC-11 (and `docs/01_PRD.md` GAP-14).
+
+### 8.3 Field-crypto inventory (every sealed column and setting)
+
+| Where | Column or setting key | Context (associated data) | Sealed and opened in |
+|---|---|---|---|
+| `clients` | `nino_enc` | `clients.nino` | `src/main/records/clients/rows.ts:37`, `clients.ts:187`, `:669` |
+| `clients` | `ch_auth_code_enc` | `clients.ch_auth_code` | `rows.ts:38` |
+| `client_members` | `nino_enc` | `client_members.nino` | `rows.ts:39`; `src/main/records/clients/registers.ts:342`, `:916` |
+| `aml_checks` | `id_number_enc` | `aml_checks.id_number` | `src/main/records/aml/checks.ts:83`, `:510`, `:637` |
+| `settings` group `email` | `smtpPassword_enc`, `m365RefreshToken_enc`, `resendApiKey_enc` | `settings.email.<key>` | `src/main/email/service.ts:52`–`:63`, `:90`, `:97` |
+| `settings` group `companiesHouse` | `api_key_enc`, `stream_key_enc` | `companies_house.api_key`, `companies_house.stream_key` | `src/main/integrations/companies-house/settings.ts:19`–`:24`, `:100`–`:101` |
+
+The import engine seals and opens with the same contexts (`src/main/import/core/engine.ts:140`, `:420`). The assistant opens client values only to strip them from what it is given (`src/main/integrations/assistant/redact.ts:36`). Start-up step 4 runs one-time conversions for values sealed under an older scheme; the list is empty because this build began at `v1` (`src/main/startup/conversions.ts:1`–`:18`). A value that will not open (sealed under another database's key) is treated as absent rather than crashing (`companies-house/settings.ts:37`–`:44`; `email/service.ts:86`–`:93`).
+
+### 8.4 The vault in the schema
+
+| Rule | Where it shows in the schema | Source |
+|---|---|---|
+| One verifier per passphrase version | `vault_keys` (`kdf = 'scrypt'`, `salt`, `n`, `r`, `p`, `verifier`) | `0901_references.ts`; `vault.ts:127` |
+| Every sealed item names its passphrase version | `credential_secrets.key_version` (NOT NULL), `agent_authorisations.code_key_version` (paired with `code_enc` by a CHECK) → `vault_keys(version)` | `0901_references.ts` |
+| Secrets bound to their place | AAD `aeterna-vault:secret:<credential_id>:<field>:<label>` and `aeterna-vault:code:<authorisation id>` | `vault.ts:216`, `:222` |
+| Passphrase change | Every secret and code opened with the old key and resealed with the new in one transaction; then older `vault_keys` rows deleted | `vault.ts:398`–`:444` |
+| Key in memory only | Wiped after 15 idle minutes (`VAULT_IDLE_MINUTES`, `src/shared/domain/reference-types.ts:386`), on Lock and at exit; five wrong passphrases pause unlocking for 30 seconds | `vault.ts:1`–`:32`, `:148` |
+| Government sign-ins only with permission | A client's `government_sign_in` logins require an active `credential_consents` row and the practice switch; withdrawal deletes that client's sign-ins at once, without the key | `vault.ts:786`, `:635` |
+| Reveals audited, values never | `vault.reveal` writes an audit entry with "client present"; secret values never enter the log | `vault.ts:946`; `audit.ts:66` |
+
+---
+
+## 9. The audit log and its hash chain
+
+### 9.1 Writing: `recordChange()`
+
+`recordChange(db, actor, { action, entity, entityId?, clientId?, summary?, before?, after? }, now)` (`src/main/access/audit.ts:140`) runs inside the caller's transaction (or opens its own), so a write and its entry commit or roll back together (`tests/main/audit.test.ts:76`).
+
+| Step | What happens | Line |
+|---|---|---|
+| 1 | Read the chain head from `app_meta.audit_head` (`{ id, hash }`), falling back to the newest row | `audit.ts:142`–`:144` |
+| 2 | New id = max(head id, newest row id) + 1, so an id is never reused even if rows were removed outside the app | `:147` |
+| 3 | Actor: a user (`actor_kind = 'user'`, id and name) or the system (`actor_id` null, name such as `AETERNA CRM` or `Companies House check`) | `:148`–`:150` |
+| 4 | `before` and `after` redacted, then JSON (see 9.2) | `:156`–`:157` |
+| 5 | `prev_hash` = the head's hash, or the genesis hash SHA-256(`aeterna-crm audit log v1`) for the first entry | `:46`, `:158` |
+| 6 | `hash` = SHA-256(`prev_hash` ‖ `\n` ‖ canonical entry), where the canonical entry is the JSON array `[id, created_at, actor_kind, actor_id, actor_name, action, entity, entity_id, client_id, summary, before_json, after_json, prev_hash]` | `:113`–`:133`, `:161` |
+| 7 | Insert the row, then write the new head to `app_meta` in the same transaction | `:162`–`:168` |
+
+### 9.2 What is never written
+
+`redact()` (`audit.ts:68`) walks `before` and `after` (to depth 6). A key ending `_enc` with a value becomes `[sealed <first 8 hex of its SHA-256>]`, so a change still shows without the value. A key matching `/(password|passphrase|secret|token|nino|ni_?number|auth_?code|recovery_?words|backup_?codes)/i` becomes `[not recorded]` (`:66`). Tested in `tests/main/audit.test.ts:22`.
+
+### 9.3 Protecting it
+
+| Protection | How | Source |
+|---|---|---|
+| No edits or deletions through SQL | Triggers `audit_log_append_only_update` (BEFORE UPDATE) and `audit_log_append_only_delete` (BEFORE DELETE) both `RAISE(ABORT, 'The audit log can only be added to.')` | `0001_core.ts:284`–`:287`; `tests/main/schema.test.ts:36` |
+| No foreign keys | Entries outlive the people and clients they name | `0001_core.ts:263` (comment) |
+| Uniqueness | `hash` is UNIQUE; `prev_hash` and `hash` are exactly 64 characters | schema (§6.11) |
+| Every write audited | The registry compares `total_changes()` and the newest audit id before and after each write channel; a change without an entry is reported (`onUnauditedWrite`: a test failure under `createTestIpc`, a warning in the app's log otherwise) | `registry.ts:67`–`:71`, `:107`–`:115` |
+| Detection: `verifyAuditChain()` | Walks every entry from the genesis hash and the head, and names the first entry that is `changed` (content no longer matches its hash), `missing_before` (a gap in ids), `reordered` (`prev_hash` does not follow), `missing_at_end` (head is beyond the last row) or `added_outside` (rows after the head) | `audit.ts:205`; tests `audit.test.ts:50`–`:139` |
+| Who checks | Security → Audit log (`aml.*` audit channels: see, check, export CSV; manager+) and the Security overview | `src/main/records/aml/audit-log.ts`; `src/main/records/analytics/security.ts:125` |
+
+### 9.4 Limits (targets)
+
+- **The chain is unkeyed and its head lives in the same file.** Anyone who can open the database (§8.2) can drop the triggers, rewrite entries, recompute every hash from the genesis value and update `app_meta.audit_head`, and `verifyAuditChain()` will pass. The chain detects edits made by tools that do not know the scheme, not a deliberate rewrite. **Required:** anchor the head outside the database file (for example in each backup's authenticated header and in the licence markers kept outside the data folder) and key the chain with a MAC whose key is not derivable from the database file alone (GAP-SC-10).
+- **A missing audit entry is logged, not refused, in production** (GAP-SC-12).
+- **No retention or archiving.** The log grows for ever; nothing prunes or archives it, and the triggers forbid deletion. **Required:** a documented retention period and an archive-and-verify path that keeps the chain checkable (GAP-SC-16).
+
+---
+
+## 10. Gap register
+
+| Id | Area | Current | Required (target) | Severity |
+|---|---|---|---|---|
+| GAP-SC-01 | Type safety | No generated row types or schema description; ~60 hand-written `…Row` interfaces cast with `as`; the compiler cannot see a renamed or retyped column (§3.4). | A schema description generated from a freshly migrated database, checked in, with a staleness test; row types derived from it or a typed query layer. | Medium |
+| GAP-SC-02 | Type safety | Enum lists in migrations are module-private copies of TypeScript unions with no test that they agree; `0801_comms.ts` imports `DEFAULT_TEMPLATES`, so a fresh install's seed changes when that constant does (§3.4). | A test per CHECK list comparing it with its union; migrations seed from data written into the migration. | Low |
+| GAP-SC-03 | Indexes | No index on two foreign keys that a client deletion walks: `notifications.client_id` (CASCADE) and `assistant_conversations.client_id` (SET NULL); each client delete scans those tables. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`, `backups.made_by`/`tested_by`, `recovery_sheets.user_id`, `licence_keys.entered_by`) — rare (person removal only); so does SQLite's own ON DELETE handling of the 68 unindexed `*_by` columns on `users` when a person is removed. `payroll_schemes.payroll_contact_id`, `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are also unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
+| GAP-SC-04 | Indexes | No test asserts that every foreign key has a covering index or a recorded reason not to. | A schema test listing foreign keys without a leading index, against an allow-list with reasons. | Low |
+| GAP-SC-05 | Orphans | `ch_company_state` (keyed by company number, no foreign key) keeps a row after the client is deleted or its number changes; polymorphic references (`audit_log`, `data_issues`, `import_links`, `import_changes`) have no referential check by design. | A documented clean-up for `ch_company_state` rows no client references, or a statement that they are kept on purpose. | Low |
+| GAP-SC-06 | Value checks | Instants (`*_at`) have no shape CHECK; `import_batches.plan_date` is a civil date by comment with no `dateCheck`; tax years check shape only (`2026-99` passes). | `CHECK` on instants (`GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z'`), `dateCheck('plan_date')`, and a tax-year rule that the second part is the first plus one, in a new migration (table rebuild with `foreignKeys: 'off'`). | Low |
+| GAP-SC-07 | Value checks | Some money columns carry no sign rule where one is meant: `client_members.capital_pence`. (`hmrc_submission_log.amount_pence` and `receipts.amount_pence` may be negative on purpose.) | Decide and state the sign rule for `capital_pence`; add the CHECK if non-negative. | Low |
+| GAP-SC-08 | Migrations | "Never edit a released migration", "never drop user data" and "reference lower-numbered domains only" are conventions with no test (§4.3). | A test that every foreign key points at a table created by the same or an earlier migration; a released-migration checksum list so an edited migration fails CI. | Medium |
+| GAP-SC-09 | Access | Row access is enforced by each handler calling `policy.ts`; tests cover each domain's own rules, but no test walks every channel as partner, manager and staff (the read-only gate has such a test; roles and client scope do not). | A contract-level access test: for every channel that takes a client or record id, a staff user not assigned to that client is refused `forbidden` or gets nothing. | Medium |
+| GAP-SC-10 | Audit | The hash chain is unkeyed and its head is in the same file; a holder of the database key can rewrite it undetected (§9.4). | Anchor the head outside the file and key the chain with a MAC not derivable from the file alone. | Medium |
+| GAP-SC-11 | Encryption | The database key file is beside the database, protected only by Windows account permissions; field-crypto keys derive from it (§8.2). | Wrap the key with the OS key store (DPAPI / Keychain), keeping the recovery sheet as the fallback (as `docs/01_PRD.md` GAP-14). | High |
+| GAP-SC-12 | Audit | The registry's unaudited-write check only logs a warning in the app. | Fail the write (roll back) or raise a data issue that Security shows, so a missing `recordChange()` cannot pass silently in production. | Low |
+| GAP-SC-13 | Access | `clients.reveal`, `aml.reveal` and `references.revealAuthorisationCode` need client access but no recent re-authentication; staff can reveal NI numbers and ID numbers for their own clients. Each reveal is audited. | Decide per value whether reveal needs `requireRecentReauth()` and/or manager+, and record it in 01 PRD. | Low |
+| GAP-SC-14 | Access | Notifications are scoped by recipient and audience, not by client; an audience notification carrying a client would reach staff not assigned to it. Today only `managers` and `partners` audiences are used. | Refuse in `notify()` an `everyone` notification that carries a `client_id`, or filter the bell by `clientScopeSql` for staff. | Low |
+| GAP-SC-15 | Encryption | Stored documents in the data folder are plain files; only their copies in backups are encrypted. | Encrypt documents at rest with a key derived from the database key (reuse the chunked AES-256-GCM in `src/main/backup/crypto.ts`), or record the decision that OS account protection is sufficient. | Medium |
+| GAP-SC-16 | Audit | No retention or archiving for `audit_log`; it grows without limit and cannot be pruned. | A retention period and an archive path that keeps the chain verifiable. | Low |

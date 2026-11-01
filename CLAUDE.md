@@ -1,6 +1,59 @@
-# Working on AETERNA CRM
+# CLAUDE.md - Engineering Constraints & Rules
 
-- Read `docs/ARCHITECTURE.md`, `docs/BUILDING.md` and `docs/DOMAINS.md` before changing code.
-- **Passes.** Every check, review or installer build is a pass and is recorded in `docs/PASSES.md` before moving on. Run one pass per state of the code. Before starting a pass, run `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` with the last commit in that log. If it prints nothing, nothing has changed, so don't run the pass again; say so and point to the logged result.
-- The repository is public: never commit the master workbook, `database-key.json`, a licence signing key from `~/.aeterna-licensing`, a printed recovery sheet or real client data.
-- **Licence signing key.** The vendor's production key (id 0, public key `ROXwuGuMM11822uu5DUkAHPhJ5jqHUsM_NpiBmSwQ-8`) was made with `npm run licence -- init` on 27 October 2026. Only its public key is in the repository (`src/main/licence/public-keys.ts`). The sealed private key and its passphrase are kept offline by the owner and must never be committed or pushed.
+## Core Workflow Constraints
+- BEFORE executing or modifying any file, you MUST read the respective documents in `/docs/` to maintain absolute context sanity.
+- You are strictly FORBIDDEN from writing new application features until Phase 1 and Phase 2 items in `/docs/06_Plan.md` are marked as fully completed.
+- Immediately after finishing any single code task, you MUST modify and update `/docs/06_Plan.md` with explicit progress checkboxes (`[x]`).
+
+## Git & Task Management Rules
+- Adopt a strict "One Feature = One Branch" workflow. Never make modifications directly on main development tracks unless instructed.
+- Every git commit you generate must follow the Semantic Commits standard:
+  - `feat(scope): ...` for new capabilities
+  - `fix(scope): ...` for code corrections
+  - `refactor(scope): ...` for architectural optimization without feature changes
+
+## Code Quality & Architecture Limits
+- **Strict File Limits (File Modification Sandbox)**: read as widely as you need, but modify a maximum of three (3) code files per user prompt to prevent accidental regression bugs.
+- **State Separation**: Do not write data fetching, business logic, or state management inside UI rendering components. UI components must remain visual-only ("dumb components").
+- **Verification Gates**: Code is not considered "complete" until it successfully passes local type-checking, linting scripts, and build commands specified in the package manifests.
+
+## Project-specific rules (carried over, still binding)
+
+### Which documents to read
+| Before touching | Read |
+|---|---|
+| Anything | `docs/01_PRD.md`, `docs/06_Plan.md`, `docs/GAP_ANALYSIS.md` |
+| Screens, routes, dialogs, states | `docs/02_AppFlow.md`, `docs/03_UI_Spec.md` |
+| Main process, IPC, build, security, integrations | `docs/04_TRD.md` |
+| Tables, migrations, data access | `docs/05_Schema.md` |
+| A domain's helpers and ownership | `docs/ARCHITECTURE.md`, `docs/BUILDING.md`, `docs/DOMAINS.md` (detailed references until folded into 01–06) |
+
+### Verification gates, exactly
+`npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. `npm run build` runs the first four together.
+
+### Passes
+Every check, review or installer build is a pass and is recorded in `docs/PASSES.md` before moving on. Run one pass per state of the code. Before starting a pass, run `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` with the last commit in that log. If it prints nothing, nothing has changed, so don't run the pass again; say so and point to the logged result.
+
+### Commits
+Semantic commits as above; `docs(scope)`, `test(scope)`, `chore(scope)` and `ci(scope)` are used for changes that are not application code. Documentation files (`docs/**`, `*.md`) don't count towards the three-code-file limit.
+
+### Schema changes only through migrations
+Never change the database schema ad hoc: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or a handler, and no edits to a released migration. Every schema change is a new migration file under `src/main/db/migrations/<range>/`, `{ id: 'NNNN_name', up(db) }` in the owning domain's number range (`src/main/db/migrate.ts`), described in `docs/05_Schema.md` and the import data dictionary (`src/shared/contracts/import-dictionary.ts`) in the same task. `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` must pass.
+
+### Types follow the schema
+Row types must match the migrated schema. Until P1.28 lands, a hand-written `…Row` interface is changed in the same task as the migration it describes. Once P1.28 lands, row types come from the generated `schema.generated.ts`: regenerate it after every migration, and never edit it by hand. A feature whose types don't compile, or whose generated file is stale, is not complete.
+
+### Review & retrospective gate (clean slate)
+After every five tasks ticked in `docs/06_Plan.md`, stop. Start a new, clean session for an alignment review: read `docs/01_PRD.md` to `docs/06_Plan.md` and `docs/GAP_ANALYSIS.md`, compare them with the code written since the last review, and list every deviation, including minor ones. Record the review as a *Review* pass in `docs/PASSES.md`. File each deviation as a lettered task in `06_Plan.md`. Only then pick up the next task. The pass rule applies: if nothing has changed since the last pass, point to that pass and don't run the review again.
+
+### Clean reversals
+If a task goes wrong, discard it on its own branch with `git stash` or `git checkout -- .`, or delete the branch. Never undo it with a force-push to `main` or to the integration branch.
+
+### Other agents
+`.cursorrules` repeats these rules for Cursor. This file is the source of truth: when a rule changes, change it here first, then copy it there.
+
+### Secrets and client data
+Both GitHub repositories are private, but treat them as if public: never commit the master workbook, `database-key.json`, a licence signing key from `~/.aeterna-licensing`, its passphrase, a printed recovery sheet or real client data. The one deliberate exception is the development signing key in `tools/licence-generator/dev/`, which only unpackaged builds trust.
+
+### Licence signing key
+The vendor's production key (id 0, public key `ROXwuGuMM11822uu5DUkAHPhJ5jqHUsM_NpiBmSwQ-8`) was made with `npm run licence -- init` on 27 October 2026. Only its public key is in the repository (`src/main/licence/public-keys.ts`). The sealed private key and its passphrase are kept offline by the owner and must never be committed or pushed.

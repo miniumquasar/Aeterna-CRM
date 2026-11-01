@@ -1,0 +1,37 @@
+# AETERNA CRM — rules for the IDE agent
+# Source of truth: CLAUDE.md. Change that file first, then copy the change here.
+
+## Read before any code task
+- Always: docs/01_PRD.md, docs/06_Plan.md, docs/GAP_ANALYSIS.md.
+- Screens, routes, dialogs, states: docs/02_AppFlow.md, docs/03_UI_Spec.md.
+- Main process, IPC, build, security, integrations: docs/04_TRD.md.
+- Tables, migrations, data access: docs/05_Schema.md.
+
+## Order of work
+- No new application feature until every Phase 1 and Phase 2 task in docs/06_Plan.md is ticked.
+- Work only on the next task whose dependencies and owner decisions are met.
+- Straight after a task's commit, tick it in docs/06_Plan.md ([x] — <short sha>) and update the progress table.
+- After every five ticked tasks: stop, and run the clean-slate alignment review (CLAUDE.md). Record it in docs/PASSES.md.
+
+## Strict File Limits
+- Read as widely as you need. Modify at most three code files per task.
+- Code file = anything outside docs/** that is not *.md: source, tests, fixtures, config, package.json and package-lock.json.
+- If a task needs a fourth file, stop and split it into a lettered task (P2.14a) in docs/06_Plan.md.
+
+## Git
+- One feature = one branch, named in the task's "Branch" field. Never commit to main or to claude/aeterna-crm-build directly.
+- Semantic commits: feat(scope), fix(scope), refactor(scope); docs/test/chore/ci for non-application changes.
+  e.g. fix(comms): keep the test certificate's serial a minimal DER integer
+- To discard a bad attempt: git stash, or git checkout -- ., on the task branch. No force-pushes to shared branches.
+
+## Architecture
+- UI components are presentational only: no IPC calls, data fetching, business rules or state stores in rendering components. Put them in hooks or in main-process services.
+- Schema changes only through a new migration in src/main/db/migrations/<range>/ (NNNN_name). Never run CREATE, ALTER or DROP ad hoc, and never edit a released migration. Update docs/05_Schema.md and src/shared/contracts/import-dictionary.ts in the same task.
+- Row types must match the migrated schema (generated schema.generated.ts once plan task P1.28 lands; never hand-edit it).
+
+## Verification gates (a task is not complete until all pass)
+npm run typecheck · npm run lint · npm test · npx electron-vite build · npm run smoke (when a screen changed)
+
+## Secrets and client data — never commit
+The master workbook (*.xlsx / *.xlsm), database-key.json, anything from ~/.aeterna-licensing, the signing-key passphrase,
+a recovery sheet, or real client data. Only exception: tools/licence-generator/dev/ (development key, trusted by unpackaged builds only).

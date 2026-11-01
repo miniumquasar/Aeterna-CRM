@@ -1,0 +1,1106 @@
+# 02 — Application flow
+
+The screen-by-screen state machine of AETERNA CRM: how the process starts, how the window decides what to show, every route, its states and transitions, and the dialogs that change stored data.
+
+> **Status of this document.** Specification, reverse-engineered from the code on branch `docs/spec-driven-baseline` (last pass in `docs/PASSES.md`: 19, on `17f12eb`). Every statement names the file it comes from. Where the code falls short of a production standard the requirement is written as a **target** and marked **GAP-AF-nn**; the consolidated register is in §15.
+>
+> `docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references until they are folded into the numbered documents. This document does not repeat them; it points to them.
+
+**Status vocabulary used in every table**
+
+| Value | Meaning |
+|---|---|
+| current | The code does this today (file cited). |
+| target | Required for production; not in the code. |
+| gap | The code does something, but short of the target; a GAP-AF number says what is missing. |
+
+---
+
+## Contents
+
+1. [Personas and roles](#1-personas-and-roles)
+2. [Where access is enforced (no RLS, no CORS)](#2-where-access-is-enforced-no-rls-no-cors)
+3. [Process start-up: the nine steps](#3-process-start-up-the-nine-steps)
+4. [The window's root gate](#4-the-windows-root-gate)
+5. [First-run setup wizard](#5-first-run-setup-wizard)
+6. [Authentication and the session](#6-authentication-and-the-session)
+7. [Licence and the read-only state](#7-licence-and-the-read-only-state)
+8. [The signed-in shell](#8-the-signed-in-shell)
+9. [Top-level navigation map](#9-top-level-navigation-map)
+10. [Route catalogue](#10-route-catalogue)
+11. [Per-route detail](#11-per-route-detail)
+12. [Settings sections](#12-settings-sections)
+13. [Dialogs that change stored data](#13-dialogs-that-change-stored-data)
+14. [Notifications and the bell](#14-notifications-and-the-bell)
+15. [Error handling and the GAP register](#15-error-handling-and-the-gap-register)
+
+---
+
+## 1. Personas and roles
+
+| Persona | Who | Where in code | What they reach |
+|---|---|---|---|
+| Partner | A partner at a small UK accounting practice | `src/shared/domain/roles.ts` (`ROLES`, rank 3) | Everything. Only role that sees Import, Settings → People, Vault and Import sections, deletes kept records, restores backups, prints the recovery sheet. `ROLE_DESCRIPTIONS.partner` in `src/shared/contracts/auth.ts`: "Everything, including people, the vault, deleting kept records and the licence". |
+| Manager | A manager at the practice | `roles.ts` (rank 2) | Every client; Forecast, Reports, Security, Data explorer; most settings; enters licence keys. `ROLE_DESCRIPTIONS.manager`: "Every client and the practice’s work; assigns clients and changes most settings". |
+| Staff | A member of staff | `roles.ts` (rank 1) | The clients assigned to them and those clients’ records. `ROLE_DESCRIPTIONS.staff`. |
+| Vendor | Bitopi, who issues the yearly licence keys. The code names the vendor only as `Bitopi` (`src/shared/product.ts`); the legal entity (given in the brief as Bitopi Services Limited) is not recorded in the repository, so it is unverified here (`docs/01_PRD.md` GAP-01) | `tools/licence-generator/` (never shipped in the app: `electron-builder.yml` `files` lists only `out/**/*`, to which electron-builder adds `package.json` and the production `node_modules`) | Not a user of the app. Reaches the app only through a signed key typed or pasted on the Licence screen (§7). |
+
+`roleAtLeast(role, minimum)` (`roles.ts`) is the only comparison: partner ≥ manager ≥ staff. A route's `minRole` (`src/renderer/src/navigation/routes.ts`) and `canOpen()` (`src/renderer/src/navigation/nav.ts`) use it.
+
+---
+
+## 2. Where access is enforced (no RLS, no CORS)
+
+AETERNA CRM is an offline Electron app with one SQLite (SQLCipher) database and no web server. Web-centric controls map to it as follows.
+
+| Web control | Equivalent here | Where | Status |
+|---|---|---|---|
+| Row-Level Security | None: SQLite has no RLS engine. Data scope is enforced in the main process by `requireRole`, `assertClientAccess`, `clientScopeSql` and `requirePartnerToDelete` | `src/main/access/policy.ts` | current |
+| API gateway / middleware | The IPC registry: channel exists → session bound to the calling window → `unauthenticated` unless `auth: 'public'` → `read_only` for writes unless `allowWhenReadOnly` → handler → `UserFacingError` or `internal` | `src/main/ipc/registry.ts` (`dispatch`) | current |
+| Session cookie / token | None in the renderer. The session is resolved from the sending window (`resolveActor(db, senderId, now)`) | `src/main/ipc/registry.ts`, `src/main/ipc/context.ts` | current |
+| CORS / origin check | `isTrustedSender`: only the top frame of the exact app page may call IPC; anything else gets `forbidden` "That request didn’t come from AETERNA CRM itself, so it was refused." | `src/main/index.ts` step 6, `registry.ts` | current |
+| Allowed endpoints | The preload exposes one bridge, `window.aeterna` = `{ invoke, on, info }`, and refuses any channel not in `CHANNELS` or event not in `EVENTS` | `src/preload/index.ts` | current |
+| Content-Security-Policy | `default-src 'self'; script-src 'self'; … object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'` | `src/renderer/index.html` | current |
+| Outbound links | Allow-list: `mailto:`, `https://wa.me/`, and HTTPS to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains; no credentials or ports in the URL | `src/main/app/external-links.ts`, applied by `openExternalIfAllowed` in `src/main/app/window.ts` | current |
+| Navigation | In the main window, `will-navigate` to anything but the app page is prevented and the URL is handed to `openExternalIfAllowed` (opened in the OS only if allow-listed); `will-redirect` off the app page is prevented; new windows denied (`setWindowOpenHandler`, same allow-list); webviews refused. Every other page (error window, PDF window) may not navigate at all | `src/main/app/window.ts:141-153`, `src/main/index.ts:192-198` (`web-contents-created`) | current |
+
+**Rule.** A route's `minRole` is a renderer convenience that hides screens. It is not a security boundary: the main process re-checks in each handler or service (for example `requireRole(ctx.actor, 'partner', 'restore a backup')` in `src/main/ipc/backup.ts`; `partnerOnly(ctx.actor)` before `people.resetPassword` in `src/main/ipc/auth.ts`).
+
+---
+
+## 3. Process start-up: the nine steps
+
+Source: `src/main/index.ts`, `src/main/startup/steps.ts` (`StartupRunner(9)`), `src/main/startup/database.ts`, `src/main/backup/startup.ts`, `src/main/backup/unlock-window.ts`, `src/main/startup/error-window.ts`. Each step is logged to `logs/startup.log` in the data folder ("step n/9 name: started / done in … ms / FAILED after … ms" with the stack).
+
+```mermaid
+stateDiagram-v2
+    [*] --> S1
+    state "1 Single-instance lock and app ID" as S1
+    state "Second copy closes, first copy focused" as Second
+    state "2 Data folder" as S2
+    state Step3_Database {
+        [*] --> PendingRestore
+        state "Staged restore swapped in (if any)" as PendingRestore
+        state "Key file read or created" as KeyFile
+        state "Open: probe, quick_check" as OpenDb
+        state "Unlock window at #/unlock" as Unlock
+        state "Damaged file set aside, new database" as SetAside
+        state "Migrations, abandoned sessions closed" as Migrate
+        PendingRestore --> KeyFile
+        KeyFile --> OpenDb: key read or created
+        KeyFile --> Unlock: key file missing or unreadable
+        OpenDb --> Unlock: wrong key
+        Unlock --> OpenDb: key from recovery sheet
+        OpenDb --> SetAside: opens but fails quick_check
+        SetAside --> Migrate
+        OpenDb --> Migrate: opens and passes
+        Migrate --> [*]
+    }
+    state "4 Conversion of older sealed values" as S4
+    state "5 Licence" as S5
+    state "6 Handlers and IPC registry" as S6
+    state "7 Wiring report" as S7
+    state "8 Main window" as S8
+    state "9 Background jobs" as S9
+    state "Start-up error window" as ErrorWin
+    state "Renderer root gate (section 4)" as Gate
+    S1 --> Second: lock refused
+    Second --> [*]
+    S1 --> S2: lock granted, app ready
+    S2 --> Step3_Database
+    Step3_Database --> S4
+    S4 --> S5
+    S5 --> S6
+    S6 --> S7
+    S7 --> S8
+    S8 --> S9
+    S9 --> Gate
+    S2 --> ErrorWin: step throws
+    Step3_Database --> ErrorWin: step throws or unlock window closed
+    S4 --> ErrorWin: step throws
+    S5 --> ErrorWin: step throws
+    S6 --> ErrorWin: step throws
+    S8 --> ErrorWin: step throws
+    S9 --> ErrorWin: step throws
+    ErrorWin --> [*]: window closed, app quits
+```
+
+### 3.1 Steps and what each failure shows
+
+| Step | What it does (code) | On failure | Status |
+|---|---|---|---|
+| 1 Single-instance lock and app ID | `app.requestSingleInstanceLock()`; `setAppUserModelId(APP_ID)`; a second launch restores and focuses the existing window (`second-instance`) | Not a failure: "Another copy is already running; this one closes." is logged and the second process quits. | current |
+| 2 Data folder | `dataPathsFor(resolveDataRoot(appData))` (or `AETERNA_DATA_DIR`), folders made, log attached, crash reports started; data from earlier builds is left in place with an info start-up notice | Start-up error window. | current |
+| 3 Database | `openPracticeDatabase()` → `applyPendingRestore` → `loadOrCreateDatabaseKey` → `openDatabase` (probe, `quick_check`, set-aside rules) → `initFieldCrypto(key)` → `migrate(MIGRATIONS)` → `closeAbandonedSessions` (`src/main/index.ts:104-120`, `src/main/startup/database.ts`) | Key problems (`missing_key`, `unreadable_key`, `wrong_key`) open the **unlock window** first (§3.2). Anything else, or the unlock window closed without a key, goes to the start-up error window with the `PlainError` message (`DatabaseOpenError`, `KeyFileError`, `MigrationError` in `src/main/db/`). `DatabaseOpenError.reason` is one of `wrong_key`, `busy`, `orphaned_log`, `set_aside_failed`, `invalid_key`, `create_failed` (`src/main/db/connection.ts`). | current |
+| 4 Conversion of older sealed values | `runConversions(getDb(), …)` once | Start-up error window. | current |
+| 5 Licence | `startLicence({ db, paths, log, now })` | Start-up error window. | current |
+| 6 Handlers | `registerAllHandlers()`; `installIpc(ipcMain, …, { isTrustedSender })` | Start-up error window. | current |
+| 7 Wiring report | Logs any channel in `CHANNELS` without a handler ("n of m channels have no handler: …") | Never stops start-up; the gap is only logged (and fails tests, `tests/contract.test.ts`). | current |
+| 8 Main window | Offline spell-check, app menu, permission handlers (only `clipboard-sanitized-write` allowed), `createMainWindow()` with the saved theme's background | Start-up error window. | current |
+| 9 Background jobs | `startJobs()`; logs "jobs started: …" | Start-up error window. | current |
+
+**The start-up error window** (`src/main/startup/error-window.ts`): a script-less `data:` page titled "AETERNA CRM couldn’t start". The message is the `PlainError`'s own sentence, otherwise "Something unexpected stopped start-up (step N: name). The start-up log says what happened." It then shows "What happened is written in the log:" with the log path (or "The log couldn’t be written, so the details are only in this message."), and "Close this window to quit. If you need help, contact info@bitopi.co.uk or 07555 221010." Closing it quits the app. If even that window can't be made, `dialog.showErrorBox` is used.
+
+### 3.2 Unlock window (`#/unlock`)
+
+Opened by `recoverDatabaseKey` (`src/main/backup/startup.ts`) through `openUnlockWindow` (`src/main/backup/unlock-window.ts`) before the IPC registry exists. It loads the app's own page at `#/unlock`; `App.tsx` renders `components/recovery/UnlockApp.tsx` instead of the gate. The window answers only `unlock.status`, `unlock.submit` and `unlock.quit`, only from itself; anything else gets `unavailable` "AETERNA CRM is waiting for the practice database to be unlocked."
+
+| State | Shown | Trigger out |
+|---|---|---|
+| Loading | `Loading` "Opening…" | `unlock.status` resolves |
+| Error | `LoadProblem` "The unlock page couldn’t start" with Try again | Try again |
+| Nothing to unlock | `EmptyState` "Nothing to unlock" — "The practice database is open. Close this window and carry on in AETERNA CRM." | — |
+| Asking | Heading "Unlock the practice database", the reason (`WHY[problem]`: "The database key file is missing" / "…is damaged" / "…holds the wrong key"), the recovery key in groups (`RecoveryKeyInput`), buttons **Close AETERNA CRM** and **Unlock** (Enter submits) | Unlock → `unlock.submit`; a group with a bad check character is named (`field: 'group<n>'`) |
+| Unlocked | `EmptyState` "Unlocked" with the key fingerprint, "AETERNA CRM is opening." The window closes after 1.5 s; start-up continues at step 3 | automatic |
+| Quit | Close AETERNA CRM or closing the window resolves `null`; start-up stops with the original plain explanation | → start-up error window |
+
+On success a start-up notice says "The practice database was unlocked with its recovery sheet, and its key file written again. …" (shown later by the database status banner, §8.3).
+
+### 3.3 After start-up
+
+| Event | Behaviour | Source | Status |
+|---|---|---|---|
+| Renderer process crashes | Reloaded, at most 3 times in a minute (`MAX_CRASHES_PER_MINUTE`); then a plain page "AETERNA CRM stopped" — "AETERNA CRM’s window stopped working several times in a minute, so it hasn’t been reopened. Everything saved before then is safe. …" | `src/main/app/window.ts` | current |
+| Window's page destroyed (the window closed) | The window's session is ended (`endSessionForSender`). A renderer crash is not this path: it reloads the same page (row above) | `wc.on('destroyed')` in `src/main/app/window.ts`; `onPageGone` in `src/main/index.ts` step 8 | current |
+| Window hangs | No `unresponsive` handler | `src/main/app/window.ts` | target (GAP-AF-12) |
+| Quit | `stopAssistantDownloads`, `stopJobs`, `closeDb` on `will-quit` | `src/main/index.ts` | current |
+
+### 3.4 Background jobs started at step 9
+
+Registered by each domain with `registerJob()` (`src/main/jobs.ts`); never run in tests.
+
+| Job | Interval (first run / every) | Effect on screens | Source |
+|---|---|---|---|
+| `auth.idleSignOut` | 30 s / 30 s | Ends idle sessions; emits `session.ended { reason: 'idle' }` | `src/main/auth/sessions.ts` |
+| `insights.notifications` | 5 s / 5 min | Raises notifications; `notifications.raised` / `notifications.changed` | `src/main/services/notifier.ts`, `src/main/ipc/insights.ts` |
+| `licence.clock` | 20 s / 5 min | Seals the latest time seen; emits `licence.changed { readOnly }` when what the screens show changes | registered `src/main/ipc/licence.ts:66`; tick in `src/main/licence/reminders.ts` |
+| `licence.reminder` | 90 s / 60 min | One desktop notification a day from 30 days before the end and through grace; an in-app notification to the `managers` audience, which partners also receive (`src/main/records/insights/notifications.ts:36-37`) | registered `src/main/ipc/licence.ts:67`; tick in `src/main/licence/reminders.ts` |
+| `backup.daily` | 60 s / 5 min | Scheduled backups; `backup.changed` | `src/main/ipc/backup.ts` |
+| `system.health` | 30 s / 60 s | Database health; `system.statusChanged` | `src/main/ipc/system.ts` |
+| `compliance.deadlines` (`DEADLINE_CHECK`) | 60 s / 6 h | Regenerates deadlines | `src/main/ipc/compliance.ts:44` |
+| `aml.reviews` (`REVIEW_CHECK`) | 120 s / 12 h | AML review notices | `src/main/ipc/aml.ts:30` |
+| `comms.followUps` (`FOLLOW_UP_CHECK`) | 90 s / 12 h | Follow-up notices | `src/main/ipc/comms.ts:36` |
+| `comms.startup` | once, 5 s after start | Built-in templates added; documents from an earlier build's folder brought in | `src/main/ipc/comms.ts:72-90` |
+| `references.reminders` (`REFERENCES_REMINDERS`) | 180 s / 12 h | Renewal and authorisation notices | `src/main/ipc/references.ts:55` |
+| `integrations.companiesHouse` | watch start/stop | `companiesHouse.changed`, `companiesHouse.checkProgressed` | `src/main/ipc/integrations.ts` |
+| `appearance.osTheme` | OS event | `appearance.osChanged`; recolours the window | `src/main/ipc/appearance.ts` |
+
+---
+
+## 4. The window's root gate
+
+Source: `src/renderer/src/App.tsx`, `src/renderer/src/main.tsx`, `src/renderer/src/stores/session.ts`.
+
+Before the first paint `main.tsx` applies the cached theme (`readCachedAppearance`, `applyTheme`) so there is no flash. `App` then renders the unlock page for `#/unlock` (and `#/unlock?…`), otherwise the **Gate**, plus `ConfirmHost`, `Toaster` and (not on the unlock page) the `Splash` (620 ms hold + 280 ms fade, once per start, skipped by any key or click and under reduced motion; `components/layout/Splash.tsx`).
+
+The Gate reads `auth.status` (`AuthStatus`: `setupNeeded`, `setupComplete`, `signedIn`, `actor`, `firmName`; `src/shared/contracts/auth.ts`).
+
+```mermaid
+stateDiagram-v2
+    [*] --> Page
+    state "Page opened" as Page
+    state "UnlockApp (section 3.2)" as UnlockApp
+    state "Opening AETERNA CRM" as Opening
+    state "AETERNA CRM couldn't open" as CouldNot
+    state "Setup wizard (section 5)" as Setup
+    state "Sign-in (section 6)" as SignIn
+    state "App shell (section 8)" as Shell
+    Page --> UnlockApp: hash is the unlock page
+    Page --> Opening: any other hash
+    Opening --> CouldNot: auth.status fails
+    CouldNot --> Opening: Try again
+    Opening --> Setup: setupNeeded
+    Opening --> Setup: signed in as partner and setup not complete
+    Opening --> SignIn: not signed in
+    Opening --> Shell: signed in
+    Setup --> Shell: Open AETERNA CRM (setup.finish)
+    SignIn --> Setup: partner signs in while setup is not complete
+    SignIn --> Shell: auth.signIn, acceptInvite or completePasswordChange
+    Shell --> SignIn: sign-out, idle, session.ended, any unauthenticated refusal
+```
+
+| Gate state | Exactly as implemented | Status |
+|---|---|---|
+| Loading | `FullScreen` + `Loading` "Opening AETERNA CRM…" | current |
+| Error | `FullScreen` + `LoadProblem` "AETERNA CRM couldn’t open" with Try again (`status.refetch()`) | current |
+| Setup | `s.setupNeeded \|\| (s.signedIn && !s.setupComplete && s.actor?.role === 'partner')` → `SetupWizard`. A signed-in manager or staff member while setup is unfinished goes to the shell. | current |
+| Sign-in | `!s.signedIn \|\| !s.actor` → `SignInScreen` | current |
+| Shell | `AppShell` keyed by `actor.id` | current |
+
+**Global reactions** (in `App.tsx`):
+
+| Trigger | Effect |
+|---|---|
+| Any query or mutation refused with `unauthenticated` (`QueryCache`/`MutationCache` `onError`) | `auth.status` is invalidated → the Gate re-reads and shows sign-in. |
+| Event `session.ended` | Same. |
+| Event `licence.changed` | Every query is invalidated (read-only began or ended). |
+| The signed-in person changes or signs out | Every query except `auth.status`, `appearance.get`, `system.info`, `system.ping` is removed; the router is reset to Home; the `#hash` is cleared. |
+
+Query defaults: no retry for an `ApiCallError`, up to 2 retries otherwise; `staleTime` 15 s; no refetch on focus; mutations never retry.
+
+---
+
+## 5. First-run setup wizard
+
+Source: `src/renderer/src/screens/setup/SetupWizard.tsx`, `steps.ts`, each `*Step.tsx`; `src/renderer/src/components/recovery/RestoreOffer.tsx`.
+
+The wizard reads `setup.status` (`staleTime: 0`). Before anyone can sign in it starts at Firm details (or First partner once the firm is saved). Once the first partner exists, steps 1–2 are done and cannot be reopened (`firstAvailable = PARTNER + 1`), and the step shown is recorded with `setup.progress` so a restart resumes there (`data.resumeAt`). The aside lists the steps (ticked, "Left for later" for a `skipped` step, or numbered), the `ModeSwitch`, and — only while `setupNeeded` — the **RestoreOffer** ("Moving to a new PC?" → **Restore from a backup** → `RestoreDialog mode="setup"`, §13.3). `ReauthHost` is mounted in the wizard frame.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Firm
+    state "1 Firm details" as Firm
+    state "2 First partner" as Partner
+    state "3 Recovery sheet" as Recovery
+    state "4 Vault passphrase" as Vault
+    state "5 Trial or licence" as Licence
+    state "6 Import" as Import
+    state "7 Ready" as Done
+    state "Restore from a backup (setup mode)" as Restore
+    Firm --> Partner: Continue (setup.saveFirm)
+    Partner --> Firm: Back
+    Partner --> Recovery: Create partner account (setup.createFirstPartner)
+    Recovery --> Vault: Continue or Skip for now
+    Vault --> Licence: Continue or Skip for now
+    Licence --> Import: Start the free trial, Continue, key entered, or Skip for now
+    Import --> Done: Continue or Skip for now
+    Done --> [*]: Open AETERNA CRM (setup.finish)
+    Firm --> Restore: Restore from a backup
+    Partner --> Restore: Restore from a backup
+    Restore --> [*]: Restore and restart
+```
+
+| Wizard state | Shown | Status |
+|---|---|---|
+| Loading | `Loading` "Opening setup…" | current |
+| Error | `LoadProblem` "Setup couldn’t be opened" with Try again | current |
+| Step loading (lazy chunk) | `Suspense` → `Loading` (no label) | current |
+
+| # | Step | Channels | Actions | Step-level states | Later from |
+|---|---|---|---|---|---|
+| 1 | Firm details (`FirmStep`) | `setup.status`, `setup.saveFirm` (public, invalidates `setup.status`, `auth.status`) | **Continue** (submit). Field errors from the main process shown under the field; other errors as a form line | Validation as you type | — |
+| 2 | First partner (`PartnerStep`) | `setup.createFirstPartner` (public; the main process binds a new session to the window, so the partner is signed in from here, `src/main/ipc/auth.ts`) | **Back**, **Create partner account**. Name, Username (suggested from the name), Email (optional), Password, Password again | Form error line `role="alert"` | — |
+| 3 | Recovery sheet (`RecoveryStep`) | `recovery.status`, `recovery.savePdf`, `recovery.print` (via `RecoverySheetActions`; both need re-auth, §6.4) | **Back**, **Continue** (when the sheet is saved or printed) or **Skip for now** | `Loading` "Reading the recovery sheet’s record…"; `LoadProblem` "The recovery sheet couldn’t be read" | Settings → Backups |
+| 4 | Vault passphrase (`VaultStep`) | `vault.status`, `vault.setUp`, `vault.printSheet`, `vault.saveSheetPdf` (sheet needs re-auth: `withReauth(…, { action: 'print the passphrase sheet' })`) | **Print the passphrase sheet…**, **Save as PDF…**, **Back**, **Continue** / **Skip for now**. Non-partners see "A partner sets the vault up once, with a passphrase." | `Loading` "Reading the vault…"; `LoadProblem` "The vault couldn’t be read" | Settings → Vault |
+| 5 | Trial or licence (`LicenceStep`) | `licence.status`, `licence.chooseTrial`, and `KeyEntry` (`licence.check`, `licence.activate`, `licence.clipboardKey`) | Choice cards (trial or key); **Start the free trial** (toast "The free trial is on") or **Continue**; **Skip for now**. Already licensed: "There’s nothing to do here. Renewals go in Settings → Licence." | `Loading` "Reading the licence…"; `LoadProblem` "The licence couldn’t be read" with **Skip for now** | Settings → Licence |
+| 6 | Import (`ImportStep`) | `import.status` and `ImportFlow` (§11, Import) | **Back**, **Continue** / **Skip for now** | `Loading` "Reading the import’s status…"; `LoadProblem` "The import’s status couldn’t be read" | Settings → Import |
+| 7 | Ready (`DoneStep`) | `setup.status`, `setup.finish` (invalidates `auth.status`, `setup.status`) | **Back**, **Open AETERNA CRM** → Gate shows the shell. Lists each step "Done." / "Left for later. You’ll find it in …" | Error as an alert line | — |
+
+---
+
+## 6. Authentication and the session
+
+Sources: `src/renderer/src/screens/auth/SignInScreen.tsx`, `InviteFlow.tsx`, `NewPasswordForm.tsx`, `src/renderer/src/components/session/IdleWarning.tsx`, `reauth.ts`, `ReauthDialog.tsx`, `src/main/auth/reauth.ts`, `src/main/auth/sessions.ts`, constants in `src/shared/contracts/auth.ts`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> SignIn
+    state "Sign-in card" as SignIn
+    state "Choose a new password" as NewPw
+    state "Enter your invitation code" as InviteCode
+    state "Welcome, choose how you'll sign in" as InviteAccept
+    state "Signed in (shell)" as Active
+    state "Are you still there? (60 s)" as Warning
+    state "Enter your password again" as Reauth
+    state "Protected action runs" as Protected
+    SignIn --> Active: auth.signIn ok
+    SignIn --> NewPw: password is temporary
+    NewPw --> Active: auth.completePasswordChange
+    NewPw --> SignIn: Back
+    SignIn --> InviteCode: I have an invitation code
+    InviteCode --> InviteAccept: auth.checkInvite ok
+    InviteAccept --> Active: auth.acceptInvite
+    InviteCode --> SignIn: Back
+    SignIn --> SignIn: wrong password, locked, access off
+    Active --> Warning: idle time minus 60 s reached
+    Warning --> Active: Stay signed in or Escape
+    Warning --> SignIn: countdown ends (notice idle)
+    Warning --> SignIn: Sign out now
+    Active --> SignIn: Sign out (sidebar)
+    Active --> SignIn: session.ended (idle, locked, access_removed, expired)
+    Active --> Reauth: protected channel refused with field reauth
+    Reauth --> Protected: Confirm (auth.reauth ok)
+    Reauth --> Active: Cancel
+    Reauth --> SignIn: locked or unauthenticated
+    Protected --> Active
+```
+
+### 6.1 Sign-in screen
+
+| Element | Behaviour | Status |
+|---|---|---|
+| Title | The firm's name, eyebrow "AETERNA CRM", subtitle "Sign in to carry on."; before a firm exists "Sign in" / "Welcome to AETERNA CRM." | current |
+| Username | Pre-filled with the last username used on this PC (`aeterna.lastUsername` in `localStorage`); in development, `dev.firstUser` | current |
+| Empty fields | "Enter your username and password." on the empty field | current |
+| Refusals | `locked` → warning notice; `forbidden` → danger notice; field errors under the field; other errors as an alert line. Lock after `LOCK_AFTER_FAILURES` = 5, warning from `WARN_FROM_FAILURE` = 3; the only partner's lock lifts after `SELF_UNLOCK_MINUTES` = 15 | current |
+| Why signed out | `idle`: "You were signed out after {n} without use. Sign in to carry on."; `locked`: "You were signed out after too many wrong passwords, and the account is locked. A partner can unlock it in Settings → People."; `access_removed`: "You were signed out because your access was turned off."; `expired`: "Your session ended. Sign in again to carry on." | current |
+| Forgotten your password? | Toggles "Ask a partner at your practice to set a temporary password for you in Settings → People. …" | current |
+| Temporary password | `auth.signIn` returns `passwordChange` → `NewPasswordForm` → `auth.completePasswordChange` | current |
+| Invitation | `auth.checkInvite` → "Welcome, {first name}" → `auth.acceptInvite` | current |
+
+### 6.2 Sign-out paths
+
+| Path | Trigger | Main process | Renderer |
+|---|---|---|---|
+| Asked | Sidebar **Sign out** (`auth.signOut`, public) | Session ended | `auth.status` invalidated → sign-in |
+| Idle in the window | `IdleWarning` clock reaches the idle limit | `auth.signOut { reason: 'idle' }` | Notice `idle` |
+| Idle in the background | `auth.idleSignOut` job | Ends the session after the idle time plus `IDLE_GRACE_SECONDS` = 60 | `session.ended` → notice |
+| Locked, access removed, expired | Main process ends the session | `session.ended { reason }` (reasons `signed_out`, `idle`, `access_removed`, `expired`, `locked`: `src/shared/ipc/events.ts:22`) | Notice by reason |
+| Any refused call | `unauthenticated` from any channel | — | Gate re-reads `auth.status` |
+| Window closed | The main window's web contents are destroyed (`destroyed`) | `endSessionForSender` | — |
+
+### 6.3 Idle sign-out
+
+| Parameter | Value | Source |
+|---|---|---|
+| Choices | 5, 10, 15, 30, 60, 120, 240 minutes; default 30 | `IDLE_CHOICES`, `DEFAULT_IDLE_MINUTES` |
+| Who sets it | The practice (Settings → People, `people.setIdlePolicy`, partner); each person may choose a shorter time (Settings → Your sign-in, `account.setIdle`). Applied: `effectiveIdleMinutes()` | `auth.ts`, `AccountSection.tsx`, `PeopleSection.tsx` |
+| Warning | `IDLE_WARNING_SECONDS` = 60 before: modal "Are you still there?" — "For the practice’s security, AETERNA CRM signs you out after {n} without use." with countdown, **Sign out now**, **Stay signed in** (focused). Backdrop click does nothing; Escape = stay | `IdleWarning.tsx` |
+| What counts as use | Pointer, key, wheel, touch. Reported with `auth.activity` at most every `ACTIVITY_REPORT_SECONDS` = 30. Background reads never count. Wall-clock time, so sleep counts | `IdleWarning.tsx` |
+
+### 6.4 Re-authentication for protected actions
+
+`auth.reauth` checks the password and leaves a proof in the main process, bound to the session, for `REAUTH_MINUTES` = 5 (`src/main/auth/reauth.ts`). Signing in or choosing a password counts. A protected handler calls `requireRecentReauth(ctx, action)`, which refuses with `forbidden`, `field: 'reauth'` and "For your security, enter your password again to {action}."
+
+The renderer either asks first (`ensureRecentReauth`, which skips the question when more than 20 s of the proof remain) or retries once after the refusal (`withReauth`). The dialog (`ReauthDialog.tsx`): "Enter your password again" — "To {action}, confirm it’s you." with **Cancel** / **Confirm** and "You won’t be asked again for the next five minutes." Cancel throws `ReauthCancelled` ("The password wasn’t confirmed, so nothing was changed."). A `locked` or `unauthenticated` answer signs the person out.
+
+| Protected channel | Action text | Source |
+|---|---|---|
+| `recovery.savePdf`, `recovery.print` | print the recovery sheet | `src/main/ipc/backup.ts` |
+| `backup.restore` | restore a backup | `src/main/ipc/backup.ts` |
+| `backup.restoreFile` (only when signed in; not on a new PC in setup) | restore a backup | `src/main/ipc/backup.ts` |
+| `vault.printSheet`, `vault.saveSheetPdf` | print the passphrase sheet | `src/main/ipc/references.ts` |
+| `vault.changePassphrase` | change the vault passphrase | `src/main/ipc/references.ts` |
+| `people.resetPassword` | set a temporary password | `src/main/ipc/auth.ts` |
+
+`vault.unlock` is not re-auth protected: it requires the vault passphrase itself (§13.4).
+
+---
+
+## 7. Licence and the read-only state
+
+Sources: `src/shared/contracts/licence.ts`, `src/main/licence/engine.ts`, `service.ts`, `gate.ts`, `reminders.ts`, `src/main/ipc/licence.ts`, `src/renderer/src/components/licence/*`.
+
+Constants: `TRIAL_DAYS` = 60, `REMINDER_DAYS` = 30, `GRACE_DAYS` = 3, `LICENCE_PRICE_PENCE` = 17 500 (£175 a year), `LICENCE_TERM_MONTHS` = 12.
+
+```mermaid
+stateDiagram-v2
+    [*] --> trial: first run on this PC
+    state "trial (writes allowed)" as trial
+    state "licensed (writes allowed)" as licensed
+    state "grace, 3 days (writes allowed)" as grace
+    state "trial_expired (read-only)" as trial_expired
+    state "expired (read-only)" as expired
+    trial --> licensed: key covering today entered (licence.activate)
+    trial --> trial_expired: day after the trial's last day, no key covers today
+    trial_expired --> licensed: key entered
+    licensed --> licensed: renewal key, starts the day after the current one ends
+    licensed --> grace: licence's last day passed
+    grace --> licensed: renewal key entered
+    grace --> expired: grace ended
+    expired --> licensed: key entered
+```
+
+`remind` is true from 30 days before the end and through grace. A key bought during the trial starts later (`pendingFrom`). `licence.clock` re-evaluates every 5 minutes and emits `licence.changed`, so read-only starts and ends without a restart; `App.tsx` then invalidates every query.
+
+### 7.1 What the person sees
+
+| Surface | Behaviour | Source |
+|---|---|---|
+| Licence banner (top of every screen except the Licence screen) | `trial`: "Free trial: {n} days left" · "Every feature until {date}." (hideable until next start, `sessionStorage`); `reminder`: "The free trial ends in {n}" / "The licence ends in {n}"; `grace`: "The licence ended on {date}" — "Everything keeps working until {date} …"; `readOnly`: "The free trial has ended, so AETERNA CRM is read-only" / "The licence ended on {date}, so AETERNA CRM is read-only" — "Everything can still be viewed, searched, printed and exported, and backups carry on. Enter a licence key to make changes again." Button **Enter a licence key** (partners, managers) or **See the licence** → `licence` | `LicenceBanner.tsx`, `words.ts` |
+| `WriteButton` (every save button) | While read-only: muted, `aria-disabled`, still focusable, tooltip with the reason; a click shows the toast "Nothing can be changed while AETERNA CRM is read-only" with **Open Licence** | `WriteButton.tsx` |
+| `ReadOnlyNote` (above forms) | "You can’t {what} while the free trial has ended / the licence has ended: AETERNA CRM is read-only. Everything can still be viewed and exported." with **Enter a licence key** / **See the licence** | `ReadOnlyNote.tsx` |
+| Keyboard | `n` (new) on Clients and Tasks does nothing while read-only | `ClientsScreen.tsx`, `TasksScreen.tsx` |
+| Main process | Every write without `allowWhenReadOnly` is refused `read_only`: "AETERNA CRM is read-only because the licence or free trial has ended. Everything can still be viewed and exported; a partner or manager can enter a licence key in Settings → Licence." | `registry.ts` |
+| Desktop reminder click | `licence.reminderOpened` → navigate to `licence` | `LicenceBanner.tsx` |
+
+### 7.2 Writes that stay open while read-only
+
+57 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`). Reads are never gated.
+
+| Group | Channels |
+|---|---|
+| Licence (how read-only ends) | `licence.activate`, `licence.chooseTrial` |
+| Sign-in, session, setup | `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.activity`, `auth.reauth`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `setup.progress`, `setup.finish` |
+| Your account, people, firm | `account.changePassword`, `account.setIdle`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.resetPassword`, `people.remove`, `people.setIdlePolicy`, `firm.update` |
+| Backups, restore, recovery, unlock | `backup.create`, `backup.test`, `backup.delete`, `backup.saveSettings`, `backup.chooseFolder`, `backup.restore`, `backup.restoreFile`, `backup.cancelRestore`, `backup.restartToRestore`, `recovery.savePdf`, `recovery.print`, `unlock.submit`, `unlock.quit` |
+| Exports and printing | `audit.exportCsv`, `risk.exportCsv`, `reports.exportPdf`, `import.saveReport`, `invoices.savePdf`, `invoices.print` |
+| Revealing sealed values (records the look) | `clients.reveal`, `aml.reveal`, `references.revealAuthorisationCode`, `vault.reveal` |
+| Vault | `vault.unlock`, `vault.changePassphrase`, `vault.withdrawConsent` |
+| Your notifications | `notifications.refresh`, `notifications.markRead`, `notifications.markDone`, `notifications.reopen`, `notifications.saveSettings` |
+| This PC's appearance | `appearance.set` |
+
+---
+
+## 8. The signed-in shell
+
+Source: `src/renderer/src/components/layout/AppShell.tsx`, `TitleBar.tsx`, `Sidebar.tsx`, `CommandPalette.tsx`, `ScreenBoundary.tsx`; `src/renderer/src/stores/router.ts`; `src/renderer/src/navigation/*`.
+
+### 8.1 Layout and global triggers
+
+| Element | Behaviour | Status |
+|---|---|---|
+| Skip link | "Skip to the screen" focuses `#main` | current |
+| Title bar | Brand, the licence holder's name (`system.info.licenceHolder`) or the firm's name; **Go to…** (Ctrl K); **Assistant** → `assistant`; the notification bell (§14). It is the window's drag region | current |
+| Sidebar | Groups from `nav.ts`, each foldable (remembered per person, `aeterna.nav.folded.<id>`; a folded group still shows the current screen). `clientFile` highlights **Clients**. Footer: the person and role, **Sign out**, the Day / Night / Auto switch, "Version {v}" → `about` | current |
+| Banners above every screen | `LicenceBanner` (§7.1), `DatabaseStatusBanner` (§8.3), `RecoveryPrompt` (§8.3) | current |
+| Route guard | `canOpen(route, role, DEV)`; otherwise `EmptyState` "{title} isn’t open to you" — "Ask a partner if you need it." | current |
+| Screen loading | Lazy screen: `Suspense` → `Loading` "Opening {title}…" | current |
+| Screen error | `ScreenBoundary` (reset on route or params change): `LoadProblem` "This screen ran into a problem" — "Something went wrong while showing this screen. Try again, or go to another screen; if it keeps happening, restart AETERNA CRM." with Try again | current |
+| Document title | "{route title} · AETERNA CRM" | current |
+| Idle warning and re-auth host | `IdleWarning` (which mounts `ReauthHost`) | current |
+
+| Shortcut | Effect | Where |
+|---|---|---|
+| Ctrl K | Open or close Go to… | `AppShell.tsx` |
+| Alt ← / Alt → ; mouse buttons 3 / 4 | Back / forward (not while a dialog is open) | `AppShell.tsx` |
+| `/` | Focus the search box | Clients, Tasks, Deadlines |
+| `n` | Clients: open Add a client; Tasks: focus the quick-add box (not in read-only, not in a dialog) | `ClientsScreen.tsx`, `TasksScreen.tsx` |
+| ↑ ↓ Enter Escape | Move, open, close in Go to… | `CommandPalette.tsx` |
+| Escape | Closes any dialog (design system), the bell panel | `components/ui`, `NotificationBell.tsx` |
+
+### 8.2 Router
+
+An in-app zustand store, not URLs (`stores/router.ts`). `navigate(id, params, { replace })`; back and forward stacks of up to 50; the location mirrored in `#/<id>?<params>` (numbers parsed back to numbers). An unknown or malformed hash opens Home. Screens that accept a "link" parameter (a filter or a dialog to open) read it once, apply it to their own store, then replace the address with a plain one (`navigate(id, {}, { replace: true })`). The last location is remembered per person (`aeterna.lastRoute.<id>`, `localStorage`) and restored at sign-in unless the address already names a route.
+
+### 8.3 Shell banners
+
+| Banner | Shows | Hidden when | Source |
+|---|---|---|---|
+| Database status (`system.databaseStatus`, every 60 s and on `system.statusChanged`, `backup.changed`) | Health `locked`: "Changes can’t be saved just now"; `not_saving`: "Changes may not be saved"; `low_space`: "Space is running low", each with **Check again**. Start-up notices ("Something needed a look when AETERNA CRM started" / "When AETERNA CRM started"), dismissable until next start. Backup problem (managers and partners): "The backups need a look" with **Open Backups** → `settings` `{ section: 'backups' }` | Nothing to say, the status can't be read (deliberate: "the banner never stands in a screen's way"), or on Settings → Backups for the backup line | `components/system/DatabaseStatusBanner.tsx` |
+| Recovery sheet (partners) | "Save or print the recovery sheet" / "The database key has changed: save or print its new recovery sheet", with the sheet actions. Cannot be put away | Sheet saved or printed; not a partner; on Settings → Backups | `components/recovery/RecoveryPrompt.tsx` |
+
+### 8.4 Go to… (Ctrl K)
+
+Providers asked in order (`navigation/searchProviders.ts`); results show in this order. Empty text: "Start typing a client’s name or code, or the name of a screen."; no results: "Nothing matches “{q}”. Try part of a name, a client code or a company number."
+
+| Provider | Heading | Minimum characters | Channel | Opens |
+|---|---|---|---|---|
+| clients | Clients | 1 | `clients.search` | `clientFile { clientId }` |
+| references | Whose reference is this? | 4 (`LOOKUP_MIN_LENGTH`) | `references.lookup` | A client's reference → `clientFile { clientId, tab: 'references' }`; the practice's own → `settings { section: 'firm' }` (firm details) or `practice` |
+| deadlines | Deadlines | 2 | `deadlines.list` | Shortcuts ("my…", "over…", "unassigned") → `deadlines` with params; a deadline → `clientFile { clientId, tab: 'deadlines' }` |
+| work | Tasks and invoices | 2 | `invoices.list`, `tasks.list` | Shortcuts → `tasks { assignee: 'me' }`, `billing { tab: 'owed' }`, `wip`; an invoice → `billing { tab: 'invoices', invoice }`; a task → `tasks { task }` |
+| screens | Screens | 0 | none | Every route the person can open that needs no parameter |
+
+A provider that throws is treated as having no results (GAP-AF-06).
+
+---
+
+## 9. Top-level navigation map
+
+Sidebar groups (`NAV_GROUPS` in `nav.ts`, titles as shown; the group ids `practice` and `system` are titled "Money" and "The practice"). Staff see 11 entries; managers and partners 14.
+
+```mermaid
+stateDiagram-v2
+    state YourDay {
+        home
+        tasks
+        calendar
+    }
+    state ClientsGroup {
+        clients
+        communications
+    }
+    state Compliance {
+        deadlines
+        hmrcAml
+        risk
+    }
+    state Money {
+        billing
+        wip
+        forecast
+        reports
+    }
+    state ThePractice {
+        security
+        settings
+    }
+    state NoSidebarEntry {
+        clientFile
+        activity
+        onboardingGaps
+        practice
+        import
+        data
+        issues
+        licence
+        assistant
+        about
+        design
+    }
+    [*] --> home: sign-in (or last route)
+    home --> deadlines: priorities, figures
+    home --> calendar: Deadlines by month
+    home --> activity: Recent activity
+    home --> onboardingGaps: figure
+    home --> licence: status line
+    home --> import: first day, partner
+    clients --> clientFile: row
+    clients --> onboardingGaps: Onboarding gaps
+    clientFile --> communications: Email, Log a call
+    clientFile --> tasks: New task
+    deadlines --> hmrcAml: HMRC submissions
+    wip --> billing: Bill, invoice link
+    billing --> wip: Unbilled work tile
+    forecast --> billing: Owed
+    reports --> clientFile: owed by client
+    settings --> practice: Firm details
+    settings --> import: Import section
+    practice --> settings: Firm details
+    import --> data: Data explorer
+    activity --> settings: Notifications, Backups, Companies House
+```
+
+Composite states are the sidebar groups: `YourDay` = "Your day", `ClientsGroup` = "Clients", `Compliance`, `Money`, `ThePractice` = "The practice"; `NoSidebarEntry` holds the routes with `group: null`. Only the main transitions are drawn; §11 lists them all.
+
+Reached from everywhere: Go to… (any route without required params), the title bar (**Assistant**, the bell → `activity`), the sidebar footer (`about`), the licence banner (`licence`).
+
+---
+
+## 10. Route catalogue
+
+From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the screen reads (search for `params.` in the screen and its state file). "Link params" are applied once, then the address is made plain.
+
+| Route id | Title | Group | Min role | Params read | Screen |
+|---|---|---|---|---|---|
+| `home` | Home | Your day | staff | — | `screens/home/HomeScreen.tsx` |
+| `tasks` | Tasks | Your day | staff | link: `view` (`done`), `assignee` (`me` \| `unassigned` \| id), `clientId`, `priority`, `search`, `new` (`task`), `deadlineId`, `task` | `screens/work/TasksScreen.tsx`, `tasksState.ts` |
+| `calendar` | Calendar | Your day | staff | link: `day`, `month` (`YYYY-MM`), `view` (`month` \| `week`) | `screens/calendar/CalendarScreen.tsx`, `calendarState.ts` |
+| `clients` | Clients | Clients | staff | link: `assignee`, `status`, `type`, `service`, `view` (`current` \| `no_longer` \| `all`), `search` | `screens/clients/ClientsScreen.tsx` |
+| `communications` | Communications | Clients | staff | `clientId`, `tab` (`templates`); link: `compose` (`email` \| `whatsapp`), `log` (a `COMM_CHANNELS` value) | `screens/comms/CommunicationsScreen.tsx` |
+| `deadlines` | Deadlines | Compliance | staff | link: `due` (`overdue` \| `week` \| `month` \| `quarter` \| `all`), `kind`, `assignee`, `search`, `view` (`done`) | `screens/compliance/DeadlinesScreen.tsx`, `deadlinesState.ts` |
+| `hmrcAml` | HMRC & AML | Compliance | staff | `tab` (`hmrc` default \| `aml`) | `screens/compliance/HmrcAmlScreen.tsx` |
+| `risk` | Risk | Compliance | staff | — | `screens/risk/RiskScreen.tsx` |
+| `billing` | Billing | Money | staff | `tab` (`invoices` default \| `receipts` \| `owed`); link: `invoice` (id), `new` (`invoice` \| `receipt`), `clientId` | `screens/work/BillingScreen.tsx` |
+| `wip` | Work in progress | Money | staff | link: `clientId`, `new` (`entry`) | `screens/work/WipScreen.tsx` |
+| `forecast` | Forecast | Money | manager | — | `screens/forecast/ForecastScreen.tsx` |
+| `reports` | Reports | Money | manager | — | `screens/reports/ReportsScreen.tsx` |
+| `security` | Security | The practice | manager | `tab` (`overview` default \| `audit`, managers) | `screens/security/SecurityScreen.tsx` |
+| `settings` | Settings | The practice | staff | `section` (§12) | `screens/settings/SettingsScreen.tsx` |
+| `activity` | Activity | — | staff | `tab` (`today` default \| `notifications`) | `screens/activity/ActivityScreen.tsx` |
+| `onboardingGaps` | Onboarding gaps | — | staff | — | `screens/compliance/OnboardingGapsScreen.tsx` |
+| `practice` | Practice details | — | staff | — | `screens/practice/PracticeScreen.tsx` |
+| `clientFile` | Client file | — | staff | `clientId` (required), `tab` (§11.17) | `screens/clients/ClientFileScreen.tsx` |
+| `import` | Import | — | partner | — | `screens/import/ImportScreen.tsx` |
+| `data` | Data explorer | — | manager | `table`, `clientId` (initial values) | `screens/data/DataExplorer.tsx` |
+| `issues` | Data issues | — | staff | `view`, `severity`, `source`, `search`, `clientId` (initial values) | `screens/data/IssuesScreen.tsx` |
+| `licence` | Licence | — | staff | — | `screens/licence/LicenceScreen.tsx` |
+| `assistant` | Assistant | — | staff | `conversation` (id), `clientId` | `screens/assistant/AssistantScreen.tsx` |
+| `about` | About and help | — | staff | — | `screens/about/AboutScreen.tsx` |
+| `design` | Design gallery | — | staff, development builds only (`devOnly`) | — | `screens/system/DesignGallery.tsx` |
+
+---
+
+## 11. Per-route detail
+
+Each table follows one pattern. "Loading / Empty / Error" quote the headline exactly. Dialog channels are listed with the dialog.
+
+### 11.1 `home` — Home
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `home.summary` (10 s stale, refetch on mount, every 5 min; re-read on `notifications.changed`, `backup.changed`, `system.statusChanged`); Quick actions: `backup.create` (managers), and the dialogs' channels (`QuickAddDialog`: `clients.nextCode`, `clients.filterOptions`, `clients.search`, `clients.quickAdd`; `TaskDialog`: `tasks.save`, `tasks.delete`, `deadlines.forClient`) | current |
+| Actions | Header quick actions (not on the first day): **Add a client**, **New task**, **Log a call**, **Back up now** (managers). Section buttons **All deadlines**, **All tasks**, **Activity**; status lines **Licence**, **Backups**, **Security** | current |
+| Transitions | `deadlines { due: 'week' \| 'overdue' \| 'month' }`, `clients` (staff: `{ assignee: 'me' }`), `tasks { assignee: 'me' }`, `wip`, `billing { tab: 'owed' }`, `hmrcAml { tab: 'aml' }`, `onboardingGaps`, `activity`, `clientFile { clientId }`, `calendar { month }`, `licence`, `settings { section: 'backups' }`, `security`, `import`; Log a call → `communications { clientId, log: 'call' }` | current |
+| Loading | `HomeSkeleton` (`Skeleton` blocks) | current |
+| Empty | First day: `EmptyState` "Welcome to AETERNA CRM" with **Import the master workbook** (partners) and the quick actions. Sections: "Nothing pressing", "No open tasks for you", "Nothing recorded yet" | current |
+| Error | `LoadProblem` "Home couldn’t be loaded" with Try again | current |
+| Gap | The Database status line offers **Security** to staff, whose role can't open it (GAP-AF-08) | gap |
+
+### 11.2 `tasks` — Tasks
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `tasks.list`, `tasks.summary`, `clients.get` (client filter), `tasks.save` (quick add), `tasks.complete`, `tasks.assign`, `tasks.get` (link `task`), `people.directory`; `TaskTable`: `tasks.setStatus`; `TaskDialog`: `tasks.save`, `tasks.delete`, `deadlines.forClient` | current |
+| Actions | **New task**, quick-add box + **Add** (Enter), segments, chips Mine / Unassigned, person select, **Mark done** and "Give to…" for ticked rows, **See done and cancelled**, **Clear the search and filters**. `/` search, `n` quick add | current |
+| Transitions | Task dialog → `clientFile { clientId, tab: 'work' }` | current |
+| Loading | Table `loading` | current |
+| Empty | `EmptyState` "Nothing to do" (no open tasks, no filters) with **New task**; "Nothing matches"; "Nothing closed yet" | current |
+| Error | `LoadProblem` "The tasks couldn’t be loaded" with Try again | current |
+| Gap | A task opened by link (`task`) draws nothing while it loads and on failure closes with a toast only (GAP-AF-07) | gap |
+
+### 11.3 `calendar` — Calendar
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `calendar.range`; dialogs: `DeadlineDialog` (§13.2), `TaskDialog` | current |
+| Actions | Month / Week segments, previous / **Today** / next, arrow keys, Home / End within a week; per item **Open** and **Mark filed** | current |
+| Transitions | Opens dialogs in place | current |
+| Loading | Summary line "Reading the deadlines and tasks…"; the grid draws without items | gap (GAP-AF-11) |
+| Empty | Chosen day: `EmptyState` "Nothing falls due on this day" | current |
+| Error | `LoadProblem` "The calendar couldn’t be read" with Try again | current |
+
+### 11.4 `clients` — Clients
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `clients.list` (page and totals), `clients.filterOptions`, `clients.assign`, `clients.setStatus`, `clients.matchingIds` (tick all); `QuickAddDialog`, `PasteImportDialog` (`clients.importPreview`, `clients.importRows`) | current |
+| Actions | **Onboarding gaps**, **Paste a list**, **Add a client**; view segments; filters; **Clear the search and filters**, **Show everyone**; paging **Previous** / **Next**; tick all / **Untick all**; bulk assign and status. `/` search, `n` add | current |
+| Transitions | Row → `clientFile { clientId }`; `onboardingGaps`; `import` (**Import the workbook**) | current |
+| Loading | Table `loading` | current |
+| Empty | No clients at all: staff "No clients are yours yet"; others "No clients yet" with **Add a client**, **Paste a list**, **Import the workbook** (partners who can import). List empty: "No clients match" / "No former clients" / "No current clients" | current |
+| Error | `LoadProblem` "The client list couldn’t be loaded" with Try again | current |
+
+### 11.5 `communications` — Communications
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `comms.conversations` (list, and follow-ups due), `comms.timeline`, `email.status`; `ComposeDialog`: `templates.list`, `templates.merge`, `templates.suggest`, `email.send`, `whatsapp.open`; `LogDialog`: `comms.log`, `comms.update`, `comms.completeFollowUp`; `Timeline`: `comms.completeFollowUp`, `comms.delete`; Templates tab: `templates.list`, `templates.save`, `templates.delete`, `templates.reset`, `templates.merge` | current |
+| Actions | Tabs Conversations / Templates; filter segments; per client: email, WhatsApp, log call / meeting / note (WriteButtons) | current |
+| Transitions | `communications { clientId }`; `clientFile { clientId, tab: 'communications' }`; `whatsapp.open` hands `https://wa.me/` to the OS (allow-list) | current |
+| Loading | `Loading` "Loading conversations…", "Loading follow-ups…", "Loading the conversation…", "Loading the templates…", "Opening…" (compose), "Making the preview…" | current |
+| Empty | "Choose a client to see their conversation"; "Nothing to follow up today"; "Nothing yet with this client"; "Nothing of this kind yet"; Templates "No templates yet" | current |
+| Error | "The conversations couldn’t be loaded", "The follow-ups couldn’t be loaded", "The conversation couldn’t be loaded" (`ClientProblem`), "The templates couldn’t be loaded", "The preview couldn’t be made", "The message couldn’t be started" — each with Try again | current |
+
+### 11.6 `deadlines` — Deadlines
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `deadlines.list`, `deadlines.summary`; `DeadlineDialog` (§13.2): `deadlines.get`, `deadlines.assign`, `deadlines.markFiled`, `deadlines.markNotNeeded`, `deadlines.reopen`, `people.directory` | current |
+| Actions | **HMRC submissions**; due-window and view segments; filters; **Clear the search and filters**; **See filed and not needed**; **Show all open**; **Show {next window}**; per row open, mark filed, not needed. `/` search | current |
+| Transitions | `hmrcAml { tab: 'hmrc' }`, `clients`, `clientFile { clientId, tab: 'deadlines' }` | current |
+| Loading | Table `loading` | current |
+| Empty | "No open deadlines" (with **Open the client list**, **See filed and not needed**); done view "Nothing closed yet" / "Nothing matches"; window "Nothing overdue" / "Nothing due in the {window}" | current |
+| Error | `LoadProblem` "The deadlines couldn’t be loaded" with Try again | current |
+
+### 11.7 `hmrcAml` — HMRC & AML
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | HMRC tab: `hmrc.list`; `SubmissionDialog`: `hmrc.save`, `hmrc.delete`, `deadlines.forClient`. AML tab: `aml.list`; `AmlCheckDialog`: `aml.save`, `aml.delete`, `people.directory`, `aml.reveal` | current |
+| Actions | Tabs HMRC / AML; **Log a submission**; **Record a check**; filters, **Clear**, **Clear the search and filters**; **Open Clients** | current |
+| Transitions | AML row → `clientFile { clientId, tab: 'aml' }`; `clients` | current |
+| Loading | Table `loading` | current |
+| Empty | "No HMRC submissions logged yet"; "No clients to check yet"; "Nothing matches" | current |
+| Error | "The submissions log couldn’t be loaded"; "The AML list couldn’t be loaded" — with Try again | current |
+
+### 11.8 `risk` — Risk
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `risk.report`, `risk.exportCsv` (allowed read-only) | current |
+| Actions | **Save as CSV…**, factor links, filters, **Clear**, **Show all {n}**, "How the score works" **Show** / **Hide** | current |
+| Transitions | Row → `clientFile { clientId }`; `clients`; each factor's own target screen | current |
+| Loading | Table `loading` | current |
+| Empty | "No clients are assigned to you yet" (staff) / "No clients yet" with **Open Clients**; "Nothing matches" / "Nothing found for any client" | current |
+| Error | `LoadProblem` "The risk list couldn’t be worked out" with Try again | current |
+
+### 11.9 `billing` — Billing
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `billing.summary`; Invoices tab `invoices.list`; Receipts tab `receipts.list`; Owed tab `billing.owedByClient`; dialogs (§13.1): `invoices.get`, `invoices.save`, `invoices.issue`, `invoices.delete`, `invoices.reopen`, `invoices.print`, `invoices.savePdf`, `invoices.markPaid`, `invoices.cancel`; `ReceiptDialog`: `receipts.save`, `receipts.delete`, `invoices.list`, `invoices.get`, `clients.get`; `BillingSettingsDialog`: `billing.settings`, `billing.saveSettings` | current |
+| Actions | **Numbering** (managers), **Record a receipt**, **New invoice**; tiles Owed / Overdue / Held on account / Unbilled work; tabs Invoices / Receipts / Owed by client | current |
+| Transitions | Tiles → `billing { tab }`, `wip`; Owed row → `clientFile { clientId, tab: 'work' }`; invoice dialog **Client file** | current |
+| Loading | Tiles `StatTile loading`; tables `loading`; dialog "Opening the invoice…", "Reading the settings…" | current |
+| Empty | "No invoices yet"; "Nothing overdue" / "Nothing open" / "No {filter} invoices"; "Nothing matches"; "No receipts yet"; "Nothing owed" | current |
+| Error | "The invoices couldn’t be loaded"; "The receipts couldn’t be loaded"; "What is owed couldn’t be worked out"; "The invoice couldn’t be opened"; "The settings couldn’t be read" | current |
+| Gap | `billing.summary` has no error state: the four tiles stay in their loading placeholder for ever if it fails (GAP-AF-03) | gap |
+
+### 11.10 `wip` — Work in progress
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `wip.list`, `clients.get`, `wip.bill`, `wip.setBillable`; `WipDialog`: `wip.save`, `wip.delete`, `clients.get` | current |
+| Actions | **Record work**, per-client **Bill**, view segments, **Clear**, **Clear the search and filters**, ticked rows **Bill these**, **Mark billable** / **Mark not billable** | current |
+| Transitions | `billing { tab: 'invoices', invoice }` after billing or from a billed row | current |
+| Loading | Tiles `loading`; per-client panel `Skeleton`; table `loading` | current |
+| Empty | "No work in progress yet"; "Nothing unbilled" / "Nothing {view}"; "Nothing matches" | current |
+| Error | `LoadProblem` "Work in progress couldn’t be loaded" with Try again | current |
+
+### 11.11 `forecast` — Forecast (managers)
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `forecast.get`; `AssistantBriefing` (`assistant.briefing`) | current |
+| Actions | Months-ahead segments; tiles and chart links | current |
+| Transitions | `deadlines`, `clients`, `tasks`, `wip`, `billing { tab: 'owed' }`, `billing` | current |
+| Loading | Four `StatTile` placeholders "Overdue now", "Due ahead", "Busiest month", "Owed to the practice" | current |
+| Empty | "Nothing falls due in these months" | current |
+| Error | `LoadProblem` "The forecast couldn’t be worked out" with Try again | current |
+
+### 11.12 `reports` — Reports (managers)
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `reports.practice`, `reports.exportPdf` (allowed read-only) | current |
+| Actions | **Export PDF…**; **Open Deadlines**, **Open Billing**, **Open HMRC & AML**, **Open Clients**; tiles | current |
+| Transitions | `clients`, `deadlines { due: 'overdue' }`, `deadlines`, `billing { tab: 'owed' }`, `tasks`, `hmrcAml { tab: 'aml' }`, `clientFile { clientId, tab: 'work' }` | current |
+| Loading | Tiles `loading` | current |
+| Empty | "Nothing overdue or due in 90 days"; "No client owes anything" | current |
+| Error | `LoadProblem` "The report couldn’t be worked out" with Try again | current |
+
+### 11.13 `security` — Security (managers)
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | Overview: `security.overview` (re-read on `backup.changed`, `recovery.changed`, `system.statusChanged`, `licence.changed`), `security.signIns`. Audit log: `audit.list`, `audit.check`, `audit.exportCsv` (allowed read-only) | current |
+| Actions | Tabs Overview / Audit log; **Check again**; links; audit filters, **Save as CSV…** / **Save these as CSV…**, load more | current |
+| Transitions | `settings { section: 'backups' \| 'vault' \| 'account' \| 'people' }`, `licence`, `security { tab: 'audit' }`, audit row → `clientFile { clientId }` | current |
+| Loading | Overview `Skeleton`; "Checking the audit log…"; "Reading the audit log…"; sign-ins table `loading` | current |
+| Empty | "No entries match" / "Nothing recorded yet"; "No failed attempts in this time" / "No sign-ins in this time" | current |
+| Error | "The overview couldn’t be read"; "The log couldn’t be checked"; "The audit log couldn’t be read"; "The sign-ins couldn’t be read" — with Try again | current |
+| Note | The screen has a branch for non-managers (`OverviewTab` only), unreachable while the route's `minRole` is `manager` (GAP-AF-08) | gap |
+
+### 11.14 `activity` — Activity
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | Today: `activity.health`, `notifications.list`, `notifications.count`, `notifications.markDone`, `companiesHouse.status`, `companiesHouse.changes`, `companiesHouse.checkNow`, `activity.day` (events `backup.changed`, `system.statusChanged`, `licence.changed`, `companiesHouse.changed`, `companiesHouse.checkProgressed`). Notifications: `notifications.list`, `notifications.count`, `notifications.refresh`, `notifications.markRead`, `notifications.markDone`, `notifications.reopen` | current |
+| Actions | Tabs Today / Notifications (badge = open count); day and kind segments; Companies House check now; mark done, all done (confirm), reopen | current |
+| Transitions | `licence`, `settings { section: 'backups' \| 'companiesHouse' \| 'notifications' }`, `activity { tab: 'notifications' }`, `clientFile { clientId }`, a notification's own route (§14) | current |
+| Loading | `Skeleton` (health, Companies House); "Reading the day’s changes…"; "Reading your notifications…" | current |
+| Empty | "Nothing recorded yet today" / "Nothing recorded that day"; "Nothing needs your attention" / "No {kind} notifications need attention" / "Nothing marked done in the last 90 days" | current |
+| Error | "How things stand couldn’t be read"; "Your notifications couldn’t be read"; "The Companies House changes couldn’t be read"; "The day’s changes couldn’t be read" — with Try again | current |
+
+### 11.15 `onboardingGaps` — Onboarding gaps
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `onboarding.gaps`, `onboarding.recheck`; mark dialog `onboarding.mark`, `onboarding.unmark` | current |
+| Actions | **Copy as table**, **Recheck all clients**, filters, **Clear**; per gap **Mark as provided**, **Not needed…**, **Waive** | current |
+| Transitions | `clients`, row → `clientFile { clientId }` | current |
+| Loading | `Loading` "Checking every client…" | current |
+| Empty | "No current clients to check" / "No gaps" with **Open the client list**; "No clients match" | current |
+| Error | `LoadProblem` "The gaps couldn’t be loaded" with Try again | current |
+
+### 11.16 `practice` — Practice details
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `practice.overview`; `IdentifierDialog`: `practice.saveIdentifier`, `practice.removeIdentifier`; `VaultPanel` (managers who can manage): `vault.status`, `vault.unlock`, `vault.lock`, `vault.reveal`, `vault.removeSecret`; `LoginDialog`: `vault.saveLogin`, `vault.removeLogin` | current |
+| Actions | **Firm details**, **Add a reference** (when `canEdit`), **Edit in Settings**, vault unlock (§13.4) | current |
+| Transitions | `settings { section: 'firm' }`; waiting authorisation row → `clientFile { clientId, tab: 'references' }` | current |
+| Loading | `Loading` "Loading the practice’s details…" | current |
+| Empty | "The firm’s own tax references aren’t on the firm record yet"; "No identifiers recorded yet"; "Nothing waiting on clients" | current |
+| Error | `LoadProblem` "Practice details couldn’t be loaded" with Try again | current |
+
+### 11.17 `clientFile` — Client file and its tabs
+
+Header channel: `clients.get`. Header actions: **All clients** → `clients`; **Email** → `communications { clientId, compose: 'email' }`; **Log a call** → `communications { clientId, log: 'call' }`; **New task** → `tasks { clientId, new: 'task' }`; **Edit** (WriteButton) → `ClientEditDialog` (`clients.update`, `clients.setStatus`, `clients.delete` after `clients.deleteCheck`; on delete → `clients`); **Assign** (when `can.assign`); "{n} references to look at"; sealed values reveal with `clients.reveal`. Tabs change with `navigate('clientFile', { clientId, tab }, { replace: true })`; the screen stays mounted.
+
+| Header state | Shown | Status |
+|---|---|---|
+| No `clientId` | Title "Client file" and a panel "Open a client from the client list, or find one with Go to… (Ctrl+K)." | gap (GAP-AF-10) |
+| Loading | `Skeleton` title and fact placeholders ("Opening the client file" for screen readers) | current |
+| Not found | Title "Client not found" — "This client isn’t in the practice: it may have been deleted." | current |
+| Forbidden (staff, not their client) | Title "Not one of your clients" — "A manager or a partner can give it to you." | current |
+| Other error | Title "Client file" — "The client couldn’t be read just now." | current |
+
+Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_found` → `EmptyState` "This client isn’t in the practice" with **Open the client list**; `forbidden` → "Not one of your clients" with **Show my clients** (`clients { assignee: 'me' }`); otherwise `LoadProblem` "{What} couldn’t be loaded" with Try again. All tabs have `minRole` staff (`clientFileTabs.ts`).
+
+| Tab (`tab` param) | Channels | Loading | Empty | Error (`ClientProblem` "…") | Transitions |
+|---|---|---|---|---|---|
+| `overview` (default) | `clients.get`, `clients.services`, `clients.contacts`, `clients.registers`; `ServiceDialog` `clients.saveService` / `removeService`; `assistant.briefing` | "Loading the overview…", section `Skeleton`s | "No services yet", "No contacts yet" | "The overview", "The services", "The contacts" | other tabs |
+| `contacts` | `clients.contacts`; `ContactDialog` `clients.saveContact` / `removeContact` | "Loading the contacts…" | "No contacts yet" | "The contacts" | — |
+| `registers` | `clients.get`, `clients.registers`, `clients.contacts`; register dialogs `clients.save/remove` for PayrollScheme, PayrollYear, Pension, SaRegistration, IncomeSource, Link, OtherName, Member | "Loading the registers…" | "Nobody on the register yet", "No PAYE scheme", "No workplace pension", "No links yet", plain lines for SA and years | (`ClientProblem`) | linked client → `clientFile { clientId }` |
+| `deadlines` | `deadlines.forClient`, `deadlines.recheck`; `DeadlineDialog` | "Loading the deadlines…" | "No deadlines: {no longer …}", "Nothing open", "No services that give deadlines" | "The deadlines" | `clientFile { tab }` |
+| `work` | `work.forClient`, `wip.bill`; task, WIP, invoice, receipt dialogs | "Loading the work…" | "Nothing to do", "Nothing unbilled", "No invoices yet", "Nothing received yet" | "The work" | `tasks { clientId }`, `wip { clientId }` |
+| `aml` | `aml.forClient`; `AmlCheckDialog` | "Loading the AML checks…" | "No AML checks on file", "Customer due diligence not yet recorded" | "The AML checks" | — |
+| `communications` | `comms.timeline` and comms dialogs (as §11.5) | "Loading the conversation…" | "Nothing yet with this client" | "The conversation" | `communications { clientId }` |
+| `documents` | `documents.list`, `documents.add`, `documents.open`, `documents.showInFolder`, `documents.openFolder`, `documents.delete`, `documents.update` | "Loading the documents…" | "No documents yet" | "The documents" | opens files in their own app |
+| `references` | `references.forClient`, `vault.withdrawConsent`; `IdentifierDialog` `references.saveIdentifier` / `removeIdentifier`; `AuthorisationDialog` `references.saveAuthorisation` / `removeAuthorisation` / `setAuthorisationCode` / `revealAuthorisationCode`; `ConsentDialog` `vault.recordConsent`; `VaultPanel` | "Loading the references…" | "No references held on the client record yet", "No further references yet", "No agent authorisations recorded", "No permission on record" | "The references" | — |
+| `companiesHouse` | `clients.get`, `companiesHouse.forClient`, `companiesHouse.company`; `UpdateFromCompaniesHouseDialog` `companiesHouse.preview`, `companiesHouse.applyToClient` | "Loading Companies House…", live `Skeleton`, "Reading Companies House…" | "Not checked yet", "The register can’t be read yet", "No officers are on the register.", "None on the register.", "Nothing filed yet." | "The client", "Companies House"; live read `LoadProblem` "Companies House couldn’t be read" | `settings { section: 'companiesHouse' }`, `clientFile { tab: 'overview' }` |
+| `issues` | `issues.list { clientId }` | "Loading the issues…" | "No data issues for this client" | "The issues" | — |
+
+### 11.18 `import` — Import (partners)
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `import.status`, `import.chooseFile`, `import.preview`, `import.commit`, `import.saveReport` (allowed read-only), `import.undo`; passwords panel `import.previewPasswords`, `import.loadPasswords`, `vault.recordConsents`, `vault.status`, `vault.unlock` | current |
+| Actions | **Data explorer**; **Choose the workbook…** / **Choose another file…**; **Import** (only after the report); **Save the report…**; **Try again**; undo the most recent batch (confirm) | current |
+| Transitions | `data`; `settings { section: 'vault' }` | current |
+| Loading | "Reading the import’s status…"; "Reading and checking the workbook… a large one takes a minute." | current |
+| Empty | Tiles say "None from the workbook yet" / "Nothing imported yet"; the batch list's own empty state | current |
+| Error | `LoadProblem` "The import’s status couldn’t be read" with Try again; a failed read offers **Try again** in the flow | current |
+
+### 11.19 `data` — Data explorer (managers)
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `data.catalogue`, `data.rows` | current |
+| Actions | Choose a register, search, sort, **Previous** / **Next**, **Copy this page** | current |
+| Transitions | Client link → `clientFile { clientId }` | current |
+| Loading | "Reading the registers…"; "Reading the register…" | current |
+| Empty | "No registers to show" — "Nothing here can be browsed with your access." | current |
+| Error | "The list of registers couldn’t be read"; "The register couldn’t be read" — with Try again | current |
+
+### 11.20 `issues` — Data issues
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `issues.list`, `issues.summary`, `issues.setStatus`, `issues.setNote` | current |
+| Actions | Tiles (Open, In progress, …) switch the view; filters, **Clear**, **Clear the search and filters**; per issue status and note | current |
+| Loading | Tiles `loading`; table `loading` | current |
+| Empty | "No data issues" (page); table: "{empty.title}" from `IssuesTable` | current |
+| Error | `LoadProblem` "The issues couldn’t be loaded" with Try again | current |
+| Gap | `issues.summary` has no error state: tiles stay loading if it fails (GAP-AF-04) | gap |
+
+### 11.21 `licence` — Licence
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `licence.status`, `licence.keys`, `KeyEntry`: `licence.check`, `licence.activate`, `licence.clipboardKey` | current |
+| Actions | Machine code **Copy**; key box with paste, check and enter (partners and managers, `useCanEnterKeys`); key history | current |
+| Transitions | `licence.activate` emits `licence.changed` → every screen re-reads (§7) | current |
+| Loading | "Reading the licence…"; key history `Skeleton` | current |
+| Empty | "No keys entered on this PC yet" | current |
+| Error | "The licence couldn’t be read"; "The keys couldn’t be read" — with Try again | current |
+
+### 11.22 `assistant` — Assistant
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `assistant.status` (every 10 s until ready), `assistant.pullProgressed` event, `assistant.pullModel`, `assistant.cancelPull`, `assistant.conversations`, `assistant.conversation`, `assistant.chat`, `assistant.deleteConversation`, `clients.get` | current |
+| Actions | **New conversation**, suggestions, **Change** (client), **Send**, delete a conversation (confirm); setup card when Ollama isn't ready | current |
+| Transitions | `assistant { conversation }` (replace); `settings { section: 'assistant' }`; Ollama download link to `ollama.com` (allow-list) | current |
+| Loading | "Checking the assistant…"; "Loading conversations…"; "Loading the conversation…"; "Thinking…" | current |
+| Empty | List: "Nothing yet. Each conversation is kept here so it can be read again."; chat: "What would you like to know?" | current |
+| Error | "The assistant couldn’t be checked"; "Past conversations couldn’t be read"; "The conversation couldn’t be read" | current |
+
+### 11.23 `about` — About and help
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `system.info` | current |
+| Actions | **Copy these details**, **Open the licence**, guide buttons (**Open the client list**, **Open Deadlines**, **Open Billing**, **Open AML**, **Open Backups**, …), **Write the email** (`mailto:` via `window.open`), the support email and phone links, the download page (`https://bitopi.co.uk/`) | current |
+| Transitions | `licence`, each guide's route (`screens/about/guides.ts`) | current |
+| Loading | "Reading this copy’s details" | current |
+| Error | `LoadProblem` with the default headline "This couldn’t be loaded" and Try again | current |
+| Gap | The phone link is `tel:07555221010` (built from `PRODUCT.supportPhone`); `isAllowedExternalUrl` accepts only `mailto:` and `https:`, so the click is refused and logged if it reaches the main window's navigation handler (inferred, not exercised; GAP-AF-09) | gap |
+
+### 11.24 `settings` — Settings
+
+See §12. Section loading: `Suspense` → `Loading`. With no section open to the person (only while the actor is being read or just signed out): `EmptyState` "Settings aren’t open to you" — "Sign in to change settings."
+
+### 11.25 `design` — Design gallery (development builds only)
+
+Every component in the current theme (`screens/system/DesignGallery.tsx`). `canOpen` refuses it in packaged builds, so the guard's "Design gallery isn’t open to you" shows if the address names it. Not specified further.
+
+---
+
+## 12. Settings sections
+
+`SETTINGS_SECTIONS` in `src/renderer/src/screens/settings/sections.ts`; the list shows only sections the role opens; the first one is the default; choosing one does `navigate('settings', { section }, { replace: true })`.
+
+| `section` | Title | Min role | Channels | Loading | Empty | Error |
+|---|---|---|---|---|---|---|
+| `appearance` | Appearance | staff | `appearance.get`, `appearance.set` (via `ThemeProvider`), event `appearance.osChanged` | none needed (cached theme) | — | — (falls back to the cache) |
+| `account` | Your sign-in | staff | `account.get`, `account.changePassword`, `account.setIdle` | "Loading your sign-in…" | — | "Your sign-in couldn’t be loaded" |
+| `firm` | Firm details | staff | `firm.get`, `firm.update` | "Loading the firm’s details…" | "No firm details yet" (read-only view) | "The firm’s details couldn’t be loaded" |
+| `people` | People | partner | `people.list`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.setIdlePolicy`; `PersonDialog`: `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.remove`, `people.removalCheck`; `ResetPasswordDialog`: `people.resetPassword` (re-auth) | "Loading people…" | "It’s just you so far" | "People couldn’t be loaded" |
+| `email` | Email | manager | `email.settings`, `email.saveSettings`, `email.sendTest`, `email.microsoftSignIn`, `email.microsoftSignOut` | "Loading the email settings…" | — | "The email settings couldn’t be loaded" |
+| `backups` | Backups | manager | `backup.status`, `backup.list`, `backup.create`, `backup.test`, `backup.delete`, `backup.saveSettings`, `backup.chooseFolder`, `backup.openFolder`, `backup.restore`, `backup.cancelRestore`, `backup.restartToRestore`, recovery sheet channels; events `backup.progressed`, `backup.changed` | "Reading the backups…"; "Reading the list of backups…" | "Backups can’t be made here"; "No backups yet" | "The backups couldn’t be read"; "The list of backups couldn’t be read" |
+| `licence` | Licence | staff | `licence.status` | "Reading the licence…" | — | "The licence couldn’t be read" |
+| `notifications` | Notifications | staff | `notifications.settings`, `notifications.saveSettings` | "Reading your notification settings…" | — | "The notification settings couldn’t be read" |
+| `vault` | Vault | partner | `vault.status`, `vault.setUp`, `vault.setGovernmentSignIn`, `vault.printSheet`, `vault.saveSheetPdf` (re-auth), `vault.changePassphrase` (re-auth) | "Reading the vault…" | — | "The vault couldn’t be read" |
+| `companiesHouse` | Companies House | manager | `companiesHouse.settings`, `companiesHouse.status`, `companiesHouse.testKey`, `companiesHouse.saveSettings`, `companiesHouse.checkNow`; events `companiesHouse.changed`, `companiesHouse.checkProgressed` | "Reading the Companies House settings…" | — | "The Companies House settings couldn’t be read"; "The Companies House watch couldn’t be read" |
+| `assistant` | Assistant | manager | `assistant.settings`, `assistant.saveSettings`, `assistant.status` | "Checking the assistant…" | — | "The assistant couldn’t be checked"; "The assistant’s settings couldn’t be read" |
+| `import` | Import | partner | `import.status` | "Reading the import’s status…" | — | "The import’s status couldn’t be read" |
+
+Every `LoadProblem` above offers Try again. Section transitions: Account → `settings { section: 'people' }`; Firm → `practice`; Notifications → `activity { tab: 'notifications' }`; Assistant → `assistant`; Import → `import`, `data`; Licence → `licence`.
+
+---
+
+## 13. Dialogs that change stored data
+
+Every dialog uses `GlassModal` / `Dialog` (focus trap, Escape, labelled; `components/ui`). Destructive steps confirm with `useConfirm()`. Save buttons are `WriteButton`s (§7.1).
+
+### 13.1 Invoice: draft, issue and after
+
+Sources: `src/renderer/src/screens/work/InvoiceEditor.tsx`, `InvoiceDialog.tsx`. Statuses `draft`, `open`, `paid`, `cancelled` (`INVOICE_STATUSES`); standings add `part_paid`, `overdue`, `credit` (`INVOICE_STANDINGS`) — `src/shared/contracts/work.ts`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Editing
+    state "New invoice or draft (editor)" as Editing
+    state "Issue this invoice for £x?" as Confirm
+    state "Saved as draft, not issued" as DraftKept
+    state "Open (numbered)" as Open
+    Editing --> Editing: Save draft (invoices.save)
+    Editing --> [*]: Delete draft (confirm, invoices.delete)
+    Editing --> Confirm: Save and issue
+    Confirm --> Editing: Cancel
+    Confirm --> Open: Issue (invoices.save then invoices.issue)
+    Confirm --> DraftKept: issue refused after the save
+    DraftKept --> Confirm: put right and issue again
+    Open --> paid: Mark paid (invoices.markPaid) or receipts
+    Open --> cancelled: Cancel (invoices.cancel, reason)
+    Open --> Open: Credit note, Record a receipt, Edit details, Print, Save as PDF
+    paid --> Open: Reopen (invoices.reopen)
+    Open --> [*]: Delete (partner, when can.delete)
+```
+
+| Step | Behaviour | Status |
+|---|---|---|
+| Validate before issue | "Add at least one line before issuing the invoice."; "The due date can’t be before today, the date the invoice gets when it is issued." | current |
+| Confirm | `useConfirm`: title "Issue this {kind} for {£}?", body "It gets the next number and its lines are fixed from then on. A mistake is put right with a credit note.", button **Issue** | current |
+| Issue | `invoices.save` (the same draft on a retry) then `invoices.issue { id, invoiceDate, dueDate }`; toast "{Kind} {number} issued" | current |
+| Refused after the save | Toast "Saved as a draft {kind}, not issued" — "Put right what’s shown, then issue it again." | current |
+| Issued invoice actions | **Print**, **Save as PDF** (both allowed read-only), **Delete** (partner and `can.delete`), **Client file**, **Edit details**, **Reopen**, **Cancel…**, **Credit note…**, **Mark paid…**, **Record a receipt** — each shown only when the invoice's `can` flags allow | current |
+| Loading / error opening by id | "Opening the invoice…" / `LoadProblem` "The invoice couldn’t be opened" in the modal | current |
+
+### 13.2 Deadline: mark filed, not needed, reopen
+
+Source: `src/renderer/src/screens/compliance/DeadlineDialog.tsx`, `kit.tsx`. Statuses `open`, `filed`, `not_needed` (`DEADLINE_STATUSES`).
+
+```mermaid
+stateDiagram-v2
+    [*] --> open
+    state "Mark filed form" as FiledForm
+    state "Not needed form" as NotNeededForm
+    open --> FiledForm: Mark filed or paid
+    FiledForm --> open: Back or Cancel
+    FiledForm --> filed: Save (deadlines.markFiled)
+    open --> NotNeededForm: Not needed
+    NotNeededForm --> not_needed: Save (deadlines.markNotNeeded)
+    filed --> open: Reopen or Undo (deadlines.reopen)
+    not_needed --> open: Reopen or Undo
+```
+
+| Field / step | Behaviour | Status |
+|---|---|---|
+| Title | "Mark {filed \| paid}: {kind}" | current |
+| Fields | "Filed on" / "Paid on" (required: "Enter the date it was {word}."), Reference, Note; when the deadline has a submission kind, "Log it in the HMRC submissions log" with "What HMRC said" and Amount (negative = repayment) | current |
+| Save | `deadlines.markFiled { id, doneOn, reference, note, submission }`; field refusals shown under the field, others as a form problem | current |
+| After | Toast "{kind} marked {filed}" with **Undo** (`deadlines.reopen`, quiet) | current |
+| Closing while saving | Blocked; backdrop does not close | current |
+
+### 13.3 Restore from a backup
+
+Sources: `src/renderer/src/components/recovery/RestoreDialog.tsx`, `src/renderer/src/screens/settings/BackupsSection.tsx`, `src/main/ipc/backup.ts`, `src/main/backup/startup.ts`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Choose
+    state "Restore from a backup" as Choose
+    state "File chosen, summary shown" as Chosen
+    state "Recovery key needed" as NeedKey
+    state "Enter your password again" as Reauth
+    state "Restoring the practice (restarting)" as Restarting
+    state "The restore is ready (waiting)" as Waiting
+    state "Swapped in at step 3 of next start" as Swapped
+    Choose --> Chosen: Choose a backup file (backup.chooseFile)
+    Chosen --> NeedKey: backup made with another key
+    Chosen --> Reauth: Prepare the restore, settings mode
+    NeedKey --> Reauth: key typed, settings mode
+    Chosen --> Restarting: Restore and restart, setup mode
+    NeedKey --> Restarting: key typed, setup mode
+    Reauth --> Waiting: confirmed (backup.restoreFile)
+    Reauth --> Chosen: Cancel
+    Waiting --> Swapped: Restart now (backup.restartToRestore) or next start
+    Waiting --> [*]: Cancel the restore (backup.cancelRestore)
+    Restarting --> Swapped
+    Swapped --> [*]
+```
+
+| Mode | Who | Behaviour | Status |
+|---|---|---|---|
+| Setup (`RestoreOffer`, nobody can sign in) | Anyone at the PC | `backup.restoreFile` is public; no re-auth. On success "Restoring the practice" — "AETERNA CRM is restarting with the backup’s records…" and "When it opens, sign in with your usual username and password. Enter the licence key again if AETERNA CRM asks for it." The dialog cannot close while restarting | current |
+| Settings, from a file | Partners (`o.canRestore`) | **Restore from a file…** → dialog; `withReauth(…, { action: 'restore a backup' })`; result "The restore is ready" | current |
+| Settings, a listed backup | Partners | Confirm "Restore this backup?" → **Prepare the restore** → `backup.restore` with re-auth; toast "The restore is ready". A backup made with another key is refused: "This backup was made with another key (fingerprint …). Use Restore from a file and type that key from its recovery sheet." | current |
+| Waiting | — | Banner "A restore is waiting: the backup made {when}" — "It is swapped in when AETERNA CRM next starts … Everyone signed in on this PC is signed out, and the database as it is now is kept as a safety copy." **Restart now**, **Cancel the restore** | current |
+| Swap | Start-up step 3 | `applyPendingRestore` swaps the files in before the key is read; a start-up notice says what happened | current |
+
+### 13.4 Unlock the vault
+
+Source: `src/renderer/src/screens/practice/kit.tsx` (`VaultUnlock`, `VaultLine`), `VaultPanel.tsx`; `src/main/ipc/references.ts`.
+
+| State | Behaviour | Status |
+|---|---|---|
+| Locked | "Vault passphrase" box with **Unlock the vault**; hint "Unlocking keeps the vault open for 15 minutes without use." Shown to those who can manage the vault; the button is deliberately a plain `GlassButton` ("unlocking only records the look, and stays open while read-only"); `vault.unlock` is `allowWhenReadOnly` | current |
+| Paused | After wrong passphrases: "Too many wrong passphrases: try again after {time}." | current |
+| Unlocked | Toast "The vault is unlocked" — "It locks itself after 15 minutes without use."; badge "Unlocked until {time}" with **Lock now** (`vault.lock`, toast "The vault is locked") | current |
+| Auto-lock | `useVaultChanged(locksAt)` re-reads at the lock time and on `vault.changed` | current |
+| Reveal | `vault.reveal` (allowed read-only); copied values cleared from the clipboard after `CLIPBOARD_CLEAR_SECONDS` | current |
+
+### 13.5 Other state-changing dialogs (inventory)
+
+| Dialog | Channels | Source |
+|---|---|---|
+| Add a client / Paste a list | `clients.quickAdd`; `clients.importPreview`, `clients.importRows` | `screens/clients/QuickAddDialog.tsx`, `PasteImportDialog.tsx` |
+| Edit client | `clients.update`, `clients.setStatus`, `clients.deleteCheck`, `clients.delete` | `screens/clients/ClientEditDialog.tsx` |
+| Task, WIP entry, receipt | `tasks.save` / `delete`; `wip.save` / `delete`; `receipts.save` / `delete` | `screens/work/*Dialog.tsx` |
+| HMRC submission, AML check, data issue | `hmrc.save` / `delete`; `aml.save` / `delete`; `issues.setNote`, `issues.setStatus` | `screens/compliance/SubmissionDialog.tsx`, `screens/aml/*` |
+| Person, invite, reset password | `people.*`; `people.resetPassword` with re-auth | `screens/auth/people/*` |
+| Identifier, authorisation, consent, login | `practice.*Identifier`, `references.*`, `vault.recordConsent`, `vault.saveLogin` / `removeLogin` | `screens/practice/*Dialog.tsx` |
+| Import commit and undo | `import.commit`, `import.undo` | `screens/import/ImportFlow.tsx`, `kit.tsx` |
+
+---
+
+## 14. Notifications and the bell
+
+Sources: `src/renderer/src/components/notifications/NotificationBell.tsx`, `kit.ts`, `screens/activity/NotificationsTab.tsx`; events in `src/shared/ipc/events.ts`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Closed
+    state "Bell closed (count badge)" as Closed
+    state "Panel open" as Panel
+    state "Screen named by the notification" as Target
+    state "Activity, Notifications tab" as All
+    Closed --> Closed: notifications.raised (toast unless turned off)
+    Closed --> Panel: click bell
+    Panel --> Panel: refresh then markRead on open
+    Panel --> Panel: Done or Mark all done (markDone)
+    Panel --> Target: Open (route and routeParams)
+    Panel --> All: See all notifications
+    Panel --> Closed: Escape, click outside, Close
+    Closed --> All: desktop notification clicked (openRequested)
+```
+
+| Aspect | Behaviour | Status |
+|---|---|---|
+| Count | `notifications.count` (every 5 min, 60 s stale); red when one is urgent; tooltip and label from `countWords` | current |
+| Push | `notifications.changed` → re-read; `notifications.raised` → update counts and, unless toasts are off (`notifications.settings.personal.toasts`) or the panel is open, a toast per item (8 s) with **Open** when it has a route | current |
+| Opening the panel | `notifications.refresh`, then `notifications.markRead`; focus goes to the panel itself | current |
+| Panel list | `notifications.list { view: 'open', limit: 8 }`; loading "Reading your notifications…"; empty "You’re all caught up."; error "The notifications couldn’t be read. {message}" (no retry: GAP-AF-05) | gap |
+| Open | `openNotification(n)` navigates to `n.route` with `n.routeParams` when the id is a known route; otherwise toast "This notification doesn’t open a screen" | current |
+| Full list | **See all notifications** → `activity { tab: 'notifications' }` (§11.14) | current |
+| Licence reminders | In-app for partners and managers (audience `managers`) ("The licence ends on {date}" …); desktop once a day; desktop click → `licence` via `licence.reminderOpened` | current |
+
+---
+
+## 15. Error handling and the GAP register
+
+### 15.1 Error layers as implemented
+
+| Layer | Catches | Shows | Status |
+|---|---|---|---|
+| Start-up runner | Any step that throws | Start-up error window (§3.1) | current |
+| Unlock window | Key problems at step 3 | `#/unlock` page (§3.2) | current |
+| Main window | Renderer process gone | Reload ≤ 3 per minute, then "AETERNA CRM stopped" page | current |
+| IPC registry | Thrown `UserFacingError` → its code and sentence; anything else → `internal` "Something went wrong, so that didn’t finish. The details were saved in the app’s log; if it keeps happening, contact support." | Per screen | current |
+| Query layer | `unauthenticated` from any call | Back to sign-in (§4) | current |
+| Gate | `auth.status` failure | "AETERNA CRM couldn’t open" with Try again | current |
+| Screen | A render error inside the route's screen | `ScreenBoundary` "This screen ran into a problem" | current |
+| Screen data | Query errors | `LoadProblem` with Try again (§11, §12) | current |
+| Shell, Gate, sign-in, setup, title bar, sidebar, banners, Go to…, dialogs hosts | A render error | Nothing: no boundary above `ScreenBoundary` | gap (GAP-AF-01) |
+| Renderer diagnostics | `console.error` in `ScreenBoundary` | Not written to the app log or crash reports | gap (GAP-AF-02) |
+
+### 15.2 GAP register
+
+| ID | Where | Current | Required (target) |
+|---|---|---|---|
+| GAP-AF-01 | `src/renderer/src/App.tsx`, `components/layout/AppShell.tsx` | Only the route screen is inside an error boundary. A render error in the Gate, `SignInScreen`, `SetupWizard`, `TitleBar`, `Sidebar`, the banners, `CommandPalette`, `IdleWarning`/`ReauthHost`, `ConfirmHost` or `Toaster` unmounts the React tree and leaves an empty window; the main process reloads only when the renderer process itself dies. | A root boundary around `App`'s children and one around the shell chrome, each with a plain message, **Try again** (remount) and **Restart AETERNA CRM**; the setup wizard and sign-in each inside their own boundary. |
+| GAP-AF-02 | `components/layout/ScreenBoundary.tsx`; `src/main/app/window.ts`; `src/main/system/crash-reports.ts` | Renderer render errors go to `console.error` only; there is no `window.onerror` / `unhandledrejection` handler and the main process does not record `console-message`, so they never reach `logs/` or `crash-reports/`. | Renderer errors (boundaries, `error`, `unhandledrejection`) reported to the main process through a declared write channel (`audited: false`, `allowWhenReadOnly`) and saved as crash reports, without client data. |
+| GAP-AF-03 | `screens/work/BillingScreen.tsx` (lines 41, 99–102) | `billing.summary` has no error branch; on failure the four tiles keep their loading placeholder indefinitely. | On error: tiles replaced by `LoadProblem size="sm"` "The totals couldn’t be worked out" with Try again; the tabs below keep working. |
+| GAP-AF-04 | `screens/data/IssuesScreen.tsx` (line 45 the query; lines 91–105 the tiles, `loading={!s}`; the only error branch, lines 63–70, is the list's) | `issues.summary` has no error branch; tiles stay loading on failure. | As GAP-AF-03. |
+| GAP-AF-05 | `components/notifications/NotificationBell.tsx` | The panel's error is a line of text with no retry. | `LoadProblem size="sm"` with Try again (`list.refetch()`). |
+| GAP-AF-06 | `components/layout/CommandPalette.tsx` | A provider that throws returns no results, so a failing search reads "Nothing matches …". | A failed provider shows a short line under its heading ("Clients couldn’t be searched just now") while the other providers' results still show. |
+| GAP-AF-07 | `screens/work/TasksScreen.tsx` (`TaskById`) | Opening a task by link draws nothing while it loads; on failure only a toast. | A modal with `Loading` "Opening the task…" and `LoadProblem` with Try again, as `InvoiceDialog` does. |
+| GAP-AF-08 | `screens/home/HomeScreen.tsx` line 367; `screens/security/SecurityScreen.tsx`; `routes.ts` | Home offers **Security** to every role, but `security.minRole` is `manager`, so staff land on "Security isn’t open to you". `SecurityScreen` contains a staff branch that cannot be reached. | Decide one rule and make both agree: either `security.minRole` = `staff` with the staff overview, or Home shows the Security action to managers only and the dead branch goes. |
+| GAP-AF-09 | `screens/about/AboutScreen.tsx` (`PHONE_LINK`); `src/main/app/external-links.ts` | The support phone is a `tel:` link (`AboutScreen.tsx:23`, `:232`); the allow-list accepts only `mailto:` and `https:`, so a `tel:` URL that reaches `openExternalIfAllowed` is refused and logged. That Electron routes the click through `will-navigate` is inferred from the handlers, not exercised (unverified). | Either add `tel:` to the allow-list (with a test) or show the number as copyable text only. |
+| GAP-AF-10 | `screens/clients/ClientFileScreen.tsx` | With no `clientId` the file shows a plain panel of text. | `EmptyState` "No client chosen" with **Open the client list** and the Go to… hint. |
+| GAP-AF-11 | `screens/calendar/CalendarScreen.tsx` | While `calendar.range` loads only the summary line changes ("Reading the deadlines and tasks…"); the grid shows days with no items, which reads as empty. | Day cells in a loading style (or `Skeleton`) until the range is read. |
+| GAP-AF-12 | `src/main/app/window.ts` | No handler for an unresponsive (hung) page. | On `unresponsive`: log it, record a crash report, and offer Wait / Reload after a delay; on `responsive`: log. |
+| GAP-AF-13 | `components/system/DatabaseStatusBanner.tsx`, `components/licence/LicenceBanner.tsx`, `components/recovery/RecoveryPrompt.tsx` | Each banner renders nothing when its query fails (deliberate in the code). A failed `system.databaseStatus` therefore also hides a "Changes can’t be saved just now" warning. | Keep banners unobtrusive, but after repeated failures of `system.databaseStatus` show a quiet line "The database’s status couldn’t be checked" with **Check again**. |
+
+### 15.3 Open questions (not defects)
+
+| Topic | Observation | Source |
+|---|---|---|
+| Forecast and Reports for staff | The services return `scope: 'own'` for a person who sees only their clients, and both screens word their subtitle for it, but both routes require `manager`. | `ForecastScreen.tsx`, `ReportsScreen.tsx`, `routes.ts` |
+| Signed-in non-partner during unfinished setup | Goes straight to the shell (the Gate sends only a partner to the wizard). Whether a manager or staff member should see a "setup not finished" notice is not specified. | `App.tsx` |
+| Unauthorised route message | "Ask a partner if you need it." offers no way back; Back (Alt ←) and the sidebar remain. | `AppShell.tsx` |

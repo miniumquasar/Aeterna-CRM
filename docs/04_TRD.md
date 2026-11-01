@@ -1,0 +1,1043 @@
+# 04 — Technical Requirements Document (TRD)
+
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, code as at `8a01ebf` (the branch head `50457fa` adds only the numbered documents under `docs/`). The last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`). Between `17f12eb` and `8a01ebf` only `CLAUDE.md` and `docs/PASSES.md` changed (`git diff --stat 17f12eb 8a01ebf`), so the installer in `release/` (pass 19) was built from the code described here. · **App version:** `1.0.0` (`package.json:4`)
+
+> **How this document relates to the others.** This is document 04 of the numbered specification set (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code and config, and every statement of current behaviour names the file it comes from. A few facts were measured, and say so: running the bundled Electron binary, reading the packaged installer's fuses, `npm audit`, and the GitHub Actions run history. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** This document does not repeat them wholesale; it points to them. Where this document and the code disagree, the code says what happens today and this document says what is required.
+
+## Status markers
+
+| Marker | Meaning |
+|---|---|
+| **current** | The code or config does this today. A path (and line where useful) says where. |
+| **target** | Required for production, but not in the code. |
+| **gap** | The code does something, but it falls short of the production standard. A **GAP-TRD-nn** number names what is missing; every one is listed again in §14. |
+
+GAP numbers from the other documents (PRD `GAP-nn`, AppFlow `GAP-AF-nn`) are cross-referenced, not repeated.
+
+---
+
+## Contents
+
+1. [System context](#1-system-context)
+2. [Technology stack and locked versions](#2-technology-stack-and-locked-versions)
+3. [TypeScript, build and lint configuration](#3-typescript-build-and-lint-configuration)
+4. [Code organisation and dependency rules](#4-code-organisation-and-dependency-rules)
+5. [The IPC contract](#5-the-ipc-contract)
+6. [Start-up, background jobs and shutdown](#6-start-up-background-jobs-and-shutdown)
+7. [Local storage](#7-local-storage)
+8. [Authentication and session protocol](#8-authentication-and-session-protocol)
+9. [Security constraints](#9-security-constraints)
+10. [Third-party integrations and network egress](#10-third-party-integrations-and-network-egress)
+11. [Environment variables](#11-environment-variables)
+12. [Build, test and release toolchain](#12-build-test-and-release-toolchain)
+13. [Production-readiness checklist](#13-production-readiness-checklist)
+14. [GAP register](#14-gap-register)
+
+---
+
+## 1. System context
+
+### 1.1 What the system is
+
+AETERNA CRM is an offline, local-first Electron desktop app for small UK accounting practices. There is **no web server, no HTTP API, no cloud backend and no multi-tenant database.** One installation holds one firm (`firm` table, `CHECK (id = 1)`, `src/main/db/migrations/0001_core.ts`) in one encrypted SQLite file in the Windows user's application-data folder (`src/main/app/paths.ts:1-11`).
+
+| Persona | Technical footprint | Source |
+|---|---|---|
+| Partner, manager, staff of the practice | Signed-in users of the app, ranked `partner ≥ manager ≥ staff` | `src/shared/domain/roles.ts` |
+| Vendor, Bitopi (the brief names Bitopi Services Limited; the code says `Bitopi`, see PRD GAP-01) | Issues Ed25519-signed licence keys offline with `tools/licence-generator/`. That tool is never shipped (`electron-builder.yml` `files:` packs only `out/**/*`). | `src/shared/product.ts`, `tools/licence-generator/README.md` |
+
+### 1.2 Process model
+
+```
+┌──────────────────────── Electron main process (Node 24.14.1) ────────────────────────┐
+│ src/main: start-up · SQLite (SQLCipher) · IPC registry · access policy · audit ·     │
+│ background jobs · licence · backup · email · Companies House · Ollama client         │
+└───────────▲──────────────────────────────────────────────────────────────▲───────────┘
+            │ ipcMain.handle('aeterna:invoke')        webContents.send('aeterna:event')
+┌───────────┴──────────── preload (sandboxed) ─────────────────────────────┴───────────┐
+│ src/preload/index.ts: contextBridge → window.aeterna { invoke, on, info }            │
+└───────────▲──────────────────────────────────────────────────────────────────────────┘
+            │ window.aeterna (only through src/renderer/src/lib/api.ts)
+┌───────────┴──── renderer (Chromium 146, sandboxed, contextIsolation, no Node) ───────┐
+│ src/renderer/src: React 18 app, loaded from file://…/out/renderer/index.html         │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+The two raw Electron channels are `aeterna:invoke` and `aeterna:event` (`src/shared/ipc/transport.ts:5-6`). Nothing else crosses between the processes.
+
+---
+
+## 2. Technology stack and locked versions
+
+### 2.1 Runtime platform (measured)
+
+Measured on 28 Oct 2026 by running the bundled binary (`ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron`) and querying the native module:
+
+| Component | Version | How established |
+|---|---|---|
+| Electron | **41.2.1** | `package.json`, `package-lock.json`, `node_modules/electron/dist/version` |
+| Chromium | 146.0.7680.188 | `process.versions.chrome` under the bundled Electron |
+| Node.js inside Electron | **24.14.1** | `process.versions.node` |
+| V8 | 14.6.202.33-electron.0 | `process.versions.v8` |
+| `NODE_MODULE_VERSION` (ABI) | 145 | `process.versions.modules` |
+| SQLite | 3.53.2 | `SELECT sqlite_version()` |
+| SQLite3 Multiple Ciphers | 2.3.5 | `SELECT sqlite3mc_version()`; `node_modules/better-sqlite3-multiple-ciphers/deps/update-sqlite3mc.sh:25` (`SQLITE3MC_VERSION="v2.3.5"`) |
+
+### 2.2 Runtime dependencies (`dependencies`, shipped in `app.asar`)
+
+Every version in `package.json` is an exact pin (no `^` or `~`). The resolved version in `package-lock.json` (lockfile version 3) and the installed `node_modules` version are the same for every package.
+
+| Package | `package.json` | Lock resolved | Role | Engines (from lock) |
+|---|---|---|---|---|
+| `better-sqlite3-multiple-ciphers` | 12.11.1 | 12.11.1 | Native SQLite with SQLCipher-compatible encryption (main only) | node `20.x … 26.x` |
+| `exceljs` | 4.4.0 | 4.4.0 | Reading the master workbook for import (`src/main/import/`) | node `>=8.3.0` |
+| `nodemailer` | 10.0.15 | 10.0.15 | SMTP sending (`src/main/email/transports.ts`) | node `>=20.0.0` |
+
+The packaged `app.asar` from pass 19 has 193 entries directly under `node_modules/` (194 top-level packages when the two scope folders `@fast-csv` and `@types` are expanded; 217 `package.json` files including nested copies; listed with `@electron/asar`), and its `package.json` lists exactly these three dependencies. React and the other renderer libraries are bundled into `out/renderer` by Vite, so they are deliberately `devDependencies` (moved in commit `738cbcd`).
+
+### 2.3 Development dependencies
+
+| Package | `package.json` = lock resolved | Used for |
+|---|---|---|
+| `electron` | 41.2.1 | Runtime and test runner (`scripts/electron-node.mjs`) |
+| `electron-vite` | 5.0.0 | Dev server and the three-target build |
+| `vite` | 7.3.6 | Bundler under electron-vite |
+| `@vitejs/plugin-react` | 5.2.0 | React transform |
+| `react` / `react-dom` | 18.3.1 / 18.3.1 | UI (bundled) |
+| `@types/react` / `@types/react-dom` | 18.3.31 / 18.3.7 | Types |
+| `typescript` | 5.9.3 | Type checking (`tsc --noEmit`) |
+| `tailwindcss` | 3.4.19 | Styling (`tailwind.config.ts`) |
+| `postcss` / `autoprefixer` | 8.5.29 / 10.6.1 | CSS pipeline (`postcss.config.js`) |
+| `zustand` | 5.0.15 | Renderer stores (`src/renderer/src/stores/`) |
+| `@tanstack/react-query` | 5.104.1 | IPC query cache (`src/renderer/src/lib/api.ts`) |
+| `framer-motion` | 11.18.2 | Motion |
+| `recharts` | 2.15.4 | Charts |
+| `lucide-react` | 1.52.0 | Icons |
+| `vitest` | 3.2.7 | Unit and integration tests |
+| `jsdom` | 30.1.2 | DOM environment for renderer tests |
+| `@testing-library/react` / `dom` / `user-event` | 16.3.3 / 10.4.2 / 14.6.7 | Component tests |
+| `playwright` | 1.63.0 | `_electron` smoke test (`e2e/smoke.mjs`) |
+| `electron-builder` | 26.17.0 | Packaging (NSIS; dmg configured) |
+| `eslint` / `@eslint/js` | 9.39.5 / 9.39.5 | Lint |
+| `typescript-eslint` | 8.71.1 | TS lint rules |
+| `eslint-plugin-react-hooks` | 7.1.1 | Hooks rules |
+| `globals` | 16.5.0 | Lint globals |
+| `tsx` | 4.23.15 | Runs the vendor tool and the smoke test's TypeScript imports |
+| `@types/node` | 24.19.1 | Node types (matches Electron's Node 24 line) |
+| `@types/better-sqlite3` / `@types/nodemailer` | 7.6.13 / 8.0.2 | Types |
+
+### 2.4 Key transitive packages (resolved in `package-lock.json`)
+
+| Package | Resolved | Why it matters |
+|---|---|---|
+| `esbuild` | 0.25.12 at the top level; 0.28.2 nested under `vite` and `tsx` | Transpilation |
+| `rollup` | 4.64.12 | Vite's production bundler |
+| `app-builder-lib` | 26.17.0 | electron-builder's core |
+| `@electron/fuses` | 1.8.0 | Fuse flipping at package time |
+| `@electron/asar` | 3.4.1 | Archive and integrity hash |
+| `@electron/rebuild` | 4.2.1 | `postinstall` native rebuild (engines `>=22.12.0`) |
+| `prebuild-install` | 7.1.3 | Fetching the native module's prebuilt binary (`scripts/release/build-win-on-linux.mjs`) |
+| `playwright-core` | 1.63.0 | Under `playwright` |
+| `uuid` | 8.3.2 | Under `exceljs` (see §2.7) |
+
+### 2.5 Lockfile integrity
+
+| Requirement | Status |
+|---|---|
+| Every direct dependency pinned exactly | **current** (`package.json`) |
+| Lockfile committed and used by CI (`npm ci`) | **current** (`.github/workflows/build.yml`) |
+| Lockfile root agrees with `package.json` | **gap, GAP-TRD-05.** The root entry of `package-lock.json` still lists `@tanstack/react-query`, `framer-motion`, `lucide-react`, `react`, `react-dom`, `recharts` and `zustand` under `dependencies`, while `package.json` has them under `devDependencies`. They were moved in `738cbcd`, but the lockfile was last changed in `382d8bb`. `npm ci` accepted it on CI (run 40561008563, which ran after `738cbcd`). **Required:** regenerate with `npm install --package-lock-only` and commit, so that `--omit=dev` installs and electron-builder's module collection see the same tree. |
+
+### 2.6 Node.js version expectations
+
+| Where | Says | Source |
+|---|---|---|
+| `package.json` `engines` | `node >=22` | `package.json:11-13` |
+| CI | `actions/setup-node@v4`, `node-version: 22` | `.github/workflows/build.yml` |
+| Release guide | Node.js 22 and Visual Studio Build Tools (C++) on a Windows build PC | `docs/RELEASING.md` §2 |
+| Tests | Run under **Electron's Node 24.14.1** (`ELECTRON_RUN_AS_NODE=1`), so one native SQLite build serves app and tests | `scripts/electron-node.mjs`, `package.json` `test` |
+| Tool minimums from the lock | `electron-vite`, `vite`, `@vitejs/plugin-react`: `^20.19.0 \|\| >=22.12.0`; `@electron/rebuild`: `>=22.12.0`; `jsdom`: `^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0` | `package-lock.json` |
+
+**GAP-TRD-06.** The declared `>=22` is looser than the tools need: on the 22 line, `@electron/rebuild` needs 22.12.0 and `jsdom` 22.22.2. The DOM tests also run under Electron's Node 24.14.1, which is outside jsdom's declared `^24.15.0`. They pass today (pass 18: 1,491 tests), but nothing guarantees that. There is no `.nvmrc` or `.node-version`, and no `engine-strict`. **Required:** set `engines.node` to the true minimum (`>=22.22.2`), add `.nvmrc`, and either pin jsdom to a release whose range includes the Electron Node in use, or record the exception in this document.
+
+### 2.7 Known advisories (point-in-time)
+
+`npm audit` was run on 28 Oct 2026 against the npm advisory database. It reported 9 vulnerable packages: 2 critical, 3 high, 4 moderate. The result changes as advisories are published; the requirement is the gate in GAP-TRD-04, not this table.
+
+| Package (shipped?) | Severity | Advisories (examples) | npm's proposed fix |
+|---|---|---|---|
+| `electron` 41.2.1 (**shipped runtime**) | high | GHSA-h7rp-cf8h-j98x *Context isolation bypass via Function.prototype.bind hijack* (`<41.2.2`); GHSA-ff2p-hmqr-hxm4 *contextBridge object copy honors prototype setters* (`<41.2.2`); GHSA-j84w-jfhq-vhvj *File and HTTP protocol handlers allow cross-origin reads* (`<41.10.6`); GHSA-jr5w-w6x2-84p9 *compromised eMudhra intermediate certificates* (`<42.11.16`); 18 in all | 41.10.7 (same major). Some listed ranges reach into the 42 line, so check each advisory against the target version. |
+| `nodemailer` 10.0.15 (**shipped**) | moderate | GHSA-8c8m-p3m8-cjg8, GHSA-m943-m63m-w62w, GHSA-85x2-q946-cp5h: address-parser flaws that can turn display text into a recipient (`<10.1.4`) | 10.2.1 |
+| `exceljs` 4.4.0 (**shipped**), through `uuid` 8.3.2 | moderate | GHSA-w5hq-g745-h8pq (`uuid` buffer bounds) | npm offers only a downgrade to 3.4.0 (semver-major) |
+| `vite` 7.3.6 (dev) | high | `launch-editor` advisories; GHSA-rq7h-c2jc-7f22 | 7.3.7 |
+| `vitest` 3.2.7 (dev), `tinypool`, `@vitest/mocker` | critical | GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr (`tinypool`); GHSA-82fw-gwwq-j7x9 | 5.0.5 (semver-major) |
+| `extract-zip` (dev, under `electron`'s installer) | high | GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3 | through `electron` 41.10.7 |
+
+- **GAP-TRD-01 (high).** The shipped Electron 41.2.1 predates fixes for advisories that bear directly on this app's isolation model, `contextIsolation` and `contextBridge` (§9.8). **Required:** move to a patched Electron 41.x release (or later), rerun the full check and installer passes, and re-verify the fuses.
+- **GAP-TRD-02 (medium).** Shipped `nodemailer` and `exceljs` (through `uuid`) carry advisories. **Required:** upgrade `nodemailer` to a fixed release. For `exceljs`, assess whether the `uuid` code path is reachable from workbook import, and record the decision.
+- **GAP-TRD-03 (medium; developer machines and CI only).** `vite`, `vitest`, `tinypool` and `extract-zip` carry advisories. **Required:** upgrade within the toolchain's compatibility (vitest 5 is semver-major).
+
+---
+
+## 3. TypeScript, build and lint configuration
+
+### 3.1 TypeScript projects
+
+| File | Covers | `lib` / `types` | Source |
+|---|---|---|---|
+| `tsconfig.base.json` | Shared compiler options and path aliases | — | `tsconfig.base.json` |
+| `tsconfig.node.json` | `src/main`, `src/preload`, `src/shared`, `tools`, `scripts/**/*.ts`, `tests` (except `tests/renderer`), the three config files | `ES2023` / `node` | `tsconfig.node.json` |
+| `tsconfig.web.json` | `src/renderer/src/**`, `src/shared`, `src/preload/index.d.ts`, `tests/renderer` | `ES2023, DOM, DOM.Iterable` / `vite/client`; `jsx: react-jsx` | `tsconfig.web.json` |
+| `tsconfig.json` | Editor and `tsx` entry; references both projects | — | `tsconfig.json` |
+
+`npm run typecheck` runs `tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json` (`package.json:15`).
+
+### 3.2 Compiler flags (`tsconfig.base.json`)
+
+| Flag | Value | Status |
+|---|---|---|
+| `target` / `module` / `moduleResolution` | `ES2023` / `ESNext` / `Bundler` | current |
+| `strict` | `true` (includes `strictNullChecks`, `noImplicitAny`, `strictFunctionTypes`, `useUnknownInCatchVariables`, and the rest) | current |
+| `noImplicitOverride`, `noFallthroughCasesInSwitch`, `forceConsistentCasingInFileNames`, `isolatedModules` | `true` | current |
+| `esModuleInterop`, `resolveJsonModule`, `skipLibCheck`, `composite`, `noEmit` | `true` | current |
+| `noUncheckedIndexedAccess` | absent | **gap, GAP-TRD-07** |
+| `exactOptionalPropertyTypes` | absent | **gap, GAP-TRD-07** |
+| `noImplicitReturns` | absent | **gap, GAP-TRD-07** |
+| `noUnusedLocals` / `noUnusedParameters` | absent (ESLint's `@typescript-eslint/no-unused-vars` is an error instead, `eslint.config.mjs`) | current (by lint) |
+
+**GAP-TRD-07.** `strict` is on, but the flags that catch unchecked index access and `undefined` passed to optional properties are off. Also `scripts/*.mjs`, `scripts/release/*.mjs` and `e2e/smoke.mjs` are JavaScript and are not type-checked: `tsconfig.node.json` includes only `scripts/**/*.ts`, and there are none. **Target:** turn on `noUncheckedIndexedAccess` and `noImplicitReturns` (fixing the fallout), evaluate `exactOptionalPropertyTypes`, and check the release scripts with `// @ts-check` plus `checkJs`, or convert them to TypeScript.
+
+### 3.3 Path aliases
+
+| Alias | Target | Declared in (all four agree) |
+|---|---|---|
+| `@shared/*` | `src/shared/*` | `tsconfig.base.json`, `tsconfig.json`, `electron.vite.config.ts` (`alias`), `vitest.config.ts` |
+| `@main/*` | `src/main/*` | same |
+| `@renderer/*` | `src/renderer/src/*` | same |
+
+`e2e/smoke.mjs` imports TypeScript route tables by relative path through `tsx/esm/api`, not by alias. A few main files import shared code by relative path (`src/main/licence/format.ts:31`, `engine.ts:21-22`); this works but is inconsistent with the aliases.
+
+### 3.4 electron-vite targets (`electron.vite.config.ts`)
+
+| Target | Entry → output | Settings |
+|---|---|---|
+| main | `src/main/index.ts` → `out/main/index.js` (CommonJS) | `externalizeDeps: true` (the native module and every runtime dependency stay external); `sourcemap: true`. Maps are excluded from the package by `'!**/*.map'` in `electron-builder.yml`. |
+| preload | `src/preload/index.ts` → `out/preload/index.js` (sandboxed, CommonJS) | `externalizeDeps: true`; defines `__APP_VERSION__` from `package.json` |
+| renderer | `src/renderer/index.html` → `out/renderer/` | `@vitejs/plugin-react`; `sourcemap: false`; the `aeterna-dev-csp` plugin applies **only to the dev server** (`apply: 'serve'`). It adds `'unsafe-inline'` to `script-src` and `ws://localhost:* http://localhost:*` to `connect-src`. |
+
+### 3.5 Lint (`eslint.config.mjs`)
+
+ESLint 9 flat config: `@eslint/js` recommended, `typescript-eslint` recommended, and the react-hooks v7 `recommended` rule set for renderer files and renderer tests (mostly errors; `exhaustive-deps`, `incompatible-library` and `unsupported-syntax` are warnings in that set). Project rules: `consistent-type-imports` (inline), `no-unused-vars` (underscore-prefixed ignored), `eqeqeq` (null ignored), `no-empty-object-type` (interfaces allowed). Ignored paths: `node_modules`, `out`, `release`, `dist`, `coverage`, `test-results`, `recovered-from-claude-chat`, `docs`. `npm run lint` must report 0 errors (`docs/ARCHITECTURE.md`, Scripts). The full-check passes 14, 16 and 18 record no lint warnings (17 and 19 are installer passes, 15 a fix check); warnings do not fail the lint.
+
+---
+
+## 4. Code organisation and dependency rules
+
+### 4.1 Top level
+
+| Path | Holds | Shipped? |
+|---|---|---|
+| `src/main/` | Electron main process | yes (`out/main`) |
+| `src/preload/` | The bridge | yes (`out/preload`) |
+| `src/renderer/` | `index.html` and the React app in `src/renderer/src/` | yes (`out/renderer`) |
+| `src/shared/` | Code both processes compile in: contracts, pure domain logic, theme data, product facts | bundled into each target |
+| `tests/` | vitest: `tests/main`, `tests/shared`, `tests/renderer`, `tests/helpers`, `tests/fixtures`, `tests/contract.test.ts` | no |
+| `e2e/` | `smoke.mjs` (Playwright `_electron`) | no |
+| `scripts/` | `electron-node.mjs`, `smoke.mjs`, `release/*.mjs` | no |
+| `tools/licence-generator/` | Vendor key tool, and the development signing key in `dev/` (committed on purpose) | no |
+| `build/` | Icons, `installer.nsh`, `entitlements.mac.plist`, `mac-unsigned.yml`, `dictionaries/en-GB-10-1.bdic` | the dictionary is shipped as `resources/dictionaries` |
+| `recovered-from-claude-chat/` | Earlier build, port-only | no (lint forbids imports from it) |
+
+### 4.2 `src/main/` by layer
+
+The domain code is not all under `records/`. Seven domains live in `records/<domain>`; the rest have their own top-level folders.
+
+| Folder | What belongs there | Notes |
+|---|---|---|
+| `index.ts` | The nine-step start-up (§6), app-wide `web-contents-created` rules, quit handling | Only file that wires Electron's `app` lifecycle |
+| `app/` | Window (`window.ts`), external-link allow-list (`external-links.ts`), data paths (`paths.ts`), logger, menu, runtime facts (`runtime.ts`), start-up notices, cross-domain registrations | Electron-facing plumbing |
+| `startup/` | Step runner and log (`steps.ts`), database opening (`database.ts`), conversions, error window | |
+| `db/` | Connection and cipher (`connection.ts`), key file, migrations runner (`migrate.ts`), `migrations/<range>_<domain>/`, settings table helpers, SQL helpers (`sql.ts`) | Migrations are the only schema source; see `05_Schema` |
+| `access/` | `policy.ts` (roles and client scope), `audit.ts` (hash-chained log), `issues.ts`, `notify.ts` | The authorisation and audit layer every service calls |
+| `ipc/` | `registry.ts`, `context.ts`, `errors.ts` (`UserFacingError`), `input.ts` (validators), `register-all.ts`, one `<domain>.ts` of thin handlers each | Handlers call services; `errors.ts` and `input.ts` are also used by services |
+| `records/<domain>/` | Services for `aml`, `analytics`, `clients`, `comms`, `compliance`, `insights`, `work` | Take `db` and `actor` as parameters |
+| `auth/` | Passwords, sessions, lockout, re-auth, invites, people, firm, setup | auth domain |
+| `licence/` | Key format, Ed25519, engine, gate (`isReadOnly`), markers, machine id, trusted keys | licence domain |
+| `backup/` | Backup crypto and file format, schedule, restore, recovery sheet record, unlock window | backup domain |
+| `references/` | References, agent authorisations, vault | references domain |
+| `import/` | Workbook adapters, pipeline, explorer | import domain |
+| `email/` | Message building, SMTP and Resend transports, Microsoft 365 | owned by comms |
+| `integrations/` | `companies-house/` (REST client, stream, watch), `assistant/` (Ollama client, redaction, tools), risk reasons | integrations domain |
+| `services/` | `notifier.ts` (timer, push, desktop notifications) and `scheduler.ts` (what each person is told) | insights |
+| `jobs.ts` (a file, not a folder) | `registerJob()`, `intervalJob()`, `startJobs()`, `stopJobs()` | §6.3 |
+| `events.ts` | Main → renderer push, main window only | |
+| `security/` | `field-crypto.ts`, `recovery-sheet.ts` | §9 |
+| `system/` | Atomic writes, crash reports, database health | |
+| `preferences/` | Appearance per OS user | design domain |
+| `release/` | Menu template, offline spell-check | release domain |
+
+Pattern: a service that needs Electron (dialogs, `shell`, `net`, `BrowserWindow` for printing) reaches it through a platform interface that is swapped in tests: `CommsPlatform` (`src/main/records/comms/platform.ts`), `BackupPlatform` (`src/main/backup/platform.ts`) and `ImportPlatform` (`src/main/import/platform.ts`). So the services run under plain Node in vitest.
+
+### 4.3 `src/preload/`
+
+`index.ts` (the bridge, §5.6), `index.d.ts` (the `window.aeterna` type for the renderer), `globals.d.ts`. It imports only `electron` and `@shared/ipc/*`.
+
+### 4.4 `src/renderer/src/`
+
+| Folder | What belongs there |
+|---|---|
+| `main.tsx`, `App.tsx` | Root, the gate between unlock, setup, sign-in and shell (see `02_AppFlow`) |
+| `components/ui/` | The glass design system (`docs/ARCHITECTURE.md`, The design system) |
+| `components/layout/`, `licence/`, `notifications/`, `recovery/`, `session/`, `system/` | Shell, banners, unlock and restore, re-auth prompt, idle |
+| `screens/<area>/` | One folder per area (23: `about`, `activity`, `aml`, `assistant`, `auth`, `calendar`, `clients`, `comms`, `companies-house`, `compliance`, `data`, `forecast`, `home`, `import`, `licence`, `practice`, `reports`, `risk`, `security`, `settings`, `setup`, `system`, `work`) |
+| `lib/` | `api.ts` (the only bridge user), `format.ts`, `focus.ts`, `hooks.ts`, `cx.ts` |
+| `stores/` | zustand: `router.ts`, `session.ts`. `docs/ARCHITECTURE.md` also lists a `preferences` store, which does not exist; preferences are in `theme/storage.ts`. |
+| `theme/` | `ThemeProvider`, `ThemeScope`, palette application, motion |
+| `navigation/` | `routes.ts`, `nav.ts`, `searchProviders.ts` |
+| `styles/`, `assets/` | Tokens, glass CSS, bundled fonts (no remote fonts) |
+| `demo/` | `backend.ts`: answers every call `unavailable` when `window.aeterna` is absent (browser preview) |
+
+### 4.5 `src/shared/`
+
+| Folder | What belongs there |
+|---|---|
+| `contracts/<domain>.ts` | Each domain's channel types and flags table, shared constants (for example `MIN_PASSWORD_LENGTH`) |
+| `domain/` | Pure logic: `money.ts`, `dates.ts`, `deadlines.ts`, `references.ts`, `reference-types.ts`, `client-status.ts`, `roles.ts` |
+| `ipc/` | `result.ts`, `spec.ts`, `contract.ts`, `events.ts`, `bridge.ts`, `transport.ts` |
+| `theme/` | `palettes.ts`, `variables.ts`, `colour.ts`, `appearance.ts` (data; see `docs/design/PALETTES.md` and `03_UI_Spec`) |
+| `product.ts` | Product facts (name, app ID, vendor, support, locale) |
+
+### 4.6 Dependency direction rules
+
+| Rule | Enforced by | Status |
+|---|---|---|
+| Renderer never imports `electron` | `eslint.config.mjs`, renderer block, `no-restricted-imports` `paths` | **current (lint error)** |
+| Renderer never imports `better-sqlite3-multiple-ciphers` | same | **current (lint error)** |
+| Renderer never imports `@main/*` or `**/src/main/**` | same, `patterns` | **current (lint error)** |
+| Renderer never imports `node:*` | same, `patterns` (`node:*` only) | **gap**: bare built-in names (`fs`, `path`, `crypto`) are not matched. None are imported today (`grep`). GAP-TRD-08. |
+| Only `src/renderer/src/lib/api.ts` touches `window.aeterna` | `no-restricted-syntax` on `MemberExpression[object.name='window'][property.name='aeterna']` | **current (lint error)** |
+| Only the preload uses `ipcRenderer` | `no-restricted-properties` on `ipcRenderer` for `src/**` except `src/preload/**` | **current (lint error)** |
+| Main and preload never import the renderer | main/preload block, `patterns` `@renderer/*`, `**/src/renderer/**` | **current (lint error)** |
+| Shared imports neither process | shared block: `electron`, `@main/*`, `@renderer/*`, `**/src/main/**`, `**/src/renderer/**` | **current (lint error)** |
+| Shared has no Node APIs (it is compiled into the browser bundle) | not enforced | **gap**: `node:*` isn't restricted for `src/shared/**`. None are imported today. GAP-TRD-08. |
+| Preload imports only `@shared` | not enforced (the preload may import `@main/*`) | **gap**, GAP-TRD-08 |
+| Nothing imports `recovered-from-claude-chat/` | `noRecovered` pattern in every block | **current (lint error)** |
+| Inside main: `ipc/<domain>.ts` → services → `access/`, `db/`; a domain's migrations reference only core and lower-numbered domains | convention (`docs/ARCHITECTURE.md`); migration ranges checked by a test (`docs/BUILDING.md`, Migrations) | **convention only** for imports; GAP-TRD-08 |
+| No import cycles | not checked | **gap**, GAP-TRD-08 |
+
+**GAP-TRD-08.** The boundaries that matter most (renderer to main, renderer to Electron, shared to either process, the bridge and `ipcRenderer`) fail the lint. The rest are convention only. **Target:** extend the patterns to Node built-ins by bare name for the renderer and shared code; restrict the preload to `@shared/*` and `electron`; add a cycle check (for example `import/no-cycle`) and a layering rule for `src/main` (`ipc → records|auth|… → access|db`, never the reverse).
+
+---
+
+## 5. The IPC contract
+
+`docs/ARCHITECTURE.md` (The IPC contract) and `docs/BUILDING.md` (Handlers and contracts) hold the working detail. This section states the requirements.
+
+### 5.1 `Result<T>` and `ErrorCode` (`src/shared/ipc/result.ts`)
+
+```ts
+type ErrorCode = 'unauthenticated' | 'forbidden' | 'read_only' | 'not_found' | 'invalid'
+               | 'conflict' | 'locked' | 'unavailable' | 'internal'
+interface ApiError { code: ErrorCode; message: string; field?: string }
+type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError }
+```
+
+| Code | Produced by | Meaning to the renderer |
+|---|---|---|
+| `unauthenticated` | registry step 3 (`registry.ts:97`); `requireActor()`; `requireRole(null, …)` | Back to sign-in (`App.tsx`, per `docs/ARCHITECTURE.md`) |
+| `forbidden` | `requireRole`, `assertClientAccess` (`src/main/access/policy.ts:21-51`); untrusted sender (`registry.ts:146`); `requireRecentReauth` with `field: 'reauth'` (`src/main/auth/reauth.ts`) | Explain; prompt for the password when `field === 'reauth'` |
+| `read_only` | registry step 4 (`registry.ts:99`) | Licence lapsed |
+| `not_found` | unknown channel (`registry.ts:89`, and the preload, `src/preload/index.ts:30`); services | |
+| `invalid` | input validators (`src/main/ipc/input.ts`), services | `field` names the form field |
+| `conflict`, `locked` | services (for example `locked` while the vault is locked, `src/main/references/vault.ts:170`) | |
+| `unavailable` | channel with no handler (`registry.ts:104`); bridge unreachable or demo (`lib/api.ts`) | |
+| `internal` | any non-`UserFacingError` thrown; detail logged, never sent (`registry.ts:117-121`) | Generic sentence |
+
+`message` is a sentence a person can act on, never a stack trace or SQL (`result.ts:1-5`).
+
+### 5.2 Channel flags (`src/shared/ipc/spec.ts:18-32`)
+
+| Flag | Values | Rule |
+|---|---|---|
+| `kind` | `'read' \| 'write'` | Required. `write` = changes stored data. |
+| `auth` | `'public'` | Callable signed out |
+| `allowWhenReadOnly` | `true` | A write still allowed after the licence lapses |
+| `audited` | `false` | A write whose change deliberately stays out of the audit log |
+
+`tests/contract.test.ts` checks that every channel has a handler and every handler a channel, that `audited` is only ever `false` and only on writes, and that `allowWhenReadOnly` is only ever `true`.
+
+Counted from `CHANNELS` on 28 Oct 2026 (running `src/shared/ipc/contract.ts` under `tsx`):
+
+| Domain | Channels | Read | Write | `public` | `allowWhenReadOnly` | `audited: false` |
+|---|---|---|---|---|---|---|
+| system | 5 | 5 | 0 | `system.ping`, `system.info` | — | — |
+| appearance | 2 | 1 | 1 | `appearance.get`, `appearance.set` | `appearance.set` | `appearance.set` |
+| auth | 33 | 10 | 23 | `auth.status`, `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.checkInvite`, `auth.acceptInvite`, `dev.firstUser`, `setup.status`, `setup.saveFirm`, `setup.createFirstPartner` | 23 | `auth.signIn`, `auth.signOut`, `auth.activity`, `auth.reauth`, `setup.progress` |
+| licence | 6 | 4 | 2 | `licence.status` | `licence.activate`, `licence.chooseTrial` | — |
+| backup | 19 | 6 | 13 | `backup.chooseFile`, `backup.restoreFile`, `backup.restartToRestore`, `unlock.status`, `unlock.submit`, `unlock.quit` | 13 | `backup.restartToRestore`, `unlock.submit`, `unlock.quit` |
+| clients | 38 | 11 | 27 | — | `clients.reveal` | — |
+| compliance | 18 | 8 | 10 | — | — | — |
+| work | 35 | 15 | 20 | — | `invoices.savePdf`, `invoices.print` | — |
+| aml | 15 | 9 | 6 | — | `aml.reveal`, `audit.exportCsv` | — |
+| comms | 31 | 14 | 17 | — | — | — |
+| references | 26 | 5 | 21 | — | 5 (`references.revealAuthorisationCode`, `vault.unlock`, `vault.changePassphrase`, `vault.withdrawConsent`, `vault.reveal`) | — |
+| import | 10 | 6 | 4 | — | `import.saveReport` | — |
+| insights | 12 | 7 | 5 | — | 5 (`notifications.*`) | 4 (`notifications.refresh`, `markRead`, `markDone`, `reopen`) |
+| analytics | 7 | 5 | 2 | — | `risk.exportCsv`, `reports.exportPdf` | — |
+| integrations | 21 | 13 | 8 | — | — | `assistant.chat`, `assistant.deleteConversation` |
+| **Total** | **278** | **119** | **159** | **21** | **57** | **15** |
+
+Of the public channels, 11 are writes: `appearance.set`, `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `backup.restoreFile`, `backup.restartToRestore`, `unlock.submit`, `unlock.quit`. Two public channels carry an explicit guard of their own:
+
+- `backup.restoreFile` (a public write) works signed out only in setup mode, when nobody can sign in (`restoreActor`, `src/main/ipc/backup.ts:116-120`).
+- `dev.firstUser` (a public read) refuses in a packaged copy (`src/main/ipc/auth.ts:58-59`).
+
+How each of the other public writes limits itself is not tabulated here (unverified).
+
+How read-only maps to the licence policy is PRD GAP-11.
+
+### 5.3 Registry order (`src/main/ipc/registry.ts`)
+
+Every call goes through `installIpc()` and then `dispatch()`, which never throws:
+
+| # | Check | Outcome on failure | Line |
+|---|---|---|---|
+| 0 | Sender is trusted: `event.senderFrame` exists, is the top frame (`!parent`), and its URL is the app page (`isAppUrl`). Installed by `src/main/index.ts:133-135`. | `forbidden`, logged | `registry.ts:144-147` |
+| 1 | Channel exists in `CHANNELS` | `not_found` | `:89` |
+| 2 | Resolve the session bound to the sender's `webContents.id` (`resolveActor`) | — | `:95` |
+| 3 | No actor and channel not `public` | `unauthenticated` | `:97` |
+| 4 | `kind === 'write'`, not `allowWhenReadOnly`, and the licence gate is read-only | `read_only` | `:99` |
+| 5 | Handler exists | `unavailable`, logged | `:101-105` |
+| 6 | For audited writes, record `total_changes()` and `max(audit_log.id)`; run the handler; if rows changed and no audit row was added, call `onUnauditedWrite` (warning in the app; failure in `createTestIpc`) | Handler result | `:106-115` |
+| 7 | `UserFacingError` → its `Result`; anything else → `internal`, with the detail logged | | `:117-121` |
+
+Role and client-scope checks are **not** in the registry. Each handler or service calls `requireRole`, `assertClientAccess`, `clientScopeSql` or `requirePartnerToDelete` (§8.7). A handler that forgets is caught only by its own tests and by review.
+
+### 5.4 Handler context (`src/main/ipc/context.ts:25-37`)
+
+`db`, `actor` (or `null` on public channels), `requireActor()`, `now()`, `emit(event, payload)`, `session` (`id`, `bind`, `unbind`), `log` (scoped to the channel) and `senderId`.
+
+### 5.5 Events (`src/shared/ipc/events.ts`)
+
+There are 15 main → renderer events, declared in `ApiEvents` and `EVENT_NAMES`: `system.statusChanged`, `appearance.osChanged`, `session.ended`, `licence.changed`, `licence.reminderOpened`, `backup.progressed`, `backup.changed`, `recovery.changed`, `vault.changed`, `notifications.changed`, `notifications.raised`, `notifications.openRequested`, `assistant.pullProgressed`, `companiesHouse.checkProgressed`, `companiesHouse.changed`. Events go only to the main window's `webContents` (`src/main/events.ts`; `setEventTarget`, `src/main/index.ts:177`). The preload drops any event name not in the table (`src/preload/index.ts:17`).
+
+### 5.6 The bridge (`src/preload/index.ts`)
+
+`contextBridge.exposeInMainWorld('aeterna', { invoke, on, info })`. `invoke` refuses a channel not in `CHANNELS` before it reaches IPC; `on` throws for an unknown event; `info` is frozen (`platform`, `versions.app` from `__APP_VERSION__`, `versions.electron`). Nothing else is exposed.
+
+### 5.7 Renderer access (`src/renderer/src/lib/api.ts`)
+
+`invoke` and `call`; `useApiQuery` and `useApiMutation` on @tanstack/react-query, with query keys `[channel, req ?? null]`. A refused call becomes an `ApiCallError` carrying `code` and `field`. When `window.aeterna` is absent, calls go to `demo/backend.ts`, which answers `unavailable`.
+
+### 5.8 Special cases
+
+- **Unlock window.** Before the registry is installed, `src/main/backup/unlock-window.ts` answers `aeterna:invoke` itself, only for `unlock.status`, `unlock.submit` and `unlock.quit`, and only from its own `webContents` (`event.sender !== wc` → `forbidden`). It removes the handler before resolving.
+- **File paths never come from the renderer.** A file chosen in a main-process dialog is held behind a token that lasts half an hour (`pickedFile`, `src/main/ipc/backup.ts:122-129`). The renderer passes only the token.
+
+### 5.9 Request validation
+
+**Current.** Request types are compile-time only (`ChannelSpec<Req, Res>`). At run time each handler or service validates by hand with `src/main/ipc/input.ts` (`record`, `requiredText`, `optionalDate`, `optionalPence`, `oneOf`, `requiredId`, …).
+
+**GAP-TRD-09.** Nothing guarantees that every channel validates its whole request: the registry passes `req: unknown` straight to the handler. **Target:** either a runtime schema per channel, checked in `dispatch()` before step 5, or a contract test that calls every channel with malformed requests (wrong types, extra keys, oversized strings) and expects `invalid`, never `internal`.
+
+---
+
+## 6. Start-up, background jobs and shutdown
+
+### 6.1 Before step 1 (module load, `src/main/index.ts`)
+
+- `app.commandLine.appendSwitch('lang', 'en-GB')` (`:52`).
+- With `AETERNA_DATA_DIR` set, Chromium's `userData` moves to `<data dir>/chromium-profile` (`:57`).
+- `app.on('web-contents-created')`: every `webContents` refuses webviews, denies every `window.open`, and refuses navigation unless it is the main window, which applies its own rules (`:192-198`).
+
+### 6.2 The nine steps (`StartupRunner(9)`, `src/main/startup/steps.ts`)
+
+Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFailure(step, name)`, and `showStartupError()` shows a plain-language window with the log path (`:213-223`). Nothing after the failed step runs.
+
+| # | Step | What happens | Source |
+|---|---|---|---|
+| 1 | Single-instance lock and app ID | `requestSingleInstanceLock()`; a second copy quits and focuses the first; `setAppUserModelId('uk.co.bitopi.aeternacrm')` | `index.ts:61-76` |
+| — | `await app.whenReady()` | | `:77` |
+| 2 | Data folder | `resolveDataRoot()` (`AETERNA_DATA_DIR` or `appData/AETERNA CRM`); create `documents/`, `backups/`, `logs/`; attach the start-up log; file logger (echoes to the console only when unpackaged); runtime info; **crash reports start**; earlier builds' folders reported, never read | `:80-96`; `app/paths.ts` |
+| 3 | Database | `applyPendingRestore` (a restore staged by the last run is swapped in) → key file read or created → probe read-only, open, `quick_check`, set-aside rules → if the key is missing, damaged or wrong, `recoverDatabaseKey` opens the unlock window (recovery sheet) → `initFieldCrypto(key)` → `migrate()` → `closeAbandonedSessions()` | `:104-120`; `startup/database.ts`; `db/connection.ts`; `backup/startup.ts` |
+| 4 | Conversions | One-time re-sealing of values under an older scheme; `CONVERSIONS` is empty in this build | `startup/conversions.ts` |
+| 5 | Licence | `startLicence()`: read and heal every marker copy, start the trial on first run, seal the high-water time, set the gate the registry asks | `licence/startup.ts`, `licence/boot.ts` |
+| 6 | Handlers | `registerAllHandlers()` in the order system, appearance, auth, licence, backup, clients, compliance, work, aml, comms, references, import, insights, analytics, integrations; then `registerCrossDomainSources()`; then `installIpc(ipcMain, …, { isTrustedSender })` | `ipc/register-all.ts`; `index.ts:131-136` |
+| 7 | Wiring report | Logs any channel without a handler ("all 278 channels have handlers" otherwise) | `:139-147` |
+| 8 | Main window | Offline spell-check installed; app menu; permission handlers (deny all but `clipboard-sanitized-write`); `createMainWindow()` with the saved theme's background; event target set | `:150-178` |
+| 9 | Background jobs | `startJobs()` | `:181-184` |
+
+**Shutdown.** `window-all-closed` quits once the main window has existed (`:203-205`). `will-quit` stops assistant downloads and jobs and closes the database (`:207-211`). When a window's `webContents` is destroyed, its session ends with reason `window_closed` (`onPageGone`, `:169-175`).
+
+### 6.3 Background jobs (registered from each domain's `register…Handlers()`)
+
+| Job name | First run | Every | Source |
+|---|---|---|---|
+| `insights.notifications` | 5 s | 5 min | `src/main/services/notifier.ts:95` |
+| `licence.clock` | 20 s | 5 min | `src/main/ipc/licence.ts:66` |
+| `licence.reminder` | 90 s | 60 min | `src/main/ipc/licence.ts:67` |
+| `auth.idleSignOut` | 30 s | 30 s | `src/main/auth/sessions.ts:160-161` |
+| `system.health` | 30 s | 60 s | `src/main/ipc/system.ts:60` |
+| `backup.daily` | 60 s | 5 min (checks whether the daily backup is due) | `src/main/ipc/backup.ts:208` |
+| `compliance.deadlines` | 60 s | 6 h | `src/main/ipc/compliance.ts:44` |
+| `comms.followUps` | 90 s | 12 h | `src/main/ipc/comms.ts:36` |
+| `aml.reviews` | 120 s | 12 h | `src/main/ipc/aml.ts:30` |
+| `references.reminders` | 180 s | 12 h | `src/main/ipc/references.ts:55` |
+| `comms.startup` | one-off timer | — | `src/main/ipc/comms.ts:72` |
+| `integrations.companiesHouse` | daily check 2 min after start; then looks every 60 min; companies re-read once their last check is 20 h old; stream if switched on | continuous | `src/main/ipc/integrations.ts:154`; `integrations/companies-house/service.ts` |
+| `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:37` |
+
+Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
+
+**GAP-TRD-10 (low).** All work runs on the main process thread. That includes synchronous SQLite (better-sqlite3), synchronous `scryptSync` for passwords (code comment: "about 100 ms", `src/main/auth/passwords.ts:17-18`), and the vault key (N = 2¹⁷, "about half a second", `src/main/references/vault.ts:87-88`). While these run, IPC and window events wait. **Target:** move key derivation to `crypto.scrypt` (async) or a worker, and record a main-thread budget in `06_Plan` (for example, no IPC handler over 200 ms on the 940-client data set in PRD level 6).
+
+---
+
+## 7. Local storage
+
+The detailed schema is `05_Schema`. Technical requirements:
+
+| Item | Current | Source |
+|---|---|---|
+| Data folder | `%APPDATA%\AETERNA CRM` (`app.getPath('appData')`), per Windows account; contains `aeterna.db` (with `-wal`, `-shm`), `database-key.json`, `documents/`, `backups/`, `logs/` (`startup.log`, `app.log`), `crash-reports/` | `src/main/app/paths.ts`, `src/main/system/crash-reports.ts` |
+| Connection pragmas | `busy_timeout = 5000`, `journal_mode = WAL`, `foreign_keys = ON`, `synchronous = NORMAL` | `src/main/db/connection.ts:60-68` |
+| Never lose a database | Probe read-only; never rename, empty or replace a database that can't be opened; set aside only a file that opens but fails `quick_check`, with its `-wal` and `-shm` as a set; an orphaned `-wal` stops start-up | `src/main/db/connection.ts:1-21`, `:110-138` |
+| Migrations | 15 migration files in per-domain range folders, applied in id order, each in a transaction, recorded in `schema_migrations`; a database migrated by a newer version is refused | `src/main/db/migrate.ts`, `src/main/db/migrations/index.ts` |
+| Ranges | `0001` core … `1100` insights (to 1149), **`1150` analytics (to 1199)**, `1200` integrations (`docs/ARCHITECTURE.md` omits the 1150 range) | `src/main/db/migrations/index.ts:30-45` |
+| Money, dates, booleans | Integer pence `*_pence`; dates as `TEXT`; booleans as 0/1 | `docs/ARCHITECTURE.md`, Database |
+| Atomic file writes | Temp file opened `wx` with mode `0o600`, then renamed | `src/main/system/atomic-write.ts:59-61` |
+
+---
+
+## 8. Authentication and session protocol
+
+### 8.1 Passwords (`src/main/auth/passwords.ts`)
+
+| Property | Value |
+|---|---|
+| Algorithm | scrypt (Node `crypto.scryptSync`) |
+| Cost | `N = 2¹⁵ (32,768)`, `r = 8`, `p = 1` (`DEFAULT_COST`, `:18`); `maxmem = 256·N·r + 1 MiB` |
+| Salt / output | 16 random bytes / 32 bytes |
+| Normalisation | `password.normalize('NFKC')` before hashing |
+| Stored form | `scrypt$N$r$p$<salt b64>$<hash b64>`: the cost is per hash, so it can be raised without breaking old hashes |
+| Compare | `timingSafeEqual`; a malformed stored value never matches |
+| Unknown user | Verified against a decoy hash so timing does not reveal whether the username exists (`decoyHash`, `:55-60`; used at `src/main/auth/service.ts:198`) |
+| Length | 10 to 200 characters (`MIN_PASSWORD_LENGTH`, `MAX_PASSWORD_LENGTH`, `src/shared/contracts/auth.ts:443-444`) |
+
+**Target (gap, GAP-TRD-10):** use async scrypt (§6.3). **Target:** review the cost on the slowest supported PC; the code's "about 100 ms" is not measured in the repository.
+
+### 8.2 Sign-in and lockout
+
+- Every attempt is recorded in `sign_in_events` with outcome `success`, `wrong_password`, `unknown_user`, `locked` or `access_off` (`0001_core.ts`).
+- Five wrong passwords in a row lock the account, with a warning from the third. A lock that no other partner could lift lifts itself after 15 minutes (`LOCK_AFTER_FAILURES = 5`, `WARN_FROM_FAILURE = 3`, `SELF_UNLOCK_MINUTES = 15`; `src/shared/contracts/auth.ts:447-450`; `src/main/auth/lockout.ts`).
+- Unknown usernames typed in the last hour are counted, so they get the same warning a real account gets (`recentUnknown`, `src/main/auth/service.ts:172-179`).
+
+### 8.3 Sessions bound to the window
+
+- A session id is 32 random bytes, hex, created in the main process and stored in `sessions` (`createSession`, `src/main/auth/service.ts:63-68`). **The renderer never holds it.**
+- `bindSession(senderId, sessionId)` maps the calling `webContents.id` to the session (`src/main/ipc/context.ts:41-58`). Another window, or a page that reloads into a different `webContents`, has no session.
+- Each call re-resolves the session. The auth resolver ends it when access has been turned off or the idle limit has passed (`src/main/auth/sessions.ts`). A session that resolves to nobody is unbound (`context.ts:88-94`).
+- End reasons: `signed_out`, `idle`, `window_closed`, `expired`, `access_removed`, plus `app_restarted` for sessions left open by the last run (`context.ts:97-112`).
+
+### 8.4 Idle sign-out
+
+The practice's idle time is chosen by a partner from 5, 10, 15, 30 (default), 60, 120 or 240 minutes; a person's own choice applies if shorter. The renderer warns 60 s before and signs out. The main process allows a further 60 s grace (`IDLE_CHOICES`, `DEFAULT_IDLE_MINUTES`, `IDLE_WARNING_SECONDS`, `IDLE_GRACE_SECONDS`, `src/shared/contracts/auth.ts:453-458`). Only input counts as activity: the renderer reports it through `auth.activity` at most every 30 s (`ACTIVITY_REPORT_SECONDS`, `:460`), and background reads never keep a session open (`src/main/auth/sessions.ts:10-13`). Job `auth.idleSignOut` (every 30 s) ends idle sessions and emits `session.ended`.
+
+### 8.5 Re-authentication window
+
+`auth.reauth` checks the password and stores a proof **in main-process memory only**, keyed by session id, valid for `REAUTH_MINUTES = 5` (`src/shared/contracts/auth.ts:463`; `src/main/auth/reauth.ts`). Signing in or choosing a password also grants it. The proof is cleared at sign-out, at password change and when the session ends. Without a proof, `requireRecentReauth()` refuses with `forbidden` and `field: 'reauth'`. It is required for:
+
+- restoring a backup (`src/main/ipc/backup.ts:289`, `:345`)
+- printing or saving the recovery sheet (`:431`)
+- changing the vault passphrase (`src/main/ipc/references.ts:120`)
+- printing the vault passphrase sheet (`:127`)
+- setting a temporary password (`src/main/ipc/auth.ts:170`)
+
+### 8.6 Invitations (`src/main/auth/invites.ts`)
+
+- Codes are 12 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, drawn with `crypto.randomInt` (`INVITE_ALPHABET`, `INVITE_CODE_LENGTH`, `src/shared/contracts/auth.ts:587-588`).
+- **Only a SHA-256 of the code is stored** (of `aeterna-invite:<code>`, `src/main/auth/invites.ts:53`). It is shown once, and works once.
+- Expiry is 1, 3, 7 (default), 14 or 30 days.
+- After 10 non-matching codes in 10 minutes, the window must wait (`INVITE_ATTEMPT_LIMIT`, `INVITE_ATTEMPT_WINDOW_MS`, `:41-42`), keyed by `window:<senderId>` (`src/main/ipc/auth.ts:66`).
+
+### 8.7 Roles and data-access enforcement (no Row-Level Security)
+
+SQLite has no Row-Level Security engine. Data-access rules are enforced **in the main process** by `src/main/access/policy.ts`, which services call:
+
+| Function | Rule | Line |
+|---|---|---|
+| `requireRole(actor, minimum, action)` | `unauthenticated` without an actor; `forbidden` below the minimum (`partner ≥ manager ≥ staff`, `roleAtLeast`, `src/shared/domain/roles.ts`) | `:21-28` |
+| `requirePartnerToDelete(actor, record)` | Partners only, for records the practice must keep | `:31-33` |
+| `assertClientAccess(db, actor, clientId)` | `not_found` if the client is gone; staff `forbidden` unless `clients.assigned_to = actor.id` | `:44-51` |
+| `clientScopeSql(actor, alias)` | `1 = 1` for managers and partners; `<alias>.assigned_to = ?` for staff. The alias is checked against `^[A-Za-z_][A-Za-z0-9_]*$` | `:65-69` |
+
+Route `minRole` in the renderer is presentation only (PRD §2, GAP-05). The full permission matrix is PRD §3.2. **Single sign-on, second factor and passkeys are absent: PRD GAP-06.**
+
+---
+
+## 9. Security constraints
+
+### 9.1 What is protected, against what
+
+| Asset | Protection | Not protected against |
+|---|---|---|
+| Practice database at rest | SQLCipher-compatible encryption under a 256-bit random key (§9.2) | Anyone who can read the Windows account's `%APPDATA%`, because the key file sits beside the database (§9.3, PRD GAP-14) |
+| Sensitive columns (NI number, Companies House auth code, ID document numbers, email and Companies House secrets) | Field-crypto under a key derived from the database key, bound to a column context (§9.4) | The same holder of the database key |
+| Vault secrets and posted authorisation codes | A passphrase-derived key that is never stored (§9.5) | A person who has the passphrase |
+| Backups | Database copied already encrypted; documents and index under keys derived from the database key (§9.6) | A person with the backup and the recovery sheet |
+| Audit log | Append-only triggers and a SHA-256 hash chain with the head in `app_meta` (§9.7) | Someone holding the database key who rewrites the rows and recomputes the chain (GAP-TRD-15) |
+| The app's code | asar integrity, fuses, no Node in the page (§9.8, §9.9) | An unsigned installer replaced before install (GAP-TRD-25) |
+| Licence | Ed25519 signatures checked offline (§9.13) | — |
+
+### 9.2 Database encryption
+
+`applyKey()` (`src/main/db/connection.ts:52-57`) runs `PRAGMA cipher = 'sqlcipher'`, `PRAGMA legacy = 4`, then `PRAGMA key = "x'<64 hex>'"`. That is a **raw 256-bit key**, so no passphrase KDF is applied to it. With those two settings, the bundled SQLite3 Multiple Ciphers 2.3.5 reports (measured):
+
+| Parameter | Value |
+|---|---|
+| `kdf_iter` | 256000 |
+| `fast_kdf_iter` | 2 |
+| `hmac_use` / `hmac_pgno` / `hmac_salt_mask` | 1 / 1 / 58 |
+| `legacy_page_size` | 4096 |
+| `kdf_algorithm` / `hmac_algorithm` | 2 / 2 (SHA-512 in SQLite3 Multiple Ciphers' numbering) |
+| `plaintext_header_size` | 0 |
+
+Backups copy the database file itself (a WAL checkpoint, then a file copy in the same synchronous step), never through SQLite's backup API, "which would write the copy without its encryption" (`src/main/backup/database-copy.ts:1-8`). A copy that begins `SQLite format 3\0` is detected as unencrypted (`isPlainSqlite`).
+
+### 9.3 Database key file and recovery sheet
+
+- **Key file.** `database-key.json` beside the database: `{ "version": 1, "key": "<64 hex>", "createdAt": … }`, 32 bytes from `crypto.randomBytes`. It is created once, never replaced, and written `wx` with mode `0o600` (`src/main/db/key-file.ts:1-8`, `:91`). Windows ignores POSIX modes, so the file inherits the ACLs of `%APPDATA%`. It is **never in a backup** (`src/main/app/paths.ts:7`). **Gap:** no DPAPI or OS-keychain wrapping (PRD GAP-14).
+- **Recovery sheet.** The key is printed in 13 groups of 5 characters, the last of each a check character, so a slip is caught and its group named. The fingerprint is the first 32 bits of SHA-256 over `'aeterna-crm/key-fingerprint/v1\n' ‖ key`, shown as `ABCD-1234` (`src/main/security/recovery-sheet.ts:1-25`). The page is drawn in a hidden window with `javascript: false`, `sandbox`, `contextIsolation` (`src/main/backup/platform.ts:62-66`). It is never written to disk except as the PDF a partner chooses to save. Only partners can print it, with re-authentication (§8.5). Each print is recorded by fingerprint in `recovery_sheets` and audited (`src/main/backup/recovery.ts`).
+
+### 9.4 Field-level encryption (`src/main/security/field-crypto.ts`)
+
+| Property | Value |
+|---|---|
+| Key | `HKDF-SHA256(ikm = database key, salt = 'aeterna-crm/field-crypto', info = 'v1 aes-256-gcm', 32 bytes)` (`:18-19`, `:41`) |
+| Cipher | AES-256-GCM, fresh 12-byte nonce per value, 16-byte tag |
+| Stored | `'v1:' + base64(nonce ‖ tag ‖ ciphertext)` in `*_enc` columns (or `_enc` settings keys) |
+| Context | Optional string bound as AAD, so a value copied to another column won't open there |
+
+Contexts used in the code:
+
+| Context | Where |
+|---|---|
+| `clients.nino`, `clients.ch_auth_code`, `client_members.nino` | `src/main/records/clients/rows.ts:36-40` |
+| `aml_checks.id_number` | `src/main/records/aml/checks.ts:83` |
+| `companies_house.api_key`, `companies_house.stream_key` | `src/main/integrations/companies-house/settings.ts:19-20` |
+| `settings.email.smtpPassword_enc`, `settings.email.m365RefreshToken_enc`, `settings.email.resendApiKey_enc` | `src/main/email/service.ts:52-63` |
+
+The audit log never records these values. Fields named like secrets are dropped, and `*_enc` values appear only as `[sealed <8 hex of SHA-256>]` (`src/main/access/audit.ts:13-17`, `:74`). The assistant is never given NI numbers, UTRs, PAYE or Accounts Office references, or VAT numbers; they are replaced by `[withheld]` (`src/main/integrations/assistant/redact.ts`).
+
+### 9.5 The vault (`src/main/references/vault.ts`)
+
+| Property | Value |
+|---|---|
+| Key derivation | `scrypt(passphrase.normalize('NFKC'), salt, 32)` with `N = 2¹⁷`, `r = 8`, `p = 1` ("128 MiB of memory and about half a second"), `maxmem` 512 MiB (`:87-88`, `:138`) |
+| Stored | Only a verifier: `HMAC-SHA256(key, 'aeterna-vault-verifier-v1')`, with salt and cost, one row per passphrase version in `vault_keys` |
+| Secrets | Each secret sealed alone with AES-256-GCM, 12-byte IV, AAD `aeterna-vault:secret:<credentialId>:<field>:<label>`; posted authorisation codes use AAD `aeterna-vault:code:<authorisationId>`; stored as `'vault1:' + base64(iv ‖ tag ‖ ct)` (`:180-222`) |
+| Unlocked state | Key in main-process memory only; wiped (`fill(0)`) after `VAULT_IDLE_MINUTES = 15` without use, on Lock and at exit |
+| Brute-force pause | 5 wrong passphrases → unlocking paused for 30 s (`MAX_FAILURES`, `PAUSE_MS`, `:89-90`) |
+| Passphrase | 12 to 200 characters (`src/shared/domain/reference-types.ts:382-383`); the passphrase sheet can be printed once, within 30 minutes (`SHEET_WINDOW_MINUTES`) |
+| Government sign-ins | Off by default; partner switch; stored only while the client's written permission is on record; withdrawing deletes them at once |
+| Loss | A lost passphrase cannot be recovered. A copy of the database and key file is not enough, by design. |
+
+### 9.6 Backup encryption (`src/main/backup/crypto.ts`, `file.ts`)
+
+- **File.** Magic `AETBAK03`, a 4-byte header length and a JSON header. The header is readable without the key (date, version, counts, key fingerprint) and authenticated with an HMAC under a key derived from the database key, so a changed header is refused once the key is given. Then the database file (already encrypted) and an encrypted document index.
+- **Keys.** `HKDF-SHA256(database key)` with salt `'aeterna-crm/backup'` and infos `backup-header-v3` and `backup-document-names-v3`. Each encrypted stream uses a fresh 16-byte salt and info `backup-content-v3`.
+- **Documents.** Streamed in 1 MiB AES-256-GCM chunks. The nonce is the chunk number. The chunk number, purpose and last-chunk flag are authenticated, so a chunk moved, removed, added or cut off is refused. Documents are stored once each under an HMAC-derived name that reveals nothing of their content.
+- **Retention.** The newest 14 automatic backups are kept (`KEEP_AUTOMATIC_BACKUPS`, `src/shared/contracts/backup.ts:27`).
+
+### 9.7 Audit hash chain (`src/main/access/audit.ts`)
+
+- `recordChange()` runs inside the caller's transaction. `hash = SHA-256(prev_hash ‖ '\n' ‖ canonicalEntry(row))`. The genesis value is `SHA-256('aeterna-crm audit log v1')` (`:46`, `:113-132`).
+- The newest id and hash are kept in `app_meta` under `audit_head`, in the same transaction (`:82`), so removals from the end and additions after it are also detected.
+- Triggers `audit_log_append_only_update` and `audit_log_append_only_delete` raise `ABORT` (`0001_core.ts:284-287`).
+- `verifyAuditChain()` names the first broken entry; the audit-log check calls it (`src/main/records/aml/audit-log.ts:239`).
+
+**GAP-TRD-15.** The chain is an unkeyed SHA-256. Anyone who can open the database, which means anyone with read access to the data folder (the key file is beside it), can drop the triggers, edit rows and recompute every hash and `audit_head`. The chain then still verifies. **Target:** key the chain with an HMAC whose key is not stored beside the database (for example derived from the vault passphrase or an OS-protected secret), or anchor the head externally: print or export the head hash with each backup and recovery sheet, and compare it on restore.
+
+### 9.8 Electron hardening
+
+| Control | Current setting | Source | Status |
+|---|---|---|---|
+| `contextIsolation` | `true` | `src/main/app/window.ts:125` | current |
+| `sandbox` | `true` | `:126` | current |
+| `nodeIntegration` / `nodeIntegrationInWorker` | `false` / `false` | `:127-128` | current |
+| `webSecurity` / `allowRunningInsecureContent` | `true` / `false` | `:129-130` | current |
+| `webviewTag` | `false`; every `webContents` also blocks `will-attach-webview` | `:131`; `src/main/index.ts:193` | current |
+| `navigateOnDragDrop` | `false` | `:132` | current |
+| `devTools` | only when unpackaged (`!o.isPackaged`); the Reload and Toggle DevTools menu items only when unpackaged | `:134`; `src/main/release/menu-template.ts:80` | current |
+| New windows | `setWindowOpenHandler` → `deny`; an allow-listed URL is opened in the OS instead | `window.ts:141-144`; `index.ts:194` | current |
+| Navigation | `will-navigate` allowed only to the app page (`isUrlOfAppPage`: exactly the built `index.html` with any `#route` or `?query`); other `webContents` refuse all navigation; `will-redirect` likewise | `window.ts:57-74`, `:145-152`; `index.ts:195-197` | current |
+| Permission requests | Every request and check denied except `clipboard-sanitized-write` | `index.ts:159-161` | current |
+| IPC sender | Top frame of the app page only | §5.3 step 0 | current |
+| Crashed page | Reloaded at most 3 times a minute, then a static error page | `window.ts:85-93`, `:155-176` | current |
+| Other windows | Print window: `javascript: false`, sandboxed, no devtools (`backup/platform.ts:66`). Start-up error window: sandboxed, no devtools (`startup/error-window.ts:57`). Unlock window: same preload, sandboxed, `contextIsolation` (`backup/unlock-window.ts:21-40`). Generated HTML pages carry `default-src 'none'; style-src 'unsafe-inline'` (`error-window.ts:24`, `recovery-sheet.ts:65`, `vault-sheet.ts:52`, `practice-report.ts:143`). | | current |
+| TLS certificate errors | No `certificate-error` handler and no `setCertificateVerifyProc`, so Chromium's default (reject) applies to `net.fetch`; Node's `https` (Companies House) uses Node's default verification; SMTP sets `tls.minVersion: 'TLSv1.2'` (`transports.ts:65`) | grep of `src/main` | current |
+| Patched Electron | 41.2.1 has open advisories on context isolation and `contextBridge` | §2.7 | **gap, GAP-TRD-01** |
+
+**Content-Security-Policy** (meta tag, `src/renderer/index.html:5-8`), shipped as:
+
+```
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self';
+media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none';
+frame-src 'none'; worker-src 'self' blob:
+```
+
+There is no CSP response header: the page is loaded from `file://`, so there are no headers, and no `onHeadersReceived` hook exists. In development only, `script-src` gains `'unsafe-inline'` and `connect-src` gains `ws://localhost:* http://localhost:*` (§3.4).
+
+**GAP-TRD-11.** `style-src 'unsafe-inline'` is allowed in production. **Target:** remove it (style nonces, or a custom protocol that can send a header with hashes), or record why it is needed (inline `style` attributes from React and framer-motion) as an accepted risk.
+
+### 9.9 Fuses and asar integrity
+
+Set in `electron-builder.yml` (`electronFuses`) and read back from the pass 19 packaged binary (`node scripts/release/fuses.mjs "release/win-unpacked/AETERNA CRM.exe"`, 28 Oct 2026):
+
+| Fuse | Configured | In the packaged exe | Status |
+|---|---|---|---|
+| `runAsNode` | `false` | false | current |
+| `enableNodeOptionsEnvironmentVariable` | `false` | false | current |
+| `enableNodeCliInspectArguments` | `false` | false | current |
+| `enableEmbeddedAsarIntegrityValidation` | `true` | true | current (Windows and macOS; Linux has no such check, `docs/RELEASING.md` §7) |
+| `onlyLoadAppFromAsar` | `true` | true | current |
+| `enableCookieEncryption` | `false` (the app keeps no cookies) | false | current |
+| `resetAdHocDarwinSignature` | `true` (macOS only) | n/a | current |
+| `loadBrowserProcessSpecificV8Snapshot` | not set | false | current (default) |
+| `grantFileProtocolExtraPrivileges` | **not set** | **true** | **gap, GAP-TRD-12** |
+| A ninth fuse byte, unnamed in `scripts/release/fuses.mjs` (printed as `fuse8`) | not set | true | **unverified**: the script's `FUSE_NAMES` lists eight names, so what this fuse controls is not established here |
+
+- `asar: true`. `asarUnpack` covers `**/*.{node,dll,dylib,so}` and the whole `better-sqlite3-multiple-ciphers` package.
+- `scripts/release/asar-tamper-check.mjs` proves an edited `app.asar` refuses to start (run by the Windows CI job and by hand, `docs/RELEASING.md` §3).
+
+**GAP-TRD-12.** The app is served from `file://` (`win.loadFile`, `window.ts:188`), and the `grantFileProtocolExtraPrivileges` fuse is left on. **Target:** serve the renderer from a privileged custom scheme (`protocol.handle`), turn that fuse off, and send the CSP as a response header (which also serves GAP-TRD-11).
+
+### 9.10 Web-centric standards mapped honestly
+
+| Web standard | Here | Status |
+|---|---|---|
+| CORS | **None, and none applies.** The page's own reach is limited by CSP `connect-src 'self'` (no network from the renderer). All network calls are made by the main process. | current |
+| Origin check on API calls | `isTrustedSender` (top frame of the exact app page) before every IPC call | current |
+| API surface | One bridge, `window.aeterna`; 278 typed channels; preload refuses anything else | current |
+| Row-Level Security | **None (SQLite).** `policy.ts` in the main process (§8.7) | current |
+| Session cookies or JWT | **None.** Session bound to `webContents.id` in main memory (§8.3); no token in the renderer | current |
+| Rate limiting | Lockout per account; invite attempts per window; vault pause; Companies House client-side limiter | current |
+| Outbound link policy | `isAllowedExternalUrl()` (§9.11) | current |
+| Egress firewall | **None in the app.** Hosts are hard-coded per integration (§10) | **gap, GAP-TRD-13** |
+
+### 9.11 External-link allow-list (`src/main/app/external-links.ts`)
+
+`isAllowedExternalUrl(raw)` returns true only for:
+
+- `mailto:` (any);
+- `https:` URLs with no username, password or port, whose host is `wa.me`, or is `gov.uk`, `ollama.com`, `bitopi.co.uk` or `login.microsoftonline.com` or a subdomain of one of them (`ALLOWED_HOSTS`, `:7`; `:17-22`).
+
+It gates `shell.openExternal` for the main window (`window.ts:99-105`). The comms platform narrows it further: `openExternal` accepts only `mailto:` and `https://wa.me/`, and `openBrowser` only `https://login.microsoftonline.com/` (`src/main/records/comms/platform.ts:37`, `:55-64`).
+
+### 9.12 Offline spelling checker (`src/main/release/spellcheck.ts`)
+
+`build/dictionaries/en-GB-10-1.bdic` ships as `resources/dictionaries` (`electron-builder.yml` `extraResources`) and is copied into the profile's `Dictionaries` folder. `setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/dictionaries/')` points Chromium's downloader at the local discard port (`:27`, `:94`), and `setSpellCheckerLanguages(['en-GB'])` is called only when the bundled dictionary was installed and Chromium lists `en-GB`; otherwise the language list is left empty (`:99-101`). macOS uses its own checker. `electronLanguages: [en-GB, en-US]` drops Chromium's other locales.
+
+### 9.13 Licence signature (`src/main/licence/`; summary, full policy in PRD §6)
+
+- **Signature.** Ed25519 on Node's crypto (`ed25519.ts`). A key is the payload (format v2: 19 fixed bytes plus the firm name) followed by a 64-byte signature over `'AETERNA-CRM/licence/v2\0' ‖ payload`, in Crockford base32 (`format.ts:1-30`).
+- **Trusted keys.** `TRUSTED_KEYS = { 0: 'ROXwuGuMM11822uu5DUkAHPhJ5jqHUsM_NpiBmSwQ-8' }`; `REVOKED` is empty (`public-keys.ts:19-24`). The development key (id 15) is trusted **only when unpackaged** and is filtered out of the published set (`boot.ts:73-78`; `dev-key.ts`).
+- **Vendor's private key.** Sealed in a file with scrypt (N = 2¹⁷, r = 8, p = 1) and AES-256-GCM, header bound as AAD (`tools/licence-generator/vault.ts`). Kept offline by the owner (`CLAUDE.md`).
+- **Issue register.** Hash-chained JSONL (`tools/licence-generator/register.ts`).
+- **Licence state.** Kept in four places (data folder, database, beside the data folder, and on Windows `HKCU\Software\Bitopi\AETERNA CRM`), each HMAC-sealed to this PC's machine identifier (`store.ts:1-22`; `machine.ts`). The machine identifier is readable by any local user, so the seal is a deterrent, not a secret. It is current by design.
+- **Doc drift.** The header comment of `public-keys.ts:10-14` still says there is no key "until the vendor runs init". GAP-TRD-27.
+
+### 9.14 Telemetry, crash reports and logs
+
+| Item | Current | Source |
+|---|---|---|
+| Telemetry or analytics SDK | **None.** No analytics package in `package.json`; no `autoUpdater` or `electron-updater`; `publish: null` | `package.json`, `electron-builder.yml` |
+| Crash dumps | `crashReporter.start({ uploadToServer: false, compress: true })`, dumps to `crash-reports/dumps` | `src/main/system/crash-reports.ts:87-89` |
+| Crash reports | One JSON per uncaught error, unhandled rejection or page crash; newest 50 kept; readable by managers and partners in the app | `crash-reports.ts:1-25`; `src/main/ipc/system.ts:101` |
+| Logs | Plain text, `logs/startup.log` and `logs/app.log`; rotated to `<name>.1` at 5 MB; "never log a key, a password, a token or a client's secrets" (convention) | `src/main/app/logger.ts:1-3`, `:21`, `:51` |
+
+**GAP-TRD-18.** Logs and crash reports are unencrypted in the data folder. They hold error stacks and messages (`describe()` serialises `detail`, `logger.ts:23-30`), and secret-free logging is a convention without a test. **Target:** a test that runs representative failures and asserts that no `*_enc` plaintext, key, password or NI-number shape appears in `app.log`; and a documented retention for `app.log.1` and crash reports.
+
+### 9.15 Secrets and the repository
+
+`.gitignore` excludes `*.db`, `*.db-wal`, `*.db-shm`, `*.db-journal`, `database-key.json`, `.aeterna-licensing`, `/release/`, `out/`, `dist/`, `coverage/`, `test-results/` and `*.log`. The development signing key in `tools/licence-generator/dev/` is committed on purpose (`docs/ARCHITECTURE.md`, Git). There is **no secret-scanning configuration or pre-commit hook** in the repository (GAP-TRD-20, GAP-TRD-21).
+
+---
+
+## 10. Third-party integrations and network egress
+
+### 10.1 Egress register (every outbound destination in `src/main`)
+
+From `grep` of `https?://` in `src/main` and `src/shared`, plus the SMTP host the firm enters:
+
+| Destination | Protocol | Module | When | Credentials and storage | Timeout | Uses OS proxy? |
+|---|---|---|---|---|---|---|
+| `https://api.company-information.service.gov.uk` | HTTPS GET, Node `https.request` | `integrations/companies-house/client.ts:18`, `http.ts` | Search and lookup; daily check (if a key is saved) | REST API key as HTTP Basic username (`client.ts:358`); sealed `companies_house.api_key` | 15 s (`client.ts:347`) | No (Node `https`) |
+| `https://stream.companieshouse.gov.uk` | Long-lived HTTPS GET, newline-delimited JSON | `integrations/companies-house/stream.ts:17` | Only if streaming is switched on | Separate stream key, Basic; sealed `companies_house.stream_key` | Treated as dead after 120 s silent (`SILENT_MS`, `:20`) | No |
+| `http://127.0.0.1:11434` | HTTP, Node `http.request` (loopback) | `integrations/assistant/ollama.ts:28` | Assistant status, model list, pull, generate | None | `/api/version` 2.5 s, `/api/tags` 5 s, `/api/generate` 90 s (`:126`, `:134`, `:246`) | n/a |
+| `https://login.microsoftonline.com/<tenant>/oauth2/v2.0/{authorize,token}` | Browser (authorize); `net.fetch` POST (token) | `email/microsoft.ts:41`, `:68-81`, `:107-112` | Microsoft 365 sign-in and token refresh | Public client, no secret; refresh token sealed `settings.email.m365RefreshToken_enc`; access token in memory only | Sign-in 5 min overall (`:210`); **token call none** | Yes (`net.fetch`) |
+| `https://graph.microsoft.com/v1.0/me`, `/v1.0/me/sendMail` | `net.fetch` | `email/microsoft.ts:127-131`, `:248-280` | Sign-in check; sending | Bearer access token | **none** | Yes |
+| `https://api.resend.com/emails` | `net.fetch` POST | `email/transports.ts:84-122` | Sending, if Resend is chosen | API key, Bearer; sealed `settings.email.resendApiKey_enc` | **none** | Yes |
+| Firm's SMTP host:port | SMTP with STARTTLS (`requireTLS`) or implicit TLS; TLS ≥ 1.2 | `email/transports.ts:52-82` (nodemailer) | Sending, if SMTP is chosen | Username, and password sealed `settings.email.smtpPassword_enc` | connection 15 s, greeting 15 s, socket 30 s | No (nodemailer connects directly) |
+| `http://127.0.0.1:<random>` and `[::1]:<same>` (**inbound**, loopback) | One-off HTTP server for the OAuth redirect | `email/microsoft.ts:193-209` | During a Microsoft 365 sign-in only | `state` checked; only `GET /` | closes at the end of sign-in | n/a |
+| `mailto:` / `https://wa.me/<number>?text=…` | Handed to the OS (`shell.openExternal`) | `records/comms/platform.ts:55-59`, `whatsapp.ts` | Mail-app and WhatsApp messages | None | n/a | n/a |
+| `http://127.0.0.1:9/dictionaries/` | Chromium's dictionary download, pointed at the discard port | `release/spellcheck.ts:27` | Never succeeds, by design | — | — | — |
+
+The app makes no other outbound calls. Ollama itself downloads models from its own registry when the app asks it to pull (`/api/pull`, `ollama.ts:173-174`); that traffic is Ollama's, not the app's.
+
+### 10.2 Companies House REST
+
+- Endpoints used: `/search/companies` (`items_per_page` ≤ 100), `/company/{n}`, `/company/{n}/officers`, `/company/{n}/persons-with-significant-control`, `/company/{n}/filing-history` (`client.ts:380-424`).
+- **Rate limit.** `RateLimiter(max = 600, windowMs = 5 min)`, a fixed window refilled every five minutes (`client.ts:33-60`); over the limit, it throws `CompaniesHouseError(…, 429)` without calling (`:355`). The daily check paces requests at 1.1 s (`PACE_MS`, `companies-house/service.ts`), and gives up a run after 5 consecutive unreachable failures (`GIVE_UP_AFTER`).
+- **Errors.** Status 401 means the key was refused, 404 not found, 429 too many requests; `null` means unreachable or timed out.
+- **Storage.** Keys are entered in Settings → Companies House by managers or partners. They are stored sealed in `settings` (group `companiesHouse`, keys `api_key_enc` and `stream_key_enc`); only the last 4 characters are shown (`settings.ts`). A key sealed under another database key (a restore from another PC) reads as "no key".
+- **Read-only state.** Nothing is written while the licence is read-only; the stream's saved place stays put (`service.ts:18-20`).
+
+### 10.3 Companies House Streaming
+
+- Endpoints: `/companies`, `/filings`, `/officers`, `/persons-with-significant-control`, `/charges`, `/insolvency-cases` (the defaults, `DEFAULT_STREAMS`), plus `/disqualified-officers`, `/company-exemptions` and `/persons-with-significant-control-statements` (`CH_STREAM_ENDPOINTS`, `src/shared/contracts/integrations.ts:23-49`).
+- Resumes from the saved `?timepoint=` (`stream.ts:202`). On HTTP 416 (further back than Companies House keeps) it starts again from now.
+- Reconnects with backoff: starting at 5 s, growing ×1.5, ×2 or ×4 by cause, capped at 60 s or 120 s (`stream.ts:160`, `:211-269`). Statuses 401, 403 and 429 are handled separately (`:216-227`).
+- Only events about the practice's clients are kept (`watch.ts`).
+
+### 10.4 Ollama (local assistant)
+
+- Always `127.0.0.1:11434`, never `localhost`, because on Windows `localhost` can resolve to IPv6, where Ollama doesn't listen (`ollama.ts:12-14`).
+- Default model `llama3.1:8b` (`DEFAULT_MODEL`, `src/shared/contracts/integrations.ts:496`).
+- At most 20,000 characters of practice data per question (`MAX_CONTEXT`, `ollama.ts:25`), redacted (§9.4).
+- Model choice and download are for managers and partners.
+
+**GAP-TRD-19 (low).** The loopback endpoint is plain HTTP with no authentication. Any local process listening on 11434 receives the (redacted) practice context. **Required:** record this as an accepted risk in the threat model, or check the responder (for example its `/api/version` and the owning executable's path) before sending context.
+
+### 10.5 Email methods (`src/main/email/service.ts`)
+
+| Method | Behaviour | Status |
+|---|---|---|
+| `mail_app` (default) | Builds a `mailto:` link for the PC's own mail app; recorded as "opened in the mail app" | current |
+| `smtp` | nodemailer; `secure` for `tls`, `requireTLS` for `starttls`; `tls.minVersion: 'TLSv1.2'`; `disableFileAccess` and `disableUrlAccess` true (no attachments from paths or URLs); plain-text body | current |
+| `microsoft365` | OAuth 2.0 authorisation code with **PKCE S256** in the system browser (`prompt=select_account`, `response_mode=query`); scopes **`offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.Send`** (`microsoft.ts:42`). The practice registers a public client with redirect URI `http://localhost` and delegated `Mail.Send`, `User.Read`; tenant ID or domain and client ID are entered in Settings → Email (`:7-11`). `state` is 16 random bytes; the verifier is 32. Sending is `POST /v1.0/me/sendMail` with `saveToSentItems: true`. A 401 refreshes the token once; 429, 503 and 504 are retried twice, honouring `Retry-After` up to 10 s. | current |
+| `resend` | `POST /emails` with an `Idempotency-Key` reused across retries; 429 retried twice | current |
+
+Every send to a client is recorded in the client's conversation (`sending`, then `sent` or `not sent`) and in the audit log. Staff send only to their own clients (`service.ts:18-21`).
+
+**GAP-TRD-14.** The Microsoft token, Graph and Resend calls pass no `AbortSignal` (the `FetchLike` type allows one, `microsoft.ts:33`), so a hung connection waits on Chromium's own limits. **Target:** 30 s per request, with the same plain-language error as a timeout elsewhere.
+
+### 10.6 How egress is enforced
+
+**Current.**
+
+- The renderer cannot reach the network (CSP `connect-src 'self'`; no Node).
+- Every outbound call is in the main process, with its host hard-coded in one module, except SMTP, whose host is validated against a hostname or IPv4 pattern (`service.ts:61`).
+- Stand-in hosts for Companies House and Ollama are honoured only when unpackaged and only on loopback (`src/main/ipc/integrations.ts:132-140`).
+
+**GAP-TRD-13.** There is no single egress register in code and no test that enumerates outbound hosts. Proxy behaviour differs: `net.fetch` follows the OS proxy, while Node `https` (Companies House) and nodemailer do not, so Companies House will fail behind a mandatory proxy. **Target:** one `egress.ts` listing every permitted host and port, used by each client, with a test that fails on a new hard-coded URL; and one decision on proxy support (move Companies House to `net.fetch`, or document that a direct connection is required).
+
+---
+
+## 11. Environment variables
+
+From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2e`:
+
+| Variable | Read in | Purpose | Honoured by an installed app? |
+|---|---|---|---|
+| `AETERNA_DATA_DIR` | `src/main/app/paths.ts:33-37`; `src/main/index.ts:57`; `src/main/licence/startup.ts:35` | Data folder override for tests and smoke runs; also moves Chromium's `userData` into it. When unpackaged, it also keeps the licence markers inside it (`boot.ts:54-56`). | **Yes**: the data-folder and profile override apply when packaged; only licence isolation is limited to unpackaged runs. **GAP-TRD-17.** |
+| `ELECTRON_RENDERER_URL` | `src/main/index.ts:102`; deleted from the child environment by `e2e/smoke.mjs:42` | electron-vite dev server URL | No (`!app.isPackaged` guard) |
+| `AETERNA_IMPORT_WORKBOOK` | `src/main/import/platform.ts:18` | Screenshot script: skip the file dialog | No (`!app.isPackaged`) |
+| `AETERNA_COMPANIES_HOUSE_BASE` | `src/main/ipc/integrations.ts:137` | Local stand-in Companies House (loopback only) | No (`runtimeInfo().packaged` guard) |
+| `AETERNA_OLLAMA_PORT` | `src/main/ipc/integrations.ts:139` | Local stand-in Ollama port | No |
+| `LOCALAPPDATA`, `ProgramFiles`, `PATH` / `Path` | `src/main/integrations/assistant/ollama.ts:76-80` | Finding an installed Ollama to give next steps | Yes (read-only lookup) |
+| `ELECTRON_RUN_AS_NODE` | set by `scripts/electron-node.mjs:26`; deleted from child environments by `e2e/smoke.mjs:43`, `scripts/release/asar-tamper-check.mjs:92` and `scripts/release/make-icons.mjs:238`, so the app they launch runs as Electron | Run Electron as Node for tests and scripts | No: the `runAsNode` fuse is off in packaged builds |
+| `SMOKE_VERBOSE` | `e2e/smoke.mjs:53-54` | Echo main-process output during smoke | n/a (dev) |
+| `DISPLAY`, `WAYLAND_DISPLAY` | `scripts/smoke.mjs:21`, `make-icons.mjs:240` | Decide whether to run under `xvfb-run` | n/a (dev) |
+| `AETERNA_ICON_PREVIEW` | `scripts/release/make-icons.mjs:218-224` | Icon preview output | n/a (dev) |
+| `LICENCE_HOME` | `tools/licence-generator/commands.ts:237` | Vendor tool's key and register folder (default `~/.aeterna-licensing`) | n/a (vendor tool) |
+| `LICENCE_PASSPHRASE` | `tools/licence-generator/commands.ts:299` | Vendor tool's passphrase without a prompt | n/a (vendor tool) |
+| `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`, `CSC_*`, `APPLE_*` | `.github/workflows/build.yml` → electron-builder | Code signing and notarisation when the secrets exist | n/a (build) |
+| `import.meta.env.DEV` | `AppShell.tsx:74`, `CommandPalette.tsx:39`, `Sidebar.tsx:47`, `SignInScreen.tsx:72` | Vite build-time flag: development-only UI (design gallery, first-user fill-in) | Compiled out (`false`) in production builds |
+
+**GAP-TRD-17.** `AETERNA_DATA_DIR` is a test hook that an installed copy still obeys: a user-level environment variable silently points the app at another data folder. **Required:** either ignore it when `app.isPackaged`, or document it as a supported administrator setting, with the start-up log line it already writes (`data folder: …`) shown on the System screen.
+
+---
+
+## 12. Build, test and release toolchain
+
+### 12.1 npm scripts (`package.json:14-29`)
+
+| Script | Runs | In CI? |
+|---|---|---|
+| `dev` | `electron-vite dev` | — |
+| `typecheck` | `tsc --noEmit` on both projects | yes (both jobs) |
+| `lint` | `eslint .` | yes |
+| `test` | `node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run` | yes |
+| `build` | `typecheck && lint && test && electron-vite build` | Windows job runs the parts separately |
+| `smoke` | `node scripts/smoke.mjs` → `e2e/smoke.mjs` | **no** |
+| `dist:win` | `build`, `electron-builder --win --publish never`, `release:checksums` | — (CI calls electron-builder directly) |
+| `dist:win:linux` | `scripts/release/build-win-on-linux.mjs` (unsigned test installer from Linux) | — |
+| `dist:unpack` | `electron-vite build && electron-builder --dir --publish never` | — |
+| `release:checksums` | `scripts/release/checksums.mjs release` → `SHA256SUMS.txt` | the Windows job calls the script directly, not the npm script (and that job has never run, §12.6) |
+| `release:tamper-check` | `scripts/release/asar-tamper-check.mjs` | the Windows job calls the script directly with `release/win-unpacked` (never run, §12.6) |
+| `icons` | `scripts/release/make-icons.mjs` | — |
+| `licence` | `tsx tools/licence-generator/cli.ts` | — |
+| `postinstall` | `electron-builder install-app-deps` (rebuilds the native module for Electron's ABI) | yes (via `npm ci`) |
+
+Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. Each run is a pass recorded in `docs/PASSES.md`.
+
+### 12.2 Unit and integration tests
+
+| Item | Current | Source |
+|---|---|---|
+| Runner | vitest 3.2.7 under Electron's Node; default environment `node`; DOM tests opt in with `// @vitest-environment jsdom`; `restoreMocks`; test and hook timeouts 20 s | `vitest.config.ts` |
+| Scope | `tests/**/*.test.ts(x)`: 127 files on 28 Oct 2026; **1,491 tests passing** at pass 18 (`17f12eb`) | `docs/PASSES.md` |
+| Helpers | `createTestDb()` (in-memory, every migration, partner, manager and staff seeded); `createTestIpc(db)` (real registry, `signInAs`, fails an unaudited write); `actorFor(role)` | `tests/helpers/db.ts`, `tests/helpers/ipc.ts` |
+| Contract | Every channel has a handler and vice versa; flags valid | `tests/contract.test.ts` |
+| Slots | Every route, settings section, client-file tab and setup step renders without `console.error` | `tests/renderer/slots.test.tsx` |
+| Network | Integrations are tested against stand-ins (`HttpGet`, `Connect`, `FetchLike`, a local SMTP server with a throwaway certificate); no test calls a real service | `companies-house/http.ts:1-6`, `tests/main/comms/test-cert.ts` |
+| Coverage | **Not measured.** No `@vitest/coverage-*` package; no thresholds | `package.json`, `vitest.config.ts` |
+
+**GAP-TRD-24.** There is no coverage measurement. **Target:** `@vitest/coverage-v8`, reported in CI, with a floor for `src/main/access`, `src/main/auth`, `src/main/security`, `src/main/backup` and `src/main/licence` (for example 90 % of lines), and no fall in the overall figure without a note in `docs/PASSES.md`.
+
+### 12.3 Smoke test (`scripts/smoke.mjs`, `e2e/smoke.mjs`)
+
+- Requires a built `out/`. It runs under `xvfb-run` when Linux has no display.
+- Playwright `_electron.launch` runs `electron .` from the repository root, so it tests the **unpackaged** build, with a fresh temporary `AETERNA_DATA_DIR`. As root on Linux it adds `--no-sandbox` (`e2e/smoke.mjs:46`).
+- Flow: setup wizard (firm and first partner, remaining steps skipped), sign out, open the invitation page and come back, sign in again. Then every non-dev route in Day and in Night, Go to… (Ctrl+K), every client-file tab and every settings section.
+- It fails on any console error or page error. Screenshots go to `test-results/smoke/`.
+
+**GAP-TRD-23.** The smoke test is not in CI, and it exercises the unpackaged app (developer tools allowed, development signing key trusted, sandbox off when run as root). Behaviour that only exists when packaged is checked only by scripts: fuses, asar integrity, `dev.firstUser` refusal and the published-keys-only licence trust. Nothing drives the installed app end to end. **Target:** run the smoke test in CI against `release/win-unpacked` on Windows, with the sandbox on.
+
+### 12.4 Packaging (`electron-builder.yml`)
+
+| Setting | Value |
+|---|---|
+| `appId` / `productName` | `uk.co.bitopi.aeternacrm` / `AETERNA CRM`. Both must never change: upgrades and the data folder depend on them (`docs/RELEASING.md` §1). |
+| `files` | `out/**/*`, excluding `**/*.map` and the SQLite module's C sources, objects and `test_extension.node` |
+| `asar` / `asarUnpack` | `true` / native binaries and the SQLite module |
+| `extraResources` | `build/dictionaries/*.bdic` → `dictionaries` |
+| `electronLanguages` | `en-GB`, `en-US` |
+| `publish` | `null` (no update feed, manual full installers) |
+| Windows | NSIS x64; `oneClick: false`; `perMachine: false` (per user, no administrator); desktop and Start-menu shortcuts; `deleteAppDataOnUninstall: false`; `include: build/installer.nsh` (keep data unless "Also remove my data"); `differentialPackage: false` |
+| macOS (configured, not built) | dmg arm64 and x64; hardened runtime; entitlements; `notarize: true`; unsigned fallback `build/mac-unsigned.yml` |
+| Signing | **None.** Windows signs only if `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` exist; they don't. |
+
+Last installer: pass 19 (`17f12eb`), `release/AETERNA CRM Setup 1.0.0.exe`, 93,704,728 bytes, SHA-256 `4b53af94bdf2480516b7932d98d0ea13973d2fd1b3156d5417a61ea956c4b9e3` (matches `release/SHA256SUMS.txt` and `docs/PASSES.md`). It was built on Linux with `npm run dist:win:linux`, which fetches the SQLite module's Windows build with `prebuild-install`.
+
+**GAP-TRD-26 (low).** `prebuild-install` and its dependency tree (`tar-fs`, `simple-get`, `rc`, `tunnel-agent` and others) are runtime dependencies of `better-sqlite3-multiple-ciphers`, so they ship inside `app.asar` (193 modules listed), although the installed app never runs them. **Target:** exclude them in `files`, verified by the asar listing in the installer pass.
+
+### 12.5 Release helper scripts (`scripts/release/`)
+
+| Script | Does |
+|---|---|
+| `binary-arch.mjs` | Checks an exe or `.node` is the expected architecture (PE or Mach-O) |
+| `fuses.mjs` | Reads the fuse wire bytes after the sentinel and compares them with `EXPECTED` |
+| `asar-tamper-check.mjs` | Edits a copy of `app.asar` and proves the packaged app refuses to start |
+| `checksums.mjs` | Writes `SHA256SUMS.txt` |
+| `build-win-on-linux.mjs`, `wine-standin.mjs` | Cross-build an unsigned Windows installer on Linux |
+| `make-icons.mjs` | Renders `build/icon.svg` to every icon format |
+
+### 12.6 CI workflow (`.github/workflows/build.yml`) and its status
+
+| Job | Trigger | Steps |
+|---|---|---|
+| `checks` (ubuntu-latest, 30 min) | push to `main`, tags `v*`, every pull request, manual | `npm ci`, typecheck, lint, test |
+| `windows` (windows-latest, 60 min) | tags `v*` or manual with `installers` | `npm ci`, typecheck, lint, test, `electron-vite build`, `electron-builder --win`, architecture and fuse checks, tamper check, checksums, artifact kept 30 days |
+| `mac` | `if: ${{ false }}` (off) | — |
+
+Permissions are `contents: read`. Actions are pinned by major tag (`actions/checkout@v4`, `setup-node@v4`, `upload-artifact@v4`), not by commit SHA.
+
+**Run history** on `miniumquasar/aterna-crm` (origin), read with `gh run list` and `gh run view` on 28 Oct 2026. All runs were `pull_request` events from `claude/aeterna-crm-build`:
+
+| Run | Commit | Result |
+|---|---|---|
+| 40557957731 | `6d2c136` | success (checks) |
+| 40561008563 | `ad83b0d` | success (checks); **last green run** |
+| 40562301603 | `e610fdb` | cancelled |
+| 40562798306 | `b054534` | **failure**: `npm test` (3 of 1,412 tests). The failing tests are in `tests/main/comms/email.test.ts` (SMTP send tests timed out at 20 s), and three unhandled errors were `ERR_OSSL_ASN1_INVALID_INTEGER` while loading the test certificate. |
+| 40565445516 … 40584974985 | `ce879d8`, `7f91a11`, `62dc673`, `dc609f9`, `5571469` | **failure in 3–5 s: "The job was not started because recent account payments have failed or your spending limit needs to be increased."** |
+
+The `windows` job has **never run** on this repository: no tag has been pushed and no manual run made. The second remote, `aeterna` (`miniumquasar/aeterna-crm`), has runs on a `main` whose commits are not in this history, so they are not evidence for this code.
+
+A likely cause of the `b054534` failure, read from `tests/main/comms/test-cert.ts:38-42` and **not confirmed**: the certificate serial is 8 random bytes with only the top bit cleared. When the first byte is `0x00` and the second is below `0x80`, the DER `INTEGER` is non-minimal, and Electron's BoringSSL rejects that as `INVALID_INTEGER`. That would be a 1-in-512 flake per run.
+
+**GAP-TRD-21 (high for release).**
+- CI has not produced a green run on any commit after `ad83b0d`: one test failure, then no runs at all because of account billing.
+- `push` triggers only on `main`, which holds only `Initial commit` (`git log origin/main`), while the work is on `claude/aeterna-crm-build`.
+- There is no static analysis (CodeQL or similar) or secret-scanning configuration.
+
+**Required:**
+1. Restore GitHub Actions billing.
+2. Make `checks` green on the release commit.
+3. Diagnose and fix the certificate fixture (generate a minimal positive serial).
+4. Merge to `main`, or add the release branch to the triggers.
+5. Pin actions by SHA.
+6. Add CodeQL (JavaScript/TypeScript) and secret scanning.
+
+**GAP-TRD-22 (high for release).** No installer has been built on the Windows runner. The only installers (passes 17 and 19) come from the Linux cross-build, which `docs/RELEASING.md` §2 says to "use … to try the installer; publish the Windows machine's". **Required:** a tagged or manual run of the `windows` job, with its artifact's SHA-256 recorded as an installer pass, before publishing.
+
+---
+
+## 13. Production-readiness checklist
+
+| Standard | Status | Evidence | GAP |
+|---|---|---|---|
+| Exact dependency pins and committed lockfile | current | `package.json`, `package-lock.json` | — |
+| Lockfile consistent with manifest | gap | §2.5 | GAP-TRD-05 |
+| Declared and pinned Node version | gap | §2.6 | GAP-TRD-06 |
+| No known high or critical advisories in shipped code | gap | §2.7 | GAP-TRD-01, -02 |
+| Dependency audit gate in CI (`npm audit --omit=dev --audit-level=high` or equivalent) | **target** (absent) | `build.yml` has no audit step | GAP-TRD-04 |
+| Automated dependency updates (Dependabot or Renovate) | **target** (absent) | `.github/` holds only `workflows/build.yml` | GAP-TRD-04 |
+| SBOM and third-party licence inventory for the installer | **target** (absent) | no CycloneDX or SPDX step | GAP-TRD-04 |
+| Pre-commit hooks (lint, typecheck, secret scan) | **target** (absent) | no `husky`, `lint-staged` or `.pre-commit-config`; `.git/hooks` holds only samples | GAP-TRD-20 |
+| CI green on the release commit | gap | §12.6 | GAP-TRD-21 |
+| Windows-built installer from CI | gap | §12.6 | GAP-TRD-22 |
+| End-to-end test of the packaged app in CI | gap | §12.3 | GAP-TRD-23 |
+| Test coverage measured with a floor | **target** (absent) | §12.2 | GAP-TRD-24 |
+| Code signing (Windows Authenticode; macOS Developer ID and notarisation) | **target** (absent) | `electron-builder.yml`; `docs/RELEASING.md` §5; PRD GAP-12 | GAP-TRD-25 |
+| Signed or otherwise authenticated checksums | **target** (absent) | `SHA256SUMS.txt` is plain text | GAP-TRD-25 |
+| Reproducible build provenance (build attestation) | **target** (absent) | — | GAP-TRD-25 |
+| Strict TypeScript | current, with gaps | §3.2 | GAP-TRD-07 |
+| Enforced architectural boundaries | current, with gaps | §4.6 | GAP-TRD-08 |
+| Runtime validation of every IPC request | gap | §5.9 | GAP-TRD-09 |
+| Electron security checklist: isolation, sandbox, no Node, CSP, navigation and permission lock-down, fuses, asar integrity | current, with gaps | §9.8, §9.9 | GAP-TRD-01, -11, -12 |
+| Encryption at rest | current | §9.2 to §9.6 | PRD GAP-14 |
+| Tamper-evident audit log | current, with a gap | §9.7 | GAP-TRD-15 |
+| No telemetry; crash reports local | current | §9.14 | — |
+| Secret-free logs, tested | gap | §9.14 | GAP-TRD-18 |
+| Second factor for privileged roles | **target** (absent) | §8.7 | PRD GAP-06 |
+| Request timeouts on every outbound call | gap | §10.1 | GAP-TRD-14 |
+| Single egress register; consistent proxy support | gap | §10.6 | GAP-TRD-13 |
+| Test hooks inert in production | gap | §11 | GAP-TRD-17 |
+
+---
+
+## 14. GAP register
+
+| ID | Area | Gap | Required | Severity |
+|---|---|---|---|---|
+| GAP-TRD-01 | Dependencies | Shipped Electron 41.2.1 has published advisories, including context-isolation and `contextBridge` bypasses fixed in 41.2.2 (`npm audit`, 28 Oct 2026) | Upgrade to a patched Electron, rerun the full check and installer passes, re-verify fuses | High |
+| GAP-TRD-02 | Dependencies | Shipped `nodemailer` 10.0.15 (address parser, fixed in 10.1.4) and `exceljs` 4.4.0 through `uuid` 8.3.2 carry advisories | Upgrade `nodemailer`; assess and record the `exceljs`/`uuid` exposure | Medium |
+| GAP-TRD-03 | Dependencies | Dev toolchain advisories: `vite` 7.3.6, `vitest` 3.2.7 (`tinypool` critical), `extract-zip` | Upgrade within compatibility | Medium |
+| GAP-TRD-04 | Supply chain | No audit gate, no Dependabot or Renovate, no SBOM | Add `npm audit --omit=dev --audit-level=high` to CI, an update bot, and an SBOM per installer | Medium |
+| GAP-TRD-05 | Dependencies | `package-lock.json` root lists 7 renderer libraries as `dependencies`; `package.json` has them as `devDependencies` | Regenerate the lockfile | Low |
+| GAP-TRD-06 | Toolchain | `engines` `>=22` looser than tool minimums (22.12, and 22.22.2 for jsdom); tests run on Electron's Node 24.14.1, outside jsdom's range; no `.nvmrc` | True minimum in `engines`, `.nvmrc`, jsdom range resolved | Low |
+| GAP-TRD-07 | TypeScript | No `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`; `.mjs` scripts and e2e not type-checked | Turn on the flags; check JS scripts | Low |
+| GAP-TRD-08 | Architecture | Boundaries partly lint-enforced: bare Node built-ins in renderer and shared, preload → main, main-internal layering and cycles not checked | Extend lint rules; add a cycle and layer check | Low |
+| GAP-TRD-09 | IPC | No runtime request schema; validation by hand per handler | Schema per channel in `dispatch()`, or a malformed-input test over all 278 channels | Medium |
+| GAP-TRD-10 | Performance | Synchronous scrypt (sign-in about 100 ms, vault about 0.5 s) and SQLite on the main thread block IPC | Async scrypt or a worker; a main-thread budget in `06_Plan` | Low |
+| GAP-TRD-11 | CSP | `style-src 'unsafe-inline'`; CSP as a meta tag only | Remove, or record as an accepted risk; header with GAP-TRD-12 | Low |
+| GAP-TRD-12 | Electron | Renderer served from `file://`; `grantFileProtocolExtraPrivileges` fuse on | Custom privileged scheme; fuse off | Medium |
+| GAP-TRD-13 | Network | No single egress register or test; Companies House (Node `https`) and SMTP ignore the OS proxy while Graph and Resend (`net.fetch`) follow it | `egress.ts` plus a test; one proxy decision | Low |
+| GAP-TRD-14 | Network | No timeout on Microsoft token, Graph and Resend calls | 30 s `AbortSignal` per request | Low |
+| GAP-TRD-15 | Audit | Hash chain unkeyed; recomputable by anyone holding the key file | HMAC with a key not beside the database, or an external anchor of the head | Medium |
+| GAP-TRD-16 | Encryption | Database key in plain JSON beside the database | See PRD GAP-14 (DPAPI or OS keychain) | Medium |
+| GAP-TRD-17 | Configuration | `AETERNA_DATA_DIR` honoured by installed copies | Ignore when packaged, or support and surface it | Low |
+| GAP-TRD-18 | Logging | Logs and crash reports unencrypted; secret-free logging untested | Leak test over logs; documented retention | Low |
+| GAP-TRD-19 | Assistant | Ollama loopback endpoint unauthenticated | Accept in the threat model, or verify the responder | Low |
+| GAP-TRD-20 | Process | No pre-commit hooks or local secret scan | Hooks for lint, typecheck and secret scan | Low |
+| GAP-TRD-21 | CI | No green run after `ad83b0d`: `b054534` failed 3 SMTP tests (probably the certificate serial fixture), later runs not started (account billing); `push` only on `main`; actions pinned by tag; no CodeQL or secret scanning | Restore billing; fix the fixture; green on the release commit; triggers; SHA pins; CodeQL | High (release) |
+| GAP-TRD-22 | Release | Windows CI job never run; installers only from the Linux cross-build | Build, check and record a Windows-runner installer before publishing | High (release) |
+| GAP-TRD-23 | Testing | Smoke not in CI; tests the unpackaged app (`--no-sandbox` as root) | Packaged-app smoke on Windows in CI, sandbox on | Medium |
+| GAP-TRD-24 | Testing | No coverage measurement or floor | `@vitest/coverage-v8` with floors for security-critical folders | Low |
+| GAP-TRD-25 | Release | Unsigned installer and app; plain checksums; no provenance; macOS not built (PRD GAP-12) | Code signing when a certificate exists; signed checksums or attestation | High (public release) |
+| GAP-TRD-26 | Packaging | `prebuild-install` and its tree ship in `app.asar` unused | Exclude in `files`; verify in the installer pass | Low |
+| GAP-TRD-27 | Documentation | `public-keys.ts:10-14` comment says no key is configured; `docs/ARCHITECTURE.md` lists a `preferences` store that doesn't exist and omits the `1150` analytics migration range | Correct the comment and fold the corrections into the numbered set | Low |

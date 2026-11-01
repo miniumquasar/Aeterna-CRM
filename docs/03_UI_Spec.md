@@ -1,0 +1,1015 @@
+# 03 — UI Specification (Design System)
+
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, code as at `8a01ebf` (the branch head `50457fa` adds only the numbered documents under `docs/`); last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **Owner:** the *design* domain (`docs/DOMAINS.md`, "design — theme, design system, shell")
+
+> **How this document relates to the others.** This is the third of the numbered specification set (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code: every statement of current behaviour cites the file it comes from. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and who owns what) remain the detailed references.** The palette study (`docs/design/PALETTES.md`, `palettes.json`, `validate.py`, `validation.txt`) remains the source of the colour values and their rationale; this document records how the code applies them. Where this document and the code disagree, the code describes what happens today and this document describes what is required.
+
+## Status markers used throughout
+
+| Marker | Meaning |
+|---|---|
+| **Current** | The code does this today. A path (and line where useful) says where. |
+| **Target** | Required for production but not built, or not yet proven. |
+| **GAP-UI-nn** | The code falls short of a production standard, is inconsistent with itself, or disagrees with a shipped document. Each is listed again in §10. |
+
+All paths below are relative to the repository root. `ui/` means `src/renderer/src/components/ui/`.
+
+---
+
+## 1. Scope, users and principles
+
+### 1.1 Who the interface is for
+
+| Persona | Source | What the design system must serve |
+|---|---|---|
+| Partners, managers and staff at small UK accounting practices | `src/shared/domain/roles.ts` (roles), `ROLE_LABELS` shown in the sidebar footer (`components/layout/Sidebar.tsx`) | Full working days in one window: dense tables, long review sessions, Day and Night, modest office PCs and remote-desktop sessions (Lite effects) |
+| Bitopi Services Limited, the vendor who issues licences | `tools/licence-generator/`; licence UI in `components/licence/` | Licence status, key entry and read-only explanations are part of the shell (banner, `WriteButton`, `ReadOnlyNote`) |
+
+The vendor's legal name is not recorded in the code (`src/shared/product.ts` says `Bitopi`); see `docs/01_PRD.md` GAP-01.
+
+### 1.2 Design principles (from the palette study, applied by the code)
+
+| Principle | Where it comes from | How the code enforces it |
+|---|---|---|
+| The accent means action and selection only | `PALETTES.md` §2.1 | Semantic hues are re-tuned per palette away from the accent (`palettes.json`); `validate.py` checks accent vs each semantic colour ΔE2000 ≥ 10 |
+| Calm across a ten-hour day; nothing moves unless the user does something | `PALETTES.md` §2.2 | Static glows (`styles/glass.css` `.app-backdrop`); one orchestrated moment: stat tiles count up once per session (`ui/countUp.ts`) |
+| Ink that photocopies | `PALETTES.md` §2.3 | Print always uses Day tokens with opaque surfaces and `accentActive` as ink (`src/shared/theme/variables.ts` `printVariables`, `src/renderer/src/theme/apply.ts`) |
+| No traffic-light overload | `PALETTES.md` §2.4 | Status is a dot plus a word in a soft pill (`ui/GlassBadge.tsx`); negatives in brackets, not red (`ui/Amount.tsx`); `GlassTable` exposes no per-row colour prop (`ui/GlassTable.tsx`) |
+| Measured, not eyeballed | `PALETTES.md` §2.5 | `docs/design/validate.py` (`PALETTES.md` line 7 says 920 checks; the summary table in `validation.txt` totals 1,024, i.e. 64 per palette and mode — the two figures disagree and the count is unverified), `tests/shared/design/palettes.test.ts`, `tests/shared/design/combinations.test.ts` |
+| Screens use the design system and nothing else for surfaces and controls | `ui/index.ts` header; `docs/ARCHITECTURE.md` "The design system" | Convention and review; not lint-enforced (see GAP-UI-11) |
+
+### 1.3 Files that make up the design system
+
+| Layer | Files |
+|---|---|
+| Theme data (shared by main and renderer) | `src/shared/theme/palettes.ts`, `appearance.ts`, `variables.ts`, `colour.ts` |
+| Theme application (renderer) | `src/renderer/src/theme/ThemeProvider.tsx`, `apply.ts`, `ThemeScope.tsx`, `context.ts`, `motion.ts`, `storage.ts` |
+| Theme persistence and window colours (main) | `src/main/ipc/appearance.ts` (`appearance.get`, `appearance.set`, event `appearance.osChanged`), `src/main/preferences/appearance.ts`, `src/main/app/window.ts` |
+| Styles | `src/renderer/src/styles/index.css` (fallback tokens, effects, density, base), `glass.css` (surfaces, buttons, fields, forced colours), `fonts.css`, `print.css` |
+| Tailwind | `tailwind.config.ts` |
+| Fonts | `src/renderer/src/assets/fonts/` (`InterVariable-latin.woff2`, `SourceSerif4Variable-latin.woff2`, both OFL texts, `SOURCES.txt`) |
+| Components | `ui/` (exported from `ui/index.ts`), `components/layout/`, `components/licence/`, `components/session/`, `components/system/`, `components/notifications/`, `components/recovery/` |
+| Review surface | `src/renderer/src/screens/system/DesignGallery.tsx` (route `design`, `devOnly: true`, `src/renderer/src/navigation/routes.ts:133`) |
+| Tests | `tests/shared/design/palettes.test.ts`, `combinations.test.ts`, `theme.test.ts`, `palette-checks.ts`; `tests/renderer/design/components.test.tsx`, `shell.test.tsx`; `tests/renderer/ui.test.tsx` |
+
+---
+
+## 2. Colour
+
+### 2.1 How a theme reaches the screen
+
+1. **Data.** `src/shared/theme/palettes.ts` holds `PALETTE_STUDY`: eight palettes, each with `day` and `night` sets of the study's 35 tokens, "exactly as docs/design/palettes.json gives them" (file header). A test checks the two agree (`tests/shared/design/palettes.test.ts`). At the time of writing all 824 colour values in `palettes.ts` match `palettes.json` in order.
+2. **Derived values.** `modeTokens()` (`palettes.ts:809`) adds `scheme` (`light` | `dark`), `window` (= `backdropVia`), `solid` (opaque surfaces from `solidSurfaces()`, source-over flattened over `backdropVia`), `backdrop`, `glow`, the alphas, and aliases `textSubtle` (= `textFaint`), `onAccent` (= `accentFg`), `accentText` (= `focus`).
+3. **CSS variables.** `themeVariables(tokens, { effects, reduceTransparency })` (`variables.ts`) writes every colour as `R G B` channels (so Tailwind opacity modifiers work) plus a `-alpha` variable for translucent tokens, applying the glass level (§3.3).
+4. **Application.** `applyTheme()` (`src/renderer/src/theme/apply.ts`) sets the variables and these data attributes on `<html>`: `data-mode` (`day` | `night`), `data-palette`, `data-scheme` (`light` | `dark`), `data-effects`, `data-density`, `data-motion` (`full` | `reduce`), `data-transparency` (`full` | `reduce`), `data-theme="on"`; and sets `color-scheme`. It also writes a `<style id="aeterna-print-theme" media="print">` carrying the Day print variables marked `!important`.
+5. **Tailwind** reads only those variables (§2.4).
+6. **First paint.** `index.html` starts with `data-mode="night" data-palette="burgundy"`; `styles/index.css` `:root` holds Burgundy Night Balanced values as a fallback; `<html>` stays transparent until `data-theme` is set, so the window's own background (set by main from the saved theme, `src/main/app/window.ts`, `windowColours()`) shows and nothing flashes. The renderer caches preferences in `localStorage` key `aeterna.appearance` (`theme/storage.ts`); the database copy wins once read.
+7. **Scoped themes.** `<ThemeScope palette mode effects>` (`theme/ThemeScope.tsx`) sets another palette's variables on a wrapper with `data-theme-scope`, `data-mode`, `data-scheme`, `data-palette`, for the Settings → Appearance previews and the design gallery. Rule in its header: never use `dark:` classes inside a scope.
+
+### 2.2 The token set and its CSS variables
+
+Every token below exists for every palette in both modes. "TW" is the Tailwind colour name (§2.4).
+
+| Study token | Meaning (`palettes.ts` `StudyTokens`) | CSS variable(s) (`variables.ts`) | TW |
+|---|---|---|---|
+| `backdropFrom`, `backdropVia`, `backdropTo` | The 145° backdrop gradient: top left, middle, bottom right | `--backdrop-1`, `--backdrop-2`, `--backdrop-3`; `--window` (= `backdropVia`) | `window` |
+| `glowA`, `glowB` | Two blurred ambient glows: top left, bottom centre | `--glow-1`, `--glow-1-alpha`, `--glow-2`, `--glow-2-alpha` | — |
+| `surface` | L1 glass (panels) | `--surface`, `--surface-alpha` (scaled by effects level) | — (TW `surface` is the opaque `--solid-surface`) |
+| `surfaceRaised` | L2 glass on L1 (cards) | `--surface-raised`, `--surface-raised-alpha` | — (TW `surface-raised` is `--solid-raised`) |
+| `surfaceSunken` | Wells: inputs, tracks | `--surface-sunken`, `--surface-sunken-alpha` | — (TW `surface-sunken` is `--solid-sunken`) |
+| `border` | Hairline on every glass layer | `--border`, `--border-alpha` (becomes `borderStrong` under Reduce transparency) | `line` |
+| `borderStrong` | Inputs; Reduce transparency | `--border-strong`, `--border-strong-alpha` | `line-strong` |
+| `highlight` | 1px inner highlight on a surface's top edge | `--highlight`, `--highlight-alpha` | `highlight` |
+| `shadow` | Colour and strength of depth shadows | `--shadow`, `--shadow-alpha` | `shadow` |
+| `text` | Body text (≥ 7:1 target) | `--text` | `fg` |
+| `textMuted` | Secondary text (≥ 4.5:1) | `--text-muted` | `fg-muted` |
+| `textFaint` | Non-essential text only (≥ 3:1) | `--text-subtle`, `--text-faint` | `fg-subtle`, `fg-faint` |
+| `accent` | Brand fill: primary actions, selection | `--accent` | `accent` |
+| `accentHover`, `accentActive` | Hover and pressed steps | `--accent-hover`, `--accent-active` | `accent-hover`, `accent-active` |
+| `accentFg` | Text on the accent | `--on-accent`, `--accent-fg` | `accent-fg` |
+| `accentSoft` | Selection tint | `--accent-soft`, `--accent-soft-alpha` | `accent-soft` (translucent) |
+| `accent2` | Quiet second highlight (≥ 3:1 as a graphic) | `--accent-2` | `accent2` |
+| `accentGradientFrom`, `accentGradientTo` | Primary button and swatch gradient ends | `--accent-gradient-from`, `--accent-gradient-to` | `accent-from`, `accent-to` |
+| `focus` | Focus ring; also the accent as text on glass (≥ 4.5:1) | `--focus`, `--accent-text` | `focus`, `accent-text` |
+| `success`, `warning`, `danger`, `info` | Semantic colours, readable as text (≥ 4.5:1) | `--success` … `--info` | `success` … `info` |
+| `successSoft` … `infoSoft` | Their pill tints | `--success-soft`, `--success-soft-alpha` … | `success-soft` … (translucent) |
+| `chart[0..7]` | Eight categorical colours | `--chart-1` … `--chart-8` | `chart-1` … `chart-8` |
+| `chartSequential[0..4]` | Five steps of the accent hue | `--chart-seq-1` … `--chart-seq-5` | `seq-1` … `seq-5` |
+| `chartDiverging[0..4]` | Cool pole, inner cool, grey midpoint, inner warm, warm pole | `--chart-div-1` … `--chart-div-5` | `div-1` … `div-5` |
+| (derived) `solid.surface`, `solid.surfaceRaised`, `solid.surfaceSunken`, `solid.selected` | Glass layers made opaque | `--solid-surface`, `--solid-raised`, `--solid-sunken`, `--solid-selected` | `surface`, `surface-raised`, `surface-sunken`, `surface-selected` |
+
+**Rule (current, `docs/BUILDING.md` "Domain-specific hooks", design; the `variables.ts` header itself does not state it):** the CSS variable names in `variables.ts` are a stable contract. `ModeTokens` may be extended only if every use is updated.
+
+### 2.3 Variables built from the tokens
+
+Declared on `:root` and on every `[data-theme-scope]` so previews take their own palette (`styles/index.css`, `styles/glass.css`).
+
+| Variable | Value | Source |
+|---|---|---|
+| `--elev-1` | `0 1px 2px` shadow at 0.4 × `--shadow-alpha` | `index.css` |
+| `--elev-2` | `0 12px 32px -12px` shadow | `index.css` |
+| `--elev-3` | `0 32px 64px -24px` shadow (Full only, via `--glass-depth`) | `index.css` |
+| `--elev-pop` | `0 24px 64px -20px` shadow at 2 × alpha, capped at 1 | `index.css` |
+| `--glass-depth` | Balanced: `elev-1, elev-2`; Full: `elev-1, elev-2, elev-3`; Lite and Reduce transparency: `elev-2` | `index.css` |
+| `--inner-highlight` | `inset 0 1px 0 0` in `--highlight` | `index.css` |
+| `--hairline`, `--hairline-strong` | `--border` / `--border-strong` at their own alpha | `index.css` |
+| `--scrim` | `--shadow` at 0.3 (Day), 0.5 (`[data-scheme='dark']`) | `index.css` |
+| `--sheen`, `--sheen-colour` | Specular gradient strength: 0, or Full 0.1 (light) / 0.06 (dark); colour white | `index.css` |
+| `--glass-blur`, `--glass-blur-pop`, `--glass-saturate`, `--grain-opacity` | Per effects level (§3.3) | `index.css` |
+| `--titlebar-height` | `40px` (matches `TITLE_BAR_HEIGHT = 40`, `src/main/app/window.ts:29`) | `index.css` |
+| `--row-h`, `--pad-sm`, `--pad-md`, `--pad-lg`, `--gap-section` | Per density (§3.6) | `index.css` |
+| `--hover-lift`, `--hover-shade`, `--press-shade` | Light: `0px`, 0.08, 0.14. Dark: `-1px`, 0, 0.12 | `glass.css` |
+| `--danger-fill`, `--danger-ink`, `--danger-edge` | Light: solid danger, white ink, no edge. Dark: danger-soft fill, danger ink, danger edge at 0.45 | `glass.css` |
+| `--grain-blend` | Light `soft-light`, dark `overlay` | `glass.css` |
+| `--segment-on`, `--header-fill`, `--track-off` | Chosen segment, frosted table header, switch-off track, per scheme | `glass.css` |
+| `--tint` | Tone tint inside `.glass` (`.tint-*` classes) | `glass.css` |
+| `--spec-x`, `--spec-y` | Pointer position for the specular layer | `ui/specular.ts` |
+
+### 2.4 Tailwind mapping
+
+**Current (`tailwind.config.ts`):** `theme.colors` is **replaced, not extended**. There is no `bg-red-500` or any default palette. The only literal colours are `transparent`, `current`, `inherit`, `white` (`#ffffff`) and `black` (`#000000`).
+
+| TW name | Reads | Notes |
+|---|---|---|
+| `window` | `--window` | |
+| `surface`, `surface-raised`, `surface-sunken`, `surface-selected` | `--solid-*` | Opaque, for sticky bars and the skip link. Glass itself is the `.glass`, `.glass-raised`, `.glass-sunken` classes |
+| `line`, `line-strong` | `--border`, `--border-strong` | The channel only: the token's own alpha is **not** applied, so always give an opacity (`border-line/20`) or use `.hairline` / `.hairline-strong` |
+| `highlight`, `shadow` | `--highlight`, `--shadow` | Channel only |
+| `fg`, `fg-muted`, `fg-subtle`, `fg-faint` | Text levels | |
+| `accent`, `accent-hover`, `accent-active`, `accent-fg`, `accent-text`, `accent-from`, `accent-to` | Accent family | `accent-fg` reads `--on-accent` |
+| `accent-soft`, `success-soft`, `warning-soft`, `danger-soft`, `info-soft` | `translucent()` helper | Token alpha × any opacity modifier: `bg-success-soft/50` = `alpha × 0.5` |
+| `accent2`, `success`, `warning`, `danger`, `info`, `focus` | Channels | |
+| `chart-1…8`, `seq-1…5`, `div-1…5` | Chart variables | |
+
+`darkMode: ['selector', '[data-scheme="dark"]']`. No `dark:` utility class is used in the renderer at baseline (the only occurrence of `dark:` is the warning in `theme/ThemeScope.tsx`'s header); the scheme-dependent behaviour is carried by the variables in §2.3 instead.
+
+### 2.5 The eight palettes
+
+`PALETTE_IDS = ['burgundy', 'sapphire', 'emerald', 'graphite', 'indigo', 'onyx', 'aubergine', 'petrol']`; `DEFAULT_PALETTE = 'burgundy'` (`palettes.ts:17–20`). An unknown id falls back to Burgundy (`paletteFor()`).
+
+| Id | Name (Settings → Appearance) | Tagline | Swatches (deep, accent, sheen) | Day accent | Night accent | Semantic hue moved away from the accent (`PALETTES.md` §6a) |
+|---|---|---|---|---|---|---|
+| `burgundy` (default) | Burgundy & Slate | Traditional, law-firm | `#6a0f29` `#be123c` `#e7b8a1` | `#8f1237` | `#d3395d` | danger → vermilion |
+| `sapphire` | Sapphire | Calm and trusted | `#1e3a8a` `#2563eb` `#60a5fa` | `#2563eb` | `#336cea` | info → teal |
+| `emerald` | Emerald & Gold | Classic accounting, premium | `#065f46` `#10b981` `#d5b04d` | `#047857` | `#06855b` | success → leaf green |
+| `graphite` | Graphite & Copper | Understated, modern | `#44403c` `#c2410c` `#f3c08b` | `#c2410c` | `#c45000` | danger → carmine, warning → ochre |
+| `indigo` | Indigo | Clean, single hue | `#3730a3` `#6366f1` `#a5b4fc` | `#4f46e5` | `#6063eb` | info → cyan |
+| `onyx` | Onyx & Champagne | Black-tie, quietly opulent | `#15130f` `#cdb17a` `#d9dbe0` | `#856112` | `#d4b169` | warning → amber |
+| `aubergine` | Aubergine & Rose Gold | Boutique, private client | `#3b1438` `#8e3a7f` `#e3aa98` | `#7a3165` | `#b25196` | none critical |
+| `petrol` | Petrol & Pearl | Heritage, deep and composed | `#0e3640` `#2a7f90` `#e8e1d8` | `#086174` | `#017f95` | info → indigo-blue |
+
+The tables below are every token of every palette in both modes, generated from `docs/design/palettes.json` (identical to `PALETTE_STUDY` in `src/shared/theme/palettes.ts`). Chart arrays are listed in index order: `chart` slots 1–8; `chartSequential` light to dark (Day maps low values to index 0, Night to index 4); `chartDiverging` cool pole, inner cool, grey midpoint, inner warm, warm pole. Translucent values are the **Balanced** level; §3.3 gives the scaling for Full and Lite.
+
+#### 2.5.1 Burgundy & Slate (`burgundy`) — default
+
+*Traditional, law-firm.* Swatches (deep, accent, sheen): `#6a0f29` `#be123c` `#e7b8a1`.
+
+| Token | Day | Night |
+|---|---|---|
+| `backdropFrom` | `#f3dfe8` | `#2b0a16` |
+| `backdropVia` | `#eceff7` | `#110a11` |
+| `backdropTo` | `#d9deec` | `#090a10` |
+| `glowA` | `rgba(234, 156, 184, 0.3)` | `rgba(150, 22, 60, 0.38)` |
+| `glowB` | `rgba(146, 162, 204, 0.24)` | `rgba(58, 80, 116, 0.26)` |
+| `surface` | `rgba(255, 255, 255, 0.6)` | `rgba(60, 18, 36, 0.5)` |
+| `surfaceRaised` | `rgba(255, 255, 255, 0.7)` | `rgba(255, 226, 238, 0.05)` |
+| `surfaceSunken` | `rgba(34, 36, 70, 0.055)` | `rgba(6, 2, 6, 0.32)` |
+| `border` | `rgba(46, 26, 52, 0.08)` | `rgba(255, 200, 222, 0.1)` |
+| `borderStrong` | `rgba(46, 26, 52, 0.16)` | `rgba(255, 200, 222, 0.2)` |
+| `highlight` | `rgba(255, 255, 255, 0.88)` | `rgba(255, 236, 244, 0.12)` |
+| `shadow` | `rgba(70, 24, 48, 0.12)` | `rgba(6, 0, 4, 0.55)` |
+| `text` | `#120f1a` | `#fbeef4` |
+| `textMuted` | `#5e525d` | `#c2acbf` |
+| `textFaint` | `#727382` | `#99879e` |
+| `accent` | `#8f1237` | `#d3395d` |
+| `accentHover` | `#7d042d` | `#d9345d` |
+| `accentActive` | `#690224` | `#be214c` |
+| `accentFg` | `#ffffff` | `#ffffff` |
+| `accentSoft` | `rgba(143, 18, 55, 0.08)` | `rgba(211, 57, 93, 0.2)` |
+| `accent2` | `#6f7f99` | `#9ba9c2` |
+| `accentGradientFrom` | `#6f0f2c` | `#9a1438` |
+| `accentGradientTo` | `#b54959` | `#d3395d` |
+| `focus` | `#b63154` | `#ed748f` |
+| `success` | `#016933` | `#65ba7e` |
+| `successSoft` | `rgba(1, 105, 51, 0.12)` | `rgba(101, 186, 126, 0.14)` |
+| `warning` | `#7d5302` | `#daa34f` |
+| `warningSoft` | `rgba(125, 83, 2, 0.12)` | `rgba(218, 163, 79, 0.14)` |
+| `danger` | `#b01c00` | `#ff8f79` |
+| `dangerSoft` | `rgba(176, 28, 0, 0.12)` | `rgba(255, 143, 121, 0.14)` |
+| `info` | `#2d5f8b` | `#7bafe0` |
+| `infoSoft` | `rgba(45, 95, 139, 0.12)` | `rgba(123, 175, 224, 0.14)` |
+| `chart` | `#a5033c` `#4685c2` `#46671b` `#8a4385` `#099272` `#8b6202` `#767ac9` `#c8643a` | `#e34a6a` `#5796d5` `#63853b` `#bb70b4` `#0d8b6d` `#bc891b` `#7074c3` `#c35e35` |
+| `chartSequential` | `#d18e98` `#c06373` `#a93752` `#831737` `#5b0020` | `#ffd0d6` `#f9a2af` `#e6798c` `#ca556d` `#a63a52` |
+| `chartDiverging` | `#4c81b7` `#8db6e0` `#dcdee3` `#f699a0` `#cc5665` | `#6298cf` `#456a91` `#46484c` `#a34e57` `#e66e7b` |
+
+#### 2.5.2 Sapphire (`sapphire`)
+
+*Calm and trusted.* Swatches (deep, accent, sheen): `#1e3a8a` `#2563eb` `#60a5fa`.
+
+| Token | Day | Night |
+|---|---|---|
+| `backdropFrom` | `#d2e3f9` | `#131e42` |
+| `backdropVia` | `#ebf1fa` | `#0b1429` |
+| `backdropTo` | `#d3dceb` | `#080f1e` |
+| `glowA` | `rgba(96, 165, 250, 0.24)` | `rgba(37, 99, 235, 0.2)` |
+| `glowB` | `rgba(30, 58, 138, 0.08)` | `rgba(96, 165, 250, 0.08)` |
+| `surface` | `rgba(255, 255, 255, 0.6)` | `rgba(18, 34, 84, 0.5)` |
+| `surfaceRaised` | `rgba(255, 255, 255, 0.7)` | `rgba(220, 232, 255, 0.05)` |
+| `surfaceSunken` | `rgba(20, 40, 90, 0.055)` | `rgba(2, 6, 18, 0.32)` |
+| `border` | `rgba(20, 40, 90, 0.08)` | `rgba(190, 210, 255, 0.1)` |
+| `borderStrong` | `rgba(20, 40, 90, 0.16)` | `rgba(190, 210, 255, 0.2)` |
+| `highlight` | `rgba(255, 255, 255, 0.88)` | `rgba(235, 242, 255, 0.12)` |
+| `shadow` | `rgba(20, 40, 90, 0.12)` | `rgba(0, 4, 16, 0.55)` |
+| `text` | `#0c1424` | `#eef3ff` |
+| `textMuted` | `#4e5869` | `#acbad0` |
+| `textFaint` | `#6b7788` | `#8394ab` |
+| `accent` | `#2563eb` | `#336cea` |
+| `accentHover` | `#1754db` | `#316df3` |
+| `accentActive` | `#0745cc` | `#2259d5` |
+| `accentFg` | `#ffffff` | `#ffffff` |
+| `accentSoft` | `rgba(37, 99, 235, 0.08)` | `rgba(51, 108, 234, 0.2)` |
+| `accent2` | `#2b83bd` | `#83b4f6` |
+| `accentGradientFrom` | `#1e3a8a` | `#1d4ed8` |
+| `accentGradientTo` | `#2563eb` | `#336cea` |
+| `focus` | `#1c5ad6` | `#61a4f7` |
+| `success` | `#02683f` | `#67c893` |
+| `successSoft` | `rgba(2, 104, 63, 0.12)` | `rgba(103, 200, 147, 0.14)` |
+| `warning` | `#7e5107` | `#e7a64c` |
+| `warningSoft` | `rgba(126, 81, 7, 0.12)` | `rgba(231, 166, 76, 0.14)` |
+| `danger` | `#b00c1e` | `#ff958d` |
+| `dangerSoft` | `rgba(176, 12, 30, 0.12)` | `rgba(255, 149, 141, 0.14)` |
+| `info` | `#01646d` | `#58c5d0` |
+| `infoSoft` | `rgba(1, 100, 109, 0.12)` | `rgba(88, 197, 208, 0.14)` |
+| `chart` | `#316de2` `#8e5f03` `#069171` `#a6501a` `#7858ab` `#758830` `#2388bd` `#c46076` | `#4683fa` `#ac761a` `#0bac87` `#cc621f` `#946cd2` `#768831` `#2f90c6` `#c66177` |
+| `chartSequential` | `#819fd6` `#557fcd` `#2c5dbd` `#144098` `#04266c` | `#cddffe` `#9dbffd` `#6e9ef9` `#4b7fe2` `#3362bc` |
+| `chartDiverging` | `#4e7bd0` `#8db1f4` `#dbdee3` `#e7a27b` `#bc652f` | `#6998f0` `#4b6daa` `#45484c` `#9d5e39` `#dc834e` |
+
+#### 2.5.3 Emerald & Gold (`emerald`)
+
+*Classic accounting, premium.* Swatches (deep, accent, sheen): `#065f46` `#10b981` `#d5b04d`.
+
+| Token | Day | Night |
+|---|---|---|
+| `backdropFrom` | `#cdefe5` | `#092823` |
+| `backdropVia` | `#eef5f2` | `#071816` |
+| `backdropTo` | `#d0dfe1` | `#08131a` |
+| `glowA` | `rgba(16, 185, 129, 0.14)` | `rgba(16, 185, 129, 0.08)` |
+| `glowB` | `rgba(213, 176, 77, 0.2)` | `rgba(213, 176, 77, 0.1)` |
+| `surface` | `rgba(255, 255, 255, 0.6)` | `rgba(8, 42, 36, 0.5)` |
+| `surfaceRaised` | `rgba(255, 255, 255, 0.7)` | `rgba(220, 255, 240, 0.05)` |
+| `surfaceSunken` | `rgba(10, 50, 40, 0.055)` | `rgba(0, 8, 6, 0.32)` |
+| `border` | `rgba(10, 50, 40, 0.08)` | `rgba(190, 255, 230, 0.1)` |
+| `borderStrong` | `rgba(10, 50, 40, 0.16)` | `rgba(190, 255, 230, 0.2)` |
+| `highlight` | `rgba(255, 255, 255, 0.88)` | `rgba(230, 255, 245, 0.12)` |
+| `shadow` | `rgba(10, 50, 40, 0.12)` | `rgba(0, 8, 6, 0.55)` |
+| `text` | `#0b1a16` | `#ecf7f2` |
+| `textMuted` | `#4a5d56` | `#a7bfb6` |
+| `textFaint` | `#6a7b79` | `#7e998f` |
+| `accent` | `#047857` | `#06855b` |
+| `accentHover` | `#03694c` | `#0f865c` |
+| `accentActive` | `#065b41` | `#06714d` |
+| `accentFg` | `#ffffff` | `#ffffff` |
+| `accentSoft` | `rgba(4, 120, 87, 0.08)` | `rgba(6, 133, 91, 0.2)` |
+| `accent2` | `#9d7a0a` | `#d5b04d` |
+| `accentGradientFrom` | `#065f46` | `#065f46` |
+| `accentGradientTo` | `#06855b` | `#06855b` |
+| `focus` | `#0b734f` | `#4fb584` |
+| `success` | `#36680b` | `#90c770` |
+| `successSoft` | `rgba(54, 104, 11, 0.12)` | `rgba(144, 199, 112, 0.14)` |
+| `warning` | `#864f07` | `#f1a657` |
+| `warningSoft` | `rgba(134, 79, 7, 0.12)` | `rgba(241, 166, 87, 0.14)` |
+| `danger` | `#b31120` | `#ff9991` |
+| `dangerSoft` | `rgba(179, 17, 32, 0.12)` | `rgba(255, 153, 145, 0.14)` |
+| `info` | `#216090` | `#80bef4` |
+| `infoSoft` | `rgba(33, 96, 144, 0.12)` | `rgba(128, 190, 244, 0.14)` |
+| `chart` | `#0b865c` `#8a3e01` `#a66db3` `#7a892f` `#5383c9` `#a07d0f` `#786bba` `#c8626c` | `#2c9b6f` `#cc651a` `#a66db3` `#7b8930` `#5483ca` `#a17d11` `#8577c8` `#c9626d` |
+| `chartSequential` | `#75ac90` `#3a936c` `#04754f` `#045539` `#003823` | `#bcebd2` `#86d0ac` `#4fb488` `#069767` `#0b7550` |
+| `chartDiverging` | `#0c8c92` `#72bec1` `#d9e0dd` `#eea08d` `#c4624a` | `#37a9af` `#29787c` `#444947` `#a35c4a` `#e47f66` |
+
+#### 2.5.4 Graphite & Copper (`graphite`)
+
+*Understated, modern.* Swatches (deep, accent, sheen): `#44403c` `#c2410c` `#f3c08b`.
+
+| Token | Day | Night |
+|---|---|---|
+| `backdropFrom` | `#e8e7e6` | `#262423` |
+| `backdropVia` | `#f3f2f1` | `#161415` |
+| `backdropTo` | `#dddfe4` | `#111013` |
+| `glowA` | `rgba(194, 65, 12, 0.08)` | `rgba(194, 65, 12, 0.12)` |
+| `glowB` | `rgba(120, 120, 135, 0.1)` | `rgba(160, 160, 175, 0.06)` |
+| `surface` | `rgba(255, 255, 255, 0.62)` | `rgba(44, 41, 40, 0.52)` |
+| `surfaceRaised` | `rgba(255, 255, 255, 0.72)` | `rgba(255, 245, 235, 0.05)` |
+| `surfaceSunken` | `rgba(40, 36, 34, 0.055)` | `rgba(0, 0, 0, 0.3)` |
+| `border` | `rgba(40, 36, 34, 0.08)` | `rgba(255, 240, 225, 0.1)` |
+| `borderStrong` | `rgba(40, 36, 34, 0.16)` | `rgba(255, 240, 225, 0.2)` |
+| `highlight` | `rgba(255, 255, 255, 0.88)` | `rgba(255, 248, 240, 0.12)` |
+| `shadow` | `rgba(40, 30, 24, 0.12)` | `rgba(0, 0, 0, 0.55)` |
+| `text` | `#1a1816` | `#f4f1ee` |
+| `textMuted` | `#5d5956` | `#bfb7b2` |
+| `textFaint` | `#7c7774` | `#9a9189` |
+| `accent` | `#c2410c` | `#c45000` |
+| `accentHover` | `#af3702` | `#c65207` |
+| `accentActive` | `#9a2f02` | `#a84504` |
+| `accentFg` | `#ffffff` | `#ffffff` |
+| `accentSoft` | `rgba(194, 65, 12, 0.08)` | `rgba(196, 80, 0, 0.2)` |
+| `accent2` | `#ad733e` | `#f0bf8c` |
+| `accentGradientFrom` | `#8a3410` | `#9a3412` |
+| `accentGradientTo` | `#c2410c` | `#c45000` |
+| `focus` | `#ac4709` | `#e88d58` |
+| `success` | `#1f6a37` | `#80ca90` |
+| `successSoft` | `rgba(31, 106, 55, 0.12)` | `rgba(128, 202, 144, 0.14)` |
+| `warning` | `#745a03` | `#dab658` |
+| `warningSoft` | `rgba(116, 90, 3, 0.12)` | `rgba(218, 182, 88, 0.14)` |
+| `danger` | `#b5122b` | `#fea09c` |
+| `dangerSoft` | `rgba(181, 18, 43, 0.12)` | `rgba(254, 160, 156, 0.14)` |
+| `info` | `#23628a` | `#82c0ed` |
+| `infoSoft` | `rgba(35, 98, 138, 0.12)` | `rgba(130, 192, 237, 0.14)` |
+| `chart` | `#c75204` `#3e89c3` `#546801` `#81377c` `#008769` `#a57d0d` `#8579c6` `#c56866` | `#de6728` `#4e98d3` `#748d1c` `#bd6eb6` `#009675` `#b08405` `#8679c6` `#c66866` |
+| `chartSequential` | `#ce967d` `#bc6d49` `#a4450c` `#792f02` `#4f1c00` | `#ffd3c0` `#f5ac8b` `#e3875d` `#c96736` `#a74d1d` |
+| `chartDiverging` | `#4784b6` `#8ab8e0` `#e2ddd8` `#f0a27f` `#c66433` | `#63a1d5` `#477397` `#4b4743` `#a55e3c` `#e78151` |
+
+#### 2.5.5 Indigo (`indigo`)
+
+*Clean, single hue.* Swatches (deep, accent, sheen): `#3730a3` `#6366f1` `#a5b4fc`.
+
+| Token | Day | Night |
+|---|---|---|
+| `backdropFrom` | `#d8defb` | `#1d1e46` |
+| `backdropVia` | `#eff1fb` | `#111022` |
+| `backdropTo` | `#d5d9ea` | `#0e0d24` |
+| `glowA` | `rgba(99, 102, 241, 0.16)` | `rgba(99, 102, 241, 0.18)` |
+| `glowB` | `rgba(165, 180, 252, 0.22)` | `rgba(165, 180, 252, 0.07)` |
+| `surface` | `rgba(255, 255, 255, 0.6)` | `rgba(28, 28, 76, 0.48)` |
+| `surfaceRaised` | `rgba(255, 255, 255, 0.7)` | `rgba(230, 232, 255, 0.05)` |
+| `surfaceSunken` | `rgba(30, 30, 90, 0.055)` | `rgba(4, 4, 16, 0.32)` |
+| `border` | `rgba(30, 30, 90, 0.08)` | `rgba(205, 210, 255, 0.1)` |
+| `borderStrong` | `rgba(30, 30, 90, 0.16)` | `rgba(205, 210, 255, 0.2)` |
+| `highlight` | `rgba(255, 255, 255, 0.88)` | `rgba(238, 240, 255, 0.12)` |
+| `shadow` | `rgba(30, 30, 90, 0.12)` | `rgba(2, 2, 12, 0.55)` |
+| `text` | `#10112a` | `#eff0ff` |
+| `textMuted` | `#525567` | `#b3b7cf` |
+| `textFaint` | `#707387` | `#8c90af` |
+| `accent` | `#4f46e5` | `#6063eb` |
+| `accentHover` | `#4535d5` | `#6263f3` |
+| `accentActive` | `#3c22c6` | `#5150d6` |
+| `accentFg` | `#ffffff` | `#ffffff` |
+| `accentSoft` | `rgba(79, 70, 229, 0.08)` | `rgba(96, 99, 235, 0.2)` |
+| `accent2` | `#6a76c5` | `#a5b4fc` |
+| `accentGradientFrom` | `#3730a3` | `#4338ca` |
+| `accentGradientTo` | `#6164ec` | `#6063eb` |
+| `focus` | `#504fd6` | `#8d99f9` |
+| `success` | `#066642` | `#6cc598` |
+| `successSoft` | `rgba(6, 102, 66, 0.12)` | `rgba(108, 197, 152, 0.14)` |
+| `warning` | `#7a5105` | `#e1a955` |
+| `warningSoft` | `rgba(122, 81, 5, 0.12)` | `rgba(225, 169, 85, 0.14)` |
+| `danger` | `#af0820` | `#fe9791` |
+| `dangerSoft` | `rgba(175, 8, 32, 0.12)` | `rgba(254, 151, 145, 0.14)` |
+| `info` | `#03617b` | `#64c0e2` |
+| `infoSoft` | `rgba(3, 97, 123, 0.12)` | `rgba(100, 192, 226, 0.14)` |
+| `chart` | `#4c48c6` `#a77511` `#0986c4` `#8d2f4c` `#6f8814` `#7b4592` `#0a9069` `#843c02` | `#7478fa` `#a97716` `#1a98db` `#cd6882` `#718a17` `#a26bba` `#3ea981` `#c56628` |
+| `chartSequential` | `#919ad5` `#6e77cc` `#5054bc` `#373897` `#221f6c` | `#d5dcff` `#aeb9ff` `#8b97f9` `#6e76e2` `#545abd` |
+| `chartDiverging` | `#6a73cf` `#a0abf4` `#dcdee3` `#d6a771` `#aa6f17` | `#8691f1` `#5f68ab` `#46474c` `#8f642d` `#ca8c3d` |
+
+#### 2.5.6 Onyx & Champagne (`onyx`)
+
+*Black-tie, quietly opulent.* Swatches (deep, accent, sheen): `#15130f` `#cdb17a` `#d9dbe0`.
+
+| Token | Day | Night |
+|---|---|---|
+| `backdropFrom` | `#f2eee6` | `#1c1915` |
+| `backdropVia` | `#f5f4f1` | `#0e0d0c` |
+| `backdropTo` | `#e2e1e0` | `#09090a` |
+| `glowA` | `rgba(212, 183, 122, 0.18)` | `rgba(212, 183, 122, 0.1)` |
+| `glowB` | `rgba(150, 156, 170, 0.12)` | `rgba(150, 160, 180, 0.07)` |
+| `surface` | `rgba(255, 255, 255, 0.62)` | `rgba(36, 33, 29, 0.55)` |
+| `surfaceRaised` | `rgba(255, 255, 255, 0.72)` | `rgba(255, 248, 230, 0.05)` |
+| `surfaceSunken` | `rgba(40, 34, 24, 0.05)` | `rgba(0, 0, 0, 0.32)` |
+| `border` | `rgba(40, 34, 24, 0.08)` | `rgba(255, 240, 210, 0.1)` |
+| `borderStrong` | `rgba(40, 34, 24, 0.16)` | `rgba(255, 240, 210, 0.2)` |
+| `highlight` | `rgba(255, 255, 255, 0.88)` | `rgba(255, 246, 225, 0.12)` |
+| `shadow` | `rgba(40, 30, 16, 0.12)` | `rgba(0, 0, 0, 0.6)` |
+| `text` | `#16130f` | `#f6f1e7` |
+| `textMuted` | `#605a52` | `#cfc7b9` |
+| `textFaint` | `#7f7971` | `#a89e8e` |
+| `accent` | `#856112` | `#d4b169` |
+| `accentHover` | `#775401` | `#debb72` |
+| `accentActive` | `#674904` | `#c7a45d` |
+| `accentFg` | `#ffffff` | `#17140f` |
+| `accentSoft` | `rgba(133, 97, 18, 0.08)` | `rgba(212, 177, 105, 0.2)` |
+| `accent2` | `#7a828e` | `#c8ccd4` |
+| `accentGradientFrom` | `#644600` | `#b4924a` |
+| `accentGradientTo` | `#946f26` | `#eecb82` |
+| `focus` | `#866100` | `#ba9950` |
+| `success` | `#216b38` | `#78c188` |
+| `successSoft` | `rgba(33, 107, 56, 0.12)` | `rgba(120, 193, 136, 0.14)` |
+| `warning` | `#904d07` | `#f19e5a` |
+| `warningSoft` | `rgba(144, 77, 7, 0.12)` | `rgba(241, 158, 90, 0.14)` |
+| `danger` | `#b61726` | `#fe928b` |
+| `dangerSoft` | `rgba(182, 23, 38, 0.12)` | `rgba(254, 146, 139, 0.14)` |
+| `info` | `#2c628d` | `#7eb6e6` |
+| `infoSoft` | `rgba(44, 98, 141, 0.12)` | `rgba(126, 182, 230, 0.14)` |
+| `chart` | `#8a6705` `#5387c8` `#973141` `#8676d2` `#834700` `#009675` `#7a417d` `#6a8f41` | `#b08507` `#5a8fd1` `#c55b67` `#8f7fdb` `#b9690f` `#029775` `#ba71be` `#638839` |
+| `chartSequential` | `#b8a179` `#9f7f43` `#835f04` `#5f4403` `#3d2a01` | `#efdcba` `#d6b984` `#bd9852` `#a07823` `#7f5c03` |
+| `chartDiverging` | `#4f84ba` `#90b9e3` `#e0ded8` `#d9ae7c` `#ac762e` | `#649ad1` `#466c93` `#494843` `#896232` `#c38b45` |
+
+#### 2.5.7 Aubergine & Rose Gold (`aubergine`)
+
+*Boutique, private client.* Swatches (deep, accent, sheen): `#3b1438` `#8e3a7f` `#e3aa98`.
+
+| Token | Day | Night |
+|---|---|---|
+| `backdropFrom` | `#f0e0ee` | `#2a0f2d` |
+| `backdropVia` | `#f3eff5` | `#150a18` |
+| `backdropTo` | `#e1dbe9` | `#0c0a12` |
+| `glowA` | `rgba(190, 110, 180, 0.2)` | `rgba(150, 50, 140, 0.24)` |
+| `glowB` | `rgba(226, 160, 140, 0.18)` | `rgba(226, 160, 140, 0.08)` |
+| `surface` | `rgba(255, 255, 255, 0.6)` | `rgba(50, 20, 52, 0.5)` |
+| `surfaceRaised` | `rgba(255, 255, 255, 0.7)` | `rgba(255, 230, 250, 0.05)` |
+| `surfaceSunken` | `rgba(50, 20, 50, 0.055)` | `rgba(6, 2, 8, 0.32)` |
+| `border` | `rgba(50, 20, 50, 0.08)` | `rgba(255, 210, 245, 0.1)` |
+| `borderStrong` | `rgba(50, 20, 50, 0.16)` | `rgba(255, 210, 245, 0.2)` |
+| `highlight` | `rgba(255, 255, 255, 0.88)` | `rgba(255, 236, 250, 0.12)` |
+| `shadow` | `rgba(60, 20, 56, 0.12)` | `rgba(6, 0, 8, 0.55)` |
+| `text` | `#1a0f1c` | `#f8eef8` |
+| `textMuted` | `#5f525e` | `#c2adbf` |
+| `textFaint` | `#7c707e` | `#9e879b` |
+| `accent` | `#7a3165` | `#b25196` |
+| `accentHover` | `#6c2458` | `#b74f9a` |
+| `accentActive` | `#5e164c` | `#9e3f84` |
+| `accentFg` | `#ffffff` | `#ffffff` |
+| `accentSoft` | `rgba(122, 49, 101, 0.08)` | `rgba(178, 81, 150, 0.2)` |
+| `accent2` | `#ad6c56` | `#e3aa98` |
+| `accentGradientFrom` | `#5b1349` | `#913278` |
+| `accentGradientTo` | `#a85b90` | `#b25196` |
+| `focus` | `#9e3f84` | `#d181b7` |
+| `success` | `#06673a` | `#6abb88` |
+| `successSoft` | `rgba(6, 103, 58, 0.12)` | `rgba(106, 187, 136, 0.14)` |
+| `warning` | `#7b5207` | `#dba34f` |
+| `warningSoft` | `rgba(123, 82, 7, 0.12)` | `rgba(219, 163, 79, 0.14)` |
+| `danger` | `#b00c1e` | `#fe8f87` |
+| `dangerSoft` | `rgba(176, 12, 30, 0.12)` | `rgba(254, 143, 135, 0.14)` |
+| `info` | `#1f5f87` | `#74b3de` |
+| `infoSoft` | `rgba(31, 95, 135, 0.12)` | `rgba(116, 179, 222, 0.14)` |
+| `chart` | `#8a257a` `#038366` `#9e7b02` `#6d7ac8` `#bc694c` `#2987be` `#5b7014` `#c56072` | `#c25caf` `#068c6d` `#ac8501` `#6976c4` `#b76547` `#2382ba` `#6c850d` `#d16b7d` |
+| `chartSequential` | `#c38fb1` `#af6798` `#973f7e` `#74235e` `#4f0d3f` | `#fcceeb` `#e9a6d2` `#d37fb8` `#b75c9c` `#95427d` |
+| `chartDiverging` | `#058a8f` `#70bbbf` `#e0dce2` `#e79f8d` `#bc634d` | `#2da3a9` `#217175` `#49464b` `#985747` `#d77b64` |
+
+#### 2.5.8 Petrol & Pearl (`petrol`)
+
+*Heritage, deep and composed.* Swatches (deep, accent, sheen): `#0e3640` `#2a7f90` `#e8e1d8`.
+
+| Token | Day | Night |
+|---|---|---|
+| `backdropFrom` | `#d5e8eb` | `#0a252d` |
+| `backdropVia` | `#eef3f4` | `#08161c` |
+| `backdropTo` | `#dce2e7` | `#091117` |
+| `glowA` | `rgba(40, 140, 160, 0.14)` | `rgba(40, 140, 160, 0.1)` |
+| `glowB` | `rgba(200, 190, 200, 0.14)` | `rgba(232, 225, 218, 0.05)` |
+| `surface` | `rgba(255, 255, 255, 0.6)` | `rgba(10, 40, 50, 0.5)` |
+| `surfaceRaised` | `rgba(255, 255, 255, 0.7)` | `rgba(225, 250, 255, 0.05)` |
+| `surfaceSunken` | `rgba(10, 40, 50, 0.055)` | `rgba(0, 6, 8, 0.32)` |
+| `border` | `rgba(10, 40, 50, 0.08)` | `rgba(200, 240, 250, 0.1)` |
+| `borderStrong` | `rgba(10, 40, 50, 0.16)` | `rgba(200, 240, 250, 0.2)` |
+| `highlight` | `rgba(255, 255, 255, 0.88)` | `rgba(235, 250, 255, 0.12)` |
+| `shadow` | `rgba(10, 40, 50, 0.12)` | `rgba(0, 6, 8, 0.55)` |
+| `text` | `#0b171b` | `#edf6f7` |
+| `textMuted` | `#485b60` | `#a1bcc0` |
+| `textFaint` | `#667a80` | `#78969c` |
+| `accent` | `#086174` | `#017f95` |
+| `accentHover` | `#035464` | `#058198` |
+| `accentActive` | `#034655` | `#036c7f` |
+| `accentFg` | `#ffffff` | `#ffffff` |
+| `accentSoft` | `rgba(8, 97, 116, 0.08)` | `rgba(1, 127, 149, 0.2)` |
+| `accent2` | `#827c90` | `#e7e0d8` |
+| `accentGradientFrom` | `#034351` | `#046070` |
+| `accentGradientTo` | `#337e92` | `#017f95` |
+| `focus` | `#0a6f82` | `#41aebf` |
+| `success` | `#23692a` | `#7ec580` |
+| `successSoft` | `rgba(35, 105, 42, 0.12)` | `rgba(126, 197, 128, 0.14)` |
+| `warning` | `#7e5404` | `#e0a854` |
+| `warningSoft` | `rgba(126, 84, 4, 0.12)` | `rgba(224, 168, 84, 0.14)` |
+| `danger` | `#b31419` | `#ff9387` |
+| `dangerSoft` | `rgba(179, 20, 25, 0.12)` | `rgba(255, 147, 135, 0.14)` |
+| `info` | `#465a96` | `#9ab3f6` |
+| `infoSoft` | `rgba(70, 90, 150, 0.12)` | `rgba(154, 179, 246, 0.14)` |
+| `chart` | `#108db2` `#a95043` `#966ecb` `#846603` `#0c9562` `#944b05` `#647fcb` `#708b38` | `#0a8bb0` `#c16557` `#a37bda` `#9e7a01` `#2cab75` `#c96f24` `#627dc9` `#6e8936` |
+| `chartSequential` | `#77a8b5` `#408d9f` `#007083` `#02515f` `#01343e` | `#bde6f1` `#88c9da` `#53acc0` `#198ea4` `#036e80` |
+| `chartDiverging` | `#128aa1` `#76bccd` `#d8dfe1` `#eba195` `#c06457` | `#3ba5bc` `#2b7484` `#43494a` `#9d5b50` `#dd7e6f` |
+
+### 2.6 Opaque surfaces (Reduce transparency and print)
+
+Computed at runtime by `solidSurfaces()` (`palettes.ts:799`) with the same source-over formula as the validator; the validator's output (`docs/design/validation.txt`, "REDUCE TRANSPARENCY") is:
+
+| Palette | Mode | `surface` | `raised` | `sunken` | `selected` |
+|---|---|---|---|---|---|
+| burgundy | day | `#f7f9fc` | `#fdfdfe` | `#ecedf2` | `#efe6ec` |
+| burgundy | night | `#260e1a` | `#311925` | `#1c0a14` | `#491728` |
+| sapphire | day | `#f7f9fd` | `#fdfdfe` | `#ebeef4` | `#e6edfc` |
+| sapphire | night | `#0e1b3e` | `#192548` | `#0a1430` | `#162b61` |
+| emerald | day | `#f8fbfa` | `#fdfefd` | `#ebf0ee` | `#e5f1ed` |
+| emerald | night | `#08211d` | `#122c28` | `#051916` | `#073529` |
+| graphite | day | `#fafafa` | `#fefefe` | `#efeeee` | `#f6ebe7` |
+| graphite | night | `#211f1f` | `#2d2a29` | `#171616` | `#422919` |
+| indigo | day | `#f9f9fd` | `#fdfdff` | `#ededf4` | `#ebebfb` |
+| indigo | night | `#161636` | `#212040` | `#10102a` | `#25255a` |
+| onyx | day | `#fbfbfa` | `#fefefe` | `#f1f0ee` | `#f2efe7` |
+| onyx | night | `#1a1815` | `#262320` | `#12100f` | `#3f3726` |
+| aubergine | day | `#faf9fb` | `#fefdfe` | `#efecf0` | `#f0e9ef` |
+| aubergine | night | `#240f26` | `#2e1a31` | `#1a0b1c` | `#401c3c` |
+| petrol | day | `#f8fafb` | `#fdfefe` | `#ebeff0` | `#e5eef0` |
+| petrol | night | `#091f27` | `#142a32` | `#06171d` | `#07323d` |
+
+The Burgundy Night row equals the fallback values in `styles/index.css` (`--solid-surface: 38 14 26` = `#260e1a`, etc.).
+
+### 2.7 Semantic colours
+
+| Rule | Status | Source |
+|---|---|---|
+| Four semantic tones (`success`, `warning`, `danger`, `info`) plus `neutral` and `accent` form the shared `Tone` type | Current | `ui/tones.ts` |
+| Each semantic colour is readable as text (≥ 4.5:1) on the surface, a raised card and its own soft tint, so pills use it for the label | Current | `tones.ts` header; `validate.py`; `combinations.test.ts` |
+| The accent as text is **not** readable enough on its own tint: accent pills keep the label in `fg` and use `accent-text` (the focus colour) for the dot, icon or bar | Current | `tones.ts` `SOFT_TONE.accent`, `DOT_TONE.accent` |
+| Class sets: `SOFT_TONE` (badges, banners, tiles), `TEXT_TONE`, `DOT_TONE`, `ICON_TILE_TONE`, `TONE_VAR` (SVG strokes) | Current | `ui/tones.ts` |
+| Surface tints: `.tint-accent`, `.tint-success`, `.tint-warning`, `.tint-danger`, `.tint-info` lay the soft tint over glass with a hairline in the tone at 0.3 (danger 0.32) | Current | `styles/glass.css` |
+| Danger button: solid danger with white ink in Day; soft tint with danger ink and a danger edge in Night (no red holds white text at 4.5:1 on lit glass in Night) | Current | `ui/GlassButton.tsx` header; `glass.css` `--danger-*`; `combinations.test.ts` "the danger button" |
+| A status never doubles as a chart series colour; a series that *means* good or bad wears the status token | Current | `PALETTES.md` §6c; `screens/forecast/charts/Charts.tsx` header; `screens/home/DeadlinesChart.tsx` (overdue = `tokens.danger`) |
+
+### 2.8 Chart colours
+
+| Rule | Status | Source |
+|---|---|---|
+| Categorical: `chart[0..7]`, slot 1 the accent family, slot 2 the partner hue, slots 3–8 ordered for colour-vision deficiencies; same order in Day and Night | Current | `PALETTES.md` §6b; `palettes.json` |
+| Sequential: `chartSequential`, one hue; ordered buckets (aged debt, heat tables) use it | Current | `screens/forecast/charts/scale.ts` `heatFill(step, ramp, mode)` |
+| Diverging: `chartDiverging`, grey midpoint, never red against green | Current (tokens) / not used by any chart at baseline | `palettes.json`; no consumer found in `src/renderer/src` |
+| Charts take colours from `useTheme().tokens` (hex), not CSS variables, because recharts needs strings | Current | `theme/context.ts` (`tokens`), `Charts.tsx` `useChartInk()`, `DeadlinesChart.tsx` |
+| Every chart has its figures as a table too | Current | `Charts.tsx` `FiguresToggle`, `FiguresTable`; `DeadlinesChart.tsx` table twin |
+| Chart animation off under reduced motion | Current | `isAnimationActive={!reduced}` in both chart implementations |
+| Avatars take a categorical colour from a hash of the name (`chart-1…8`, 34% → 16% gradient) | Current | `ui/Avatar.tsx` |
+
+**GAP-UI-01 — two chart implementations.** Both use **recharts 2.15.4** (`package.json`); there is no hand-drawn SVG chart kit. The shared kit (`ColumnChart`, `StackedBars`, `FiguresToggle`, `FiguresTable`, `HeatTable` in `src/renderer/src/screens/forecast/charts/Charts.tsx`, with `scale.ts`) is used by Forecast and Reports, but it lives under one screen's folder. Home has its own implementation (`src/renderer/src/screens/home/DeadlinesChart.tsx`) with its own tooltip, legend, table toggle and a hard-coded gridline (`mode === 'night' ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)'`, line 44), where the kit uses `tokens.border`. **Required:** one chart kit in `components/` (e.g. `components/charts/`), used by Home, Forecast and Reports, taking every colour from tokens.
+
+**GAP-UI-12 — print textures not built.** `PALETTES.md` §8.9 calls for 45°/135° texture fills on chart series in print so packs read on a mono laser. Neither `styles/print.css` nor either chart implementation has them. **Required:** pattern fills (or equivalent non-colour encoding) for multi-series charts under `@media print`.
+
+### 2.9 Contrast validation
+
+`docs/design/validate.py` (thresholds at lines 59–63) runs every check at four glass levels (`EFFECTS = full 0.85, balanced 1.0, lite 1.15, solid`), compositing translucent layers over the darkest and lightest backdrop colours and both glows. Last result: **ALL CHECKS PASS** (`validation.txt`).
+
+| Pair | Required | Worst across 16 themes (`PALETTES.md` §3) |
+|---|---|---|
+| `text` on surface, raised, sunken and selected | 7:1 target, 4.5:1 floor | 7.75 (Onyx Night) |
+| `textMuted` | 4.5:1 | 5.20 |
+| `textFaint` (non-essential text only) | 3:1 | 3.30 |
+| `accentFg` on accent, hover, active, both gradient ends | 4.5:1 | 4.60 |
+| `accent` as a UI graphic | 3:1 | 3.01 |
+| `focus` (held to 4.5 because it doubles as accent text) | 4.5:1 | 4.80 |
+| `accent2` as a graphic | 3:1 | 3.31 |
+| Semantic colours as text, including on their own tint | 4.5:1 | 4.65 |
+| Each chart colour on surface and raised card | 3:1 | 3.15 |
+| Adjacent chart pairs, ΔE2000, normal + protan + deutan + tritan | 15 | 15.8 |
+| Accent vs each semantic colour, ΔE2000 | 10 | 11.3 |
+
+Component-level pairs beyond the study (neutral pills, accent pills and selected rows, the chosen segment, frosted table headers, dialogs and toasts, the danger button, off and on switches and tick boxes) are checked in every palette, mode and glass level by `tests/shared/design/combinations.test.ts`.
+
+**Targets for production:** WCAG 2.2 AA, i.e. 4.5:1 for text and 3:1 for non-text UI and graphics, are the floors above; body text is held to 7:1. Disabled controls are exempt under WCAG and are not checked (§7.2).
+
+---
+
+## 3. Modes and appearance preferences
+
+### 3.1 Preferences
+
+`AppearancePrefs` (`src/shared/theme/appearance.ts`):
+
+| Field | Values | Default (`DEFAULT_APPEARANCE`) | Label and tagline shown |
+|---|---|---|---|
+| `mode` | `day`, `night`, `auto` | `auto` | Day "Bright and crisp"; Night "Easy on the eyes"; Auto "Follows Windows" |
+| `palette` | the 8 ids | `burgundy` | Name and tagline from the palette |
+| `effects` | `full`, `balanced`, `lite` | `balanced` | See §3.3 |
+| `density` | `comfortable`, `compact` | `comfortable` | Comfortable "Roomy rows that are easy to scan"; Compact "More rows on screen, for big ledgers and time sheets" |
+| `reduceMotion` | boolean | `false` | |
+| `reduceTransparency` | boolean | `false` | |
+
+**Persistence (current).** Saved per **operating-system user** in the `settings` table, group `appearance`, key = OS user name (`src/main/preferences/appearance.ts`, `osUserKey()`), so the choice also applies on the sign-in and unlock screens. `appearance.set` validates each field and refuses with a sentence (`src/main/ipc/appearance.ts`). `normaliseAppearance()` keeps valid fields and replaces anything unknown with the default. The renderer applies a change at once, saves it, and on failure puts the old value back and shows `toast.error('The appearance couldn’t be saved', …)` (`theme/ThemeProvider.tsx`; tested in `tests/renderer/design/shell.test.tsx`).
+
+Changed in Settings → Appearance (`screens/settings/AppearanceSection.tsx`) and, for mode only, by the sidebar footer's `ModeSwitch` (sun, moon, half circle; `components/layout/ModeSwitch.tsx`, an icon-only `Segmented` labelled "Theme mode").
+
+### 3.2 Day, Night and Auto
+
+`resolveMode(mode, osPrefersDark)` (`appearance.ts`): `auto` resolves to `night` when the OS prefers dark, otherwise `day`; `day` and `night` resolve to themselves.
+
+The OS signal is, in order of precedence: the last `appearance.osChanged` event (main emits it from `nativeTheme.on('updated')`, job `appearance.osTheme`, `src/main/ipc/appearance.ts`), else the renderer's `(prefers-color-scheme: dark)` media query (`ThemeProvider.tsx`). The same OS change also recolours the window background and the native window controls (`applyWindowTheme(windowColours(...))`). When the database cannot answer (unlock page, a refused read) the renderer uses the cached copy or the defaults with `mode: 'auto'` (`theme/storage.ts` `fallbackAppearance()`).
+
+### 3.3 Effects levels
+
+| Level | Glass alpha (`GLASS_ALPHA`, `variables.ts`) | `--glass-blur` / `--glass-blur-pop` | `--glass-saturate` | Grain (`--grain-opacity`) | Sheen | `--glass-depth` | Pointer specular |
+|---|---|---|---|---|---|---|---|
+| **Full** | `surface` and `surfaceRaised` alpha × 0.85 | 28px / 36px | 170% | 0.035 | 120° gradient, 0.1 light / 0.06 dark | 3 layers | Yes, on primary panels (§5.5) |
+| **Balanced** (default) | × 1.00 (the study's values) | 20px / 28px | 150% | 0.02 | none | 2 layers | No |
+| **Lite** | × 1.15, never above 0.96 | 10px / 10px | 120% | off (`.app-grain` hidden) | none | 1 layer (`elev-2`) | No |
+
+Sources: `styles/index.css` (effects blocks), `styles/glass.css` (`.app-grain` hidden under Lite and Reduce transparency; dialog scrim blur off under Lite and Reduce transparency), `variables.ts` (`scaleAlpha`). Only `surface` and `surfaceRaised` are scaled; other translucent tokens keep their alpha.
+
+**GAP-UI-13 — documentation disagrees with the code.** `docs/ARCHITECTURE.md` ("Theme") says "Lite turns off blur". The code keeps a 10px blur at Lite (`index.css`, `html[data-effects='lite']`) and turns off grain; blur is off only under Reduce transparency. `PALETTES.md` §7 matches the code. **Required:** correct `ARCHITECTURE.md` when it is folded in.
+
+### 3.4 Reduce motion
+
+| Behaviour | Status | Source |
+|---|---|---|
+| On when the app setting is on **or** `prefers-reduced-motion: reduce` | Current | `ThemeProvider.tsx` |
+| `html[data-motion='reduce']` and the media query both force every animation and transition to 0.01ms, one iteration, and `scroll-behavior: auto` | Current | `styles/index.css` (end) |
+| framer-motion follows it: `<MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'}>` | Current | `ThemeProvider.tsx` |
+| No theme cross-fade; no splash; no stat count-up; no chart animation; no pointer specular; Tabs scroll without smoothing | Current | `theme/apply.ts` `morph()`; `layout/Splash.tsx`; `ui/StatTile.tsx`; chart files; `ui/specular.ts` via `useFullEffects()`; `ui/Tabs.tsx` |
+| `useReducedMotion()` works outside a provider by reading `<html data-motion>` | Current | `theme/motion.ts` |
+
+`ui/Skeleton.tsx` says it shimmers "still under reduced motion"; in practice the global rule above stops the shimmer. Minor wording inconsistency, listed in §10.
+
+### 3.5 Reduce transparency
+
+On when the app setting is on **or** `prefers-reduced-transparency: reduce` (`ThemeProvider.tsx`). Then: `--surface` and `--surface-raised` become the opaque `solid` colours with alpha 1, `--border` takes `borderStrong` (`variables.ts`); blur 0, saturate 100%, grain 0, sheen 0, `--glass-depth: elev-2` (`index.css`); `.glass-raised`, `.glass-header` and the dialog scrim become opaque or unblurred (`glass.css`); the specular layer cannot show (`glass.css` requires `data-transparency='full'`).
+
+### 3.6 Density
+
+| Variable | Comfortable (default) | Compact (`html[data-density='compact']`) |
+|---|---|---|
+| `--row-h` (table rows, TW `h-row`) | 44px | 32px |
+| `--pad-sm` / `--pad-md` / `--pad-lg` (TW `p-pad-*`) | 12 / 20 / 28px | 8 / 14 / 20px |
+| `--gap-section` (PageHeader bottom margin) | 24px | 16px |
+
+`GlassPanel` padding and `StatTile` padding follow these; `GlassTable` rows use `h-row` unless `dense`, which fixes rows at `h-8` (32px) and tighter cell padding whatever the setting (`ui/GlassTable.tsx`).
+
+### 3.7 Forced colours and print
+
+- **Forced colours (Windows high contrast), current:** `@media (forced-colors: active)` hides the backdrop, grain and specular layers; glass, fields and secondary buttons become `Canvas` / `CanvasText` with a 1px `CanvasText` border and no shadow or blur; primary and danger buttons and `.is-selected` become `Highlight` / `HighlightText` (`styles/glass.css`, end).
+- **`prefers-contrast: more`:** not handled. **Target:** raise `textFaint` and hairline alphas, or map to `borderStrong`, under `prefers-contrast: more`.
+- **Print, current:** Day tokens of the chosen palette, opaque surfaces, `accentActive` as `--accent`, `--accent-text` and `--focus` (`variables.ts` `printVariables()`); `styles/print.css` drops the backdrop, grain, specular, title bar, sidebar, tooltips, toasts and anything `data-print="hide"`, flattens glass, lets `[data-print-flow]` content run over pages, repeats table headers, keeps small cards and rows whole, and uses 14 mm × 12 mm page padding with `@page { margin: 0 }`. Card and page-header actions carry `data-print="hide"`.
+
+### 3.8 Changing palette or mode
+
+A change of palette or resolved mode runs inside `document.startViewTransition` (cross-fade 240ms, `cubic-bezier(0.2, 0.8, 0.2, 1)`), skipped under reduced motion or where view transitions are absent (`theme/apply.ts` `morph()`, `styles/index.css` `::view-transition-*`).
+
+---
+
+## 4. Typography
+
+### 4.1 Typefaces
+
+| Family (CSS name) | File and version | Axes | Licence | Used for | TW |
+|---|---|---|---|---|---|
+| `InterVariable` | `InterVariable-latin.woff2`, Inter 4.1 from `inter-ui` 4.1.1, subset with every OpenType feature kept (109,336 bytes) | `opsz` 14–32, `wght` 100–900 | SIL OFL 1.1 (`Inter-OFL.txt`) | Every piece of UI and every figure | `font-sans`, `font-display` (same stack) |
+| `Source Serif 4` | `SourceSerif4Variable-latin.woff2`, from `@fontsource-variable/source-serif-4` 5.3.1 (122,360 bytes) | `wght` 200–900, `opsz` 8–60 | SIL OFL 1.1, Reserved Font Name "Source" (`SourceSerif4-OFL.txt`) | Page titles, client file headers, empty-state headlines only | `font-serif` |
+| System mono | not bundled | — | — | Recovery key boxes, invite codes (10 uses) | `font-mono`: `"Cascadia Mono", Consolas, "SF Mono", Menlo, monospace` |
+
+Both bundled fonts load from the app (`styles/fonts.css`, `font-display: swap`); nothing loads from the network, and the CSP allows `font-src 'self' data:` only (`src/renderer/index.html`). `SOURCES.txt` records why Inter is self-subset: the Google Fonts build drops the `zero`, `ss02` and `cv` features the app uses. Sans fallback stack: `InterVariable, Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif`; serif: `"Source Serif 4", Georgia, "Times New Roman", serif` (`tailwind.config.ts`).
+
+**Target:** the OFL texts are bundled beside the fonts; confirm they also appear in the app's notices (`PALETTES.md` §8.5 requires it) — not verified in this document.
+
+### 4.2 Base
+
+`body`: `font-sans`, 14px, line-height 1.5, `antialiased`, `font-optical-sizing: auto`, `text-rendering: optimizeLegibility`; `h1`–`h4` use `text-wrap: balance` (`styles/index.css`). `html lang="en-GB"` (`index.html`).
+
+### 4.3 Type scale as used
+
+There is no named font-size scale in `tailwind.config.ts`; sizes are Tailwind defaults and arbitrary pixel values. The roles below are those the components fix.
+
+| Role | Size / line height | Weight, tracking, family | Where |
+|---|---|---|---|
+| Page title (the screen's one `h1`) | 30px / 1.15 | 600, −0.015em, **serif** | `ui/PageHeader.tsx` |
+| Unlock page title | 26px / 32px | 600, −0.01em, serif | `components/recovery/UnlockApp.tsx:123` |
+| Empty-state and load-problem headline | md 22px / 32px; sm 17px / 24px | 600, −0.01em, serif | `ui/EmptyState.tsx`, `ui/LoadProblem.tsx` |
+| Stat figure | 30px / 1.1 | 600, −0.02em, sans | `ui/StatTile.tsx` |
+| Hero figures | 40px (About version); licence valid-until 44px (28px when `compact`); licence days left 28px (`text-xl` when `compact`) | 600, display, `tabular-nums` | `screens/about/AboutScreen.tsx:87`, `licence/LicenceSummary.tsx:51`, `:79` |
+| Dialog title | 18px (`text-lg`) / 28px | 600, −0.01em | `ui/GlassModal.tsx`, `ui/Confirm.tsx` |
+| Card title | 15px / 24px | 600, −0.005em | `ui/GlassPanel.tsx` (`GlassCard`) |
+| Body, inputs, md buttons | 14px (`text-sm`) | 400; buttons 500 | throughout |
+| Secondary text, labels, sm buttons, tabs | 13px | label 500 | `ui/Field.tsx`, `ui/Tabs.tsx`, `ui/GlassButton.tsx` |
+| Sidebar items | 13.5px | 500 | `components/layout/Sidebar.tsx` |
+| Hints, errors, badges (md), toasts' second line | 12px (`text-xs`) / 13px | | `ui/Field.tsx`, `ui/GlassBadge.tsx`, `ui/Toast.tsx` |
+| Eyebrow (above a title) | 11px, uppercase | 600, 0.16em | `PageHeader`, `GlassCard`, sidebar group headings |
+| Table column header | 11px, uppercase | 600, 0.08em, `fg-muted` | `ui/GlassTable.tsx` |
+| Small badges, key caps | 11px | 500 | `GlassBadge size="sm"`, `ui/Kbd.tsx` |
+| Product name in title bar | 12.5px | 600, 0.18em | `components/layout/TitleBar.tsx` |
+
+Weights in use: 400, 500 (`font-medium`, 207 uses), 600 (`font-semibold`, 154 uses). `font-bold` is not used.
+
+**GAP-UI-04 — no type-scale tokens.** At baseline the renderer uses `text-sm`, `text-xs`, `text-base`, `text-lg`, `text-xl`, `text-2xl` and seventeen arbitrary pixel sizes (`text-[13px]` 276 times, `text-[11px]` 56, `text-[15px]` 26, and 5, 8, 10, 11.5, 12, 12.5, 13.5, 17, 22, 26, 28, 30, 40 and 44px). **Required:** a named scale in `tailwind.config.ts` (`fontSize` with line heights) covering the roles above, and screens using the names.
+
+### 4.4 Serif rule
+
+**Rule:** Source Serif 4 (`font-serif`) only for page titles, client file headers and empty-state headlines (`tailwind.config.ts` comment; `styles/fonts.css`; `PALETTES.md` §8.5). Client file headers inherit it through `PageHeader` (`screens/clients/ClientFileScreen.tsx`).
+
+Current uses: `PageHeader`, `EmptyState`, `LoadProblem`, `UnlockApp` h1, the recovery `SheetPreview` thumbnail, the `BrandMark` monogram and the design gallery. **Minor inconsistency (§10):** the setup wizard's `h1` uses `font-display` (Inter, `text-2xl`) rather than the serif (`screens/setup/SetupWizard.tsx:89`).
+
+### 4.5 Figures
+
+| Class / component | CSS | Use | Source |
+|---|---|---|---|
+| `.tabular` | `font-variant-numeric: tabular-nums lining-nums` | Tables (every `GlassTable` sets it on `<table>`), money, dates, counts | `styles/index.css` |
+| `.ref-figures` | `tabular-nums lining-nums slashed-zero`; `font-feature-settings: 'tnum', 'zero', 'ss02'` | Reference numbers: UTR, VAT, company, NI, PAYE, licence and recovery keys. `ss02` tells I, l and 1 apart | `styles/index.css` |
+| `<Reference>` | `.ref-figures`, `whitespace-nowrap`, 0.01em tracking, `translate="no"`, optional screen-reader label | Standalone references | `ui/Reference.tsx` |
+| `<Amount>` | `.tabular`; £ at 0.85em; pence in `fg-muted`; negatives in brackets | Money | `ui/Amount.tsx` |
+
+Hero figures (`StatTile`) are proportional, as `PALETTES.md` §8.4 asks; during the count-up the animating figure is drawn `tabular`, then the final value is not (`StatTile.tsx` `CountedFigure`). Minor (§10).
+
+---
+
+## 5. Spacing, shape, elevation, glass and motion
+
+### 5.1 Spacing
+
+Tailwind's default 4px-based spacing scale is kept (only `extend.spacing` is added). Density-driven tokens: `row` (`--row-h`), `pad-sm`, `pad-md`, `pad-lg` (§3.6), and `--gap-section` used by `PageHeader`. Common component spacing: card header to body 16px (`mb-4`), card footer 20px above with a hairline and 16px top padding (`GlassCard`), dialog padding 24px (`px-6`, `pt-6`), screen content `px-8 pt-7 pb-10` (§6.1).
+
+### 5.2 Radii
+
+| Token (`tailwind.config.ts`) | Value | Used |
+|---|---|---|
+| `rounded-panel` | 24px | Sidebar, main panel, `GlassPanel radius="2xl"` |
+| `rounded-card` | 16px | **Not used** |
+| `rounded-control` | 12px | **Not used** |
+
+What components actually use: `rounded-2xl` (16px) for cards, tables, stat tiles, toasts and empty states; `rounded-xl` (12px) for md buttons, inputs, selects, segmented tracks; `rounded-[10px]` for sm buttons; `rounded-[14px]` for lg buttons and the page-header icon tile; `rounded-[9px]` for segments and pill tabs; `rounded-[22px]` for dialogs and the command palette; `rounded-full` for badges, avatars and switches; `rounded-[5px]` for tick boxes.
+
+**GAP-UI-03 — shape tokens defined but bypassed.** `rounded-card`, `rounded-control` and `shadow-glass` are defined and never used; the effective radius scale (24, 22, 16, 14, 12, 10, 9, 5px, full) lives in component classes. **Required:** name the scale in `tailwind.config.ts` and use the names, keeping the study's nesting rule (inner radius = outer minus inset).
+
+### 5.3 Shadows
+
+| TW shadow | Value | Used |
+|---|---|---|
+| `shadow-glass` | `var(--inner-highlight), var(--glass-depth)` | Not used (the `.glass` classes set it) |
+| `shadow-raised` | `var(--inner-highlight), var(--elev-1), var(--elev-pop)` | Skip link and 2 other places |
+| `shadow-focus` | `0 0 0 2px rgb(var(--focus) / 0.9)` | Focus on non-button targets (e.g. badges wrapped for a tooltip in `system/backups/BackupTable.tsx`) |
+
+Neutral black and white shadows and highlights are written as literals in several components (`Checkbox`, `Toggle`, `RadioCards`, `btn-primary` inset highlight, `BrandMark`, `AppearanceSection`). See GAP-UI-02.
+
+### 5.4 Glass layers
+
+From `styles/glass.css` (recipe in `PALETTES.md` §7):
+
+| Layer | Class | Fill | Edge and depth | Blur |
+|---|---|---|---|---|
+| L0 field | `.app-backdrop` (fixed; `.backdrop-contained` inside previews) | 145° gradient `backdrop-1 → 2 → 3`, `glow-1` at 6% −8%, `glow-2` at 50% 112% | — | — |
+| Grain | `.app-grain` (fixed, z 40) | inline SVG `feTurbulence` 0.8, 2 octaves, at `--grain-opacity`, blend `--grain-blend` | — | — |
+| L1 panel | `.glass-panel`, and `.glass` at top level | `--surface` at `--surface-alpha`, plus `--tint` and the sheen gradient | 1px `--hairline`, `--inner-highlight`, `--glass-depth` | `--glass-blur`, `--glass-saturate` |
+| L2 card | `.glass` inside `.glass-panel`, `.glass` or `.glass-raised` | `--surface-raised` at its alpha | `--inner-highlight`, `--elev-1`, `0 10px 28px -18px` shadow | none (the panel already blurred) |
+| L3 float | `.glass-raised` (menus, popovers, dialogs, toasts, tooltips) | `--surface` at 1.3 × alpha (max 0.96) under a `--surface-raised` wash; opaque under Reduce transparency | `--hairline-strong`, `--elev-1`, `--elev-pop` | `--glass-blur-pop` |
+| Scrim | `.dialog-scrim` | `--scrim` | — | 3px (off under Lite and Reduce transparency) |
+| Well | `.glass-sunken` (inputs, tracks, segmented controls) | `--surface-sunken` at its alpha | `--hairline`, inset shadow | — |
+| Sticky header | `.glass-header` | `--header-fill` | — | 14px (opaque under Reduce transparency) |
+| Selection | `.is-selected` | `accent-soft` | 3px inset bar in `--focus` at the start | — |
+| Chosen segment | `.segment-on` | `--segment-on` | inner highlight, `elev-1`, small shadow | — |
+
+### 5.5 Motion
+
+| Token / behaviour | Value | Source |
+|---|---|---|
+| Easing `ease-glass` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | `tailwind.config.ts` |
+| `animate-fade-in` | 160ms ease-out | ″ |
+| `animate-dialog-in` | 220ms, from 8px down and 0.98 scale | ″ |
+| `animate-toast-in` | 240ms, from 10px down and 0.98 scale | ″ |
+| `animate-pop-in` | 160ms, from 4px up and 0.98 scale | ″ |
+| `animate-rise-in` | 260ms, from 6px down | ″ (full-screen pages, `layout/FullScreen.tsx`) |
+| `animate-shimmer` | 1.6s linear, infinite | ″ (`Skeleton`, `StatTile` loading) |
+| Focus ring draw-in | 120ms | `styles/index.css` |
+| Button press | translate 1px down; hover lift `--hover-lift` (Night −1px); 140–160ms | `styles/glass.css` `.btn` |
+| `.lift` (clickable surfaces) | translate −1px, stronger highlight and shadow, 200ms | ″ |
+| Check stroke draw | 260ms | ″ `.check-draw` |
+| Theme cross-fade | 240ms | `index.css`, `theme/apply.ts` |
+| Stat count-up | 600ms ease-out cubic, once per tile label per session; a 750ms timer lands the real figure if frames stop | `ui/countUp.ts`, `ui/StatTile.tsx` |
+| Pointer specular | 6% white radial, 34rem, opacity fade 420ms; Full effects, motion and transparency all on; written in an animation frame, no re-render | `ui/specular.ts`, `glass.css` `.specular` |
+| Splash | hold 620ms + fade 280ms, once per start; skipped by any key or click; none under reduced motion | `layout/Splash.tsx` |
+| Progress ring | `stroke-dashoffset` 400ms | `ui/ProgressRing.tsx` |
+
+---
+
+## 6. Layout
+
+### 6.1 The window and shell
+
+| Element | Current value | Source |
+|---|---|---|
+| Window | 1360 × 860 default; minimum 1024 × 680 | `src/main/app/window.ts:113–116` |
+| Title bar | 40px (`--titlebar-height`), the drag region; native window controls via `titleBarOverlay` on Windows and Linux (right padding from `env(titlebar-area-*)`); macOS 78px left inset | `window.ts`, `glass.css` `.titlebar` |
+| Title bar content | `BrandMark` 22px, product name, firm (licence holder) name; centred "Go to…" button (30px tall, max 26rem, `Ctrl K`); Assistant icon button; notification bell | `layout/TitleBar.tsx` |
+| Shell | Column: title bar, then a row with 12px gap and 12px side and bottom padding (`gap-3 px-3 pb-3`) | `layout/AppShell.tsx` |
+| Sidebar | `<nav aria-label="Main">`, `.glass-panel`, **244px** wide, `rounded-panel`; items 34px tall, 13.5px; active item `segment-on` plus a 3px × 20px accent bar; groups fold per person; footer with the person's avatar, name, role and Sign out button, the mode switch, and a "Version …" link to About | `layout/Sidebar.tsx` |
+| Main panel | `<main id="main" tabIndex={-1}>`, `.glass-panel`, `rounded-panel`, carries the pointer specular; scrolls with `scrollbar-gutter: stable` | `AppShell.tsx` |
+| Content column | centred, **max-width 1360px**, padding 32px sides, 28px top, 40px bottom | `AppShell.tsx` |
+| Banner stack | Licence banner, database status banner, recovery prompt, 12px apart, 16px above the screen; hidden when empty | `AppShell.tsx` |
+| Full-screen pages (sign-in, setup, unlock) | backdrop and grain, title bar with mark and name, content centred at **max-width 32rem** (`max-w-lg`) | `layout/FullScreen.tsx` |
+
+### 6.2 Overlay widths
+
+| Overlay | Width | Source |
+|---|---|---|
+| `GlassModal` `sm` / `md` (default) / `lg` / `xl` | 28rem / 36rem / 48rem / 64rem | `ui/GlassModal.tsx` |
+| Confirm dialog | 28rem | `ui/Confirm.tsx` |
+| Command palette | 38rem, placed at 12vh from the top; results max 55vh | `layout/CommandPalette.tsx` |
+| Toast | 23rem (max `100vw − 2rem`), bottom right 16px; at most 5 kept | `ui/Toast.tsx` |
+| Tooltip | max 20rem (`max-w-xs`) | `ui/Tooltip.tsx` |
+
+### 6.3 Stacking order
+
+| z | Layer | Source |
+|---|---|---|
+| 0 | `.app-backdrop` | `glass.css` |
+| 10 | Shell row, sidebar | `AppShell.tsx`, `Sidebar.tsx` |
+| 20 | Title bar | `TitleBar.tsx` |
+| 40 | `.app-grain` | `glass.css` |
+| 50 | Dialog layers (each its own element at the end of `<body>`); skip link when focused | `ui/Dialog.tsx`, `AppShell.tsx` |
+| 70 | Toaster (`data-inert-exempt`, outside the app root) | `ui/Toast.tsx` |
+| 80 | Tooltip | `ui/Tooltip.tsx` |
+
+### 6.4 Breakpoints
+
+`tailwind.config.ts` does not set `screens`, so Tailwind 3.4's defaults apply: `sm` 640px, `md` 768px, `lg` 1024px, `xl` 1280px, `2xl` 1536px. Uses at baseline (a variant prefix followed by a utility, in `src/renderer/src`): `sm:` 76, `md:` 27, `lg:` 26, `xl:` 37, `2xl:` 0. `GlassTable` columns may set `hideBelow: 'md' | 'lg' | 'xl'`; `RadioCards` `columns={4|5}` add `xl:` columns.
+
+**GAP-UI-05 — breakpoints do not describe the space screens get.** Breakpoints measure the window, but screens live in the main panel (window minus the 244px sidebar, three 12px gaps and 64px of padding). With the 1024px minimum window, `sm`, `md` and `lg` always match at 100% zoom, so `hideBelow: 'md'` and `'lg'` only take effect when the person zooms in (View → Zoom in, `src/main/release/menu-template.ts`). **Required:** container queries on the main panel (or breakpoints restated as panel widths), and a check that every screen works at 1024 × 680 at 100%, 125% and 150% zoom.
+
+---
+
+## 7. Components
+
+### 7.1 Rules for every component
+
+| Rule | Status | Source |
+|---|---|---|
+| Screens use `@renderer/components/ui` and nothing else for surfaces and controls | Current (convention) | `ui/index.ts`, `docs/ARCHITECTURE.md`, `docs/DOMAINS.md` |
+| Props only ever gain optional additions; each prop is documented in the component file | Current | `ui/index.ts` header; `docs/DOMAINS.md` |
+| Every component is shown in every state in the design gallery | Current as stated in the `ui/index.ts` header; not checked state by state for this document (unverified) | `ui/index.ts` header; `screens/system/DesignGallery.tsx` |
+| No component hard-codes a colour | Mostly current; see GAP-UI-02 | `palettes.ts` header, `docs/ARCHITECTURE.md` |
+| A save button is a `WriteButton` so it explains itself while read-only | Current | `docs/BUILDING.md`, `licence/WriteButton.tsx` |
+| Destructive actions confirm through `useConfirm()`, never `window.confirm` | Current | `ui/Confirm.tsx`, `docs/ARCHITECTURE.md` |
+| Components in `components/ui` are presentational; data fetching lives in screens or hooks | Target for shell components; see GAP-UI-15 | `CLAUDE.md` "State Separation" |
+
+### 7.2 Universal states
+
+Every interactive component must support the states below. "Current" columns say how each is drawn today.
+
+| State | Required behaviour | How it is drawn today |
+|---|---|---|
+| Default | Token colours only | Variant classes in `glass.css` and Tailwind tokens |
+| Hover | A visible change that never relies on colour alone; Night lifts rather than lightening the accent | Primary and danger buttons: Day shade (`--hover-shade` 0.08), Night −1px lift and stronger shadow; secondary `text/0.07` wash plus the lift; ghost `fg/0.07`; fields border `text/0.28`; rows `fg/0.035`; `.lift` surfaces −1px |
+| Focus-visible | 2px `--focus` ring with a 2px gap, on every focusable element | Global `:focus-visible` outline (`index.css`); fields: `--focus` border and 3px ring at 0.22 (`.field-control`); tick boxes: outline on the drawn box; table rows: accent tint and 3px bar |
+| Active (pressed) | Immediate feedback | `.btn` translates 1px; primary fills `accent-active`; secondary `text/0.11`; danger `--press-shade` |
+| Selected / checked | Never colour alone | `segment-on`, `tint-accent` + ring + check (RadioCards), accent fill + tick (Checkbox), knob position (Toggle), 2px underline (line Tabs), `aria-selected` / `aria-checked` set |
+| Disabled | Not operable, visibly dimmed, `cursor: not-allowed` | Native `disabled`: buttons 0.5 opacity, fields 0.55, segments and tabs 0.4, radio cards 0.5 |
+| Loading | Says what is loading; stops repeat actions | `GlassButton loading`: spinner, `aria-busy`, disabled, look kept, `cursor-progress`; `Loading` (`role="status"`); `StatTile loading`; `GlassTable loading`; `Skeleton` (decorative, pair with a status) |
+| Error | A sentence saying what is wrong, tied to the control | `Field error` → `aria-invalid`, danger border, message with icon in an `aria-live="polite"` paragraph linked by `aria-describedby`; `Field warning` for a note that does not stop saving; `LoadProblem` (`role="alert"`, Try again); `toast.error` (assertive); `ScreenBoundary` replaces a crashed screen with a `LoadProblem` |
+| Read-only (licence) | Still reachable, explains why, offers the way out | `WriteButton`: `aria-disabled="true"`, `data-read-only`, 0.5 opacity, stays in the Tab order, tooltip with the reason, a press shows `toast.info` with "Open Licence"; `ReadOnlyNote` above forms |
+| Read-only (field) | Distinguishable from editable | **Not styled:** `readOnly` passes through to `<input>` but `.field-control` has no `[readonly]` style. **Target:** a read-only field style (no hover border, muted fill) |
+
+### 7.3 Inventory: `components/ui` (exported from `ui/index.ts`)
+
+| Component | Purpose | Props that matter (defaults) | States and accessibility |
+|---|---|---|---|
+| `GlassPanel` | Base surface of every panel, card and section | `as` (div, section, article, aside, header, footer, nav, li, form); `tone` (`default`, `raised`, `sunken`, `accent`, `success`, `warning`, `danger`, `info`); `padding` (`none`, `sm`, `md`*, `lg`, density-driven); `radius` (`md` 12, `lg` 16, `xl`* 16, `2xl` 24); `interactive` (lift + pointer); `specular` | `interactive` needs a role and key handler or a button inside (doc comment) |
+| `GlassCard` | Panel with header (eyebrow, title, subtitle, actions) and footer | `title`, `subtitle`, `eyebrow`, `actions` (`data-print="hide"`), `footer`, `headingLevel` (2, 3*, 4), `as` default `section` | Heading level chosen by caller |
+| `GlassButton` | The app's button | `variant` (`primary`, `secondary`*, `ghost`, `danger`); `size` (`sm` 32px, `md`* 36px, `lg` 44px); `icon` (lucide), `iconPosition`, `iconOnly`, `loading`, `fullWidth`; `type` defaults to `button` | All states in §7.2; `iconOnly` requires `aria-label` (doc comment, not enforced) |
+| `GlassBadge` | Status or count pill | `tone` (`neutral`*, `accent`, `success`, `warning`, `danger`, `info`), `size` (`sm` 20px, `md`* 24px), `icon`, `dot` | Text always says what the tone means |
+| `Dialog` | Primitive under modals, confirm and command palette | `open`, `onClose`, `labelledBy` or `label`, `describedBy`, `role` (`dialog`*, `alertdialog`), `initialFocus`, `closeOnBackdrop`*, `closeOnEscape`*, `placement` (`center`*, `top`) | Own layer at the end of `<body>`; everything else `inert`; Tab wraps; Escape and backdrop close (top dialog only); first focus: `initialFocus` → `[data-autofocus]` → first control that is not the close button → panel; focus returns on close; `dialogOpen()` lets shell shortcuts stand aside |
+| `GlassModal` | Titled dialog with body and footer | `title` (names it), `description` (describes it), `size` (`sm`, `md`*, `lg`, `xl`), `footer` (main action last), `onSubmit` (wraps in a `noValidate` form), `closeOnBackdrop`, `hideCloseButton`, `role` | Close × is `GlassButton` ghost `aria-label="Close"` |
+| `useConfirm`, `confirmAction`, `ConfirmHost` | Asking before going ahead | `title`, `body`, `confirmLabel` (named for the action), `cancelLabel` ("Cancel"), `tone` (`default`, `danger`) | `alertdialog`; danger puts first focus on Cancel; resolves `false` on Cancel, Escape or outside click; queue, one at a time |
+| `toast`, `Toaster` | Transient messages | `toast.success/info/warning/error(message, { description, durationMs, action })`; `toast.dismiss(id)` | 5s (errors 9s), `0` = until dismissed; pauses on hover or focus; errors in an `aria-live="assertive"` list, others `polite`; stays live while a dialog is open |
+| `GlassTable` | Data table on glass | `caption` (required; `showCaption`), `columns` (`id`, `header`, `cell`, `sortValue`, `align`, `width`, `hideBelow`), `rows`, `rowKey`, `onRowClick` + `rowLabel`, `sort`/`onSortChange` or `initialSort`, `selectedKeys`/`onSelectionChange`, `empty`, `loading`, `stickyHeader`*, `maxHeight`, `dense` | Sort cycles asc → desc → none, `aria-sort`; UK collation, nulls last; roving `tabIndex` on rows, ↑ ↓ Home End, Enter opens, Space ticks; header tick box is indeterminate for some; empty fallback "Nothing to show here yet." |
+| `Field` + `useFieldControl` | Label, hint, error, warning around a control | `label`, `hint`, `error`, `warning`, `required`, `optional` (shows "(optional)"), `labelHidden`, `id` | Wires `id`, `aria-describedby`, `aria-invalid`, `required` into the control |
+| `TextInput` | Text box | `invalid`, `leading`, `trailing`, `size` (`sm` 32px, `md`* 36px); all input attributes | `.field-control` states |
+| `TextArea` | Multi-line text | `invalid`, `rows` (4) | Vertical resize |
+| `Select` | Native drop-down | `value`, `onChange(value)`, `options` (`value`, `label`, `disabled`), `placeholder` (empty first choice, disabled when `required`), `invalid`, `size` | Native keyboard and screen-reader behaviour; options themed via `select option` rule |
+| `DateInput` | Civil date `YYYY-MM-DD` | `value` / `onChange` (null when cleared or invalid), `min`, `max`, `invalid` | System date picker over the whole icon area (`index.css`) |
+| `MoneyInput` | Pounds in, whole pence out | `value` (pence or null), `onChange`, `allowNegative`, `label` (names the amount in errors), `onValidityChange`, `invalid` | `inputMode="decimal"`, `£` leading, tabular; shows typed text while editing or wrong, tidies to `1,250.00` on blur; `onChange` not called until valid |
+| `Checkbox` | Tick box | `checked`, `onChange`, `label` or `aria-label`, `description`, `indeterminate`, `disabled` | Native input underneath; tick draws in |
+| `Toggle` | Setting that applies at once | `checked`, `onChange`, `label` (always given), `description`, `labelHidden`, `disabled` | `role="switch"`, `aria-checked`, labelled and described; 46 × 26px |
+| `Segmented` | Mutually exclusive choices in a row | `value`, `onChange`, `options` (`label`, `icon`, `hint`, `disabled`), `label` (group name), `iconOnly`, `size` (`sm` 28px, `md`* 32px), `fullWidth`, `tooltipSide` | `role="radiogroup"`/`radio`, roving `tabIndex`, arrows, Home, End; icon-only choices get a tooltip and `aria-label` |
+| `RadioCards` | Choices as cards (themes, modes) | `value`, `onChange`, `options` (`label`, `description`, `preview`, `disabled`), `label` or `labelledBy`, `columns` (2, 3*, 4, 5), `choiceAttribute` | As `Segmented`, plus ↑ ↓ |
+| `Tabs` | Tab list with one panel | `tabs` (`id`, `label`, `icon`, `badge`, `disabled`), `value`, `onChange`, `label`, `variant` (`line`*, `pill`), `idBase`, `panelClassName` | `tablist`/`tab`/`tabpanel` wired with ids; ← → Home End; overflowing strip scrolls, fades the cut-off end and shows chevron buttons (`tabIndex=-1`) |
+| `SearchInput` | Search box | `value`, `onChange`, `label` (accessible name), `placeholder`, `onSubmit` (Enter), `shortcut` (key hint), `size`, `autoFocus` | `role="searchbox"`; Escape clears; clear button "Clear the search" |
+| `PageHeader` | Top of every screen | `title` (the one `h1`), `subtitle`, `eyebrow`, `icon`, `actions` (main one last, `data-print="hide"`), `children` (tabs, filters) | Serif title |
+| `StatTile` | One real figure with label | `label`, `value` (pre-formatted), `hint`, `icon`, `tone`, `trend` (`direction`, `label`, `good`), `onClick` (becomes a button), `loading`, `countUp`* | Count-up hidden from screen readers, which hear the figure; loading placeholder `role="status"` "Loading {label}" |
+| `EmptyState` | Nothing yet, always with the next step | `title`, `body`, `icon` (Inbox), `action`, `size` (`sm`, `md`*), `tone` (`accent`*) | Serif headline (`h2`) |
+| `Loading` | Something is on its way | `label` ("Loading…"), `size`, `inline` | `role="status"`, `aria-live="polite"` |
+| `LoadProblem` | Could not load, with Try again | `title` ("This couldn’t be loaded"), `error` or `message`, `onRetry`, `retrying`, `size` | `role="alert"` |
+| `Tooltip` | Short hint on hover and focus | `content`, `children` (one focusable element), `side` (`bottom`*), `delayMs` (350; focus shows at once), `describe`* (adds `aria-describedby`), `disabled` | `role="tooltip"`; Escape hides; see GAP-UI-10 |
+| `Avatar` | Initials or picture | `name`, `size` (`xs` 24, `sm` 28, `md`* 36, `lg` 48px), `src`, `decorative` | `role="img"` named, or hidden when decorative |
+| `ProgressRing` | Progress or score | `value`, `max` (100), `label`, `size` (44), `thickness` (4), `showValue`, `tone` (`accent`*) | `role="progressbar"` with min, max, now |
+| `Kbd` | Key or combination | `keys` or `children` | `<kbd>` |
+| `VisuallyHidden` | Screen-reader-only text | span attributes | `sr-only` |
+| `Amount` | Money | `pence`, `whole`, `symbol`*, `negative` (`brackets`*, `minus`), `fallback` ("—") | Screen readers hear "minus £12.50"; visual text `aria-hidden` |
+| `Reference` | Reference numbers | `children`, `label` | `translate="no"`, optional screen-reader label |
+| `Skeleton` | Shape of what is loading | `lines` (1), `width` ("60%"), `height` (12) | `aria-hidden`; pair with a status |
+| `useSpecular` | Pointer highlight hook | `(ref, enabled)` | Full effects only |
+| `Tone` (type) | Shared tone names | — | `ui/tones.ts` |
+
+\* = default.
+
+### 7.4 Inventory: other component folders
+
+| Folder / component | Purpose | Props that matter | Notes |
+|---|---|---|---|
+| `licence/WriteButton` | Every save button | All `GlassButton` props | §7.2 read-only state; while licence status is loading it behaves as a plain button (main refuses a save anyway) |
+| `licence/ReadOnlyNote` | Calm line above a form while read-only | `what` ("add clients") | `info` tint, Lock icon, button to the Licence screen ("Enter a licence key" for partners and managers, else "See the licence"); renders nothing when writable |
+| `licence/LicenceBanner` | Shell banner: trial, reminder (30 days), grace (3 days), read-only | none | Hidden on the Licence screen and while more than 30 days remain; trial banner hideable for the session (`sessionStorage` `aeterna.licence.trialBannerHidden`) |
+| `licence/LicenceSummary`, `LicenceNotices` | Validity date, days left, holder; current notices | `status`, `firmName`, `compact`; `machineCode` | Uses `ProgressRing`, `GlassBadge` |
+| `licence/KeyEntry` | Paste, check and enter a licence key | `onEntered`, `autoFocus`, `development` | Refusals are sentences under the box; `.ref-figures` text area |
+| `licence/KeyHistory` | Keys entered on this PC | `keys`, `canEnterKeys` | `GlassTable` with `Reference` |
+| `licence/useLicence` | `useLicenceStatus()`, `useReadOnly()`, `useCanEnterKeys()` | — | Hooks |
+| `session/PasswordField` | Password box with Show/Hide, Caps Lock note, strength guide | `label`, `value`, `onChange`, `autoComplete` (`current-password`, `new-password`), `hint`, `error`, `strength`, `initiallyShown`, `inputRef` | Strength bar uses danger → warning → info → success |
+| `session/IdleWarning` | Idle sign-out countdown; hosts `ReauthHost` | none | `GlassModal` with `ProgressRing`; Escape or "Stay signed in" keeps the session |
+| `session/ReauthDialog` (`ReauthHost`), `session/reauth` | Password re-entry before protected actions | `requestReauth`, `ensureRecentReauth`, `withReauth` (`action`) | |
+| `system/Banner` | The shell's banner style for any domain | `tone` (`accent`, `success`, `warning`, `danger`, `info`), `icon`, `title`, `body`, `actions`, `label` (region name), `onDismiss`, `dismissLabel`, `urgent` (`role="alert"`) | `GlassPanel as="section"` with tone tint |
+| `system/DatabaseStatusBanner` | Database health, start-up notices, backup warnings | none | Urgent for locked or not saving; notices dismissible per start (`sessionStorage`) |
+| `system/format` | `formatBytes()` | — | 1 KB = 1,024 bytes |
+| `system/backups/BackupTable`, `BackupProgress` | Backups list and running job | `rows`, `canRestore`, `busy`, `automaticTime`, handlers; `activity` | Status as `GlassBadge dot` |
+| `notifications/*` | Bell, items, grouping | — | Severity as a bar plus a word prefix ("Urgent: ", "Soon: "), `kit.ts` |
+| `recovery/*` | Unlock, recovery key input, sheet, restore | — | Key input `font-mono` + `.ref-figures` |
+| `layout/*` | `AppShell`, `Sidebar`, `TitleBar`, `CommandPalette` (Ctrl+K), `ModeSwitch`, `FullScreen`, `ScreenBoundary`, `Splash`, `BrandMark` | — | §6 |
+
+### 7.5 Tables outside `GlassTable`
+
+Seven files render their own `<table>`: the chart kit's `FiguresTable` and `HeatTable` (`screens/forecast/charts/Charts.tsx`), `ForecastScreen.tsx`, `ReportsScreen.tsx`, `home/DeadlinesChart.tsx`, `calendar/CalendarScreen.tsx`, `security/AuditLogTab.tsx`, `companies-house/UpdateFromCompaniesHouseDialog.tsx`. This document does not verify that each has a caption, header scopes, tabular figures and density behaviour. **Target:** each either uses `GlassTable` or meets the same checklist (listed with GAP-UI-07).
+
+---
+
+## 8. Accessibility
+
+### 8.1 What the code enforces today
+
+| Area | Current behaviour | Source |
+|---|---|---|
+| Language | `lang="en-GB"` | `src/renderer/index.html` |
+| Skip link | "Skip to the screen", visible on focus, moves focus to `<main id="main">` | `layout/AppShell.tsx` |
+| Focus ring | 2px `--focus` outline, 2px offset, draws in over 120ms; focus colour ≥ 4.5:1 on every layer | `styles/index.css`; `validate.py` |
+| Keyboard | Ctrl+K opens Go to…; Alt+← / Alt+→ and mouse side buttons go back and forward (not while a dialog is open); roving focus with arrows, Home, End in `Segmented`, `RadioCards`, `Tabs`, `GlassTable`; Enter opens a row, Space ticks it; Escape closes dialogs, hides tooltips, clears search | `AppShell.tsx`, component files; `tests/renderer/design/components.test.tsx` |
+| Dialogs | Modal, `aria-modal`, labelled and described, inert background, focus trap with wrap, focus return, stack-safe Escape; confirm is an `alertdialog` with safe default focus for danger | `ui/Dialog.tsx`, `ui/Confirm.tsx` |
+| Live regions | Toasts: errors assertive, others polite, exempt from dialog inertness; `Loading` polite; `LoadProblem` and urgent banners `role="alert"`; field messages polite | `ui/Toast.tsx`, `ui/Loading.tsx`, `ui/LoadProblem.tsx`, `system/Banner.tsx`, `ui/Field.tsx` |
+| Names and roles | Labelled fields via `Field`; `role="switch"`, `radiogroup`, `tablist`, `searchbox`, `progressbar`, `img`, `tooltip`; table `caption` required; `aria-sort`; `aria-current="page"` in the sidebar; `aria-keyshortcuts` on Go to… | component files |
+| Screen-reader text | Money spoken in words ("minus £12.50"); count-up hidden, final figure read; reference label prefix | `ui/Amount.tsx`, `ui/StatTile.tsx`, `ui/Reference.tsx` |
+| Colour never alone | Status = dot + word; trends carry an icon and label; negatives in brackets; danger series also named in legends | `ui/GlassBadge.tsx`, `ui/StatTile.tsx`, `ui/Amount.tsx`, charts |
+| Motion and transparency | §3.4, §3.5 | |
+| High contrast | §3.7 | |
+| Contrast | §2.9 | `validate.py`, tests |
+
+### 8.2 Required for production and not met
+
+| Id | Requirement | Current |
+|---|---|---|
+| GAP-UI-08 | Every focusable element shows a focus indicator | `Tabs` gives the `tabpanel` `tabIndex={0}` with `outline-none` (`ui/Tabs.tsx`), so keyboard focus on the panel is invisible |
+| GAP-UI-09 | Pointer targets at least 24 × 24 CSS px (WCAG 2.2, 2.5.8) | `SearchInput` clear button is a 14px icon with 2px padding (about 18px); the toast dismiss button is a 15px icon with 4px padding (about 23px) |
+| GAP-UI-10 | Hover content can be hovered and stays until dismissed (WCAG 1.4.13) | `Tooltip` is `pointer-events: none` and hides when the pointer leaves its trigger |
+| GAP-UI-11 | Automated accessibility checks in CI | No `eslint-plugin-jsx-a11y` (`eslint.config.mjs`) and no axe or similar in `package.json`; accessibility is covered by component tests and the design gallery only. **Required:** a11y lint on `src/renderer/**`, and an automated scan of the design gallery and main screens in Day and Night |
+| (target) | `prefers-contrast: more` handled | Not handled (§3.7) |
+| (target) | `iconOnly` buttons always named | Documented, not enforced; covered by GAP-UI-11's lint |
+
+---
+
+## 9. Content rules
+
+| Rule | Status | Source |
+|---|---|---|
+| **Money** in the UI is `<Amount pence={n} />`: tabular, £ at 0.85em, pence muted, negatives in brackets `(£12.50)`, `—` for none; `whole` for pounds only, `symbol={false}` under a "£" heading | Current component; **partly applied**, see GAP-UI-06 | `ui/Amount.tsx`; `docs/BUILDING.md` |
+| Money in text strings uses `formatMoney` / `formatPence` (`£1,234.56`, negatives `-£12.50`); `formatMoney` is `formatPence` re-exported under another name | Current | `src/shared/domain/money.ts:113` (`formatPence`), `src/renderer/src/lib/format.ts:8` (`export { formatPence as formatMoney }`) |
+| Money is held as whole pence; typed amounts go through `MoneyInput` and `parsePounds` | Current | `ui/MoneyInput.tsx`, `src/shared/domain/money.ts` |
+| **References** (UTR, VAT, company, NI, PAYE, Accounts Office, charity, licence numbers) use `<Reference>` or the `ref-figures` class; never translated; one line | Current (38 files use `<Reference>`, including the design gallery; 32 places outside `ui/Reference.tsx` and the stylesheet use `ref-figures` directly) | `ui/Reference.tsx`, `styles/index.css` |
+| References that fail a check are saved as typed and shown with a warning, never refused | Current | `ui/Field.tsx` `warning`; `docs/ARCHITECTURE.md` copy rules |
+| **Statuses** are `<GlassBadge tone dot>Word</GlassBadge>`; **never colour a whole row**; danger is for overdue, lapsed and at-risk items | Current; no row tone exists in `GlassTable` | `ui/GlassBadge.tsx`; `docs/BUILDING.md`; `PALETTES.md` §2.4 |
+| **Dates** show as `20 Oct 2026` (short), `20 October 2026` (long), `Tue 20 Oct 2026` (weekday); times `20 Oct 2026, 15:36` in UK time; "today" is today in **Europe/London** whatever the PC's zone | Current | `src/shared/domain/dates.ts` (`UK_TIME_ZONE`, `formatCivilDate`, `formatInstant`), `lib/format.ts` (`formatDate`, `formatDateTime`, `formatRelative`) |
+| Date inputs hold civil dates `YYYY-MM-DD` with no time or zone | Current | `ui/DateInput.tsx` |
+| Counts with thousands separators (`1,250`), percentages whole (`42%`), plurals via `plural()` | Current | `lib/format.ts` |
+| Sentence case, plain words, UK spelling; buttons say what they do ("Mark filed"); confirm buttons name the action ("Remove contact") | Current (convention) | `docs/ARCHITECTURE.md` "Copy and UX rules"; `ui/GlassButton.tsx`, `ui/Confirm.tsx` |
+| Every data screen shows `Loading`, `EmptyState` (with the next step) or `LoadProblem` (with Try again), never a blank panel or endless spinner | Current (convention) | `docs/ARCHITECTURE.md`; `ui/LoadProblem.tsx` |
+| Stat figures are real, never placeholders | Current (convention) | `ui/StatTile.tsx` header |
+| Curly apostrophes and en dashes in study prose shown on screen | Current | `palettes.ts` `prose()` |
+
+**GAP-UI-06 — money shown as plain strings.** 61 calls to `formatMoney` / `formatPence` in 12 `.tsx` screen files (plus 3 in `screens/forecast/words.ts` and `screens/work/searchProvider.ts`) (for example `StatTile` values in `screens/work/ClientWorkTab.tsx:60–63`, figures in `screens/forecast/ForecastScreen.tsx:232–235`, `FiguresTable` rows) bypass `<Amount>`, so those figures lose the muted pence and small £, and a negative reads `-£12.50` instead of `(£12.50)`. Some are legitimately text (sentences, `aria-label`s, chart axes). **Required:** a string formatter that follows the same negative rule as `<Amount>` for text, and `<Amount>` wherever a figure is shown on its own (including `StatTile`, which takes a `ReactNode`).
+
+---
+
+## 10. GAP register
+
+| Id | Area | Gap | Required | Where |
+|---|---|---|---|---|
+| GAP-UI-01 | Charts | Two recharts implementations: Home's own `DeadlinesChart` and the shared kit under `screens/forecast/charts/` (also used by Reports). The brief's description of an SVG kit does not match the code: both are recharts | One chart kit in `components/`, all colours from tokens | §2.8 |
+| GAP-UI-02 | Colour | Literal colours outside the tokens: Home gridline `rgba(...)` (`DeadlinesChart.tsx:44`); `inkOn()` returns `#111318` / `#ffffff` (`forecast/charts/scale.ts:38`); black and white shadows, highlights and check badge in `Checkbox`, `Toggle`, `RadioCards`, `.btn-primary`, `BrandMark`, `AppearanceSection`, `DesignGallery`; print background `#ffffff`. `ARCHITECTURE.md` says no component hard-codes a colour | Neutral ink and highlight tokens (or explicit, documented exceptions for pure white and black) | §2.8, §5.3 |
+| GAP-UI-03 | Shape | `rounded-card`, `rounded-control`, `shadow-glass` defined, never used; radius scale lives in arbitrary classes | Named radius scale, used | §5.2, §5.3 |
+| GAP-UI-04 | Type | No named type scale; 17 arbitrary pixel sizes | `fontSize` tokens for the roles in §4.3 | §4.3 |
+| GAP-UI-05 | Layout | Viewport breakpoints; `sm`/`md`/`lg` always match at the 1024px minimum window and 100% zoom | Container queries on the main panel; tested at 100/125/150% zoom | §6.4 |
+| GAP-UI-06 | Content | 61 `formatMoney`/`formatPence` calls in 12 screen `.tsx` files bypass `<Amount>`; negatives as `-£` | Bracket rule everywhere; `<Amount>` for standalone figures | §9 |
+| GAP-UI-07 | Components | Seven files render raw `<table>` outside `GlassTable`; not verified against its checklist | Use `GlassTable` or meet its checklist (caption, `scope`, tabular, density) | §7.5 |
+| GAP-UI-08 | A11y | `Tabs` panel focusable with no visible focus | Visible focus on the panel, or not focusable when it holds focusable content | §8.2 |
+| GAP-UI-09 | A11y | Clear-search and toast-dismiss targets under 24px | ≥ 24 × 24px targets | §8.2 |
+| GAP-UI-10 | A11y | Tooltip content not hoverable | Meets WCAG 1.4.13 | §8.2 |
+| GAP-UI-11 | A11y | No a11y lint or automated scan | `jsx-a11y` lint and an automated scan in CI | §8.2 |
+| GAP-UI-12 | Print | No texture fills on chart series in print (`PALETTES.md` §8.9) | Non-colour series encoding in print | §2.8 |
+| GAP-UI-13 | Docs | `ARCHITECTURE.md` says Lite turns off blur; code keeps 10px | Correct the reference doc | §3.3 |
+| GAP-UI-14 | Type | Serif rule not applied uniformly: setup wizard `h1` is Inter (`SetupWizard.tsx:89`) | Apply the rule, or state the exception | §4.4 |
+| GAP-UI-15 | Architecture | Shell components fetch data inside rendering components: `LicenceBanner`, `DatabaseStatusBanner`, `TitleBar` (`system.info`), `IdleWarning`, and `WriteButton` / `ReadOnlyNote` through `useReadOnly()` → `useApiQuery('licence.status')`; `ui/Toast` and `ui/Confirm` hold zustand stores. `CLAUDE.md` "State Separation" requires visual-only components | Move fetching into hooks or containers passed as props; keep `components/ui` free of data access (it already is, apart from the two UI stores) | §7.1 |
+
+Minor inconsistencies, not numbered: `ui/Skeleton.tsx` says it shimmers under reduced motion, but the global rule stops it (§3.4); `StatTile`'s figure is tabular only while counting (§4.5); the mono stack is not bundled and depends on Windows' Cascadia Mono or Consolas (§4.1); the diverging chart tokens have no consumer yet (§2.8); Mica or Acrylic window material (`PALETTES.md` §8.3) is not built (`backgroundMaterial` is not set in `src/main/app/window.ts`) — a refinement, not a defect.
+
+---
+
+## 11. Changing the design system
+
+| Change | Must also |
+|---|---|
+| A palette value | Change `docs/design/palettes.json` and `src/shared/theme/palettes.ts` together; run `python3 docs/design/validate.py` (exit 0, `ALL CHECKS PASS`) and `npm test -- tests/shared/design`; regenerate the tables in §2.5 |
+| A token or CSS variable | Keep the names in `variables.ts` stable (`docs/BUILDING.md`); extend `ModeTokens` only with every use updated; update `tailwind.config.ts`, the `:root` fallback in `styles/index.css`, and §2.2–§2.4 |
+| A component | Add props only as optional; document each prop in the file; show every state in `DesignGallery.tsx`; add behaviour tests in `tests/renderer/design/` |
+| Any of the above | Run the verification gates named in `CLAUDE.md` (`npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed) and record the pass in `docs/PASSES.md` |
