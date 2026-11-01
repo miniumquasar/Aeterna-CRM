@@ -35,8 +35,11 @@ export function selfSignedCertificate(): { key: string; cert: string } {
   const ecdsaSha256 = seq(oid('1.2.840.10045.4.3.2'))
   const now = Date.now()
   const san = seq(oid('2.5.29.17'), tlv(0x04, seq(tlv(0x82, Buffer.from('localhost')), tlv(0x87, Buffer.from([127, 0, 0, 1])))))
+  // A positive serial whose first byte is 0x01-0x7f, so `int` adds no leading
+  // zero and the DER INTEGER is minimal. Clearing only the top bit let a 0x00
+  // first byte through, which strict DER parsers refuse.
   const serial = randomBytes(8)
-  serial[0] &= 0x7f
+  serial[0] = 1 + (serial[0] % 0x7f)
   const tbs = seq(
     explicit(0, int(Buffer.from([2]))),
     int(serial),
