@@ -6,7 +6,7 @@
  * the panel, Mark all done), the calendar (the month, moving by keyboard,
  * a day's list) and Settings → Notifications. Made-up data only.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AppNotification, CalendarRange, HomeSummary, NotificationCounts, NotificationSettings } from '@shared/contracts/insights'
@@ -148,7 +148,10 @@ beforeEach(() => {
   useBellStore.setState({ counts: null, panelOpen: false })
   useCalendarState.setState({ view: 'month', focused: TODAY, chosen: TODAY })
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('Home', () => {
   it('shows the greeting, the figures and the priorities, each opening its screen', async () => {
@@ -195,6 +198,9 @@ describe('Home', () => {
 
 describe('Activity → Notifications', () => {
   it('lists them in groups, marks one done, and shows the empty state after', async () => {
+    // Today and Yesterday are worked out from the clock in London, so the clock (Date only) is set to noon on TODAY, a GMT day.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`))
     let items = [notification({}), notification({ id: 2, kind: 'tasks.due', group: 'tasks', severity: 'warning', title: 'Task due today: Chase the bank', createdAt: '2026-10-26T08:00:00.000Z', route: 'tasks', routeParams: { task: 20 } })]
     const bridge = installBridge({
       'notifications.list': () => ok(items),

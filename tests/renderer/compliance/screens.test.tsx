@@ -6,7 +6,7 @@
  * (chips, Provided and Waived) and the client file's Deadlines tab. Made-up
  * data only.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ClientDeadlines, DeadlineList, DeadlineRow, DeadlineSummary, GapsWorklist, HmrcList, HmrcSubmission } from '@shared/contracts/compliance'
@@ -86,6 +86,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   delete window.aeterna
+  vi.useRealTimers()
 })
 
 describe('the Deadlines screen', () => {
@@ -104,6 +105,9 @@ describe('the Deadlines screen', () => {
   })
 
   it('marks a deadline filed with a date and reference, logging the HMRC submission, and offers Undo', async () => {
+    // The dialog fills in today's date in London, so the clock (Date only) is set to noon on TODAY, a GMT day.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`))
     const bridge = installBridge({
       'deadlines.list': () => ok(list([vat])),
       'deadlines.summary': () => ok(summary),
