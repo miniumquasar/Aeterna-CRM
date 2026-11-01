@@ -432,7 +432,7 @@ There are 15 main → renderer events, declared in `ApiEvents` and `EVENT_NAMES`
 ### 5.8 Special cases
 
 - **Unlock window.** Before the registry is installed, `src/main/backup/unlock-window.ts` answers `aeterna:invoke` itself, only for `unlock.status`, `unlock.submit` and `unlock.quit`, and only from its own `webContents` (`event.sender !== wc` → `forbidden`). It removes the handler before resolving.
-- **File paths never come from the renderer.** A file chosen in a main-process dialog is held behind a token that lasts half an hour (`pickedFile`, `src/main/ipc/backup.ts:122-129`). The renderer passes only the token.
+- **File paths never come from the renderer.** A file chosen in a main-process dialog is held behind a token that lasts half an hour (`pickedFile`, `src/main/ipc/backup.ts:122-129`). The renderer passes only the token. The import's chosen workbook is held the same way (`src/main/import/selections.ts`), but its half hour (`IMPORT_TOKEN_MINUTES`) runs from the token's last use, at most 20 are kept, and they live in memory only: after a long pause or a restart the workbook is chosen again. Since P3.94a one token can serve the report, the workbook's passwords and Import in one sitting.
 
 ### 5.9 Request validation
 

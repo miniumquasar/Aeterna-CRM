@@ -10,7 +10,7 @@
 
 | Held back | Count in the real preview | What the code does today (*current*) | Can it be recovered later today? |
 |---|---|---|---|
-| Passwords | 225 | Counted in `bundle.excluded` and carried only in `bundle.logins`, never into the plan, report or database (`src/main/import/adapters/master-workbook.ts:749-776`, `src/main/import/pipeline.ts:106-119`). A separate loader puts them in the vault: preview → permission → unlock → load (`src/main/references/workbook.ts:77-200`, `src/renderer/src/screens/import/PasswordsPanel.tsx`). | **Yes, but only right after a commit** (since P3.94a, the Import screen also shows the panel under the report before Import once an import is in place): `PasswordsPanel` is mounted only while `file?.adapter && done` in the same `ImportFlow` instance and while the 30-minute file token lives (`ImportFlow.tsx:173-183`, `IMPORT_TOKEN_MINUTES`). Afterwards the only path is to choose the workbook and press Import again (a re-import that changes nothing). The report's wording — "Never part of the import" — says the opposite of what the panel does. |
+| Passwords | 225 | Counted in `bundle.excluded` and carried only in `bundle.logins`, never into the plan, report or database (`src/main/import/adapters/master-workbook.ts:749-776`, `src/main/import/pipeline.ts:106-119`). A separate loader puts them in the vault: preview → permission → unlock → load (`src/main/references/workbook.ts:77-200`, `src/renderer/src/screens/import/PasswordsPanel.tsx`). | **Yes, on the Import screen** (*current* since P3.94a): `PasswordsPanel` shows after a commit and, once an import is in place, under the report of a recognised workbook before Import (not while Import runs), while the file token lives (`ImportFlow.tsx:184-201`; `IMPORT_TOKEN_MINUTES`, 30 minutes from its last use). The setup step still shows it only after its own commit. Before P3.94a it showed only in the render after a commit, and the only way back was to choose the workbook and press Import again. The report's wording — "Never part of the import" — says the opposite of what the panel does. |
 | Login IDs | 235 | Same path as the passwords: a row with a user ID and no password is loaded "flagged, not refused" (`workbook.ts:102-105`). The preview table shows the user ID in clear (`PasswordsPanel.tsx:46`). | Same as passwords. |
 | Unattributed email addresses | 457 | An `Email_Directory` row whose `MATCH_STATUS` does not start with "matched", or whose `CLIENT_ID` is blank or unknown, is counted and dropped; nothing of the row is kept (`master-workbook.ts:808-819`). | **No.** Not in any table, link or journal. |
 | Historic periods | 478 | A register period the workbook's calendar no longer lists as live (`archived`), still `open`, is dropped before any intent exists (`src/main/import/core/project.ts:216-219`); archived periods that are *filed* or *not needed* are imported. PRD KL-19. | **No.** Not in any table, link or journal. A credentials row whose `CLIENT_ID` matches no client is also dropped before it reaches the vault loader (`master-workbook.ts:756`, an `orphan_row` finding), so its password can never be loaded. |
@@ -93,7 +93,7 @@ A new route, `importCorrections` — **Import corrections** — with no sidebar 
 
 ### 4.3 Entry points
 
-- The import's done panel (`ImportFlow.tsx:159-171`) gains **Open Import corrections** and the assurance copy.
+- The import's done panel (`ImportFlow.tsx:170-182`) gains **Open Import corrections** and the assurance copy.
 - The report's *Not imported, and why* fold is split into **Held for later** and **Left out**, each line saying where it is dealt with (P3.111a/b; no action inside the fold, which stays visual — the host passes a callback).
 - Settings → Import's button "Import again, or load the passwords" becomes two: **Import again** and **Open Import corrections**.
 - Home's data-issues hint (`screens/home/HomeScreen.tsx:229-236`) points at the register, which gains the kind facet (§6).
@@ -194,7 +194,7 @@ Actions `import.revealHeld`, `import.attributeHeld`, `import.discardHeld`, `impo
 
 Unchanged rules, three changes to reach them:
 
-1. **Reachable any time.** P3.94a mounts `PasswordsPanel` whenever a recognised workbook is chosen and an import is already in place — not only in the render after a commit. The *Logins* tab of Import corrections uses the same panel with a **Choose the workbook…** that previews the Credentials sheet only.
+1. **Reachable any time.** Since P3.94a (*current*), the Import screen shows `PasswordsPanel` under the report of a recognised workbook once an import is in place, not only in the render after a commit; the setup step still shows it only after its own commit. The *Logins* tab of Import corrections (P5.29) uses the same panel with a **Choose the workbook…** that previews the Credentials sheet only, with no import preview.
 2. **Orphan rows.** A credentials row with an unknown `CLIENT_ID` becomes a held login (§7) instead of an `orphan_row` finding alone. Once attached to a client, `workbookLogins()` (`pipeline.ts:106-119`) maps its `CRED_ID` to that client, and the next preview gives it an outcome like any other row.
 3. **Words.** The report says "Held for later — loaded into the vault from Import corrections, from the workbook, after each client's permission is on record", not "Never part of the import".
 

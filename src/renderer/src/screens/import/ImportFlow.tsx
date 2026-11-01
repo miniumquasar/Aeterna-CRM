@@ -109,6 +109,9 @@ export function ImportFlow({ can, imported = false, compact = false, onImported 
   }
 
   const Shell = compact ? GlassPanel : GlassCard
+  // Before the commit, clients the import adds or matches for the first time have no link the passwords loader can follow.
+  const m = preview?.report.clientMatching
+  const unlinked = m ? m.new + m.legacyRef + m.companyNumber + m.utr + m.name : 0
   return (
     <div className={compact ? 'flex flex-col gap-4' : 'flex flex-col gap-[var(--gap-section)]'}>
       <Shell
@@ -178,7 +181,7 @@ export function ImportFlow({ can, imported = false, compact = false, onImported 
         </GlassPanel>
       )}
 
-      {file?.adapter && (done || (imported && preview)) && (
+      {file?.adapter && (done || (imported && preview && busy !== 'import')) && (
         <Shell {...(compact ? { padding: 'md' as const } : { title: 'The workbook’s passwords', subtitle: 'Loaded into the vault, after each client’s permission is on record; they go nowhere else and are never shown.' })}>
           {compact && (
             <p className="mb-3 flex items-center gap-2 text-sm font-medium text-fg">
@@ -187,6 +190,11 @@ export function ImportFlow({ can, imported = false, compact = false, onImported 
             </p>
           )}
           <ReadOnlyNote what="load the passwords or record permission" className="mb-3" />
+          {unlinked > 0 && (
+            <p className="mb-3 text-[13px] leading-5 text-fg-muted" data-testid="passwords-unlinked">
+              {plural(unlinked, 'client')} in this workbook {unlinked === 1 ? 'isn’t' : 'aren’t'} linked here yet (new, or matched for the first time), so any logins of theirs may show as “No client matched” until the workbook is imported. After Import, preview the passwords again to load them.
+            </p>
+          )}
           {/* A new file or a commit starts the panel afresh, so it never shows another file's rows, or client matches from before the import. */}
           <PasswordsPanel key={done ? `${file.token}:${done.batchId}` : file.token} token={file.token} compact={compact} />
         </Shell>

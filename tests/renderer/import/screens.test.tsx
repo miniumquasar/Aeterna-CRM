@@ -159,6 +159,8 @@ describe('the Import screen', () => {
     expect(follows(shown, screen.getByTestId('passwords-preview'))).toBe(true)
     expect(screen.queryByTestId('import-done')).toBeNull()
     expect(screen.getByTestId('import-commit')).toBeTruthy()
+    // The report's 120 new clients and 3 matched for the first time have no link yet, so the line says their logins may not match before Import.
+    expect(screen.getByTestId('passwords-unlinked').textContent).toContain('123 clients in this workbook aren’t linked here yet')
 
     // The panel reads this file's Credentials sheet, with no Import pressed.
     await user.click(screen.getByTestId('passwords-preview'))
@@ -171,6 +173,7 @@ describe('the Import screen', () => {
     const done = await screen.findByTestId('import-done')
     expect(follows(done, screen.getByTestId('passwords-preview'))).toBe(true)
     expect(screen.queryByTestId('passwords-panel')).toBeNull()
+    expect(screen.queryByTestId('passwords-unlinked')).toBeNull()
 
     // Another file starts the panel afresh, with that file's token.
     await user.click(screen.getByTestId('passwords-preview'))
@@ -182,6 +185,81 @@ describe('the Import screen', () => {
     await user.click(screen.getByTestId('passwords-preview'))
     await screen.findByTestId('passwords-panel')
     expect(callsTo(bridge, 'import.previewPasswords')).toEqual([{ token: 'tok1' }, { token: 'tok1' }, { token: 'tok2' }])
+  })
+
+  it('counts the clients not linked yet only when there are any', async () => {
+    const matching = (over: Partial<ImportReport['clientMatching']>): ImportReport['clientMatching'] => ({ linked: 120, legacyRef: 0, companyNumber: 0, utr: 0, name: 0, new: 0, ...over })
+    let answer = matching({ linked: 119, legacyRef: 1 })
+    installBridge({
+      'import.status': () => ok(inPlace()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok({ ...preview(), report: report({ clientMatching: answer }) })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    await screen.findByTestId('passwords-preview')
+    expect(screen.getByTestId('passwords-unlinked').textContent).toContain('1 client in this workbook isn’t linked here yet')
+    // Every client already linked: nothing to say.
+    answer = matching({})
+    await user.click(screen.getByTestId('import-choose'))
+    await waitFor(() => {
+      expect(screen.getByTestId('passwords-preview')).toBeTruthy()
+      expect(screen.queryByTestId('passwords-unlinked')).toBeNull()
+    })
+  })
+
+  it('with an import in place, waits for the report before showing the passwords', async () => {
+    let fail = true
+    let release: () => void = () => undefined
+    installBridge({
+      'import.status': () => ok(inPlace()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () =>
+        fail
+          ? refuse('conflict', 'The workbook changed while it was read.')
+          : new Promise((resolve) => {
+              release = () => resolve(ok(preview()))
+            })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    // A read that fails gives no report, and so no passwords.
+    await screen.findByText('The workbook changed while it was read.')
+    expect(screen.queryByText('The workbook’s passwords')).toBeNull()
+    expect(screen.queryByTestId('passwords-preview')).toBeNull()
+    // While the report is being read there are none either; they come with it.
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText(/Reading and checking the workbook/)
+    expect(screen.queryByTestId('passwords-preview')).toBeNull()
+    release()
+    await screen.findByTestId('import-report')
+    expect(screen.getByTestId('passwords-preview')).toBeTruthy()
+  })
+
+  it('hides the passwords while Import runs, then shows them again, started afresh', async () => {
+    let release: () => void = () => undefined
+    installBridge({
+      'import.status': () => ok(inPlace()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok(preview()),
+      'import.commit': () =>
+        new Promise((resolve) => {
+          release = () => resolve(ok(committed(2)))
+        })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    await screen.findByTestId('passwords-preview')
+    await user.click(screen.getByTestId('import-commit'))
+    await waitFor(() => expect(screen.queryByTestId('passwords-preview')).toBeNull())
+    expect(screen.queryByTestId('import-done')).toBeNull()
+    release()
+    await screen.findByTestId('import-done')
+    expect(screen.getByTestId('passwords-preview')).toBeTruthy()
   })
 
   it('says why Load is held back when the passwords show while AETERNA CRM is read-only', async () => {
