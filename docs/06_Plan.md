@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/passwords-panel-reachable` (P3.94b), fast-forwarded to `test/date-fixed-renderer-tests` first and so stacked on it, `docs/drift-since-pass-20`, `docs/cursorrules-sync`, `docs/onboarding-correction-area`, `chore/pre-commit-hook`, `test/smtp-cert-serial` and `docs/spec-driven-baseline` until P3.94c merges them; the app's code is as at `93e9d33` · **Last recorded pass:** 32, on `93e9d33` (the task check of P3.94b; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build`, into which P3.94c merged the stacked branches (`3b8a07a`); the app's code is as at `93e9d33` · **Last recorded pass:** 33, on `3b8a07a` (the full check of the merged branches; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -36,13 +36,13 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 6 of 62 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 2 of 179 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 3 of 179 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 0 of 55 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 24 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 0 of 100 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 158 done |
-| **All** | | **9 of 663 done** |
+| **All** | | **10 of 663 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -151,7 +151,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and P1.16a and P1.16b, which need nothing | 12 (4 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 44 (3 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 44 (4 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **3. Foundation** | Phases 1 and 2, then their own release | 112 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 207 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork | 146 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -165,7 +165,7 @@ Only the code spans are the order; the words around them say what each group is.
 
 - **Stage 0.** The plan's adoption (done), the two corrections found by pass 28, of the rules mirror and of the documents (both done), which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)): `P1.1, P8.106, P1.16a, P1.16b, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
 - **Stage 1.** No tasks; the owner's A9.
-- **Stage 2.** The import-report corrections (P3.94a, P1.2a and P3.94b are done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18: `P3.94a, P1.2a, P3.94b, P3.94c, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.7–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
+- **Stage 2.** The import-report corrections (P3.94a, P1.2a, P3.94b and P3.94c are done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18: `P3.94a, P1.2a, P3.94b, P3.94c, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.7–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.47, P1.50, P1.48, P1.49, P1.51–P1.58, P2.1–P2.40, P3.171, P2.41–P2.53`. Then S3.1.
 - **Stage 4.**
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.2, P5.2a, P5.5, P5.10–P5.15a, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
@@ -2251,7 +2251,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `fix(import): hold the commit to the file whose report was checked`
   - Note: the new test fails on the old code (the commit went through, and the saved report was audited under the new file's hash). The review (pass 32) also walked a file changed and changed back, two tokens on one path, a second preview and a re-preview that fails; all hold. The commit also recorded OD-57.
 
-- [ ] P3.94c Merge the stacked branches into the integration branch and run a full check
+- [x] P3.94c Merge the stacked branches into the integration branch and run a full check — 3b8a07a
   - Why: the alignment review (pass 28). Every task since pass 20 was committed on one line of branches, each started from the one before rather than from the integration branch ("How to use this plan" rule 4): `docs/spec-driven-baseline` (`acd6f22`), `test/smtp-cert-serial` (`d4161e9`), `chore/pre-commit-hook` (`42240f1`), `docs/onboarding-correction-area` (`d99c633`), then `fix/passwords-panel-reachable`. None has been merged, so `claude/aeterna-crm-build` is still at `5571469`, before even `8a01ebf`'s `CLAUDE.md`, and no full check has been run at a merge (rule 7; the last full check is pass 18). Stage 2's branch also carries Stage 3's P1.2 and P1.3
   - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only (the merges bring no change of their own)
   - Depends on: P3.94b, P1.2a
@@ -2260,6 +2260,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `git log --oneline -1 claude/aeterna-crm-build` shows the last merge; `npm run build`, `npm run smoke`; `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `claude/aeterna-crm-build` (merges only)
   - Commit: the merge commits, then `docs(passes): record the full check of the merged branches`
+  - Note: each of the eight branches descended from the one before, so the merges (`0157def` to `3b8a07a`) had no conflicts and the merged tree equals `b3800c9`; the integration branch moved from `5571469` to `3b8a07a` as a fast-forward push. OD-29 was still open, so nothing was cherry-picked. The look at the screenshots found nothing in code these branches changed; its findings are listed in pass 33 for the next review.
 
 - [ ] P3.95 Split the assistant kit
   - Why: R-06 (162 lines; 1 q, 2 m, 1 e, 0 c)

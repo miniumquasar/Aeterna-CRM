@@ -891,7 +891,7 @@ Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm 
 | Item | Current | Source |
 |---|---|---|
 | Runner | vitest 3.2.7 under Electron's Node; default environment `node`; DOM tests opt in with `// @vitest-environment jsdom`; `restoreMocks`; test and hook timeouts 20 s | `vitest.config.ts` |
-| Scope | `tests/**/*.test.ts(x)`: 128 files since P1.2 added `tests/main/comms/test-cert.test.ts` (127 at `8a01ebf`); **1,491 tests passing** at pass 18 (`17f12eb`), the last full check; 1,499 at pass 29 (`957c1db`), of which the two tied to 27 Oct 2026 fail (P1.2a) | `docs/PASSES.md` |
+| Scope | `tests/**/*.test.ts(x)`: 128 files since P1.2 added `tests/main/comms/test-cert.test.ts` (127 at `8a01ebf`); **1,500 tests passing** at pass 33 (`3b8a07a`), the full check of the merged branches; 1,491 at pass 18 (`17f12eb`), the full check before it; at pass 29 (`957c1db`) two of 1,499 failed, tied to 27 Oct 2026, until P1.2a | `docs/PASSES.md` |
 | Helpers | `createTestDb()` (in-memory, every migration, partner, manager and staff seeded); `createTestIpc(db)` (real registry, `signInAs`, fails an unaudited write); `actorFor(role)` | `tests/helpers/db.ts`, `tests/helpers/ipc.ts` |
 | Contract | Every channel has a handler and vice versa; flags valid | `tests/contract.test.ts` |
 | Slots | Every route, settings section, client-file tab and setup step renders without `console.error` | `tests/renderer/slots.test.tsx` |

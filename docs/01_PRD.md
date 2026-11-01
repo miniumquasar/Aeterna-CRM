@@ -426,7 +426,7 @@ Measurable in a local-first app with no telemetry. "Source" says where the numbe
 
 | # | Metric | How measured | Threshold | Status |
 |---|---|---|---|---|
-| M-01 | Tests passing | `npm test`; recorded per pass in `docs/PASSES.md` | 100 % pass; 1,491 at pass 18, the last full check; 1,499 of 1,499 at pass 31, since P1.2a fixed the date in two tests that passed only on 27 Oct 2026 | Current |
+| M-01 | Tests passing | `npm test`; recorded per pass in `docs/PASSES.md` | 100 % pass; 1,500 of 1,500 at pass 33, the full check of the merged branches; 1,491 at pass 18, the full check before it | Current |
 | M-02 | Every route renders in Day and Night with no renderer error | `npm run smoke` (`e2e/smoke.mjs`, `scripts/smoke.mjs`) | 0 errors | Current |
 | M-03 | Every channel has a handler, every handler a channel | `tests/contract.test.ts`; start-up wiring report (`wiringReport()`, `registry.ts`) | 0 missing | Current |
 | M-04 | Every audited write records an audit entry | `createTestIpc` fails the test; in production a warning line in `logs/app.log` (`registry.ts`) | 0 | Current in tests; **Target** in production (no count is surfaced to anyone) |
