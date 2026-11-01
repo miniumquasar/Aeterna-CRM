@@ -16,7 +16,7 @@ fills in its own stubs and adds new files under its own paths.
 `src/renderer/src/demo/*`, `src/renderer/src/navigation/*` (`routes.ts`, `nav.ts`, `searchProviders.ts`),
 `src/renderer/src/stores/router.ts`, `src/renderer/src/screens/settings/{SettingsScreen.tsx,sections.ts}`,
 `tests/helpers/*`, `tests/contract.test.ts`, the core tests directly in `tests/main/`, `tests/shared/` and
-`tests/renderer/`, `e2e/*`, `scripts/{electron-node,smoke}.mjs`, the config files at the root, and
+`tests/renderer/`, `e2e/*`, `scripts/{electron-node,smoke,secret-scan}.mjs`, `.githooks/*`, the config files at the root, and
 `package.json` (list a dependency you need in your report; the integrator adds it).
 Exception: `src/shared/ipc/events.ts` — add your events inside the marked block for your domain, in both
 places (the `ApiEvents` interface and the `EVENT_NAMES` table; the compiler checks they agree).

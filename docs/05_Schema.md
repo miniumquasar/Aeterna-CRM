@@ -1,6 +1,6 @@
 # 05 — Database schema and data-access security
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `50457fa` (code identical to `8a01ebf`; `50457fa` adds documentation only, and the last code commit is `17f12eb`); last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`) · **Schema source:** a database freshly migrated with every migration in `src/main/db/migrations/` (15 applied, 54 tables, 731 columns, 131 foreign keys, 133 indexes, 2 triggers, 0 views)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `50457fa` when written (code identical to `8a01ebf`; `50457fa` adds documentation only), and the last recorded pass then **19, on `17f12eb`**. No migration, table or data-access code has changed since (`git diff --stat 8a01ebf bf2609b -- src/main src/shared src/preload` prints nothing), so the schema described here is also the schema at `bf2609b`, which the `package.json` line in §2.1 follows (P1.16b, 1 Nov 2026); later passes are in `docs/PASSES.md` · **Schema source:** a database freshly migrated with every migration in `src/main/db/migrations/` (15 applied, 54 tables, 731 columns, 131 foreign keys, 133 indexes, 2 triggers, 0 views)
 
 > **How this document relates to the others.** This is the fifth of the numbered specification set (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code and a schema dump of a freshly migrated database: every statement of current behaviour cites the file it comes from. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and who owns what) remain the detailed references**; this document points to them rather than repeating them. Where this document and the code disagree, the code describes what happens today and this document describes what is required.
 
@@ -50,7 +50,7 @@ This document specifies the practice database: every table, column, constraint, 
 
 | Property | Value | Source |
 |---|---|---|
-| Engine | SQLite via `better-sqlite3-multiple-ciphers` 12.11.1 (pinned) | `package.json:31`; `src/main/db/connection.ts` |
+| Engine | SQLite via `better-sqlite3-multiple-ciphers` 12.11.1 (pinned) | `package.json:33`; `src/main/db/connection.ts` |
 | Location | `aeterna.db` with its key file `database-key.json` beside it, in the data folder (`app.getPath('appData')/AETERNA CRM`, or `AETERNA_DATA_DIR`) | `src/main/app/paths.ts:27`, `:28`; `docs/ARCHITECTURE.md` (Start-up, step 2) |
 | Encryption | SQLCipher 4 settings (`cipher = 'sqlcipher'`, `legacy = 4`) with a raw 256-bit key from `database-key.json` | `connection.ts:52` (`applyKey`) |
 | Connection pragmas | `busy_timeout = 5000`, `journal_mode = WAL`, `foreign_keys = ON`, `synchronous = NORMAL` | `connection.ts:63` (`applyConnectionPragmas`) |

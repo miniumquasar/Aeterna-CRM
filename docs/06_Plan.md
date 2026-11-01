@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/cursorrules-sync` (P1.16a), stacked on `fix/passwords-panel-reachable`, `docs/onboarding-correction-area` and `chore/pre-commit-hook` until P3.94c merges them; the app's code is as at `bf2609b` · **Last recorded pass:** 29, on `957c1db` (the task check of P1.16a; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/drift-since-pass-20` (P1.16b), stacked on `docs/cursorrules-sync`, `fix/passwords-panel-reachable`, `docs/onboarding-correction-area`, `chore/pre-commit-hook`, `test/smtp-cert-serial` and `docs/spec-driven-baseline` until P3.94c merges them; the app's code is as at `bf2609b` · **Last recorded pass:** 30, on `1af4a40` (the task check of P1.16b; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -11,8 +11,8 @@
 1. **Read first.** Before any task, read the documents `CLAUDE.md` names for what you are touching (always `01_PRD.md`, this file and `GAP_ANALYSIS.md`; plus 02/03 for screens, 04 for main process, IPC, build and security, 05 for tables and data access).
 2. **One task is one prompt.** A task changes **at most three code files**. For this plan a *code file* is any file outside `docs/**` that is not `*.md`: source, tests, fixtures, configuration, `package.json` and `package-lock.json` all count; a file moved with `git mv` and otherwise unchanged counts once. Where a task offers two file sets for the two answers to an owner decision, only the chosen set is changed. If a task turns out to need a fourth file, stop, split it into a new task with a letter suffix (`P2.14a`), add it here, and carry on.
 3. **Dependencies are strict.** Start a task only when every id in *Depends on* is ticked and every owner decision (`OD-n`, table below) it names is recorded. No task depends on a later phase, with one named exception: P8.107, which only amends `CLAUDE.md` and `.cursorrules` (see Phase 7). **No new application feature may be started until every Phase 1 and Phase 2 task is ticked** (`CLAUDE.md`); feature ideas wait in the parked list at the end.
-4. **Branches.** Branch from the integration branch `claude/aeterna-crm-build` (where every pass in `docs/PASSES.md` was recorded) unless the owner names another; never commit to `main` or the integration branch directly. Tasks that share a *Branch* value are one feature: do them in order on that branch and merge after the last one.
-5. **Verify, then commit.** Run every command in *Verify*. Code is complete only when `npm run typecheck`, `npm run lint` and `npx electron-vite build` pass (`CLAUDE.md`), plus the named tests, and `npm run smoke` when a screen changed. Commit with the task's *Commit* line as the subject (semantic commits; add the session's attribution trailers).
+4. **Branches.** Branch from the integration branch `claude/aeterna-crm-build` (where passes 1 to 19 were recorded) unless the owner names another; never commit to `main` or the integration branch directly. Until P3.94c merges the line of stacked branches that every task since pass 20 is on, start from the head of that line instead, since the integration branch has no plan to tick a task in (P3.94c, note). Tasks that share a *Branch* value are one feature: do them in order on that branch and merge after the last one.
+5. **Verify, then commit.** Every task's *Verify* includes `CLAUDE.md`'s gates, whether it lists them or not: `npm run typecheck`, `npm run lint`, the full `npm test` and `npx electron-vite build` (`CLAUDE.md` *Verification gates, exactly*), and `npm run smoke` when a screen changed; tests a *Verify* names are a quicker first run, not a substitute. Code is complete only when they and every other command in *Verify* pass. The pre-commit hook (P1.3) runs only the secret scan, typecheck and lint. Commit with the task's *Commit* line as the subject (semantic commits; add the session's attribution trailers).
 6. **Tick immediately.** Straight after the commit, change the task's `[ ]` to `[x]`, append ` — <short sha>` to its title line, and update the progress table below. A task that an owner decision makes unnecessary is ticked with ` — closed by OD-n` and no commit.
 7. **Passes.** Every check, review or installer build is a pass and is recorded in `docs/PASSES.md` before moving on. Before a pass, run `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` with the last commit in that log; if it prints nothing, do not run the pass again — point to the logged result. Run a *Full check* at each branch merge, and an *Installer* pass after any task marked "Installer pass" in *Verify*.
 8. **Ratchets.** Several tasks add a test that holds a count at its current value (row interfaces, rendering files that call the API, duplicated messages, unclassified channels). A later task that lowers the count lowers the baseline in the same commit; nothing may raise it.
@@ -34,7 +34,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 4 of 62 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 5 of 62 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 1 of 179 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -42,7 +42,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 24 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 0 of 100 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 158 done |
-| **All** | | **6 of 663 done** |
+| **All** | | **7 of 663 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -55,7 +55,7 @@ These change what some tasks do, so they are stated before the tasks. Each was s
 |---|---|---|---|
 | R-09 (Registers tab spinner) | `RegistersTab.tsx` has no error branch (GAP_ANALYSIS since corrected) | `src/renderer/src/screens/clients/tabs/RegistersTab.tsx:59-72` returns `<ClientProblem … onRetry>` when `client.error ?? registers.error` is set, before the `Loading` at line 73 | **No task.** R-09 is not reproduced at this baseline. |
 | R-13 (screens without renderer tests) | `screens/companies-house`, `reports`, `system` | Searching `tests/renderer` for each screen's component name finds no test for `RiskScreen`, `ForecastScreen`, `ReportsScreen`, `SecurityScreen`, `AssistantScreen`, `ClientCompaniesHouseTab`, `CompaniesHouseSection`, `AssistantSection` or `DesignGallery`; they are drawn only by `tests/renderer/slots.test.tsx` | Characterisation tests P3.4–P3.7 come before any split of those screens. |
-| GAP-TRD-21 (CI failure at `b054534`) | "probably the certificate serial fixture" | `tests/main/comms/test-cert.ts:38-39` clears only the top bit of the first serial byte (`serial[0] &= 0x7f`). When that byte is `0x00` and the next is below `0x80`, `int()` (line 17) emits a non-minimal DER INTEGER, which strict DER parsers refuse | P1.2 fixes the fixture. |
+| GAP-TRD-21 (CI failure at `b054534`) | "probably the certificate serial fixture" (`04_TRD.md` since corrected) | At `8a01ebf`, `tests/main/comms/test-cert.ts:38-39` cleared only the top bit of the first serial byte (`serial[0] &= 0x7f`). When that byte was `0x00` and the next below `0x80`, `int()` (line 17) emitted a non-minimal DER INTEGER, which strict DER parsers refuse | P1.2 fixed the fixture (`85f3998`, pass 21): the first byte is now `0x01`–`0x7f` (`test-cert.ts:41-42`). |
 | D-12 (untracked specs) | 01–04 untracked (GAP_ANALYSIS since corrected) | All five specs and the gap analysis are committed in `50457fa` | P1.1 only records the pass and this plan. |
 | R-05 (Deadlines list) | `deadlines.ts:355` caps the *done* view at 20,000 rows | The *open* view (`deadlines.ts:337-338`) loads every open deadline with no cap and filters in JS | P2.18 and P2.19 cover both views. |
 | R-15 (client fee) | Two sources | No code in `src/main` writes `clients.fee_pence` (only `0001_core.ts:197` defines it; `forecast.ts:192,250` reads it), so the fallback can only ever see `NULL` on databases made by this build | P2.31 is low risk whichever way OD-8 goes. |
@@ -144,11 +144,11 @@ This is the order to take every task in, with the owner's actions and the checks
    - **OD-29 (a) and OD-55 (b):** OD-55's two groups move to the start of Stage 4, in the same order. Stage 2's corrections that change keys (P7.1, P7.2, P7.7) then delete touched open generated rows on the old keys, as the app does today (07 §23.1); the backups taken before S2.1 and S2.3 still hold them.
    - **OD-29 (b):** Stage 2's deadline tasks move to the start of 4B, in the same order, and P8.107 is closed by OD-29. S2.1 to S2.4 are not taken: S4.1 releases those tasks with 4B, and S4.2 is the one re-import, with S2.3's checks and the in-app health check before and after. Its pass must also meet S2.4's conditions. Only the first group (the import-report corrections and P1.2a) stays in Stage 2, and it ships with S3.1.
    - **OD-29 still open when coding starts:** start Stage 3, merging as usual, but leave P1.20 until OD-29 is recorded, as if it waited for a decision (rule 2): S2.2 and S2.4 open a copy of the database with the plain key, which P1.20 wraps. The Phase 2 tasks that need all of Phase 1 wait with it. Once OD-29 (a) is recorded, finish the task in hand, do P8.107 and Stage 2, then return to Stage 3. S2.1 then also ships the Stage 3 work already merged, and its pass lists those tasks. Under OD-29 (b), take P1.20 straight away.
-7. **Branches this order separates.** Tasks that share a branch are done in order on it (rule 4), and this order keeps them together, with four exceptions it makes on purpose: `docs/hmrc-specs`, `refactor/contract-logic-reexports`, `refactor/presenter-lint` and `feat/hmrc-report`. For those, merge the branch after the earlier group, and start the later group from the integration branch under the same name.
+7. **Branches this order separates.** Tasks that share a branch are done in order on it (rule 4), and this order keeps them together, with five exceptions it makes on purpose: `docs/hmrc-specs`, `refactor/contract-logic-reexports`, `refactor/presenter-lint`, `feat/hmrc-report` and `fix/passwords-panel-reachable`. For the first four, merge the branch after the earlier group, and start the later group from the integration branch under the same name. `fix/passwords-panel-reachable` (P3.94a, then P1.2a on its own branch, then P3.94b) is instead fast-forwarded to the head of the line of stacked branches before P3.94b (P3.94b; P3.94c, note).
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and P1.16a and P1.16b, which need nothing | 12 (3 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and P1.16a and P1.16b, which need nothing | 12 (4 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 44 (1 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **3. Foundation** | Phases 1 and 2, then their own release | 112 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -162,9 +162,9 @@ This is the order to take every task in, with the owner's actions and the checks
 
 Only the code spans are the order; the words around them say what each group is.
 
-- **Stage 0.** The plan's adoption (done), the two corrections of the rules mirror and the documents found by pass 28, which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)): `P1.1, P8.106, P1.16a, P1.16b, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
+- **Stage 0.** The plan's adoption (done), the two corrections found by pass 28, of the rules mirror and of the documents (both done), which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)): `P1.1, P8.106, P1.16a, P1.16b, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
 - **Stage 1.** No tasks; the owner's A9.
-- **Stage 2.** The import-report corrections, with P3.94b on P3.94a's branch so that the two ship together, and P1.2a, which fixes two tests that pass only on 27 Oct 2026 so that the full test run passes again, then P3.94c, which merges the stacked branches and runs the first full check since pass 18: `P3.94a, P3.94b, P1.2a, P3.94c, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.7–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
+- **Stage 2.** The import-report corrections (P3.94a is done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18: `P3.94a, P1.2a, P3.94b, P3.94c, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.7–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.47, P1.50, P1.48, P1.49, P1.51–P1.58, P2.1–P2.40, P3.171, P2.41–P2.53`. Then S3.1.
 - **Stage 4.**
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.2, P5.2a, P5.5, P5.10–P5.15a, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
@@ -231,7 +231,7 @@ Only the code spans are the order; the words around them say what each group is.
 
 | Needed | Decisions |
 |---|---|
-| Before more code | OD-18, because CI billing blocks P1.5, Stage 3's second open task, and P2.53 needs every Phase 1 task; OD-29 and OD-55, which settle whether Stage 2 runs now; OD-54, for P7.27 in Stage 2 under OD-55 (a) |
+| Before more code | OD-18, because CI billing blocks P1.5, Stage 3's third open task (after P1.3a and P1.4), and P2.53 needs every Phase 1 task; OD-29 and OD-55, which settle whether Stage 2 runs now; OD-54, for P7.27 in Stage 2 under OD-55 (a) |
 | For Stage 0's documents | OD-25 to OD-28 (P6.31, P6.32); OD-21, OD-30 to OD-33, OD-35 to OD-40, OD-42, OD-44 and OD-53 (P8.101–P8.104, which write them down). The documents wait until these are recorded, and Stage 5 waits for the documents |
 | Stage 3 | OD-1, OD-3 to OD-13, OD-15 to OD-17 |
 | Stage 4 | OD-21 and OD-41 (4B); OD-52, decided, for the sweep (4B, 4E); OD-2, which opens Phase 3, and OD-14 (4C); OD-56 (4D); OD-19, OD-20, OD-22, OD-23, OD-24, OD-34 and OD-43 (4E) |
@@ -278,6 +278,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/comms`, `npm run typecheck`, `npm run lint`
   - Branch: `test/smtp-cert-serial`
   - Commit: `test(comms): keep the test certificate's serial a minimal DER integer`
+  - Note: *Verify* left out two of `CLAUDE.md`'s gates: `npx electron-vite build`, which rule 5 already required, and the full `npm test`, which it names since P1.16b; pass 21 ran the build but not the full `npm test`. The first full run on this code, pass 27, failed only the two tests tied to 27 Oct 2026 (P1.2a), which fail with or without this change.
 
 - [ ] P1.2a Fix the date in the two renderer tests written for 27 Oct 2026
   - Why: found by P3.94a's full test run (pass 27). `tests/renderer/compliance/screens.test.tsx:23` sets `TODAY = '2026-10-27'`, but the Mark filed dialog fills in the real date, and `tests/renderer/insights/screens.test.tsx:197` expects a notification made on 26 Oct to group under *Yesterday*. Both fail on any other day, with or without P3.94a, so the full `npm test` fails for every task until they are fixed
@@ -285,7 +286,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Depends on: P1.1
   - Acceptance: each test fixes the date it relies on, faking only `Date` (`vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime` at 27 Oct 2026, London time, restored after the test), or works its dates out from today; both pass whatever the real date is; no product code changes; the full `npm test` passes.
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
-  - Branch: `test/date-fixed-renderer-tests`
+  - Branch: `test/date-fixed-renderer-tests`, started from the head of the line of stacked branches, not from the integration branch, which has no plan to tick it in (rule 4; P3.94c, note)
   - Commit: `test(renderer): fix the date in two tests written for 27 Oct 2026`
 
 - [x] P1.3 Add a pre-commit hook that runs a secret scan, typecheck and lint — 037f1ed
@@ -296,6 +297,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `node scripts/secret-scan.mjs --all`, `npm run typecheck`, `npm run lint`
   - Branch: `chore/pre-commit-hook`
   - Commit: `chore(repo): add a pre-commit hook for the secret scan, typecheck and lint`
+  - Note: the scan knows a printed sheet by the warning both sheets print (`src/main/security/recovery-sheet.ts:100`, `src/main/references/vault-sheet.ts:78`), not by the heading at `:97`, so it refuses a printed vault sheet too, and it exempts the two templates that draw them (`scripts/secret-scan.mjs:24`, checked at `:49`). It reads text, so a sheet saved as a PDF passes (P1.3a). `prepare` ignores a failed `git config` (`package.json:30`), so outside a git checkout, or with `--ignore-scripts`, the hook is not installed and nothing says so. *Verify* left out `npx electron-vite build`, which rule 5 already required, and the full `npm test`, which it names since P1.16b; pass 22 ran the build but no tests.
 
 - [ ] P1.3a Refuse a saved recovery or vault sheet in the secret scan
   - Why: the alignment review (pass 28). The scan knows a sheet only by the warning it prints (`scripts/secret-scan.mjs:49`), but the app saves both sheets as PDFs (`src/main/backup/recovery.ts:78`, "Recovery sheet"; `src/main/references/vault.ts:490`, "Vault passphrase sheet"), drawn with `printToPDF` (`src/main/backup/platform.ts:114`). A PDF holds its text in compressed streams, so the warning is not in its bytes and a saved sheet can be committed. P1.3's acceptance ("any file containing the recovery sheet heading") is met in its words only; `CLAUDE.md` "Secrets and client data"
@@ -305,9 +307,10 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `node scripts/secret-scan.mjs --all`; a staged PDF refused by `node scripts/secret-scan.mjs`; `npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`
   - Branch: `fix/secret-scan-sheets`
   - Commit: `chore(repo): refuse saved recovery and vault sheets in the secret scan`
+  - Note: confirmed while doing P1.16b: a recovery sheet printed with the app's `printToPDF` options (`src/main/backup/platform.ts:114`) and made-up details holds neither its warning nor its heading, raw or inflated; its words are font glyph codes.
 
 - [ ] P1.4 Run CI on every branch, scan for secrets and build in the checks job
-  - Why: R-01; GAP-TRD-21 (`push` runs only on `main` and tags, `.github/workflows/build.yml`); `CLAUDE.md` "One Feature = One Branch"
+  - Why: R-01; GAP-TRD-21 (`push` runs only on `main` and tags, `.github/workflows/build.yml`); GAP-TRD-20 (the secret scan runs only in the local hook); `CLAUDE.md` "One Feature = One Branch"
   - Files: `.github/workflows/build.yml`
   - Depends on: P1.2, P1.3
   - Acceptance: `push` triggers on every branch; the `checks` job runs `node scripts/secret-scan.mjs --all`, `npm run typecheck`, `npm run lint`, `npm test`, then `npx electron-vite build`; the `windows` and `mac` conditions are unchanged.
@@ -366,7 +369,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Why: GAP-TRD-03 (critical `tinypool` advisory; fix is vitest 5, semver-major)
   - Files: `package.json`, `package-lock.json`, `vitest.config.ts`
   - Depends on: P1.9
-  - Acceptance: `npm audit` lists no vitest/tinypool advisory; the test count is not lower than before the upgrade (1,491 at pass 18); `scripts/electron-node.mjs` still runs the suite under Electron's Node; config changes only where vitest 5 requires them.
+  - Acceptance: `npm audit` lists no vitest/tinypool advisory; the test count is not lower than before the upgrade (count it just before; 1,499 at pass 29); `scripts/electron-node.mjs` still runs the suite under Electron's Node; config changes only where vitest 5 requires them.
   - Verify: `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `chore/dev-toolchain-advisories`
   - Commit: `chore(deps): upgrade vitest past the tinypool advisory`
@@ -436,25 +439,28 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `docs/cursorrules-sync`
   - Commit: `docs(rules): bring .cursorrules in line with CLAUDE.md`
   - Note: `.cursorrules` is outside `docs/**` and not `*.md`, so under "How to use this plan" rule 2 it counts as one code file.
+  - Note: as a code task it is held to `CLAUDE.md`'s gates although *Verify* lists none. Pass 29 ran them, and the task was ticked with the full `npm test` at 1,497 of 1,499, the two tests tied to 27 Oct 2026 failing (P1.2a), as P3.94a was.
 
-- [ ] P1.16b Bring the documents in line with P1.2, P1.3 and P3.94a
+- [x] P1.16b Bring the documents in line with P1.2, P1.3 and P3.94a — e3e62a6, 1af4a40
   - Why: the alignment review (pass 28) found the documents behind the code written since pass 20:
-    - `04_TRD.md` §9.15 and §12.6 still say there is no pre-commit hook or secret scan, and §12.6 calls the certificate cause "not confirmed" and "a 1-in-512 flake". P1.2 confirmed it (pass 21: OpenSSL `INVALID_INTEGER`), and the chance was 1 in 256 per certificate (1/128 × 1/2, as `85f3998` says). §13's row "Pre-commit hooks … **target** (absent)" and the register rows GAP-TRD-20 and GAP-TRD-21 are stale too;
+    - `04_TRD.md` §9.15 and §12.6 still say there is no pre-commit hook or secret scan, and §12.6 calls the certificate cause "not confirmed" and "a 1-in-512 flake". P1.2 confirmed it (pass 21: `INVALID_INTEGER`, which Electron's BoringSSL raises, since `npm test` runs under Electron's Node; pass 21 and `85f3998` say OpenSSL), and the chance was 1 in 256 per certificate (1/128 × 1/2; `85f3998` says about 1 run in 256). §13's row "Pre-commit hooks … **target** (absent)" and the register rows GAP-TRD-20 and GAP-TRD-21 are stale too;
     - `GAP_ANALYSIS.md` R-01 says there are no pre-commit hooks;
-    - `ARCHITECTURE.md` (*Repository layout*, *Scripts*) has no `.githooks/`, `scripts/secret-scan.mjs`, `precommit` or `prepare`, and `DOMAINS.md` gives neither file an owner (core owns only `scripts/{electron-node,smoke}.mjs`, line 19);
-    - P1.3's acceptance says the scan keys on the recovery sheet's heading at `recovery-sheet.ts:97`. It keys on the warning (`:100`), also refuses the vault sheet (`src/main/references/vault-sheet.ts:78`) and exempts both templates (`scripts/secret-scan.mjs:23`); and `prepare` swallows a failed `git config` (`package.json`), so outside a git checkout the hook is silently not installed;
-    - "How to use this plan" rule 5 leaves the full `npm test` out of what makes code complete, while `CLAUDE.md` *Verification gates, exactly* includes it. P1.2's and P1.3's *Verify* and passes 21 and 22 did not run it, although `PASSES.md` says a *Task check* does, so the two tests tied to 27 Oct 2026 (P1.2a) went unseen until pass 27;
+    - `ARCHITECTURE.md` (*Repository layout*, *Scripts*) has no `.githooks/`, `scripts/secret-scan.mjs`, `precommit` or `prepare`, and `DOMAINS.md` gives neither file an owner (its list of shared files no domain may edit names only `scripts/{electron-node,smoke}.mjs`, line 19);
+    - P1.3's acceptance says the scan keys on the recovery sheet's heading at `recovery-sheet.ts:97`. It keys on the warning (`:100`), also refuses the vault sheet (`src/main/references/vault-sheet.ts:78`) and exempts both templates (`scripts/secret-scan.mjs:24`); and `prepare` swallows a failed `git config` (`package.json:30`), so outside a git checkout the hook is silently not installed;
+    - "How to use this plan" rule 5 leaves the full `npm test` out of what makes code complete, while `CLAUDE.md` *Verification gates, exactly* includes it. P1.2's and P1.3's *Verify* and passes 21 and 22 did not run it, although `CLAUDE.md` has named it since `8a01ebf` (the *Task check* kind, which names it too, came later, in `866429a`), so the two tests tied to 27 Oct 2026 (P1.2a) went unseen until pass 27;
     - P8.106 names the branch `docs/adopt-parts-b-c`, but `bd9dd29` was committed on `docs/onboarding-correction-area`;
     - P3.94's *Why* gives `ImportFlow.tsx` 194 lines; it has 212 since P3.94a;
     - `02_AppFlow.md` §11.18 does not mention the read-only note at the top of the passwords panel (`ImportFlow.tsx:192`);
     - `01_PRD.md` §4.11 says the import's token lasts 30 minutes; it lasts 30 minutes from its last use (`src/main/import/selections.ts:41-47`; TRD §5.8);
-    - `01_PRD.md` US-IMP-07 is still all *Target (Phase 5)*, though since P3.94a the logins can be loaded after an import without importing again; only loading them with no import preview (P5.29) is still target
-  - Files: `docs/04_TRD.md`, `docs/GAP_ANALYSIS.md`, `docs/ARCHITECTURE.md`, `docs/DOMAINS.md`, `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/06_Plan.md` — documentation only
+    - `01_PRD.md` US-IMP-07 is still all *Target (Phase 5)*, though since P3.94a the logins can be loaded after an import without importing again; only loading them with no import preview (P5.29) is still target;
+    - found while doing it: the headers of `01_PRD.md`, `02_AppFlow.md`, `03_UI_Spec.md`, `04_TRD.md`, `05_Schema.md` and `GAP_ANALYSIS.md` (and its *Baseline and method* source) still tie them to `8a01ebf` and pass 19; rule 4 starts every task from the integration branch, which has no plan to tick it in; TRD §4.1 lists neither `.githooks/` nor `scripts/secret-scan.mjs`, §5.8 says P3.94a made one token serve the report, the passwords and Import (it already served them, Import first), §12.2 counts 127 test files (128 since P1.2), and `typecheck` is cited at `package.json:15` (`:16`); `05_Schema.md` cites `package.json:31` for the SQLite module (`:33` since P1.3); `README.md`'s `npm install` row doesn't say it turns on the hook; the PRD's M-01 gives pass 18's count, its §4.11 line on the panel misses that it hides while Import runs, and GAP-15 still lists P3.94a as required; `07_Onboarding_Corrections.md` counts 3 of 375 tasks ticked; in this plan, the corrections row for GAP-TRD-21 cites the old fixture's lines, P1.4's *Why* lacks GAP-TRD-20, P1.10's floor is pass 18's count, P4.1 doesn't say the test must build the warning at run time, the decisions table calls P1.5 Stage 3's second open task, P1.2a comes after P3.94b although the full `npm test` fails until P1.2a lands, P3.94c starts P1.2a's branch from the integration branch, which has no plan to tick it in, and the entries of P1.2, P1.3, P1.16a and P3.94a don't say which gates they left out; and once P1.2a comes before P3.94b, build-order rule 7 has a fifth branch it separates, and P3.94c's merges and fallback have to follow
+  - Files: `docs/04_TRD.md`, `docs/GAP_ANALYSIS.md`, `docs/ARCHITECTURE.md`, `docs/DOMAINS.md`, `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/05_Schema.md`, `docs/07_Onboarding_Corrections.md`, `docs/06_Plan.md`, `README.md` — documentation only
   - Depends on: P1.1
   - Acceptance: each item above matches the code at the commit it is written on; rule 5 names the full `npm test`, and says every task's *Verify* includes `CLAUDE.md`'s gates whether it lists them or not; GAP-TRD-20 is closed for the hook and the local scan (the scan in CI stays with P1.4); ticked entries keep their text and gain a note instead.
-  - Verify: `git diff --name-only` shows only `docs/**`
+  - Verify: `git diff --name-only` shows only `docs/**` and `README.md`
   - Branch: `docs/drift-since-pass-20`
   - Commit: `docs(spec): bring the documents in line with the hook, the certificate fix and the passwords panel`
+  - Note: it changes only documents, so the gates of pass 30 show the code as pass 29 left it, 1,497 of 1,499 with the two tests tied to 27 Oct 2026 failing (P1.2a); P1.2a now comes first in Stage 2, so no code task is ticked on them again. Its second commit, `1af4a40`, holds the fixes its review confirmed. What its sweep found outside this task is listed in pass 30, for the next review.
 
 - [ ] P1.17 Correct the trusted-keys comment
   - Why: GAP-TRD-27 (`src/main/licence/public-keys.ts:10-14` says no key is configured; key id 0 has been trusted since `17f12eb`)
@@ -2215,7 +2221,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(clients): split QuickAddDialog into a hook and a presenter`
 
 - [ ] P3.94 Split `screens/import/ImportFlow.tsx`
-  - Why: R-06 (194 lines; 0 q, 0 m, 0 e, 4 c)
+  - Why: R-06 (212 lines since P3.94a; 194 at `8a01ebf`, the count §3H was ordered by, so it stays after P3.93; 0 q, 0 m, 0 e, 4 c). Since P3.94a it also works out how many of the workbook's clients aren't linked yet (`ImportFlow.tsx:113-114`), which moves into the hook with the rest
   - Files: `src/renderer/src/screens/import/ImportFlow.tsx`, `src/renderer/src/screens/import/ImportFlowView.tsx` (new), `src/renderer/src/screens/import/useImportFlow.ts` (new)
   - Depends on: P3.3, P3.49
   - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
@@ -2231,22 +2237,23 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/passwords-panel-reachable`
   - Commit: `fix(import): reach the passwords panel whenever a workbook is chosen after an import`
+  - Note: *Verify* names only `tests/renderer/import`, while rule 5 now names the full `npm test` (P1.16b). Pass 27 ran it (1,496 of 1,498) and pass 29 was the first full run on `bf2609b`'s code (1,497 of 1,499): the task was ticked with the two tests tied to 27 Oct 2026 failing, which fail with or without this change (P1.2a). Its second commit, `bf2609b`, has its own subject.
 
 - [ ] P3.94b Hold the commit to the file whose report was checked
   - Why: the review of P3.94a (pass 27). `import.previewPasswords` replaces the selection's file with the file as it is now (`src/main/import/service.ts:150-152`) and leaves the checked report in place, and the commit then compares the file on disk with that newer hash (`:113-117`). Since P3.94a the passwords can be previewed under a live report, so a workbook changed only in its Credentials sheet after the report (no operation changes, so the plan fingerprint still matches) is committed and audited under a hash its report never covered (`src/main/import/core/engine.ts:414`, `:527`), and `saveReport` audits the old report under the new hash (`service.ts:142`)
   - Files: `src/main/import/selections.ts`, `src/main/import/service.ts`, `tests/main/import/ipc.test.ts`
   - Depends on: P3.94a
-  - Acceptance: the selection's preview keeps the SHA-256 of the file it was made from; the commit is refused with "The workbook has changed since it was previewed. Preview it again." whenever the file on disk differs from that hash, whatever was previewed in between; a passwords preview leaves the import's preview and its hash alone; `saveReport` audits the report's own hash; test: preview, change the Credentials sheet, preview the passwords, then the commit is refused and nothing is written.
+  - Acceptance: the selection's preview keeps the SHA-256 of the file it was made from; the commit is refused with "The workbook has changed since it was previewed. Preview it again." whenever the file on disk differs from that hash, whatever was previewed in between; a passwords preview leaves the import's preview and its hash alone; `saveReport` audits the report's own hash; test: preview, change a login on the Credentials sheet (a password, which the plan doesn't read), preview the passwords, then the commit is refused and nothing is written.
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
-  - Branch: `fix/passwords-panel-reachable`
+  - Branch: `fix/passwords-panel-reachable`, first fast-forwarded to the head of the line of stacked branches (P3.94c, note), so that it carries P1.2a's fix and the current plan
   - Commit: `fix(import): hold the commit to the file whose report was checked`
 
 - [ ] P3.94c Merge the stacked branches into the integration branch and run a full check
   - Why: the alignment review (pass 28). Every task since pass 20 was committed on one line of branches, each started from the one before rather than from the integration branch ("How to use this plan" rule 4): `docs/spec-driven-baseline` (`acd6f22`), `test/smtp-cert-serial` (`d4161e9`), `chore/pre-commit-hook` (`42240f1`), `docs/onboarding-correction-area` (`d99c633`), then `fix/passwords-panel-reachable`. None has been merged, so `claude/aeterna-crm-build` is still at `5571469`, before even `8a01ebf`'s `CLAUDE.md`, and no full check has been run at a merge (rule 7; the last full check is pass 18). Stage 2's branch also carries Stage 3's P1.2 and P1.3
   - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only (the merges bring no change of their own)
   - Depends on: P3.94b, P1.2a
-  - Note: P1.16a's branch `docs/cursorrules-sync` (`957c1db`) joined the line after pass 28: it starts from `fix/passwords-panel-reachable` at `b006565`, because the integration branch has no `.cursorrules` (added in `acd6f22`) and no entry for P1.16a. It is merged here with the others, and a later branch on the line is merged the same way.
-  - Acceptance: the branches are merged into `claude/aeterna-crm-build` in the order above with `--no-ff`, with P1.2a's branch (started from the integration branch) merged after them, and nothing force-pushed; one *Full check* on the merged head passes (`npm run build`, `npm run smoke` and a look at the screenshots) and is recorded in `docs/PASSES.md`; the plan's header names the integration branch as the code baseline again. If OD-29 (a) is recorded before this task, P1.2 and P1.3 (a test fixture and a repository hook, no change to the app) ship in S2.1 only if the owner says so in the pass (build order rule 2); otherwise P3.94a and P3.94b are cherry-picked onto a new branch from the integration branch and merged alone.
+  - Note: P1.16a's branch `docs/cursorrules-sync` (`957c1db`) joined the line after pass 28: it starts from `fix/passwords-panel-reachable` at `b006565`, because the integration branch has no `.cursorrules` (added in `acd6f22`) and no entry for P1.16a. It is merged here with the others, and a later branch on the line is merged the same way: P1.16b's `docs/drift-since-pass-20` starts from `docs/cursorrules-sync`, and P1.2a's branch starts from the head of the line too, since the integration branch has no plan to tick it in. P3.94b's branch is fast-forwarded to that head first (P3.94b).
+  - Acceptance: the branches are merged into `claude/aeterna-crm-build` with `--no-ff` in the order they sit on the line: the first four above, then the later branches on the line (note), then `fix/passwords-panel-reachable`, which P3.94b moves to the head of the line; nothing force-pushed; one *Full check* on the merged head passes (`npm run build`, `npm run smoke` and a look at the screenshots) and is recorded in `docs/PASSES.md`; the plan's header names the integration branch as the code baseline again. If OD-29 (a) is recorded before this task, P1.2 and P1.3 (a test fixture and a repository hook, no change to the app) ship in S2.1 only if the owner says so in the pass (build order rule 2); otherwise the code changes of P3.94a, P1.2a and P3.94b are cherry-picked onto a new branch from the integration branch and merged alone (P1.2a's branch starts from the line, so it can't be merged by itself).
   - Verify: `git log --oneline -1 claude/aeterna-crm-build` shows the last merge; `npm run build`, `npm run smoke`; `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `claude/aeterna-crm-build` (merges only)
   - Commit: the merge commits, then `docs(passes): record the full check of the merged branches`
@@ -2999,7 +3006,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: GAP-TRD-20; `CLAUDE.md` "Secrets and client data"
   - Files: `tests/repo/secret-scan.test.ts` (new)
   - Depends on: P3.174
-  - Acceptance: in a temporary repository, each refused kind from P1.3 and P1.3a is refused with its reason, and the development key path is allowed.
+  - Acceptance: in a temporary repository, each refused kind from P1.3 and P1.3a is refused with its reason, and the development key path is allowed; the test builds the sheet warning at run time, as `scripts/secret-scan.mjs:22` does, because the hook refuses any file but the two templates that holds it.
   - Verify: `npm test -- tests/repo`, `npm run lint`
   - Branch: `test/repo-guards`
   - Commit: `test(repo): cover every case the secret scan refuses`
@@ -6448,6 +6455,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `git diff --name-only` lists only `docs/06_Plan.md` and `docs/PASSES.md`
   - Branch: `docs/adopt-parts-b-c`
   - Commit: `docs(plan): adopt Parts B and C as Phases 6 to 8`
+  - Note: `bd9dd29` was committed on `docs/onboarding-correction-area`, the branch then in use, not on `docs/adopt-parts-b-c`, which was never made, and its subject adds ", with decisions OD-25 to OD-56" to the *Commit* line. P3.94c merges that branch with the rest of the line.
 
 - [ ] P8.107 Name OD-29's corrections as the allowed exception to the feature freeze
   - Why: C14.7; 07 §31 item 3, §34 Stages 0 and 2; OD-29, OD-55

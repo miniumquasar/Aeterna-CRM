@@ -41,7 +41,7 @@ No other runtime dependency without a clear need. Never add a cloud service.
 package.json · electron.vite.config.ts · electron-builder.yml · tsconfig*.json
 tailwind.config.ts · postcss.config.js · eslint.config.mjs · vitest.config.ts
 build/                      icons, installer.nsh, entitlements.mac.plist
-scripts/                    electron-node.mjs (tests under Electron's Node), smoke.mjs, release helpers
+scripts/                    electron-node.mjs (tests under Electron's Node), smoke.mjs, secret-scan.mjs (the pre-commit scan), release helpers
 tools/licence-generator/    the vendor key tool (never shipped in the app)
 docs/                       ARCHITECTURE.md, DOMAINS.md, user and admin guides
 src/shared/                 code both processes use: contracts, pure domain logic, theme data
@@ -69,7 +69,7 @@ from the renderer; the renderer never imports from `@main`.
 | `npm run dist:win` | build, then electron-builder NSIS x64 |
 | `npm run licence -- <cmd>` | vendor key tool |
 
-`postinstall` runs `electron-builder install-app-deps` so the native module matches Electron.
+`postinstall` runs `electron-builder install-app-deps` so the native module matches Electron, and `prepare` points git's `core.hooksPath` at `.githooks/`, whose `pre-commit` runs `npm run precommit`: the secret scan (`scripts/secret-scan.mjs`), typecheck and lint. Outside a git checkout `prepare` does nothing, and says nothing.
 
 ## The IPC contract
 
