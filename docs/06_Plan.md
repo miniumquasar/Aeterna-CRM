@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/passwords-panel-reachable` (stacked on `docs/onboarding-correction-area` and `chore/pre-commit-hook`); the last code commit is `bf2609b` · **Last recorded pass:** 28, on `866429a` (the alignment review after five ticked tasks; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/cursorrules-sync` (P1.16a), stacked on `fix/passwords-panel-reachable`, `docs/onboarding-correction-area` and `chore/pre-commit-hook` until P3.94c merges them; the app's code is as at `bf2609b` · **Last recorded pass:** 29, on `957c1db` (the task check of P1.16a; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -34,7 +34,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 3 of 62 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 4 of 62 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 1 of 179 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -42,7 +42,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 24 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 0 of 100 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 158 done |
-| **All** | | **5 of 663 done** |
+| **All** | | **6 of 663 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -148,7 +148,7 @@ This is the order to take every task in, with the owner's actions and the checks
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and P1.16a and P1.16b, which need nothing | 12 (2 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and P1.16a and P1.16b, which need nothing | 12 (3 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 44 (1 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **3. Foundation** | Phases 1 and 2, then their own release | 112 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -427,7 +427,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `docs/drift-fixes`
   - Commit: `docs(repo): correct the README and architecture drift`
 
-- [ ] P1.16a Bring `.cursorrules` in line with `CLAUDE.md`
+- [x] P1.16a Bring `.cursorrules` in line with `CLAUDE.md` — 957c1db
   - Why: the alignment review (pass 28). `.cursorrules` was added in `acd6f22` with no task in this plan, to repeat `CLAUDE.md` (*Other agents*), but it leaves out: the reading row for `ARCHITECTURE.md`, `BUILDING.md` and `DOMAINS.md`; reading the documents before executing or modifying any file (it says "before any code task"); the pass rule and `docs/PASSES.md`; `npm run build` and the three schema tests; "until P1.28 lands, a hand-written `…Row` interface is changed with its migration"; the review gate's *Review* pass and lettered tasks; and the licence signing key section. Its example commit, `fix(comms): keep the test certificate's serial a minimal DER integer`, was made as `test(comms)` (`85f3998`)
   - Files: `.cursorrules`
   - Depends on: P1.1
@@ -2245,6 +2245,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: the alignment review (pass 28). Every task since pass 20 was committed on one line of branches, each started from the one before rather than from the integration branch ("How to use this plan" rule 4): `docs/spec-driven-baseline` (`acd6f22`), `test/smtp-cert-serial` (`d4161e9`), `chore/pre-commit-hook` (`42240f1`), `docs/onboarding-correction-area` (`d99c633`), then `fix/passwords-panel-reachable`. None has been merged, so `claude/aeterna-crm-build` is still at `5571469`, before even `8a01ebf`'s `CLAUDE.md`, and no full check has been run at a merge (rule 7; the last full check is pass 18). Stage 2's branch also carries Stage 3's P1.2 and P1.3
   - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only (the merges bring no change of their own)
   - Depends on: P3.94b, P1.2a
+  - Note: P1.16a's branch `docs/cursorrules-sync` (`957c1db`) joined the line after pass 28: it starts from `fix/passwords-panel-reachable` at `b006565`, because the integration branch has no `.cursorrules` (added in `acd6f22`) and no entry for P1.16a. It is merged here with the others, and a later branch on the line is merged the same way.
   - Acceptance: the branches are merged into `claude/aeterna-crm-build` in the order above with `--no-ff`, with P1.2a's branch (started from the integration branch) merged after them, and nothing force-pushed; one *Full check* on the merged head passes (`npm run build`, `npm run smoke` and a look at the screenshots) and is recorded in `docs/PASSES.md`; the plan's header names the integration branch as the code baseline again. If OD-29 (a) is recorded before this task, P1.2 and P1.3 (a test fixture and a repository hook, no change to the app) ship in S2.1 only if the owner says so in the pass (build order rule 2); otherwise P3.94a and P3.94b are cherry-picked onto a new branch from the integration branch and merged alone.
   - Verify: `git log --oneline -1 claude/aeterna-crm-build` shows the last merge; `npm run build`, `npm run smoke`; `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `claude/aeterna-crm-build` (merges only)
