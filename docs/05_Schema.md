@@ -722,6 +722,8 @@ What is due when, Self Assessment registrations, submissions to HMRC and onboard
 
 #### 6.3.1 `deadlines` — Deadlines
 
+> **Target (Phase 5, P5.2; OD-21):** compliance migration `0503_deadline_historic` adds `historic INTEGER NOT NULL DEFAULT 0 CHECK (historic IN (0, 1))` and a partial index `deadlines_historic (client_id, period_end) WHERE historic = 1`. A historic row is open with no known outcome, hidden from every open list by `openWhere()`. Design: `docs/07_Onboarding_Corrections.md` §6.
+
 | | |
 |---|---|
 | Purpose | Every statutory deadline worked out for a client, added by hand or brought in by an import: the period, the due date, why it is due then, and whether it is filed or not needed. Generated from services and dates, added by hand, or imported (`origin`). Status rules are table CHECKs. |
@@ -2376,6 +2378,10 @@ Indexes:
 | `import_changes_batch` | batch_id, id |  |  | Replaying one batch's changes in order for undo. |
 | `import_changes_entity` | entity_table, entity_id |  |  | Has an imported row been touched since (undo refusal). |
 
+#### 6.10.4 `import_held_rows` — Rows the import held back (target, Phase 5)
+
+Not in the code. Import migration `1003_import_held_rows` (P5.1; 1002 stays reserved by P1.37): one row per email address or orphan login the import held back, sealed in `payload_enc` (context `import_held_rows.payload`), with the states held / attributed / discarded / expired, a retention date (OD-20) and no value once the row leaves *held*. Columns, rules and the dictionary entry: `docs/07_Onboarding_Corrections.md` §7.1; P5.1a writes the full entry here.
+
 ### 6.11 System
 
 The audit log, backups, notifications, sessions and settings. (13 tables: `audit_log`, `backups`, `backup_document_hashes`, `recovery_sheets`, `notifications`, `notification_seen`, `assistant_conversations`, `assistant_messages`, `sessions`, `sign_in_events`, `settings`, `app_meta`, `schema_migrations`.)
@@ -3085,6 +3091,8 @@ All 18 NO ACTION foreign keys to `users` are covered. `backups`, `recovery_sheet
 - **Custody gap.** The key file sits in the data folder beside the database, so anyone who can copy that folder — another user of the Windows account, malware, or a copy of the folder taken off the PC — can open the database, and with it every field-crypto value, because field-crypto keys derive from the same database key. Only the vault resists that. See GAP-SC-11 (and `docs/01_PRD.md` GAP-14).
 
 ### 8.3 Field-crypto inventory (every sealed column and setting)
+
+> **Target (Phase 5, P5.1):** `import_held_rows.payload_enc`, context `import_held_rows.payload`, sealed by the import engine at commit as the other `$sealed` intents are.
 
 | Where | Column or setting key | Context (associated data) | Sealed and opened in |
 |---|---|---|---|

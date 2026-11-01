@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, HEAD `50457fa` (code identical to `8a01ebf`; the last code commit is `17f12eb`) · **Last recorded pass:** 19, on `17f12eb` (`docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/onboarding-correction-area` (stacked on `chore/pre-commit-hook`); the last code commit is `037f1ed` · **Last recorded pass:** 26, on `a36d75c` (a review of the build order; code as at pass 22, `037f1ed`; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -10,7 +10,7 @@
 
 1. **Read first.** Before any task, read the documents `CLAUDE.md` names for what you are touching (always `01_PRD.md`, this file and `GAP_ANALYSIS.md`; plus 02/03 for screens, 04 for main process, IPC, build and security, 05 for tables and data access).
 2. **One task is one prompt.** A task changes **at most three code files**. For this plan a *code file* is any file outside `docs/**` that is not `*.md`: source, tests, fixtures, configuration, `package.json` and `package-lock.json` all count; a file moved with `git mv` and otherwise unchanged counts once. Where a task offers two file sets for the two answers to an owner decision, only the chosen set is changed. If a task turns out to need a fourth file, stop, split it into a new task with a letter suffix (`P2.14a`), add it here, and carry on.
-3. **Dependencies are strict.** Start a task only when every id in *Depends on* is ticked and every owner decision (`OD-n`, table below) it names is recorded. No task depends on a later phase. **No new application feature may be started until every Phase 1 and Phase 2 task is ticked** (`CLAUDE.md`); feature ideas wait in the parked list at the end.
+3. **Dependencies are strict.** Start a task only when every id in *Depends on* is ticked and every owner decision (`OD-n`, table below) it names is recorded. No task depends on a later phase, with one named exception: P8.107, which only amends `CLAUDE.md` and `.cursorrules` (see Phase 7). **No new application feature may be started until every Phase 1 and Phase 2 task is ticked** (`CLAUDE.md`); feature ideas wait in the parked list at the end.
 4. **Branches.** Branch from the integration branch `claude/aeterna-crm-build` (where every pass in `docs/PASSES.md` was recorded) unless the owner names another; never commit to `main` or the integration branch directly. Tasks that share a *Branch* value are one feature: do them in order on that branch and merge after the last one.
 5. **Verify, then commit.** Run every command in *Verify*. Code is complete only when `npm run typecheck`, `npm run lint` and `npx electron-vite build` pass (`CLAUDE.md`), plus the named tests, and `npm run smoke` when a screen changed. Commit with the task's *Commit* line as the subject (semantic commits; add the session's attribution trailers).
 6. **Tick immediately.** Straight after the commit, change the task's `[ ]` to `[x]`, append ` — <short sha>` to its title line, and update the progress table below. A task that an owner decision makes unnecessary is ticked with ` — closed by OD-n` and no commit.
@@ -18,6 +18,7 @@
 8. **Ratchets.** Several tasks add a test that holds a count at its current value (row interfaces, rendering files that call the API, duplicated messages, unclassified channels). A later task that lowers the count lowers the baseline in the same commit; nothing may raise it.
 9. **Review gate.** After every five ticked tasks, run the clean-slate alignment review in `CLAUDE.md`. Record it as a *Review* pass, and add any deviation as a lettered task before you start the next task.
 10. **Rolling tasks.** A few tasks produce a list that is only known when they run (for example P2.3). When such a task runs, add the follow-up rows here with letter suffixes, each within the three-file limit, before starting them.
+11. **Order.** Take tasks in the order of the *Build order* section below, not phase by phase. It also lists the owner's actions and the stage steps (releases, re-imports, health checks) between the stages.
 
 ### Status words used below
 
@@ -35,9 +36,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 3 of 58 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 0 of 174 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 0 of 177 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| **All** | | **3 of 317 done** |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 0 of 55 done |
+| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 24 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 0 of 100 done |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 158 done |
+| **All** | | **4 of 657 done** |
+| Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
 
@@ -58,7 +64,7 @@ These change what some tasks do, so they are stated before the tasks. Each was s
 
 ## Owner decisions needed
 
-A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. Each row cites the gap that asks for the decision.
+A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-46 to OD-52 were decided by the owner on 31 Oct 2026; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
 
 | Id | Decision | Options | Record in | Gap | Blocks |
 |---|---|---|---|---|---|
@@ -79,7 +85,172 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-15 | CSP `style-src 'unsafe-inline'` | Remove (needs every inline style moved), or record as an accepted risk | `04_TRD.md` §9.8 | GAP-TRD-11 | P2.45 |
 | OD-16 | Outbound proxy | Every outbound call follows the OS proxy, or none does | `04_TRD.md` §10.6 | GAP-TRD-13 | P2.8 |
 | OD-17 | Ollama loopback endpoint | Accept an unauthenticated loopback responder in the threat model, or verify it | `04_TRD.md` §10.4 | GAP-TRD-19 | P2.50 |
-| OD-18 | GitHub Actions billing | Restore it (5 of the latest 6 runs failed in 4-5 s, before any step; GAP-TRD-21) | `04_TRD.md` §12.6 | GAP-TRD-21 | P1.5 |
+| OD-18 | GitHub Actions billing | Restore it (5 of the latest 6 runs failed in 4-5 s, before any step; GAP-TRD-21) | `04_TRD.md` §12.6 | GAP-TRD-21 | P1.5, P8.96 |
+| OD-19 | Who opens Import corrections | (a) partners only; (b) managers too (follows OD-4) — recommended (a), (b) if OD-4 chooses (a) | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.16, P5.24 |
+| OD-20 | Retention for held email addresses | A number of days from the import, then automatic deletion; recommended 90, no per-row extension | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.1, P5.20 |
+| OD-21 | Historic periods | (a) import as `not_needed` with a reason; (b) a `historic` flag on `deadlines` — recommended; (c) a separate table | `07_Onboarding_Corrections.md` §11 | GAP-15, KL-19 | P5.2, P7.12, P8.104 |
+| OD-22 | Omission unit | Per client and per optional sheet — recommended; or per row | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.6 |
+| OD-23 | Reveal rule for held values | Recent password re-entry yes/no; partner-only yes/no — recommended yes to both, aligned with OD-7 | `07_Onboarding_Corrections.md` §11; `01_PRD.md` §3.2 | GAP-15, GAP-SC-13 | P5.16, P5.17 |
+| OD-24 | Workbook passwords | (a) loaded from the workbook whenever it is chosen — recommended; (b) sealed into a holding store at import time | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.29 |
+| OD-25 | Lift the §7 non-goal to "one PC at a time on a shared folder, enforced by a lease" (§15.3), or keep backup-and-restore as the only way between PCs | Recommended: Lift it, one PC at a time, with the copy saying so | `07_Onboarding_Corrections.md` §19 | GAP-16 | P6.1–P6.8, P6.31–P6.33; also cited in P8.106 |
+| OD-26 | The key file on a shared folder: (a) never — each PC keeps its own, given once from the recovery sheet; (b) beside the database on the share | Recommended: (a) | `07_Onboarding_Corrections.md` §19 | GAP-16 | P6.1–P6.8, P6.31–P6.33 |
+| OD-27 | What the daily check may change on the client record: (a) company status only, the rest through *Update from Companies House*; (b) also name, year end and address | Recommended: (a) | `07_Onboarding_Corrections.md` §19 | GAP-16, GAP-17 | P6.12–P6.16, P6.31, P6.32; also cited in P7.52, P7.52c |
+| OD-28 | The government sign-in switch at first run: (a) on, no question; (b) asked in the Vault step, default on; (b′) asked, default off; (c) off | Recommended: (b); (b′) if the HMRC integration goes ahead (OD-34, §31 item 4) | `07_Onboarding_Corrections.md` §19 | GAP-18 | P6.21–P6.23, P6.31, P6.32 |
+| OD-29 | The deadline corrections that fix today's behaviour (C6.1–C6.11 without C6.1a and C6.3b; C6.14–C6.14b; C6.17; the read-only health check C6.18, C6.18a, C6.18d; C6.19): (a) run before P2.53 as Phase 3 correction tasks (`P3.n`, "Depends on: P1.1", committed as `fix(...)`, each citing GAP-19; the precedent is P3.111a), with `CLAUDE.md` amended first to name them as the allowed exception, then `.cursorrules` (C14.7); (b) wait for P2.53 like everything else. C6.3b (P11D, partnership, trust and CIS from evidence) creates new recurring deadlines, so it waits for P2.53 unless the owner accepts it as a fix | Recommended: (a): the practice is using the app with this data | `07_Onboarding_Corrections.md` §32 | GAP-19 | P7.1–P7.11, P7.14, P7.14a, P7.14b, P7.17–P7.19, P8.107; also cited in P6.33, P7.1a, P8.106 |
+| OD-30 | Lift the PRD §7 non-goal "HMRC filing or MTD submission through HMRC APIs" and the §4.6 sentence; reword §8 | Recommended: Lift it, for the tiers of OD-31 | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.1–P8.29, P8.31–P8.48, P8.51–P8.66, P8.71–P8.83, P8.95, P8.95e, P8.96, P8.101; also cited in P7.53 |
+| OD-31 | Release scope: R1 = Agent Authorisation, VAT (MTD), Check a UK VAT number, Initiate payment (subject to A4 e), sync and verification; R2 = Income Tax read-only, sandbox now, production after SDST confirms; filing and the rest later | Recommended: As stated | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.39, P8.91, P8.101; also cited in P8.47, P8.48, P8.77, P8.97, P8.99 |
+| OD-32 | The client secret and the connection method: (a) vendor secret delivered with the licence, sealed, rotated by licence update, `DESKTOP_APP_DIRECT` (C7.1a, after its own design pass); (b) a vendor token and pacing service, `DESKTOP_APP_VIA_SERVER` | Recommended: (a) for R1 and the pilot; (b) before more than about 10 firms are live, unless HMRC raises the limit (§26.7) | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.1, P8.1a, P8.102, P8.104 |
+| OD-33 | `Gov-Client-Multi-Factor`: (a) omitted with HMRC's written agreement; (b) optional TOTP sign-in first (closes GAP-06; rewords the PRD §7 non-goal) | Recommended: (b) before production; (a) is fine in the sandbox | `07_Onboarding_Corrections.md` §32 | GAP-21, GAP-06 | P8.95, P8.95e, P8.97, P8.101; also cited in P8.95b, P8.95c, P8.95d |
+| OD-34 | Stored sign-ins and HMRC's terms: keep the vault separate from the HMRC module, revisit OD-28 to default **off**, answer the questionnaire as §31 item 4 | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-20 | P6.21, P8.93; also cited in P8.19 |
+| OD-35 | The VAT registration date: (a) clients migration 0414 `vat_registered_on` (0411–0413 are reserved by Phase 1), with an onboarding gap when the VAT service is on and a field on the client form; (b) inside an integrations table | Recommended: (a) | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.23, P8.64b, P8.104; also cited in P8.23b, P8.23c, P8.23d |
+| OD-36 | Roles as §30.7 (connect partner; file manager; staff prepare) | Recommended: As §30.7 | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.41, P8.42, P8.45, P8.101; also cited in P8.14, P8.62a, P8.63b |
+| OD-37 | Licence: a production HMRC connection needs an entered licence (the trial uses the sandbox only); while read-only, only Disconnect and the log export stay open | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.101, P8.102; also cited in P8.9, P8.14, P8.14a, P8.16c, P8.63b |
+| OD-38 | Reword the payments non-goal for the Initiate payment hand-off | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.39, P8.46, P8.47, P8.101 |
+| OD-39 | The background sync sends `BATCH_PROCESS_DIRECT` headers; person-started calls send `DESKTOP_APP_DIRECT` (confirm with SDST, A4) | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.9a, P8.104 |
+| OD-40 | HMRC's authority:<br>• HMRC's due date wins.<br>• HMRC's *received* closes open generated, imported and historic rows (manual rows only on the exact key).<br>• Filed HMRC periods are inserted as filed history for 24 months (OD-50 for periods before the service's start).<br>• Stagger, registration date, Flat Rate Scheme, `mtd_vat`, the VAT service and `mtd_income_tax` change only after a person applies a preview.<br>• HMRC never adds a service by itself. | Recommended: As stated | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.62, P8.103; also cited in P8.54, P8.55 |
+| OD-41 | At import, open imported rows due more than N days before the import day come in as history (with OD-21 (b)) | Recommended: N = 90 | `07_Onboarding_Corrections.md` §32 | GAP-20 | P7.13; also cited in P7.13a |
+| OD-42 | Shadow mode and the breaker:<br>• Shadow mode for at least 14 days and 10 runs for the clients concerned, every difference (insert, close, supersede, remove, rekey, due-date move) explained, plus a 20-client comparison with the agent services account; the sign-off is recorded and enforced in main (§29.4).<br>• Breaker thresholds as §27.1, for every trigger.<br>• **Partners** accept held changes. | Recommended: As stated | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.63, P8.100, P8.102; also cited in P8.55, P8.56, P8.58, P8.63b |
+| OD-43 | Production HMRC on a shared data folder only after C1.2 (the lease), re-checked before every refresh and write | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P6.2, P8.58) |
+| OD-44 | Retention: API log 24 months, sync runs 400 days, raw responses the latest accepted, the latest held and the two before | Recommended: As stated | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.102, P8.104; also cited in P8.10, P8.51, P8.51a, P8.53, P8.53a, P8.57, P8.58 |
+| OD-45 | Income Tax rows:<br>• One `mtd_update` per quarter combining the client's businesses.<br>• A supporting agent keeps the SA row marked "filed by the client's main agent".<br>• `mtd_income_tax` on but HMRC says not signed up: keep the projection with a plan problem. | Recommended: As stated | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.80 |
+| OD-46 | The year in progress (DC-8), roll-forward, stopping deadlines, deadlines added by hand, and changed accounting periods | **Decided (owner, 31 Oct 2026): (b), extended**, in five parts; the design is §36 | `07_Onboarding_Corrections.md` §32 | GAP-19 | P8.101 |
+| OD-47 | The feed cohort: `hmrc.feedsDeadlines` is `off` (shadow), `pilot` (a partner-kept list of clients) or `all`; moving on needs the recorded sign-off; an environment switch, a different ARN, a parser change or a change to the HMRC rules returns it to `off` | **Decided (owner, 31 Oct 2026): yes**, a small pilot group first, with a recorded sign-off before each step | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.63a, P8.100; also cited in P7.53, P8.59 |
+| OD-48 | When the feed stops for a client or for all: (a) **freeze**: keep every HMRC row, mark open ones *HMRC, stale* and ask a person; (b) return to the rules, which deletes the keys the rules do not make | **Decided (owner, 31 Oct 2026): (a)**, keep its deadlines, never delete them | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P7.53, P8.54, P8.55, P8.59) |
+| OD-49 | Shared VRNs and VAT groups: a VRN feeds at most one live client, chosen by a person; the others are flagged as group members; a client's feed starts only after a person confirms HMRC's business is this client | **Decided (owner, 31 Oct 2026): yes**, VAT group members flagged, never given duplicate returns | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P7.53, P8.56b, P8.59, P8.62, P8.62a) |
+| OD-50 | Service dates: open obligations before the VAT service's start are inserted with a flag; nothing is inserted for periods ending after the service ended; filed history before the start is (a) inserted, labelled "filed before the practice acted (HMRC's record)" and left out of the practice's figures, or (b) left out | **Decided (owner, 31 Oct 2026): (a)**, labelled as before the practice's time and kept out of its figures | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P7.53, P8.54) |
+| OD-51 | The client's approval before filing: a required "client approved on {date} by {method}" with an optional document, stored with the return, because the agent declaration says the client approved it | **Decided (owner, 31 Oct 2026): yes, required** | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.36, P8.41, P8.45; also cited in P7.53 |
+| OD-52 | Part A's sweep before HMRC is live: for VAT and MTD rows of clients with a VAT number, offer only *Treat as history* until Stage 6, so HMRC closes them with the real received date (§27.4 also corrects a sweep's guessed filing date) | **Decided (owner, 31 Oct 2026): yes**, *Treat as history* only | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P5.15, P5.15a, P5.28) |
+| OD-53 | Who may use OD-46's actions: add a deadline (staff for their own clients, managers and partners for all); change a due date by hand, return it to the worked-out date, stop a client's deadlines and change the accounting period (managers and partners); a period over 18 months (partners only) | Recommended: As §30.7 | `07_Onboarding_Corrections.md` §32 | GAP-19 | P8.101; also cited in P7.34, P7.35, P7.43, P7.49 |
+| OD-54 | Sign-off of the statutory readings the rules will use: CA 2006 s442(3) (a first period over 12 months, including one extended or shortened), s442(4) (a shortened period: 3 months from the notice), s390(3) (the 7-day rule), s391(5) (only the first period as set at incorporation) and s392 (shortening has no minimum; extensions capped at 18 months by s392(5) and once in 5 years by s392(3), both errors with their listed exceptions; no change to a previous period after its filing deadline, s392(4)), s853A (the next confirmation statement runs from the date actually used), FA 1998 Sch 18 para 14(1) (the CT600 date of a split period), CTA 2009 s10(1)(a) (CT periods of at most 12 months) and s10(1)(d) and s12 (a CT period ends when trading stops or winding up begins, never on dissolution) | Recommended: A qualified person at the practice signs them off before C15.7 and C15.26; each basis cites its section, and any date can be changed by hand | `07_Onboarding_Corrections.md` §32 | GAP-19 | P7.27, P7.46; also cited in P6.33, P7.25c, P7.51 |
+| OD-55 | Extend OD-29's early set with OD-46's fixes C15.1–C15.7 (except C15.5c and C15.6b) and C15.13 (data lost on a year-end edit, a reopen or a touched row; a period not ended marked filed; wording). DC-20, the missing next deadline after a filing, is not in this set: it comes with C15.8 and C15.9 in Stage 4 | Recommended: (a) yes, as Phase 3 correction tasks under C14.7, because they stop data loss today | `07_Onboarding_Corrections.md` §32 | GAP-19 | P7.21–P7.27, P7.33, P8.107; also cited in P6.33 |
+| OD-56 | Annual VAT stays on the client's year end when the accounting period changes; the preview warns | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-19 | — (cited in P7.46, P8.106) |
+
+## Build order
+
+This is the order to take every task in, with the owner's actions and the checks between stages. It follows `07_Onboarding_Corrections.md` §34 (Stages 0 to 8) and extends it to Phases 1 to 4. Each of the 657 tasks appears once in *The order in full*, after everything its *Depends on* names. A script checked this when the section was written and again after its review (pass 26).
+
+1. **Take tasks in the order listed.** A range such as `P7.28a–P7.31` means every task this plan lists from the first to the last, lettered tasks included, in the plan's order. The phase still says what a task is; this section says when it is done.
+2. **When the next task waits for a decision,** take the next task in the same stage that doesn't, and come back to it once the decision is recorded. If everything left before a release is waiting, the release may be cut without those tasks, which join the next one, and the next stage starts. **Nothing is merged ahead of a release:** a task listed after a release step stays on its branch until that release is cut (a task that needs it branches from it), so a release ships only what is listed before it. Stage 3 while OD-29 is open is the one exception (rule 6).
+3. **Stage 0 runs alongside everything.** Its owner actions and document tasks never wait for code. Code waits for them only where a task or the stage table names them.
+4. **Owner actions and stage steps are ticked below like tasks,** with the date. The owner actions are A1–A9, written out in 07 §32; the stage steps have S-ids. A step that checks the practice's data is recorded in `docs/PASSES.md` as a *Data check*: counts and reasons only, never a client's name or anything else that identifies one (07 §23.4). It checks data, not code, so it is taken at its step even when no file has changed, and steps that belong together are one pass. Neither counts towards the review gate's five tasks.
+5. **A release** (S2.1, S3.1, S4.1, S4.4, S4.5, S6.1, S7.1):
+   - raises the version and adds it to *What's new* (`RELEASING.md` §1);
+   - once P1.26 is in, adds the SHA-256 of each migration it ships for the first time to `tests/fixtures/released-migrations.json`, in a `chore(db)` commit (`05_Schema.md` §4.3);
+   - passes a full check and an installer pass on that one commit (`npm run build`, `npm run smoke`, `npm run dist:win:linux`), both recorded in `docs/PASSES.md` with the version. Until P4.29 records a Windows-built installer, the installer is the Linux-built test installer (`04_TRD.md` GAP-TRD-22);
+   - until P4.31's real-Windows checklist has run, is also checked by hand as `RELEASING.md` §3 says, on a spare Windows PC or virtual machine with made-up data, never the practice's: installed over the release the practice runs, the data is kept, and once P1.22 is in, the pre-upgrade copy is made. The steps below say what else a release must check;
+   - is then installed by the owner on every PC as `INSTALLING.md` *Upgrading to a new version* says, starting with Settings → Backups → **Back up now**, onto another drive if possible. The deadline check works every client's deadlines out again a minute after the app starts, and going back to the earlier version needs that backup (`RELEASING.md` §4).
+6. **OD-29 and OD-55 change Stage 2.**
+   - **OD-29 (a) and OD-55 (a):** Stage 2 runs as listed, before Stage 3.
+   - **OD-29 (a) and OD-55 (b):** OD-55's two groups move to the start of Stage 4, in the same order. Stage 2's corrections that change keys (P7.1, P7.2, P7.7) then delete touched open generated rows on the old keys, as the app does today (07 §23.1); the backups taken before S2.1 and S2.3 still hold them.
+   - **OD-29 (b):** Stage 2's deadline tasks move to the start of 4B, in the same order, and P8.107 is closed by OD-29. S2.1 to S2.4 are not taken: S4.1 releases those tasks with 4B, and S4.2 is the one re-import, with S2.3's checks and the in-app health check before and after. Its pass must also meet S2.4's conditions. Only the three import-report corrections stay in Stage 2, and they ship with S3.1.
+   - **OD-29 still open when coding starts:** start Stage 3, merging as usual, but leave P1.20 until OD-29 is recorded, as if it waited for a decision (rule 2): S2.2 and S2.4 open a copy of the database with the plain key, which P1.20 wraps. The Phase 2 tasks that need all of Phase 1 wait with it. Once OD-29 (a) is recorded, finish the task in hand, do P8.107 and Stage 2, then return to Stage 3. S2.1 then also ships the Stage 3 work already merged, and its pass lists those tasks. Under OD-29 (b), take P1.20 straight away.
+7. **Branches this order separates.** Tasks that share a branch are done in order on it (rule 4), and this order keeps them together, with four exceptions it makes on purpose: `docs/hmrc-specs`, `refactor/contract-logic-reexports`, `refactor/presenter-lint` and `feat/hmrc-report`. For those, merge the branch after the earlier group, and start the later group from the integration branch under the same name.
+
+| Stage | What | Tasks | Starts | Ends (recorded) |
+|---|---|---|---|---|
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions | 9 (1 done) | Now | Never a gate; runs alongside everything |
+| **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
+| **2. Corrections before P2.53** | Three import-report corrections; P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 41 | P8.107 (the three corrections need nothing) | S2.4 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 112 (3 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 207 | P2.53, merged after S3.1 | S4.7 |
+| **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork | 146 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
+| **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
+| **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
+
+### The order in full
+
+Only the code spans are the order; the words around them say what each group is.
+
+- **Stage 0.** The document tasks, which need only decisions (the plan's adoption is done; the freeze exception is only for OD-29 (a)): `P8.106, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
+- **Stage 1.** No tasks; the owner's A9.
+- **Stage 2.** The import-report corrections that wait for nothing: `P3.94a, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.7–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
+- **Stage 3.** Phases 1 and 2 (the first three tasks are done), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.1–P1.47, P1.50, P1.48, P1.49, P1.51–P1.58, P2.1–P2.40, P3.171, P2.41–P2.53`. Then S3.1.
+- **Stage 4.**
+  - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.2, P5.2a, P5.5, P5.10–P5.15a, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
+  - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42, P3.50, P3.51, P3.52, P3.60, P3.61, P3.65, P3.72, P3.73, P3.92, P3.94, P3.109, P3.113, P3.116, P3.123, P3.126, P3.129, P3.141, P3.153, P3.155`.
+  - **4D.** OD-46, with S4.3 once P7.28 and P7.28a are in: `P7.25c, P7.26b, P7.28, P7.28a, P7.28b, P7.20, P7.29–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.4.
+  - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37c, P5.24–P5.32, P5.38, P5.39, P5.40, P6.1–P6.12a, P6.14–P6.16, P6.13, P6.17–P6.23, P6.33`. Then S4.5 to S4.7.
+- **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: `P8.20, P8.1, P8.1a, P8.2–P8.19, P8.21–P8.41, P8.46–P8.48, P8.42–P8.45a, P8.51–P8.59, P8.60a, P8.60, P8.61–P8.62c, P8.64, P8.63–P8.63d, P8.64a–P8.83`. The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: `P8.95–P8.95e`. S5.2, then the weekly regression and the HMRC guide: `P8.96, P8.105`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
+- **Stage 6.**
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
+- **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
+
+### Owner actions and stage steps
+
+- [ ] **A1** Make one sandbox API call **before about 11 Jan 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. The steps are in 07 §32. The secret stays in a password manager, never in the repository, a document or a chat. Note the date here.
+- [ ] **A2** Prune the sandbox subscriptions as 07 §32 lists, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (HMRC takes about 2 weeks).
+- [ ] **A3** Register the four fallback redirect addresses (07 §32).
+- [ ] **A4** Write to SDST with questions (a) to (j) of 07 §32. The answer to (a) gates Stage 7.
+- [ ] **A5** Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC".
+- [ ] **A6** Publish a product-specific privacy policy and terms on bitopi.co.uk, and publish them again once P8.92 has added the HMRC data to `docs/legal/`.
+- [ ] **A7** Name the responsible individual and have the registration evidence ready.
+- [ ] **A8** Keep the research bundle outside the repository. The fresh secret is S5.1.
+- [ ] **A9** Count the deadline problems on a copy of the database, as 07 §23.4 sets out, delete the copy, and send the counts without names. The developer records them as the Stage 1 pass.
+- [ ] **S2.1** Release Stage 2 (rule 5).
+- [ ] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4.
+- [ ] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts.
+- [ ] **S2.4** Take the health check again, as S2.2, and record S2.2 to S2.4 as one Data check, the Stage 2 pass (07 C6 records them together). It passes when:
+  - H1–H4, H7 and H8 are at zero, or each remaining case is explained;
+  - H5 and H6 are recorded as the baseline Stage 4 must clear;
+  - every VAT client with a stagger and the service has an open VAT return stored (07 §29.2's query returns 0), and those due within 90 days show in the 90-day view, or in the Overdue section once overdue. Any client for which this does not hold is explained, for example an annual client who filed early, whose next return lies beyond the 365-day horizon until P7.28.
+- [ ] **S3.1** Release Stage 3 on its own (rule 5), once S2.4 is recorded, so that its one-way changes reach the practice before 4B changes any data. Before installing, the owner makes sure the practice's printed recovery sheet is to hand. Its hand check (rule 5) also covers:
+  - where OD-11 chose wrapping, that the key file is wrapped and the recovery sheet opens the database under another Windows account (P1.20);
+  - where OD-13 chose encryption, that stored documents still open after their conversion (P2.48, P2.49).
+- [ ] **S4.1** Release 4B (rule 5).
+- [ ] **S4.2** A partner does the second re-import, now that P5.5, P7.13, P7.13a and P7.23 are in, as S2.3 says: a backup first, and the warning about rows that will be added again read before pressing Import. The omission tools (P5.6–P5.9) come only with 4E, so if that number is not 0, stop as S2.3 says. Run the in-app health check (Compliance → Deadlines → Health check) before and after, and record both as one Data check.
+- [ ] **S4.3** Rollout check, once P7.28 and P7.28a are in. With the app closed, copy the practice's data folder (`%APPDATA%\AETERNA CRM`) twice onto a spare PC that is offline and has never reached the practice's backup drive or share. The folder holds `database-key.json` and every client's data, and a copy opened where the practice's backup folder can be reached would back up into it and prune the practice's older backups. The same day, open one copy with a test build of the commit before P7.28, then install a build that has P7.28 and P7.28a over it and open the other, each with `AETERNA_DATA_DIR` set to its copy, so that only P7.28 differs. If P1.20 wrapped the key, type the recovery sheet on that PC only. Run the health check in each, compare, and send the counts and the reason for each kind of difference, never a client's name. Then delete both copies, and say so in the Data check.
+- [ ] **S4.4** Release 4D (rule 5), then run the health check in the app and record it as a Data check. The year in progress reaches the practice here.
+- [ ] **S4.5** Release 4E (rule 5). Its hand check also opens a data folder on a network share (P6.1–P6.8).
+- [ ] **S4.6** A partner does the third re-import, as S2.3 says; P5.6–P5.9 can now leave rows out. Held email addresses and orphan logins (P5.3, P5.4) exist only once an import writes them. Run the health check before and after.
+- [ ] **S4.7** Record S4.6 and the Stage 4 exit as one Data check. It passes when:
+  - the health check and coverage show no client without a latest and a next period, or a stated reason;
+  - every live client has its period in progress stored and, after each filing, the next one (H16, H17);
+  - the overdue count is real work only.
+- [ ] **S5.1** Before P8.20, generate a fresh sandbox secret and delete the old one (07 §32 A8).
+- [ ] **S5.2** Before P8.96, the owner stores the sandbox client ID, that secret and the test agent's details as GitHub Actions secrets, never in the repository, a document or a chat.
+- [ ] **S5.3** Run the manual acceptance script of 07 §29.10 from a development build of the Stage 5 code (`npm run dev`; its scenario picker exists only there, 07 §26.5). It runs on a spare PC with `AETERNA_DATA_DIR` set to a new, empty folder, never on the practice's PCs or a copy of their data, because step 3 gives a client a test VRN. The sandbox secret is typed from the password manager into Settings → HMRC. Afterwards delete the folder, and record the result as a pass.
+- [ ] **S5.4** Record the Stage 5 exit. It passes when:
+  - the §29.9 scenario matrix and the fault and idempotency suites pass (P8.65–P8.65b);
+  - the fraud headers are VALID in the sandbox (P8.96's first scheduled run), the second factor's header among them under OD-33 (b);
+  - S5.3 has passed.
+  From here the weekly run keeps the sandbox application alive while it passes. If it has had no green run for five months (GitHub billing stopped it before: OD-18), the owner makes A1's call again.
+- [ ] **S6.1** Install the release candidate (P4.32) at the practice (rule 5).
+- [ ] **S6.2** After P8.97, under OD-32 (a), the owner issues the practice a licence update carrying the sealed production secret (P8.1a). This is done on the PC that holds the offline signing key, typing the secret from the Developer Hub straight into the generator; the secret and the key's passphrase never go into the repository, a document or a chat. The practice enters the new licence (OD-37). Under OD-32 (b), the vendor service is given the secret instead.
+- [ ] **S6.3** Before the first production sync, take 07 §29.3's data readiness counts from the health check (P8.64b) and record them as a Data check. Every blocking count is fixed, or accepted by the owner in writing, before P8.100 moves the feed off `off`.
+- [ ] **S6.4** A partner switches Settings → HMRC to production with password re-entry. The first run that applies HMRC's data is normally held for a partner to review and accept (07 §34).
+- [ ] **S6.5** Record the Stage 6 exit. It passes when:
+  - the shadow sign-off and the pilot at 5, 25 and all are recorded (P8.100);
+  - every fed client has its latest and next VAT period from HMRC.
+- [ ] **S7.1** Release P8.1b (rule 5). *What's new* says that reading Income Tax needs one reconnect, with 2-step verification.
+- [ ] **S7.2** A partner reconnects Settings → HMRC with 2-step verification, so that the grant includes `read:self-assessment` (07 §25.3).
+- [ ] **S7.3** Take the NINO and postcode counts of 07 §29.3 again (P8.64b) and fix or accept them; then run Income Tax shadow mode, the sign-off and the pilot as in 07 §29.11, and record them. This is the Stage 7 exit: Income Tax quarterly updates and the tax return come from HMRC for authorised clients.
+
+### Decisions in the order they're needed
+
+| Needed | Decisions |
+|---|---|
+| Before more code | OD-18, because CI billing blocks P1.5, Stage 3's second open task, and P2.53 needs every Phase 1 task; OD-29 and OD-55, which settle whether Stage 2 runs now; OD-54, for P7.27 in Stage 2 under OD-55 (a) |
+| For Stage 0's documents | OD-25 to OD-28 (P6.31, P6.32); OD-21, OD-30 to OD-33, OD-35 to OD-40, OD-42, OD-44 and OD-53 (P8.101–P8.104, which write them down). The documents wait until these are recorded, and Stage 5 waits for the documents |
+| Stage 3 | OD-1, OD-3 to OD-13, OD-15 to OD-17 |
+| Stage 4 | OD-21 and OD-41 (4B); OD-52, decided, for the sweep (4B, 4E); OD-2, which opens Phase 3, and OD-14 (4C); OD-56 (4D); OD-19, OD-20, OD-22, OD-23, OD-24, OD-34 and OD-43 (4E) |
+| Stage 5 | OD-45, and any of OD-30 to OD-44 not yet recorded for the documents; OD-33 also settles whether P8.95–P8.95e run; OD-47 to OD-51 are decided |
+
+### Why this order
+
+- **Correct data first.** The practice already uses the app, so the deadline corrections that stop wrong or missing deadlines come before the foundation, as 07 §34 says (Stage 2, with OD-29 (a)). Part A's history and the rest of the workbook corrections then open Stage 4.
+- **P7.6 first, then OD-55's first fixes.** P7.6 is the one correction in OD-29's set that changes an `applyFacts` decision, so it comes before P7.22 moves those decisions into the single planner, whose golden output then includes it. OD-55's first fixes (the planner, retiring a touched deadline instead of deleting it, the filing guard) come before the rest of OD-29's set, so that its rules change (P7.7's version bump) and its reruns (P7.17) are written against them. Under OD-55 (a) the practice gets both at S2.1. 07 §34 lists OD-29's set first.
+- **The foundation is released on its own.** S3.1 brings the Electron upgrade, the key wrapping (P1.20), the document encryption (P2.48, P2.49) and the pre-upgrade copy (P1.22) to the practice before 4B changes any data. A problem then points at one or the other, and every later upgrade makes its copy first.
+- **Three re-imports.** S2.3 brings Stage 2's corrections to the workbook's data. S4.2 follows as soon as P5.5, P7.13, P7.13a and P7.23 are in: old open rows stop showing as overdue (P7.13a lets a re-import change rows imported before the `historic` column existed), and the rollout check around P7.28 then measures the year in progress on its own. S4.6 comes after 4E, because held email addresses and orphan logins exist only once an import writes them, and P5.6–P5.9 can then leave rows out. 07 §34 has the second re-import later and no third.
+- **S2.4's VAT test is not 07 §34's wording.** 07 asks for every VAT client's next return in the 90-day view, which an annual client, or a quarterly one in the day or two after a due date, cannot meet with correct data. S2.4 uses 07 §29.2's query instead.
+- **Groundwork before new screens.** Phase 3's sections 3A to 3F come before the year-in-progress screens, the rest of Part A and Part B (4D, 4E), so those are built on them: the presenter rule, error boundaries and states, the design-system components, the chart kit and the UI stores. Each existing screen that a 4D, 4E or Stage 5 task changes is split first (4C). 4B's history screens (P5.11–P5.13a) and the health check panel (P7.18b) come earlier, because S4.1 and S4.2 need them; the splits P3.73, P3.113, P3.126 and P3.155 then carry their changes, as the splits do for Stage 2's tasks.
+- **Documents before code.** The Parts B and C entries in the PRD, app flow, UI spec, TRD and schema need only decisions, so Stage 0 writes them before the code they describe. 07 §34 writes the HMRC ones alongside Stage 5's tasks; here they come first, and Stage 5 waits for them. P8.104's new tables go into `05_Schema.md` as target entries, which P1.32's test skips. `CLAUDE.md`'s freeze covers application features, not documents. P6.33 is the exception: it records what P6.1–P6.11 built, so it closes Phase 6.
+- **The sandbox after Stage 4.** The sandbox work (Stage 5) does not need the release candidate, but it needs more than P2.53. It needs P8.101; P7.7a and P7.23 from Stage 2; and P5.2a, P6.2 (the lease), P7.20 (coverage) and P7.29 (roll-forward) from Stage 4, as 07 §33's own C10.6, C10.8, C10.10a and C10.14 do. So it starts once Stage 4 is done, not alongside Stage 4 as 07 §34's entry allows, and still before the rest of Phase 3 and Phase 4 (6A). Its screens are built on 3A to 3F.
+- **The release candidate before HMRC production.** Nothing touches live HMRC data until 6A is done: the coverage floors, the channel-test ratchet, the accessibility scan, Windows CI, the installer and the real-Windows checklist. The release candidate is what HMRC approves and what the practice files with.
+- **The second factor in Stage 5.** Under OD-33 (b), P8.95–P8.95e come before the weekly regression, so that the sandbox validates the full set of fraud headers and the release candidate carries the second factor. The sign-in screen is split in 4C (P3.116) before P8.95c changes it.
+- **The owner's HMRC paperwork runs early.** A5–A7 have no code dependency, and P8.91, P8.92, P8.94 and P8.98 close Stage 5. 6B then waits only for the evidence pack (P8.93, after 6A's accessibility statement) and HMRC's approval (P8.97).
+- **No health check screen before Stage 4.** The in-app panel (P7.18b) needs P2.53, so Stage 2's health checks are taken the way A9 is, on a copy of the database. That gap is in 07 §34, which offers C6.18 as a replacement for A9 before the panel exists. Once P1.20 has wrapped the key, a copy opens only with the recovery sheet, so S2.2 to S2.4 come before S3.1, and later counts come from the app.
 
 ---
 
@@ -383,7 +554,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Why: D-10 (three descriptions of tables: `src/shared/contracts/import-dictionary.ts`, ARCHITECTURE.md's core-table list, `05_Schema.md`)
   - Files: `tests/docs/schema-doc.test.ts` (new); `docs/ARCHITECTURE.md` (replace the core-table list with a pointer to 05)
   - Depends on: P1.28
-  - Acceptance: every table and column in `schema.generated.ts` appears in `docs/05_Schema.md` §6 and no other table is described there; the import dictionary keeps its own completeness test (`tests/main/import/explorer.test.ts:14`).
+  - Acceptance: every table and column in `schema.generated.ts` appears in `docs/05_Schema.md` §6 and no other table is described there, except entries headed "(target, …)", such as §6.10.4, which describe what a later migration adds and are skipped until it lands; the import dictionary keeps its own completeness test (`tests/main/import/explorer.test.ts:14`).
   - Verify: `npm test -- tests/docs`, `npm run lint`
   - Branch: `chore/schema-types`
   - Commit: `test(docs): keep the schema reference in step with the migrations`
@@ -2005,6 +2176,15 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-import-flow`
   - Commit: `refactor(import): split ImportFlow into a hook and a presenter`
 
+- [ ] P3.94a Reach the passwords panel whenever a workbook is chosen after an import
+  - Why: `07_Onboarding_Corrections.md` §1, §8; GAP-15. `PasswordsPanel` is mounted only in the render after a commit, while the file token lives (`ImportFlow.tsx:173-183`); Settings → Import's button promises "load the passwords" but leads to a flow that needs another Import
+  - Files: `src/renderer/src/screens/import/ImportFlow.tsx` (or `ImportFlowView.tsx` and `useImportFlow.ts` if P3.94 has run), `src/renderer/src/screens/import/ImportScreen.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P1.1
+  - Acceptance: `ImportFlow` takes an optional `imported: boolean` (ImportScreen passes `status.data.imported`; the wizard passes nothing); when it is true and a recognised file is chosen, the shell "The workbook's passwords" with `PasswordsPanel` shows under the report before Import is pressed, and still after the done panel; with no import in place the panel shows only after the commit, as today; every existing test id and the fold titles are unchanged; the renderer test covers the three cases.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/passwords-panel-reachable`
+  - Commit: `fix(import): reach the passwords panel whenever a workbook is chosen after an import`
+
 - [ ] P3.95 Split the assistant kit
   - Why: R-06 (162 lines; 1 q, 2 m, 1 e, 0 c)
   - Files: `src/renderer/src/screens/assistant/kit.tsx`, `src/renderer/src/screens/assistant/AssistantKitView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantKit.ts` (new)
@@ -2157,6 +2337,24 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-import-kit`
   - Commit: `refactor(import): split the import kit into a hook and a presenter`
+
+- [ ] P3.111a Say in the report which exclusions are loaded later, and where
+  - Why: `07_Onboarding_Corrections.md` §1, §8 (3); GAP-15. The report says passwords are "Never part of the import" while the panel loads them (`master-workbook.ts:775-776`); `ImportExclusion` carries only what, count and reason (`src/shared/contracts/import.ts:101-105`)
+  - Files: `src/shared/contracts/import.ts`, `src/main/import/adapters/master-workbook.ts`, `src/main/import/core/project.ts`
+  - Depends on: P1.1
+  - Acceptance: `ImportExclusion` gains `later?: string` (where and how the data comes in later); Passwords: reason "Not written by the import. Loaded into the vault afterwards, from the workbook, once each client's permission is on record." with `later` "Import → The workbook's passwords (Settings → Import → Import again, or load the passwords)"; Login IDs: reason "Loaded into the vault with the passwords, not into the client record." with the same `later`; the unattributed-emails and historic-periods entries keep their reasons and no `later` until Phase 5; the `what` values are unchanged (`tests/main/import/workbook.test.ts:127`).
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/report-held-wording`
+  - Commit: `fix(import): say which exclusions are loaded later, and where`
+
+- [ ] P3.111b Show "Held for later" and "Left out" apart in the report and the Markdown
+  - Why: `07_Onboarding_Corrections.md` §4.3; GAP-15
+  - Files: `src/renderer/src/screens/import/kit.tsx` (or `ImportKitView.tsx` after P3.111), `src/main/import/core/report.ts`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P3.111a
+  - Acceptance: the fold keeps its title "Not imported, and why" and test id `import-report-excluded` (`tests/renderer/import/screenshots.mjs:144`) and lists two groups — *Held for later* (every exclusion with `later`, each with its `later` sentence) and *Left out* (the rest); `renderMarkdown`'s "## Not imported" gets the same two sub-lists; no button or link inside the fold (the kit stays free of `navigate`); the renderer test asserts both headings and the `later` text.
+  - Verify: `npm test -- tests/renderer/import tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/report-held-wording`
+  - Commit: `fix(import): show what is held for later apart from what is left out`
 
 - [ ] P3.112 Split `screens/data/DataExplorer.tsx`
   - Why: R-06 (234 lines; 2 q, 0 m, 0 e, 0 c)
@@ -3021,13 +3219,3202 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 ---
 
+## Phase 5 — Import corrections (after P2.53)
+
+The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`: held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import on purpose, the workbook's logins reachable at any time, and the data-issues workbench. **No task here may start before P2.53 is ticked** (`CLAUDE.md`), and none before the owner decision it names (OD-19 to OD-24) is recorded in `07_Onboarding_Corrections.md` §11. Read `07_Onboarding_Corrections.md` before any of them; its section numbers are cited as §n. Tasks come in pairs where a table or channel and its tests would make four code files: the lettered task carries the tests and must be ticked before the next pair starts. Row types come from `schema.generated.ts` (P1.28), regenerated in the same task as each migration.
+
+### 5A. Schema
+
+- [ ] P5.1 Add the `import_held_rows` table (import migration 1003)
+  - Why: §3.2, §7.1; PRD GAP-15
+  - Files: `src/main/db/migrations/1000_import/1003_import_held_rows.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-20
+  - Acceptance: the table as §7.1 (STRICT; `kind` CHECK `email`/`login`; `status` CHECK `held`/`attributed`/`discarded`/`expired`; `payload_enc` with `encryptedCheck()`; `expires_on` with `dateCheck()`; the two table CHECKs tying `payload_enc` and `resolved_at` to `held`; UNIQUE `(source_system, external_key)`; `client_id` → `clients` ON DELETE CASCADE; `contact_id` → `client_contacts` ON DELETE SET NULL; `resolved_by`, `created_by`, `updated_by` → `users` SET NULL; indexes on `(status, expires_on)` and `(client_id) WHERE client_id IS NOT NULL`); `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; the generated types carry the new row.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-schema`
+  - Commit: `feat(import): add the import_held_rows table`
+
+- [ ] P5.1a Describe `import_held_rows` in the data dictionary and the schema document
+  - Why: `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14`); §7.1
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6.10.4, §7.3, §8.3 — the document edits are not code files
+  - Depends on: P5.1
+  - Acceptance: a `TableSpec` under domain `imports`, grain "row the import held back", `browse: 'managers'`, `orderBy: 'expires_on'`, labels for `payload_enc` ("Held value (sealed)"), `external_key`, `client_ref`, `match_words`; the explorer shows the sealed column as "held" and never the value; `tests/main/import/explorer.test.ts` passes with the 'never' list unchanged; `05_Schema.md` gets the §6.10.4 entry in the per-table form, a §7.3 row and the `import_held_rows.payload` context in §8.3.
+  - Verify: `npm test -- tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-schema`
+  - Commit: `feat(import): describe import_held_rows in the data dictionary`
+
+- [ ] P5.2 Add `deadlines.historic` (compliance migration 0503)
+  - Why: §3.3 (b), §6; PRD KL-19
+  - Files: `src/main/db/migrations/0500_compliance/0503_deadline_historic.ts` (new, proposed id; 0502 is P1.39's), `src/main/db/migrations/0500_compliance/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-21
+  - Acceptance: `ALTER TABLE deadlines ADD COLUMN historic INTEGER NOT NULL DEFAULT 0 CHECK (historic IN (0, 1))` (pattern `0410_client_registers.ts:47`) and `CREATE INDEX deadlines_historic ON deadlines(client_id, period_end) WHERE historic = 1`; existing rows read 0; the three status CHECKs and the UNIQUE key of `0501_compliance.ts:79-82` are untouched; migrate and schema tests pass.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): add the historic flag to deadlines`
+
+- [ ] P5.2a Describe `deadlines.historic` in the dictionary and the schema document
+  - Why: `05_Schema.md` §4.3 rule 9; §6
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6.3.1 — the document edit is not a code file
+  - Depends on: P5.2
+  - Acceptance: the `deadlines` entry lists `historic` under `bools` with the label "Historic (no known outcome)"; the explorer shows Yes/No; `05_Schema.md` §6.3.1 gains the column, the index and the sentence "A historic row is open with no known outcome; it is hidden from every open list (`openWhere`)".
+  - Verify: `npm test -- tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): describe the historic flag`
+
+### 5B. The pipeline: held rows, history, omission
+
+- [ ] P5.3 Carry held email and orphan credential rows in the bundle
+  - Why: §7.2; the rows are counted and dropped today (`src/main/import/adapters/master-workbook.ts:808-819`, `:756`)
+  - Files: `src/main/import/core/canonical.ts`, `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.1a
+  - Acceptance: `CanonicalBundle` gains `heldEmails: CanonicalHeldEmail[]` (key `email:<EMAIL_ID>`, source, `clientRef`, `matchWords`, and the sealed payload fields `address`, `nameOnRecord`, `matchedTo`, `action`, `source`, `notes`) and `heldLogins: CanonicalHeldLogin[]` (key `login:<CRED_ID>`, `clientRef`, `platform`, `loginId`, `lastVerified`, `notes` — no password field exists on the type); an unattributed `Email_Directory` row goes to `heldEmails` instead of only being counted; an orphan `Credentials` row goes to `heldLogins` and still raises its `orphan_row` finding; the `excluded` counts and `what` values are unchanged (`workbook.test.ts:127`); the fixture yields one held email and one orphan login; a test asserts `JSON.stringify(bundle.heldLogins)` contains no password from the fixture.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-pipeline`
+  - Commit: `feat(import): carry held email and orphan credential rows in the bundle`
+
+- [ ] P5.4 Write held rows through the engine, and keep undo whole
+  - Why: §2 (5), §7.2; `engine.ts:598-610` would otherwise refuse an undo after any triage
+  - Files: `src/main/import/core/project.ts`, `src/main/import/core/engine.ts`, `tests/main/import/engine.test.ts`
+  - Depends on: P5.3
+  - Acceptance: `import_held_rows` joins `EntityTable` and `TABLE_ORDER` after `data_issues`; one intent per held row with `match: ['source_system', 'external_key']`, `policy: 'insert_only'`, `payload_enc` as a `$sealed` token with context `import_held_rows.payload`, `expires_on` = plan date + `HELD_RETENTION_DAYS`, status `held`; the engine seals the payload at commit and the plan, snapshot and fingerprint hold only the hash mark (`engine.ts:123-129`); undo excludes the table from `settleRemovedRecord` (`:631`); a per-table bookkeeping set makes `status`, `payload_enc`, `client_id`, `contact_id`, `resolved_at`, `resolved_by` invisible to the "changed after the import" check; `DERIVED_ROWS` gains `import_held_rows: '1 = 1'`; tests: a commit writes the rows, a discard then an undo succeeds and deletes them, a re-import inserts nothing for a row already held, discarded or attributed.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-pipeline`
+  - Commit: `feat(import): write held rows through the engine and undo them with the batch`
+
+- [ ] P5.5 Import archived open periods as historic deadlines, and say so in the report
+  - Why: §6; `project.ts:216-219` drops them today; PRD KL-19
+  - Files: `src/main/import/core/project.ts`, `src/main/import/core/report.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.2a, P3.111a
+  - Acceptance: an archived, open period produces the ordinary `deadlines` intent with `historic: 1` (origin `imported`, status `open`, `done_at` null); the "Historic periods" exclusion becomes a *Held for later* line ("Imported as history on each client's file, hidden from the worklist", with `later` set); the *Open deadlines already past their due date* insight (`report.ts:108-119`) excludes historic periods; the fixture's archived open rows land in `deadlines` with `historic = 1` and never in the open list; `due_date_differs_from_rule` is still not raised for them.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(import): import archived open periods as history`
+
+- [ ] P5.6 Accept an omission set on preview and replay it at commit
+  - Why: §5; the preview request takes only `{ token }` (`src/shared/contracts/import.ts:293`) and the selection replays only `today` (`service.ts:102`, `:118`)
+  - Files: `src/shared/contracts/import.ts`, `src/main/import/service.ts`, `src/main/import/selections.ts`
+  - Depends on: P2.53, OD-22
+  - Acceptance: `import.preview` takes `{ token, omit?: { clientKeys?: string[]; sheets?: string[] } }` (≤ 500 keys, ≤ 20 sheets, a sheet in `REQUIRED_SHEETS` refused `invalid`); `ImportRunOptions` carries `omit`; `Selection.preview` stores it and `commit` replays it; `ImportReport` gains `leftOut: { clientKeys: string[]; sheets: string[]; cascade: Array<{ table: string; label: string; count: number }> }`; a commit after a preview with a different omission set is refused `conflict` like a changed fingerprint.
+  - Verify: `npm test -- tests/main/import/ipc.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): accept an omission set on preview and replay it at commit`
+
+- [ ] P5.7 Apply the omission in the adapter and the projector, and bind it into the fingerprint
+  - Why: §5; the fingerprint covers ops only (`engine.ts:376-381`)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `src/main/import/core/project.ts`, `src/main/import/core/engine.ts`
+  - Depends on: P5.6
+  - Acceptance: `ExtractOptions` gains `skipSheets`: a skipped sheet is not read, so none of its rows, findings or held rows exist; `ProjectOptions` gains `omitClientKeys`: the client intent and every intent whose client token is in the set are dropped and counted per table into `projection.leftOut.cascade`; `planImport(db, sourceSystem, intents, { omitted })` updates the hash with `stable(omitted)` after the ops, so two previews that differ only in the omission set have different fingerprints.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): leave chosen clients and sheets out of a plan, bound into the fingerprint`
+
+- [ ] P5.8 Report what is left out, and record it on the batch and in the audit log
+  - Why: §5
+  - Files: `src/main/import/core/report.ts`, `src/main/import/core/engine.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.7
+  - Acceptance: the report and the Markdown gain *Left out on purpose* ("n clients and k sheets; this also leaves out …" from the cascade; "Run the import again without them to bring them in: only what is missing is added"); `commitImport` writes `omitted` into `import_batches.stats_json` and into the `import.commit` audit entry's `after`; `importStatus` returns each batch's `omitted`; the test commits with one client left out, then re-imports without the omission and sees exactly that client's rows inserted and nothing else changed.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): report and record what an import left out on purpose`
+
+- [ ] P5.9 Pin the omission rules in the engine and IPC tests
+  - Why: §5; `tests/main/import/engine.test.ts:57-66` pins the fingerprint today
+  - Files: `tests/main/import/engine.test.ts`, `tests/main/import/ipc.test.ts`
+  - Depends on: P5.8
+  - Acceptance: same intents, different `omitted` → different fingerprints; a required sheet in `sheets` is refused `invalid` with field `sheets`; a manager may preview with an omission, only a partner commits it; the done result and the batch list carry it.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `test(import): pin the omission rules`
+
+### 5C. History in the compliance domain
+
+- [ ] P5.10 Hide historic rows from every open list and give the client file its own list
+  - Why: §6; every overdue figure goes through `openWhere()` (`src/main/records/compliance/deadlines.ts:218-248`)
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/shared/contracts/compliance.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P5.2a
+  - Acceptance: `openWhere()` adds `d.historic = 0`, as does the client file's open query (`:395`); `DeadlineRow` gains `historic: boolean` and `ClientDeadlines` gains `historic: DeadlineRow[]` (the client's rows with `historic = 1`, oldest first); `toRow` gives a historic row `urgency: null`; `countOpenDeadlines` still equals `openDeadlines().length`; tests: a historic row is in none of the open lists, the summary, the notifications scan or Home's counts, and is in the client file's historic list.
+  - Verify: `npm test -- tests/main/compliance tests/main/insights`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): hide historic periods from the open lists and list them on the client file`
+
+- [ ] P5.11 Show a historic row as "Historic" with no overdue tone
+  - Why: §6; `statusWords` falls back to "Upcoming" and `DueCell` to "Not needed" for anything unknown (`screens/compliance/kit.tsx:41-45`, `:57-68`)
+  - Files: `src/renderer/src/screens/compliance/kit.tsx`, `src/renderer/src/screens/compliance/DeadlineTable.tsx`, `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P5.10
+  - Acceptance: `statusWords` → "Historic" (neutral tone, dot and word); `DueCell` → "No filing date recorded" and never the danger tone; the table sorts historic rows after open ones; the test renders one.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): show historic periods as history`
+
+- [ ] P5.12 A Historic periods card on the client file
+  - Why: §6; the tab has only Open and Done cards (`ClientDeadlinesTab.tsx:92-119`)
+  - Files: `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (or its presenter, if §3H has split it), `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P5.11
+  - Acceptance: a third `GlassCard` "Historic periods" fed by `d.historic`, same `DeadlineTable` and `DeadlineDialog`, shown only when non-empty, with the sentence "Periods the master workbook listed with no outcome. They are not on the worklist."; a no-longer client shows it too.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): add the historic periods card to the client file`
+
+- [ ] P5.13 `deadlines.setHistoric`: treat a period as live work, or as history
+  - Why: §6 "Changing"
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `src/main/ipc/compliance.ts`
+  - Depends on: P5.10
+  - Acceptance: channel `deadlines.setHistoric: ChannelSpec<{ id: number; historic: boolean }, DeadlineRow>` (write); manager or above with client access; refused `conflict` on a row that is not open; audited `deadlines.setHistoric` with before/after `historic`; clearing the flag brings the row into the open lists at once (overdue if it is).
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): treat a period as live work or as history`
+
+- [ ] P5.13a The two actions in the deadline dialog
+  - Why: §6
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialog.tsx` (or its presenter and hook after §3H), `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P5.13
+  - Acceptance: a historic row's dialog offers **Treat as live work** beside Mark filed and Not needed; an open live row's dialog offers **Treat as history** (managers and partners); both confirm with `useConfirm` and call `deadlines.setHistoric`; `ReadOnlyNote` as the other actions.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): offer treat-as-live and treat-as-history in the deadline dialog`
+
+- [ ] P5.14 Clear the flag when a historic row is filed or not needed
+  - Why: §6 ("Historic" means exactly "open, outcome unknown")
+  - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P5.13
+  - Acceptance: `markFiled` and `markNotNeeded` set `historic = 0` in the same UPDATE; `reopen` leaves it 0; a test files a historic row and sees it in the done list with the flag cleared.
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/historic-periods`
+  - Commit: `fix(compliance): clear the historic flag when a period is filed or not needed`
+
+- [ ] P5.15 `deadlines.sweep`: file, archive or leave the old open periods in bulk
+  - Why: §6.4; 343 open imported periods already past due in the real preview; OD-52
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/sweep.ts` (new), `src/main/ipc/compliance.ts`
+  - Depends on: P5.14
+  - Acceptance: `deadlines.sweep: ChannelSpec<{ kind: DeadlineKind; olderThanDays: number; action: 'file_on_due_date' | 'historic'; preview?: true }, { matched: number; changed: number }>` (write; partner only); it selects open, non-historic rows of that kind with `origin = 'imported'` and `due_date` more than `olderThanDays` before today for live clients; `preview: true` only counts; `file_on_due_date` marks each filed with `done_on = due_date` and reference null; `historic` sets the flag; one audit entry per row (`deadlines.sweep`) plus one summary with counts; caps at 5,000 rows per call; for `vat_return` and `mtd_update` rows of clients with a VAT number, `file_on_due_date` leaves the row as it is and counts it as left open, so only `historic` applies to them (OD-52: HMRC closes them later with the real received date).
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-sweep`
+  - Commit: `feat(compliance): sweep old open imported periods in bulk`
+
+- [ ] P5.15a Sweep tests, and resolve the matching import issues
+  - Why: §6.4; the workbook's own "passed with no filing date" issues point at the same rows
+  - Files: `src/main/records/compliance/sweep.ts`, `tests/main/compliance/sweep.test.ts` (new)
+  - Depends on: P5.15
+  - Acceptance: after a sweep, every `data_issues` row with `source = 'import'`, `entity = 'deadline'` and the swept row's workbook id as `entity_id` is resolved through `resolveIssue` (`src/main/access/issues.ts:79`); tests cover the preview count, both actions, the live-client and origin filters, the cap, the audit entries, and OD-52's rule (a VAT return of a client with a VAT number is left open by `file_on_due_date`).
+  - Verify: `npm test -- tests/main/compliance/sweep.test.ts tests/main/aml/issues.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-sweep`
+  - Commit: `test(compliance): pin the sweep and its issue resolution`
+
+### 5D. Held rows: service and channels
+
+- [ ] P5.16 The held-rows service: summary and masked list
+  - Why: §7.3; §4.2 tiles
+  - Files: `src/main/import/held.ts` (new), `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
+  - Depends on: P5.4, OD-19, OD-23
+  - Acceptance: `import.heldSummary` (read) returns counts by kind and status, the next `expires_on`, and the last passwords preview's waiting counts when a selection holds one; `import.heldList` (read) takes `{ kind, status?, search? }` and returns rows with id, source ref ("Email_Directory row 212 (EM-0457)"), `clientRef`, `matchWords`, status, `expiresOn`, `resolvedAt`, `resolvedBy`, and `masked` computed in main from the sealed payload (`j•••@example.org`; `ab•••` for a user ID) — never the value; both require the role OD-19 records (`requireRole`); search matches the source ref, `clientRef` and the masked domain only.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): list what the import held back, masked`
+
+- [ ] P5.16a Tests for the summary and list
+  - Why: §7.3
+  - Files: `tests/main/import/held.test.ts` (new), `tests/main/import/ipc.test.ts`
+  - Depends on: P5.16
+  - Acceptance: a held email lists masked and never in clear (the test searches the whole JSON reply for the fixture address); the summary's counts and next expiry; the role refusal; staff refused `forbidden`.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin the held-rows summary and list`
+
+- [ ] P5.17 `import.revealHeld`: show one held value after a recent password, audited
+  - Why: §4.4, §7.3, §7.5; `requireRecentReauth` (`src/main/auth/reauth.ts:71-75`)
+  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
+  - Depends on: P5.16
+  - Acceptance: channel `{ kind: 'write', allowWhenReadOnly: true }`; the handler runs actor → role → `requireRecentReauth(ctx, 'show a held email address')` (or "a held user ID") → service; without a proof it refuses `forbidden` with field `reauth`; the service decrypts with context `import_held_rows.payload` (a value that will not open → `unavailable`), writes `recordChange` action `import.revealHeld`, entity `import_held_row`, summary "Looked at the held email address from Email_Directory row 212 (EM-0457)", `after: { shown: 'email address' }`, and returns the payload; a row that is not `held` is refused `conflict`.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): reveal a held value behind a recent password`
+
+- [ ] P5.17a Tests for the reveal
+  - Why: §7.5 (the value must never reach the audit log)
+  - Files: `tests/main/import/held.test.ts`, `tests/main/import/ipc.test.ts`
+  - Depends on: P5.17
+  - Acceptance: refused without a proof with the exact `{ code: 'forbidden', field: 'reauth' }` shape; allowed after `auth.reauth`; allowed while read-only; the audit row's `summary`, `before_json` and `after_json` contain neither the address nor the name on record; refused on a discarded row.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin the held-value reveal`
+
+- [ ] P5.18 `import.attributeHeld`: attach a held row to a client
+  - Why: §7.3
+  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/records/clients/index.ts` (exports `saveContact` from `./contacts`)
+  - Depends on: P5.17
+  - Acceptance: `{ id, clientId, name?: string }`; `assertClientAccess` on the client; an email row creates the client's contact through `saveContact` (role `contact`, position "From the email directory", the address, name from the payload unless given) then sets `client_id`, `contact_id`, status `attributed`, payload NULL, `resolved_at/by`; a login row sets `client_id`, status `attributed`, payload NULL; a contact that already holds the address is reused, not duplicated; audited `import.attributeHeld` with `after: { status: 'attributed', client_id, contact_id }` and a summary naming the source ref; refused `conflict` unless `held`.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): attach a held row to a client`
+
+- [ ] P5.18a Handler and tests for attribution
+  - Why: §7.3
+  - Files: `src/main/ipc/import.ts`, `tests/main/import/held.test.ts`
+  - Depends on: P5.18
+  - Acceptance: the handler is registered (`wiringReport` clean); refused while read-only; the contact exists afterwards with the address and the held row holds no value; a second attribution of the same row is refused; a client the actor may not see → `forbidden`/`not_found` as `assertClientAccess` gives.
+  - Verify: `npm test -- tests/main/import tests/contract.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin held-row attribution`
+
+- [ ] P5.19 `import.discardHeld`: discard held rows, even while read-only
+  - Why: §7.3 (data minimisation must work with a lapsed licence, as `vault.withdrawConsent`, `src/shared/contracts/references.ts:594-595`)
+  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
+  - Depends on: P5.18a
+  - Acceptance: `{ ids: number[] }` (1–5,000, de-duplicated); each held row becomes `discarded` with payload NULL and `resolved_at/by`; one `import.discardHeld` audit entry per row plus one summary with the count; rows not `held` are skipped and counted; channel `{ kind: 'write', allowWhenReadOnly: true }`.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): discard held rows`
+
+- [ ] P5.19a Tests for discarding
+  - Why: §7.3
+  - Files: `tests/main/import/held.test.ts`, `tests/main/import/ipc.test.ts`
+  - Depends on: P5.19
+  - Acceptance: works while read-only; the value is gone from the row and absent from every audit entry; a re-import of the same workbook does not revive a discarded row (policy `insert_only`); the cap.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin held-row discarding`
+
+- [ ] P5.20 Delete held values automatically at the retention date
+  - Why: §7.4; OD-20
+  - Files: `src/main/import/held.ts`, `src/main/ipc/import.ts`, `src/shared/contracts/import.ts` (`HELD_RETENTION_DAYS`)
+  - Depends on: P5.19a, OD-20
+  - Acceptance: `HELD_RETENTION_DAYS` (90 unless OD-20 says otherwise) is the one constant the projector and the screen read; `registerImportHandlers` registers an interval job `import.heldExpiry` (first run after 2 minutes, then every 6 hours; unique name) that sets `status = 'expired'`, `payload_enc = NULL`, `resolved_at = now` on every held row with `expires_on` before today and writes one `SYSTEM_ACTOR` audit entry `import.expireHeld` with the count (none when nothing expired).
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): delete held values at the retention date`
+
+- [ ] P5.20a Tests for the expiry job
+  - Why: §7.4
+  - Files: `tests/main/import/held.test.ts`, `tests/main/app.test.ts`
+  - Depends on: P5.20
+  - Acceptance: a row past its date is expired and its value gone, a row on its date is kept; the job name is unique and registered; the audit entry carries only the count.
+  - Verify: `npm test -- tests/main/import tests/main/app.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(import): pin the held-row expiry`
+
+- [ ] P5.21 Mark a held email attributed when a later import matches it
+  - Why: §7.2 last bullet
+  - Files: `src/main/import/pipeline.ts`, `src/main/import/held.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.20a
+  - Acceptance: after `commitImport`, inside the same transaction, every held email whose `EMAIL_ID` is now an `import_links` key for `client_contacts` is set `attributed` with that contact and client, payload NULL, and audited once per row as `import.attributeHeld` with `after.by: 'workbook'`; the fixture's second import with the row matched exercises it.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): settle held emails a later import matches`
+
+- [ ] P5.22 Let the passwords loader find an orphan login once it is attached
+  - Why: §8 (2); `workbookLogins()` maps `clientRef` through `import_links` and `legacy_ref` only (`src/main/import/pipeline.ts:106-119`)
+  - Files: `src/main/import/pipeline.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.18a
+  - Acceptance: a credentials row whose `CRED_ID` is an attributed held login is mapped to that `client_id`, so its outcome is no longer `unknown_client`; the password is still read from the workbook at load time only; the `unmatched` list leaves it out.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts tests/main/references/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): match an attached orphan login when loading passwords`
+
+- [ ] P5.23 Classify the new channels and record the read-only ones
+  - Why: P1.42/P1.47's access-matrix test; P1.55 pins `allowWhenReadOnly` against `01_PRD.md` §6.3
+  - Files: `tests/main/access-matrix.test.ts`; `docs/01_PRD.md` §6.3, §3.2 — the document edits are not code files
+  - Depends on: P5.22
+  - Acceptance: `import.heldSummary`, `import.heldList`, `import.revealHeld`, `import.discardHeld`, `deadlines.sweep` classified *no client data*; `import.attributeHeld`, `deadlines.setHistoric` *client-scoped* with fixtures; §6.3 lists `import.revealHeld` and `import.discardHeld` as allowed while read-only; §3.2 gains the rows of `07_Onboarding_Corrections.md` §10 marked current.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `test(access): classify the import corrections channels`
+
+### 5E. The Import corrections screen
+
+Every rendering file here is a presenter with a hook beside it (the presenter ratchet, P3.3). The route is in `navigation/routes.ts`, a shared file: the task names it and the integrator makes the change.
+
+- [ ] P5.24 The route and the screen shell
+  - Why: §4.1, §4.2; the smoke run visits every route (`e2e/smoke.mjs:32-35`)
+  - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/screens/import/CorrectionsScreen.tsx` (new, presenter), `src/renderer/src/screens/import/useCorrections.ts` (new, hook)
+  - Depends on: P5.16a, OD-19
+  - Acceptance: route `importCorrections`, title "Import corrections", description "What the import held back, to attach, file or discard", group null, `minRole` as OD-19, keywords `held`, `workbook`, `corrections`; a `PageHeader` h1, the four tiles from `import.heldSummary` and `issues.summary`, the assurance sentence of §4.2, `Tabs` for emails · history · logins · issues · left out (param `tab`), the empty and error states of §4.2; nothing opens a dialog or asks for a password at load, so the smoke's h1 settles within 8 s.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): add the Import corrections screen`
+
+- [ ] P5.25 The emails tab: masked rows, Show, Discard
+  - Why: §4.2, §4.4
+  - Files: `src/renderer/src/screens/import/HeldEmailsTab.tsx` (new), `src/renderer/src/screens/import/useHeldEmails.ts` (new), `tests/renderer/import/corrections.test.tsx` (new)
+  - Depends on: P5.24, P5.19a
+  - Acceptance: a `GlassTable` (dense, tick boxes) of `import.heldList { kind: 'email' }` with Row, Match words, Client ref, Address (masked), Expires, Status; **Show** on a row calls `import.revealHeld` through `withReauth(…, { action: 'show a held email address' })` and expands the row to the address, name on record and notes with the toast "This look is recorded in the audit log"; **Discard** (ticked rows; `useConfirm`, tone danger) and **Discard all unreviewed**; `WriteButton`s; the test drives a refusal → dialog → retry with the fake bridge and asserts the masked cell never shows the address before Show.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the held emails tab`
+
+- [ ] P5.26 Attach to a client
+  - Why: §4.2; `ClientPicker` (`screens/clients/kit/fields`) is the existing picker
+  - Files: `src/renderer/src/screens/import/AttachHeldDialog.tsx` (new), `src/renderer/src/screens/import/useAttachHeld.ts` (new), `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.25
+  - Acceptance: a `GlassModal` with `ClientPicker`, an optional contact name, the sentence "The address becomes a contact on the client's file; it is no longer held here", **Attach** (`WriteButton`) → `import.attributeHeld`; after success the list refreshes and a toast names the client; the same dialog serves an orphan login ("The login is matched to this client the next time the workbook's passwords are previewed").
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): attach a held row to a client from the screen`
+
+- [ ] P5.27 The history tab
+  - Why: §4.2, §6
+  - Files: `src/renderer/src/screens/import/HistoryTab.tsx` (new), `src/renderer/src/screens/import/useHistoryTab.ts` (new), `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.24, P5.13a
+  - Acceptance: historic rows grouped by client (a client search, `clients.list` or the summary channel's client list), each group a `DeadlineTable` whose row opens `DeadlineDialog` (Mark filed, Not needed, Treat as live work); a **Sweep…** button; the tab explains "These were listed in the workbook with no outcome. They are on each client's file as history and not on the worklist."
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the history tab`
+
+- [ ] P5.28 The sweep dialog
+  - Why: §6.4; OD-52
+  - Files: `src/renderer/src/screens/import/SweepDialog.tsx` (new), `src/renderer/src/screens/import/useSweep.ts` (new), `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.27, P5.15a
+  - Acceptance: per deadline kind a row with "older than" (days, default 365), the action (`RadioCards`: Mark filed on the due date · Treat as history · Leave open; for VAT returns and MTD updates only Treat as history · Leave open, with "HMRC fills in the real filing dates once it is connected", OD-52) and the live count from `deadlines.sweep { preview: true }`; **Apply** confirms with the totals ("Mark 97 accounts periods filed on their due date and treat 140 confirmation statements as history?") and calls the channel per kind; the result toast carries the counts.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the sweep dialog`
+
+- [ ] P5.29 The logins tab: the passwords panel from any workbook, plus orphan rows
+  - Why: §8
+  - Files: `src/renderer/src/screens/import/LoginsTab.tsx` (new), `src/renderer/src/screens/import/useLoginsTab.ts` (new), `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.26, P3.94a, OD-24
+  - Acceptance: **Choose the workbook…** (`import.chooseFile`) then `PasswordsPanel` with that token — no preview of the import, no Import button; an unrecognised file shows the same "Workbook not recognised" banner as the flow; a second table lists held logins (`import.heldList { kind: 'login' }`, user ID masked, **Show** behind re-auth, **Attach to a client…**); the vault banners and `VaultUnlock` as in the panel today.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the logins tab`
+
+- [ ] P5.30 Entry points: the done panel, Settings → Import, and the report
+  - Why: §4.3
+  - Files: `src/renderer/src/screens/import/ImportFlow.tsx` (or `ImportFlowView.tsx` after P3.94), `src/renderer/src/screens/settings/ImportSection.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P5.24
+  - Acceptance: the done panel gains the assurance sentence and **Open Import corrections** (`navigate('importCorrections')`); Settings → Import shows **Import again** and **Open Import corrections** (test id `import-section-open` stays on the first); the report's *Held for later* lines get a callback-driven **Open Import corrections** link rendered by the host, so `kit.tsx` stays free of `navigate`.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): reach Import corrections from the import, the report and Settings`
+
+- [ ] P5.31 Leave out clients or sheets before importing
+  - Why: §5
+  - Files: `src/renderer/src/screens/import/LeaveOutPanel.tsx` (new), `src/renderer/src/screens/import/useImportFlow.ts` (P3.94's hook; or `ImportFlow.tsx` if not yet split), `tests/renderer/import/screens.test.tsx`
+  - Depends on: P5.9, P5.30
+  - Acceptance: under the report, **Leave out…** opens a panel with the optional sheets (tick boxes) and the clients that have a *Needs fixing* issue (search, tick boxes); **Preview again with these left out** re-runs `import.preview` with `omit`; the report then shows *Left out on purpose* with the cascade; the Import button sends the same omission; the test asserts `import.preview` is called with the chosen keys and `import.commit` after it.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): leave chosen clients and sheets out of an import`
+
+- [ ] P5.32 The left-out and issues tabs, and the screenshots
+  - Why: §4.2; `tests/renderer/import/screenshots.mjs` documents the import screens
+  - Files: `src/renderer/src/screens/import/LeftOutTab.tsx` (new, with its hook inlined as a `useLeftOut` export of `useCorrections.ts`), `src/renderer/src/screens/import/IssuesTab.tsx` (new), `tests/renderer/import/screenshots.mjs`
+  - Depends on: P5.31, P5.33a
+  - Acceptance: the left-out tab lists each batch's `omitted` (clients, sheets, cascade) with **Import again** → `import`; the issues tab shows counts by kind from `issues.summary` (P5.33) with **Open the register** → `issues { source: 'import', kind }`; the screenshot script visits `#/importCorrections?tab=…` for every tab in Day and Night.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): the left-out and issues tabs`
+
+### 5F. The data-issues workbench
+
+- [ ] P5.33 A kind facet and one label map for issue kinds
+  - Why: §9 row 1; `kind` has no label, filter or facet in the register (`src/main/records/aml/issues.ts:211-222`); labels live only in the import report (`report.ts:19-45`)
+  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `src/main/import/core/report.ts`
+  - Depends on: P2.53
+  - Acceptance: `ISSUE_KIND_LABELS` and `issueKindLabel()` move to the aml contract (pattern kinds `<field>_check`, `firm_*_check`, `workbook_<table>` covered); the report imports them; `IssueListQuery` gains `kind`; `IssueFacets` gains `kinds: Array<{ kind; label; count }>` within scope; `issues.summary` gains `byKind` for open issues; `DataIssue` gains `kindLabel`.
+  - Verify: `npm test -- tests/main/aml tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): filter and count data issues by kind`
+
+- [ ] P5.33a The kind select and column
+  - Why: §9 row 1
+  - Files: `src/renderer/src/screens/data/IssuesScreen.tsx` (or its hook after §3G), `src/renderer/src/screens/aml/IssuesTable.tsx`, `tests/renderer/aml/screens.test.tsx` (or the issues screen's test file)
+  - Depends on: P5.33
+  - Acceptance: a Kind `Select` fed by the facet (label and count), the `kind` route param, a Kind column (`hideBelow: 'lg'`), and the dialog shows the kind label.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): show and filter issues by kind`
+
+- [ ] P5.34 Change the status of every issue that matches the current filters
+  - Why: §9 row 2; `issues.setStatus` takes ids only, ≤ 1,000 (`issues.ts:254-256`)
+  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `tests/main/aml/issues.test.ts`
+  - Depends on: P5.33
+  - Acceptance: `IssueStatusInput` becomes `{ ids: number[] } | { query: IssueListQuery }` plus `status`, `reason?`, `preview?: true`; a query selection runs through the same scope and access checks row by row, caps at 5,000 (`invalid` above it), `preview: true` returns the count only; every change is audited per row inside one transaction plus a summary entry `issues.setStatusBulk` with the query and counts.
+  - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): change every issue matching the filters in one step`
+
+- [ ] P5.34a The count-first bulk bar
+  - Why: §9 row 2
+  - Files: `src/renderer/src/screens/aml/IssuesTable.tsx`, `src/renderer/src/screens/data/IssuesScreen.tsx` (or its hook), `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.34
+  - Acceptance: with nothing ticked, the bulk bar offers **All 110 matching…** which previews the count, confirms ("Waive 110 issues of this kind?" with the reason box for waiving) and sends the query; ticked rows keep today's path.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): act on every matching issue from the bulk bar`
+
+- [ ] P5.35 Point an import finding at its record
+  - Why: §9 row 3; `entity_id` of an import finding is the workbook's row id (`project.ts:437`), so the target is a tab only (`issues.ts:105-115`)
+  - Files: `src/main/records/aml/issues.ts`, `src/shared/contracts/aml.ts`, `tests/main/aml/issues.test.ts`
+  - Depends on: P5.33
+  - Acceptance: `issueTarget` resolves `source = 'import'` findings through `import_links (source_system, entity_table, external_key)` to the CRM row and adds `recordId` to `target.params` when found; `IssueTarget` documents the param; unresolved findings keep today's tab-only target.
+  - Verify: `npm test -- tests/main/aml tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): point an import finding at the record it concerns`
+
+- [ ] P5.35a Open the record on the client-file tabs that can
+  - Why: §9 row 3
+  - Files: `src/renderer/src/screens/practice/ClientReferencesTab.tsx` (or its presenter), `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (or its presenter), `tests/renderer/clients/screens.test.tsx` (or the two tabs' test files)
+  - Depends on: P5.35
+  - Acceptance: with `params.recordId`, the references tab scrolls to and highlights the reference row and the deadlines tab opens that deadline's dialog; other tabs ignore the param.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(clients): open the record a data issue points at`
+
+- [ ] P5.36 Next issue
+  - Why: §9 row 4; the dialog closes after every status change (`screens/aml/IssueDialog.tsx:31`)
+  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook after §3G), `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.33a
+  - Acceptance: after a status change the dialog stays open on the next issue in the list (the previous one's new status is shown in a toast); **Next** and **Previous** buttons; Escape closes as before; the test walks three issues.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): work through issues without closing the dialog`
+
+- [ ] P5.37 `data_issues.params_json` (aml migration 0703)
+  - Why: §9 row 5; the alternative value exists only in the text
+  - Files: `src/main/db/migrations/0700_aml/0703_issue_params.ts` (new, proposed id), `src/main/db/migrations/0700_aml/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P5.33
+  - Acceptance: `ALTER TABLE data_issues ADD COLUMN params_json TEXT CHECK (params_json IS NULL OR json_valid(params_json))`; migrate and schema tests pass; `05_Schema.md` §6 data_issues entry gains the column (document edit).
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): add params_json to data_issues`
+
+- [ ] P5.37a Fill the params for the two choose-a-value kinds, and hide the column
+  - Why: §9 row 5
+  - Files: `src/main/import/core/project.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.37
+  - Acceptance: `conflicting_value` findings carry `{ table, column, kept, other }` and `due_date_differs_from_rule` findings carry `{ workbook: CivilDate, rule: CivilDate }` in `params_json` (the import intent includes the column; the schema-drift guard passes); the dictionary lists `params_json` under `hidden`; a test reads both back.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(import): carry both values on a choose-a-value finding`
+
+- [ ] P5.37b `issues.applyValue`: use the other value in one step
+  - Why: §9 row 5
+  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `src/main/ipc/aml.ts`
+  - Depends on: P5.37a
+  - Acceptance: `issues.applyValue: ChannelSpec<{ id: number; choice: 'other' | 'rule' }, DataIssue>` (write); for `conflicting_value` it writes `other` to the named client column through the clients domain's save path (never raw SQL on another domain's table); for `due_date_differs_from_rule` it sets the deadline's `due_date` to the rule's date with a basis sentence through compliance; then resolves the issue; audited through the domain that wrote plus `issues.applyValue`; refused `conflict` when `params_json` is missing.
+  - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): apply the other value of a choose-a-value issue`
+
+- [ ] P5.37c The one-click fixer in the dialog, with tests
+  - Why: §9 row 5
+  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook), `tests/renderer/aml/screens.test.tsx`, `tests/main/aml/issues.test.ts`
+  - Depends on: P5.37b
+  - Acceptance: the dialog shows both values and **Use the workbook's value** / **Use the rule's date** (`WriteButton`, `useConfirm`); main tests cover both kinds, the audit entries and the refusal; the renderer test clicks one.
+  - Verify: `npm test -- tests/main/aml tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): fix a choose-a-value issue in one click`
+
+### 5G. Documents and passes
+
+- [ ] P5.38 Bring the documents to current
+  - Why: `CLAUDE.md` (documents are read before every task); `07_Onboarding_Corrections.md` was written as target
+  - Files: `docs/01_PRD.md` (§3.2, §4.11 US-IMP-04 to US-IMP-08 and their acceptance lines from target to current, §6.3, KL-19 retired, GAP-15 closed), `docs/02_AppFlow.md` (§6.4 table, §10 route row, §11.26, §13.6), `docs/03_UI_Spec.md` (the masked-value cell and any new component), `docs/05_Schema.md`, `docs/07_Onboarding_Corrections.md` (status line), `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/legal/PRIVACY-NOTICE.md` §2 (the retention sentence, marked for solicitor review) — documentation only
+  - Depends on: P5.32, P5.37c
+  - Acceptance: every *target* line that P5 made true reads *current* with its file and line; the guides say where the correction area is, that showing a held value asks for the password again, and how long held addresses are kept; `git diff --name-only` shows only `docs/**`.
+  - Verify: `git diff --name-only`
+  - Branch: `docs/import-corrections-current`
+  - Commit: `docs(import): record the import corrections area as built`
+
+- [ ] P5.39 Record the Phase 5 full check
+  - Why: `CLAUDE.md` "Passes"
+  - Files: `docs/PASSES.md`
+  - Depends on: P5.38
+  - Acceptance: a *Full check* row on the merge commit (`npm run build`, `npm run smoke`, `npm run smoke -- --flows` if P4 added it); CI green on it.
+  - Verify: `npm run build`, `npm run smoke`
+  - Branch: integration branch (record only)
+  - Commit: `docs(passes): record the Phase 5 full check`
+
+- [ ] P5.40 Record the Phase 5 installer pass
+  - Why: `CLAUDE.md` "Passes"; the screens changed
+  - Files: `docs/PASSES.md`
+  - Depends on: P5.39
+  - Acceptance: an *Installer* row with the SHA-256, and the import items of the hand check in *Build order* rule 5 run on it (`RELEASING.md` §3: a made-up workbook imported, then the installer run over it and the workbook imported again), because P4.31's checklist comes later, in Stage 6.
+  - Verify: `npm run dist:win:linux`
+  - Branch: integration branch (record only)
+  - Commit: `docs(passes): record the Phase 5 installer pass`
+
+## Phase 6 — Part B: the data folder, Companies House watch, the vault at first run (after P2.53)
+
+Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the data lives, with one PC at a time on a shared folder held by a lease; the Companies House watch list and a notice after each check; the vault switch at first run; and the documents that describe them. **No code task here may start before P2.53 is ticked** (`CLAUDE.md`), and none before the owner decision it names (OD-25 to OD-28) is recorded in `07_Onboarding_Corrections.md` §19. P6.31 and P6.32 need only those decisions, so the build order puts them in Stage 0. P6.33 records what P6.1–P6.11 build, so it closes Phase 6 at the end of 4E. Three state fixes (P6.11, P6.17 and P6.23) may be moved into Phase 3 as lettered tasks if the owner chooses when recording OD-25 to OD-28; until then they wait for P2.53 like the rest. Read 07 §15–§20 before any task; its section numbers are cited as §n. A channel is declared, handled and classified in the access matrix in one task (07 §33); where that and its tests would make four code files, the pair is one unit, built on one branch and ticked together once `npm test` passes.
+
+### 6A. The data folder (C1)
+
+- [ ] P6.1 Read the data-location pointer and report whether the data root is local or on a network
+  - Why: C1.1; 07 §15.4 (option A, the pointer file), §15.6; the owner's request of 28 Oct 2026 (07 §15.2: choose where the data lives)
+  - Files: `src/main/app/paths.ts`, `tests/main/app/paths.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-25, OD-26
+  - Acceptance: `resolveDataRoot` reads `<appData>\AETERNA CRM\data-location.json` (`{ version: 1, root: string }`) after the `AETERNA_DATA_DIR` override; an absent pointer gives the default root as today; `dataPathsFor` reports `kind: 'local' | 'network'`, `network` for a UNC path or a mapped network drive; the pointer is never read from or written to the database (`app_meta` untouched) or a backup; tests cover the override winning over the pointer, an absent pointer, a UNC root and a local root.
+  - Verify: `npm test -- tests/main/app/paths.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/data-folder`
+  - Commit: `feat(system): read the data-location pointer and report the root's kind`
+
+- [ ] P6.2 Hold a lease on the data folder and open a network root without WAL
+  - Why: C1.2; 07 §15.3 items 1–2, §15.6; also required before production HMRC on a shared folder (07 §31 item 11, OD-43)
+  - Files: `src/main/app/lease.ts` (new, proposed name), `src/main/startup/database.ts`, `tests/main/app/lease.test.ts` (new, proposed name)
+  - Depends on: P6.1, OD-25, OD-26
+  - Acceptance: `data-lease.json` in the root holds `{ version: 1, pc, user, since, heartbeat }`; it is written at open, refreshed every minute while the app is open and removed at exit; a lease with a heartbeat under 3 minutes from another PC is fresh and start-up step 2 refuses to open the folder; a stale lease can be taken over only after a confirmation; on a `network` root `openDatabase` is called with `wal: false` (`journal_mode = DELETE`) and `synchronous = FULL`; a local root keeps WAL; the existing set-aside and orphaned-`-wal` rules are unchanged; tests cover write, refresh, release, fresh versus stale, and the journal mode chosen by root kind.
+  - Verify: `npm test -- tests/main/app/lease.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/data-folder`
+  - Commit: `feat(system): hold a lease on the data folder and drop WAL on network roots`
+
+- [ ] P6.3 Show the "In use on another PC" window at start-up
+  - Why: C1.3; 07 §15.3 item 1, §15.5 (start-up window `#/in-use`)
+  - Files: `src/main/startup/in-use-window.ts` (new, proposed name), `src/main/index.ts`, `src/renderer/src/InUse.tsx` (new, proposed name)
+  - Depends on: P6.2, OD-25, OD-26
+  - Acceptance: when the lease is held by another PC, start-up opens the window at `#/in-use` (like `#/unlock`) showing the PC, the person and since when; **Try again** re-reads the lease; **Take over** appears only when the lease is stale and asks for confirmation; **Quit** exits; a fresh lease never offers Take over.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/data-folder`
+  - Commit: `feat(system): show the in-use window when another PC holds the data folder`
+  - Note: 07 names no test file for this task. The existing unlock window is rendered from `src/renderer/src/components/recovery/UnlockApp.tsx` through `src/renderer/src/App.tsx`, so routing `#/in-use` may need `App.tsx` as a fourth code file; if so, split it into a lettered task (rule 2).
+
+- [ ] P6.4 Declare the data-folder channels in the system contract
+  - Why: C1.4; 07 §15.6 (channels), §20 (declaration, handler and classification land together)
+  - Files: `src/shared/contracts/system.ts`, `tests/main/access-matrix.test.ts`, `tests/main/licence/handlers.test.ts`; `docs/01_PRD.md` §6.3 — the document edit is not a code file
+  - Depends on: P6.1, P1.42, P1.55, OD-25, OD-26
+  - Acceptance: `data.location` (read; path, kind local/network, lease), `data.chooseFolder` (write, partner, `allowWhenReadOnly`), `data.relocate` (write, partner, re-auth) and `data.openFolder` (read) are declared with their flags; every name matches `^[a-z][a-zA-Z0-9]*\.[a-z][a-zA-Z0-9]*$`. One unit with P6.5: built on one branch and ticked together after `npm test` passes. The four channels are classified in the access-matrix list; `data.chooseFolder` carries `allowWhenReadOnly` and is added to P1.55's pinned list and to `01_PRD.md` §6.3; `tests/contract.test.ts` is not edited and passes unchanged once P6.5 is done.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts tests/main/licence/handlers.test.ts` (passes only once P6.5 is done), `npm run typecheck`, `npm run lint`
+  - Branch: `feat/data-folder`
+  - Commit: `feat(system): declare the data-folder channels`
+  - Note: 07 §20 lists `tests/contract.test.ts`; §33 (applied here by C14.6) replaces it with the access-matrix and read-only lists. `system.openDataFolder` already exists (`src/shared/contracts/system.ts:80`): reuse it for **Open the folder** instead of declaring `data.openFolder`, or retire it in this task; decide when the task starts.
+
+- [ ] P6.5 Handle the data-folder channels and move the data folder
+  - Why: C1.5; 07 §15.4 (option A: move and relaunch as a restore does), §15.6, §15.7 (audited)
+  - Files: `src/main/ipc/system.ts`, `src/main/app/relocate.ts` (new, proposed name), `tests/main/app/relocate.test.ts` (new, proposed name)
+  - Depends on: P6.2, P6.4, OD-25, OD-26
+  - Acceptance: `data.relocate` moves the `aeterna.db` set, `documents\` and `backups\` (unless backups are elsewhere), writes `data-location.json`, records an audit entry `data.relocate` with from and to and no secrets, and relaunches through the restore relaunch path (`backup.restartToRestore`); with `adopt: true` it points at a folder that already holds a practice instead of moving; it refuses a folder that is not writable or whose lease is fresh; the key file is never copied onto a network root (OD-26 (a)); the Chromium profile, logs and crash reports stay local; tests cover move, adopt, not writable and in use. One unit with P6.4: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/app/relocate.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/data-folder`
+  - Commit: `feat(system): move the data folder and relaunch`
+
+- [ ] P6.6 Add wizard step 0 "Where the data lives"
+  - Why: C1.6; 07 §15.5 (wizard step 0, three cards and the step's states)
+  - Files: `src/renderer/src/screens/setup/steps.ts`, `src/renderer/src/screens/setup/DataStep.tsx` (new, proposed name), `src/renderer/src/screens/setup/useDataLocation.ts` (new, proposed name)
+  - Depends on: P6.5, OD-25, OD-26
+  - Acceptance: the step comes before Firm details, only while `setupNeeded` and only to the first partner-to-be; cards *This PC (recommended)* (**Continue**), *A folder you choose* (**Choose a folder…** → `data.chooseFolder` → "Move the data folder and restart?" → `data.relocate` → relaunch) and *Both* (**Choose the backup folder…** → `backup.chooseFolder`, then **Continue**), with 07 §15.5's copy, including "One PC at a time can use it; the key stays on this PC."; states `Loading` "Reading where the data is…", `LoadProblem` "The data folder couldn't be read", a practice already there ("A practice's data is already here. Open it instead?" → `data.relocate` with `adopt: true`, then the unlock window if the key file is missing), folder not writable, and folder in use ("In use on *PC-NAME* since 09:12. Try again when it has closed the app."); every call sits in `useDataLocation.ts`, the step is visual only.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/data-folder`
+  - Commit: `feat(setup): add the "Where the data lives" step`
+  - Note: step 0 also needs a `'data'` id in `SETUP_STEP_IDS` (`src/shared/contracts/auth.ts:306`) and its state and resume rule in `src/main/auth/setup-state.ts` (`setupProgressStates`, `setupResumeAt`), which 07 §20 does not list. With them this task touches five code files, so the id and its state go in a lettered task before P6.6, raised when it starts (rule 2).
+
+- [ ] P6.6a Test step 0 and visit it in the smoke run
+  - Why: C1.6a; 07 §15.5
+  - Files: `tests/renderer/auth/data-step.test.tsx` (new, proposed name), `e2e/smoke.mjs`
+  - Depends on: P6.6, OD-25, OD-26
+  - Acceptance: tests render the three cards and each state of 07 §15.5 (loading, load problem, practice already here, not writable, in use) and check that *A folder you choose* confirms before `data.relocate`; `e2e/smoke.mjs` visits the step.
+  - Verify: `npm test -- tests/renderer/auth/data-step.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/data-folder`
+  - Commit: `test(setup): cover the "Where the data lives" step`
+
+- [ ] P6.7 Add "The data folder" block to Settings → Backups
+  - Why: C1.7; 07 §15.4 (the Settings block from option C as the later path), §15.5
+  - Files: `src/renderer/src/screens/settings/BackupsSection.tsx`, `src/renderer/src/screens/settings/DataFolderBlock.tsx` (new, proposed name), `tests/renderer/backup/screens.test.tsx`
+  - Depends on: P6.5, OD-25, OD-26
+  - Acceptance: partners see the current path, a *This PC* / *Shared folder* badge, **Move the data folder…** (the same dialog and relaunch as step 0) and **Open the folder** (`data.openFolder`); in the read-only state the block is shown with its buttons off; the test covers both badges and the read-only state. The block's calls go through `useDataLocation.ts` (P6.6); `DataFolderBlock.tsx` is visual only.
+  - Verify: `npm test -- tests/renderer/backup/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/data-folder`
+  - Commit: `feat(backup): show and move the data folder in Settings`
+
+- [ ] P6.8 Document sharing the data folder between PCs, one at a time
+  - Why: C1.8; 07 §15.3 (items 3 and 6), §15.7
+  - Files: `docs/ADMIN-GUIDE.md` (§10a "Sharing the data folder between PCs, one at a time", the licence note), `docs/legal/PRIVACY-NOTICE.md` (only if OD-26 (b)) — documentation only
+  - Depends on: P6.7, OD-25, OD-26
+  - Acceptance: §10a says "one PC at a time" in those words, how the second PC is given the key from the recovery sheet through the unlock window, that background jobs run on the PC holding the lease, and that a licence key bound to one machine code binds one PC (an unbound key or one per PC is needed); if OD-26 (b) is chosen, the privacy notice and `ADMIN-GUIDE.md` §8 say that anyone with the share can open the database; `git diff --name-only` shows only `docs/**`.
+  - Verify: `git diff --name-only`
+  - Branch: `docs/data-folder-guide`
+  - Commit: `docs(guide): explain sharing the data folder one PC at a time`
+
+### 6B. Companies House watch (C2)
+
+- [ ] P6.11 Reconcile the check's counts and record what it updated
+  - Why: C2.1; 07 §16.1 ("To verify, not assumed": 262 checked beside 196 companies), §16.3 item 3, §16.4; a state fix (07 §20)
+  - Files: `src/shared/contracts/integrations.ts`, `src/main/integrations/companies-house/service.ts`, `tests/main/integrations/service.test.ts`
+  - Depends on: P2.53, or a Phase 3 place if the owner moves this state fix there (07 §20)
+  - Acceptance: a test proves `checked` equals the companies due at the run's start (`companiesDue`) and that the status line says both counts when `checked` ≠ `companies` ("262 checked, 196 watched now"); `ChLastRun` gains `clientsUpdated: number` and `notFound: number`, written in the `finally` block that writes `last_run`; older stored values read as 0; the status line names what was updated ("Checked 196 companies at 11:16 on 28 Oct; 181 changes found; 12 client statuses updated; 0 not found.").
+  - Verify: `npm test -- tests/main/integrations/service.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/ch-check-counts`
+  - Commit: `fix(integrations): reconcile the Companies House check counts`
+
+- [ ] P6.12 Query the flagged and not-found companies
+  - Why: C2.2; 07 §16.2 (Red flags and Not found tabs), §16.4; GAP-16 (red flags have no list)
+  - Files: `src/main/integrations/companies-house/watch.ts`, `src/shared/contracts/integrations.ts`, `tests/main/integrations/watch.test.ts`
+  - Depends on: P6.11, P2.53, OD-27
+  - Acceptance: `companiesHouse.flagged` (read; `{ limit? }`) returns every watched company with a red flag as last seen — client, company, the flags in words (`profileRedFlags`), since when, the client's status in the app — from `ch_company_state` joined to live clients; `companiesHouse.notFoundList` (read) returns the companies the check could not find with the number as held; both are `kind: 'read'`, manager and above, staff limited to their own clients through `clientScopeSql`; no migration and no "seen" state; tests cover a flagged company, a former client left out and staff scoping. One unit with P6.12a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/integrations/watch.test.ts tests/contract.test.ts` (passes only once P6.12a is done), `npm run typecheck`, `npm run lint`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): list flagged and not-found companies`
+
+- [ ] P6.12a Handle the two watch channels
+  - Why: C2.2a; 07 §16.4, §20 (declaration and handler land together)
+  - Files: `src/main/ipc/integrations.ts`, `tests/main/integrations/handlers.test.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P6.12, P1.42, P2.53, OD-27
+  - Acceptance: handlers for `companiesHouse.flagged` and `companiesHouse.notFoundList` with their contract flags; handler tests cover a manager, a partner and staff scoped to their own clients. One unit with P6.12: built on one branch and ticked together after `npm test` passes. Both channels are classified in the access-matrix list as client-scoped reads; `tests/contract.test.ts` is not edited and passes unchanged.
+  - Verify: `npm test -- tests/main/integrations/handlers.test.ts tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): handle the Companies House watch channels`
+  - Note: 07 §20 lists `tests/contract.test.ts`; §33 (applied by C14.6) puts the access-matrix list in its place.
+
+- [ ] P6.13 Notify managers when a Companies House check finishes
+  - Why: C2.3; 07 §16.3 item 1; GAP-17 (no confirmation after a check)
+  - Files: `src/main/integrations/companies-house/service.ts`, `src/main/access/notify.ts` (only if a kind registry exists by then), `tests/main/integrations/service.test.ts`
+  - Depends on: P6.11, P2.53, OD-27
+  - Acceptance: the `finally` block that writes `last_run` sends a notification of kind `companiesHouse.checkFinished` to managers, dedupe key `companiesHouse.checkFinished:<finishedAt>`, severity `info` when nothing changed, `warning` when red flags were found and `danger` when the check stopped; the title gives the counts ("Companies House check done: 196 companies, 3 changes, 1 red flag"), the body says what was updated ("Company statuses brought in line for 2 clients; 1 company not found."), and the route is `companiesHouseWatch`; tests cover each severity and that one run sends one notification.
+  - Verify: `npm test -- tests/main/integrations/service.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/ch-check-finished`
+  - Commit: `feat(integrations): notify when a Companies House check finishes`
+
+- [ ] P6.14 Add the Companies House watch screen with the Red flags tab
+  - Why: C2.4; 07 §16.2; GAP-16
+  - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/screens/companies-house/WatchScreen.tsx` (new, proposed name), `src/renderer/src/screens/companies-house/useWatch.ts` (new, proposed name)
+  - Depends on: P6.12a, P2.53, OD-27
+  - Acceptance: route `companiesHouseWatch` ("Companies House", group *clients*, managers and partners; staff see only their own clients' rows); every call is in `useWatch.ts` and the screen is visual only; the header shows the status line, the four tiles, **Check every client company now** (the same mutation) and a *Last check* line; the Red flags tab (default) lists `companiesHouse.flagged` rows with **Open client** (Companies House tab), **Update from Companies House** (the existing dialog) and **Open Risk**; empty "No red flags as last seen", error "The Companies House watch couldn't be read", loading "Reading the Companies House watch…"; under OD-27 (a) the screen shows "n clients differ from the register" with the existing dialog to apply the rest.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): add the Companies House watch screen`
+
+- [ ] P6.15 Add the Changes and Not found tabs
+  - Why: C2.5; 07 §16.2
+  - Files: `src/renderer/src/screens/companies-house/ChangesTab.tsx` (new, proposed name), `src/renderer/src/screens/companies-house/NotFoundTab.tsx` (new, proposed name), `src/renderer/src/screens/companies-house/WatchScreen.tsx`
+  - Depends on: P6.14, P2.53, OD-27
+  - Acceptance: Changes lists `ch_changes` newest first with red flags first through the existing `companiesHouse.changes`, with filters for period (today, 7, 30, 90, 365 days), red flags only, category and client, and **Open client**; Not found lists `companiesHouse.notFoundList` with **Open client** (Registers tab) and **Search the register**; empty states "No changes in this period" and "Every client company was found".
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): add the Changes and Not found tabs`
+
+- [ ] P6.15a Test the watch screen and visit every tab in the smoke run
+  - Why: C2.5a; 07 §16.2
+  - Files: `tests/renderer/integrations/watch.test.tsx` (new, proposed name), `e2e/smoke.mjs`
+  - Depends on: P6.15, P2.53, OD-27
+  - Acceptance: tests cover each tab's rows, empty, error and loading states and the row actions; the smoke run reaches `main[data-route] h1` on `companiesHouseWatch` and opens every tab.
+  - Verify: `npm test -- tests/renderer/integrations/watch.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-watch`
+  - Commit: `test(integrations): cover the Companies House watch screen`
+
+- [ ] P6.16 Link to the watch screen from Settings, Today and Go to…
+  - Why: C2.6; 07 §16.2 (entry points)
+  - Files: `src/renderer/src/screens/settings/CompaniesHouseSection.tsx`, `src/renderer/src/screens/activity/TodayTab.tsx`, `src/renderer/src/navigation/routes.ts`
+  - Depends on: P6.14, P2.53, OD-27
+  - Acceptance: the *Red flags* and *Not found* tiles in Settings → Companies House become buttons that open the screen, with a **See the red flags** button under the status line; the Activity → Today panel's footer gets **See every change**; Go to… (Ctrl K) lists the screen through its keywords.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): link to the Companies House watch screen`
+
+- [ ] P6.17 Toast when a Companies House check finishes
+  - Why: C2.7; 07 §16.3 item 2; GAP-17; a state fix (07 §20: the start already toasts)
+  - Files: `src/renderer/src/screens/settings/CompaniesHouseSection.tsx`, `src/renderer/src/screens/activity/TodayTab.tsx`, `tests/renderer/references/screens.test.tsx`
+  - Depends on: P6.11, and P2.53 or a Phase 3 place if the owner moves this state fix there (07 §20)
+  - Acceptance: when `companiesHouse.checkProgressed` goes from running to `null`, Settings → Companies House and Today show `toast.success('The check finished', { description })` with the same counts as the status line; no toast when it was never running.
+  - Verify: `npm test -- tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/ch-finish-toast`
+  - Commit: `fix(integrations): toast when the Companies House check finishes`
+  - Note: 07 names no test file. Only the Settings toast is covered by a renderer test; a Today test would be a fourth code file, so the Today toast is checked in the smoke run or split into a lettered task.
+
+### 6C. The vault at first run (C3)
+
+- [ ] P6.21 Ask about the government sign-in switch in the Vault step
+  - Why: C3.1; 07 §17.2 option (b), §19 OD-28, revisited by 07 §31 item 4 and OD-34; GAP-18 (the two gates at first run)
+  - Files: `src/renderer/src/screens/setup/VaultStep.tsx`, `src/renderer/src/screens/setup/useVaultStep.ts` (new, proposed name), its test (07 names no file; proposed `tests/renderer/auth/vault-step.test.tsx` (new, proposed name), beside P6.6a's)
+  - Depends on: P2.53, OD-28, OD-34
+  - Acceptance: the Vault step gains the same `Toggle` and confirmation copy as Settings → Vault; its default is as OD-28 decides (default off if OD-34 is accepted with the HMRC integration); the choice is saved through `vault.setGovernmentSignIn` when the step continues, and the audit log records the partner's choice as it does today; every call is in `useVaultStep.ts`; the test covers the default, a change and the save on Continue.
+  - Verify: `npm test -- tests/renderer/auth/vault-step.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/vault-step-switch`
+  - Commit: `feat(setup): ask about stored government sign-ins in the Vault step`
+
+- [ ] P6.22 Pause the vault's idle lock while the wizard is open
+  - Why: C3.2; 07 §17.2 companion 2
+  - Files: `src/main/references/vault.ts`, `src/main/ipc/auth.ts`, `tests/main/references/vault.test.ts`
+  - Depends on: P2.53, OD-28
+  - Acceptance: the vault's idle check takes a `paused` flag, set while `setup.status` reports the wizard not finished, so a long import does not end with a locked vault; the lock resumes at `setup.finish`; the inline unlock in the passwords panel stays as the fallback; tests cover no lock after more than `VAULT_IDLE_MINUTES` while paused and the lock after the idle time once resumed.
+  - Verify: `npm test -- tests/main/references/vault.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/vault-wizard-idle`
+  - Commit: `feat(references): keep the vault open while the wizard runs`
+
+- [ ] P6.23 Say in the import step how logins reach the vault
+  - Why: C3.3; 07 §17.2 companions 1 and 3; GAP-18; a state fix (07 §20)
+  - Files: `src/renderer/src/screens/setup/ImportStep.tsx`, `src/renderer/src/screens/import/PasswordsPanel.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P3.111a, OD-28, and P2.53 or a Phase 3 place if the owner moves this state fix there (07 §20)
+  - Acceptance: `ImportStep.tsx` reads "Passwords are loaded into the vault in the same step, once the practice's switch is on and each client's permission is recorded; they never go into the records."; the passwords panel's first line reads "Logins are loaded into the vault, after this practice's switch is on and each client's permission is on record. Both can be done here."; *Record permission for n clients* stays the one-step path; the tests assert both lines.
+  - Verify: `npm test -- tests/renderer/import/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/import-passwords-copy`
+  - Commit: `fix(import): explain the two gates for loading logins`
+
+### 6D. Documents (C5)
+
+- [ ] P6.31 Add Part B's stories, the shared-folder row and the gaps to the PRD
+  - Why: C5.1; 07 §15–§17, §19 (OD-25)
+  - Files: `docs/01_PRD.md` — documentation only
+  - Depends on: OD-25, OD-26, OD-27, OD-28
+  - Acceptance: US-SYS stories for the data folder and US-INT stories for the watch screen and the check notice; the §7 row for the shared folder reworded per OD-25 ("one PC at a time"); GAP-16 (red flags have no list), GAP-17 (no confirmation after a check) and GAP-18 (the two gates at first run) added; `git diff --name-only` shows only `docs/**`.
+  - Verify: `git diff --name-only`
+  - Branch: `docs/part-b-documents`
+  - Commit: `docs(prd): add the data folder, watch screen and first-run vault stories`
+
+- [ ] P6.32 Add Part B's screens and dialogs to the app flow
+  - Why: C5.2; 07 §15.5, §16.2, §17.2
+  - Files: `docs/02_AppFlow.md` — documentation only
+  - Depends on: OD-25, OD-26, OD-27, OD-28
+  - Acceptance: §3 step 2 gains the pointer, the lease and `#/in-use`; §5 gains step 0; §10 and §11 gain `companiesHouseWatch`; §12 gains the Backups block and the Vault step switch; §13 gains the relocate and take-over dialogs; `git diff --name-only` shows only `docs/**`.
+  - Verify: `git diff --name-only`
+  - Branch: `docs/part-b-documents`
+  - Commit: `docs(appflow): add the data folder, watch screen and vault step`
+
+- [ ] P6.33 Record the lease, network roots and check fields in the TRD, schema and guide
+  - Why: C5.3; 07 §15.3, §15.6, §16.3–§16.4
+  - Files: `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/ADMIN-GUIDE.md`, `docs/PASSES.md` — documentation only
+  - Depends on: OD-25, OD-26, P6.8, P6.11
+  - Acceptance: `04_TRD.md` gains the lease and the WAL rule (no WAL on a network root); `05_Schema.md` §2.1 covers network roots and §6.11 the `last_run` fields `clientsUpdated` and `notFound`; `ADMIN-GUIDE.md` §10a matches P6.8; `PASSES.md` gets an entry as each Phase 6A–6C task lands; `git diff --name-only` shows only `docs/**`.
+  - Verify: `git diff --name-only`
+  - Branch: `docs/part-b-records`
+  - Commit: `docs(trd): record the data-folder lease and Companies House run fields`
+
+---
+
+## Phase 7 — Deadline corrections: the workbook's periods, the year in progress, roll-forward, stops and deadlines by hand (after P2.53)
+
+Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corrections C6 (§21–§24, DC-1 to DC-20) and the OD-46 design C15 (§36), decided by the owner on 31 Oct 2026. It stores next year's accounts, Corporation Tax and Self Assessment deadlines now and shows them, puts the next deadline on the list when one is filed while the company stays active, lets a person stop deadlines or add and change one by hand, and lets them change the accounting period. It also adds the read-only health checks.
+
+**Gate.** Every task waits for P2.53 (`CLAUDE.md`), with one exception the owner may choose. If OD-29 (a) is recorded, the corrections that fix today's behaviour may run before P2.53, because they stop data loss in a practice that is already using the app. Those corrections are C6.1–C6.11 without C6.1a and C6.3b, C6.14–C6.14b, C6.17, C6.18, C6.18a, C6.18d and C6.19. If OD-55 (a) is also recorded, C15.1–C15.7 (except C15.5c and C15.6b) and C15.13 join them. Their entries read "P2.53, or OD-29 (a) with P8.107" (or OD-55). P8.107 is the documentation task that names them in `CLAUDE.md` as the allowed exception to the feature freeze. It is the one task in a later phase that an earlier task may depend on: it changes only `CLAUDE.md` and `.cursorrules`, and is done as soon as the owner records OD-29 (a). If the owner prefers, the early set can be renumbered as Phase 3 correction tasks when P8.107 lands.
+
+**Before a task starts.** Each task cites GAP-19, which 07 §21 to §24 describe and P8.101 adds to `01_PRD.md`; a task does not wait for P8.101 to cite it. The statutory readings in §36 (CA 2006 s391–s392, s442, s853A; CTA 2009 s10 and s12) are signed off under OD-54 before P7.27 and P7.46 start.
+
+**Order.** Tasks are listed in id order. Where one depends on a task listed after it (P7.20 on P7.28, P7.32 on P7.41b), do the dependency first, even on a shared branch.
+
+**One-unit pairs.** P7.23/P7.23a, P7.26/P7.26a and P7.28/P7.28a change behaviour that existing tests pin. Each pair is built on one branch and ticked together once `npm test` passes. The deadline engine has one writer, `applyFacts`, which writes through `planDeadlineChanges` (`src/shared/domain/deadline-plan.ts`, created by P7.22). A deadline that a person has touched, or that is overdue, is retired rather than deleted (§36.3).
+
+### 7A. Deadline corrections from the workbook (C6)
+
+- [ ] P7.1 Read the workbook's VAT periods text with one stagger parser
+  - Why: C6.1; 07 §24 item 1, §23.2; DC-1, DC-2; GAP-19. The importer matches a pattern list that accepts months only in the stagger's own order and reads `\b1\b`–`\b3\b` inside month lists (`src/main/import/core/project.ts:126-139`)
+  - Files: `src/shared/domain/vat-stagger.ts` (new, proposed name), `tests/shared/compliance/vat-stagger.test.ts` (new, proposed name), `src/main/import/core/project.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: a pure `parseVatStagger(text)` reads every month name or number in any order and maps the set by month mod 3 (0 → stagger 1, 1 → 2, 2 → 3); it accepts "stagger N" and a bare N; it treats "Qn" and a single month as ambiguous (to be settled by the period ends, P7.2); it matches "monthly" and "annual" only when no months are present; the spelling table in the test covers the DC-1 and DC-2 cases ("Jan/Apr/Jul/Oct" → 2, "Feb/May/Aug/Nov" → 3, "Jun/Sep/Dec/Mar" → 1, "3,6,9,12" → 1, "1,4,7,10" → 2, "2,5,8,11" → 3, "Stagger 1 – annual review" → 1, "Monthly" → monthly) and the single-month and "Qn" cases as ambiguous; `project.ts` uses it in place of its pattern list; the existing fixture's "Stagger 1 (Mar/Jun/Sep/Dec)" and "Monthly" still map as before.
+  - Verify: `npm test -- tests/shared/compliance/vat-stagger.test.ts tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/vat-stagger`
+  - Commit: `fix(import): read the VAT periods text with one stagger parser`
+
+- [ ] P7.1a Add a VAT periods column to the paste import
+  - Why: C6.1a; 07 §24 item 1 (an addition, not a fix; outside OD-29's set)
+  - Files: `src/shared/contracts/clients.ts` (`IMPORT_FIELDS`, labels, headings), `src/main/records/clients/paste-import.ts`, `tests/main/clients/registers.test.ts`
+  - Depends on: P7.1, P2.53
+  - Acceptance: `IMPORT_FIELDS` gains a VAT periods field with its label and accepted headings; the paste import reads the column with `parseVatStagger()` and sets the client's stagger; text it cannot read, or an ambiguous value, does not set a stagger; the test pastes a calendar-order spelling and gets the right stagger.
+  - Verify: `npm test -- tests/main/clients/registers.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/paste-import-vat-periods`
+  - Commit: `feat(clients): read a VAT periods column in the paste import`
+
+- [ ] P7.2 Settle the stagger from the workbook's VAT period ends, and raise the stagger findings
+  - Why: C6.2; 07 §24 items 1–2, §23.2; DC-1, DC-4; GAP-19. The `PERIOD_END` dates are imported but never used, and a blank or "TBC" first `STAGGER` cell wins (`src/main/import/adapters/master-workbook.ts:476-489`)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `src/main/import/core/project.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P7.1; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: after the VAT sheet and the calendar are read, the months of the client's VAT period ends settle the stagger: one residue across at least two periods gives that stagger; consecutive months give monthly; a single period end with the next 12 months later gives annual; precedence is the period-end evidence, then the text (HMRC's obligations rank above both once connected, Phase 8); text the parser cannot read raises a warning finding `vat_stagger_unreadable` on field `STAGGER`; where the text and the period ends disagree the period ends win and a warning finding `vat_stagger_conflict` is raised; both show in the preview and the data-issues register; tests: a blank stagger with period ends 31 Mar and 30 Jun gives stagger 1; an unreadable text with no period ends raises `vat_stagger_unreadable`; a text contradicting the period ends raises `vat_stagger_conflict` and takes the period ends.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/vat-stagger`
+  - Commit: `fix(import): settle the VAT stagger from the workbook's period ends`
+
+- [ ] P7.3 Switch on the VAT service from the workbook's evidence
+  - Why: C6.3; 07 §24 item 3, §23.2, §23.4 H2 and H2b; DC-3; GAP-19. Services come only from `SVC_*` ticks (`master-workbook.ts:220-229`, `src/main/import/adapters/master-workbook.vocab.ts:130-153`)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `src/main/import/adapters/master-workbook.vocab.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P7.2; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: the `vat` service is running when the VAT sheet has a VAT number, a period ending in the last 15 months, or an open calendar VAT row, unless `SVC_VAT` is explicitly N, `HISTORIC_MODULES` lists VAT, or the client is no longer a client; a VAT number with VAT in `HISTORIC_MODULES` raises a warning finding instead of switching it on; each derived service is an info finding shown in the preview; an `SVC_*` value the vocabulary does not know becomes an `unknown_value` finding instead of being dropped; `mtd_income_tax` is never derived; tests cover each evidence route, both exceptions, the H2b warning and an unknown `SVC_VAT` value.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/import-service-evidence`
+  - Commit: `fix(import): switch on the VAT service from the workbook's evidence`
+
+- [ ] P7.3b Derive P11D, partnership, trust and CIS services from the workbook's evidence
+  - Why: C6.3b; 07 §24 item 3, §23.2, §23.4 H7; DC-10. These create recurring deadlines the import never made, so this is new capability (OD-29)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `src/main/import/adapters/master-workbook.vocab.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P7.3; P2.53, or OD-29 (a) with P8.107 only if the owner accepts C6.3b as a fix
+  - Acceptance: calendar P11D rows give `p11d`; a partnership or LLP with SA or partnership-return rows gives `partnership_return`; a trust likewise gives `trust_return`; a running PAYE scheme with CIS subcontractors gives `cis`; each derived service is an info finding in the preview; tests: the fixture's imported P11D 2025-26 client gains `p11d`, and one case for each of the other three.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/import-service-evidence-recurring`
+  - Commit: `feat(import): derive P11D, partnership, trust and CIS services from evidence`
+
+- [ ] P7.4 Say when a client has VAT evidence but no VAT service
+  - Why: C6.4; 07 §24 item 4, §23.2; DC-3; GAP-19. The "cannot work out" note checks only clients that already have the service (`src/shared/domain/deadlines.ts:743-746`); `src/main/records/compliance/facts.ts:184-197` maps only today's fields
+  - Files: `src/shared/domain/deadlines.ts`, `src/main/records/compliance/facts.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `DeadlineFacts` gains `vatNumber` and `hasVatHistory`, filled by `deadlineFacts()`; a client with either and no active `vat` service gets the "cannot work out" note "VAT number or VAT history on file but no VAT service (fix: services)"; a client with the service, or with neither fact, gets no such note; tests for each case.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/vat-evidence-note`
+  - Commit: `fix(compliance): say when VAT evidence has no VAT service`
+
+- [ ] P7.4a Add the same onboarding gap
+  - Why: C6.4a; 07 §24 item 4; DC-3; GAP-19. The onboarding gaps check only clients that already have the service (`src/main/records/compliance/onboarding.ts:46`, `:144-145`)
+  - Files: `src/main/records/compliance/onboarding.ts`, `tests/main/compliance/onboarding.test.ts`
+  - Depends on: P7.4; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: a live client with a VAT number or VAT history and no active `vat` service appears in the onboarding gaps with the same wording as P7.4's note; a client with the service does not; test for both.
+  - Verify: `npm test -- tests/main/compliance/onboarding.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/vat-evidence-note`
+  - Commit: `fix(compliance): list VAT evidence with no VAT service as an onboarding gap`
+
+- [ ] P7.5 Keep calendar CT-payment and re-declaration rows unless the rules make the same key
+  - Why: C6.5; 07 §24 item 5, §23.2; DC-11; GAP-19. Open rows are dropped "for the rules" even when the rules cannot make them (`master-workbook.ts:714-718`, `:829`)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `src/main/import/core/project.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P7.3; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: an open CT-payment or re-declaration calendar row is dropped only when the rules will produce the same key (the same service active, the year end or duties start date present, the same period end); otherwise it is imported, with a warning finding naming what to add; the import report no longer says the rules will handle a row they cannot make; tests: a CT-payment row for a client with no CT service or year end is imported with the finding; one the rules make is still dropped.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/import-calendar-rows`
+  - Commit: `fix(import): keep calendar rows the rules cannot make`
+
+- [ ] P7.6 Keep one row per obligation when the rules key it to a register
+  - Why: C6.6; 07 §24 item 6, §23.2, §23.4 H8; DC-12; GAP-19. Generated rows carry `payroll:<scheme>` or `pension:<scheme>`, imported rows `''` (`src/main/records/compliance/deadlines.ts:441`, `:460`, `:502`)
+  - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: before inserting a register-keyed row (`payroll:n`, `pension:n`), `applyFacts` adopts a stored row of the same kind and period end with source `''` when the client has exactly one such scheme, and sets that row's source instead of adding a second row; with two schemes nothing is adopted; tests: one scheme and an imported payroll year end give one row with source `payroll:n`; two schemes leave the imported row as it is; a second run changes nothing.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-one-row`
+  - Commit: `fix(compliance): adopt the imported row instead of adding a second one`
+
+- [ ] P7.7 Work confirmation statements out from the last made-up-to date
+  - Why: C6.7; 07 §24 item 7, §23.2, §36.4; DC-9; GAP-19. Confirmation statements follow the incorporation anniversary (`src/shared/domain/deadlines.ts:509-530`)
+  - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `DeadlineFacts` gains `csMadeUpTo`; when it is set the next confirmation statement is made up to one year after it, otherwise the incorporation anniversary is used as today; the order that fills `csMadeUpTo` is §24 item 7 (Companies House's `cs_last_made_up_to` when fresh, then the workbook's `LAST_STATEMENT_DATE`, then incorporation; P7.25c later makes the first step "the later of" it and the latest filed row's period end); accounts gain the cross-check against Companies House's `accounts_next_due`; `DEADLINE_RULES_VERSION` is bumped; tests: a company whose made-up-to date moved gets its statement on the new cycle, not the anniversary.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/cs-made-up-to`
+  - Commit: `fix(compliance): work confirmation statements out from the last made-up-to date`
+  - Note: 07 says the workbook's `LAST_STATEMENT_DATE` "is read but never stored" (DC-9) and that C6.7 needs "no schema change", but no C6.7–C6.7b file stores it or passes it on; how the workbook step of the order is reached is not specified. "When fresh" is not defined either.
+
+- [ ] P7.7a Add `registerDeadlineFactSource()` to compliance
+  - Why: C6.7a; 07 §24 items 7–8, §27.1; DC-9; GAP-19. Compliance never reads `ch_company_state` itself; the precedent is `registerOnboardingEvidence` (`src/main/records/compliance/onboarding.ts:181`)
+  - Files: `src/main/records/compliance/facts.ts`, `src/main/records/compliance/index.ts`, `tests/main/compliance/facts.test.ts` (new, proposed name)
+  - Depends on: P7.7; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `registerDeadlineFactSource()` is exported from `index.ts` (with a clear function for tests, as `clearOnboardingEvidence`); `loadFacts` reads every registered source in one batch for the clients it loads and merges what they supply into the facts; with no source registered the facts are as today; tests: a registered source's value reaches `deadlineFacts()`; one batch call per source for many clients.
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/cs-made-up-to`
+  - Commit: `fix(compliance): let other domains supply deadline facts`
+
+- [ ] P7.7b Supply Companies House facts to the deadline rules
+  - Why: C6.7b; 07 §24 items 7–8, §23.2; DC-9, DC-13; GAP-19. The daily check stores `cs_last_made_up_to` and `cs_next_due` (`src/main/db/migrations/1200_integrations/1201_companies_house.ts:35-37`) but they are not facts
+  - Files: `src/main/integrations/companies-house/facts.ts` (new, proposed name), `src/main/ipc/integrations.ts`, `tests/main/integrations/ch-facts.test.ts` (new, proposed name)
+  - Depends on: P7.7a; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: a Companies House fact source supplies the made-up-to date, the accounts next due date and the accounting reference date from `ch_company_state`, registered by integrations through `registerDeadlineFactSource()` in `src/main/ipc/integrations.ts`; compliance does not read `ch_company_state`; no schema change; tests: a stored state gives `csMadeUpTo` and the other two values for its client; a client with no state gives nothing.
+  - Verify: `npm test -- tests/main/integrations/ch-facts.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/cs-made-up-to`
+  - Commit: `fix(integrations): supply Companies House facts to the deadline rules`
+
+- [ ] P7.8 Accept a year end written without a year
+  - Why: C6.8; 07 §24 item 8, §23.2; DC-13; GAP-19. "31 March" and "31/03" are refused (`src/main/import/core/normalise.ts:49-80`; `master-workbook.ts:239`, `:417-421`)
+  - Files: `src/main/import/core/normalise.ts`, `src/main/import/adapters/master-workbook.ts`, `tests/main/import/normalise.test.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `YEAR_END` accepts day and month alone ("31 March", "31/03") as a year end; full dates are read as before; tests for both spellings and for an invalid day.
+  - Verify: `npm test -- tests/main/import/normalise.test.ts tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/year-end-no-year`
+  - Commit: `fix(import): accept a year end without a year`
+
+- [ ] P7.8a Use the Companies House accounting reference date when a company has no year end
+  - Why: C6.8a; 07 §24 item 8, §23.2; DC-13; GAP-19. The import adapter sees only `{ today }` (`src/main/import/pipeline.ts:52-58`), so the fallback lives in compliance's facts
+  - Files: `src/shared/domain/deadlines.ts`, `src/main/integrations/companies-house/facts.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P7.7b, P7.8; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: a company client with no year end uses the accounting reference date supplied by the P7.7b source; a recorded year end always wins; the finding names the services it unblocks (§24 item 8); tests: a company with no year end and an accounting reference date gets accounts and CT deadlines; one with neither still gets the "cannot work out" note.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts tests/main/integrations/ch-facts.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/year-end-no-year`
+  - Commit: `fix(compliance): fall back to the Companies House accounting reference date`
+
+- [ ] P7.9 Snap period ends worked back from a due date to the stagger or the year end
+  - Why: C6.9; 07 §24 item 9, §23.2, §27.4; DC-14; GAP-19 (`master-workbook.ts:88`, `:91-112`, `:484-487`, `:719`)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P7.2; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: a VAT period end worked back from a due date snaps to the client's stagger (stagger 1, due 10 Nov → 30 Sep, not 31 Oct); an accounts period end snaps to the year end and keeps the month end (due 30 Sep → 31 Dec, not 30 Dec); with no known stagger a finding is raised and nothing is guessed; tests for each case.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/period-end-snap`
+  - Commit: `fix(import): snap worked-back period ends to the stagger or the year end`
+
+- [ ] P7.10 Pass the firm's name to the import adapter
+  - Why: C6.10; 07 §24 item 10, §23.2; DC-15; GAP-19. Only the exact words in `OWN_PRACTICE_WORDS` give "own agent" (`master-workbook.vocab.ts:16`, `:155-162`)
+  - Files: `src/main/import/core/canonical.ts`, `src/main/import/pipeline.ts`, `src/main/import/adapters/master-workbook.vocab.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `AdapterContext` (`canonical.ts:197`) gains `firmName`, read from Firm details in `pipeline.ts`; the vocabulary matches it by name key; with no firm name the behaviour is as today; the tests come with P7.10a.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/own-agent-name`
+  - Commit: `fix(import): pass the firm's name to the workbook adapter`
+
+- [ ] P7.10a Read "own agent" from the practice's name, and count a recent SA return as SA evidence
+  - Why: C6.10a; 07 §24 item 10, §23.2; DC-15; GAP-19 (`src/shared/domain/deadlines.ts:577-579`)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P7.10; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: an agent field matching the firm's name by name key gives the register route "own agent"; another name still gives "other agent"; an `SA_Returns` row in the last two tax years counts as evidence for the SA service; tests for both, and for an SA row older than two tax years.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/own-agent-name`
+  - Commit: `fix(import): read own agent from the practice's name`
+
+- [ ] P7.11 Count a PAYE scheme with employees as running
+  - Why: C6.11; 07 §24 item 3, §23.2; DC-16; GAP-19. A blank RTI status is "unknown", which gives no payroll year end or CIS without `SVC_PAYROLL` (`master-workbook.ts:525`, `:534-546`)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: a scheme with employees in its latest year counts as running whatever its RTI status; a scheme with none and a blank status stays unknown; tests for both.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/paye-running`
+  - Commit: `fix(import): count a PAYE scheme with employees as running`
+
+- [ ] P7.12 Fill the gap since the workbook's last period as history
+  - Why: C6.12; 07 §24 item 11, §23.2, §23.4 H6; DC-5. A generated row is made only when due within today − 31 days (`src/main/records/compliance/deadlines.ts:74-77`, `:493-503`)
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/import/pipeline.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P5.2a, OD-21, P2.53
+  - Acceptance: at the import commit and from the deadline check, every period of a running service between the last imported period of that kind and today − 31 days is created historic (open, `historic = 1`, basis "Not in the workbook; outcome unknown"); it is visible on the client file and in no open list; a second run creates nothing more; tests: a workbook to 30 Jun 2025 run on 31 Oct 2026 gives the VAT quarters from Sep 2025 to the window as historic rows.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/deadline-gap-history`
+  - Commit: `feat(compliance): fill the gap since the workbook as history`
+
+- [ ] P7.12a Let Part A's sweep select historic generated rows
+  - Why: C6.12a; 07 §24 item 11; DC-5. P5.15's sweep selects only `origin = 'imported'`
+  - Files: `src/main/records/compliance/sweep.ts`, `tests/main/compliance/sweep.test.ts`
+  - Depends on: P7.12, P5.15a, P2.53
+  - Acceptance: the sweep selects historic rows of either origin (imported or generated) as well as P5.15's imported rows; its other rules and caps are unchanged; test: a historic generated row from P7.12 is matched and changed.
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-gap-history`
+  - Commit: `feat(compliance): let the sweep select historic generated rows`
+  - Note: 07 names P5.15; `tests/main/compliance/sweep.test.ts` is created by P5.15a, so it is named here.
+
+- [ ] P7.13 Import old open rows as history
+  - Why: C6.13; 07 §24 item 12, §23.2, §23.4 H5; DC-6; extends P5.5
+  - Files: `src/main/import/core/project.ts`, `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.5, OD-41, P2.53
+  - Acceptance: an open imported row due more than N days before the import day is imported historic (`historic = 1`), N as OD-41 records it (recommended 90); a row due within N days comes in open as today; tests on both sides of the cut-off.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/import-old-rows-history`
+  - Commit: `feat(import): import old open rows as history`
+
+- [ ] P7.13a Let a re-import fill a column that the row's last import did not have
+  - Why: C6.13; 07 §24 item 12, §6.4 (343 open imported rows past due); the build order's review (pass 26). Rows imported before `historic` existed have link snapshots without it; a stored 0 is not blank (`src/main/import/core/engine.ts:101`), so the workbook's 1 is listed as a conflict (`engine.ts:190-213`), and without this task the second re-import (S4.2) leaves the old open rows open
+  - Files: `src/main/import/core/engine.ts`, `tests/main/import/engine.test.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P7.13
+  - Acceptance: when a matched row's link snapshot has no value for a column, the merge takes that column's schema default (`PRAGMA table_info`) as the snapshot's value; a stored value equal to the default then takes the workbook's value, unless the row has changed since its last import (a column in the snapshot no longer equals it, bookkeeping columns aside), in which case the column is listed under *Kept as is* as today; a column that is in the snapshot is merged as today, and one whose default is null keeps today's rule; tests: re-importing the same workbook turns an existing, untouched open imported row due more than N days before the import day (OD-41) into history; a row a person changed since the import keeps `historic = 0` and is listed under *Kept as is*.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/import-old-rows-history`
+  - Commit: `feat(import): let a re-import fill a column added since the last import`
+
+- [ ] P7.14 Stop adding overdue rows to every window, and open on "Next 90 days"
+  - Why: C6.14; 07 §24 item 13, §23.2; DC-7; GAP-19. Every overdue row is added to every window and sorted first (`src/main/records/compliance/deadlines.ts:298-303`, `:322`); the screen opens on "Next 30 days" (`src/renderer/src/screens/compliance/deadlinesState.ts:20`)
+  - Files: `src/main/records/compliance/deadlines.ts` (`inWindow`, the default), `src/shared/contracts/compliance.ts`, `src/renderer/src/screens/compliance/deadlinesState.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `inWindow` no longer includes overdue rows in the week, month and quarter windows; the Overdue window still lists them; the default window is `quarter` ("Next 90 days") in main and in `deadlinesState`'s start state; historic rows are not handled here (P5.10); the tests come with P7.14a.
+  - Verify: `npm test -- tests/main/compliance tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/deadline-windows`
+  - Commit: `fix(compliance): keep overdue rows out of the other windows and open on 90 days`
+
+- [ ] P7.14a Test the deadline windows
+  - Why: C6.14a; 07 §24 item 13; DC-7; GAP-19
+  - Files: `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P7.14; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: tests: an overdue row is in the Overdue window and in no other; the due facet counts agree; the default window is the 90-day one; a stagger-2 client's next return due 37 days ahead shows by default.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/deadline-windows`
+  - Commit: `test(compliance): cover the deadline windows`
+
+- [ ] P7.14b Show overdue deadlines in their own section above the list
+  - Why: C6.14b; 07 §24 item 13; DC-7; GAP-19
+  - Files: `src/renderer/src/screens/compliance/DeadlinesScreen.tsx`, `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P7.14; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: the Deadlines screen shows overdue rows in their own section above the list; the Overdue chip stays; `NEXT_WINDOW` and the subtitle follow the new default; the renderer test asserts the section and the default window.
+  - Verify: `npm test -- tests/renderer/compliance/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/deadline-windows`
+  - Commit: `fix(compliance): show overdue deadlines above the list`
+  - Note: if P3.113 lands first, `NEXT_WINDOW` and the list move to `DeadlinesScreenView.tsx` or `useDeadlinesScreen.ts` (07 C15.10b names "the file that holds `NEXT_WINDOW` after P3.113"); the file list then changes.
+
+- [ ] P7.16 Keep Home's priority slots for the next 7 days
+  - Why: C6.16; 07 §24 item 13, §23.2; DC-7. Home's priorities (top 12, due within 7 days, overdue first) fill with history (`src/main/records/insights/home.ts:23-24`, `:75-114`)
+  - Files: `src/main/records/insights/home.ts`, `tests/main/insights/home.test.ts`
+  - Depends on: P5.10, P2.53
+  - Acceptance: Home's priorities exclude historic rows and keep slots for deadlines due in the next 7 days however many rows are overdue; test: with more overdue rows than slots, a row due within 7 days still appears.
+  - Verify: `npm test -- tests/main/insights/home.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/home-next-week`
+  - Commit: `feat(insights): keep Home's priority slots for the next 7 days`
+
+- [ ] P7.17 Rerun the rules when a company's status changes or a commit writes child rows
+  - Why: C6.17; 07 §24 item 14, §23.3; GAP-19. `companyStatus` is not in `DEADLINE_FIELDS` (`src/main/records/compliance/listeners.ts:18`) and "touched" covers only client rows (`src/main/import/core/engine.ts:447-512`)
+  - Files: `src/main/records/compliance/listeners.ts`, `src/main/import/core/engine.ts`, `tests/main/import/engine.test.ts`
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `DEADLINE_FIELDS` gains `companyStatus`; every client whose child rows (services, registers) a commit wrote joins the touched set, so the rules run for it in the same transaction; test: a re-import that changes only a client's services lists that client as touched.
+  - Verify: `npm test -- tests/main/import/engine.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-rerun`
+  - Commit: `fix(compliance): rerun the rules on a status change and on child rows`
+
+- [ ] P7.18 Add `deadlineHealth()`, the read-only deadline counts
+  - Why: C6.18; 07 §23.4, §24 item 15, §29.2–§29.3; DC-1 to DC-12; GAP-19
+  - Files: `src/main/records/compliance/health.ts` (new, proposed name), `tests/main/compliance/health.test.ts` (new, proposed name)
+  - Depends on: P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `deadlineHealth()` runs H1–H8 (with H2b) of §23.4 and the further checks named there (year end missing, confirmation statement off the Companies House cycle, SA-registered people with no route, PAYE schemes that give nothing, CT evidence with no CT service, period ends worked back from a due date after the 7th) over live clients as §23.4 defines them; it returns counts only (H1 also the stagger texts), never a name; it writes nothing; dates use London time; tests: a seeded database gives the expected count for each check, and the database is unchanged afterwards.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-health`
+  - Commit: `fix(compliance): add the read-only deadline health counts`
+  - Note: §23.4 says twenty further checks "are specified with C6.18", but 07 lists only six examples; the rest must be specified before this task starts.
+
+- [ ] P7.18a Add the channel `deadlines.health`
+  - Why: C6.18a; 07 §24 item 15, §33 "Channels"; GAP-19
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/ipc/compliance.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P7.18; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: `deadlines.health` is declared in the compliance contract, handled in `src/main/ipc/compliance.ts` with `deadlineHealth()`, read-only, for managers; once P1.42 has landed it is classified in the access-matrix list; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-health`
+  - Commit: `fix(compliance): add the deadlines.health channel`
+  - Note: `tests/main/access-matrix.test.ts` does not exist until P1.42; under OD-29 (a) this task may run first, and then only two code files change and P1.42 must classify the channel.
+
+- [ ] P7.18b Add the Health check panel to Deadlines
+  - Why: C6.18b; 07 §24 item 15, §29.8
+  - Files: `src/renderer/src/screens/compliance/health/useDeadlineHealth.ts` (new, proposed name), `src/renderer/src/screens/compliance/health/DeadlineHealthView.tsx` (new, proposed name), `src/renderer/src/screens/compliance/DeadlinesScreen.tsx`
+  - Depends on: P7.18a, P2.53
+  - Acceptance: Compliance → Deadlines → *Health check* (managers) shows each count with a link to the filtered list; `useDeadlineHealth` calls `deadlines.health` and `DeadlineHealthView` only renders what it is given; staff do not see the entry.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/deadline-health-panel`
+  - Commit: `feat(compliance): add the deadline health check panel`
+
+- [ ] P7.18c Test the Health check panel
+  - Why: C6.18c; 07 §24 item 15
+  - Files: `tests/renderer/compliance/health.test.tsx` (new, proposed name)
+  - Depends on: P7.18b, P2.53
+  - Acceptance: tests: the panel renders each count and its link; a manager sees the entry and a staff member does not.
+  - Verify: `npm test -- tests/renderer/compliance/health.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-health-panel`
+  - Commit: `test(compliance): cover the deadline health check panel`
+
+- [ ] P7.18d Record when the background deadline check last finished
+  - Why: C6.18d; 07 §24 item 15, §29.2; GAP-19. `applyFacts` writes an audit entry only when something changed and the job logs only on change (`deadlines.ts:526`; `src/main/ipc/compliance.ts:72-75`)
+  - Files: `src/main/ipc/compliance.ts`, `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P7.18; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: each six-hourly check writes the settings value `compliance.deadlineCheck.lastRunAt` when it finishes; `deadlineHealth()` returns it and fails the check when it is more than 7 hours old while the app has been open; tests for a fresh and a stale value.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-health`
+  - Commit: `fix(compliance): record when the deadline check last finished`
+
+- [ ] P7.19 Add a stale-workbook fixture and test the import at a later today
+  - Why: C6.19; 07 §23.2, §24 (*Healing the existing records*), §34 Stage 2; DC-1 to DC-5; GAP-19
+  - Files: `tests/fixtures/workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P7.1, P7.2, P7.3, P7.4, P7.5; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: the fixture gains a workbook last kept up well before the import day, with made-up clients only; the workbook test imports it at a later today and asserts that the corrections of P7.1–P7.5 give each VAT client a stagger and the service and that the rules make its current and next periods.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `test/stale-workbook`
+  - Commit: `test(import): import a stale workbook at a later today`
+
+- [ ] P7.20 Add `deadlineCoverage()` to the health check
+  - Why: C6.20; 07 §29.7, §36.9; DC-8
+  - Files: `src/main/records/compliance/health.ts`, `src/shared/contracts/compliance.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P7.18a, P7.28, P2.53
+  - Acceptance: `deadlineCoverage(db, now)` (read-only) runs over every live client and every kind its services and registers produce; *latest* is the most recent period ending on or before today, any status, history excluded; *next* is the first open stored period ending after today; each is labelled HMRC, rule, import or manual; a missing one carries the reason from the plan problems; the result is part of `deadlines.health`'s result; tests: a client with both, one with a stated reason, and none with neither and no reason.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/deadline-coverage`
+  - Commit: `feat(compliance): report each client's latest and next deadline`
+
+### 7B. OD-46: fixes first, then the year in progress and roll-forward (C15.1–C15.13)
+
+- [ ] P7.21 Add `opensOn` to every deadline occurrence, and say "In N months" up to 23 months
+  - Why: C15.1; 07 §36.1, §36.2; OD-46, OD-55 (a fix in OD-55's early set)
+  - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P2.53, or OD-55 (a) with P8.107
+  - Acceptance: every `DeadlineOccurrence` carries `opensOn`, computed and never stored, as §36.2: accounts, CT600 and CT payment open at the start of the period of account (incorporation for a first period; every CT period of a period of account uses the start of the period of account); a confirmation statement the day after the previous made-up-to date; SA100, SA800, SA900, P11D and payroll year end on 6 April; a pension re-declaration on its anniversary; VAT, CIS and MTD on their period start; `dueInWords` (`src/shared/domain/deadlines.ts:822-831`) reads "In N months" up to 23 months instead of "In 2 years" from 18 months; no stored field changes and `DEADLINE_RULES_VERSION` stays `2026.10`; tests cover `opensOn` for each kind and the new wording.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-opens-on`
+  - Commit: `fix(compliance): add opensOn to deadline occurrences and count months up to 23`
+
+- [ ] P7.22 Plan deadline changes in a pure `planDeadlineChanges()`, and have `applyFacts` execute the plan
+  - Why: C15.2; 07 §36.8 (the planner C15.2 creates and C10.5 extends); prepares DC-17 and DC-18; OD-55
+  - Files: `src/shared/domain/deadline-plan.ts` (new, proposed name), `tests/shared/compliance/deadline-plan.test.ts` (new, proposed name), `src/main/records/compliance/deadlines.ts`
+  - Depends on: P7.21, and P2.53, or OD-55 (a) with P8.107
+  - Acceptance: a pure `planDeadlineChanges()` in `deadline-plan.ts` reproduces today's `applyFacts` decisions exactly (`src/main/records/compliance/deadlines.ts:447`); `applyFacts` only executes the plan it returns; a parity test compares the planner's output with golden output taken before the change; no behaviour changes, and the existing `tests/main/compliance` tests pass unchanged.
+  - Verify: `npm test -- tests/shared/compliance/deadline-plan.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `refactor/deadline-plan`
+  - Commit: `refactor(compliance): plan deadline changes in a pure planDeadlineChanges()`
+
+- [ ] P7.23 Retire touched deadlines instead of deleting them, and move period rows in place
+  - Why: C15.3; 07 §36.1 (DC-17, DC-18), §36.5 (retire and revive), §36.7 (*Existing rows*), §36.9 (the rules-version round trip); OD-55
+  - Files: `src/shared/domain/deadline-plan.ts`, `tests/shared/compliance/deadline-plan.test.ts`, `src/main/records/compliance/deadlines.ts`
+  - Depends on: P7.22, and P2.53, or OD-55 (a) with P8.107
+  - Acceptance: an open generated row whose key the rules no longer give is retired, not deleted, when it is touched — it has a note, a hand assignment, an HMRC submission link, or is overdue: status `not_needed`, rule `retired:{old rule}`; an untouched one is deleted as today; a retired row on a key the rules give again is revived as an update of the same row (same id), never an insert, so the 31-day lookback never blocks it; open generated accounts, CT600, CT payment and confirmation statement rows move in place (same kind and source, one to one by the largest overlap, never onto a key already used) and keep their id, assignee, note, task link and HMRC link; filed and not-needed rows are never changed; a change of rule alone is counted as `reversioned` in one practice-wide line, with no per-client "moved"; planner tests cover each case. One unit with P7.23a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/shared/compliance/deadline-plan.test.ts tests/main/compliance` (passes only once P7.23a is done), `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-retire`
+  - Commit: `fix(compliance): retire touched deadlines and move period rows in place`
+
+- [ ] P7.23a Rewrite the main deadline tests for retiring and moving rows
+  - Why: C15.3a; 07 §33 (one-unit pair C15.3/C15.3a), §36.1 (DC-17, DC-18; the current test asserts the deletion)
+  - Files: `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P7.23
+  - Acceptance: `tests/main/compliance/deadlines.test.ts:42-55` is rewritten: after the year-end edit the CT rows move to 2026-06-30 and keep their ids, and the audit says moved, not removed; a noted, a hand-assigned and an overdue row each survive the removal of its service and return with the same id when the service comes back; a rules-version-only change writes no "moved". One unit with P7.23: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/deadline-retire`
+  - Commit: `test(compliance): assert that touched deadlines are retired and period rows move in place`
+
+- [ ] P7.23b Count rows another domain links to as touched, through `registerDeadlineLinkSource()`
+  - Why: C15.3b; 07 §36.1 (DC-18: `tasks.deadline_id` is `ON DELETE SET NULL`, `0601_work.ts:48`), §36.5 (a task link makes a row touched); OD-55
+  - Files: `src/main/records/compliance/index.ts`, `src/main/records/compliance/deadlines.ts`, `src/main/ipc/work.ts`
+  - Depends on: P7.23, and P2.53, or OD-55 (a) with P8.107
+  - Acceptance: compliance exports `registerDeadlineLinkSource()`; the planner treats a row linked by any registered source as touched; work registers `tasks.deadline_id` from `src/main/ipc/work.ts`, so a task-linked row is retired, never deleted, and its task keeps its link; the existing tests pass unchanged.
+  - Verify: `npm test -- tests/main/compliance tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-retire`
+  - Commit: `fix(compliance): count task-linked deadlines as touched`
+
+- [ ] P7.23c Test that a task-linked deadline is retired, never deleted
+  - Why: C15.3c; 07 §36.1 (DC-18), §36.5
+  - Files: `tests/main/compliance/deadlines.test.ts`, `tests/main/work/tasks.test.ts`
+  - Depends on: P7.23b
+  - Acceptance: a deadline with a linked task whose key the rules stop giving is retired (status `not_needed`, rule `retired:{old rule}`), keeps its id, and the task's `deadline_id` still points at it; when the key returns the row is revived with the same id.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts tests/main/work/tasks.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/deadline-retire`
+  - Commit: `test(compliance): retire a task-linked deadline instead of deleting it`
+
+- [ ] P7.24 Reopen a deadline the rules no longer give as a manual row
+  - Why: C15.4; 07 §36.4 (*Reopen*), §36.1 (DC-18); OD-55
+  - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P7.22, and P2.53, or OD-55 (a) with P8.107
+  - Acceptance: reopening a row whose key the rules no longer give reopens it as origin `manual` with the basis "Reopened by {name}; the rules no longer give this period", and the next check leaves it in place; reopening a row the rules still give is unchanged and keeps its successor; tests cover both.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/deadline-retire`
+  - Commit: `fix(compliance): reopen a deadline the rules no longer give as a manual row`
+
+- [ ] P7.25 Refuse to file a period that has not ended
+  - Why: C15.5; 07 §36.4 (*Filing guard*), §36.1 (DC-19: `markFiled`, `deadlines.ts:665`; `hmrc.ts:328-357`); OD-55
+  - Files: `src/shared/domain/deadlines.ts`, `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/hmrc.ts`
+  - Depends on: P7.21, and P2.53, or OD-55 (a) with P8.107
+  - Acceptance: a pure `filingOpensOn()` in the shared rules; `markFiled` and the submission log's link to a deadline refuse a filing on or before the period end for accounts, CT600, VAT returns, SA100, SA800, SA900 and P11D with "This period ends on {date}; it can't be filed yet"; CT payment, payroll year end, confirmation statement, CIS, MTD updates, re-declarations and *other* may still be filed early.
+  - Verify: `npm test -- tests/shared/compliance tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/filing-guard`
+  - Commit: `fix(compliance): refuse to file a period that has not ended`
+
+- [ ] P7.25a Test the filing guard
+  - Why: C15.5a; 07 §36.4 (*Filing guard*), DC-19
+  - Files: `tests/shared/compliance/deadlines.test.ts`, `tests/main/compliance/deadlines.test.ts`, `tests/main/compliance/hmrc.test.ts`
+  - Depends on: P7.25
+  - Acceptance: `filingOpensOn()` is tested for every kind in both lists; `deadlines.markFiled` on a VAT quarter or accounts period not yet ended is refused with the exact message; a CT payment and a confirmation statement may be filed early; linking a submission to a running period is refused; the case at `tests/main/compliance/hmrc.test.ts:36` still picks the period that has ended.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts tests/main/compliance/deadlines.test.ts tests/main/compliance/hmrc.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/filing-guard`
+  - Commit: `test(compliance): cover the filing guard`
+
+- [ ] P7.25b Show periods still running as disabled options in the submission dialog
+  - Why: C15.5b; 07 §36.4 (*Filing guard*), DC-19
+  - Files: `src/renderer/src/screens/compliance/SubmissionDialog.tsx` (or its presenter), `tests/renderer/compliance/submission-dialog.test.tsx` (new, proposed name)
+  - Depends on: P7.25a, and P2.53, or OD-55 (a) with P8.107
+  - Acceptance: the dialog lists a deadline whose period has not ended as a disabled option reading "Period ends {date}", decided with the shared `filingOpensOn()` rather than a copy of the rule; periods that have ended stay selectable; the renderer test covers both.
+  - Note: "or its presenter" means `SubmissionDialogView.tsx` once P3.101 splits the dialog; 07 does not make P3.101 a dependency. Before P3.101 the decision must still come from the shared helper, not new logic in the component (`CLAUDE.md`, state separation).
+  - Verify: `npm test -- tests/renderer/compliance/submission-dialog.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/filing-guard`
+  - Commit: `fix(compliance): show running periods as disabled in the submission dialog`
+
+- [ ] P7.25c Record the made-up-to date when a confirmation statement is filed
+  - Why: C15.5c; 07 §36.4 (*Confirmation statements filed early*); OD-54 (CA 2006 s853A); OD-46 part 3
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P7.25, P7.7b, P2.53
+  - Acceptance: `MarkFiledInput` gains `madeUpTo`, defaulting to the earlier of the row's period end and the filing date, and refused unless it is after the previous made-up-to date and not after the filing date; in the same transaction, before the rules rerun, the filed row's period end moves to it, and a collision with a key already used is refused; the submission log's save takes it too; the open successor on the old anniversary moves in place, never duplicated; C6.7's order becomes the later of Companies House's `cs_last_made_up_to` (when fresh) and the latest filed row's period end, then the workbook's `LAST_STATEMENT_DATE`, then incorporation; test: anniversary 15 Mar, filed and made up on 1 Nov 2026 with no Companies House data, gives a successor made up to 1 Nov 2027 and due 15 Nov 2027.
+  - Note: the task text names the submission-log save (`src/main/records/compliance/hmrc.ts`) and C6.7's order (in `src/shared/domain/deadlines.ts` and `src/main/records/compliance/facts.ts`, P7.7/P7.7a), but neither file is in 07's list, and adding them would pass three code files; split a lettered task when it runs. 07 does not list C6.7–C6.7b; P7.7b is named because this task changes the order P7.7 introduced and reads the fact P7.7b supplies.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/cs-made-up-to`
+  - Commit: `feat(compliance): record the made-up-to date when filing a confirmation statement`
+
+- [ ] P7.26 Work out periods of account from anchors, not the year end alone
+  - Why: C15.6; 07 §36.7 (*The generator*), §36.1 (DC-17: `src/shared/domain/deadlines.ts:349-356`, `:430`, `:479`); OD-55
+  - Files: `src/shared/domain/accounting-periods.ts` (new, proposed name), `src/shared/domain/deadlines.ts`, `src/main/records/compliance/facts.ts`
+  - Depends on: P7.23, P7.9, and P2.53, or OD-55 (a) with P8.107
+  - Acceptance: a pure generator in `accounting-periods.ts` replaces the year-end stepping for accounts and CT; its inputs are the recorded periods, the anchors (the period ends of ended accounts rows that are filed, or generated and not retired; imported rows anchor only after C6.9), the year end and incorporation; fixed periods are kept exactly, before the earliest it steps back 12 months at a time, after the latest the period runs to the next year-end anniversary, and a derived period never overlaps a fixed one; `facts.ts` loads `accountsOnFile`; a bare year-end edit never invents an overdue phantom period and never deletes a real ended CT row: the new end gives a transitional period taken as shortened with `period_change_assumed`, a plan note only (no fix action yet); `DEADLINE_RULES_VERSION` is bumped. One unit with P7.26a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/shared/compliance tests/main/compliance` (passes only once P7.26a is done), `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/accounting-periods`
+  - Commit: `fix(compliance): work out periods of account from filed and generated anchors`
+
+- [ ] P7.26a Test the period generator, and the transitional period after a year-end edit
+  - Why: C15.6a; 07 §33 (one-unit pair C15.6/C15.6a), §36.7, §36.1 (DC-17)
+  - Files: `tests/shared/compliance/accounting-periods.test.ts` (new, proposed name), `tests/shared/compliance/deadlines.test.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P7.26
+  - Acceptance: a metamorphic check: with no change of year end or period, the output matches version 2026.10 field by field except the rule's version suffix, and the planner gives only `reversioned` changes; the year-end case at `tests/main/compliance/deadlines.test.ts:42-55` keeps the ended period's CT rows with the same ids and adds the transitional rows. One unit with P7.26: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/accounting-periods`
+  - Commit: `test(compliance): cover the period generator and the transitional period`
+
+- [ ] P7.26b Add health check H14 for assumed-shortened periods
+  - Why: C15.6b; 07 §36.9 (H14), §36.7 (`period_change_assumed` counted in the health check until C15.30)
+  - Files: `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P7.26, P7.18, P2.53
+  - Acceptance: `deadlineHealth()` reports H14, the count of periods carrying `period_change_assumed`; the test makes one by a bare year-end edit and sees the count rise from 0 to 1.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-health-periods`
+  - Commit: `feat(compliance): count assumed-shortened periods in the health check`
+
+- [ ] P7.27 Give first accounts over 12 months their s442(3) date
+  - Why: C15.7; 07 §36.1 (statutory readings), §36.7 (*Due dates*, accounts (1)); OD-54 (CA 2006 s442(3)); OD-55
+  - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P7.26, OD-54, and P2.53, or OD-55 (a) with P8.107
+  - Acceptance: a company's first period longer than 12 months is due on the later of 9 months from the first anniversary of incorporation and 3 months after the period end; it differs from today only for an incorporation on 28 February, which the test covers; the wrong comment at `tests/shared/compliance/deadlines.test.ts:47` is corrected; `DEADLINE_RULES_VERSION` is bumped.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/accounting-periods`
+  - Commit: `fix(compliance): give first accounts over 12 months their s442(3) date`
+
+- [ ] P7.28 Store the year in progress: insert rules (a), (b) and (c), and the longer range
+  - Why: C15.8; 07 §36.2 (R1); DC-8, DC-20; OD-46 parts 1 and 2
+  - Files: `src/shared/domain/deadline-plan.ts`, `tests/shared/compliance/deadline-plan.test.ts`, `src/main/records/compliance/deadlines.ts`
+  - Depends on: P2.53, P7.23 (P2.19 recommended)
+  - Acceptance: an occurrence is inserted only when its key (`kind|period_end|source`) is not stored in any origin or status, `withinService` passes, the client gets deadlines, `opensOn` is on or before `ceased_on` when that is set, and the due date is on or after today − 31 days (except under (c) after a close), and at least one of: (a) it is due within 365 days; (b) its period has started; (c) it is the first occurrence of its chain (kind and source) after the latest closed row of that chain, where retired rows do not count; VAT, CIS and MTD keep (a) only; when (c) runs after a person or HMRC has just closed a row, the lookback does not apply, the successor is inserted live, and a stored historic successor has `historic` cleared; the range asked of the rules runs from the earlier of today − 2 years and the oldest open generated period end, to the later of today + 42 months and the latest open generated period end; each insert names its reason (`due_within_year`, `period_started`, `next_after_closed`) in the client's audit entry; an insert writes only the row (no task, reminder or notification), assigned to the client's person; a second run with the same facts writes nothing; the header comment at `src/main/records/compliance/deadlines.ts:6-14` is rewritten. One unit with P7.28a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/shared/compliance/deadline-plan.test.ts tests/main/compliance tests/main/import/workbook.test.ts` (passes only once P7.28a is done), `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/year-in-progress`
+  - Commit: `feat(compliance): store the year in progress with insert rules (a), (b) and (c)`
+
+- [ ] P7.28a Update the fixtures for the year in progress
+  - Why: C15.8a; 07 §33 (one-unit pair C15.8/C15.8a), §36.2 (*Checked on the real rules*)
+  - Files: `tests/main/compliance/deadlines.test.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P2.53, P7.28
+  - Acceptance: the ALDER fixture on 27 Oct 2026 goes from 8 rows to 11 (accounts due 31 Dec 2027, CT payment 1 Jan 2028, CT600 31 Mar 2028) at `tests/main/compliance/deadlines.test.ts:25-34`, `:87-94` and `:130`; the accounts facet count at `:192` goes from 3 to 4; the workbook `ct_payment` count at `tests/main/import/workbook.test.ts:174` follows; the late-filer case: accounts to 31 Mar 2024 filed on 31 Oct 2026 put the accounts to 31 Mar 2025 (due 31 Dec 2025) on the list at once, live and overdue. One unit with P7.28: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/year-in-progress`
+  - Commit: `test(compliance): update the fixtures for the year in progress`
+
+- [ ] P7.28b Pin that notices, Home, the forecast and VAT rows do not change
+  - Why: C15.8b; 07 §36.3, §36.9 (*Pinned unchanged*); OD-46 (reminders do not start early)
+  - Files: `tests/main/insights/scheduler.test.ts`, `tests/main/insights/home.test.ts`, `tests/main/analytics/forecast.test.ts`
+  - Depends on: P2.53, P7.28
+  - Acceptance: a year-in-progress row raises no notice at 30 or 90 days; Home's figures and priorities and the forecast (3, 6 and 12 months) are unchanged; quarterly, monthly and annual VAT row sets are unchanged.
+  - Verify: `npm test -- tests/main/insights/scheduler.test.ts tests/main/insights/home.test.ts tests/main/analytics/forecast.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/year-in-progress`
+  - Commit: `test(compliance): pin notices, Home, the forecast and VAT rows`
+
+- [ ] P7.29 Put the next deadline on the list when one is closed (`afterDeadlineClosed()`)
+  - Why: C15.9; 07 §36.4 (R3); DC-20; OD-46 part 3
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/hmrc.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P2.53, P7.28, P7.25a, P7.25c
+  - Acceptance: `afterDeadlineClosed(db, clientId, ctx)` reruns the client's rules inside the same transaction as `markFiled`, `markNotNeeded` and the submission log's save when it closes a deadline, so rule (c) puts the successor on the list whatever its due date; a historic successor is brought back with the audit line "brought back to the worklist: the previous period was filed on {date}"; `closeByRegister` counts as closed; the result says exactly one of "Next: {kind} for {period}, due {date}, is on the list", "Next: {kind} for {period} was due on {date}; it is now on the list as overdue", "Next: {kind} for {period} is waiting for a partner to accept held changes", or "No next {kind}: {the service ended on d / deadlines stopped from d / it does not recur}", and never "is on the list" for a row not written; roll-forward needs the four conditions of "if the company remains active", and is not stopped by Dormant, prospect or onboarding status, a recorded trading stop for accounts and confirmation statements, or Companies House's insolvency or strike-off proposal statuses; tests cover a filing, a not-needed and the late-filer case.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/deadline-roll-forward`
+  - Commit: `feat(compliance): put the next deadline on the list when one is closed`
+
+- [ ] P7.29a Test roll-forward from the submission log
+  - Why: C15.9a; 07 §36.4
+  - Files: `tests/main/compliance/hmrc.test.ts`
+  - Depends on: P2.53, P7.29
+  - Acceptance: a submission-log save that closes a deadline stores the successor live in the same transaction and returns the matching result note; a confirmation statement filed early with its made-up-to date gives a successor made up one year later and due 14 days after, and the open successor on the old anniversary moves in place.
+  - Verify: `npm test -- tests/main/compliance/hmrc.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-roll-forward`
+  - Commit: `test(compliance): cover roll-forward from the submission log`
+
+- [ ] P7.29b Add health checks H16, H17 and H18
+  - Why: C15.9b; 07 §36.9 (H16–H18)
+  - Files: `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P2.53, P7.29, P7.20
+  - Acceptance: H16: every live annual chain (accounts, CT, SA, confirmation statement, P11D, payroll year end) has the row for its period under way; H17: every chain whose latest row is closed has its successor stored live, or a stated reason; H18: filed confirmation statements whose filing date is more than 14 days before their period end; each has a passing and a failing test case.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-roll-forward`
+  - Commit: `feat(compliance): add health checks H16 to H18`
+
+- [ ] P7.30 Mark periods in progress, and group the client file's deadlines
+  - Why: C15.10; 07 §36.3 (R2)
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `src/renderer/src/screens/compliance/deadlinesState.ts`
+  - Depends on: P2.53, P7.28, P7.14
+  - Acceptance: each deadline row in the results carries `periodInProgress` (its period has not ended); the client-deadlines result splits open rows into *Due within 12 months* and *Later: periods under way*, each with a count; `deadlinesState` gains the label for the badge **Period in progress**; overdue stays only `daysLeft < 0` from the row's own due date.
+  - Verify: `npm test -- tests/main/compliance tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/deadline-later-window`
+  - Commit: `feat(compliance): mark periods in progress and group the client file's deadlines`
+
+- [ ] P7.30b Add the due window Later
+  - Why: C15.10b; 07 §36.3 (*The worklist*)
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, the file that holds `NEXT_WINDOW` after P3.113 (today `src/renderer/src/screens/compliance/DeadlinesScreen.tsx:29`)
+  - Depends on: P2.53, P7.30, P7.14b, P3.113
+  - Acceptance: `later` (due more than 90 days ahead) joins `DUE_WINDOWS`, `DUE_WINDOW_DAYS` and the labels, with its own `inWindow` case and facet count; `NEXT_WINDOW` gains its `later` entry; the windows read Overdue, Next 7 days, Next 30 days, Next 90 days (the default, C6.14), Later, All open; the list limit stays 500 (2,000 at most).
+  - Verify: `npm test -- tests/main/compliance tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/deadline-later-window`
+  - Commit: `feat(compliance): add the Later due window`
+
+- [ ] P7.30a Test periods in progress, the groups and the Later window in main
+  - Why: C15.10a; 07 §36.3
+  - Files: `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P2.53, P7.30b
+  - Acceptance: a year-in-progress row has `periodInProgress` true and lands in *Later: periods under way* with the right counts; the `later` window and its facet count hold only rows due more than 90 days ahead; overdue, today and the 7-, 30- and 90-day counts are unchanged by year-in-progress rows.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-later-window`
+  - Commit: `test(compliance): cover periods in progress and the Later window`
+
+- [ ] P7.31 Show the Later chip, the footer and the badges on the Deadlines screen
+  - Why: C15.11; 07 §36.3 (*The worklist*)
+  - Files: `src/renderer/src/screens/compliance/kit.tsx`, the Deadlines presenter from P3.113 (`src/renderer/src/screens/compliance/DeadlinesScreenView.tsx`), `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P2.53, P7.30a, P3.113
+  - Acceptance: the chips read Overdue, Next 7 days, Next 30 days, Next 90 days, Later, All open; a footer under every window says "N more due later. Show"; a row whose period has not ended carries the badge **Period in progress**; the presenter stays visual-only; the renderer test covers the chip, the footer and the badge.
+  - Verify: `npm test -- tests/renderer/compliance/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/deadline-later-window`
+  - Commit: `feat(compliance): show the Later chip, footer and badges on the Deadlines screen`
+
+- [ ] P7.32 Show the two groups, the hidden-open note and the stop banners on the client file
+  - Why: C15.12; 07 §36.3 (*The client file*), §36.5 (*Visibility while winding down*)
+  - Files: the ClientDeadlinesTab presenter from P3.126 (`src/renderer/src/screens/compliance/ClientDeadlinesTabView.tsx`), its hook (`src/renderer/src/screens/compliance/useClientDeadlinesTab.ts`), `tests/renderer/compliance/screens.test.tsx`
+  - Depends on: P2.53, P7.30a, P7.41b, P3.126
+  - Acceptance: the open card splits into *Due within 12 months* and *Later: periods under way*, each with a count; "Deadlines stopped from {date}" shows when a stop is set; "Add the date it stopped (Stop deadlines…)" shows for a winding-down client without `ceased_on`; "{n} open deadlines are hidden because {client} is a former client" shows for a former client; the hook reads the result and the presenter only renders; the renderer test covers each state.
+  - Verify: `npm test -- tests/renderer/compliance/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/client-deadline-groups`
+  - Commit: `feat(compliance): show the deadline groups and stop banners on the client file`
+
+- [ ] P7.33 Correct the Home chart caption
+  - Why: C15.13; 07 §36.3 (*Home*: the current wording is already inexact, because rows due in months 13–24 are left out); OD-55
+  - Files: `src/renderer/src/screens/home/HomeScreen.tsx` (or its presenter), its renderer test (`tests/renderer/insights/screens.test.tsx`)
+  - Depends on: P2.53, or OD-55 (a) with P8.107
+  - Acceptance: the chart caption (`HomeScreen.tsx:480`) reads "Open deadlines due in the next 12 months, by month"; Home's figures are unchanged; the renderer test asserts the caption.
+  - Note: "or its presenter" means `src/renderer/src/screens/home/HomeScreenView.tsx` once P3.82 splits Home; 07 does not make P3.82 a dependency.
+  - Verify: `npm test -- tests/renderer/insights/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/home-chart-caption`
+  - Commit: `fix(insights): say the Home chart covers the next 12 months`
+
+### 7C. OD-46: deadlines by hand, stopping deadlines, accounting periods (C15.14–C15.33)
+
+- [ ] P7.34 Add the manual deadline service: add, edit, override, undo the override and remove
+  - Why: C15.14; 07 §36.6; OD-46 part 4 (add a deadline or change a due date by hand); roles OD-53 (§30.7)
+  - Files: `src/main/records/compliance/manual.ts` (new, proposed name), `src/shared/domain/deadlines.ts`, `tests/main/compliance/manual.test.ts` (new, proposed name)
+  - Depends on: P2.53, P7.23, P7.24
+  - Acceptance: no migration (origin `manual`, `title` and `source` already exist, `0501_compliance.ts:61-67`, `:79`); every write is client-scoped and audited with before and after values. **Add**: kind, title (required for *other*, at most 120 characters), period end or tax year, period start, due date, why, assignee; anyone with access to the client may add, choosing another person as assignee needs a manager; the exact key (`kind|period_end|source`) already stored in any status is refused with "There is already a {kind} for {period} ({status}). Open it instead."; a near duplicate (same kind, period end within 10 days) needs a confirmation, through pure `nearDuplicate()` in `src/shared/domain/deadlines.ts`; due date at most 5 years ahead, a past date allowed with an overdue warning; if the rules give the exact key, the add is stored as origin `generated` with the rule's basis when it has the rule's due date, as an override when a manager gives another date with a reason, and is refused for anyone else with "The rules give this {kind} for {period}, due {date}. A manager can change its date with a reason."; otherwise origin `manual`, rule `manual`, basis "Added by {name} on {date}: {why}", and an *other* row gets source `manual:{n}`. **Edit**: on a manual row, title, due date, period (only onto a free key) and why; on an open generated or imported row, only the due date, by a manager, with a reason: the row becomes origin `manual` with rule `manual:override:{origin}:{old rule}`, its basis states the worked-out date, the audit keeps the before values, and its id, assignee, note, task link and notice stay. **Undo the override** (managers): a generated override returns to origin `generated` when the rules still give its key (otherwise refused); an imported override returns to origin `imported`, rule `workbook`, with its date and basis from the audit's before values. **Remove**: only an open manual row with rule `manual` and no HMRC link, by its creator or a manager; filed or not-needed rows are refused with "Reopen or mark not needed". Tests cover each path, the refusals and an override then two rechecks keeping the date.
+  - Verify: `npm test -- tests/main/compliance/manual.test.ts tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/manual-deadlines`
+  - Commit: `feat(compliance): add, override and remove deadlines by hand`
+
+- [ ] P7.35 Declare, handle and classify the manual deadline channels
+  - Why: C15.15; 07 §36.6, §33 (channels rule); OD-53
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/ipc/compliance.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, P7.34, P1.42
+  - Acceptance: `deadlines.add`, `deadlines.edit`, `deadlines.revertToRules` and `deadlines.remove` are declared in the compliance contract, handled through P7.34's service, and classified in the access-matrix list as client-scoped writes; all are refused while read-only (no `allowWhenReadOnly`); roles follow §30.7 (add: staff for their own clients, managers and partners for all; edit of a generated or imported row and revert to rules: managers and partners); the header comment at `src/main/ipc/compliance.ts:12-13` is updated to list them; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/manual-deadlines`
+  - Commit: `feat(compliance): add the manual deadline channels`
+
+- [ ] P7.35a Test the manual deadline handlers
+  - Why: C15.15a; 07 §36.6, §33 (handler tests are the lettered task)
+  - Files: `tests/main/compliance/manual-handlers.test.ts` (new, proposed name)
+  - Depends on: P2.53, P7.35
+  - Acceptance: each of the four channels succeeds for an allowed role and is refused for a disallowed one (staff on another person's client; staff choosing another assignee; staff overriding a due date; staff reverting); each write is refused while read-only; an add on a key the rules give is refused for staff with the §36.6 message.
+  - Verify: `npm test -- tests/main/compliance/manual-handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/manual-deadlines`
+  - Commit: `test(compliance): cover the manual deadline handlers`
+
+- [ ] P7.36 Build the deadline editor: hook, presenter and container wiring
+  - Why: C15.16; 07 §36.6; OD-46 part 4
+  - Files: `src/renderer/src/screens/compliance/manual/useDeadlineEditor.ts` (new, proposed name), `src/renderer/src/screens/compliance/manual/DeadlineEditorView.tsx` (new, proposed name), `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (the container from P3.126)
+  - Depends on: P2.53, P7.35a, P3.126
+  - Acceptance: the hook holds the state and calls `deadlines.add` and `deadlines.edit`; the presenter is visual only (`CLAUDE.md` state separation); the client file's Deadlines tab opens the editor to add a deadline, with the fields of §36.6 and the near-duplicate confirmation; refusal messages from main are shown as given.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/manual-deadlines`
+  - Commit: `feat(compliance): add the deadline editor to the client file`
+
+- [ ] P7.36a Add the deadline dialog's manual actions and Made up to, with renderer tests
+  - Why: C15.16a; 07 §36.6, §36.4 (confirmation statements filed early)
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialogView.tsx` (the presenter from P3.73), `src/renderer/src/screens/compliance/useDeadlineDialog.ts` (the hook from P3.73), `tests/renderer/compliance/deadline-editor.test.tsx` (new, proposed name)
+  - Depends on: P2.53, P7.36, P7.25c, P3.73
+  - Acceptance: the deadline dialog offers *Edit*, *Change the due date* (managers, reason required), *Undo the override* (managers) and *Remove* (the creator or a manager, manual rows only), shown by role and row state; marking a confirmation statement filed asks for *Made up to* (default: the earlier of the row's period end and the filing date); tests cover the editor of P7.36 and these actions. Every call is in `useDeadlineDialog.ts`; the presenter is visual only.
+  - Verify: `npm test -- tests/renderer/compliance/deadline-editor.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/manual-deadlines`
+  - Commit: `feat(compliance): add the manual actions to the deadline dialog`
+  - Note: 07 lists only the presenter and the test; the hook is added so the calls stay out of the presenter (`CLAUDE.md`).
+
+- [ ] P7.37 Add the plan notes for manual rows and health checks H12 and H13
+  - Why: C15.17; 07 §36.6, §36.9
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P2.53, P7.34, P7.18
+  - Acceptance: the plan carries `manual_off_rules` (a manual statutory row whose key the rules no longer give) and `override_stale` (an open manual statutory row whose key the rules give with a different due date, overrides included); the rules never insert beside, update or remove a manual row; `deadlineHealth()` gains H12 (manual rows off the rules) and H13 (manual statutory rows whose due date differs from the rules, overrides included), with tests.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Note: the planner lives in `src/shared/domain/deadline-plan.ts` after P7.22; 07 lists `deadlines.ts` here, so the notes may need that file instead, which would be a fourth file.
+  - Branch: `feat/manual-deadlines`
+  - Commit: `feat(compliance): note manual rows off the rules in the plan and the health check`
+
+- [ ] P7.38 Add `ceased_on` and `trading_ceased_on` to clients (clients migration 0415)
+  - Why: C15.18; 07 §36.5 (two dates, not one); OD-46 part 4
+  - Files: `src/main/db/migrations/0400_clients/0415_client_stop_dates.ts` (new, proposed name), `src/main/db/migrations/0400_clients/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, P1.28
+  - Acceptance: a new migration `{ id: '0415_client_stop_dates', up(db) }` adds the nullable date columns `ceased_on` ("the day the business ceased to exist: struck off or dissolved, or for an unincorporated business its final cessation, with no further returns expected") and `trading_ceased_on` ("the day trading stopped; the company is still on the register"); both are separate from `relationship_ended_on` and `company_status`; no released migration is edited; `schema.generated.ts` is regenerated, never edited by hand. One unit with P7.38a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`; `npm test` runs once P7.38a is done
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(clients): add the stop dates to clients`
+
+- [ ] P7.38a Describe the stop dates in the import dictionary and the schema document
+  - Why: C15.18a; 07 §36.5; `CLAUDE.md` (schema changes only through migrations)
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P2.53, P7.38
+  - Acceptance: the `clients` entry describes `ceased_on` and `trading_ceased_on` with the §36.5 meanings; `05_Schema.md` gains both columns; `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` pass. One unit with P7.38: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, then `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(clients): describe the stop dates`
+
+- [ ] P7.39 Add `setStopDates()` and keep the stop dates out of `clients.update`
+  - Why: C15.19; 07 §36.5
+  - Files: `src/shared/contracts/clients.ts`, `src/main/records/clients/clients.ts`, `src/main/records/clients/index.ts`
+  - Depends on: P2.53, P7.38a
+  - Acceptance: an internal `setStopDates()` (validated, audited, announced) is exported for compliance alongside `setClientStatus`; `ceased_on` is not before incorporation and at most 366 days ahead; `clients.update` refuses both dates with "Use *Stop deadlines…* on the client file to set or clear this date"; `Client` carries both dates read-only.
+  - Verify: `npm test -- tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(clients): set the stop dates only through setStopDates`
+
+- [ ] P7.39a Test the stop-date guard and `setStopDates`
+  - Why: C15.19a; 07 §36.5
+  - Files: `tests/main/clients/clients.test.ts`
+  - Depends on: P2.53, P7.39
+  - Acceptance: `clients.update` with either stop date is refused for every role; `setStopDates` writes an audit entry and announces the change; its validation refuses a `ceased_on` before incorporation or more than 366 days ahead.
+  - Verify: `npm test -- tests/main/clients/clients.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `test(clients): cover the stop-date guard`
+
+- [ ] P7.40 Teach the rules `stopsOn` and `tradingStoppedOn`
+  - Why: C15.20; 07 §36.5 (what the rules do)
+  - Files: `src/shared/domain/deadlines.ts`, `src/main/records/compliance/facts.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P2.53, P7.39, P7.21
+  - Acceptance: both dates join `CLIENT_FACT_COLUMNS` and reach the rules as `stopsOn` and `tradingStoppedOn`; nothing whose period opens (`opensOn`) after `stopsOn` is made, for any kind; the cycle containing `stopsOn` is kept with the basis note "the business stopped on {date}: check whether this final one is needed"; `tradingStoppedOn` offers to stop VAT, PAYE (the payroll year end and P11D of that tax year kept), CIS and MTD, and never stops accounts, confirmation statements or SA (accounts and confirmation statements carry the basis note "Trading stopped on {date}; dormant accounts and confirmation statements are still due until the company is dissolved"); tests cover each kind.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(compliance): stop deadlines from the stop dates in the rules`
+
+- [ ] P7.41 Keep winding-down clients on the deadline lists
+  - Why: C15.21; 07 §36.5 (visibility while winding down)
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/listeners.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P2.53, P7.40
+  - Acceptance: `deadlineClientsSql()` and its TypeScript twin `isDeadlineClient()` replace `liveClientsSql` in `openWhere`, `regenerateAllDeadlines`, `applyFacts` and `clientDeadlines`: live, or winding down (Ceased or Dissolved, or dissolved at Companies House, whether or not `ceased_on` is set); only a former client stays hidden; a winding-down client's open rows stay on every list and count; without `ceased_on`, no new occurrence opening after today is made; both stop dates join `DEADLINE_FIELDS`, so a change regenerates; tests cover a Ceased client's final returns staying listed and a former client's rows hidden.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(compliance): keep winding-down clients on the deadline lists`
+
+- [ ] P7.41a Add health checks H9 (with H9a and H9b), H10 and H11
+  - Why: C15.21a; 07 §36.9
+  - Files: `src/main/records/compliance/health.ts`, `src/shared/contracts/compliance.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P2.53, P7.41, P7.18a
+  - Acceptance: H9 open generated rows (rule not `*.hmrc@*`) whose period opens after `ceased_on` (must be 0); H9a open HMRC rows flagged `hmrc_after_stop` (for review); H9b open imported or manual rows after `ceased_on` kept in the stop preview or added later (for review); H10 winding-down clients without `ceased_on` (target 0); H11 former clients with hidden open rows; the health result type carries them; tests seed each case.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(compliance): check stopped and winding-down clients in the health check`
+
+- [ ] P7.41b Return the stop dates and hidden open rows in the client-deadlines result
+  - Why: C15.21b; 07 §36.3 (client file), §36.5
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P2.53, P7.41
+  - Acceptance: the client-deadlines result gains `stoppedOn`, `tradingStoppedOn` and `hiddenOpen` (the count of a former client's hidden open rows, for "{n} open deadlines are hidden because {client} is a former client"); tests cover a stopped client and a former client.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(compliance): return stop dates and hidden rows for the client file`
+
+- [ ] P7.41c Cover winding-down clients in the risk report's deadline reasons
+  - Why: C15.21c; 07 §36.5 (`analytics/risk.ts:247`)
+  - Files: `src/main/records/analytics/risk.ts`, `tests/main/analytics/risk.test.ts`
+  - Depends on: P2.53, P7.41
+  - Acceptance: the risk report's deadline reasons use `deadlineClientsSql()`, so a winding-down client's open rows count until closed; a former client's do not; tested.
+  - Verify: `npm test -- tests/main/analytics/risk.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(analytics): include winding-down clients in deadline risk`
+
+- [ ] P7.41d Cover winding-down clients in client communications' deadline merge fields
+  - Why: C15.21d; 07 §36.5 (`comms/templates.ts`)
+  - Files: `src/main/records/comms/templates.ts`, `tests/main/comms/templates.test.ts`
+  - Depends on: P2.53, P7.41
+  - Acceptance: the deadline merge fields and suggestions include a winding-down client's open rows; the AML and engagement-letter guard is unchanged; tested.
+  - Verify: `npm test -- tests/main/comms/templates.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(comms): include winding-down clients in deadline merge fields`
+
+- [ ] P7.42 Add the stop service: preview, stop and undo
+  - Why: C15.22; 07 §36.5 (the action, round trips), §36.9
+  - Files: `src/main/records/compliance/stop.ts` (new, proposed name), `tests/main/compliance/stop.test.ts` (new, proposed name)
+  - Depends on: P2.53, P7.41
+  - Acceptance: `previewStop` takes the recorded fact (ceased, trading stopped, or both) and shows the effect, with a breaker count field that is 0 until Part C's circuit breaker exists (§36.8, C10); `stop` in one transaction sets the dates through `setStopDates()`, marks the chosen imported and manual rows not needed (kept rows audited with "Kept after the stop on {date} by {name}"), optionally sets the status to Ceased or Dissolved (only when the date is today or earlier) and records the status before the stop in the audit entry; rows opening after `stopsOn` are deleted when untouched and retired when touched (note, hand assignment, task link, HMRC submission, or overdue: status `not_needed`, rule `retired:{old rule}`, reason "No longer applies: deadlines stopped from {date}"); `undoStop` clears the dates, restores the status through `setClientStatus` (refused with "{client} is now {status}; change the status first or keep the stop" if it has changed since) and regenerates (retired rows return on the same key and id, deleted untouched rows are made again, rows the stop marked not needed are offered for reopening). Round-trip tests check the same (kind, period end, status) set, the same ids for touched and overdue rows, the client's status and the same rows on the lists and Home; and a back-dated stop then undo with an untouched VAT row more than 31 days overdue.
+  - Verify: `npm test -- tests/main/compliance/stop.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Note: §36.5 has `stop` record the final CT period; that needs `accounting_periods` (P7.45) and is P7.51's work, so this task leaves it out.
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(compliance): stop a client's deadlines from a date, and undo it`
+
+- [ ] P7.43 Declare, handle and classify the stop channels
+  - Why: C15.23; 07 §36.5, §33 (channels rule); OD-53
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/ipc/compliance.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, P7.42, P1.42
+  - Acceptance: `deadlines.previewStop`, `deadlines.stop` and `deadlines.undoStop` are declared, handled through P7.42's service and classified; managers and partners only, staff refused; the writes are refused while read-only; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(compliance): add the stop channels`
+
+- [ ] P7.43a Test the stop handlers
+  - Why: C15.23a; 07 §33 (handler tests are the lettered task)
+  - Files: `tests/main/compliance/stop-handlers.test.ts` (new, proposed name)
+  - Depends on: P2.53, P7.43
+  - Acceptance: each channel works for a manager and a partner and is refused for staff; `deadlines.stop` and `deadlines.undoStop` are refused while read-only.
+  - Verify: `npm test -- tests/main/compliance/stop-handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `test(compliance): cover the stop handlers`
+
+- [ ] P7.44 Build the Stop deadlines dialog: hook, presenter and wiring
+  - Why: C15.24; 07 §36.5 (the action)
+  - Files: `src/renderer/src/screens/compliance/stop/useStopDeadlines.ts` (new, proposed name), `src/renderer/src/screens/compliance/stop/StopDeadlinesView.tsx` (new, proposed name), `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (the container from P3.126)
+  - Depends on: P2.53, P7.43a, P3.126
+  - Acceptance: *Stop deadlines…* on the client file (managers and above) asks which fact is recorded (the business ceased; trading stopped; or both, with two dates side by side), shows the preview, lets a person keep or mark not needed each listed imported and manual row, offers the status change only when the date is today or earlier, and offers *Undo*; the presenter is visual only.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(compliance): add the Stop deadlines dialog`
+
+- [ ] P7.44a Test the Stop deadlines dialog
+  - Why: C15.24a; 07 §36.5
+  - Files: `tests/renderer/compliance/stop.test.tsx` (new, proposed name)
+  - Depends on: P2.53, P7.44
+  - Acceptance: renderer tests cover the three choices, the preview, the status offer (hidden for a future date) and undo, including the refusal message when the status has changed since.
+  - Verify: `npm test -- tests/renderer/compliance/stop.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `test(compliance): cover the Stop deadlines dialog`
+
+- [ ] P7.45 Add the `accounting_periods` table (compliance migration 0504)
+  - Why: C15.25; 07 §36.7 (the model); OD-46 part 5
+  - Files: `src/main/db/migrations/0500_compliance/0504_accounting_periods.ts` (new, proposed name), `src/main/db/migrations/0500_compliance/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, P1.28
+  - Acceptance: a new migration `{ id: '0504_accounting_periods', up(db) }` (0503 is P5.2's) creates `accounting_periods` with: client, scope (`accounts` or `ct`), starts on, ends on, change (`shortened`, `extended`, `one_off`, `first`, `final`, `correction`), the accounting reference date for the 7-day rule (s390(3)), the AA01 notice date, a required reason, evidence, origin (`person`, `companies_house`, `stop`), a limit exception (`over_18_months`, `align_group`, `administration`, `secretary_of_state`) with its reason, timestamps and who; `schema.generated.ts` is regenerated. One unit with P7.45a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`; `npm test` runs once P7.45a is done
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): add the accounting_periods table`
+
+- [ ] P7.45a Describe `accounting_periods` in the import dictionary and the schema document
+  - Why: C15.25a; 07 §36.7; `CLAUDE.md` (schema changes only through migrations)
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P2.53, P7.45
+  - Acceptance: a dictionary entry for `accounting_periods` with labels for its columns; `05_Schema.md` gains the table; `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` pass. One unit with P7.45: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, then `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): describe the accounting_periods table`
+
+- [ ] P7.46 Work out accounts and CT due dates from recorded periods, and validate a period
+  - Why: C15.26; 07 §36.7 (due dates, validation); OD-54
+  - Files: `src/shared/domain/accounting-periods.ts`, `src/shared/domain/deadlines.ts`, `tests/shared/compliance/accounting-periods.test.ts`
+  - Depends on: P2.53, P7.26, P7.27, P7.45a, OD-54
+  - Acceptance: the generator keeps recorded periods exactly; accounts due dates in the §36.7 order (s442(3) for a first period over 12 months, s442(2) otherwise, s390(3) reference date within 7 days, s442(4) for a shortened period, the base date for an extended one); each period of account over 12 months splits into CT periods of 12 months from its start, the last taking the remainder (s10(1)(a)); CT600 per para 14(1); CT payment 9 months and 1 day after each CT period; CT-scope periods replace the derived ones; pure `checkAccountingPeriod()` returns the §36.7 errors (end not after start; overlap within a scope; a filed accounts or CT600 or paid CT payment touched, "Reopen it first" naming the row; over 18 months without a partner's exception; an extension within 5 years without an exception and evidence; a notice for a previous period after its filing deadline; a shortened or extended change without the AA01 date; a reference date more than 7 days away), the s392 errors only for a person's `shortened` or `extended` change, and the warnings (a first period of 6 months or less recorded as `first`; an annual VAT client, OD-56; a difference from Companies House); `DEADLINE_RULES_VERSION` is bumped; each basis cites its section.
+  - Verify: `npm test -- tests/shared/compliance/accounting-periods.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): work out deadlines from recorded accounting periods`
+
+- [ ] P7.46a Test the due dates of recorded periods
+  - Why: C15.26a; 07 §36.7 (examples)
+  - Files: `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P2.53, P7.46
+  - Acceptance: the §36.7 examples hold (extended 1 Apr 2026 – 30 Jun 2027: accounts 31 Mar 2028, both CT600s 30 Jun 2028, payments 1 Jan 2028 and 1 Apr 2028; extended first period incorporated 1 Jan 2026 to 30 Jun 2027: accounts 1 Oct 2027; first period shortened to 31 Mar 2027 by notice on 1 Sep 2027: 1 Dec 2027; shortened 1 Apr – 31 Dec 2026 with notice on 15 Oct 2026: 30 Sep 2027); the 30-month administration-extended period gives the three CT periods, CT600s, payments and accounts date of §36.7.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/accounting-periods`
+  - Commit: `test(compliance): cover due dates for recorded accounting periods`
+
+- [ ] P7.47 Read `accounting_periods` in `loadFacts`
+  - Why: C15.27; 07 §36.7
+  - Files: `src/main/records/compliance/facts.ts`, `tests/main/compliance/facts.test.ts`
+  - Depends on: P2.53, P7.46, P7.7a
+  - Acceptance: `loadFacts` reads every client's recorded periods in one batch query (no query per client) and passes them to the generator; tested with several clients.
+  - Verify: `npm test -- tests/main/compliance/facts.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): load recorded accounting periods with the facts`
+  - Note: `tests/main/compliance/facts.test.ts` is created by P7.7a, which 07 does not name.
+
+- [ ] P7.48 Add the period service: list, preview, save and remove
+  - Why: C15.28; 07 §36.7 (existing rows)
+  - Files: `src/main/records/compliance/periods.ts` (new, proposed name), `tests/main/compliance/periods.test.ts` (new, proposed name)
+  - Depends on: P2.53, P7.47, P7.39
+  - Acceptance: list returns each period with its source (*Recorded*, *From a filing*, *Worked out*, *Assumed shortened*); preview runs the planner without writing, with a breaker count field that is 0 until Part C's circuit breaker exists (§36.8, C10), and shows rows moved, added, retired and removed; save validates with `checkAccountingPeriod()` and in one transaction moves open generated accounts, CT600, CT payment and confirmation statement rows in place (one to one by largest overlap, never onto a used key; id, assignee, note, task link and HMRC link kept), deletes untouched rows of periods that are gone and retires touched or overdue ones, leaves filed and not-needed rows unchanged, and gives imported and manual rows a plan note; a change of accounting reference date writes the transitional period and the new year end through the clients domain's update in the same transaction; remove reverses a recorded period and revives retired rows. Tests include a year end changed and back.
+  - Verify: `npm test -- tests/main/compliance/periods.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): change the accounting period and move its deadlines`
+
+- [ ] P7.49 Declare, handle and classify the accounting-period channels
+  - Why: C15.29; 07 §36.7, §33 (channels rule); OD-53
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/ipc/compliance.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, P7.48, P1.42
+  - Acceptance: `accountingPeriods.list`, `accountingPeriods.preview`, `accountingPeriods.save` and `accountingPeriods.remove` are declared, handled through P7.48's service and classified; changing a period is for managers and partners, and a period over 18 months or a second extension within 5 years for partners only, with the exception (§30.7); the writes are refused while read-only; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): add the accounting-period channels`
+
+- [ ] P7.49a Test the accounting-period handlers
+  - Why: C15.29a; 07 §33 (handler tests are the lettered task)
+  - Files: `tests/main/compliance/periods-handlers.test.ts` (new, proposed name)
+  - Depends on: P2.53, P7.49
+  - Acceptance: list and preview work for the roles allowed; save and remove are refused for staff; a period over 18 months is refused for a manager and accepted for a partner with the exception; writes are refused while read-only.
+  - Verify: `npm test -- tests/main/compliance/periods-handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/accounting-periods`
+  - Commit: `test(compliance): cover the accounting-period handlers`
+
+- [ ] P7.50 Build the Accounting periods card and the Change dialog
+  - Why: C15.30; 07 §36.7 (the screens), `period_change_assumed`
+  - Files: `src/renderer/src/screens/compliance/periods/useAccountingPeriods.ts` (new, proposed name), `src/renderer/src/screens/compliance/periods/AccountingPeriodsView.tsx` (new, proposed name), `src/renderer/src/screens/compliance/periods/ChangePeriodView.tsx` (new, proposed name)
+  - Depends on: P2.53, P7.49a
+  - Acceptance: the card lists each period with its source; *Change the accounting period…* (managers) offers three modes (this period only; change the year end from now on; the year end was recorded wrongly), requires the AA01 date for a shortened or extended change, offers the 7-day option, shows the validation and the VAT warning, and previews the rows moved, added, retired and removed; an assumed-shortened period offers *Confirm as shortened* and *It was extended*, each opening the Change dialog prefilled; the presenters are visual only.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): add the Accounting periods card and Change dialog`
+
+- [ ] P7.50a Wire the periods card, the year-end hint and the Stop offer, with renderer tests
+  - Why: C15.30a; 07 §36.7 (the screens), §36.5 (choosing Ceased or Dissolved offers *Stop deadlines…*)
+  - Files: `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (the container from P3.126), `src/renderer/src/screens/clients/ClientEditDialogView.tsx` (after P3.72), `tests/renderer/compliance/periods.test.tsx` (new, proposed name)
+  - Depends on: P2.53, P7.50, P7.44, P3.126, P3.72
+  - Acceptance: the card sits on the client file's Deadlines tab; the client edit dialog's year end carries a hint pointing to the card; choosing Ceased or Dissolved offers *Stop deadlines…*; renderer tests cover the card, the three modes and the offer.
+  - Verify: `npm test -- tests/renderer/compliance/periods.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): show accounting periods on the client file`
+
+- [ ] P7.51 Propose the final CT period when a stop records a trading stop
+  - Why: C15.31; 07 §36.5 (the final CT period); OD-54
+  - Files: `src/main/records/compliance/stop.ts`, `tests/main/compliance/stop.test.ts`
+  - Depends on: P2.53, P7.42, P7.48
+  - Acceptance: when `trading_ceased_on` is given, the stop proposes by default a CT-scope period from the start of the running CT period to the trading stop (change `final`, origin `stop`), never ending on a strike-off or dissolution date; a person may decline it with a reason; when declined, or when a trading stop exists without one, the plan problem `ct_period_ends_on_stop` shows; the open CT rows move onto it in place; undo removes it unless a filed row depends on it. Tests cover the §36.5 examples (year end 31 Mar, trading stopped 31 Dec 2026: payment 1 Oct 2027, CT600 31 Mar 2028; trading stopped 30 Jun 2026, dissolved 31 Dec 2026, year end 31 Dec: period 1 Jan – 30 Jun 2026, payment 1 Apr 2027, CT600 31 Dec 2027).
+  - Verify: `npm test -- tests/main/compliance/stop.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-final-ct-period`
+  - Commit: `feat(compliance): propose the final CT period on a trading stop`
+
+- [ ] P7.52 Add the pure Companies House cross-check
+  - Why: C15.32; 07 §36.7 (Companies House cross-check); OD-27 (a)
+  - Files: `src/shared/domain/accounting-periods.ts`, `tests/shared/compliance/accounting-periods.test.ts`
+  - Depends on: P2.53, P7.46, P7.7a
+  - Acceptance: a pure function compares the periods and accounts due dates with Companies House's facts and returns `ch_period_differs` and `ch_due_differs`, only when the data is under 30 days old; nothing is applied automatically; tested.
+  - Verify: `npm test -- tests/shared/compliance/accounting-periods.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/ch-period-check`
+  - Commit: `feat(compliance): compare accounting periods with Companies House`
+
+- [ ] P7.52a Extend the Companies House fact source with made-up-to, the last period and the cessation date
+  - Why: C15.32a; 07 §36.7, §36.5 (`date_of_cessation`, `companies-house/client.ts:150`)
+  - Files: `src/main/integrations/companies-house/facts.ts`, `src/main/integrations/companies-house/client.ts`, `tests/main/integrations/ch-facts.test.ts`
+  - Depends on: P2.53, P7.7b
+  - Acceptance: the P7.7b fact source also supplies the next made-up-to date, the last accounting period and `date_of_cessation`; tested with a recorded response.
+  - Verify: `npm test -- tests/main/integrations/ch-facts.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/ch-period-check`
+  - Commit: `feat(integrations): supply periods and cessation from Companies House`
+
+- [ ] P7.52b Show the cross-check in the period list and preview
+  - Why: C15.32b; 07 §36.7
+  - Files: `src/main/records/compliance/periods.ts`, `tests/main/compliance/periods.test.ts`
+  - Depends on: P2.53, P7.48, P7.52, P7.52a, P7.35
+  - Acceptance: list and preview carry `ch_period_differs` with *Record Companies House's period* (prefilled, origin `companies_house`) and `ch_due_differs` with *Use Companies House's date* (an override); neither is applied automatically; tested.
+  - Verify: `npm test -- tests/main/compliance/periods.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/ch-period-check`
+  - Commit: `feat(compliance): offer Companies House's period and date`
+
+- [ ] P7.52c Suggest Companies House's cessation date in the stop preview
+  - Why: C15.32c; 07 §36.5; OD-27 (a)
+  - Files: `src/main/records/compliance/stop.ts`, `tests/main/compliance/stop.test.ts`
+  - Depends on: P2.53, P7.42, P7.52a
+  - Acceptance: for a company or LLP, `previewStop` returns Companies House's cessation date as the suggested `ceased_on`; it is never applied by itself; tested.
+  - Verify: `npm test -- tests/main/compliance/stop.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/ch-period-check`
+  - Commit: `feat(compliance): suggest Companies House's cessation date for a stop`
+
+- [ ] P7.52d Show the Companies House notes on the periods card and the suggested stop date
+  - Why: C15.32d; 07 §36.7 (the card), §36.5
+  - Files: `src/renderer/src/screens/compliance/periods/AccountingPeriodsView.tsx`, `src/renderer/src/screens/compliance/stop/StopDeadlinesView.tsx`, `tests/renderer/compliance/periods.test.tsx`
+  - Depends on: P2.53, P7.50a, P7.44, P7.52b, P7.52c
+  - Acceptance: the card shows the Companies House notes with their two buttons; the stop dialog prefills the suggested date for a person to confirm; renderer tests cover both.
+  - Verify: `npm test -- tests/renderer/compliance/periods.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-period-check`
+  - Commit: `feat(compliance): show Companies House notes on periods and stops`
+
+- [ ] P7.52e Add health check H15
+  - Why: C15.32e; 07 §36.9
+  - Files: `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P2.53, P7.52b, P7.18
+  - Acceptance: `deadlineHealth()` gains H15, periods or due dates differing from Companies House; tested.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/ch-period-check`
+  - Commit: `feat(compliance): count Companies House differences in the health check`
+
+- [ ] P7.53 Prove that a re-import never merges into a manual row
+  - Why: C15.33; 07 §36.6 (the engine matches by natural key whatever the origin, `engine.ts:352-355`)
+  - Files: `tests/main/import/workbook.test.ts`, `src/main/import/core/project.ts`
+  - Depends on: P2.53, P7.34
+  - Acceptance: a test adds a manual row on a key the workbook also gives, re-imports, and asserts the manual row is unchanged (origin, rule, due date, basis); a guard in `project.ts` is added only if the test fails.
+  - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
+  - Note: the matching is in `src/main/import/core/engine.ts`, which 07 does not list; if the guard cannot live in `project.ts`, that file would be needed.
+  - Branch: `fix/reimport-manual-rows`
+  - Commit: `test(import): prove a re-import never merges into a manual deadline` (or `fix(import): never merge a re-import into a manual deadline` if the guard is added)
+
+---
+
+## Phase 8 — Part C: the HMRC integration (after P2.53 and OD-30)
+
+Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
+- the HMRC foundation, in the sandbox first: OAuth, the sealed token store, fraud-prevention headers, one retry policy (§26.3) and the API log;
+- agent authorisation;
+- VAT (MTD) with Check a UK VAT number;
+- synchronisation, reconciliation and verification: the shadow run, the two-phase circuit breaker and the frozen feed;
+- MTD Income Tax, read-only;
+- production readiness;
+- the documents.
+
+**Gate.** No code task may start before P2.53 is ticked (`CLAUDE.md`), and none before OD-30 (lift the PRD non-goal) is recorded in `07_Onboarding_Corrections.md` §32. P8.101 brings `01_PRD.md` in line first, and every code task here depends on it. The document tasks need only their decisions and the tasks they name, so the build order puts P8.101–P8.104, P8.107 and P8.108 in Stage 0.
+
+**Rules that apply to every task.**
+- **HMRC deadline data.** It reaches deadlines only through the shadow run, then a small pilot group, then everyone (`hmrc.feedsDeadlines` off → pilot → all). A partner records a sign-off before each step (OD-47).
+- **When the feed stops.** HMRC's deadlines are kept, never deleted (OD-48).
+- **VAT numbers.** One VAT number feeds one client; VAT group members are flagged, not given duplicate returns (OD-49).
+- **Earlier returns.** Returns HMRC shows from before the practice took the client on are labelled "before your time" and kept out of its figures (OD-50).
+- **Filing.** A VAT return is filed only after the client's approval has been recorded (OD-51).
+- **Old VAT history.** Before HMRC is connected, it is tidied with *Treat as history* only, so HMRC can fill in the real filing dates (OD-52).
+
+**Order.** P8.101 is listed first because every other task depends on it. Where a task depends on one listed after it (P8.1 on P8.20, P8.42 on P8.47 and P8.48, P8.60 on P8.60a, P8.63b on P8.64, P8.93 and P8.98 on P8.105), do the dependency first, even on a shared branch.
+
+**Migrations.** They are 1210–1229 in the integrations range, numbered in build order. Each migration has its own data-dictionary task, which also adds the `05_Schema.md` entry; the two are one unit. HMRC data is deleted with the client (ON DELETE CASCADE), except filed-return receipts (§26.6).
+
+**Channels.** A channel is declared, handled and classified in the access matrix in one task; `tests/contract.test.ts` is never edited (07 §33).
+
+**Owner actions.** Tasks marked *owner action* (HMRC approvals, the production pilot) are done by the owner and recorded in `docs/PASSES.md`. They are not code.
+
+### First: the PRD (C14.1, from 8G)
+
+- [ ] P8.101 Bring `01_PRD.md` in line with Part C
+  - Why: C14.1; 07 §31 items 1, 2, 5 and 14, §30.7; OD-30, OD-31, OD-33, OD-36, OD-37, OD-38, OD-46, OD-53; opens GAP-19, GAP-20, GAP-21
+  - Files: `docs/01_PRD.md` — documentation only
+  - Depends on: OD-30, OD-31, OD-36, OD-37, OD-38, OD-46, OD-53; OD-33 for the "second factor" row
+  - Acceptance: §7 and §4.6 lifted per OD-30 (HMRC filing and MTD through HMRC APIs no longer a non-goal; "the app makes no HMRC API call" removed) and OD-38 (the app may start HMRC's own payment journey and read its status, never takes card or bank details or moves money); if OD-33 (b), the §7 row reads "Single sign-on and passkeys"; §8 reads "works offline; HMRC and Companies House are optional connections"; §6.3 lists Disconnect and the API log export as open while read-only; §4.6's horizon per OD-46 (every period that has started, everything due within a year, and the next period after each one closed) with stories for adding a deadline, stopping deadlines and changing the accounting period (§36); §4.5 `ceased_on`; §3.2 rows for OD-53 and §30.7; US-HMRC stories under §4.14; gaps GAP-19 (no current-period deadlines from the workbook: DC-1 to DC-8), GAP-20 (no HMRC data), GAP-21 (no second factor for HMRC, linking GAP-06); KL rows for the rate limit and the market window.
+  - Verify: `git diff --name-only` lists only `docs/01_PRD.md`
+  - Branch: `docs/hmrc-prd`
+  - Commit: `docs(prd): lift the HMRC non-goal and add Part C's stories and gaps`
+
+### 8A. HMRC foundation in the sandbox (C7)
+
+- [ ] P8.1 Add the HMRC configuration and its settings group
+  - Why: C7.1; 07 §25.3, §26.1, §26.5, §26.6; GAP-20
+  - Files: `src/main/integrations/hmrc/config.ts` (new, proposed name), `src/main/integrations/hmrc/settings.ts` (new, proposed name), `tests/main/integrations/hmrc/settings.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, OD-32, P8.20
+  - Acceptance: `config.ts` holds the two environments (`sandbox`, `production`) as separate profiles with their base URLs, one pinned version per API (sent as `Accept: application/vnd.hmrc.<version>+json`), the registered redirect URI `http://localhost:8095/hmrc-callback` (fallbacks 8096–8099 only if registered, A3) and the scopes asked for up front: `read:vat`, `write:vat`, the five Agent Authorisation scopes and `hello`, plus `read:self-assessment` only if the production application is already subscribed; `settings.ts` is the HMRC settings group, with sealed values (the client secret) in `*_enc` keys sealed with `field-crypto`, in the pattern of `src/main/integrations/companies-house/settings.ts:23-24`; no read returns a sealed value; the test covers both environments, the scope list and the sealed keys.
+  - Verify: `npm test -- tests/main/integrations/hmrc/settings.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-config`
+  - Commit: `feat(integrations): add the HMRC configuration and settings group`
+
+- [ ] P8.1a Deliver the sealed production client secret with the licence
+  - Why: C7.1a; 07 §31 item 6, OD-32 (a)
+  - Files: `tools/licence-generator/issue.ts`, `src/main/licence/format.ts`, `tests/main/licence/format.test.ts` (as the design pass settles)
+  - Depends on: P2.53, OD-30, P8.101, P8.1, OD-32 (a)
+  - Acceptance: a short design pass is recorded first (the licence format version, the generator, rotation); then the licence carries the production client secret sealed, a licence update rotates it, and the risk of a secret shipped to every firm is recorded; `tests/main/licence/format.test.ts` passes.
+  - Note: the file list is provisional until the design pass, which has no task of its own.
+  - Verify: `npm test -- tests/main/licence/format.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-licence-secret`
+  - Commit: `feat(licence): carry the sealed HMRC client secret in the licence`
+
+- [ ] P8.1b Ask for `read:self-assessment` in production, and tell a connection made without it to reconnect
+  - Why: C7.1; 07 §25.3 (the scopes row: adding R2's scope later forces a new grant with 2-step verification, and the release says so); OD-31; the build order's review (pass 26)
+  - Files: `src/main/integrations/hmrc/config.ts`, `src/main/integrations/hmrc/connections.ts`, `tests/main/integrations/hmrc/settings.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.1, P8.6, P8.99
+  - Acceptance: the production profile asks for `read:self-assessment` with R1's scopes, now that the production application is subscribed to the Income Tax APIs (P8.99); a production connection whose granted scopes (`hmrc_connections`, P8.5) lack a scope the profile asks for keeps working for VAT, shows "Reconnect to HMRC to read Income Tax" and makes no Income Tax call until a partner reconnects; the sandbox profile is unchanged; tests cover both profiles and a connection granted before the change.
+  - Verify: `npm test -- tests/main/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-income-tax-scope`
+  - Commit: `feat(integrations): ask for the Income Tax scope in production`
+
+- [ ] P8.2 Add `HmrcPlatform`
+  - Why: C7.2; 07 §26.2 item 2, §26.4, §25.3 (TLS, no call from the renderer)
+  - Files: `src/main/integrations/hmrc/platform.ts` (new, proposed name), `tests/main/integrations/hmrc/platform.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P2.8
+  - Acceptance: `HmrcPlatform` gives the OD-16 transport of P2.8; `openBrowser` opens the system browser only at HMRC's two authorise URLs and a checked payment redirect, and refuses anything else; it reads the displays and window size (Electron `screen` and the main window), the OS facts (`os.networkInterfaces()`, the system offset, the OS user, maker and model through `reg.exe` on Windows and `sysctl hw.model` on macOS, no new dependency); the device id is a UUID made once per device and kept outside the data folder at `%ProgramData%\Bitopi\AETERNA CRM\device-id`, falling back to the per-user `HKCU\Software\Bitopi\AETERNA CRM` value the licence store uses (`src/main/licence/store.ts:201`) with the fallback logged, and an outside file elsewhere (`:232-236`); it is never the database's `install_id`; the test covers the allow-list and the device-id fallback.
+  - Verify: `npm test -- tests/main/integrations/hmrc/platform.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-platform`
+  - Commit: `feat(integrations): add the HMRC platform layer`
+
+- [ ] P8.3 Add PKCE and the loopback listener
+  - Why: C7.3; 07 §25.3 (OAuth rules), §26.2 items 2–3
+  - Files: `src/main/integrations/hmrc/oauth/pkce.ts` (new, proposed name), `src/main/integrations/hmrc/oauth/loopback.ts` (new, proposed name), `tests/main/integrations/hmrc/oauth.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101
+  - Acceptance: PKCE S256 verifier and challenge and a random `state`; a one-shot listener on `127.0.0.1` and `::1`, port 8095, path `/hmrc-callback`, waiting 10 minutes; fallback ports 8096–8099 tried in order only if registered (A3); a busy port gives "Port 8095 is in use by another program"; a wrong `state` is refused; `error=access_denied` gives the friendly page and "HMRC sign-in was cancelled"; the friendly page says "You can close this window and return to AETERNA CRM."; the structure follows `src/main/email/microsoft.ts:63-81`, `:148-229`.
+  - Verify: `npm test -- tests/main/integrations/hmrc/oauth.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-oauth`
+  - Commit: `feat(integrations): add PKCE and the HMRC loopback listener`
+
+- [ ] P8.4 Build the authorise URL, exchange the code and get client-credentials tokens
+  - Why: C7.4; 07 §25.3, §26.2 items 2, 3 and 5
+  - Files: `src/main/integrations/hmrc/oauth/authorize.ts` (new, proposed name), `src/main/integrations/hmrc/oauth/client-credentials.ts` (new, proposed name), `tests/main/integrations/hmrc/oauth.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.3
+  - Acceptance: the authorise URL carries the PKCE challenge, `state`, the scopes of §25.3 and the registered redirect URI, and never the client secret; the code is exchanged at once with the verifier and the secret; the client-credentials token for application-restricted calls is kept in memory for its 4 hours, with no refresh token; tests use a fake token endpoint.
+  - Verify: `npm test -- tests/main/integrations/hmrc/oauth.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-oauth`
+  - Commit: `feat(integrations): add the HMRC authorise URL and token exchange`
+
+- [ ] P8.5 Add the `hmrc_connections` table (integrations migration 1210)
+  - Why: C7.5; 07 §27.2 row 1210, §26.2 item 4, §26.5
+  - Files: `src/main/db/migrations/1200_integrations/1210_hmrc_connections.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P1.28
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`), the ARN, the granted scopes, `refresh_token_enc` (sealed, with `encryptedCheck()`; context `hmrc_connections.refresh_token`), granted at, grant expires at (+18 months), last refreshed, status CHECK `connected` / `needs_reconnect` / `disconnected`, who connected, and the refresh lease (owner, started); one row per account, several accounts allowed; no access-token column; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.5a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-connections`
+  - Commit: `feat(integrations): add the hmrc_connections table`
+
+- [ ] P8.5a Describe `hmrc_connections` in the data dictionary and the schema document
+  - Why: C7.5a; 07 §27.2; `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14-19`)
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.5
+  - Acceptance: a `TableSpec` for `hmrc_connections` in which the sealed refresh token is never shown; `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.5: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-connections`
+  - Commit: `feat(integrations): describe hmrc_connections in the data dictionary`
+
+- [ ] P8.6 Add connections and the token refresh
+  - Why: C7.6; 07 §25.3 (single-use refresh token, 18-month grant), §26.2 items 4 and 6, §26.3 (400 `invalid_grant`), §28 (refresh race, crash after rotation, grant expiry)
+  - Files: `src/main/integrations/hmrc/connections.ts` (new, proposed name), `src/main/integrations/hmrc/oauth/refresh.ts` (new, proposed name), `tests/main/integrations/hmrc/refresh.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.5a
+  - Acceptance: one async lock per connection, every caller sharing one refresh promise; refresh 5 minutes before expiry; the new refresh token is sealed and written synchronously before the new access token is used; the access token is kept in memory only; "Refresh operation is already in progress" waits 2 s and reads the row again; `invalid_grant` sets `needs_reconnect`; tests: 20 concurrent calls with an expired token make exactly one token request and the stored token is the last issued; a save that throws after rotation leaves *needs reconnect* at the next start with no error dialog; an injected clock at +17 and +18 months.
+  - Verify: `npm test -- tests/main/integrations/hmrc/refresh.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-connections`
+  - Commit: `feat(integrations): add HMRC connections and the locked token refresh`
+
+- [ ] P8.7 Add the waiting limiter, `HmrcError` and the error-code mapper
+  - Why: C7.7; 07 §25.3 (3 requests per second; error format), §26.3, §26.7
+  - Files: `src/main/integrations/hmrc/http/limiter.ts` (new, proposed name), `src/main/integrations/hmrc/http/errors.ts` (new, proposed name), `src/shared/domain/hmrc/errors.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101
+  - Acceptance: the limiter makes callers wait for a token, pacing about 1 request per second sustained with bursts of at most 3 for a person's own action; `HmrcError` carries HMRC's `{code, message, errors[]}`; `src/shared/domain/hmrc/errors.ts` maps every documented code to a plain sentence and an action. Tests are P8.7a.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-http`
+  - Commit: `feat(integrations): add the HMRC limiter and error mapper`
+
+- [ ] P8.7a Test the limiter and the error mapper
+  - Why: C7.7a; 07 §28 (429 throttling), §29.9 (fault injection)
+  - Files: `tests/main/integrations/hmrc/limiter.test.ts` (new, proposed name), `tests/shared/integrations/hmrc/errors.test.ts` (new, proposed name)
+  - Depends on: P8.7
+  - Acceptance: with a fake clock, never more than 3 calls in a second; each documented code gives its sentence and action.
+  - Verify: `npm test -- tests/main/integrations/hmrc/limiter.test.ts tests/shared/integrations/hmrc/errors.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-http`
+  - Commit: `test(integrations): cover the HMRC limiter and error mapper`
+
+- [ ] P8.8 Encode and collect the fraud-prevention headers
+  - Why: C7.8; 07 §26.4 (the collectors and KB §C5 encoding), §28 (a fraud header cannot be collected)
+  - Files: `src/main/integrations/hmrc/fph/encode.ts` (new, proposed name), `src/main/integrations/hmrc/fph/collect.ts` (new, proposed name), `tests/main/integrations/hmrc/fph.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.2
+  - Acceptance: encoding is US-ASCII with values percent-encoded and separators not, IPv6 values and MACs percent-encoded and commas not, timestamps `yyyy-MM-ddThh:mm:ss.sssZ`; each collector of §26.4 (from `HmrcPlatform`, read immediately before each request for local IPs and MACs) returns a value or a reason and never a faked value; `Gov-Client-Multi-Factor` collects nothing today; `Gov-Vendor-Product-Name` comes from `PRODUCT_NAME` (`src/shared/product.ts`); `Gov-Vendor-Version` is `aeterna-crm=<app version from the build>`, never the Electron or Node version; tests cover the encoding and a collector that throws.
+  - Verify: `npm test -- tests/main/integrations/hmrc/fph.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-fph`
+  - Commit: `feat(integrations): encode and collect the HMRC fraud-prevention headers`
+
+- [ ] P8.9 Expose the licence key's hash
+  - Why: C7.9; 07 §26.4 (`Gov-Vendor-License-IDs`), OD-37
+  - Files: `src/main/licence/service.ts`, `src/main/licence/gate.ts`, `tests/main/licence/service.test.ts`
+  - Depends on: P2.53, OD-30, P8.101
+  - Acceptance: `activeKeyHash()` in the licence service returns the SHA-256 hex of the canonical licence key, and nothing on the trial (no key); the gate exposes it as `currentLicenceHash()`; the key itself is never returned; `tests/main/licence/service.test.ts` covers both.
+  - Verify: `npm test -- tests/main/licence/service.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-fph`
+  - Commit: `feat(licence): expose the active licence key's hash`
+
+- [ ] P8.9a Build the header sets by connection method
+  - Why: C7.9a; 07 §26.4, OD-39
+  - Files: `src/main/integrations/hmrc/fph/headers.ts` (new, proposed name), `tests/main/integrations/hmrc/fph.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.8, P8.9, OD-39
+  - Acceptance: `DESKTOP_APP_DIRECT` (anything a person starts) sends the 14 headers of KB §C3; `BATCH_PROCESS_DIRECT` (the background sync) sends the batch set of 11 (no Multi-Factor, Screens or Window-Size); `Gov-Vendor-License-IDs` is `aeterna-crm=<currentLicenceHash()>`, percent-encoded; `Gov-Client-User-IDs` is `os=<OS user>&aeterna-crm=<CRM user id>`; in production a header may be left out or sent empty only when it is on HMRC's agreed list, otherwise the set reports the call blocked; in the sandbox it is left out; every omission is reported; tests cover both methods, an agreed omission in production, and a collector that throws in the sandbox and in production.
+  - Verify: `npm test -- tests/main/integrations/hmrc/fph.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-fph`
+  - Commit: `feat(integrations): build the HMRC header sets by connection method`
+
+- [ ] P8.10 Add the `hmrc_api_log` table (integrations migration 1211)
+  - Why: C7.10; 07 §27.2 row 1211, §26.3 (what the API log keeps), OD-44
+  - Files: `src/main/db/migrations/1200_integrations/1211_hmrc_api_log.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.5a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) and one row per HTTP attempt: time, run, connection, user (null for batch), client, API and version, method, path template, status, error code, correlation id, duration, attempt, connection method, omitted headers, `Deprecation` / `Sunset`, test scenario; no column for a token, body, period key, VRN or NINO; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.10a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-client`
+  - Commit: `feat(integrations): add the hmrc_api_log table`
+
+- [ ] P8.10a Describe `hmrc_api_log` in the data dictionary and the schema document
+  - Why: C7.10a; 07 §27.2 (dictionary: managers; kept 24 months); `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.10
+  - Acceptance: a `TableSpec` for `hmrc_api_log` browsable by managers; `05_Schema.md` describes the table in the per-table form with its 24-month retention; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.10: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-client`
+  - Commit: `feat(integrations): describe hmrc_api_log in the data dictionary`
+
+- [ ] P8.11 Add `HmrcClient` and the API log writer
+  - Why: C7.11; 07 §26.3 (the pipeline and the one retry policy), §28
+  - Files: `src/main/integrations/hmrc/http/client.ts` (new, proposed name), `src/main/integrations/hmrc/api-log.ts` (new, proposed name), `tests/main/integrations/hmrc/client.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.6, P8.7a, P8.9a, P8.10a, P2.8
+  - Acceptance: every call runs limiter → token → fraud headers for the call's connection method → `Accept` for the API → 30 s `AbortSignal` timeout → the OD-16 transport → map the result, with the §26.3 table as the one retry policy: 2xx parsed with `Deprecation`, `Sunset` and `Link` captured; 401 refreshes once and retries once, then probes with `/hello/user` and treats a successful probe as a client routing problem; 400 `invalid_grant` gives `needs_reconnect`; 403 and 404 as the table; 429 full-jitter back-off (base 2 s, cap 120 s, up to 5 tries); 500/502/504 and network errors on reads retried twice; 503 stops the run; a POST is never retried; every attempt writes an `hmrc_api_log` row that never holds a token, body, VRN or NINO; tests with a fake HTTP layer and an injected clock (two 500s then 200 succeeds; 401 with a successful and a failed probe; 429; 503).
+  - Verify: `npm test -- tests/main/integrations/hmrc/client.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-client`
+  - Commit: `feat(integrations): add the HMRC client pipeline and API log`
+
+- [ ] P8.11a Notify partners of a deprecated HMRC API version
+  - Why: C7.11a; 07 §30.6 (`hmrc.deprecation`), §28 (an HMRC API version is deprecated)
+  - Files: `src/main/integrations/hmrc/notices.ts` (new), `src/main/integrations/hmrc/http/client.ts`, `tests/main/integrations/hmrc/notices.test.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.11
+  - Acceptance: a captured `Deprecation` or `Sunset` header raises `hmrc.deprecation` to partners once per API version; a fixture with the headers gives one notification and a second call gives none.
+  - Verify: `npm test -- tests/main/integrations/hmrc/notices.test.ts tests/main/integrations/hmrc/client.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-client`
+  - Commit: `feat(integrations): notify partners of deprecated HMRC API versions`
+
+- [ ] P8.12 Add the Hello World and Test Fraud Prevention Headers clients
+  - Why: C7.12; 07 §26.2 item 5, §26.4 (Diagnostics), §30.1 (Diagnostics)
+  - Files: `src/main/integrations/hmrc/apis/hello.ts` (new, proposed name), `src/main/integrations/hmrc/apis/test-fph.ts` (new, proposed name), `tests/main/integrations/hmrc/apis.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.11
+  - Acceptance: Hello World `/hello/world` (open), `/hello/application` (client-credentials token) and `/hello/user` (user token, scope `hello`); the Test Fraud Prevention Headers client calls `/validate` and `validation-feedback` for `vat-mtd` and each Income Tax API, in the sandbox only; versions pinned; tests replay fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/apis.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-client`
+  - Commit: `feat(integrations): add the HMRC Hello World and fraud-header test clients`
+
+- [ ] P8.13 Add an empty `hmrcChannels` table to the integrations contract
+  - Why: C7.13; 07 §26.1 (Contract)
+  - Files: `src/shared/contracts/hmrc.ts` (new), `src/shared/contracts/integrations.ts`
+  - Depends on: P2.53, OD-30, P8.101
+  - Acceptance: `HmrcContract` and `hmrcChannels … satisfies ChannelTable`, empty, spread into the integrations contract; `src/shared/ipc/contract.ts` and the preload are untouched; compliance's `hmrc.list`, `hmrc.get`, `hmrc.save` and `hmrc.delete` stay where they are; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-contract`
+  - Commit: `feat(integrations): add the HMRC channel table scaffold`
+
+- [ ] P8.13a Add an empty `registerHmrcHandlers()`
+  - Why: C7.13a; 07 §26.1 (Main process)
+  - Files: `src/main/ipc/hmrc.ts` (new), `src/main/ipc/integrations.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.13
+  - Acceptance: `registerHmrcHandlers()` is called from `registerIntegrationsHandlers()`; `src/main/ipc/register-all.ts` is untouched; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-contract`
+  - Commit: `feat(integrations): add the HMRC handler registration scaffold`
+
+- [ ] P8.14 Add the `hmrcConnection.*` channels with their handlers and access classification
+  - Why: C7.14; 07 §26.1, §26.2, §30.1, §30.7, OD-36, OD-37; §33 (channels)
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.12, P8.13a, P1.42
+  - Acceptance: `hmrcConnection.settings`, `hmrcConnection.saveSettings`, `hmrcConnection.status`, `hmrcConnection.connect`, `hmrcConnection.disconnect`, `hmrcConnection.testConnection`, `hmrcConnection.testHeaders` and `hmrcConnection.diagnostics` are declared, handled and classified in this task; inputs are checked with `src/main/ipc/input.ts`; role checks in main as §30.7: viewing Settings → HMRC is managers and partners, connect, reconnect, disconnect and the secret are partners with `requireRecentReauth` (`src/main/auth/reauth.ts:68-75`); no result carries a token, the secret (only its last four characters, in development builds) or a raw HMRC body; `tests/contract.test.ts` passes unchanged and the access-matrix test classifies every new channel. `hmrcConnection.connect` against production is refused while the licence is the trial (no entered licence; OD-37), and the sandbox stays open; changing the environment through `hmrcConnection.saveSettings` is partners only with `requireRecentReauth` (§26.5, §30.1).
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-contract`
+  - Commit: `feat(integrations): add the HMRC connection channels`
+
+- [ ] P8.14a Test the connection handlers and keep Disconnect open while read-only
+  - Why: C7.14a; 07 §30.7 (read-only), OD-37; §33 (channels)
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts` (new), `src/shared/contracts/hmrc.ts` (the flag), `tests/main/licence/handlers.test.ts`; `docs/01_PRD.md` §6.3 — the document edit is not a code file
+  - Depends on: P8.14, P1.55
+  - Acceptance: handler tests cover the role and re-auth checks of §30.7 for every `hmrcConnection.*` channel; `hmrcConnection.disconnect` is flagged `allowWhenReadOnly`, added to P1.55's pinned list in `tests/main/licence/handlers.test.ts` and listed in `01_PRD.md` §6.3; every other HMRC write is refused while read-only. Tests: a production connect on the trial is refused, and a manager's environment change is refused.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/main/licence/handlers.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-contract`
+  - Commit: `feat(integrations): keep HMRC disconnect open while read-only, with handler tests`
+
+- [ ] P8.15 Add the HMRC events
+  - Why: C7.15; 07 §26.1 (Events)
+  - Files: `src/shared/ipc/events.ts`, its test
+  - Depends on: P2.53, OD-30, P8.101, P8.13
+  - Acceptance: `hmrcConnection.changed`, `hmrcSync.progressed` and `hmrcData.changed` in the integrations block of `src/shared/ipc/events.ts` (integrator file); `tests/contract.test.ts` passes unchanged.
+  - Note: 07 says "its test", but no test file for `events.ts` exists; event names are checked by `tests/contract.test.ts:65`, which §33 says is never edited. The test file has to be named before this task starts.
+  - Verify: `npm test -- tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-contract`
+  - Commit: `feat(integrations): add the HMRC events`
+
+- [ ] P8.16 Build Settings → HMRC: hook, presenter and container
+  - Why: C7.16; 07 §30.1, §25.4 (connect screen text), §26.1 (Renderer), §26.5
+  - Files: `src/renderer/src/screens/hmrc/settings/useHmrcSettings.ts` (new), `src/renderer/src/screens/hmrc/settings/HmrcSettingsView.tsx` (new), `src/renderer/src/screens/settings/HmrcSection.tsx` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.14
+  - Acceptance: the hook calls the `hmrcConnection.*` channels; the view is visual only; the container is thin (`CLAUDE.md` *State Separation*); the header shows the environment badge (**Sandbox** amber, **Production** green) and the connected agent services account; the connection card shows *Connected*, *Needs reconnecting* or *Not connected*, the agent reference number, scopes granted, "Authority ends on {date}", who connected and when, one card per connection; **Connect to HMRC** / **Reconnect** carry the §25.4 connect-screen notice above the button; **Disconnect** says "To withdraw the authority at HMRC as well, use HMRC's *Manage authority* page", with the link; credentials read-only in packaged builds and **Replace…** in development builds; loading "Reading the HMRC connection…", empty "Not connected to HMRC", error `LoadProblem` "The HMRC settings couldn't be read" with Try again.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `feat(integrations): add the Settings → HMRC section`
+
+- [ ] P8.16a List the HMRC section in Settings, with its test
+  - Why: C7.16a; 07 §30.1; §33 (smoke)
+  - Files: `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/integrations/hmrc/settings.test.tsx` (new)
+  - Depends on: P8.16
+  - Acceptance: section `hmrc` in `SETTINGS_SECTIONS` (integrator file), visible to managers and partners; the test covers the loading, empty, error and connected states; `npm run smoke` visits the section by itself (`e2e/smoke.mjs:33-34`), so `e2e/smoke.mjs` is not edited.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/settings.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `feat(integrations): list the HMRC section in Settings`
+
+- [ ] P8.16b Add the `hmrcApiLog.*` channels with their handlers and access classification
+  - Why: C7.16b; 07 §26.3 (the API log), §30.1 (API log), §30.7
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.14a, P1.42
+  - Acceptance: `hmrcApiLog.list` (filterable by date, API, status, error code and client) and `hmrcApiLog.export`, declared, handled and classified in this task; managers and partners only; `tests/contract.test.ts` passes unchanged and the access-matrix test classifies both. `hmrcApiLog.list` is `kind: 'read'` and `hmrcApiLog.export` is `kind: 'write'` (as `audit.exportCsv`, `src/shared/contracts/aml.ts:895`), so P8.16c's `allowWhenReadOnly` flag passes `tests/contract.test.ts:58-60`.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `feat(integrations): add the HMRC API log channels`
+
+- [ ] P8.16c Test the API log handlers and keep the export open while read-only
+  - Why: C7.16c; 07 §30.7 (read-only), OD-37
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`, `src/shared/contracts/hmrc.ts` (the flag), `tests/main/licence/handlers.test.ts`; `docs/01_PRD.md` §6.3 — the document edit is not a code file
+  - Depends on: P8.16b, P1.55
+  - Acceptance: handler tests cover the role checks for both channels; `hmrcApiLog.export` is flagged `allowWhenReadOnly`, added to P1.55's pinned list and listed in `01_PRD.md` §6.3.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/main/licence/handlers.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `feat(integrations): keep the HMRC API log export open while read-only, with handler tests`
+
+- [ ] P8.17 Build the Diagnostics and API log views: hook and presenters
+  - Why: C7.17; 07 §30.1 (Diagnostics, API log), §26.4 (Diagnostics)
+  - Files: `src/renderer/src/screens/hmrc/settings/useHmrcDiagnostics.ts` (new), `src/renderer/src/screens/hmrc/settings/DiagnosticsView.tsx` (new), `src/renderer/src/screens/hmrc/settings/ApiLogView.tsx` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.16a, P8.16c
+  - Acceptance: **Test connection** (the three Hello World calls) in both environments; **Check the fraud-prevention headers** shows the local collector check (each header collected, or its agreed omission) in both environments, HMRC's Test API result in the sandbox only, and in production the link to the Developer Hub's *Fraud prevention* page; deprecation notices with their dates; requests and 429s today; the API log list with its filters and export; presenters are visual only.
+  - Note: neither `HmrcSettingsView.tsx` nor `HmrcSection.tsx` is in this task's list, so 07 names no task that places these views in the section.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `feat(integrations): add the HMRC diagnostics and API log views`
+
+- [ ] P8.17a Test the Diagnostics and API log views
+  - Why: C7.17a; 07 §30.1
+  - Files: `tests/renderer/integrations/hmrc/diagnostics.test.tsx` (new)
+  - Depends on: P8.17
+  - Acceptance: the tests cover the sandbox and production forms of the header check, the deprecation dates, and the API log filters and export.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/diagnostics.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `test(integrations): cover the HMRC diagnostics and API log views`
+
+- [ ] P8.18 Add the sandbox tool clients
+  - Why: C7.18; 07 §26.2 item 5, §26.5
+  - Files: `src/main/integrations/hmrc/apis/test-user.ts` (new, proposed name), `src/main/integrations/hmrc/apis/agent-test-support.ts` (new, proposed name), `tests/main/integrations/hmrc/sandbox-apis.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.11
+  - Acceptance: a Create Test User client (client-credentials token) and an Agent Authorisation Test Support client (open, no token), sandbox only; versions pinned; tests replay fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/sandbox-apis.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sandbox-tools`
+  - Commit: `feat(integrations): add the HMRC sandbox tool clients`
+
+- [ ] P8.18a Add the `hmrcSandbox.*` channels with their handlers and access classification
+  - Why: C7.18a; 07 §26.5 (test tools in development builds only, against the sandbox), §30.7 (Sandbox tools)
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.18, P8.14a, P1.42
+  - Acceptance: the `hmrcSandbox.*` channels exist only in development builds and only against the sandbox, in the `dev.firstUser` pattern (`src/main/ipc/auth.ts:58-59`); partners only, as §30.7; declared, handled and classified in this task; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sandbox-tools`
+  - Commit: `feat(integrations): add the HMRC sandbox channels`
+
+- [ ] P8.18b Test the sandbox handlers
+  - Why: C7.18b; 07 §26.5
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: P8.18a
+  - Acceptance: the tests show the `hmrcSandbox.*` channels refused in a packaged build and against production, and the role check of §30.7.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-sandbox-tools`
+  - Commit: `test(integrations): cover the HMRC sandbox handlers`
+
+- [ ] P8.18c Build the sandbox tools and the scenario picker
+  - Why: C7.18c; 07 §26.5
+  - Files: `src/renderer/src/screens/hmrc/sandbox/useSandboxTools.ts` (new), `src/renderer/src/screens/hmrc/sandbox/SandboxToolsView.tsx` (new), `tests/renderer/integrations/hmrc/sandbox.test.tsx` (new)
+  - Depends on: P8.18b
+  - Acceptance: a hook that calls the `hmrcSandbox.*` channels and a visual-only view with the scenario picker; shown only in development builds; the test covers the development-only rule.
+  - Note: 07 lists no container or mount point for these tools.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/sandbox.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-sandbox-tools`
+  - Commit: `feat(integrations): add the HMRC sandbox tools`
+
+- [ ] P8.19 Add the HMRC boundary tests
+  - Why: C7.19; 07 §26.1, §26.6, §31 item 4, OD-34
+  - Files: `tests/main/integrations/hmrc/boundary.test.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.14
+  - Acceptance: the test fails if any file under `src/main/integrations/hmrc/**` imports the vault; if any channel result carries a token, the secret or a period key; or if the renderer holds an HMRC host.
+  - Verify: `npm test -- tests/main/integrations/hmrc/boundary.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `test/hmrc-boundary`
+  - Commit: `test(integrations): add the HMRC boundary tests`
+
+- [ ] P8.20 Add HMRC's hosts to the egress register
+  - Why: C7.20; 07 §25.3 (calls only from the main process); `04_TRD.md` §10.1
+  - Files: `src/main/app/egress.ts` (created by P2.7; integrator file); `docs/04_TRD.md` §10.1 — the document edit is not a code file
+  - Depends on: P2.53, OD-30, P8.101, P2.7
+  - Acceptance: HMRC's four hosts are in the register and in `04_TRD.md` §10.1; `tests/main/egress.test.ts` passes.
+  - Note: P8.1 depends on this task, because P2.7's egress test fails on HMRC's base URLs in `config.ts` until the hosts are registered.
+  - Verify: `npm test -- tests/main/egress.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-egress`
+  - Commit: `feat(integrations): add HMRC's hosts to the egress register`
+
+### 8B. Agent authorisation (C8)
+
+- [ ] P8.21 Add the `hmrc_relationships` table (integrations migration 1212)
+  - Why: C8.1; 07 §27.2 (1212), §25.1, §26.2 item 6, §27.1 (identity, pilot list); GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1212_hmrc_relationships.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.10a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`); one row per client, service (`MTD-VAT`, `MTD-IT`) and connection, UNIQUE on (client, service, `connection_id`); `connection_id` → `hmrc_connections` ON DELETE SET NULL; the identifier fingerprint (a keyed HMAC, never a plain hash and never the VRN or NINO), agent type, state CHECK (`unknown`, `ok`, `not_authorised`, `not_enrolled`, `insolvent`, `not_found`, `invalid_identifier`, `missing_identifier`, `no_obligations`, `shared_identifier`), since, last attempt, last good, next check after, failures in a row, last error code, the identity confirmation (who, when), and `feeds_deadlines` (0 or 1); any reference to `deadlines` is ON DELETE SET NULL only; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; the generated types carry the new row. One unit with P8.21a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed, `client_id` NOT NULL.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-agent-schema`
+  - Commit: `feat(integrations): add the hmrc_relationships table`
+
+- [ ] P8.21a Describe `hmrc_relationships` in the data dictionary
+  - Why: C8.1a; 07 §27.2 (the migration pair), §33 "Migration pairs are one unit"; `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14-19`)
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.21
+  - Acceptance: a `TableSpec` for `hmrc_relationships` under the integrations domain; the identifier fingerprint is never shown as a value; `tests/main/import/explorer.test.ts` passes. One unit with P8.21: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-agent-schema`
+  - Commit: `feat(integrations): describe hmrc_relationships in the data dictionary`
+
+- [ ] P8.22 Add the `hmrc_invitations` table (integrations migration 1213)
+  - Why: C8.2; 07 §27.2 (1213), §25.1 (HMRC lists only 30 days), §30.4; GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1213_hmrc_invitations.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.21a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding HMRC's request id, client, service, agent type, connection, status, the client's link, expires on, created and updated; the CRM keeps every request (no retention by HMRC's 30-day list); `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; the generated types carry the new row. One unit with P8.22a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-agent-schema`
+  - Commit: `feat(integrations): add the hmrc_invitations table`
+
+- [ ] P8.22a Describe `hmrc_invitations` in the data dictionary
+  - Why: C8.2a; 07 §27.2 (the migration pair), §33; `tests/main/import/explorer.test.ts:14-19`
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.22
+  - Acceptance: a `TableSpec` for `hmrc_invitations` under the integrations domain; `tests/main/import/explorer.test.ts` passes. One unit with P8.22: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-agent-schema`
+  - Commit: `feat(integrations): describe hmrc_invitations in the data dictionary`
+
+- [ ] P8.23 Add `clients.vat_registered_on` (clients migration 0414)
+  - Why: C8.3; 07 §27.2 (outside the range), §30.4 (the VAT known fact), §31 item 9; OD-35 (a)
+  - Files: `src/main/db/migrations/0400_clients/0414_vat_registered_on.ts` (new, proposed name), `src/main/db/migrations/0400_clients/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, OD-35, P1.40
+  - Acceptance: only if OD-35 is answered (a) (otherwise ticked "closed by OD-35" with P8.23a to P8.23d); `clients` gains a nullable civil-date column `vat_registered_on` with `dateCheck()`; existing rows read null; 0411–0413 stay Phase 1's; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; the generated types carry the column. One unit with P8.23a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/vat-registration-date`
+  - Commit: `feat(clients): add the VAT registration date to clients`
+
+- [ ] P8.23a Describe `clients.vat_registered_on` in the data dictionary
+  - Why: C8.3a; 07 §33 (migration pairs); `tests/main/import/explorer.test.ts:14-19`
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.23
+  - Acceptance: the `clients` entry lists `vat_registered_on` as a date labelled "VAT registration date"; `tests/main/import/explorer.test.ts` passes. One unit with P8.23: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the `vat_registered_on` column in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/vat-registration-date`
+  - Commit: `feat(clients): describe the VAT registration date in the data dictionary`
+
+- [ ] P8.23b Raise the onboarding gap "VAT registration date" when the VAT service is on
+  - Why: C8.3b; 07 §32 OD-35 (a) (an onboarding gap when the VAT service is on)
+  - Files: `src/main/records/compliance/facts.ts`, `src/main/records/compliance/onboarding.ts`, `tests/main/compliance/onboarding.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.23a
+  - Acceptance: `CLIENT_FACT_COLUMNS` reads `vat_registered_on`; a client with an active VAT service and no VAT registration date shows the onboarding gap "VAT registration date"; a client with the date, or without the VAT service, does not; tests in `onboarding.test.ts` prove both.
+  - Verify: `npm test -- tests/main/compliance/onboarding.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/vat-registration-date`
+  - Commit: `feat(compliance): show a missing VAT registration date as an onboarding gap`
+
+- [ ] P8.23c Carry the VAT registration date on the client record
+  - Why: C8.3c; 07 §32 OD-35 (a), §30.4 (the date is read from the record)
+  - Files: `src/shared/contracts/clients.ts`, `src/main/records/clients/clients.ts`, `src/main/records/clients/rows.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.23a
+  - Acceptance: the client contract carries the field for `vat_registered_on`; create and update accept it as a civil date or null and refuse anything else with the existing civil-date validation; the row mapping reads and writes the column; typecheck passes.
+  - Verify: `npm test -- tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/vat-registration-date`
+  - Commit: `feat(clients): carry the VAT registration date on the client record`
+
+- [ ] P8.23d Add the VAT registration date field to the client form, with tests
+  - Why: C8.3d; 07 §32 OD-35 (a) (a field on the client form)
+  - Files: `src/renderer/src/screens/clients/ClientEditDialog.tsx`, `tests/renderer/clients/screens.test.tsx`, `tests/main/clients/clients.test.ts`
+  - Depends on: P8.23c
+  - Acceptance: the client form shows a "VAT registration date" field; saving sends it; the renderer test enters and clears it; `clients.test.ts` proves a valid date is stored, an invalid one refused and null accepted.
+  - Verify: `npm test -- tests/renderer/clients/screens.test.tsx tests/main/clients/clients.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/vat-registration-date`
+  - Commit: `feat(clients): add the VAT registration date to the client form`
+
+- [ ] P8.24 Write the Agent Authorisation 2.0 client against fixtures
+  - Why: C8.4; 07 §25.1 (Agent Authorisation 2.0, R1)
+  - Files: `src/main/integrations/hmrc/apis/agent-authorisation.ts` (new), `tests/main/integrations/hmrc/agent-authorisation.test.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.11
+  - Acceptance: a hand-written client pinned to version 2.0 in the `Accept` header (`application/vnd.hmrc.2.0+json`), never 1.0; create a request, list, get, cancel, check a relationship, de-authorise; every call goes through `HmrcClient` and sends fraud headers although HMRC does not require them; the relationship check takes `agentType=main` or `supporting` and reads a response with no body; HMRC's named refusals (wrong VRN, VAT registration date, NINO or postcode) come back as typed errors; tests replay fixtures with no network.
+  - Verify: `npm test -- tests/main/integrations/hmrc/agent-authorisation.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-agent-authorisation`
+  - Commit: `feat(integrations): add the HMRC Agent Authorisation client`
+
+- [ ] P8.25 Request, track, cancel, check and de-authorise per connection, keeping the CRM's own history
+  - Why: C8.5; 07 §25.1, §26.2 item 6, §26.3 (401 and 403 rows), §27.1 (identity), §30.4
+  - Files: `src/main/integrations/hmrc/relationships.ts` (new), `tests/main/integrations/hmrc/relationships.test.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.22a, P8.24
+  - Acceptance: a request is made under a chosen connection and stored in `hmrc_invitations` with the client's link and an expiry 21 days on; the CRM's history outlives HMRC's 30-day list; list, get and cancel update the stored row; the check finds the agent type by trying `agentType=main`, then `supporting`, and writes `hmrc_relationships` (state, agent type, last attempt, last good, failures in a row, last error code, `connection_id`, identifier fingerprint as a keyed HMAC); a 403 `CLIENT_OR_AGENT_NOT_AUTHORISED` or `FORBIDDEN` makes the client `not_authorised` only when no connection is authorised; `DUPLICATE_AUTHORISATION_REQUEST` recovers the existing request; de-authorise ends the relationship; a VRN or NINO is used only in the request path and never written to a log or a row; tests prove each case with fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/relationships.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-agent-authorisation`
+  - Commit: `feat(integrations): request and track HMRC agent authorisations`
+
+- [ ] P8.26 Add `applyHmrcRelationship()` to references
+  - Why: C8.6; 07 §26.1 ("References stay the owner of authorisation records"), §27.2 (1212: changes are passed to references)
+  - Files: `src/main/references/authorisations.ts`, `src/main/references/index.ts`, `tests/main/references/authorisations.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.25
+  - Acceptance: an exported `applyHmrcRelationship()` maps HMRC's request and relationship states onto `agent_authorisations` with method `asa_request`, using the table's existing status values (no schema change); exported from `src/main/references/index.ts` so integrations calls references only through it; a test covers each HMRC state's mapping.
+  - Verify: `npm test -- tests/main/references/authorisations.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-agent-authorisation`
+  - Commit: `feat(references): record HMRC authorisation states on agent authorisations`
+
+- [ ] P8.26a Notify `hmrc.authorisationChanged` from the relationship mapping and the request poll
+  - Why: C8.6a; 07 §30.6 (`hmrc.authorisationChanged`: the client's assignee; a request accepted, rejected or expired; authorisation lost)
+  - Files: `src/main/integrations/hmrc/notices.ts` (created by P8.11a), `src/main/integrations/hmrc/relationships.ts`, `tests/main/integrations/hmrc/notices.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.26, P8.11a
+  - Acceptance: when a request is accepted, rejected or expires, or authorisation is lost, the client's assignee gets one `hmrc.authorisationChanged` notification; the notification holds no VRN, NINO or token; tests prove each trigger and that an unchanged state notifies nobody.
+  - Verify: `npm test -- tests/main/integrations/hmrc/notices.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-agent-authorisation`
+  - Commit: `feat(integrations): tell the assignee when an HMRC authorisation changes`
+
+- [ ] P8.27 Declare, handle and classify the `hmrcAgent.*` channels
+  - Why: C8.7; 07 §26.1 (contract), §30.7 (who may do what), §33 "Channels"
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts` (created by P1.42)
+  - Depends on: P2.53, OD-30, P8.101, P8.26
+  - Acceptance: channels in the `hmrcAgent.*` area for the operations of P8.25, names with one dot (`tests/contract.test.ts:51`); inputs checked with `src/main/ipc/input.ts`; request, cancel and check for staff on own clients, managers and partners on all; de-authorise for partners only, after re-entering the password (`requireRecentReauth`); every write refused while the licence is read-only; each channel classified in the access matrix; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-agent-authorisation`
+  - Commit: `feat(integrations): add the HMRC agent authorisation channels`
+
+- [ ] P8.27a Test the `hmrcAgent.*` handlers
+  - Why: C8.7a; 07 §30.7, §33 "Channels"
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: P8.27
+  - Acceptance: tests prove the §30.7 rows for the channels (staff own clients only; de-authorise partner with re-auth; refused while read-only), and that no result carries a token, the secret, a VRN or a NINO.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-agent-authorisation`
+  - Commit: `test(integrations): cover the HMRC agent authorisation handlers`
+
+- [ ] P8.28 Add the client file's HMRC tab with the authorisation section
+  - Why: C8.8; 07 §30.2 (Header, Authorisation, States), §26.1 (renderer layers)
+  - Files: `src/renderer/src/screens/hmrc/ClientHmrcTab.tsx` (new), `src/renderer/src/screens/clients/clientFileTabs.ts`, `src/renderer/src/screens/hmrc/client/AuthorisationView.tsx` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.27a
+  - Acceptance: `clientFile { tab: 'hmrc' }` is registered in `CLIENT_FILE_TABS`; the container is thin and the presenter visual-only; the authorisation section shows one row per service (VAT; Income Tax main or supporting) with HMRC's status, the connection it is under and "checked {time}", and **Request authorisation…**, **Cancel request** and **De-authorise** (partner, re-auth); *Not connected* says how to connect (managers see a button to Settings) and *Not authorised* offers **Request authorisation**.
+  - Note: the container needs a data hook, but `useClientHmrc.ts` lands only in P8.29; and the screen's tests wait for P8.29a.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-client-tab`
+  - Commit: `feat(integrations): add the HMRC tab to the client file`
+
+- [ ] P8.29 Add the Request authorisation dialog and its hooks
+  - Why: C8.9; 07 §30.4
+  - Files: `src/renderer/src/screens/hmrc/client/RequestAuthorisationDialog.tsx` (new), `src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts` (new), `src/renderer/src/screens/hmrc/client/useClientHmrc.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.28
+  - Acceptance: the dialog's steps as §30.4: choose the service (VAT, or Income Tax main or supporting) and the connection when there are several; known facts (VAT: the VRN and VAT registration date from the record, editable; Income Tax: the NINO and the postcode as HMRC holds it, with a confirm step); the result shows the client's link, **Copy**, **Email it to the client** and "Expires on {date}"; refusals (`ALREADY_AUTHORISED`, `DUPLICATE_AUTHORISATION_REQUEST` with the request recovered, `CLIENT_REGISTRATION_NOT_FOUND`, `VAT_REG_DATE_DOES_NOT_MATCH` and the rest) each show as a sentence; the hooks hold all fetching and state, the dialog is visual-only.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-client-tab`
+  - Commit: `feat(integrations): add the Request authorisation dialog`
+
+- [ ] P8.29a Test the HMRC tab and the Request authorisation dialog
+  - Why: C8.9a; 07 §30.2, §30.4, §33 "Smoke"
+  - Files: `tests/renderer/integrations/hmrc/client.test.tsx` (new)
+  - Depends on: P8.29
+  - Acceptance: tests render the tab's states (not connected, not authorised, authorised) and walk the dialog to the link and to a refusal sentence; `npm run smoke` visits the tab by itself (`e2e/smoke.mjs` not edited).
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/client.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `feat/hmrc-client-tab`
+  - Commit: `test(integrations): cover the HMRC tab and the authorisation dialog`
+
+### 8C. VAT (MTD) (C9)
+
+- [ ] P8.31 Add the `vat_obligations` table (integrations migration 1214)
+  - Why: C9.1; 07 §27.2 row 1214, §27.3 (`periodKey`, `0000`, `9999`), §25.1 VAT (MTD) row, §25.3 (period keys never shown); GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1214_vat_obligations.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.22a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding start, end, due, open or fulfilled, received on, `period_key` (hidden), first seen, last seen and gone since; rows are never deleted; `0000` rows can be stored; any reference to `deadlines` is `ON DELETE SET NULL` (07 §27.2); `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.31a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): add the vat_obligations table`
+
+- [ ] P8.31a Describe `vat_obligations` in the data dictionary and the schema document
+  - Why: C9.1a; 07 §27.2; §25.3 (period keys hidden in the data explorer); `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14-19`)
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.31
+  - Acceptance: a `TableSpec` for `vat_obligations` in which `period_key` is hidden and never shown by the explorer; `05_Schema.md` describes the table in the per-table form, including that rows are never deleted and that the period key is never in a DTO, basis, audit entry, notification or log; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.31: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): describe vat_obligations in the data dictionary`
+
+- [ ] P8.32 Add the `vat_liabilities` table (integrations migration 1215)
+  - Why: C9.2; 07 §27.2 row 1215, §27.3 (liabilities never change a deadline's status); GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1215_vat_liabilities.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.31a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding period from and to, charge type, original and outstanding amounts in pence, due and the seen dates; no column links it to a deadline's status; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.32a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): add the vat_liabilities table`
+
+- [ ] P8.32a Describe `vat_liabilities` in the data dictionary and the schema document
+  - Why: C9.2a; 07 §27.2; `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.32
+  - Acceptance: a `TableSpec` for `vat_liabilities`; `05_Schema.md` describes the table in the per-table form and says it never changes a deadline and feeds the KB §E6 prompts, risk reasons and the *payment outstanding* badge; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.32: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): describe vat_liabilities in the data dictionary`
+
+- [ ] P8.33 Add the `vat_payments` table (integrations migration 1216)
+  - Why: C9.3; 07 §27.2 row 1216; GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1216_vat_payments.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.32a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding the amount in pence and the received-on date; no link to `vat_liabilities` (HMRC does not link payments to liabilities); `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.33a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): add the vat_payments table`
+
+- [ ] P8.33a Describe `vat_payments` in the data dictionary and the schema document
+  - Why: C9.3a; 07 §27.2; `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.33
+  - Acceptance: a `TableSpec` for `vat_payments`; `05_Schema.md` describes the table in the per-table form and says HMRC does not link payments to liabilities; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.33: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): describe vat_payments in the data dictionary`
+
+- [ ] P8.34 Add the `vat_penalties` table (integrations migration 1217)
+  - Why: C9.4; 07 §27.2 row 1217, §30.2 (penalty points and late-payment penalties); GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1217_vat_penalties.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.33a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding active and inactive points, the threshold, charges, late-payment penalties posted and estimated, and the details; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.34a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): add the vat_penalties table`
+
+- [ ] P8.34a Describe `vat_penalties` in the data dictionary and the schema document
+  - Why: C9.4a; 07 §27.2; `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.34
+  - Acceptance: a `TableSpec` for `vat_penalties`; `05_Schema.md` describes the table in the per-table form and says it feeds points at stake on open VAT rows and the risk reasons; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.34: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): describe vat_penalties in the data dictionary`
+
+- [ ] P8.35 Add the `vat_customer_info` table (integrations migration 1218)
+  - Why: C9.5; 07 §27.2 row 1218, §27.3 (`/information` rows); GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1218_vat_customer_info.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.34a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding the effective registration date, the Flat Rate Scheme category and start, and the business name HMRC returns; no column of `clients` is written by this migration; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.35a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): add the vat_customer_info table`
+
+- [ ] P8.35a Describe `vat_customer_info` in the data dictionary and the schema document
+  - Why: C9.5a; 07 §27.2, §27.3; `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.35
+  - Acceptance: a `TableSpec` for `vat_customer_info`; `05_Schema.md` describes the table in the per-table form and says its values reach the client record only as previewed suggestions applied by a person, and the business name only as the identity confirmation, never written to the record; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.35: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): describe vat_customer_info in the data dictionary`
+
+- [ ] P8.36 Add the `vat_returns` table, with `state` and the client's approval (integrations migration 1219)
+  - Why: C9.6; 07 §27.2 row 1219, §28 (a submission's outcome is unknown), §30.3 (client's approval), OD-51; GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1219_vat_returns.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.35a, OD-51
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding the `vat_obligations` row, the 9 boxes in pence, the payload SHA-256, the declaration text version, who confirmed and when, the client's approval (date, method, optional document; OD-51), `state` CHECK (`sending`, `accepted`, `refused`, `unknown`), processing date, form bundle number, payment indicator and charge reference; the client reference has no CASCADE, so a client with a return cannot be deleted (as `hmrc_submission_log`, `0501_compliance.ts:89-91`); any reference to `deadlines` is `ON DELETE SET NULL`; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.36a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): add the vat_returns table`
+
+- [ ] P8.36a Describe `vat_returns` in the data dictionary and the schema document
+  - Why: C9.6a; 07 §27.2, §28; `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.36
+  - Acceptance: a `TableSpec` for `vat_returns`; `05_Schema.md` describes the table in the per-table form: the row is written with `state = 'sending'` before the POST, a client with a receipt cannot be deleted, and the receipt is also saved as a document on the client file; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.36: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-vat-schema`
+  - Commit: `feat(integrations): describe vat_returns in the data dictionary`
+
+- [ ] P8.37 Add the pure VAT rules: the 9-digit VRN and box arithmetic in pence
+  - Why: C9.7; 07 §26.1 (pure rules), §27.3 (a VRN or NINO), §30.3 (Enter); GAP-20
+  - Files: `src/shared/domain/hmrc/identifiers.ts` (new, proposed name), `src/shared/domain/hmrc/vat-return.ts` (new), `tests/shared/integrations/hmrc/vat.test.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101
+  - Acceptance: the VRN for VAT (MTD) paths strips `GB` and gives 9 digits; XI, 12-digit and GD/HA forms are not sent and give `invalid_identifier`; box checks in whole pence: box 3 = box 1 + box 2, box 5 = |box 3 − box 4|, the ranges, and whole pounds for boxes 6–9; unit-tested without a network.
+  - Verify: `npm test -- tests/shared/integrations/hmrc/vat.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-client`
+  - Commit: `feat(integrations): add the VRN and VAT box rules`
+  - Note: 07 marks only `vat-return.ts` as new, but `src/shared/domain/hmrc/identifiers.ts` does not exist and no earlier task creates it.
+
+- [ ] P8.38 Add the VAT (MTD) API client
+  - Why: C9.8; 07 §25.1 VAT (MTD) 1.0 row, §25.3 (`Accept` pinned, period keys), §27.3 (`periodKey`), §28 (clock skew: `DATE_TO_INVALID`), the endpoint list of C13.7 (P8.97); GAP-20
+  - Files: `src/main/integrations/hmrc/apis/vat.ts` (new, proposed name), `tests/main/integrations/hmrc/vat.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.11
+  - Acceptance: one hand-written client on `HmrcClient` with `Accept: application/vnd.hmrc.1.0+json` for the 8 endpoints (obligations, submit return, view return, liabilities, payments, penalties, financial details, information), mapping both error-name sets; obligation ranges at most 366 days; liabilities and payments at most 365 days, `from` no earlier than 2017-12-01 and `to` no later than today in London, retried with yesterday on `DATE_TO_INVALID`; the period key's `#` is percent-encoded as `%23`; tests against fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/vat.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-client`
+  - Commit: `feat(integrations): add the VAT (MTD) API client`
+
+- [ ] P8.39 Add the Check a UK VAT number and Initiate payment clients
+  - Why: C9.9; 07 §25.1 (Check a UK VAT number 2.0 and Initiate payment 1.0 rows, both application-restricted), §26.2 item 5, OD-31 (Initiate payment subject to A4 e), OD-38
+  - Files: `src/main/integrations/hmrc/apis/vat-check.ts` (new, proposed name), `src/main/integrations/hmrc/apis/payments.ts` (new, proposed name), `tests/main/integrations/hmrc/apis.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.11, OD-31, OD-38
+  - Acceptance: both use the client-credentials token (§26.2 item 5); Check a UK VAT number 2.0 accepts 9- or 12-digit numbers, returns the name and postcode, optionally the `consultationNumber` with the practice's own VAT number as requester, and reads a 404 `NOT_FOUND` as "HMRC has no registration for that number" with no cause stated; Initiate payment 1.0 takes the 9-digit VRN as the VAT reference and returns the journey and HMRC's statuses `InProgress`, `Completed`, `Failed`; no card or bank data is sent or kept; tests against fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/apis.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-client`
+  - Commit: `feat(integrations): add the VAT number check and payment clients`
+
+- [ ] P8.40 Add `recordApiSubmission()` in compliance
+  - Why: C9.10; 07 §26.1 (compliance stays the only writer of deadlines), §30.3 (Receipt), §30.5 (Compliance → HMRC & AML)
+  - Files: `src/main/records/compliance/hmrc.ts`, `src/main/records/compliance/index.ts`, `tests/main/compliance/hmrc.test.ts`
+  - Depends on: P2.53, OD-30, P8.101
+  - Acceptance: `recordApiSubmission()`, exported from the compliance index, marks the deadline filed and logs the return in `hmrc_submission_log` with the form bundle number as `reference`; compliance imports nothing from integrations; tests show the deadline filed and one submission-log row with that reference.
+  - Verify: `npm test -- tests/main/compliance/hmrc.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-submit`
+  - Commit: `feat(compliance): record a return filed through the HMRC API`
+
+- [ ] P8.41 Add the VAT return submit flow
+  - Why: C9.11; 07 §28 (a submission's outcome is unknown; a backup is restored), §30.3, §25.4 (VAT return, agent), §30.7 (file: manager or partner with re-auth; override: partner with re-auth), OD-51, OD-36; GAP-20
+  - Files: `src/main/integrations/hmrc/vat-return.ts` (new, proposed name), `tests/main/integrations/hmrc/vat-return.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.36a, P8.38, P8.40, OD-51, OD-36
+  - Acceptance: the flow runs the checks (period ended, the box rules, no `sending` or `unknown` row for the obligation), requires the client's approval (date, method, optional document), records the declaration text version and sends `finalised: true` only after confirmation, requires password re-entry, then commits a `vat_returns` row with `state = 'sending'`, the payload hash, who confirmed and when before the POST; a 201 sets `accepted` with processing date, form bundle number, payment indicator and charge reference, calls `recordApiSubmission()` and saves the receipt as a document on the client file; a refusal sets `refused` with HMRC's code; a timeout or 5xx sets `unknown`; a `sending` row found at start-up becomes `unknown`; nothing is re-posted automatically; the block lifts when obligations show the period fulfilled, or still open after the filing grace, or when a partner overrides with password re-entry (audited); `DUPLICATE_SUBMISSION` is read as already filed, with the form bundle number and charge reference marked "not returned by HMRC"; tests: a fake POST that times out after HMRC accepted gives no second POST and a refused resubmission, and the next read shows fulfilled; a crash between the 201 and the local write leaves `unknown`.
+  - Verify: `npm test -- tests/main/integrations/hmrc/vat-return.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-submit`
+  - Commit: `feat(integrations): add the VAT return submit flow`
+  - Note: 07 §25.4 holds the declaration texts as constants in `src/shared/contracts/hmrc.ts`, but no task up to this one lists that file for them, and this task's two files do not include it.
+
+- [ ] P8.42 Declare, handle and classify the `hmrcVat.*` and `hmrcPay.*` channels
+  - Why: C9.12; 07 §26.1 (channel areas), §33 (Channels), §30.7, OD-36; GAP-20
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.41, P8.47, P8.48, P1.42, OD-36
+  - Acceptance: every `hmrcVat.*` and `hmrcPay.*` channel is declared in `hmrcChannels`, handled in `registerHmrcHandlers()` with inputs checked by `src/main/ipc/input.ts`, and classified in the access matrix; roles enforced in main as §30.7 (staff see, prepare and pay for their own clients; filing is manager or partner with re-auth; overriding a *sending* or *unknown* block is partner only with re-auth); no result carries a token or a period key; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-channels`
+  - Commit: `feat(integrations): add the HMRC VAT and payment channels`
+
+- [ ] P8.42a Test the `hmrcVat.*` and `hmrcPay.*` handlers
+  - Why: C9.12a; 07 §33 (handler tests are the lettered task), §30.7
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: P8.42
+  - Acceptance: tests show the §30.7 role checks for each channel (staff limited to their own clients; filing refused without re-auth; override refused for a manager), invalid inputs refused, and no result containing a token or a period key.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-vat-channels`
+  - Commit: `test(integrations): cover the HMRC VAT and payment handlers`
+
+- [ ] P8.43 Add the VAT section: obligations, liabilities and payments
+  - Why: C9.13; 07 §30.2 (VAT); `CLAUDE.md` *State Separation*; GAP-20
+  - Files: `src/renderer/src/screens/hmrc/vat/useClientVat.ts` (new, proposed name), `src/renderer/src/screens/hmrc/vat/ObligationsView.tsx` (new, proposed name), `src/renderer/src/screens/hmrc/vat/LiabilitiesPaymentsView.tsx` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.42a
+  - Acceptance: the hook does all fetching; the presenters are visual only; the obligations timeline shows open and filed periods with start, end and due, *Received by HMRC {date}*, *Late* and *Projected* beyond HMRC, and never a period key; liabilities and payments are listed with **Pay now** labelled "Open HMRC's payment page (you will be paying)".
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-vat-section`
+  - Commit: `feat(integrations): add the VAT obligations, liabilities and payments views`
+  - Note: 07 gives this task no test file, and no C9 task edits `src/renderer/src/screens/hmrc/ClientHmrcTab.tsx` (P8.28) to place the VAT section in the tab.
+
+- [ ] P8.44 Add penalties and HMRC's prompts
+  - Why: C9.14; 07 §30.2 (penalty points and late-payment penalties with HMRC's prompts, KB §E6), §26.1 (pure rules); GAP-20
+  - Files: `src/shared/domain/hmrc/hints.ts` (new), `src/renderer/src/screens/hmrc/vat/PenaltiesView.tsx` (new), `tests/shared/integrations/hmrc/hints.test.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.43
+  - Acceptance: pure hints for the KB §E6 prompts (a return due with points at stake; a payment 3, 15 and 30 days late); the presenter shows penalty points in the form "2 of 4 points; a £200 penalty at 4" and late-payment penalties with the prompts, and is visual only; the hints are unit-tested without a network.
+  - Verify: `npm test -- tests/shared/integrations/hmrc/hints.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-vat-section`
+  - Commit: `feat(integrations): add VAT penalties and HMRC's prompts`
+
+- [ ] P8.44a Notify the client's assignee with `hmrc.vatPrompt`
+  - Why: C9.14a; 07 §30.6 (`hmrc.vatPrompt`)
+  - Files: `src/main/integrations/hmrc/notices.ts`, `tests/main/integrations/hmrc/notices.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.44, P8.26a
+  - Acceptance: `hmrc.vatPrompt` goes to the client's assignee for the KB §E6 cases (a return due with points at stake; a payment 3, 15 and 30 days late), deduped per obligation; a test shows a second run for the same obligation and case sends nothing.
+  - Verify: `npm test -- tests/main/integrations/hmrc/notices.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-section`
+  - Commit: `feat(integrations): notify the assignee of HMRC's VAT prompts`
+
+- [ ] P8.45 Add the VAT return dialog: hook, form, approval and declaration
+  - Why: C9.15; 07 §30.3, §25.4 (VAT return, agent), §30.7, OD-51, OD-36; GAP-20
+  - Files: `src/renderer/src/screens/hmrc/vat/useVatReturn.ts` (new, proposed name), `src/renderer/src/screens/hmrc/vat/VatReturnDialog.tsx` (new, proposed name), `src/renderer/src/screens/hmrc/vat/VatReturnView.tsx` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.42a, OD-51, OD-36
+  - Acceptance: the states of §30.3: choose the period (open obligations whose end has passed, by dates; a period with a `sending` or `unknown` return cannot be chosen, with "A return for this period may already be with HMRC; we're checking"); enter boxes 1–9 with the live checks, a draft saved locally and never sent; review; the client's approval (date, method, optional document) required before the declaration; the agent declaration verbatim with a tick, **Submit** enabled only when ticked; password re-entry; "Sending the return to HMRC…", not cancellable once sent; the amending explanation (VAT Notice 700/45); the hook holds all calls and state, and the presenter is visual only.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-vat-return-dialog`
+  - Commit: `feat(integrations): add the VAT return dialog`
+
+- [ ] P8.45a Add the receipt view, the dialog's tests and smoke
+  - Why: C9.15a; 07 §30.3 (Receipt, Refused, Outcome unknown), §33 (Smoke)
+  - Files: `src/renderer/src/screens/hmrc/vat/ReceiptView.tsx` (new), `tests/renderer/integrations/hmrc/vat.test.tsx` (new), `e2e/smoke.mjs`
+  - Depends on: P2.53, OD-30, P8.101, P8.45
+  - Acceptance: the receipt shows processing date, form bundle number, how to pay (Direct Debit or bank), the charge reference and **Pay now**; a refusal shows HMRC's code as a sentence with what to do (`VAT_TOTAL_VALUE`, `DUPLICATE_SUBMISSION`, `NOT_FINALISED`, `RULE_INSOLVENT_TRADER`); an unknown outcome shows "We didn't hear back from HMRC. We're checking whether the return arrived."; renderer tests cover each state of §30.3, the disabled **Submit** until the tick, and the approval required before the declaration; `e2e/smoke.mjs` reaches the dialog (a dialog is not visited by itself, unlike a section or tab).
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/vat.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-vat-return-dialog`
+  - Commit: `feat(integrations): add the VAT return receipt view and tests`
+
+- [ ] P8.46 Add the `hmrc_payment_journeys` table (integrations migration 1220)
+  - Why: C9.16; 07 §27.2 row 1220, §25.1 (Initiate payment), OD-38
+  - Files: `src/main/db/migrations/1200_integrations/1220_hmrc_payment_journeys.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.36a, OD-38
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding regime, reference kind, amount, journey id, status CHECK (`InProgress`, `Completed`, `Failed`), started by and at; no column for card or bank data; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; `schema.generated.ts` is regenerated. One unit with P8.46a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-payments`
+  - Commit: `feat(integrations): add the hmrc_payment_journeys table`
+
+- [ ] P8.46a Describe `hmrc_payment_journeys` in the data dictionary and the schema document
+  - Why: C9.16a; 07 §27.2; `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.46
+  - Acceptance: a `TableSpec` for `hmrc_payment_journeys`; `05_Schema.md` describes the table in the per-table form and says no card or bank data is ever held; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.46: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-payments`
+  - Commit: `feat(integrations): describe hmrc_payment_journeys in the data dictionary`
+
+- [ ] P8.47 Add Pay now: start the journey, open HMRC's page, poll the status
+  - Why: C9.17; 07 §25.1 (Initiate payment), §26.2 item 2 (`HmrcPlatform.openBrowser` and the checked payment redirect), §30.2, OD-38, OD-31 (subject to A4 e)
+  - Files: `src/main/integrations/hmrc/payments-flow.ts` (new, proposed name), `tests/main/integrations/hmrc/payments-flow.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.46a, P8.39, OD-38
+  - Acceptance: Pay now starts an Initiate payment journey, records an `hmrc_payment_journeys` row, opens HMRC's own payment page in the system browser through the checked payment redirect, and records HMRC's status (`InProgress`, `Completed`, `Failed`) by polling until HMRC's ledger catches up; no money, card or bank data is handled; *Send the payment link to the client* is not offered (it waits for SDST, A4 e); tests with a fake client show the row and status changes and that only HMRC's checked payment URL is opened.
+  - Verify: `npm test -- tests/main/integrations/hmrc/payments-flow.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-payments`
+  - Commit: `feat(integrations): add the HMRC Pay now hand-off`
+
+- [ ] P8.48 Check the VAT number at onboarding
+  - Why: C9.18; 07 §25.1 (Check a UK VAT number: a person's action; periodic checks wait for A4 g), §27.1 (identity confirmation); OD-31
+  - Files: `src/main/integrations/hmrc/vat-check-run.ts` (new, proposed name), `tests/main/integrations/hmrc/vat-check-run.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.39
+  - Acceptance: the check runs on a person's action at onboarding; the name and postcode HMRC returns are compared with the record and Companies House, and a mismatch raises a data issue; a 404 says HMRC has no registration for that number without stating a cause; no periodic check runs unless SDST allows it (A4 g); tests cover a match, a mismatch giving a data issue, and a 404.
+  - Verify: `npm test -- tests/main/integrations/hmrc/vat-check-run.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-vat-check`
+  - Commit: `feat(integrations): check a client's VAT number at onboarding`
+
+### 8D. Synchronisation, reconciliation and verification (C10)
+
+- [ ] P8.51 Add the `hmrc_sync_runs` table (integrations migration 1221)
+  - Why: C10.1; 07 §27.2 (1221), §27.5, §28 (the app quits mid-run); OD-44; GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1221_hmrc_sync_runs.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.46a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding the run ledger: trigger CHECK (`startup`, `daily`, `manual_all`, `manual_client`, `after_filing`, `reconnect`, `backfill`, or the non-sync trigger of a held plan), PC name, started, heartbeat, finished, outcome CHECK (`running`, `completed`, `stopped`, `interrupted`, `held`, `shadow`), why it stopped (including *read-only*), clients due and done, calls, throttled, server errors, the counts added, closed, moved, reversioned, superseded, removed, flagged and held, and the rules, parser and app versions; any reference to `deadlines` is `ON DELETE SET NULL` only, and no compliance table references it; `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; the generated types carry the row. One unit with P8.51a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sync-schema`
+  - Commit: `feat(integrations): add the hmrc_sync_runs table`
+
+- [ ] P8.51a Describe `hmrc_sync_runs` in the data dictionary and the schema document
+  - Why: C10.1a; 07 §27.2, §33 (migration pairs); `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14-19`)
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.51
+  - Acceptance: a `TableSpec` for `hmrc_sync_runs` under the integrations domain, grain "sync run"; `05_Schema.md` describes the table in the per-table form, with its 400-day retention (OD-44); `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass. One unit with P8.51: built on one branch and ticked together after `npm test` passes.
+  - Note: 07 does not set this table's browse level (it does for `hmrc_api_log` and `hmrc_snapshots`); the task records the choice in `05_Schema.md`.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-sync-schema`
+  - Commit: `feat(integrations): describe hmrc_sync_runs in the data dictionary`
+
+- [ ] P8.52 Add the `hmrc_sync_client_results` table (integrations migration 1222)
+  - Why: C10.2; 07 §27.2 (1222), §29.4, §29.5; GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1222_hmrc_sync_client_results.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.51a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding, per run, client and service: outcome, error code, calls, obligations seen, the counts, and a diff (kind, period end, change, due and status before and after); no period-key column; any reference to `deadlines` is `ON DELETE SET NULL` only; migrate and schema tests pass; the generated types carry the row. One unit with P8.52a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sync-schema`
+  - Commit: `feat(integrations): add the hmrc_sync_client_results table`
+
+- [ ] P8.52a Describe `hmrc_sync_client_results` in the data dictionary and the schema document
+  - Why: C10.2a; 07 §27.2, §33 (migration pairs); `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.52
+  - Acceptance: a `TableSpec` for `hmrc_sync_client_results`, grain "client result of a sync run"; `05_Schema.md` describes the table in the per-table form and says it never holds period keys; explorer, migrate and schema tests pass. One unit with P8.52: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-sync-schema`
+  - Commit: `feat(integrations): describe hmrc_sync_client_results in the data dictionary`
+
+- [ ] P8.53 Add the `hmrc_snapshots` table (integrations migration 1223)
+  - Why: C10.3; 07 §27.1 (phase 1), §27.2 (1223), §28 (partial or malformed data, rules or parser version changes); OD-44; GAP-20
+  - Files: `src/main/db/migrations/1200_integrations/1223_hmrc_snapshots.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.52a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding the raw response per client, endpoint and window, its content hash, parser version and state CHECK (`pending`, `accepted`, `held`, `rejected`, `superseded`); any reference to `deadlines` is `ON DELETE SET NULL` only; migrate and schema tests pass; the generated types carry the row. One unit with P8.53a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sync-schema`
+  - Commit: `feat(integrations): add the hmrc_snapshots table`
+
+- [ ] P8.53a Describe `hmrc_snapshots` in the data dictionary and the schema document
+  - Why: C10.3a; 07 §27.2 ("Dictionary: never (holds period keys)"), §33 (migration pairs); `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.53
+  - Acceptance: a `TableSpec` for `hmrc_snapshots` with `browse: 'never'`, so the explorer never shows a body or a period key; `05_Schema.md` describes the table in the per-table form with its retention (the latest accepted, the latest held and the two before; OD-44); explorer, migrate and schema tests pass. One unit with P8.53: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-sync-schema`
+  - Commit: `feat(integrations): describe hmrc_snapshots in the data dictionary`
+
+- [ ] P8.54 Give the deadline rules HMRC's facts and the projection beyond HMRC's horizon
+  - Why: C10.4; 07 §27.1 (what the engine is given; confirmed and projected periods; when the feed stops; no new origin value), §27.3, §27.4 (service dates, `9999`, `0000`); OD-40, OD-48, OD-50; DC-1, DC-4; GAP-20
+  - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P7.7a
+  - Acceptance: `DeadlineFacts.hmrc` is pure, with no timestamps and no period keys: per service a feed with state `ok`, `stale`, `stopped`, `not_authorised`, `insolvent`, `not_found`, `not_enrolled` or `no_obligations`, the window fetched in full (`complete`; null means never remove anything) and the obligations (start, end, due, open or fulfilled, received); `deadlineOccurrences()` gives HMRC-confirmed periods up to HMRC's latest period end (rule `vat.hmrc@<version>`, HMRC's due date, basis built only from HMRC's fields, e.g. "VAT return for 1 Jul 2026 to 30 Sep 2026: due 7 Nov 2026 (HMRC's record)", with "; the usual 1 month and 7 days gives …" when it differs) and projects with the rules beyond it, at the stagger or at the stagger inferred from HMRC's periods when the record is blank or contradicts them; irregular periods give no projection; a `9999` obligation ends the projection; a `0000` obligation is never a deadline; with feed state `stopped` the rules project only beyond the last HMRC period end; HMRC rows pass `withinService` like rule rows; no new `origin` value; `DEADLINE_RULES_VERSION` is bumped once; the tests cover each of these, and a repeat with the same facts gives the same occurrences.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-deadline-facts`
+  - Commit: `feat(compliance): add HMRC facts and the projection beyond HMRC's horizon`
+
+- [ ] P8.55 Plan HMRC's periods in `planDeadlineChanges()`: slots, the window fetched in full, frozen rows and the breaker counts
+  - Why: C10.5; 07 §27.1 (slots, the window fetched in full, the circuit breaker, when the feed stops), §27.4, §36.8; OD-40, OD-42, OD-48; DC-5, DC-6, DC-12
+  - Files: `src/shared/domain/deadline-plan.ts`, `tests/shared/compliance/deadline-plan.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.54, P7.23
+  - Acceptance: a slot is the same client and kind with the nearest period end within ±10 days, exact key first, matched one to one; for Self Assessment the slot is the tax year; manual rows match only on the exact key; a `0000` obligation is never matched; a local row is removed or flagged for lack of an obligation only when its whole period lies inside the window fetched in full (start on or after `from`, or for a row with no start an end at least one period length after `from`; end on or before `to`); with a `stopped` feed no insert, update, close or removal of HMRC-sourced rows is planned, and a row whose rule is `*.hmrc@*` is never removed except on HMRC's complete-window evidence; the plan gives the §27.4 outcomes (insert, adopt, rekey, close as not needed, close as filed, flag) and counts destructive steps (close, supersede, remove, rekey, a due date moved later by more than 7 days); a client is marked held over 2 destructive steps in the synced kinds, or when every open row of a synced kind would be removed or superseded; a rule-only change is counted `reversioned`; the tests cover each rule.
+  - Verify: `npm test -- tests/shared/compliance/deadline-plan.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-deadline-facts`
+  - Commit: `feat(compliance): plan HMRC periods, frozen feeds and the breaker counts`
+
+- [ ] P8.56 Hold breaker-counted steps in `applyFacts` for every trigger, and read the HMRC fact source
+  - Why: C10.6; 07 §27.1 (the rule, the circuit breaker), §27.4 (flags), §36.8; OD-42; GAP-20
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/facts.ts`, `src/main/records/compliance/index.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.55, P7.7a, P5.2a
+  - Acceptance: `applyFacts` stays the only automatic writer of `deadlines`; `loadFacts` reads the HMRC source with every other source in one batch (no N+1); the per-client breaker test runs for every trigger (the six-hourly check, a client edit, the feed setting, an environment switch, a parser upgrade, a rules bump) for steps that touch HMRC-sourced rows or the synced kinds of a connected client; a held plan holds only the counted steps, and every other step, every insert included, applies in the same transaction; a held step stays held without being planned again until a partner accepts or rejects it; a stop, an undo or an accounting-period change a person has previewed is never split; clients not connected never pass through the breaker; flags are raised and resolved with the prefix `hmrc:<clientId>:` through `raiseIssue` / `resolveIssuesNotIn` (`src/main/access/issues.ts:41`, `:91`), and kept as they are while the feed is frozen.
+  - Note: 07 says a plan held by a non-sync trigger "is recorded in the ledger with its trigger", but the ledger (`hmrc_sync_runs`) is an integrations table and compliance never imports integrations; the path for that write is not specified.
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-deadline-facts`
+  - Commit: `feat(compliance): hold breaker-counted steps and read the HMRC fact source`
+
+- [ ] P8.56a Test `applyFacts` against every reconciliation rule
+  - Why: C10.6a; 07 §27.4 (every row), §28 (a mass change, the feed stops)
+  - Files: `tests/main/compliance/deadlines.test.ts`, `tests/main/compliance/hmrc-facts.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.56
+  - Acceptance: one test per row of the §27.4 table through a registered fake HMRC fact source, each asserting the outcome, the flag code and the row's status, rule, `historic` and `done_on`; plus: 30 of 40 clients with an empty obligations list hold every client and the six-hourly check run afterwards changes nothing; a due date moved 30 days later on every client is held; a frozen feed keeps every open HMRC row, including an overdue one outside the 31-day lookback; a second run on the same facts writes nothing.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts tests/main/compliance/hmrc-facts.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-deadline-facts`
+  - Commit: `test(compliance): cover every HMRC reconciliation rule in applyFacts`
+
+- [ ] P8.56b Recheck deadlines at once when the VAT number or NINO changes
+  - Why: C10.6b; 07 §27.1 (identity: `vatNumber` and `nino` join `DEADLINE_FIELDS`, `listeners.ts:18`), §28 (a client's VRN or NINO is corrected); OD-49
+  - Files: `src/main/records/compliance/listeners.ts`, its test (`tests/main/compliance/listeners.test.ts`, new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.56
+  - Acceptance: `DEADLINE_FIELDS` gains `vatNumber` and `nino`, so a change to either regenerates that client's deadlines straight away instead of at the next six-hourly check; the test changes each field and asserts one regeneration, and a change to an unrelated field none.
+  - Note: 07 names the test only as "its test"; no listeners test exists today.
+  - Verify: `npm test -- tests/main/compliance/listeners.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-deadline-facts`
+  - Commit: `feat(compliance): recheck deadlines when the VAT number or NINO changes`
+
+- [ ] P8.57 Add the sync store: snapshots, parsers and normalised rows
+  - Why: C10.7; 07 §27.1 (phase 1, phase 2), §27.2 (1214, 1223), §27.3, §28 (partial or malformed data, rules or parser version changes); OD-44
+  - Files: `src/main/integrations/hmrc/sync/store.ts` (new, proposed name), `tests/main/integrations/hmrc/store.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.53a, P8.36a
+  - Acceptance: a response is stored as a `pending` snapshot with its content hash and parser version, and an unchanged response writes nothing; accepting moves snapshots to `accepted` and upserts the normalised rows (`vat_obligations` and the other tables) with first seen and last seen; rows are never deleted: one HMRC no longer lists after a complete, accepted fetch gets `gone_since`; the period key goes only to `vat_obligations.period_key`; a `0000` obligation is stored; a hand-written parser per endpoint rejects a malformed response (one obligation missing `due`) and keeps the previous accepted snapshot; obligations use only a complete pair (open plus the fulfilled window) from one run, and a missing half means no removals; a liabilities failure never blocks obligations; after a parser upgrade stored bodies are parsed again without calling HMRC; `pending` snapshots left by an unfinished run are discarded at the next start; snapshots kept are the latest accepted, the latest held and the two before; the tests cover each case.
+  - Verify: `npm test -- tests/main/integrations/hmrc/store.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sync`
+  - Commit: `feat(integrations): add the HMRC sync store`
+
+- [ ] P8.58 Add the sync service and its run ledger
+  - Why: C10.8; 07 §27.1 (the two phases, the circuit breaker), §27.5, §28 (network loss, the app quits, clock skew, two PCs, database busy, licence read-only, a mass change), §29.1; OD-42, OD-43, OD-44
+  - Files: `src/main/integrations/hmrc/sync/service.ts` (new, proposed name), `src/main/integrations/hmrc/sync/ledger.ts` (new, proposed name), `tests/main/integrations/hmrc/sync.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.57, P8.52a, P6.2
+  - Acceptance: a client is due when its last good sync is over 20 hours old or a trigger makes it due; order: an HMRC-kind row due within 14 days or past due at HMRC, then those waiting after filing, then never synced, then the oldest last good sync; a look stops at 600 calls or 60 minutes and the rest stays due, at most 8 calls per client per day except the first connection's history; background pacing is one request every 1.1 s through the shared bucket, which keeps one token for a person's action; phase 1 makes every due client's calls and stores its snapshots `pending` in one short transaction, then the breaker totals the look (held over 100 destructive steps or over 20% of the open rows of the synced kinds); phase 2, per client not held, one short transaction accepts its snapshots, upserts the normalised rows, calls `regenerateDeadlines(db, clientId, { actor: HMRC_ACTOR, now })` and writes the client's result row; nothing is held across an `await`; the ledger row is written at the start, its heartbeat every 30 s, finished in `finally`, and a stale heartbeat is marked `interrupted` at the next start; on a shared folder `data-lease.json` is re-read before every token refresh and every phase 2 transaction, and a mismatch or `powerMonitor` *resume* drops the in-memory token and stops the look as `interrupted`; nothing starts while read-only, without the lease, while the connection needs reconnecting, or when the §29.1 health gate fails ("The database check failed: …", partners told); read-only during a look lets the call in flight finish, saves a rotated token, writes the API-log row and stops as *stopped (read-only)*; `SQLITE_BUSY` puts the client off; a clock over 5 minutes from HMRC's `Date` warns and over 24 hours refuses; tests: fetch throws at client 7 of 20 (1–6 applied, 7–20 due, the next look resumes at 7), a stop in each phase, two instances on one file, a lease taken over mid-run, read-only before and during a look.
+  - Note: `HMRC_ACTOR` is introduced by P8.59 (C10.9, "the fact source and the HMRC actor"), which this task does not depend on.
+  - Verify: `npm test -- tests/main/integrations/hmrc/sync.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sync`
+  - Commit: `feat(integrations): add the two-phase HMRC sync service and run ledger`
+
+- [ ] P8.59 Register the HMRC fact source and the HMRC actor
+  - Why: C10.9; 07 §27.1 (what the engine is given, identity, when the feed stops), §26.1 (compliance stays the only writer), §28 (sandbox and production mixed up, a VRN or NINO corrected, one VRN on two live clients); OD-47, OD-48, OD-49
+  - Files: `src/main/integrations/hmrc/index.ts`, `src/main/integrations/hmrc/sync/facts.ts` (new, proposed name), `tests/main/integrations/hmrc/facts.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.56a, P8.57
+  - Acceptance: the fact source is registered with `registerDeadlineFactSource()` and returns accepted rows of the active environment only, and only for clients whose `identifier_fp` matches their current VRN or NINO and whose VRN is not shared; sandbox rows never feed a packaged build; it follows `hmrc.feedsDeadlines` (`off` gives no feed, `pilot` only clients with `hmrc_relationships.feeds_deadlines = 1`, `all` every authorised client); a client's feed starts only after a person has confirmed the identity once; a VRN on two or more live clients raises `vat_number_shared` and feeds none until a person names the filing client, the others flagged "VAT group member (files under {client})"; a stopped feed returns the last accepted obligations with state `stopped`; a changed fingerprint stops the old feed and flags rows HMRC inserted under it `hmrc_identifier_changed`; `HMRC_ACTOR` is exported from `index.ts`; tests: sandbox rows with production active give empty facts; two clients sharing a VRN get no deadlines until one is chosen; a changed VAT number deletes nothing and starts no feed until confirmed.
+  - Verify: `npm test -- tests/main/integrations/hmrc/facts.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sync`
+  - Commit: `feat(integrations): register the HMRC deadline fact source`
+
+- [ ] P8.60 Schedule the sync: one hourly look, after-filing checks, the start-up catch-up and staleness alarms
+  - Why: C10.10; 07 §27.4 (the filing grace), §27.5, §26.7, §28 (HMRC is slow to show a filing), §29.8 (staleness alarms)
+  - Files: `src/main/ipc/hmrc.ts`, `src/main/integrations/hmrc/sync/schedule.ts` (new, proposed name), `tests/main/integrations/hmrc/schedule.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.58, P8.60a
+  - Acceptance: the job `integrations.hmrcSync` is registered from `registerHmrcHandlers()` (`src/main/jobs.ts`; runs never overlap); it looks once an hour and takes the due clients; the first look after start waits 3 minutes plus 0–30 minutes from a stable hash of the device id; *Refresh from HMRC* runs at most once every 5 minutes per client; through the filed listener a filed VAT row is checked again at 07:30 on the next working day and an Income Tax row 65 minutes later, then daily until HMRC shows it received; after the filing grace (VAT: end of the second working day after the local filing date, England and Wales bank holidays counted; Income Tax: end of the next working day) `hmrc_still_open` is raised and checks continue daily for 5 more working days; at start, a last completed run over 20 hours old or interrupted makes the first look take everything due; the first connection's history is four 366-day fulfilled windows per VAT client, lowest priority, at most 50 clients a day; staleness is measured in working days over time the app was open (§29.8 thresholds); tests: filed Friday 18:30 before an ordinary weekend raises nothing through Tuesday and an issue on Wednesday; before a bank-holiday Monday nothing through Wednesday and an issue on Thursday; a weekend with the PCs off raises no alarm.
+  - Verify: `npm test -- tests/main/integrations/hmrc/schedule.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sync-schedule`
+  - Commit: `feat(integrations): schedule the HMRC sync and its after-filing checks`
+
+- [ ] P8.60a Tell listeners when a deadline is closed
+  - Why: C10.10a; 07 §26.1 (compliance tells integrations through a second registry), §27.5 (after filing), §36.4
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/index.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.40, P7.29
+  - Acceptance: `registerDeadlineFiledListener()` is exported from compliance's `index.ts` and called from `afterDeadlineClosed()` whenever a row is closed, including through `recordApiSubmission()`; compliance never imports integrations; tests: marking a row filed, marking it not needed and a closing API submission each call a registered listener once with the closed row; no listener registered changes nothing.
+  - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-sync-schedule`
+  - Commit: `feat(compliance): tell registered listeners when a deadline is closed`
+
+- [ ] P8.61 Send the sync notifications and show the finish toast
+  - Why: C10.11; 07 §30.6, §29.8, §27.4 (`hmrc.stillOpen`), §28 (crash after rotation, the 18-month grant expires)
+  - Files: `src/main/integrations/hmrc/notices.ts`, `src/renderer/src/screens/hmrc/settings/useHmrcSettings.ts`, `tests/main/integrations/hmrc/notices.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.60, P8.26a
+  - Acceptance: `hmrc.reconnect` to partners and managers when the connection needs reconnecting and when the grant ends in 60, 30 or 7 days; `hmrc.syncFinished` to managers for each finished run, deduped on its finish time, info when nothing changed, warning with flags, danger when the run stopped or held changes; `hmrc.changesHeld` to partners when the breaker holds a run's or a client's changes; `hmrc.stale` to managers at the §29.8 thresholds; `hmrc.stillOpen` to the client's assignee when a row filed here is still open after the grace or is brought back from history; each alarm completes itself after the next good run; the settings hook shows a toast when progress ends; the tests cover each kind, its recipients and its dedupe.
+  - Note: 07 lists no renderer test for the toast added to `useHmrcSettings.ts`.
+  - Verify: `npm test -- tests/main/integrations/hmrc/notices.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-sync-notices`
+  - Commit: `feat(integrations): send the HMRC sync notifications`
+
+- [ ] P8.62 Preview record updates from HMRC, and the identity confirmation
+  - Why: C10.12; 07 §27.3, §27.1 (identity); OD-40, OD-49; DC-1, DC-4
+  - Files: `src/main/integrations/hmrc/preview.ts` (new, proposed name), `tests/main/integrations/hmrc/preview.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.59, OD-40
+  - Acceptance: from HMRC's periods, two or more ~3-month periods sharing one end-month residue suggest stagger 1, 2 or 3, ~1-month periods monthly, one ~12-month period annual (the VAT year end derived on the fly, never stored), irregular periods nothing; a blank stagger is offered to fill; a disagreement gives the plan problem `vat_stagger_conflict` with **Set VAT periods to stagger n**; the effective registration date suggests `clients.vat_registered_on` (if 0414) and a mismatch is a warning; the Flat Rate Scheme suggests `vat_scheme = 'flat_rate'` only when the scheme is blank or standard, otherwise it is flagged, with the first-year 1% discount reminder; obligations suggest `clients.mtd_vat = 1`, and with the VAT service off the plan problem offers **Add the VAT service**; the Income Tax status suggests the `mtd_income_tax` service on or off; nothing is written automatically: each change is previewed, applied by a person and audited; the identity confirmation shows the business name HMRC returns, never writes it to the record, and is previewed and audited; the tests cover each suggestion and that no preview writes.
+  - Note: the `mtd_income_tax` suggestion reads `itsa_status` (migration 1224, P8.71), which this task does not depend on.
+  - Verify: `npm test -- tests/main/integrations/hmrc/preview.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-previews`
+  - Commit: `feat(integrations): preview record updates from HMRC`
+
+- [ ] P8.62a Declare and handle the preview, identity and shared-VRN channels
+  - Why: C10.12a; 07 §33 (channels), §30.7; OD-36, OD-49
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.62
+  - Acceptance: channels for the previews, the identity confirmation and the shared-VRN choice are declared in `hmrcChannels`, handled in `registerHmrcHandlers()` and classified in the access matrix; confirming an identity and choosing the filing client for a shared VRN are open to managers and partners only, enforced in main; inputs are checked with `src/main/ipc/input.ts`; none is open while read-only; `tests/contract.test.ts` passes unchanged and `tests/main/access-matrix.test.ts` passes.
+  - Note: 07 does not name these channels; the task fixes the names in the `hmrc…` areas of §26.1 and records them.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-previews`
+  - Commit: `feat(integrations): add the HMRC preview and identity channels`
+
+- [ ] P8.62b Test the preview, identity and shared-VRN handlers
+  - Why: C10.12b; 07 §33 (the handler tests are the lettered task), §30.7
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.62a
+  - Acceptance: each new handler is tested for its roles (staff refused the identity confirmation and the shared-VRN choice), its input checks, its refusal while read-only, and that applying a preview writes and audits only the previewed change.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-previews`
+  - Commit: `test(integrations): cover the HMRC preview and identity handlers`
+
+- [ ] P8.62c Show HMRC's suggestions and the identity confirmation on the client file
+  - Why: C10.12c; 07 §27.3, §27.1 (identity), §30.2; `CLAUDE.md` *State Separation*
+  - Files: `src/renderer/src/screens/hmrc/client/SuggestionsView.tsx` (new, proposed name), `src/renderer/src/screens/hmrc/client/IdentityView.tsx` (new, proposed name), `tests/renderer/integrations/hmrc/suggestions.test.tsx` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.62b
+  - Acceptance: visual-only presenters (no data fetching or state beyond props): the suggestions list each previewed change with its apply action, and the identity view shows the business name HMRC returns with the confirm action; the renderer test renders both from props.
+  - Note: 07 lists no hook or container change to load and mount these presenters.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/suggestions.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-previews`
+  - Commit: `feat(integrations): show HMRC suggestions and the identity confirmation`
+
+- [ ] P8.63 Add shadow mode, the sign-off and held changes
+  - Why: C10.13; 07 §29.4, §27.1 (the circuit breaker), §29.11; OD-42
+  - Files: `src/main/integrations/hmrc/sync/shadow.ts` (new, proposed name), `tests/main/integrations/hmrc/shadow.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.58, OD-42
+  - Acceptance: with `hmrc.feedsDeadlines` at `off` every sync runs the planner with and without the HMRC facts and stores the difference (outcome `shadow`); every planned insert, close, supersede, remove, rekey and due-date move counts as a difference; a partner marks each difference *explained*; the sign-off is allowed, enforced in main, only when the shadow ledger shows at least 14 days and 10 runs for the clients concerned with every difference explained, and is recorded in the audit (who, when, the run ids); held changes are accepted or rejected by a partner with password re-entry, and managers see them read-only; tests: a sign-off before 14 days or 10 runs, or with one unexplained difference, is refused; an accepted held change applies and a rejected one does not.
+  - Verify: `npm test -- tests/main/integrations/hmrc/shadow.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-shadow`
+  - Commit: `feat(integrations): add HMRC shadow mode, sign-off and held changes`
+
+- [ ] P8.63a Add the feed setting and the pilot list
+  - Why: C10.13a; 07 §27.1 (what the engine is given), §28 (sandbox and production mixed up, rules or parser version changes), §29.4, §29.11; OD-47
+  - Files: `src/main/integrations/hmrc/settings.ts`, `src/main/integrations/hmrc/sync/facts.ts`, `tests/main/integrations/hmrc/feed-setting.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.59, P8.63, OD-47
+  - Acceptance: `hmrc.feedsDeadlines` is `off`, `pilot` or `all`; the pilot list is `hmrc_relationships.feeds_deadlines`; moving from `off` to `pilot` or `all`, or adding clients to the pilot, needs a recorded sign-off; an environment switch, a different ARN, a parser change or a change to the HMRC rules returns the setting to `off`; the switch and the environment switch report the count of rows that would be frozen before they change; tests: each reset returns `off`; a move without a sign-off is refused; a bump in the rules leaves the setting `off`.
+  - Verify: `npm test -- tests/main/integrations/hmrc/feed-setting.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-shadow`
+  - Commit: `feat(integrations): add the HMRC feed setting and pilot list`
+
+- [ ] P8.63b Declare and handle the `hmrcSync.*` channels
+  - Why: C10.13b; 07 §33 (channels), §30.1, §30.7, §29.4; OD-36, OD-37, OD-42
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.63a, P8.64
+  - Acceptance: `hmrcSync.status`, `hmrcSync.syncNow`, `hmrcSync.refreshClient`, `hmrcSync.shadowDiff`, `hmrcSync.markExplained`, `hmrcSync.signOff`, `hmrcSync.setFeed`, `hmrcSync.setPilot`, `hmrcSync.held`, `hmrcSync.acceptHeld`, `hmrcSync.rejectHeld`, `hmrcSync.report` and `hmrcSync.coverage` are declared, handled and classified; roles enforced in main as §30.7: refreshing one client is open to staff for their own clients, syncing every client to managers and partners, marking a difference explained, the feed setting, the pilot list, the sign-off and accepting or rejecting held changes to partners with password re-entry, held changes read-only for managers; every write is refused while read-only; `tests/contract.test.ts` passes unchanged and `tests/main/access-matrix.test.ts` passes.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-shadow`
+  - Commit: `feat(integrations): add the HMRC sync channels`
+
+- [ ] P8.63c Test the `hmrcSync.*` handlers
+  - Why: C10.13c; 07 §33, §30.7
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.63b
+  - Acceptance: each `hmrcSync.*` handler is tested for its roles and re-auth (a manager refused `markExplained`, `signOff`, `setFeed`, `setPilot`, `acceptHeld` and `rejectHeld`; staff refused `refreshClient` for another person's client and `syncNow`), its input checks and its refusal while read-only; `refreshClient` returns the diff and refuses a second call within 5 minutes.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-shadow`
+  - Commit: `test(integrations): cover the HMRC sync handlers`
+
+- [ ] P8.63d Show shadow differences, the pilot and held changes in Settings → HMRC
+  - Why: C10.13d; 07 §30.1 (Sync), §29.4; `CLAUDE.md` *State Separation*
+  - Files: `src/renderer/src/screens/hmrc/settings/useHmrcShadow.ts` (new, proposed name), `src/renderer/src/screens/hmrc/settings/ShadowView.tsx` (new, proposed name), `tests/renderer/integrations/hmrc/shadow.test.tsx` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.63c
+  - Acceptance: the hook reads and writes through the `hmrcSync.*` channels; the presenter, visual-only, shows **What HMRC would change** client by client with *explained* per difference, **HMRC may update deadlines** (`off`, `pilot` with **Pilot clients**, `all`) enabled only after the sign-off, and **Held changes** with accept and reject for partners and read-only for managers; the renderer test covers the partner and manager views.
+  - Note: 07 does not list the container change that mounts `ShadowView` in Settings → HMRC.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/shadow.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-shadow`
+  - Commit: `feat(integrations): show HMRC shadow differences and held changes`
+
+- [ ] P8.64 Add the reconciliation report and coverage
+  - Why: C10.14; 07 §29.5, §29.7, §29.8 (the status line); DC-5, DC-6; GAP-20
+  - Files: `src/main/integrations/hmrc/sync/report.ts` (new, proposed name), `tests/main/integrations/hmrc/report.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.58, P7.20
+  - Acceptance: per run, the counts (added, closed as received, moved, reversioned, superseded, removed, flagged, held) and the per-client diffs; the invariant over every fed client: every accepted, current production VAT obligation ending on or after the history start has exactly one `vat_return` deadline in its slot whose status agrees (open with open and not historic; fulfilled with filed and a filed date), except a local filed row inside the filing grace, an open data issue or a plan problem explaining it, and an HMRC-open obligation whose slot row is historic is a violation; the pass: 0 violations, run totals equal to the sum of the client rows, clients done plus still due equal to clients due; coverage from `deadlineCoverage(db, now)` with each latest and next labelled HMRC, rule, import or manual, or a stated reason, and for every fed VAT client latest and next HMRC-confirmed or the next "projected beyond HMRC's latest period"; the status line in the form "Synced 312 of 318 clients at 07:42; 14 added, 9 closed as received, 2 moved, 3 need a look"; the tests cover a passing run, each violation and a client with no stated reason.
+  - Verify: `npm test -- tests/main/integrations/hmrc/report.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-report`
+  - Commit: `feat(integrations): add the HMRC reconciliation report and coverage`
+
+- [ ] P8.64a Show the report and the coverage tile in Settings → HMRC
+  - Why: C10.14a; 07 §30.1 (Sync, Coverage), §29.7, §29.8; `CLAUDE.md` *State Separation*
+  - Files: `src/renderer/src/screens/hmrc/settings/useHmrcReport.ts` (new, proposed name), `src/renderer/src/screens/hmrc/settings/ReportView.tsx` (new, proposed name), `tests/renderer/integrations/hmrc/report.test.tsx` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.63c
+  - Acceptance: the hook reads `hmrcSync.report` and `hmrcSync.coverage`; the presenter, visual-only, shows the status line, the run counts and the coverage tile with a link to the clients missing a latest or next period; every HMRC-sourced value carries "as at {time}"; the renderer test covers a run with flags and a client without coverage.
+  - Note: 07 does not list the container change that mounts `ReportView` in Settings → HMRC.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/report.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-report`
+  - Commit: `feat(integrations): show the HMRC report and coverage tile`
+
+- [ ] P8.64b Add 07 §29.3's data readiness counts to the health check
+  - Why: 07 §29.3 (a recorded pass before `hmrc.feedsDeadlines` leaves `off`); the build order's review (pass 26): no task counted them, and once P1.20 has wrapped the key a copy of the database opens only through the unlock window, so the counts must come from the app
+  - Files: `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`, `src/shared/contracts/compliance.ts`
+  - Depends on: P2.53, OD-30, P8.101, P7.18a; P8.23 if OD-35 (a)
+  - Acceptance: `deadlineHealth()` also returns, over live clients and as counts only: the VAT service with no valid VRN (`checkVatNumber`, `src/shared/domain/references.ts`), VRNs on more than one live client, `mtd_income_tax` with no NINO, VAT clients with no `vat_registered_on` (if OD-35 (a)), and `mtd_income_tax` with no postcode; the health check panel lists them as *Before HMRC feeds deadlines*; it writes nothing; tests: a seeded database gives each count, and the database is unchanged afterwards.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-readiness`
+  - Commit: `feat(compliance): count the HMRC data readiness checks`
+  - Note: if the panel (P7.18b) names each count rather than listing what the channel returns, its view is a fourth file; split it into a lettered task.
+
+- [ ] P8.65 Replay recorded sandbox fixtures through the sync: the scenario matrix
+  - Why: C10.15; 07 §29.9 (scenario matrix and synthetic cases)
+  - Files: `tests/fixtures/hmrc/*.json` (new, proposed names), `tests/main/integrations/hmrc/matrix.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.59
+  - Acceptance: fixtures recorded once from the sandbox for each VAT obligations scenario and replayed into a migrated test database with the clock inside the sandbox's 2017–2019 data, half the cases giving the record the opposite cadence, every count taken from the recorded fixture; the expected outcomes of the §29.9 table (default, `QUARTERLY_NONE_MET`, `QUARTERLY_ONE_MET` … `FOUR_MET`, `QUARTERLY_OBS_nn_OPEN`, `MONTHLY_*_MET` with `vat_stagger_conflict`, `MONTHLY_OBS_nn_OPEN`, `*_OBS_*_FULFILLED`, `MULTIPLE_OPEN_*`, `OBS_SPANS_MULTIPLE_YEARS`, `INSOLVENT_TRADER`, `NOT_FOUND`); the synthetic cases (401 with a successful and a failed probe; 403 under one connection and 200 under another; 429; 503; `9999`; `0000`; a fulfilled obligation straddling `from`; 30 of 40 empty lists held; a historic gap row with HMRC open; a manual row in a slot with a different end; a VRN on two clients; the feed switched off after a sync); every scenario runs twice and the second run is *unchanged*. No real client data or research-bundle identifiers in the fixtures.
+  - Note: the fixtures are many files, over the three-code-file limit; recording them needs sandbox access that no dependency provides; the matrix runs through the sync service (P8.58), the breaker and the feed setting (P8.63a), which this task does not depend on.
+  - Verify: `npm test -- tests/main/integrations/hmrc/matrix.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `test/hmrc-sync-verification`
+  - Commit: `test(integrations): replay the HMRC sandbox scenario matrix`
+
+- [ ] P8.65a Inject every failure of §28
+  - Why: C10.15a; 07 §28 (every row), §29.9 (fault injection)
+  - Files: `tests/main/integrations/hmrc/faults.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.65
+  - Acceptance: each row of the §28 table has its test, as written in its *Test* column, with a fake HTTP layer and an injected clock; deadlines are unchanged wherever the row says so; the file runs in CI with no network.
+  - Note: several §28 rows exercise code from tasks not among the dependencies (the VAT submission, P8.41; the loopback, P8.3; the OD-46 rows of P7.x beyond P7.23 and P7.29; held changes, P8.63), and the refresh race is also tested in P8.6.
+  - Verify: `npm test -- tests/main/integrations/hmrc/faults.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `test/hmrc-sync-verification`
+  - Commit: `test(integrations): inject every HMRC sync failure`
+
+- [ ] P8.65b Prove a second run changes nothing, check the invariant and scan for leaks
+  - Why: C10.15b; 07 §29.6, §29.5 (the invariant), §29.9 (no leaks)
+  - Files: `tests/main/integrations/hmrc/verify.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.65
+  - Acceptance: a second sync on identical responses, then *Recheck all clients*, leaves every client *unchanged* (same content hash), 0 deadline writes, 0 new regenerate audit rows and the same checksum, the SHA-256 of `id|kind|period_end|period_start|source|due_date|status|historic|basis|rule|done_on|not_needed_reason|assignee_id` in id order; the invariant query finds 0 violations; a scan of every row HMRC code wrote (audit entries by `HMRC_ACTOR` or with an `hmrc*` action, the API log, `hmrc.*` notifications, data issues with the prefix `hmrc:`) and the app log finds no VRN or NINO, and a scan of the whole database export and every log finds no token, secret or known sandbox period key.
+  - Note: the invariant comes from P8.64 and the notifications from P8.61, neither of which this task depends on.
+  - Verify: `npm test -- tests/main/integrations/hmrc/verify.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `test/hmrc-sync-verification`
+  - Commit: `test(integrations): prove HMRC sync idempotency and scan for leaks`
+
+- [ ] P8.66 Add risk reasons from HMRC
+  - Why: C10.16; 07 §27.2 (1215, 1217: risk reasons), §30.5 (Risk)
+  - Files: `src/main/integrations/hmrc/risk.ts` (new, proposed name), `src/main/app/cross-domain.ts`, `tests/main/integrations/hmrc/risk.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.43
+  - Acceptance: the Risk screen gains HMRC reasons for penalty points at or near the threshold, late-payment penalties accruing, overdue liabilities and authorisation lost, registered with the analytics registry the Risk screen reads (`registerRiskReasonSource()` from `src/main/records/analytics/index.ts`, read at `src/main/records/analytics/risk.ts:290`), from `src/main/app/cross-domain.ts` like the Companies House and authorisations sources (`:106-107`); each reason has points, a label and where to deal with it; the test covers each reason and a client with none.
+  - Verify: `npm test -- tests/main/integrations/hmrc/risk.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-risk`
+  - Commit: `feat(integrations): add risk reasons from HMRC`
+  - Note: 07 lists `src/main/ipc/hmrc.ts`; the Risk screen reads the analytics registry, which `cross-domain.ts` fills, not the integrations one.
+
+### 8E. MTD Income Tax, read-only (C11)
+
+- [ ] P8.71 Add the `itsa_status` table (integrations migration 1224)
+  - Why: C11.1; 07 §27.2 (1224), §25.1 (Self Assessment Individual Details 2.0, R2), §27.3 (Income Tax status per year)
+  - Files: `src/main/db/migrations/1200_integrations/1224_itsa_status.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.53a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding the status per client and tax year (MTD Mandated, MTD Voluntary, Annual, MTD Exempt, Digitally Exempt, Dormant, No Status), HMRC's reason, submitted on and qualifying income; next year's row only when HMRC has set it; any reference to `deadlines` is ON DELETE SET NULL only; migrate and schema tests pass; the generated types carry the row. One unit with P8.71a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): add the itsa_status table`
+
+- [ ] P8.71a Describe `itsa_status` in the data dictionary
+  - Why: C11.1a; 07 §27.2 (the migration pair), §33; `tests/main/import/explorer.test.ts:14-19`
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.71
+  - Acceptance: a `TableSpec` for `itsa_status` under the integrations domain; `tests/main/import/explorer.test.ts` passes. One unit with P8.71: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): describe itsa_status in the data dictionary`
+
+- [ ] P8.72 Add the `itsa_businesses` table (integrations migration 1225)
+  - Why: C11.2; 07 §27.2 (1225), §25.1 (Business Details 2.0 reads)
+  - Files: `src/main/db/migrations/1200_integrations/1225_itsa_businesses.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.71a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding `businessId`, type, trading name, start and end, quarterly period type and latency per client; migrate and schema tests pass; the generated types carry the row. One unit with P8.72a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): add the itsa_businesses table`
+
+- [ ] P8.72a Describe `itsa_businesses` in the data dictionary
+  - Why: C11.2a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.72
+  - Acceptance: a `TableSpec` for `itsa_businesses` under the integrations domain; `tests/main/import/explorer.test.ts` passes. One unit with P8.72: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): describe itsa_businesses in the data dictionary`
+
+- [ ] P8.73 Add the `itsa_obligations` table (integrations migration 1226)
+  - Why: C11.3; 07 §27.2 (1226), §25.1 (Obligations 3.0), §25.2 (MTD Income Tax quarterly updates and tax return)
+  - Files: `src/main/db/migrations/1200_integrations/1226_itsa_obligations.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.72a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding quarterly (per business) and tax return obligations: tax year, start, end, due, open or fulfilled, received; migrate and schema tests pass; the generated types carry the row. One unit with P8.73a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): add the itsa_obligations table`
+
+- [ ] P8.73a Describe `itsa_obligations` in the data dictionary
+  - Why: C11.3a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.73
+  - Acceptance: a `TableSpec` for `itsa_obligations` under the integrations domain; `tests/main/import/explorer.test.ts` passes. One unit with P8.73: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): describe itsa_obligations in the data dictionary`
+
+- [ ] P8.74 Add the `itsa_calculations` table (integrations migration 1227)
+  - Why: C11.4; 07 §27.2 (1227), §25.1 (Individual Calculations 8.0, main agent only)
+  - Files: `src/main/db/migrations/1200_integrations/1227_itsa_calculations.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.73a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding calculation id, type, tax year, triggered by and the retrieved summary; written for main agents only; migrate and schema tests pass; the generated types carry the row. One unit with P8.74a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): add the itsa_calculations table`
+
+- [ ] P8.74a Describe `itsa_calculations` in the data dictionary
+  - Why: C11.4a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.74
+  - Acceptance: a `TableSpec` for `itsa_calculations` under the integrations domain; `tests/main/import/explorer.test.ts` passes. One unit with P8.74: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): describe itsa_calculations in the data dictionary`
+
+- [ ] P8.75 Add the `sa_account_snapshots` table (integrations migration 1228)
+  - Why: C11.5; 07 §27.2 (1228), §25.1 (Self Assessment Accounts 4.0 reads, main agent only)
+  - Files: `src/main/db/migrations/1200_integrations/1228_sa_account_snapshots.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.74a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding the balance and transactions, payments and allocations (summary plus details); written for main agents only; migrate and schema tests pass; the generated types carry the row. One unit with P8.75a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): add the sa_account_snapshots table`
+
+- [ ] P8.75a Describe `sa_account_snapshots` in the data dictionary
+  - Why: C11.5a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.75
+  - Acceptance: a `TableSpec` for `sa_account_snapshots` under the integrations domain; `tests/main/import/explorer.test.ts` passes. One unit with P8.75: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): describe sa_account_snapshots in the data dictionary`
+
+- [ ] P8.76 Add the `sa_penalties` table (integrations migration 1229)
+  - Why: C11.6; 07 §27.2 (1229), §25.1 (Self Assessment Accounts: Income Tax penalties)
+  - Files: `src/main/db/migrations/1200_integrations/1229_sa_penalties.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, P8.75a
+  - Acceptance: a STRICT table with `environment` CHECK (`sandbox`, `production`) holding Income Tax penalty points and late-payment penalties; written for main agents only; migrate and schema tests pass; the generated types carry the row. One unit with P8.76a: built on one branch and ticked together after `npm test` passes. `client_id` → `clients` ON DELETE CASCADE (§26.6: HMRC data is deleted with the client), indexed.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): add the sa_penalties table`
+
+- [ ] P8.76a Describe `sa_penalties` in the data dictionary
+  - Why: C11.6a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
+  - Depends on: P8.76
+  - Acceptance: a `TableSpec` for `sa_penalties` under the integrations domain; `tests/main/import/explorer.test.ts` passes. One unit with P8.76: built on one branch and ticked together after `npm test` passes. `05_Schema.md` describes the table in the per-table form; `tests/main/import/explorer.test.ts`, `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass.
+  - Verify: `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-schema`
+  - Commit: `feat(integrations): describe sa_penalties in the data dictionary`
+
+- [ ] P8.77 Write the Individual Details and Business Details clients
+  - Why: C11.7; 07 §25.1 (Self Assessment Individual Details 2.0, Business Details 2.0 reads; R2)
+  - Files: `src/main/integrations/hmrc/apis/itsa/individual-details.ts` (new), `src/main/integrations/hmrc/apis/itsa/business-details.ts` (new), `tests/main/integrations/hmrc/itsa-details.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.11
+  - Acceptance: hand-written clients through `HmrcClient`, versions pinned (Individual Details 2.0, Business Details 2.0, reads only); Individual Details reads this year and, with `futureYears=true`, next year when HMRC has set it; `CLIENT_NOT_MTD_ENROLLED` comes back as a typed result; Business Details returns each business's `businessId`, trading name, start and end, quarterly reporting type, latency and cash or accruals; the NINO is used only in the request path; tests replay fixtures with no network; R2 is used in production only after SDST confirms access (§25.1, OD-31).
+  - Verify: `npm test -- tests/main/integrations/hmrc/itsa-details.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-apis`
+  - Commit: `feat(integrations): add the HMRC Income Tax status and business clients`
+
+- [ ] P8.78 Write the Obligations and Calculations clients
+  - Why: C11.8; 07 §25.1 (Obligations 3.0, Individual Calculations 8.0, R2)
+  - Files: `src/main/integrations/hmrc/apis/itsa/obligations.ts` (new), `src/main/integrations/hmrc/apis/itsa/calculations.ts` (new), `tests/main/integrations/hmrc/itsa-obligations.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.11
+  - Acceptance: Obligations pinned to 3.0 returns the year's quarterly updates per business and the tax return obligation with HMRC's due and received dates, ranges at most 366 days, and 404 `NO_OBLIGATIONS_FOUND` as a typed result; Calculations pinned to 8.0 (read and in-year), never 9.0; tests replay fixtures with no network.
+  - Verify: `npm test -- tests/main/integrations/hmrc/itsa-obligations.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-apis`
+  - Commit: `feat(integrations): add the HMRC Income Tax obligations and calculations clients`
+
+- [ ] P8.79 Write the SA Accounts and BISS clients
+  - Why: C11.9; 07 §25.1 (Self Assessment Accounts 4.0 reads, Business Income Source Summary 3.0; R2)
+  - Files: `src/main/integrations/hmrc/apis/itsa/sa-accounts.ts` (new), `src/main/integrations/hmrc/apis/itsa/biss.ts` (new), `tests/main/integrations/hmrc/itsa-accounts.test.ts` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, P8.11
+  - Acceptance: SA Accounts pinned to 4.0 (reads) returns the balance (overdue, payable now, pending with due dates), payments and allocations, charge history, Income Tax penalties and coding-out status; BISS pinned to 3.0 returns year-to-date profit or loss per business; tests replay fixtures with no network.
+  - Verify: `npm test -- tests/main/integrations/hmrc/itsa-accounts.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-apis`
+  - Commit: `feat(integrations): add the HMRC Self Assessment account and BISS clients`
+
+- [ ] P8.80 Plan `mtd_update` per quarter slot and the MTD tax return from HMRC
+  - Why: C11.10; 07 §27.3 (Income Tax quarterly obligations, tax return obligation), §27.4 (Income Tax rows); OD-45
+  - Files: `src/shared/domain/deadlines.ts`, `src/shared/domain/deadline-plan.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.55, OD-45
+  - Acceptance: one `mtd_update` row per quarter slot combining the client's businesses: start = the earliest start, end = the latest end, due = the earliest open due; the slot is fulfilled only when every business in it is, with `done_on` = the latest received date; basis "MTD quarterly update for 6 Apr 2026 to 5 Jul 2026 (2026-27): due 7 Aug 2026 (HMRC's record, 2 businesses, 1 received)"; `mtdUpdateDue()` is never given a calendar-quarter end; projections stay on the standard quarters; the tax return obligation gives `self_assessment` with period end 5 April keyed by tax year, rule `sa.hmrc`, same key as `sa.31jan`, only for years with status MTD Mandated or MTD Voluntary; a supporting agent's SA row says "filed by the client's main agent"; `mtd_income_tax` on but not signed up keeps the projection with a plan problem; every business reporting annually suppresses projections; pure, tested without a network.
+  - Verify: `npm test -- tests/shared/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-sync`
+  - Commit: `feat(compliance): plan Income Tax quarterly updates and the tax return from HMRC`
+
+- [ ] P8.81 Sync Income Tax, gated by agent type
+  - Why: C11.11; 07 §27.1, §27.3 (agent type, Income Tax status), §27.4 (Income Tax rows; filing grace), §27.5 (Income Tax calls)
+  - Files: `src/main/integrations/hmrc/sync/store.ts`, `src/main/integrations/hmrc/sync/service.ts`, `tests/main/integrations/hmrc/itsa-sync.test.ts` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.76a, P8.80
+  - Acceptance: the sync stores Income Tax status, businesses, obligations, calculations, SA account and penalties in the tables of P8.71–P8.76; a supporting agent's obligations and status are fed and Calculations and SA Accounts are never called; `CLIENT_NOT_MTD_ENROLLED` gives state `not_enrolled`; 404 `NO_OBLIGATIONS_FOUND` gives feed `no_obligations` for the year; schedule as §27.5 (status weekly and daily from 6 to 30 April; businesses weekly; this year's quarterly obligations daily; the tax return obligation weekly and daily through January); the filing grace for Income Tax is the end of the next working day; a second run changes nothing; tests run with fixtures and no network.
+  - Verify: `npm test -- tests/main/integrations/hmrc/itsa-sync.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-itsa-sync`
+  - Commit: `feat(integrations): sync MTD Income Tax from HMRC`
+
+- [ ] P8.82 Declare, handle and classify the `hmrcItsa.*` channels
+  - Why: C11.12; 07 §26.1 (contract), §30.7, §33 "Channels"
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts` (created by P1.42)
+  - Depends on: P2.53, OD-30, P8.101, P8.81
+  - Acceptance: read channels in the `hmrcItsa.*` area for the Income Tax section, names with one dot; inputs checked with `src/main/ipc/input.ts`; staff see their own clients' HMRC data, managers and partners all (§30.7); each channel classified in the access matrix; no result carries a NINO or token; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-itsa-screen`
+  - Commit: `feat(integrations): add the HMRC Income Tax channels`
+
+- [ ] P8.82a Test the `hmrcItsa.*` handlers
+  - Why: C11.12a; 07 §30.7, §33 "Channels"
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: P8.82
+  - Acceptance: tests prove staff are refused another person's client and that main-agent-only data (estimate, account) is absent for a supporting agent.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-itsa-screen`
+  - Commit: `test(integrations): cover the HMRC Income Tax handlers`
+
+- [ ] P8.83 Show the Income Tax section on the HMRC tab
+  - Why: C11.13; 07 §30.2 (Income Tax, R2)
+  - Files: `src/renderer/src/screens/hmrc/itsa/useIncomeTax.ts` (new), `src/renderer/src/screens/hmrc/itsa/IncomeTaxView.tsx` (new), `tests/renderer/integrations/hmrc/itsa.test.tsx` (new)
+  - Depends on: P2.53, OD-30, P8.101, P8.82a
+  - Acceptance: the section shows the status for this year and, when HMRC has set it, next year; the businesses; the quarterly updates and tax return obligation; the in-year estimate with the disclaimer (main agent); the account balance, payments on account and penalties (main agent); a *Supporting agent* chip where it applies; "Reporting annually until {date}", never the word *latent*; the hook holds the fetching and the view is visual-only; tests render a main and a supporting agent.
+  - Note: no task in 07 mounts `IncomeTaxView` in `ClientHmrcTab.tsx` (P8.28); a fourth file would be needed here, so a lettered task should carry it.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/itsa.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-itsa-screen`
+  - Commit: `feat(integrations): show MTD Income Tax on the client's HMRC tab`
+
+### 8F. Production readiness (C13)
+
+- [ ] P8.91 Set up the production application, named after the organisation and subscribed only to the APIs in use
+  - Why: C13.1; 07 §25.3 ("One production application per vendor, named after the organisation"), §32 A2 and A5, §34 Stage 6; OD-31
+  - Files: none (owner action)
+  - Depends on: A2, A5, OD-31
+  - Acceptance: one production application exists on the Developer Hub, named after the organisation (not "Aeterna-CRM", and without "HMRC", A5); it is subscribed only to the APIs release 1 uses (OD-31: Agent Authorisation, VAT (MTD), Check a UK VAT number, Initiate payment subject to A4 (e), Hello World), with none of the sandbox-only subscriptions A2 removes; no client ID, secret or other identifier is written into the repository, a document or a chat.
+  - Verify: a dated line in the owner-actions record of this plan saying the production application was created and which APIs it is subscribed to, with no identifiers or credentials
+  - Branch: none (owner action)
+  - Commit: none (owner action)
+  - Note: 07 §34 puts C13.1 in Stage 6, whose entry is "HMRC production credentials", but the credentials need this application (and C13.7's approval) first.
+
+- [ ] P8.92 Publish the privacy policy and terms, name the responsible individual, and update the legal drafts for HMRC data
+  - Why: C13.2; 07 §25.3 ("a privacy policy and terms URLs"), §32 A6 and A7, §34 Stage 6
+  - Files: none (owner action) for the publication, the responsible individual and the registration evidence; `docs/legal/PRIVACY-NOTICE.md`, `docs/legal/EULA.md` — documentation only
+  - Depends on: A6, A7, P8.101
+  - Acceptance: a product-specific privacy policy and terms are published on bitopi.co.uk (A6); the responsible individual is named and the registration evidence is ready (A7, KB §B18); the `docs/legal/` drafts say what HMRC data the product holds, and that it is sealed at rest, never sent to the renderer, exported with the client's record and deleted with the client except filed-return receipts (§26.6).
+  - Verify: `git diff --name-only` lists only files under `docs/legal/`; a dated line in the owner-actions record naming the published URLs and that the responsible individual is named (no personal details)
+  - Branch: `docs/hmrc-production-readiness`
+  - Commit: `docs(legal): describe HMRC data in the privacy notice and terms`
+
+- [ ] P8.93 Write the terms-of-use evidence pack in `docs/HMRC.md`
+  - Why: C13.3; 07 §25.3 (error handling to the specification, encryption at rest, role-based access, export and delete, "You should not store customers' HMRC sign-in details"), §26.6, §31 item 4; OD-34
+  - Files: `docs/HMRC.md` — documentation only
+  - Depends on: P8.105, OD-34
+  - Acceptance: the pack in `docs/HMRC.md` covers error handling to the specification (one mapper from every documented code to a plain sentence and an action), encryption (tokens and the client secret sealed in `*_enc` columns or settings keys inside SQLCipher), roles (§30.7, enforced in main), export and delete (§26.6), the accessibility statement, and the honest sign-in answer of §31 item 4: sign-ins are held only where a client has given written permission, kept separately and never used by the software, and the HMRC module never reads the vault (boundary test P8.19).
+  - Verify: `git diff --name-only` lists only `docs/HMRC.md`
+  - Branch: `docs/hmrc-evidence-pack`
+  - Commit: `docs(hmrc): add the terms-of-use evidence pack`
+
+- [ ] P8.94 Write the incident process into the release and admin guides
+  - Why: C13.4; 07 §25.3 ("72-hour breach reporting to HMRC and the ICO"), §26.6
+  - Files: `docs/RELEASING.md`, `docs/ADMIN-GUIDE.md` — documentation only
+  - Depends on: none
+  - Acceptance: both documents describe the security incident process: an HMRC ticket within 72 hours and a report to the ICO within 72 hours.
+  - Verify: `git diff --name-only` lists only `docs/RELEASING.md` and `docs/ADMIN-GUIDE.md`
+  - Branch: `docs/hmrc-production-readiness`
+  - Commit: `docs(hmrc): add the security incident process`
+
+- [ ] P8.95 Add the optional second-factor (TOTP) migration (auth migration, 0100 range)
+  - Why: C13.5; 07 §26.4 (`Gov-Client-Multi-Factor`), §31 item 5; OD-33 (b); closes PRD GAP-06
+  - Files: `src/main/db/migrations/0100_auth/0102_totp.ts` (new, proposed name and id), `src/main/db/migrations/0100_auth/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P2.53, OD-30, P8.101, OD-33 (b), P1.28
+  - Acceptance: a new auth migration in the 0100 range, listed in `authMigrations` after `0101_people`, holds what the optional TOTP sign-in needs; 07 names no columns, so the task fixes them and records them in `05_Schema.md` (P8.95a); `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; the generated types carry the change. One unit with P8.95a: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/totp-sign-in`
+  - Commit: `feat(auth): add the optional second-factor migration`
+  - Note: closed by OD-33 if the owner chooses (a), together with P8.95a–P8.95e.
+
+- [ ] P8.95a Describe the second-factor migration in the data dictionary and the schema document
+  - Why: C13.5a; 07 §33 (migration pairs are one unit); `05_Schema.md` §4.3 rule 9
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P8.95
+  - Acceptance: the dictionary describes every column the migration adds, so `tests/main/import/explorer.test.ts` passes; any secret column is never shown in the explorer; `05_Schema.md` gains the entry. One unit with P8.95: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/import/explorer.test.ts tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/totp-sign-in`
+  - Commit: `feat(auth): describe the second-factor columns in the data dictionary`
+
+- [ ] P8.95b Add the second-factor service and its channels
+  - Why: C13.5b; 07 §26.4, §31 item 5; OD-33 (b); PRD GAP-06
+  - Files: `src/main/auth/totp.ts` (new, proposed name), `src/shared/contracts/auth.ts`, `src/main/ipc/auth.ts`
+  - Depends on: P8.95a
+  - Acceptance: a person can turn on an optional TOTP second factor and, once it is on, signs in with it; `tests/contract.test.ts` passes unchanged; the new channels are classified in the access matrix.
+  - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/totp-sign-in`
+  - Commit: `feat(auth): add the optional second-factor service and channels`
+  - Note: 07 §33 says a channel is declared, handled and classified in one task (contract, handler and `tests/main/access-matrix.test.ts`); with the service file that is four code files. Split the classification into its own lettered task, or move the service into P8.95, when the task starts. The Multi-Factor collector (`src/main/integrations/hmrc/fph/collect.ts`) reading the second factor is P8.95e; 07 names no task for it.
+
+- [ ] P8.95c Add the second-factor setup and sign-in screens
+  - Why: C13.5c; 07 §31 item 5; OD-33 (b)
+  - Files: `src/renderer/src/screens/auth/SignInScreen.tsx`, `src/renderer/src/screens/security/useTotpSetup.ts` (new, proposed name), `src/renderer/src/screens/security/TotpSetupView.tsx` (new, proposed name)
+  - Depends on: P8.95b
+  - Acceptance: the sign-in screen asks for the code when the person's second factor is on; a setup screen lets a person turn it on; the screens hold no data fetching or business logic (the hook calls the channels).
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/totp-sign-in`
+  - Commit: `feat(auth): add the second-factor setup and sign-in screens`
+  - Note: 07 names no files for C13.5a–C13.5d; these names are proposed.
+
+- [ ] P8.95d Test the second-factor service, channels and screens
+  - Why: C13.5d; 07 §31 item 5; OD-33 (b)
+  - Files: `tests/main/auth/totp.test.ts` (new, proposed name), `tests/renderer/auth/totp.test.tsx` (new, proposed name)
+  - Depends on: P8.95c
+  - Acceptance: tests prove a person with the second factor off signs in as today, a person with it on cannot sign in without a valid code, and the screens show the code step only when it is on.
+  - Verify: `npm test -- tests/main/auth tests/renderer/auth`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/totp-sign-in`
+  - Commit: `test(auth): cover the optional second factor`
+
+- [ ] P8.95e Send `Gov-Client-Multi-Factor` when the person signed in with the second factor
+  - Why: C13.5; 07 §26.4 (`Gov-Client-Multi-Factor`), §31 item 5; OD-33 (b); P8.95b's note (07 names no task for the collector)
+  - Files: `src/main/integrations/hmrc/fph/collect.ts`, `src/main/auth/totp.ts`, `tests/main/integrations/hmrc/fph.test.ts`
+  - Depends on: P2.53, OD-30, P8.101, P8.8, P8.95b, OD-33 (b)
+  - Acceptance: `totp.ts` records when the person's code was last verified in this session; for a call a person starts, the Multi-Factor collector returns the KB §C3 value from it (type `TOTP`, that time encoded as KB §C5, and a hashed reference for the factor), never the secret or a code; with the factor off it returns no value and the reason, and P8.9a's omission rule applies; the batch set never sends it; tests cover a session with the factor on, one with it off, and that no secret or code appears in a header.
+  - Verify: `npm test -- tests/main/integrations/hmrc/fph.test.ts tests/main/auth`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/totp-sign-in`
+  - Commit: `feat(integrations): send the second factor in the fraud-prevention headers`
+  - Note: closed by OD-33 if the owner chooses (a), with P8.95–P8.95d.
+
+- [ ] P8.96 Run the weekly sandbox regression and fraud-header validation as a scheduled CI job
+  - Why: C13.6; 07 §25.3 (sandbox application deleted after 6 months with no call, test users after 90 days), §29.9 (the weekly live sandbox regression), §31 item 15; OD-18, GAP-TRD-21
+  - Files: `.github/workflows/hmrc-sandbox.yml` (new, proposed name)
+  - Depends on: P2.53, OD-30, P8.101, OD-18, P8.12, P8.18, P8.38
+  - Acceptance: a scheduled weekly CI job that never touches production connects to the sandbox as a test agent with an organisation test user, reads obligations, information and liabilities, validates the fraud headers (`/validate` and `validation-feedback` for `vat-mtd`) and expects `VALID_HEADERS` or only the agreed omissions; the sandbox secret is a CI secret, never in the repository; the job keeps the sandbox application and its test users alive.
+  - Verify: `gh run list --workflow <the new workflow> --limit 5` shows a scheduled run `completed success`; recorded as a pass in `docs/PASSES.md`
+  - Branch: `ci/hmrc-sandbox-regression`
+  - Commit: `ci(hmrc): run the weekly sandbox regression and fraud-header check`
+  - Note: 07 names no files for C13.6; a runner script beyond the workflow file may be needed, and the sandbox CI secret is an owner action.
+
+- [ ] P8.97 Get HMRC's approval for VAT (MTD)
+  - Why: C13.7; 07 §25.3, §34 Stage 6; OD-31, OD-33
+  - Files: none (owner action)
+  - Depends on: P8.91, P8.92, P8.93, P8.94, P8.38, P8.41, P8.45a, P8.65, P8.65a, P8.65b; P8.95d and P8.95e if OD-33 (b)
+  - Acceptance: in the sandbox, obligations, submit and every optional endpoint used (view return, liabilities, payments, penalties, financial details, information) are tested with fraud headers; SDST is emailed within 2 weeks of finishing; the 2 questionnaires are completed (the sign-in answer as §31 item 4); HMRC checks the headers and the testing and answers within 10 working days; the terms of use are accepted; optionally, a live submission with its VRN for the Software Choices listing.
+  - Verify: a dated line in the owner-actions record for each step (testing finished, SDST emailed, questionnaires sent, HMRC's answer, terms accepted), with no identifiers or credentials
+  - Branch: none (owner action)
+  - Commit: none (owner action)
+
+- [ ] P8.98 Document the monthly fraud-prevention status check
+  - Why: C13.8; 07 §26.4, §30 (Settings → HMRC diagnostics link to the Developer Hub's *Fraud prevention* page)
+  - Files: `docs/HMRC.md` — documentation only
+  - Depends on: P8.105
+  - Acceptance: `docs/HMRC.md` names who watches the production application's Developer Hub page each month and what is done when a header shows *Missing* or *Invalid*.
+  - Verify: `git diff --name-only` lists only `docs/HMRC.md`
+  - Branch: `docs/hmrc-production-readiness`
+  - Commit: `docs(hmrc): describe the monthly fraud-prevention status check`
+  - Note: 07 says only "Docs" for C13.8; `docs/HMRC.md` is the proposed home.
+
+- [ ] P8.99 Get HMRC's approval for Income Tax, after SDST's answer
+  - Why: C13.9; 07 §25.3 (the Income Tax market window), §31 item 8, §34 Stage 7; OD-31
+  - Files: none (owner action)
+  - Depends on: A4 (a), P8.83, P8.97
+  - Acceptance: SDST has answered A4 (a) and allows production access; the production application is subscribed to the Income Tax APIs that R2 reads (OD-31); HMRC's approval for the read-only Income Tax product is received; production Income Tax stays closed until then, and P8.1b then adds the scope.
+  - Verify: a dated line in the owner-actions record for SDST's answer and HMRC's approval, with no identifiers or credentials
+  - Branch: none (owner action)
+  - Commit: none (owner action)
+
+- [ ] P8.100 Run the production pilot and record it
+  - Why: C13.10; 07 §29.4, §29.11, §34 Stage 6; OD-42, OD-47
+  - Files: none (owner action) for the pilot; `docs/PASSES.md` — documentation only
+  - Depends on: P8.97, P8.63a, P8.63d, OD-42, OD-47
+  - Acceptance: shadow mode runs in production for every client first (at least 14 days and 10 runs, every difference explained, a 20-client comparison with the agent services account, the sign-off recorded and enforced in main); then `pilot` on 5 clients, then on 25, then `all`; at each step open and received periods and due dates match the agent services account 100%, or every difference is explained, before the next step; each step is a recorded sign-off.
+  - Verify: `docs/PASSES.md` has the shadow sign-off and one entry for each step (5, 25, all) with its match result
+  - Branch: `docs/hmrc-production-pilot`
+  - Commit: `docs(passes): record the HMRC production pilot`
+
+### 8G. Documents (C14)
+
+- [ ] P8.102 Add the HMRC and deadline screens and flows to `02_AppFlow.md`
+  - Why: C14.2; 07 §30, §36; written in Stage 0 of the build order, before the tasks it describes (07 §34 writes it alongside them in Stage 5)
+  - Files: `docs/02_AppFlow.md` — documentation only
+  - Depends on: P8.101, OD-32, OD-37, OD-42, OD-44
+  - Acceptance: Settings → HMRC, the client file's HMRC tab, the two dialogs, the health check; the add, edit, stop and accounting-period dialogs; the *Later* window; §3.4 the job.
+  - Verify: `git diff --name-only` lists only `docs/02_AppFlow.md`
+  - Branch: `docs/hmrc-specs`
+  - Commit: `docs(appflow): add the HMRC and deadline screens and flows`
+
+- [ ] P8.103 Add the HMRC and deadline states to `03_UI_Spec.md`
+  - Why: C14.3; 07 §30, §36.3; written in Stage 0 of the build order (07 §34 has it in Stage 5)
+  - Files: `docs/03_UI_Spec.md` — documentation only
+  - Depends on: P8.101, OD-40
+  - Acceptance: the HMRC chip and *HMRC, stale*, *Projected* (HMRC only), *Period in progress*, *Later*, *Added by hand*, *Changed by hand*, *Deadlines stopped from*, *Assumed shortened*, due words up to 23 months, the environment badge, and the approval and declaration steps.
+  - Verify: `git diff --name-only` lists only `docs/03_UI_Spec.md`
+  - Branch: `docs/hmrc-specs`
+  - Commit: `docs(ui): add the HMRC and deadline states`
+
+- [ ] P8.104 Describe the HMRC transport in `04_TRD.md` and the new tables in `05_Schema.md`
+  - Why: C14.4; 07 §25.3, §26, §27.2; OD-35, OD-46; written in Stage 0 of the build order (07 §34 has it in Stage 5)
+  - Files: `docs/04_TRD.md`, `docs/05_Schema.md` — documentation only
+  - Depends on: P8.101, OD-21, OD-32, OD-35, OD-39, OD-44
+  - Acceptance: `04_TRD.md` §10 covers egress, OAuth and the loopback, the token lock, fraud headers, the limiter and retry policy, and the API log; `05_Schema.md` covers every table of §27.2, clients 0414 (if OD-35 (a)) and 0415, compliance 0503 (if OD-21 (b)) and 0504, and the rule markers (`manual`, `manual:override:`, `retired:`), each new table or column as a target entry in the form of §6.10.4 ("(target, Phase n)", not in the code yet), which the migration's own task replaces with the full entry.
+  - Verify: `git diff --name-only` lists only `docs/04_TRD.md` and `docs/05_Schema.md`
+  - Branch: `docs/hmrc-specs`
+  - Commit: `docs(trd): describe the HMRC transport and the new tables`
+
+- [ ] P8.105 Write `docs/HMRC.md` and point the guides to it
+  - Why: C14.5; 07 §32 (owner actions A1–A9), C13.3
+  - Files: `docs/HMRC.md` (new), `docs/ADMIN-GUIDE.md`, `docs/USER-GUIDE.md` — documentation only
+  - Depends on: P8.101
+  - Acceptance: `docs/HMRC.md` is the admin and user guide for the HMRC connection, lists the owner actions (without credentials or the research bundle's identifiers), and has a place for the evidence pack of P8.93; `ADMIN-GUIDE.md` and `USER-GUIDE.md` point to it.
+  - Verify: `git diff --name-only` lists only these three documents
+  - Branch: `docs/hmrc-specs`
+  - Commit: `docs(hmrc): add the HMRC guide`
+
+- [x] P8.106 Adopt Parts B and C in `06_Plan.md` — bd9dd29
+  - Why: C14.6; 07 §32, §33, §34 Stages 0 and 3
+  - Files: `docs/06_Plan.md`, `docs/PASSES.md` — documentation only
+  - Depends on: none
+  - Acceptance: Parts B and C are phases with full task entries (Phase 6: C1–C5; Phase 7: C6 and C15; Phase 8: C7–C11, C13, C14); owner decisions OD-25 to OD-56 are in the decisions table; OD-29's set is adopted first (Stage 0) and the rest before Stage 3's exit; `PASSES.md` entries are added as tasks land.
+  - Verify: `git diff --name-only` lists only `docs/06_Plan.md` and `docs/PASSES.md`
+  - Branch: `docs/adopt-parts-b-c`
+  - Commit: `docs(plan): adopt Parts B and C as Phases 6 to 8`
+
+- [ ] P8.107 Name OD-29's corrections as the allowed exception to the feature freeze
+  - Why: C14.7; 07 §31 item 3, §34 Stages 0 and 2; OD-29, OD-55
+  - Files: `CLAUDE.md`, `.cursorrules`
+  - Depends on: OD-29 (a); OD-55 for the C15 set
+  - Acceptance: `CLAUDE.md` is changed first, then `.cursorrules` copied from it; both name OD-29's corrections (P7 ids of C6.1–C6.11 without C6.1a and C6.3b, C6.14–C6.14b, C6.17, C6.18, C6.18a, C6.18d and C6.19) as the allowed exception to the feature freeze, and, if OD-55, C15.1–C15.7 (except C15.5c and C15.6b) and C15.13; closed by OD-29 if the owner chooses (b).
+  - Verify: `git diff --name-only` lists only `CLAUDE.md` and `.cursorrules`
+  - Branch: `docs/freeze-exception`
+  - Commit: `docs(rules): name OD-29's corrections as the allowed exception to the freeze`
+  - Note: `.cursorrules` is outside `docs/**` and not `*.md`, so under "How to use this plan" rule 2 it counts as one code file.
+
+- [ ] P8.108 Record the new HMRC and compliance paths in `DOMAINS.md`
+  - Why: C14.8; 07 §26 (the integrations domain owns `src/main/integrations/hmrc/**`), §36
+  - Files: `docs/DOMAINS.md` — documentation only
+  - Depends on: none
+  - Acceptance: integrations also owns `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `src/shared/domain/hmrc/**`, `src/renderer/src/screens/hmrc/**`, `src/renderer/src/screens/settings/HmrcSection.tsx` and `tests/*/integrations/hmrc/`; compliance also owns `deadline-plan.ts`, `accounting-periods.ts`, `manual.ts`, `stop.ts`, `periods.ts` and `accounting_periods`; clients owns `ceased_on`.
+  - Verify: `git diff --name-only` lists only `docs/DOMAINS.md`
+  - Branch: `docs/hmrc-specs`
+  - Commit: `docs(domains): record the HMRC and compliance paths`
+
+---
+
 ## Parked until Phases 1 and 2 are complete
 
 New capabilities. None may start before P2.53 is ticked (`CLAUDE.md`); each then needs its own entry in 01 PRD and its own tasks here.
 
 | Idea | Source | Note |
 |---|---|---|
-| Optional second factor for partners and managers | PRD GAP-06 | New sign-in step and recovery path |
+| Import corrections: held email addresses and orphan logins behind password re-entry, historic periods as history, omission, the logins reachable any time, the issues workbench | Owner request, 28 Oct 2026; `docs/07_Onboarding_Corrections.md` | Specified and planned as **Phase 5** above (P5.1–P5.40); PRD entry US-IMP-04 to US-IMP-08; starts after P2.53 and OD-19 to OD-24 |
+| Part B: the data folder, Companies House watch, the vault at first run | Owner request, 28 Oct 2026; `07_Onboarding_Corrections.md` Part B | Specified and planned as **Phase 6** (P6.1–P6.33); starts after P2.53 and OD-25 to OD-28 |
+| Current and next-period deadlines; the HMRC integration | Owner request and research, 30–31 Oct 2026; `07_Onboarding_Corrections.md` Part C | Specified and planned as **Phase 7** (P7.1–P7.53) and **Phase 8** (P8.1–P8.108); Phase 7 after P2.53 (or earlier for OD-29's set), Phase 8 after P2.53 and OD-30 |
+| HMRC later: Income Tax filing to HMRC's standards, Self Assessment Assist and VAT Assist, the Self Assessment account, legacy pre-population | `07_Onboarding_Corrections.md` C12; build order Stage 8 | Each needs its own design pass, HMRC availability and owner decisions |
+| Optional second factor for partners and managers | PRD GAP-06; GAP-21 | Planned as P8.95–P8.95e if OD-33 (b); otherwise still parked |
 | Opt-in support bundle (logs, crash reports, version, no client data), replacing the earlier build's emailed problem reports | PRD GAP-09; `docs/BUILDING.md:354-355` ("not ported yet") | Uses the crash reports P2.4 and P3.10 start collecting |
 | Audit log retention and an archive path that keeps the chain verifiable | GAP-SC-16 | Needs a retention period decided with the practice's regulators in mind |
 | Full-text search (FTS5) for the lists | R-05 (offered as an alternative to `LIKE`) | P2.13–P2.19 keep today's word search; FTS5 would change matching |
