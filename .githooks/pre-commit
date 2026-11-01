@@ -1,0 +1,4 @@
+#!/bin/sh
+# Pre-commit gate (docs/06_Plan.md P1.3): secret scan, typecheck, lint.
+# Installed by `npm install` (package.json "prepare" sets core.hooksPath).
+exec npm run --silent precommit

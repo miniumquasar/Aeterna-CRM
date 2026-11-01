@@ -33,11 +33,11 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 2 of 58 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 3 of 58 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 0 of 174 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| **All** | | **2 of 317 done** |
+| **All** | | **3 of 317 done** |
 
 ---
 
@@ -108,7 +108,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `test/smtp-cert-serial`
   - Commit: `test(comms): keep the test certificate's serial a minimal DER integer`
 
-- [ ] P1.3 Add a pre-commit hook that runs a secret scan, typecheck and lint
+- [x] P1.3 Add a pre-commit hook that runs a secret scan, typecheck and lint — 037f1ed
   - Why: R-01; GAP-TRD-20; `CLAUDE.md` "Verification Gates" and "Secrets and client data"
   - Files: `.githooks/pre-commit` (new), `scripts/secret-scan.mjs` (new), `package.json` (`prepare`: `git config core.hooksPath .githooks`; `precommit`: scan, `npm run typecheck`, `npm run lint`)
   - Depends on: P1.1

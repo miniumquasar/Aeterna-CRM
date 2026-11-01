@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "test": "node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run",
     "build": "npm run typecheck && npm run lint && npm test && electron-vite build",
+    "precommit": "node scripts/secret-scan.mjs && npm run typecheck && npm run lint",
     "smoke": "node scripts/smoke.mjs",
     "dist:win": "npm run build && electron-builder --win --publish never && npm run release:checksums",
     "dist:win:linux": "node scripts/release/build-win-on-linux.mjs",
@@ -25,7 +26,8 @@
     "release:tamper-check": "node scripts/release/asar-tamper-check.mjs",
     "icons": "node scripts/release/make-icons.mjs",
     "licence": "tsx tools/licence-generator/cli.ts",
-    "postinstall": "electron-builder install-app-deps"
+    "postinstall": "electron-builder install-app-deps",
+    "prepare": "node -e \"try{require('child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\""
   },
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "12.11.1",
