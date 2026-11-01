@@ -1,6 +1,6 @@
 # 04 — Technical Requirements Document (TRD)
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, code as at `8a01ebf` (the branch head `50457fa` adds only the numbered documents under `docs/`). The last recorded pass is **19, on `17f12eb`** (`docs/PASSES.md`). Between `17f12eb` and `8a01ebf` only `CLAUDE.md` and `docs/PASSES.md` changed (`git diff --stat 17f12eb 8a01ebf`), so the installer in `release/` (pass 19) was built from the code described here. · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** written against `8a01ebf` on `docs/spec-driven-baseline` (`50457fa` added only the numbered documents under `docs/`), when the last recorded pass was **19, on `17f12eb`**; between `17f12eb` and `8a01ebf` only `CLAUDE.md` and `docs/PASSES.md` changed (`git diff --stat 17f12eb 8a01ebf`). Three changes since then are described as at `bf2609b`: the test certificate (P1.2, `85f3998`), the pre-commit hook and secret scan (P1.3, `037f1ed`) and the Import screen's passwords panel (P3.94a, `758d029`, `bf2609b`), brought in line on 1 Nov 2026 (P1.16b). The installer in `release/` (pass 19) was built from `17f12eb`, so it lacks P3.94a's change; P1.2 and P1.3 change nothing the app runs. Later passes are in `docs/PASSES.md`. · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is document 04 of the numbered specification set (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code and config, and every statement of current behaviour names the file it comes from. A few facts were measured, and say so: running the bundled Electron binary, reading the packaged installer's fuses, `npm audit`, and the GitHub Actions run history. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** This document does not repeat them wholesale; it points to them. Where this document and the code disagree, the code says what happens today and this document says what is required.
 
@@ -190,7 +190,7 @@ The packaged `app.asar` from pass 19 has 193 entries directly under `node_module
 | `tsconfig.web.json` | `src/renderer/src/**`, `src/shared`, `src/preload/index.d.ts`, `tests/renderer` | `ES2023, DOM, DOM.Iterable` / `vite/client`; `jsx: react-jsx` | `tsconfig.web.json` |
 | `tsconfig.json` | Editor and `tsx` entry; references both projects | — | `tsconfig.json` |
 
-`npm run typecheck` runs `tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json` (`package.json:15`).
+`npm run typecheck` runs `tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json` (`package.json:16`).
 
 ### 3.2 Compiler flags (`tsconfig.base.json`)
 
@@ -243,7 +243,8 @@ ESLint 9 flat config: `@eslint/js` recommended, `typescript-eslint` recommended,
 | `src/shared/` | Code both processes compile in: contracts, pure domain logic, theme data, product facts | bundled into each target |
 | `tests/` | vitest: `tests/main`, `tests/shared`, `tests/renderer`, `tests/helpers`, `tests/fixtures`, `tests/contract.test.ts` | no |
 | `e2e/` | `smoke.mjs` (Playwright `_electron`) | no |
-| `scripts/` | `electron-node.mjs`, `smoke.mjs`, `release/*.mjs` | no |
+| `scripts/` | `electron-node.mjs`, `smoke.mjs`, `secret-scan.mjs` (the pre-commit secret scan, §9.15), `release/*.mjs` | no |
+| `.githooks/` | `pre-commit`, which runs `npm run precommit`; `prepare` points git at this folder (§9.15) | no |
 | `tools/licence-generator/` | Vendor key tool, and the development signing key in `dev/` (committed on purpose) | no |
 | `build/` | Icons, `installer.nsh`, `entitlements.mac.plist`, `mac-unsigned.yml`, `dictionaries/en-GB-10-1.bdic` | the dictionary is shipped as `resources/dictionaries` |
 | `recovered-from-claude-chat/` | Earlier build, port-only | no (lint forbids imports from it) |
@@ -432,7 +433,7 @@ There are 15 main → renderer events, declared in `ApiEvents` and `EVENT_NAMES`
 ### 5.8 Special cases
 
 - **Unlock window.** Before the registry is installed, `src/main/backup/unlock-window.ts` answers `aeterna:invoke` itself, only for `unlock.status`, `unlock.submit` and `unlock.quit`, and only from its own `webContents` (`event.sender !== wc` → `forbidden`). It removes the handler before resolving.
-- **File paths never come from the renderer.** A file chosen in a main-process dialog is held behind a token that lasts half an hour (`pickedFile`, `src/main/ipc/backup.ts:122-129`). The renderer passes only the token. The import's chosen workbook is held the same way (`src/main/import/selections.ts`), but its half hour (`IMPORT_TOKEN_MINUTES`) runs from the token's last use, at most 20 are kept, and they live in memory only: after a long pause or a restart the workbook is chosen again. Since P3.94a one token can serve the report, the workbook's passwords and Import in one sitting.
+- **File paths never come from the renderer.** A file chosen in a main-process dialog is held behind a token that lasts half an hour (`pickedFile`, `src/main/ipc/backup.ts:122-129`). The renderer passes only the token. The import's chosen workbook is held the same way (`src/main/import/selections.ts`), but its half hour (`IMPORT_TOKEN_MINUTES`) runs from the token's last use, at most 20 are kept, and they live in memory only: after a long pause or a restart the workbook is chosen again. One token serves the report, Import and then the workbook's passwords in one sitting. Since P3.94a the passwords can also be previewed between the report and Import, and a passwords preview replaces the file that the commit compares with the disk (`src/main/import/service.ts:150-152`, `:113-114`), so a workbook changed after its report only where the plan doesn't look (its Credentials sheet), and then previewed for its passwords, is committed under a hash the report never covered (P3.94b, target).
 
 ### 5.9 Request validation
 
@@ -761,7 +762,7 @@ It gates `shell.openExternal` for the main window (`window.ts:99-105`). The comm
 
 ### 9.15 Secrets and the repository
 
-`.gitignore` excludes `*.db`, `*.db-wal`, `*.db-shm`, `*.db-journal`, `database-key.json`, `.aeterna-licensing`, `/release/`, `out/`, `dist/`, `coverage/`, `test-results/` and `*.log`. The development signing key in `tools/licence-generator/dev/` is committed on purpose (`docs/ARCHITECTURE.md`, Git). There is **no secret-scanning configuration or pre-commit hook** in the repository (GAP-TRD-20, GAP-TRD-21).
+`.gitignore` excludes `*.db`, `*.db-wal`, `*.db-shm`, `*.db-journal`, `database-key.json`, `.aeterna-licensing`, `/release/`, `out/`, `dist/`, `coverage/`, `test-results/` and `*.log`. The development signing key in `tools/licence-generator/dev/` is committed on purpose (`docs/ARCHITECTURE.md`, Git). Since P1.3 (`037f1ed`) a pre-commit hook, `.githooks/pre-commit`, runs `npm run precommit` (`package.json:20`): the secret scan (`scripts/secret-scan.mjs`) over the staged files as staged, then typecheck and lint. `prepare` (`package.json:30`), which `npm install` and `npm ci` run, points git's `core.hooksPath` at `.githooks`. The scan refuses `database-key.json`, any path with a `.aeterna-licensing` folder in it, a `.xlsx` or `.xlsm` file (the master workbook), a `.json` file holding a sealed or private licence signing key other than the development key, and any file holding the warning printed on the recovery and vault sheets, apart from the two templates that draw them (`scripts/secret-scan.mjs:31-51`); with `--all` it checks every tracked file. **Gaps:** it reads text, and a sheet saved as a PDF holds its words as font glyph codes, so a saved sheet passes (P1.3a); a database is kept out only by `.gitignore`; `prepare` ignores a failed `git config`, so outside a git checkout, or with `--ignore-scripts`, the hook is not installed and nothing says so; a checkout of a branch without `.githooks/` runs no hook (git looks only there once `core.hooksPath` is set), and `git commit --no-verify` skips it; the scan has no test (P4.1). CI runs no secret scan (P1.4), and there is no CodeQL (P1.15) (GAP-TRD-20, GAP-TRD-21).
 
 ---
 
@@ -862,7 +863,7 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 
 ## 12. Build, test and release toolchain
 
-### 12.1 npm scripts (`package.json:14-29`)
+### 12.1 npm scripts (`package.json:14-31`)
 
 | Script | Runs | In CI? |
 |---|---|---|
@@ -871,6 +872,7 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 | `lint` | `eslint .` | yes |
 | `test` | `node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run` | yes |
 | `build` | `typecheck && lint && test && electron-vite build` | Windows job runs the parts separately |
+| `precommit` | `node scripts/secret-scan.mjs && npm run typecheck && npm run lint`, run by `.githooks/pre-commit` (§9.15) | no (P1.4 adds the scan to `checks`) |
 | `smoke` | `node scripts/smoke.mjs` → `e2e/smoke.mjs` | **no** |
 | `dist:win` | `build`, `electron-builder --win --publish never`, `release:checksums` | — (CI calls electron-builder directly) |
 | `dist:win:linux` | `scripts/release/build-win-on-linux.mjs` (unsigned test installer from Linux) | — |
@@ -880,15 +882,16 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 | `icons` | `scripts/release/make-icons.mjs` | — |
 | `licence` | `tsx tools/licence-generator/cli.ts` | — |
 | `postinstall` | `electron-builder install-app-deps` (rebuilds the native module for Electron's ABI) | yes (via `npm ci`) |
+| `prepare` | `git config core.hooksPath .githooks`, a failure ignored, so `npm install` turns the hook on only in a git checkout (§9.15) | yes (via `npm ci`, where it only sets the runner's hooks path) |
 
-Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. Each run is a pass recorded in `docs/PASSES.md`.
+Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. Each run is a pass recorded in `docs/PASSES.md`. The pre-commit hook enforces the secret scan, typecheck and lint on each commit (§9.15); nothing runs the tests, the build or smoke before a commit, and CI has no green run (§12.6).
 
 ### 12.2 Unit and integration tests
 
 | Item | Current | Source |
 |---|---|---|
 | Runner | vitest 3.2.7 under Electron's Node; default environment `node`; DOM tests opt in with `// @vitest-environment jsdom`; `restoreMocks`; test and hook timeouts 20 s | `vitest.config.ts` |
-| Scope | `tests/**/*.test.ts(x)`: 127 files on 28 Oct 2026; **1,491 tests passing** at pass 18 (`17f12eb`) | `docs/PASSES.md` |
+| Scope | `tests/**/*.test.ts(x)`: 128 files since P1.2 added `tests/main/comms/test-cert.test.ts` (127 at `8a01ebf`); **1,491 tests passing** at pass 18 (`17f12eb`), the last full check; 1,499 at pass 29 (`957c1db`), of which the two tied to 27 Oct 2026 fail (P1.2a) | `docs/PASSES.md` |
 | Helpers | `createTestDb()` (in-memory, every migration, partner, manager and staff seeded); `createTestIpc(db)` (real registry, `signInAs`, fails an unaudited write); `actorFor(role)` | `tests/helpers/db.ts`, `tests/helpers/ipc.ts` |
 | Contract | Every channel has a handler and vice versa; flags valid | `tests/contract.test.ts` |
 | Slots | Every route, settings section, client-file tab and setup step renders without `console.error` | `tests/renderer/slots.test.tsx` |
@@ -957,20 +960,20 @@ Permissions are `contents: read`. Actions are pinned by major tag (`actions/chec
 
 The `windows` job has **never run** on this repository: no tag has been pushed and no manual run made. The second remote, `aeterna` (`miniumquasar/aeterna-crm`), has runs on a `main` whose commits are not in this history, so they are not evidence for this code.
 
-A likely cause of the `b054534` failure, read from `tests/main/comms/test-cert.ts:38-42` and **not confirmed**: the certificate serial is 8 random bytes with only the top bit cleared. When the first byte is `0x00` and the second is below `0x80`, the DER `INTEGER` is non-minimal, and Electron's BoringSSL rejects that as `INVALID_INTEGER`. That would be a 1-in-512 flake per run.
+The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the new test fails on the old fixture with `INVALID_INTEGER`): at `8a01ebf` the certificate serial was 8 random bytes with only the top bit cleared (`tests/main/comms/test-cert.ts:38-39` at that commit). When the first byte was `0x00` and the second below `0x80`, the DER `INTEGER` was non-minimal, and Electron's BoringSSL, which `npm test` runs under (`scripts/electron-node.mjs`), rejected it as `INVALID_INTEGER` (`ERR_OSSL_ASN1_INVALID_INTEGER` above). That was 1 certificate in 256 (1/128 × 1/2), and `email.test.ts` makes one per run (`tests/main/comms/email.test.ts:13`), so about 1 run in 256. The first byte is now `0x01`–`0x7f` (`test-cert.ts:41-42`), and `tests/main/comms/test-cert.test.ts` builds 2,000 certificates and parses each.
 
 **GAP-TRD-21 (high for release).**
-- CI has not produced a green run on any commit after `ad83b0d`: one test failure, then no runs at all because of account billing.
+- CI has not produced a green run on any commit after `ad83b0d`: one test failure (the certificate fixture, since fixed by P1.2), then no runs at all because of account billing.
 - `push` triggers only on `main`, which holds only `Initial commit` (`git log origin/main`), while the work is on `claude/aeterna-crm-build`.
-- There is no static analysis (CodeQL or similar) or secret-scanning configuration.
+- There is no static analysis (CodeQL or similar), and CI runs no secret scan: the scan runs only in the local pre-commit hook (§9.15).
 
 **Required:**
 1. Restore GitHub Actions billing.
 2. Make `checks` green on the release commit.
-3. Diagnose and fix the certificate fixture (generate a minimal positive serial).
+3. Diagnose and fix the certificate fixture (generate a minimal positive serial): **done** in P1.2 (`85f3998`, pass 21).
 4. Merge to `main`, or add the release branch to the triggers.
 5. Pin actions by SHA.
-6. Add CodeQL (JavaScript/TypeScript) and secret scanning.
+6. Add CodeQL (JavaScript/TypeScript) (P1.15), and run the secret scan in CI (P1.4).
 
 **GAP-TRD-22 (high for release).** No installer has been built on the Windows runner. The only installers (passes 17 and 19) come from the Linux cross-build, which `docs/RELEASING.md` §2 says to "use … to try the installer; publish the Windows machine's". **Required:** a tagged or manual run of the `windows` job, with its artifact's SHA-256 recorded as an installer pass, before publishing.
 
@@ -987,7 +990,7 @@ A likely cause of the `b054534` failure, read from `tests/main/comms/test-cert.t
 | Dependency audit gate in CI (`npm audit --omit=dev --audit-level=high` or equivalent) | **target** (absent) | `build.yml` has no audit step | GAP-TRD-04 |
 | Automated dependency updates (Dependabot or Renovate) | **target** (absent) | `.github/` holds only `workflows/build.yml` | GAP-TRD-04 |
 | SBOM and third-party licence inventory for the installer | **target** (absent) | no CycloneDX or SPDX step | GAP-TRD-04 |
-| Pre-commit hooks (lint, typecheck, secret scan) | **target** (absent) | no `husky`, `lint-staged` or `.pre-commit-config`; `.git/hooks` holds only samples | GAP-TRD-20 |
+| Pre-commit hooks (lint, typecheck, secret scan) | current (local only) | `.githooks/pre-commit` runs `npm run precommit` (`package.json:20`), installed by `prepare` (`:30`); `--no-verify` skips it; the scan misses a sheet saved as a PDF (P1.3a), has no test (P4.1) and doesn't run in CI (P1.4) | GAP-TRD-20 (closed for the hook and the local scan) |
 | CI green on the release commit | gap | §12.6 | GAP-TRD-21 |
 | Windows-built installer from CI | gap | §12.6 | GAP-TRD-22 |
 | End-to-end test of the packaged app in CI | gap | §12.3 | GAP-TRD-23 |
@@ -1033,8 +1036,8 @@ A likely cause of the `b054534` failure, read from `tests/main/comms/test-cert.t
 | GAP-TRD-17 | Configuration | `AETERNA_DATA_DIR` honoured by installed copies | Ignore when packaged, or support and surface it | Low |
 | GAP-TRD-18 | Logging | Logs and crash reports unencrypted; secret-free logging untested | Leak test over logs; documented retention | Low |
 | GAP-TRD-19 | Assistant | Ollama loopback endpoint unauthenticated | Accept in the threat model, or verify the responder | Low |
-| GAP-TRD-20 | Process | No pre-commit hooks or local secret scan | Hooks for lint, typecheck and secret scan | Low |
-| GAP-TRD-21 | CI | No green run after `ad83b0d`: `b054534` failed 3 SMTP tests (probably the certificate serial fixture), later runs not started (account billing); `push` only on `main`; actions pinned by tag; no CodeQL or secret scanning | Restore billing; fix the fixture; green on the release commit; triggers; SHA pins; CodeQL | High (release) |
+| GAP-TRD-20 | Process | **Closed** for the hook and the local scan by P1.3 (`037f1ed`; §9.15). Still open: the scan misses a sheet saved as a PDF, has no test and doesn't run in CI | Refuse PDFs (P1.3a); test the scan (P4.1); run it in `checks` (P1.4) | Low |
+| GAP-TRD-21 | CI | No green run after `ad83b0d`: `b054534` failed 3 SMTP tests (the certificate serial fixture, fixed by P1.2, `85f3998`), later runs not started (account billing); `push` only on `main`; actions pinned by tag; no CodeQL, and no secret scan in CI | Restore billing; green on the release commit; triggers; SHA pins; CodeQL (P1.15); the secret scan in CI (P1.4) | High (release) |
 | GAP-TRD-22 | Release | Windows CI job never run; installers only from the Linux cross-build | Build, check and record a Windows-runner installer before publishing | High (release) |
 | GAP-TRD-23 | Testing | Smoke not in CI; tests the unpackaged app (`--no-sandbox` as root) | Packaged-app smoke on Windows in CI, sandbox on | Medium |
 | GAP-TRD-24 | Testing | No coverage measurement or floor | `@vitest/coverage-v8` with floors for security-critical folders | Low |

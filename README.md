@@ -14,7 +14,7 @@ Node 22 or later.
 
 | Command | Does |
 | --- | --- |
-| `npm install` | installs, and builds the native SQLite module for Electron |
+| `npm install` | installs, builds the native SQLite module for Electron, and in a git checkout turns on the pre-commit hook (`.githooks/pre-commit`: the secret scan, typecheck and lint) |
 | `npm run dev` | runs the app with hot reload |
 | `npm run typecheck` · `npm run lint` · `npm test` | the checks (tests run under Electron's own Node) |
 | `npm run build` | all the checks, then the production bundles in `out/` |
