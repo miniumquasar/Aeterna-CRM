@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/cursorrules-sync` (P1.16a), stacked on `fix/passwords-panel-reachable`, `docs/onboarding-correction-area` and `chore/pre-commit-hook` until P3.94c merges them; the app's code is as at `bf2609b` · **Last recorded pass:** 29, on `957c1db` (the task check of P1.16a; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/drift-since-pass-20` (P1.16b), stacked on `docs/cursorrules-sync`, `fix/passwords-panel-reachable`, `docs/onboarding-correction-area`, `chore/pre-commit-hook`, `test/smtp-cert-serial` and `docs/spec-driven-baseline` until P3.94c merges them; the app's code is as at `bf2609b` · **Last recorded pass:** 30, on `1af4a40` (the task check of P1.16b; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -34,7 +34,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 4 of 62 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 5 of 62 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 1 of 179 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -42,7 +42,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 24 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 0 of 100 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 158 done |
-| **All** | | **6 of 663 done** |
+| **All** | | **7 of 663 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -148,7 +148,7 @@ This is the order to take every task in, with the owner's actions and the checks
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and P1.16a and P1.16b, which need nothing | 12 (3 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and P1.16a and P1.16b, which need nothing | 12 (4 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 44 (1 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **3. Foundation** | Phases 1 and 2, then their own release | 112 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -162,7 +162,7 @@ This is the order to take every task in, with the owner's actions and the checks
 
 Only the code spans are the order; the words around them say what each group is.
 
-- **Stage 0.** The plan's adoption (done), the two corrections of the rules mirror and the documents found by pass 28, which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)): `P1.1, P8.106, P1.16a, P1.16b, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
+- **Stage 0.** The plan's adoption (done), the two corrections found by pass 28, of the rules mirror and of the documents (both done), which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)): `P1.1, P8.106, P1.16a, P1.16b, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
 - **Stage 1.** No tasks; the owner's A9.
 - **Stage 2.** The import-report corrections (P3.94a is done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18: `P3.94a, P1.2a, P3.94b, P3.94c, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.7–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.47, P1.50, P1.48, P1.49, P1.51–P1.58, P2.1–P2.40, P3.171, P2.41–P2.53`. Then S3.1.
@@ -441,7 +441,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Note: `.cursorrules` is outside `docs/**` and not `*.md`, so under "How to use this plan" rule 2 it counts as one code file.
   - Note: as a code task it is held to `CLAUDE.md`'s gates although *Verify* lists none. Pass 29 ran them, and the task was ticked with the full `npm test` at 1,497 of 1,499, the two tests tied to 27 Oct 2026 failing (P1.2a), as P3.94a was.
 
-- [ ] P1.16b Bring the documents in line with P1.2, P1.3 and P3.94a
+- [x] P1.16b Bring the documents in line with P1.2, P1.3 and P3.94a — e3e62a6, 1af4a40
   - Why: the alignment review (pass 28) found the documents behind the code written since pass 20:
     - `04_TRD.md` §9.15 and §12.6 still say there is no pre-commit hook or secret scan, and §12.6 calls the certificate cause "not confirmed" and "a 1-in-512 flake". P1.2 confirmed it (pass 21: `INVALID_INTEGER`, which Electron's BoringSSL raises, since `npm test` runs under Electron's Node; pass 21 and `85f3998` say OpenSSL), and the chance was 1 in 256 per certificate (1/128 × 1/2; `85f3998` says about 1 run in 256). §13's row "Pre-commit hooks … **target** (absent)" and the register rows GAP-TRD-20 and GAP-TRD-21 are stale too;
     - `GAP_ANALYSIS.md` R-01 says there are no pre-commit hooks;
@@ -460,6 +460,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `git diff --name-only` shows only `docs/**` and `README.md`
   - Branch: `docs/drift-since-pass-20`
   - Commit: `docs(spec): bring the documents in line with the hook, the certificate fix and the passwords panel`
+  - Note: it changes only documents, so the gates of pass 30 show the code as pass 29 left it, 1,497 of 1,499 with the two tests tied to 27 Oct 2026 failing (P1.2a); P1.2a now comes first in Stage 2, so no code task is ticked on them again. Its second commit, `1af4a40`, holds the fixes its review confirmed. What its sweep found outside this task is listed in pass 30, for the next review.
 
 - [ ] P1.17 Correct the trusted-keys comment
   - Why: GAP-TRD-27 (`src/main/licence/public-keys.ts:10-14` says no key is configured; key id 0 has been trusted since `17f12eb`)
