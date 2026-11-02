@@ -226,7 +226,12 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.palette === 'sapphire')
   // Settings from the top: clicking every section above scrolled the panel, and a section is a param of the
   // same route, which keeps its scroll.
-  await page.evaluate(() => document.querySelector('main [data-print-flow].overflow-y-auto')?.scrollTo(0, 0))
+  const atTop = await page.evaluate(() => {
+    const panel = document.querySelector('#main > [data-print-flow]')
+    panel?.scrollTo(0, 0)
+    return panel ? panel.scrollTop === 0 : false
+  })
+  if (!atTop) problems.push('Settings → Appearance couldn’t be shown from the top (no main panel scroller found)')
   await page.mouse.move(1, 1)
   await page.screenshot({ path: join(shots, 'appearance-sapphire.png') })
   await page.locator('[data-palette-choice="burgundy"]').click()
