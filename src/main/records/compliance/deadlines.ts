@@ -11,7 +11,10 @@
  *                changed are updated, and filed or not-needed ones are never
  *                touched. Clients the practice no longer acts for are left
  *                alone. It runs on every change to a client (listeners.ts),
- *                and once every few hours for the whole practice.
+ *                and once every few hours for the whole practice. What
+ *                changes is planned by planDeadlineChanges()
+ *                (src/shared/domain/deadline-plan.ts); applyFacts here is
+ *                the one writer, and only carries the plan out.
  *   one list     openDeadlines(db, actor, { withinDays, assignee,
  *                includeOverdue }) is the one open-deadline list: Home,
  *                Deadlines, notifications, the forecast and reports all use
@@ -50,18 +53,9 @@ import {
   type RecheckDeadlinesResult
 } from '@shared/contracts/compliance'
 import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
-import { addDays, addYears, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import {
-  DEADLINE_KINDS,
-  DEADLINE_KIND_INFO,
-  deadlineOccurrences,
-  deadlinePeriod,
-  deadlinePlanProblems,
-  deadlineUrgency,
-  doneWord,
-  type DeadlineKind,
-  type DeadlineOccurrence
-} from '@shared/domain/deadlines'
+import { addDays, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { planDeadlineChanges, type DeadlinePlanCounts, type StoredDeadline } from '@shared/domain/deadline-plan'
+import { DEADLINE_KINDS, DEADLINE_KIND_INFO, deadlinePeriod, deadlinePlanProblems, deadlineUrgency, doneWord, type DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { completeSubject } from '../../access/notify'
@@ -71,10 +65,8 @@ import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, clientFactsRow, deadlineFacts, loadFacts, type ClientFacts, type ClientFactsRow } from './facts'
 
-/** New deadlines are added when due from this many days ago… */
-export const CREATE_LOOKBACK_DAYS = 31
-/** …to this many days ahead. */
-export const CREATE_HORIZON_DAYS = 365
+/** New deadlines are added when due from CREATE_LOOKBACK_DAYS ago to CREATE_HORIZON_DAYS ahead (the plan's rule). */
+export { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'
 
 export const LIMITS = { reference: 100, note: 2000, reason: 500 } as const
 
@@ -414,122 +406,82 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
 
 // ── Working deadlines out ───────────────────────────────────────────────────
 
-export interface RegenerateResult {
-  added: number
-  removed: number
-  updated: number
-  /** Open deadlines a register showed were already done (a re-declaration made). */
-  closedByRegister: number
-}
+/** What a client's deadlines worked out again changed: added, removed, updated and closed by a register. */
+export type RegenerateResult = DeadlinePlanCounts
 
 const NOTHING: RegenerateResult = { added: 0, removed: 0, updated: 0, closedByRegister: 0 }
 
-interface StoredDeadline {
-  id: number
-  kind: DeadlineKind
-  period_end: string
-  period_start: string | null
-  tax_year: string | null
-  source: string
-  due_date: string
-  basis: string
-  rule: string
-  origin: string
-  status: DeadlineStatus
-}
-
-const keyOf = (o: { kind: string; period_end?: string; periodEnd?: string; source: string }): string => `${o.kind}|${o.period_end ?? o.periodEnd}|${o.source}`
-
-const describe = (o: { kind: DeadlineKind; periodEnd: string; periodStart?: string | null; taxYear?: string | null; dueDate: string }): string =>
-  `${DEADLINE_KIND_INFO[o.kind].label} · ${deadlinePeriod(o)} · due ${formatCivilDate(o.dueDate)}`
-
-/** Brings one client's deadlines in line with its facts (already read). Runs inside the caller's transaction. */
+/**
+ * Brings one client's deadlines in line with its facts (already read).
+ * Runs inside the caller's transaction. Every decision is
+ * planDeadlineChanges()'s (src/shared/domain/deadline-plan.ts); this only
+ * carries out the plan's steps, in order, and records its audit entry.
+ */
 function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateResult {
   const client = facts.client
-  if (isNoLongerClient({ status: client.status, companyStatus: client.company_status })) return { ...NOTHING }
-  const today = todayInLondon(ctx.now)
+  const stored = db
+    .prepare(
+      `SELECT id, kind, period_end AS periodEnd, period_start AS periodStart, tax_year AS taxYear, source, due_date AS dueDate, basis, rule, origin, status
+       FROM deadlines WHERE client_id = ?`
+    )
+    .all(client.id) as StoredDeadline[]
+  const plan = planDeadlineChanges({
+    client: { status: client.status, companyStatus: client.company_status, assignedTo: client.assigned_to },
+    facts: deadlineFacts(facts),
+    stored,
+    today: todayInLondon(ctx.now)
+  })
+  if (plan.steps.length === 0) return { ...plan.counts }
   const at = ctx.now.toISOString()
   const by = actorId(ctx.actor)
 
-  const stored = db.prepare('SELECT id, kind, period_end, period_start, tax_year, source, due_date, basis, rule, origin, status FROM deadlines WHERE client_id = ?').all(client.id) as StoredDeadline[]
-  const openGenerated = stored.filter((s) => s.origin === 'generated' && s.status === 'open')
-  let from = addYears(today, -2)
-  for (const s of openGenerated) if (compareDates(s.period_end, from) < 0) from = s.period_end
-  const occurrences = deadlineOccurrences(deadlineFacts(facts), { from, to: addDays(today, CREATE_HORIZON_DAYS) })
-  const byKey = new Map<string, DeadlineOccurrence>(occurrences.map((o) => [keyOf(o), o]))
-  const storedKeys = new Set(stored.map((s) => keyOf(s)))
-
-  const result: RegenerateResult = { ...NOTHING }
-  const added: string[] = []
-  const removed: string[] = []
-  const changed: Array<{ deadline: string; before: Record<string, unknown>; after: Record<string, unknown> }> = []
-
   const remove = db.prepare('DELETE FROM deadlines WHERE id = ?')
   const update = db.prepare('UPDATE deadlines SET due_date = ?, basis = ?, rule = ?, period_start = ?, tax_year = ?, updated_at = ?, updated_by = ? WHERE id = ?')
-  const closeByRegister = db.prepare(
-    "UPDATE deadlines SET status = 'filed', done_on = ?, done_at = ?, done_by = NULL, note = coalesce(note, ?), updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'"
-  )
-  for (const s of openGenerated) {
-    const o = byKey.get(keyOf(s))
-    if (!o) {
-      remove.run(s.id)
-      completeSubject(db, deadlineSubjectKey(s.id), ctx.now)
-      removed.push(describe({ kind: s.kind, periodEnd: s.period_end, periodStart: s.period_start, taxYear: s.tax_year, dueDate: s.due_date }))
-      result.removed += 1
-      continue
-    }
-    if (o.dueDate !== s.due_date || o.basis !== s.basis || o.rule !== s.rule || (o.periodStart ?? null) !== s.period_start || (o.taxYear ?? null) !== s.tax_year) {
-      update.run(o.dueDate, o.basis, o.rule, o.periodStart, o.taxYear, at, by, s.id)
-      changed.push({ deadline: describe(o), before: { due_date: s.due_date, basis: s.basis }, after: { due_date: o.dueDate, basis: o.basis } })
-      result.updated += 1
-    }
-    if (o.doneOn) {
-      closeByRegister.run(o.doneOn, at, 'Recorded on the workplace pension register.', at, by, s.id)
-      completeSubject(db, deadlineSubjectKey(s.id), ctx.now)
-      result.closedByRegister += 1
-    }
-  }
-
-  const earliest = addDays(today, -CREATE_LOOKBACK_DAYS)
-  const latest = addDays(today, CREATE_HORIZON_DAYS)
+  const close = db.prepare("UPDATE deadlines SET status = 'filed', done_on = ?, done_at = ?, done_by = NULL, note = coalesce(note, ?), updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'")
   const insert = db.prepare(
     `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, due_date, basis, rule, origin, status, assignee_id,
        done_on, done_at, note, created_at, updated_at, created_by, updated_by)
      VALUES (@client_id, @kind, @period_end, @period_start, @tax_year, @source, @due_date, @basis, @rule, 'generated', @status, @assignee_id,
        @done_on, @done_at, @note, @at, @at, @by, @by)`
   )
-  for (const o of occurrences) {
-    if (storedKeys.has(keyOf(o))) continue
-    if (compareDates(o.dueDate, earliest) < 0 || compareDates(o.dueDate, latest) > 0) continue
-    insert.run({
-      client_id: client.id,
-      kind: o.kind,
-      period_end: o.periodEnd,
-      period_start: o.periodStart,
-      tax_year: o.taxYear,
-      source: o.source,
-      due_date: o.dueDate,
-      basis: o.basis,
-      rule: o.rule,
-      status: o.doneOn ? 'filed' : 'open',
-      assignee_id: client.assigned_to,
-      done_on: o.doneOn ?? null,
-      done_at: o.doneOn ? at : null,
-      note: o.doneOn ? 'Recorded on the workplace pension register.' : null,
-      at,
-      by
-    })
-    added.push(describe(o))
-    result.added += 1
+  for (const step of plan.steps) {
+    switch (step.action) {
+      case 'remove':
+        remove.run(step.id)
+        completeSubject(db, deadlineSubjectKey(step.id), ctx.now)
+        break
+      case 'update':
+        update.run(step.dueDate, step.basis, step.rule, step.periodStart, step.taxYear, at, by, step.id)
+        break
+      case 'close':
+        close.run(step.doneOn, at, step.note, at, by, step.id)
+        completeSubject(db, deadlineSubjectKey(step.id), ctx.now)
+        break
+      case 'insert':
+        insert.run({
+          client_id: client.id,
+          kind: step.kind,
+          period_end: step.periodEnd,
+          period_start: step.periodStart,
+          tax_year: step.taxYear,
+          source: step.source,
+          due_date: step.dueDate,
+          basis: step.basis,
+          rule: step.rule,
+          status: step.status,
+          assignee_id: step.assigneeId,
+          done_on: step.doneOn,
+          done_at: step.doneOn ? at : null,
+          note: step.note,
+          at,
+          by
+        })
+        break
+    }
   }
 
-  if (result.added || result.removed || result.updated || result.closedByRegister) {
-    const parts = [
-      result.added ? `added ${result.added}` : null,
-      result.removed ? `removed ${result.removed} that no longer applied` : null,
-      result.updated ? `moved ${result.updated}` : null,
-      result.closedByRegister ? `closed ${result.closedByRegister} the pension register shows as done` : null
-    ].filter(Boolean)
+  if (plan.audit) {
+    const { summary, added, removed, changed } = plan.audit
     recordChange(
       db,
       ctx.actor,
@@ -538,13 +490,13 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateR
         entity: 'client',
         entityId: client.id,
         clientId: client.id,
-        summary: `Worked out ${client.name}’s deadlines again: ${parts.join(', ')}`,
+        summary: `Worked out ${client.name}’s deadlines again: ${summary}`,
         after: { added, removed, changed }
       },
       ctx.now
     )
   }
-  return result
+  return { ...plan.counts }
 }
 
 /**
