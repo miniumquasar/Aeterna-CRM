@@ -836,6 +836,8 @@ Every send to a client is recorded in the client's conversation (`sending`, then
 
 ---
 
+**Owner decision OD-16 (2 Nov 2026, `06_Plan.md`):** every outbound call follows the operating system's proxy, Companies House and HMRC included (P2.8).
+
 ## 11. Environment variables
 
 From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2e`:
@@ -978,6 +980,8 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 **GAP-TRD-22 (high for release).** No installer has been built on the Windows runner. The only installers (passes 17 and 19) come from the Linux cross-build, which `docs/RELEASING.md` §2 says to "use … to try the installer; publish the Windows machine's". **Required:** a tagged or manual run of the `windows` job, with its artifact's SHA-256 recorded as an installer pass, before publishing.
 
 ---
+
+**Owner decision OD-18 (2 Nov 2026, `06_Plan.md`): deferred.** Checks run locally on each branch for now; P1.5 and P8.96 wait until the owner restores GitHub Actions billing.
 
 ## 13. Production-readiness checklist
 

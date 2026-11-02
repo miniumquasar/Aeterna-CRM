@@ -2,7 +2,7 @@
 
 ## Core Workflow Constraints
 - BEFORE executing or modifying any file, you MUST read the respective documents in `/docs/` to maintain absolute context sanity.
-- You are strictly FORBIDDEN from writing new application features until Phase 1 and Phase 2 items in `/docs/06_Plan.md` are marked as fully completed.
+- You are strictly FORBIDDEN from writing new application features until Phase 1 and Phase 2 items in `/docs/06_Plan.md` are marked as fully completed. One exception, decided by the owner on 2 November 2026 (OD-64): the HMRC integration (Phase 8) and the Companies House watch (Phase 6B), with the tasks they depend on, are built now, ahead of Phases 1 and 2, in the order `06_Plan.md` gives (OD-65).
 - Immediately after finishing any single code task, you MUST modify and update `/docs/06_Plan.md` with explicit progress checkboxes (`[x]`).
 
 ## Git & Task Management Rules
@@ -13,7 +13,7 @@
   - `refactor(scope): ...` for architectural optimization without feature changes
 
 ## Code Quality & Architecture Limits
-- **Strict File Limits (File Modification Sandbox)**: read as widely as you need, but modify a maximum of three (3) code files per user prompt to prevent accidental regression bugs.
+- **Strict File Limits (File Modification Sandbox)**: read as widely as you need, but modify a maximum of three (3) code files per task in `docs/06_Plan.md` to prevent accidental regression bugs. A prompt may take several tasks in a row, each committed, gated and ticked on its own (the owner, 2 November 2026, OD-64).
 - **State Separation**: Do not write data fetching, business logic, or state management inside UI rendering components. UI components must remain visual-only ("dumb components").
 - **Verification Gates**: Code is not considered "complete" until it successfully passes local type-checking, linting scripts, and build commands specified in the package manifests.
 
@@ -32,7 +32,7 @@
 `npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. `npm run build` runs the first four together.
 
 ### Passes
-Every check, review or installer build is a pass and is recorded in `docs/PASSES.md` before moving on. Run one pass per state of the code. Before starting a pass, run `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` with the last commit in that log. If it prints nothing, nothing has changed, so don't run the pass again; say so and point to the logged result.
+Every check, review or installer build is a pass and is recorded in `docs/PASSES.md` before moving on. Run one pass per state of the code. Until the app is built (the owner, 2 November 2026, OD-64), every task still runs the verification gates, but its result goes in the task's note, and a branch's checks are recorded once, as the *Full check* at its merge. Before starting a pass, run `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` with the last commit in that log. If it prints nothing, nothing has changed, so don't run the pass again; say so and point to the logged result.
 
 ### Commits
 Semantic commits as above; `docs(scope)`, `test(scope)`, `chore(scope)` and `ci(scope)` are used for changes that are not application code. Documentation files (`docs/**`, `*.md`) don't count towards the three-code-file limit.
@@ -44,7 +44,7 @@ Never change the database schema ad hoc: no `CREATE`, `ALTER` or `DROP` run by h
 Row types must match the migrated schema. Until P1.28 lands, a hand-written `…Row` interface is changed in the same task as the migration it describes. Once P1.28 lands, row types come from the generated `schema.generated.ts`: regenerate it after every migration, and never edit it by hand. A feature whose types don't compile, or whose generated file is stale, is not complete.
 
 ### Review & retrospective gate (clean slate)
-After every five tasks ticked in `docs/06_Plan.md`, stop. Start a new, clean session for an alignment review: read `docs/01_PRD.md` to `docs/06_Plan.md` and `docs/GAP_ANALYSIS.md`, compare them with the code written since the last review, and list every deviation, including minor ones. Record the review as a *Review* pass in `docs/PASSES.md`. File each deviation as a lettered task in `06_Plan.md`. Only then pick up the next task. The pass rule applies: if nothing has changed since the last pass, point to that pass and don't run the review again.
+Paused by the owner on 2 November 2026 until the app is built (OD-64), with the per-task reviews: then one clean-slate review covers everything since the last one (pass 46), and the gate applies again. After every five tasks ticked in `docs/06_Plan.md`, stop. Start a new, clean session for an alignment review: read `docs/01_PRD.md` to `docs/06_Plan.md` and `docs/GAP_ANALYSIS.md`, compare them with the code written since the last review, and list every deviation, including minor ones. Record the review as a *Review* pass in `docs/PASSES.md`. File each deviation as a lettered task in `06_Plan.md`. Only then pick up the next task. The pass rule applies: if nothing has changed since the last pass, point to that pass and don't run the review again.
 
 ### Clean reversals
 If a task goes wrong, discard it on its own branch with `git stash` or `git checkout -- .`, or delete the branch. Never undo it with a force-push to `main` or to the integration branch.

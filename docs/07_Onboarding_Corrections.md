@@ -263,6 +263,8 @@ Recorded in `docs/06_Plan.md` (OD-19 to OD-24) with the recommended default mark
 
 ---
 
+**Decided by the owner on 2 Nov 2026** (`06_Plan.md`): OD-21 (b), a `historic` flag on `deadlines`, so that Part A's history is built on the HMRC path (OD-65). OD-19, OD-20 and OD-22 to OD-24 are still open.
+
 ## 12. Task map
 
 Phase 3 corrections (existing states): P3.94a, P3.111a, P3.111b. Phase 5 (after P2.53), 55 tasks in `docs/06_Plan.md`: 5A schema (P5.1–P5.2a), 5B the pipeline, history and omission (P5.3–P5.9), 5C history in compliance (P5.10–P5.15a), 5D held rows: service and channels (P5.16–P5.23), 5E the screen (P5.24–P5.32), 5F the data-issues workbench (P5.33–P5.37c), 5G documents and passes (P5.38–P5.40). Every task is at most three code files; where a table or channel and its tests would make four, the tests are a lettered task of their own.
@@ -464,6 +466,8 @@ Candidates (OD-25 to OD-28), numbered after OD-24; to be copied into `docs/06_Pl
 | OD-26 | The key file on a shared folder: (a) never — each PC keeps its own, given once from the recovery sheet; (b) beside the database on the share | (a) |
 | OD-27 | What the daily check may change on the client record: (a) company status only, the rest through *Update from Companies House*; (b) also name, year end and address | (a) |
 | OD-28 | The government sign-in switch at first run: (a) on, no question; (b) asked in the Vault step, default on; (b′) asked, default off; (c) off | (b); (b′) if the HMRC integration goes ahead (OD-34, §31 item 4) |
+
+**Decided by the owner on 2 Nov 2026** (`06_Plan.md`): OD-25, lift the non-goal to one PC at a time on a shared folder, enforced by a lease, with the copy saying so; OD-26 (a), the key file never goes on the share; OD-27 (a), the daily check changes only the company status, the rest through *Update from Companies House*. OD-66 sets the check's schedule: at each start, whatever was last checked over an hour ago, then whatever was checked over four hours ago. OD-28 is still open.
 
 ## 20. Candidate task map (not in `06_Plan.md` yet)
 
@@ -1439,6 +1443,8 @@ Numbered after OD-28. To be copied into `06_Plan.md` with Part C's tasks (C14.6)
 - **A9.** Run the §23.4 counts on a copy of the database file (the steps in §23.4) and send the counts. Optional only if C6.18 and C6.18a run before the re-import in Stage 2.
 
 ---
+
+**Decided by the owner on 2 Nov 2026** (`06_Plan.md`): OD-29 (a), OD-30 to OD-45 as recommended above, OD-53 as §30.7 and OD-55 (a). OD-64 lifts the feature freeze for this part and the Companies House watch, OD-65 builds the shortest path to HMRC first, and OD-66 reads HMRC at each start (whatever was last fetched over an hour ago) and every four hours while the app is open. OD-54 is still open.
 
 ## 33. Candidate task map (not in `06_Plan.md` yet)
 
