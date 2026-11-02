@@ -753,7 +753,7 @@ Columns:
 | `title` | TEXT |  |  |  | For an 'other' deadline: what it is. |
 | `due_date` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
 | `basis` | TEXT | yes |  | not blank | Why it is due then, in a sentence, and the rule (with its version) that made it. |
-| `rule` | TEXT | yes | `''` |  |  |
+| `rule` | TEXT | yes | `''` |  | The rule that worked a generated row out, with the rules' version (`vat.1m7d@2026.10`). `retired:{old rule}` marks a generated row the rules no longer give that was kept as not needed rather than deleted, because it had a note, a hand assignment or a linked HMRC submission, or was overdue; it is brought back, open, on the same row if the rules give its key again (P7.23, `src/shared/domain/deadline-plan.ts`). |
 | `origin` | TEXT | yes | `'generated'` | one of `generated`, `manual`, `imported` |  |
 | `status` | TEXT | yes | `'open'` | one of `open`, `filed`, `not_needed` |  |
 | `assignee_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
