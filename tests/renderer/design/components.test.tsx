@@ -241,6 +241,30 @@ describe('GlassCard', () => {
     expect((screen.getByRole('heading', { name: 'How the score works' }).closest('header') as HTMLElement).className.split(' ')).toContain('pt-1')
   })
 
+  it('keeps no room under a header that has nothing beneath it, and the usual 16px when it has', () => {
+    const header = (name: string): HTMLElement => screen.getByRole('heading', { name }).closest('header') as HTMLElement
+    const row = (name: string): HTMLElement => header(name).querySelector('[data-card-actions]')?.parentElement as HTMLElement
+    render(
+      <GlassCard title="Choose the workbook" subtitle="Nothing is imported until you say so." actions={<GlassButton size="sm">Choose…</GlassButton>}>
+        {false}
+        {null}
+      </GlassCard>
+    )
+    expect(header('Choose the workbook').className.split(' ')).not.toContain('mb-4')
+    expect(row('Choose the workbook').className.split(' ')).not.toContain('pb-1')
+    cleanup()
+    render(
+      <GlassCard title="Notes" actions={<GlassButton size="sm">Edit</GlassButton>}>
+        Body
+      </GlassCard>
+    )
+    expect(header('Notes').className.split(' ')).toContain('mb-4')
+    expect(row('Notes').className.split(' ')).toContain('pb-1')
+    cleanup()
+    render(<GlassCard title="Totals" footer={<span>Footer</span>} />)
+    expect(header('Totals').className.split(' ')).toContain('mb-4')
+  })
+
   it('draws no actions box without actions, and no row for an eyebrow alone', () => {
     const { container } = render(<GlassCard eyebrow="Legal">Body</GlassCard>)
     const header = container.querySelector('header') as HTMLElement
