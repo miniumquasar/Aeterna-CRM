@@ -36,13 +36,13 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 6 of 68 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 10 of 201 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 10 of 206 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 0 of 55 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 24 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 0 of 100 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 160 done |
-| **All** | | **17 of 693 done** |
+| **All** | | **17 of 698 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -64,7 +64,7 @@ These change what some tasks do, so they are stated before the tasks. Each was s
 
 ## Owner decisions needed
 
-A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026 and OD-58 on 2 Nov 2026; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
+A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-58 and OD-61 on 2 Nov 2026; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
 
 | Id | Decision | Options | Record in | Gap | Blocks |
 |---|---|---|---|---|---|
@@ -128,11 +128,11 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-58 | Whether the fixes pass 33's screenshots found, and the smoke script's artefacts, count as fixes under the feature freeze | **Decided (owner, 2 Nov 2026): yes** ("fix them") | this file | pass 33 | P3.94e, P3.94f, P3.94g, P3.94h, P3.94i, P3.94j, P3.94n, P3.94o, P3.94p, P3.94q |
 | OD-59 | P1.25 edits the released migration 0801, its output unchanged, which `CLAUDE.md` (*Schema changes only through migrations*) forbids without exception | (a) `CLAUDE.md`, then `.cursorrules`, names this one exception (as P8.107 does for the freeze); (b) P1.25 leaves 0801 as released and pins its seed with a test against a literal copy — recommended | `CLAUDE.md` (a) or this file (b) | GAP-SC-02 | P1.16f |
 | OD-60 | Whether a regenerated `schema.generated.ts` counts towards the three-code-file limit, which decides how Phase 5's migration tasks are re-cut | (a) it counts; (b) it doesn't, being produced by a command and never edited by hand (`CLAUDE.md`, *Types follow the schema*) — recommended | this file (rule 2) | pass 34 | P1.16f |
-| OD-61 | What strength a rule or divider draws at. `03_UI_Spec.md` §2.4 asks only for "an opacity or `.hairline`"; the code draws list dividers at 10 %, 40 % and 60 % of the border colour and table and figure rules at 60 %, beside `.hairline` rules at the token's own 8 to 10 % (pass 39, pass 40) | (a) every rule and divider at the hairline (`.hairline`, which P3.94n makes reach a list's dividers), a table's header or totals rule at the strong hairline (`.hairline-strong`), and `line` with an opacity kept for fills and control borders — recommended: one strength reads as one system and follows Reduce transparency; (b) keep today's strengths and write them into §2.4 as the rule (list dividers at 10 %, table and figure rules at 60 %), bringing the 40 % lists to one of them | `03_UI_Spec.md` §2.4 | GAP-UI-17 | P3.37a, P3.37b, P3.37c |
+| OD-61 | What strength a rule or divider draws at. `03_UI_Spec.md` §2.4 asks only for "an opacity or `.hairline`"; the code draws list dividers at 10 %, 40 % and 60 % of the border colour and table and figure rules at 60 %, beside `.hairline` rules at the token's own 8 to 10 % (pass 39, pass 40) | **Decided (owner, 2 Nov 2026): (a)**, "if it is helpful and doesn't contradict anything": every rule and divider at the hairline (`.hairline`, which P3.94n makes reach a list's dividers, or the token itself through `[color:var(--hairline)]`, P3.94j), a table's header and totals rules included. Checked against that condition, those take the plain hairline, not the strong one the option named: `docs/design/PALETTES.md` keeps `borderStrong` for inputs and Reduce transparency, and every app table's header rule is already the hairline (`GlassTable.tsx`). `line` with an opacity stays for fills, box borders and control borders. (b), keeping today's strengths, was not chosen | `03_UI_Spec.md` §2.4 | GAP-UI-17 | P3.37a, P3.37b, P3.37c, P3.37d, P3.37e, P3.37f, P3.37g, P3.37h |
 
 ## Build order
 
-This is the order to take every task in, with the owner's actions and the checks between stages. It follows `07_Onboarding_Corrections.md` §34 (Stages 0 to 8) and extends it to Phases 1 to 4. Each of the 693 tasks appears once in *The order in full*, after everything its *Depends on* names. A script checks this each time the order changes (passes 26, 28 and 34; P1.16b's move of P1.2a, in `e3e62a6`, was first checked in pass 34).
+This is the order to take every task in, with the owner's actions and the checks between stages. It follows `07_Onboarding_Corrections.md` §34 (Stages 0 to 8) and extends it to Phases 1 to 4. Each of the 698 tasks appears once in *The order in full*, after everything its *Depends on* names. A script checks this each time the order changes (passes 26, 28 and 34; P1.16b's move of P1.2a, in `e3e62a6`, was first checked in pass 34).
 
 1. **Take tasks in the order listed.** A range such as `P7.28a–P7.31` means every task this plan lists from the first to the last, lettered tasks included, in the plan's order. The phase still says what a task is; this section says when it is done.
 2. **When the next task waits for a decision,** take the next task in the same stage that doesn't, and come back to it once the decision is recorded. If everything left before a release is waiting, the release may be cut without those tasks, which join the next one, and the next stage starts. **Nothing is merged ahead of a release:** a task listed after a release step stays on its branch until that release is cut (a task that needs it branches from it), so a release ships only what is listed before it. Stage 3 while OD-29 is open is the one exception (rule 6).
@@ -157,7 +157,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); the fixes passes 34 and 40 filed (P3.94d to P3.94s, P1.2b, P1.2c); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 62 (11 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **3. Foundation** | Phases 1 and 2, then their own release | 112 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 213 | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 218 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork | 146 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -239,7 +239,7 @@ Only the code spans are the order; the words around them say what each group is.
 | Before more code | OD-18, because CI billing blocks P1.5, Stage 3's third open task (after P1.3a and P1.4), and P2.53 needs every Phase 1 task; OD-29 and OD-55, which settle whether Stage 2 runs now; OD-54, for P7.27 in Stage 2 under OD-55 (a) |
 | For Stage 0's documents | OD-25 to OD-28 (P6.31, P6.32); OD-21, OD-30 to OD-33, OD-35 to OD-40, OD-42, OD-44 and OD-53 (P8.101–P8.104, which write them down); OD-59 and OD-60 (P1.16f). The documents wait until these are recorded, and Stage 5 waits for the documents |
 | Stage 3 | OD-1, OD-3 to OD-13, OD-15 to OD-17 |
-| Stage 4 | OD-21 and OD-41 (4B); OD-52, decided, for the sweep (4B, 4E); OD-2, which opens Phase 3, OD-14 and OD-61 (4C); OD-56 (4D); OD-19, OD-20, OD-22, OD-23, OD-24, OD-34 and OD-43 (4E) |
+| Stage 4 | OD-21 and OD-41 (4B); OD-52, decided, for the sweep (4B, 4E); OD-2, which opens Phase 3, and OD-14 (4C); OD-61, decided, for P3.37a to P3.37h (4C); OD-56 (4D); OD-19, OD-20, OD-22, OD-23, OD-24, OD-34 and OD-43 (4E) |
 | Stage 5 | OD-45, and any of OD-30 to OD-44 not yet recorded for the documents; OD-33 also settles whether P8.95–P8.95e run; OD-47 to OD-51 are decided |
 
 ### Why this order
@@ -1792,10 +1792,10 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Commit: `fix(auth): apply the serif rule to the setup heading`
 
 - [ ] P3.37a Draw the figure tables' rules at the strength OD-61 sets
-  - Why: the alignment review (pass 40), from pass 39's list; GAP-UI-17 (P3.94s records it). The chart kit's figures table (`src/renderer/src/components/charts/Charts.tsx`, where P3.47 moves it; `screens/forecast/charts/Charts.tsx:233` today), Forecast's table by person (`src/renderer/src/screens/forecast/ForecastScreen.tsx:180`) and Reports' heading and top-owing rules (`src/renderer/src/screens/reports/ReportsScreen.tsx:23`, `:169`) draw at `border-line/60`, 6 to 7.5 times the hairline token, beside `.hairline` rules elsewhere. Ticked "closed by OD-61" if OD-61 keeps them as they are
+  - Why: the alignment review (pass 40), from pass 39's list; GAP-UI-17 (P3.94s records it). The chart kit's figures table (`src/renderer/src/components/charts/Charts.tsx`, where P3.47 moves it; `screens/forecast/charts/Charts.tsx:233` today), Forecast's table by person (`src/renderer/src/screens/forecast/ForecastScreen.tsx:180`) and Reports' heading and top-owing rules (`src/renderer/src/screens/reports/ReportsScreen.tsx:23`, `:169`) draw at `border-line/60`, 6 to 7.5 times the hairline token, beside `.hairline` rules elsewhere.
   - Files: `src/renderer/src/components/charts/Charts.tsx`, `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `src/renderer/src/screens/reports/ReportsScreen.tsx`
   - Depends on: P3.37, OD-61
-  - Acceptance: each rule draws at the strength OD-61 sets for its kind (under its recommended (a), a row's rule at `.hairline` and a table's header or totals rule at `.hairline-strong`), in Day, Night and Reduce transparency; no `line/40` to `line/60` is left in these files.
+  - Acceptance: each rule draws at the hairline, as OD-61 decided, a table's header and totals rules included (`.hairline`, or the token through `[color:var(--hairline)]`), in Day, Night and Reduce transparency; no `line/40` to `line/60` is left in these files.
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-forecast.png, night-forecast.png, day-reports.png and night-reports.png
   - Branch: `fix/rule-strengths`, from the integration branch
   - Commit: `fix(design): draw the figure tables' rules at the agreed strength`
@@ -1813,10 +1813,55 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Why: the alignment review (pass 40); GAP-UI-17, as P3.37a: the *To follow up* list and the compose dialog's suggestions are divided at `divide-line/40` (`src/renderer/src/screens/comms/CommunicationsScreen.tsx:112`, `src/renderer/src/screens/comms/ComposeDialog.tsx:248`), where the app's other divided lists use `divide-line/10`
   - Files: `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/renderer/src/screens/comms/ComposeDialog.tsx`
   - Depends on: P3.37b
-  - Acceptance: as P3.37a, for these two files; after P3.37a to P3.37c, `grep -rnoE '(border|divide)(-[trblxy])?-line(-strong)?/([4-9][0-9])' src/renderer/src --include=*.tsx` prints nothing, if OD-61 chose (a).
+  - Acceptance: as P3.37a, for these two files; after P3.37a to P3.37c, `grep -rnoE '(border|divide)(-[trblxy])?-line(-strong)?/([4-9][0-9])' src/renderer/src --include=*.tsx` prints nothing.
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-communications.png and night-communications.png
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): draw Communications' dividers at the agreed strength`
+
+- [ ] P3.37d Divide the clients' and Companies House lists at the hairline
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the client file's overview and registers (`src/renderer/src/screens/clients/tabs/OverviewTab.tsx:186`, `src/renderer/src/screens/clients/tabs/RegistersTab.tsx:114`, `:381`) and the Companies House kit (`src/renderer/src/screens/companies-house/kit.tsx:58`)
+  - Files: `src/renderer/src/screens/clients/tabs/OverviewTab.tsx`, `src/renderer/src/screens/clients/tabs/RegistersTab.tsx`, `src/renderer/src/screens/companies-house/kit.tsx`
+  - Depends on: P3.37c, P3.94n, OD-61
+  - Acceptance: each divider of these lists draws at `--hairline`: the list takes `.hairline` (which P3.94n makes rule a list's items) or `divide-[color:var(--hairline)]` (P3.94j), in place of `divide-line/10`; in Day the dividers go from 10 % to the token's 8 %, in Night they are unchanged, and under Reduce transparency they rise with every other hairline; the lists are otherwise unchanged.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the client file's tabs)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the clients' and Companies House lists at the hairline`
+
+- [ ] P3.37e Divide the Companies House update, onboarding gaps and setup lists at the hairline
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the Companies House update dialog (`src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx:84`), the onboarding gaps (`src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx:194`) and the setup's last step (`src/renderer/src/screens/setup/DoneStep.tsx:48`)
+  - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`, `src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx`, `src/renderer/src/screens/setup/DoneStep.tsx`
+  - Depends on: P3.37d
+  - Acceptance: as P3.37d, for these three files.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the onboarding gaps; setup-done.png)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the Companies House update, onboarding gaps and setup lists at the hairline`
+
+- [ ] P3.37f Divide the Settings lists at the hairline
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: Settings → Account, Appearance and People (`src/renderer/src/screens/settings/AccountSection.tsx:184`, `src/renderer/src/screens/settings/AppearanceSection.tsx:72`, `src/renderer/src/screens/settings/PeopleSection.tsx:159`)
+  - Files: `src/renderer/src/screens/settings/AccountSection.tsx`, `src/renderer/src/screens/settings/AppearanceSection.tsx`, `src/renderer/src/screens/settings/PeopleSection.tsx`
+  - Depends on: P3.37e
+  - Acceptance: as P3.37d, for these three files.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the Settings sections)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the Settings lists at the hairline`
+
+- [ ] P3.37g Divide the invoice, work-in-progress and design gallery lists at the hairline
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the invoice dialog (`src/renderer/src/screens/work/InvoiceDialog.tsx:245`, `:266`), work in progress (`src/renderer/src/screens/work/WipScreen.tsx:212`) and the design gallery, which shows the components as the app draws them (`src/renderer/src/screens/system/DesignGallery.tsx:155`, `:200`, `:327`, `:363`, `:484`, `:658`)
+  - Files: `src/renderer/src/screens/work/InvoiceDialog.tsx`, `src/renderer/src/screens/work/WipScreen.tsx`, `src/renderer/src/screens/system/DesignGallery.tsx`
+  - Depends on: P3.37f
+  - Acceptance: as P3.37d, for these three files; after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` prints nothing.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (work in progress; the design gallery)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the invoice, work-in-progress and design gallery lists at the hairline`
+
+- [ ] P3.37h Draw the Assistant's rules and two separators at the hairline
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). The Assistant's rules above its form and above another person's conversation (`src/renderer/src/screens/assistant/AssistantScreen.tsx:204`, `:249`) are `border-line/10`, and the thin separators in the title bar and the clients list's bulk bar are fills at `bg-line/25` and `bg-line/20` (`src/renderer/src/components/layout/TitleBar.tsx:31`, `src/renderer/src/screens/clients/ClientsScreen.tsx:424`); none follows Reduce transparency
+  - Files: `src/renderer/src/screens/assistant/AssistantScreen.tsx`, `src/renderer/src/components/layout/TitleBar.tsx`, `src/renderer/src/screens/clients/ClientsScreen.tsx`
+  - Depends on: P3.37g
+  - Acceptance: the two rules take `.hairline`, and the two separators `bg-[color:var(--hairline)]`, so each draws at the token in every mode; after P3.37a to P3.37h the only `line` opacities left in `src/renderer/src` are box and control borders (the deadline dialog's inset box, the clients bulk bar's outline, the recovery sheet's preview, the trial banner, the tab hover underline, `Kbd`, `Avatar`, the Calendar's day cells and the setup wizard's step markers), which OD-61 leaves as they are.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-assistant.png, night-assistant.png and the clients screenshots
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): draw the Assistant's rules and two separators at the hairline`
 
 - [ ] P3.38 Add a text money formatter with bracket negatives
   - Why: GAP-UI-06 (text figures read `-£12.50`; `<Amount>` shows `(£12.50)`)
@@ -2521,7 +2566,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: the alignment review (pass 40). P3.94e and P3.94f moved lines that open entries and 07 cite: P3.18 (`HomeScreen.tsx:367`), P7.33 and 07 §36.3 (`HomeScreen.tsx:480`, now `:489`), P4.18 (`e2e/smoke.mjs:66-126`), P5.24 (`:32-35`), P8.16a and 07 §33 (`:33-34`); P3.82 and P3.107 give Home's and Risk's lengths as 495 and 306 lines (504 and 307 since P3.94f and P3.94h). 07 §3.5 and §4.3 (:69, :99) name Home's data-issues hint, which P3.94f made the *Data issues* status line, and `docs/BUILDING.md:268` calls it Home's issues tile. 02's header (:5) names only §11.18 as following later code, though P3.94f brought §11.1 and the diagram in line with `189cacf`; §11.5's *Empty* row (:656) leaves out the conversation list's own headlines (*No conversations yet*, *No conversation matches*; so since `8a01ebf`); §11.22 (:861) lists a download link to ollama.com that the Assistant doesn't draw (its step names the page in text, `src/main/integrations/assistant/ollama.ts:110`). 03 records neither the focus indicators drawn as a flush `ring-2` with no gap (14 uses in 9 files, against §7.2 :850 and §8.1 :938; P3.34a to P3.34c) nor the spread of rule and divider strengths (19 dividers at 10 %, 13 rules and dividers at 40 to 60 % and two control borders at 30 to 50 %: 16 uses on 15 lines in 10 files at 30 % or more, which pass 39 counted as 16 lines; beside `.hairline` rules at 8 to 10 %; §2.4 :136; OD-61), though §1 (:12) makes code that is inconsistent with itself a GAP-UI; and its StatTile row (:885) doesn't say that a tile spans three rows of its grid as a subgrid, so sits in a grid of tiles alone (P3.94g)
   - Files: `docs/06_Plan.md`, `docs/07_Onboarding_Corrections.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/BUILDING.md` — documentation only
   - Depends on: P3.94r
-  - Acceptance: each citation above names the lines it describes at the commit it is written on (P4.18's range and P3.82's and P3.107's lengths also give their `8a01ebf` value, as P3.94 does); 07 and BUILDING name the *Data issues* status line, and 07 §4.3 marks the link to the register as current; 02's header names §11.1 and the diagram as following P3.94f (and P3.94p if it changes what §11.1 says); §11.5 lists the two headlines; §11.22 says the step names the download page in text; 03 gains GAP-UI-16 (the 14 flush rings; P3.34a to P3.34c) and GAP-UI-17 (the strengths by kind and count; OD-61; P3.37a to P3.37c) with their §10 rows, the StatTile row's grid rule, and a header naming the sections that follow later code (§2.4 after P3.94n, §6 after P3.94q, §7.3's StatTile row after P3.94g); citations in the gap analysis and the TRD that hold at their `8a01ebf` baseline are left as they are; `git diff --name-only` lists only documents.
+  - Acceptance: each citation above names the lines it describes at the commit it is written on (P4.18's range and P3.82's and P3.107's lengths also give their `8a01ebf` value, as P3.94 does); 07 and BUILDING name the *Data issues* status line, and 07 §4.3 marks the link to the register as current; 02's header names §11.1 and the diagram as following P3.94f (and P3.94p if it changes what §11.1 says); §11.5 lists the two headlines; §11.22 says the step names the download page in text; 03 gains GAP-UI-16 (the 14 flush rings; P3.34a to P3.34c) and GAP-UI-17 (the strengths by kind and count; OD-61's rule as §2.4's *Target*, with the box and control borders it leaves as they are, and a line saying `.hairline-strong` reaches the built CSS only once a file uses it; P3.37a to P3.37h) with their §10 rows, the StatTile row's grid rule, and a header naming the sections that follow later code (§2.4 after P3.94n, §6 after P3.94q, §7.3's StatTile row after P3.94g); citations in the gap analysis and the TRD that hold at their `8a01ebf` baseline are left as they are; `git diff --name-only` lists only documents.
   - Verify: `git diff --name-only`; each new citation checked with `sed -n` at the branch head
   - Branch: `fix/screens-from-pass-40`, the last task on it; then the merge with one *Full check*
   - Commit: `docs(spec): bring the documents in line with the screens branches`
