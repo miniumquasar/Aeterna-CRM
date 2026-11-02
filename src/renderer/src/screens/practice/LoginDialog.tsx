@@ -179,7 +179,7 @@ export function LoginDialog({ owner, client, entry, vault, onClose }: LoginDialo
           {entry && <p className="text-[13px] leading-5 text-fg-muted">Anything already stored and not listed here is kept.</p>}
           {secrets.length === 0 && !entry && <p className="text-[13px] text-fg-muted">No secrets: the login is kept as a record only.</p>}
           {secrets.map((s) => (
-            <div key={s.key} className="grid grid-cols-1 gap-3 rounded-xl border border-line p-3 sm:grid-cols-[11rem_1fr_auto]">
+            <div key={s.key} className="hairline grid grid-cols-1 gap-3 rounded-xl border p-3 sm:grid-cols-[11rem_1fr_auto]">
               <Field label="Kind of secret" labelHidden>
                 <Select value={s.field} onChange={(f) => setSecret(s.key, { field: f })} options={FIELD_OPTIONS} aria-label="Kind of secret" />
               </Field>
