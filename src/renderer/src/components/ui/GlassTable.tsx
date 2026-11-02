@@ -48,7 +48,8 @@ export type RowKey = string | number
  * @prop selectedKeys / onSelectionChange   Turns on tick boxes for bulk actions.
  * @prop empty             Shown instead of the body when there are no rows (an EmptyState).
  * @prop loading           Shows Loading in the body.
- * @prop stickyHeader      Default true; give the table a `maxHeight` (or a scrolling parent).
+ * @prop stickyHeader      Default true. The header sticks while the table scrolls in its own box, so give the
+ *                         table a `maxHeight`; a scrolling parent (the main panel) doesn't hold it.
  * @prop dense             Tighter rows (Compact, whatever the density setting).
  */
 export interface GlassTableProps<T> {

@@ -68,6 +68,8 @@ try {
   // The splash covers the window for under a second at each start.
   await page.getByTestId('splash').waitFor({ state: 'detached' }).catch(() => undefined)
   await page.getByTestId('setup-firm-name').fill('Smoke Test Practice LLP')
+  // The pointer off the form, so no field shows its hover border.
+  await page.mouse.move(1, 1)
   await page.screenshot({ path: join(shots, 'setup-firm.png') })
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByTestId('setup-partner-name').fill('Sam Smoke')
@@ -222,6 +224,10 @@ try {
   await page.locator('[data-section="appearance"]').click()
   await page.locator('[data-palette-choice="sapphire"]').click()
   await page.waitForFunction(() => document.documentElement.dataset.palette === 'sapphire')
+  // Settings from the top: clicking every section above scrolled the panel, and a section is a param of the
+  // same route, which keeps its scroll.
+  await page.evaluate(() => document.querySelector('main [data-print-flow].overflow-y-auto')?.scrollTo(0, 0))
+  await page.mouse.move(1, 1)
   await page.screenshot({ path: join(shots, 'appearance-sapphire.png') })
   await page.locator('[data-palette-choice="burgundy"]').click()
   await page.waitForFunction(() => document.documentElement.dataset.palette === 'burgundy')
