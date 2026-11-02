@@ -138,6 +138,8 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 
 ---
 
+**Owner decisions (2 Nov 2026, `06_Plan.md`):** OD-3 (a), Forecast, Reports and Security stay manager-only and their handlers refuse staff; OD-4 (b), Import stays partner-only and the main process refuses managers; OD-5 (a), partners and managers own the licence and the vault, as the code does, and the words follow.
+
 ## 4. MVP scope: user stories by domain
 
 Grouped by the 15 domains in `docs/DOMAINS.md` (Wave A: design, auth, licence, backup, clients, compliance, work, aml, comms; Wave B: references, import, insights, analytics, integrations, release). Acceptance criteria describe what the code does today; each is **Current** unless marked otherwise. Story IDs are stable for `06_Plan`.
@@ -514,6 +516,8 @@ Every write channel is refused centrally with `read_only` unless flagged `allowW
 **Target (Phase 5, P5.23).** `import.revealHeld` (a look) and `import.discardHeld` (deleting held personal data) join the allowed-while-read-only list; `import.attributeHeld`, `deadlines.setHistoric` and `deadlines.sweep` are refused (`docs/07_Onboarding_Corrections.md` §10).
 
 **GAP-11 (policy versus code).** The policy says "sign-in, backups, settings and licence entry keep working" (`src/shared/contracts/licence.ts` header; `tools/licence-generator/README.md`; `docs/ADMIN-GUIDE.md` §5). In code, several settings are refused: email, Companies House, assistant, billing numbering, practice identifiers and vault set-up. **Required:** either flag those settings `allowWhenReadOnly` or change the policy text to list exactly what stays open.
+
+**Owner decision OD-6 (2 Nov 2026, `06_Plan.md`): (b).** The policy text lists exactly what stays open while read-only (GAP-11); the settings the code refuses stay refused.
 
 ### 6.4 Keys and loophole defences
 

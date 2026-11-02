@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, type HTMLAttributes, type ReactNode, type Ref } from 'react'
+import { Children, forwardRef, useImperativeHandle, useRef, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 import { cx } from '../../lib/cx'
 import { useSpecular } from './specular'
 
@@ -92,18 +92,30 @@ export const GlassCard = forwardRef<HTMLElement, GlassCardProps>(function GlassC
 ) {
   const Heading = `h${headingLevel}` as 'h3'
   const hasHeader = title !== undefined || subtitle !== undefined || actions !== undefined || eyebrow !== undefined
+  // Whether anything renders under the header: with nothing, the header keeps no room below it, so a card
+  // that is only a header has no empty band. (A body that renders but is hidden is the caller's to handle.)
+  const hasBody = Children.toArray(children).length > 0 || footer !== undefined
   return (
     <GlassPanel ref={ref} as={as} padding={padding} {...rest}>
       {hasHeader && (
-        <header className="mb-4 flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            {eyebrow !== undefined && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-subtle">{eyebrow}</p>}
-            {title !== undefined && <Heading className="text-[15px] font-semibold leading-6 tracking-[-0.005em] text-fg">{title}</Heading>}
-            {subtitle !== undefined && <p className="mt-0.5 text-[13px] leading-5 text-fg-muted">{subtitle}</p>}
-          </div>
-          {actions !== undefined && (
-            <div className="flex shrink-0 items-center gap-2" data-print="hide">
-              {actions}
+        // A small button centred on the title's line overhangs it by 4px each way: the row keeps that room
+        // below, so the body stays 16px from the button, and a card with small padding keeps it above, so the
+        // button stays clear of the card's edge (and its focus ring of the border) in Compact too.
+        <header className={cx(hasBody && 'mb-4', actions !== undefined && padding === 'sm' && 'pt-1')}>
+          {eyebrow !== undefined && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-subtle">{eyebrow}</p>}
+          {(title !== undefined || subtitle !== undefined || actions !== undefined) && (
+            <div className={cx('flex items-start justify-between gap-4', actions !== undefined && hasBody && 'pb-1')}>
+              <div className="min-w-0">
+                {title !== undefined && <Heading className="text-[15px] font-semibold leading-6 tracking-[-0.005em] text-fg">{title}</Heading>}
+                {subtitle !== undefined && <p className="mt-0.5 text-[13px] leading-5 text-fg-muted">{subtitle}</p>}
+              </div>
+              {actions !== undefined && (
+                // As tall as the title's 24px line and centring what it holds, so the actions sit on that line
+                // (under an eyebrow too) whatever their height: a 32px button overhangs it by 4px each way.
+                <div className="flex h-6 shrink-0 items-center gap-2" data-print="hide" data-card-actions>
+                  {actions}
+                </div>
+              )}
             </div>
           )}
         </header>

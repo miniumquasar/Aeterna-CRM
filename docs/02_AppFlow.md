@@ -2,7 +2,7 @@
 
 The screen-by-screen state machine of AETERNA CRM: how the process starts, how the window decides what to show, every route, its states and transitions, and the dialogs that change stored data.
 
-> **Status of this document.** Specification, reverse-engineered from the code on branch `docs/spec-driven-baseline` (the last pass then: 19, on `17f12eb`; later passes are in `docs/PASSES.md`); §11.18's passwords row follows P3.94a (`758d029`, `bf2609b`), brought in line on 1 Nov 2026 (P1.16b). Every statement names the file it comes from. Where the code falls short of a production standard the requirement is written as a **target** and marked **GAP-AF-nn**; the consolidated register is in §15.
+> **Status of this document.** Specification, reverse-engineered from the code on branch `docs/spec-driven-baseline` (the last pass then: 19, on `17f12eb`; later passes are in `docs/PASSES.md`); §11.18's passwords row follows P3.94a (`758d029`, `bf2609b`), brought in line on 1 Nov 2026 (P1.16b); §11.20's *Actions* row and §11.22's *Empty* row were completed on 2 Nov 2026 (P3.94y) with a bar and a line the code already drew at `8a01ebf`. Every statement names the file it comes from. Where the code falls short of a production standard the requirement is written as a **target** and marked **GAP-AF-nn**; the consolidated register is in §15.
 >
 > `docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references until they are folded into the numbered documents. This document does not repeat them; it points to them.
 
@@ -835,7 +835,7 @@ Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_f
 | Aspect | Detail | Status |
 |---|---|---|
 | Channels | `issues.list`, `issues.summary`, `issues.setStatus`, `issues.setNote` | current |
-| Actions | Tiles (Open, In progress, …) switch the view; filters, **Clear**, **Clear the search and filters**; per issue status and note | current |
+| Actions | Tiles (Open, In progress, …) switch the view; filters, **Clear**, **Clear the search and filters**; per issue status and note; with issues ticked, a bar of **Mark in progress**, **Mark resolved**, **Waive…**, **Reopen** and **Clear** (`IssuesTable.tsx:103-115`, the same lines at `8a01ebf`) | current |
 | Loading | Tiles `loading`; table `loading` | current |
 | Empty | "No data issues" (page); table: "{empty.title}" from `IssuesTable` | current |
 | Error | `LoadProblem` "The issues couldn’t be loaded" with Try again | current |
@@ -860,7 +860,7 @@ Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_f
 | Actions | **New conversation**, suggestions, **Change** (client), **Send**, delete a conversation (confirm); setup card when Ollama isn't ready | current |
 | Transitions | `assistant { conversation }` (replace); `settings { section: 'assistant' }`; Ollama download link to `ollama.com` (allow-list) | current |
 | Loading | "Checking the assistant…"; "Loading conversations…"; "Loading the conversation…"; "Thinking…" | current |
-| Empty | List: "Nothing yet. Each conversation is kept here so it can be read again."; chat: "What would you like to know?" | current |
+| Empty | List: "Nothing yet. Each conversation is kept here so it can be read again."; chat: "What would you like to know?", and before the assistant is ready "Once the assistant is ready on this PC, your questions go here." (`AssistantScreen.tsx:185`; `:182` at `8a01ebf`) | current |
 | Error | "The assistant couldn’t be checked"; "Past conversations couldn’t be read"; "The conversation couldn’t be read" | current |
 
 ### 11.23 `about` — About and help

@@ -61,7 +61,9 @@ export function Sidebar({ actor }: SidebarProps): JSX.Element {
 
   return (
     <nav aria-label="Main" className="glass-panel relative z-10 flex w-[244px] shrink-0 flex-col rounded-panel" data-print="hide">
-      <div className="flex-1 overflow-y-auto px-3 pb-2 pt-2">
+      {/* The scrollbar's track starts 12px down, below the panel's 24px top corner, which would cut the thumb, as the
+          main panel's does; the list ends at the footer, clear of the bottom corners. */}
+      <div className="flex-1 overflow-y-auto px-3 pb-2 pt-2 [&::-webkit-scrollbar-track]:mt-3">
         {groups.map((group) => (
           <NavSection
             key={group.id}

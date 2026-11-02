@@ -98,7 +98,8 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
         <Sidebar actor={actor} />
         <main ref={panel} id="main" tabIndex={-1} className="glass-panel min-w-0 flex-1 overflow-hidden rounded-panel outline-none" data-route={location.id} data-print-flow>
           {lit && <span className="specular" aria-hidden />}
-          <div className="h-full overflow-y-auto [scrollbar-gutter:stable]" data-print-flow>
+          {/* The scrollbar's track stops 12px short of each end, inside the panel's 24px corners, which would cut the thumb. */}
+          <div className="h-full overflow-y-auto [scrollbar-gutter:stable] [&::-webkit-scrollbar-track]:my-3" data-print-flow>
             <div className="mx-auto w-full max-w-[1360px] px-8 pb-10 pt-7" data-print-flow>
               <div className="mb-4 flex flex-col gap-3 empty:hidden">
                 <LicenceBanner />

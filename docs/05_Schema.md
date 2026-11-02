@@ -102,6 +102,8 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 SQLite passes a `CHECK` whose result is NULL, so a nullable column with `CHECK (c IN (…))` also accepts NULL. The column tables in §6 say "(or null)" wherever that applies.
 
+**Owner decision OD-9 (2 Nov 2026, `06_Plan.md`):** `client_members.capital_pence` may not be negative, and instants (`*_at`) get a shape check (P1.40).
+
 ### 3.3 Integrity rules held in the schema
 
 Beyond column CHECKs, the schema itself holds these business rules (all listed per table in §6):
@@ -556,6 +558,8 @@ Indexes:
 | Index | Columns | Unique | Partial (WHERE) | Serves |
 |---|---|---|---|---|
 | `sqlite_autoindex_ch_company_state_1` | company_number | yes (primary key) |  | Primary key look-ups. |
+
+**Owner decision OD-9 (2 Nov 2026, `06_Plan.md`):** a `ch_company_state` row that outlives its client is kept on purpose, as that former client's Companies House history.
 
 #### 6.1.7 `ch_changes` — Companies House changes
 

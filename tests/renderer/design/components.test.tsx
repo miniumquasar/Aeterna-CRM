@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
 /**
  * Design-system behaviour beyond the core tests: choice cards and tabs by
- * keyboard, the room a line tab strip keeps for the focus ring, the stat
+ * keyboard, the room a line tab strip keeps for the focus ring and its fade under the arrows, the stat
  * tile's once-per-session count-up (and none under reduced motion) and the
- * subgrid that keeps a row of tiles in line, money and references for screen readers, the table's
- * Space to tick, and Escape hiding a hint.
+ * subgrid that keeps a row of tiles in line, a card's actions on its title's line, money and
+ * references for screen readers, the table's Space to tick, and Escape hiding a hint.
  */
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Amount, GlassButton, GlassTable, RadioCards, Reference, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
+import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
 import { figureAt, readFigure, resetCounted } from '@renderer/components/ui/countUp'
+import { stripMask } from '@renderer/components/ui/Tabs'
 
 afterEach(() => {
   cleanup()
@@ -94,6 +95,52 @@ describe('Tabs', () => {
     render(<Tabs label="View" value="a" onChange={() => undefined} tabs={tabs} variant="pill" />)
     expect(screen.getByRole('tab', { name: 'Overview' }).className).toContain('focus-visible:outline-offset-1')
   })
+  it('keep the chosen tab clear of the fade when the strip is made narrower, but not when it is scrolled', () => {
+    const resized: Array<() => void> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback)
+        }
+        observe(): void {}
+        disconnect(): void {}
+      }
+    )
+    try {
+      const tabs = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, label: `Tab ${i}` }))
+      render(<Tabs label="Parts" tabs={tabs} value="t6" onChange={() => {}} />)
+      // Eight 100px tabs in a strip as wide as `width`, scrolled by `scroll`.
+      const strip = screen.getByRole('tablist')
+      let width = 1000
+      let scroll = 0
+      Object.defineProperties(strip, {
+        clientWidth: { get: () => width },
+        scrollWidth: { get: () => 800 },
+        scrollLeft: { get: () => scroll, set: (v: number) => (scroll = Math.max(0, Math.min(v, Math.max(0, 800 - width)))) },
+        getBoundingClientRect: { value: () => ({ left: 0, right: width }) }
+      })
+      screen.getAllByRole('tab').forEach((tab, i) => Object.defineProperty(tab, 'getBoundingClientRect', { value: () => ({ left: i * 100 - scroll, right: i * 100 + 100 - scroll }) }))
+      // The window narrows: the strip is 500px, so tab 6 (600-700) would be off its end.
+      width = 500
+      act(() => resized.forEach((r) => r()))
+      expect(scroll).toBe(700 - (500 - 72))
+      // A scroll (the arrows, or a wheel) leaves it be.
+      scroll = 0
+      act(() => strip.dispatchEvent(new Event('scroll')))
+      expect(scroll).toBe(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('clear the strip under each arrow and fade it in beyond, so a cut-off label never shows through the button', () => {
+    // The arrow is a 28px button 4px in from the line strip's edge: clear to 2.25rem (36px), opaque by 4.5rem.
+    expect(stripMask({ start: false, end: false })).toBeUndefined()
+    expect(stripMask({ start: true, end: false })?.maskImage).toBe('linear-gradient(to right, transparent, transparent 2.25rem, #000 4.5rem, #000)')
+    expect(stripMask({ start: false, end: true })?.maskImage).toBe('linear-gradient(to right, #000, #000 calc(100% - 4.5rem), transparent calc(100% - 2.25rem), transparent)')
+    expect(stripMask({ start: true, end: true })?.maskImage).toBe('linear-gradient(to right, transparent, transparent 2.25rem, #000 4.5rem, #000 calc(100% - 4.5rem), transparent calc(100% - 2.25rem), transparent)')
+  })
 })
 
 describe('StatTile', () => {
@@ -163,6 +210,75 @@ describe('StatTile', () => {
     }
     // A one-line hint starts at the top of the row a two-line hint made taller.
     expect(screen.getByText('1 live client with none on file').parentElement?.className).toContain('self-start')
+  })
+})
+
+describe('GlassCard', () => {
+  it("sets its actions on the title's line, under an eyebrow too, and centres them whatever their height", () => {
+    render(
+      <GlassCard eyebrow="This copy" title="AETERNA CRM" subtitle="Made by the vendor" actions={<GlassButton size="sm">Copy these details</GlassButton>}>
+        Body
+      </GlassCard>
+    )
+    const header = screen.getByRole('heading', { name: 'AETERNA CRM' }).closest('header') as HTMLElement
+    // The eyebrow sits above the row, so the row starts at the title.
+    expect(header.firstElementChild?.textContent).toBe('This copy')
+    const actions = header.querySelector('[data-card-actions]') as HTMLElement
+    const row = actions.parentElement as HTMLElement
+    expect(row.parentElement).toBe(header)
+    expect(row.contains(screen.getByRole('heading', { name: 'AETERNA CRM' }))).toBe(true)
+    expect(row.contains(screen.getByText('Made by the vendor'))).toBe(true)
+    // As tall as the title's 24px line (leading-6), centring what it holds: a 32px button overhangs it evenly.
+    expect(screen.getByRole('heading', { name: 'AETERNA CRM' }).className).toContain('leading-6')
+    expect(actions.className.split(' ')).toEqual(expect.arrayContaining(['h-6', 'items-center', 'shrink-0']))
+    expect(actions.contains(screen.getByRole('button', { name: 'Copy these details' }))).toBe(true)
+    // The row keeps the button's 4px below the line, so the body stays 16px from it.
+    expect(row.className.split(' ')).toContain('pb-1')
+    // A card with small padding also keeps the 4px above, so the button stays clear of its edge.
+    expect(header.className.split(' ')).not.toContain('pt-1')
+    cleanup()
+    render(<GlassCard padding="sm" title="How the score works" actions={<GlassButton size="sm">Show</GlassButton>} />)
+    expect((screen.getByRole('heading', { name: 'How the score works' }).closest('header') as HTMLElement).className.split(' ')).toContain('pt-1')
+  })
+
+  it('keeps no room under a header that has nothing beneath it, and the usual 16px when it has', () => {
+    const header = (name: string): HTMLElement => screen.getByRole('heading', { name }).closest('header') as HTMLElement
+    const row = (name: string): HTMLElement => header(name).querySelector('[data-card-actions]')?.parentElement as HTMLElement
+    render(
+      <GlassCard title="Choose the workbook" subtitle="Nothing is imported until you say so." actions={<GlassButton size="sm">Choose…</GlassButton>}>
+        {false}
+        {null}
+      </GlassCard>
+    )
+    expect(header('Choose the workbook').className.split(' ')).not.toContain('mb-4')
+    expect(row('Choose the workbook').className.split(' ')).not.toContain('pb-1')
+    cleanup()
+    render(
+      <GlassCard title="Notes" actions={<GlassButton size="sm">Edit</GlassButton>}>
+        Body
+      </GlassCard>
+    )
+    expect(header('Notes').className.split(' ')).toContain('mb-4')
+    expect(row('Notes').className.split(' ')).toContain('pb-1')
+    cleanup()
+    render(<GlassCard title="Totals" footer={<span>Footer</span>} />)
+    expect(header('Totals').className.split(' ')).toContain('mb-4')
+    // A body that renders but is hidden still counts (Risk's collapsed card handles its own margin).
+    cleanup()
+    render(
+      <GlassCard padding="sm" title="How the score works" actions={<GlassButton size="sm">Show</GlassButton>}>
+        <div hidden>The score</div>
+      </GlassCard>
+    )
+    expect(header('How the score works').className.split(' ')).toContain('mb-4')
+    expect(row('How the score works').className.split(' ')).toContain('pb-1')
+  })
+
+  it('draws no actions box without actions, and no row for an eyebrow alone', () => {
+    const { container } = render(<GlassCard eyebrow="Legal">Body</GlassCard>)
+    const header = container.querySelector('header') as HTMLElement
+    expect(header.children).toHaveLength(1)
+    expect(container.querySelector('[data-card-actions]')).toBeNull()
   })
 })
 

@@ -115,16 +115,21 @@ function NeedsAttention(): JSX.Element {
   const count = useApiQuery('notifications.count', undefined, { staleTime: 15_000 })
   const done = useApiMutation('notifications.markDone', { invalidates: NOTIFICATION_QUERIES, onError: (e) => toast.error('The notification couldn’t be marked done', { description: e.message }) })
   const c = count.data
+  // Whether anything shows under the header: with nothing, the header keeps no room below it, as a GlassCard's.
+  const body = top.isError || (top.data?.length ?? 0) > 0
   return (
     <GlassPanel as="section" aria-labelledby="needs-attention">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="needs-attention" className="font-display text-[15px] font-semibold text-fg">
+      {/* As a GlassCard's header: one row, the text wrapping beside the button while it keeps 16rem; narrower
+          (a zoomed window), the button goes below, its 16px row gap less its 4px lift keeping it 12px down. */}
+      <div className={cx('flex flex-wrap items-start justify-between gap-x-3 gap-y-4', body && 'mb-3')}>
+        <div className="min-w-[16rem] flex-1">
+          <h2 id="needs-attention" className="font-display text-[15px] font-semibold leading-6 text-fg">
             Needs attention
           </h2>
           <p className="mt-0.5 text-[13px] text-fg-muted">{c ? (c.open ? `${countWords(c)}.` : 'Nothing waiting. Deadlines, tasks, follow-ups, AML reviews and the practice’s own notices appear here as they come up.') : 'Reading your notifications…'}</p>
         </div>
-        <GlassButton size="sm" icon={Bell} onClick={() => navigate('activity', { tab: 'notifications' })} data-testid="today-open-notifications">
+        {/* Lifted 4px, so the 32px button is centred on the title's 24px line, as a GlassCard's actions are. */}
+        <GlassButton size="sm" icon={Bell} className="-mt-1 shrink-0" onClick={() => navigate('activity', { tab: 'notifications' })} data-testid="today-open-notifications">
           All notifications
         </GlassButton>
       </div>
@@ -160,14 +165,16 @@ function CompaniesHouseChanges({ manager }: { manager: boolean }): JSX.Element {
   const sorted = useMemo(() => [...(changes.data ?? [])].sort((a, b) => Number(b.redFlag) - Number(a.redFlag)), [changes.data])
   return (
     <GlassPanel as="section" aria-labelledby="today-companies-house" data-testid="today-companies-house">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="today-companies-house" className="font-display text-[15px] font-semibold text-fg">
+      {/* As Needs attention's header: one row while the text keeps 16rem, the buttons below it when narrower. */}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-4">
+        <div className="min-w-[16rem] flex-1">
+          <h2 id="today-companies-house" className="font-display text-[15px] font-semibold leading-6 text-fg">
             Companies House today
           </h2>
           <p className="mt-0.5 text-[13px] text-fg-muted">{s ? s.text : 'Reading the Companies House check…'}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {/* Lifted 4px, so a row of 32px buttons is centred on the title's 24px line. */}
+        <div className="-mt-1 flex shrink-0 flex-wrap gap-2">
           {manager && s?.apiKey ? (
             <GlassButton size="sm" icon={Landmark} onClick={() => check.mutate(undefined)} disabled={check.isPending || s.running !== null} data-testid="today-ch-check">
               {s.running ? `Checking ${formatCount(s.running.done)} of ${formatCount(s.running.total)}` : 'Check every client now'}
@@ -210,14 +217,17 @@ function DayChanges({ manager }: { manager: boolean }): JSX.Element {
 
   return (
     <GlassPanel as="section" aria-labelledby="day-changes">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+      {/* The toolbar is too wide to sit beside the title in a narrow window, so this row wraps; its 18px row gap
+          less the toolbar's 6px lift keeps the wrapped toolbar 12px below the text, as before. */}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-[18px]">
         <div>
-          <h2 id="day-changes" className="font-display text-[15px] font-semibold text-fg">
+          <h2 id="day-changes" className="font-display text-[15px] font-semibold leading-6 text-fg">
             {title}
           </h2>
           <p className="mt-0.5 text-[13px] text-fg-muted">{manager ? 'Everything recorded in the audit log, newest first.' : 'What you changed, and changes to your clients, newest first.'}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2" data-print="hide">
+        {/* Lifted 6px, so the first row of 36px controls is centred on the title's 24px line. */}
+        <div className="-mt-1.5 flex flex-wrap items-center gap-2" data-print="hide">
           <Segmented
             size="sm"
             label="Which day"
