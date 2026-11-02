@@ -3,14 +3,14 @@
  * Design-system behaviour beyond the core tests: choice cards and tabs by
  * keyboard, the room a line tab strip keeps for the focus ring, the stat
  * tile's once-per-session count-up (and none under reduced motion) and the
- * subgrid that keeps a row of tiles in line, money and references for screen readers, the table's
- * Space to tick, and Escape hiding a hint.
+ * subgrid that keeps a row of tiles in line, a card's actions on its title's line, money and
+ * references for screen readers, the table's Space to tick, and Escape hiding a hint.
  */
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Amount, GlassButton, GlassTable, RadioCards, Reference, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
+import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
 import { figureAt, readFigure, resetCounted } from '@renderer/components/ui/countUp'
 
 afterEach(() => {
@@ -163,6 +163,35 @@ describe('StatTile', () => {
     }
     // A one-line hint starts at the top of the row a two-line hint made taller.
     expect(screen.getByText('1 live client with none on file').parentElement?.className).toContain('self-start')
+  })
+})
+
+describe('GlassCard', () => {
+  it("sets its actions on the title's line, under an eyebrow too, and centres them whatever their height", () => {
+    render(
+      <GlassCard eyebrow="This copy" title="AETERNA CRM" subtitle="Made by the vendor" actions={<GlassButton size="sm">Copy these details</GlassButton>}>
+        Body
+      </GlassCard>
+    )
+    const header = screen.getByRole('heading', { name: 'AETERNA CRM' }).closest('header') as HTMLElement
+    // The eyebrow sits above the row, so the row starts at the title.
+    expect(header.firstElementChild?.textContent).toBe('This copy')
+    const actions = header.querySelector('[data-card-actions]') as HTMLElement
+    const row = actions.parentElement as HTMLElement
+    expect(row.parentElement).toBe(header)
+    expect(row.contains(screen.getByRole('heading', { name: 'AETERNA CRM' }))).toBe(true)
+    expect(row.contains(screen.getByText('Made by the vendor'))).toBe(true)
+    // As tall as the title's 24px line (leading-6), centring what it holds: a 32px button overhangs it evenly.
+    expect(screen.getByRole('heading', { name: 'AETERNA CRM' }).className).toContain('leading-6')
+    expect(actions.className.split(' ')).toEqual(expect.arrayContaining(['h-6', 'items-center', 'shrink-0']))
+    expect(actions.contains(screen.getByRole('button', { name: 'Copy these details' }))).toBe(true)
+  })
+
+  it('draws no actions box without actions, and no row for an eyebrow alone', () => {
+    const { container } = render(<GlassCard eyebrow="Legal">Body</GlassCard>)
+    const header = container.querySelector('header') as HTMLElement
+    expect(header.children).toHaveLength(1)
+    expect(container.querySelector('[data-card-actions]')).toBeNull()
   })
 })
 

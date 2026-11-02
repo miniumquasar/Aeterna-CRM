@@ -271,8 +271,8 @@ export default function RiskScreen(): JSX.Element {
           )}
         </GlassPanel>
 
-        {/* The card's header centres its title on the Show button in both states, so nothing moves on a click; collapsed, it drops its bottom margin, which only spaces it from a body. */}
-        <GlassCard as="section" padding="sm" className={cx('[&>header]:items-center', !howOpen && '[&>header]:mb-0')} title="How the score works" headingLevel={2} actions={<GlassButton size="sm" variant="ghost" aria-expanded={howOpen} aria-controls="risk-how" onClick={() => setHowOpen((v) => !v)}>{howOpen ? 'Hide' : 'Show'}</GlassButton>}>
+        {/* Collapsed, the card's header drops its bottom margin, which only spaces it from a body. */}
+        <GlassCard as="section" padding="sm" className={cx(!howOpen && '[&>header]:mb-0')} title="How the score works" headingLevel={2} actions={<GlassButton size="sm" variant="ghost" aria-expanded={howOpen} aria-controls="risk-how" onClick={() => setHowOpen((v) => !v)}>{howOpen ? 'Hide' : 'Show'}</GlassButton>}>
           <div id="risk-how" hidden={!howOpen} className="max-w-3xl space-y-2 text-sm text-fg-muted">
             <p>
               Each reason adds points; the score is their total, up to 100. High is {RISK_THRESHOLDS.high} or more, medium {RISK_THRESHOLDS.medium} to {RISK_THRESHOLDS.high - 1}, low below {RISK_THRESHOLDS.medium}. Missing paperwork alone keeps a client low; overdue filings, Companies House red flags and unpaid fees move it up.
