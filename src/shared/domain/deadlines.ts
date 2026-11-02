@@ -21,10 +21,11 @@
  *   redeclarationCycles(dutiesStart, …)         within 5 months of each third anniversary
  *
  *   deadlineOccurrences(facts, range)           every deadline a client's services and registers give, with its basis
+ *                                               and the day its period opens (opensOn, worked out, never stored)
  *   deadlinePlanProblems(facts)                 what's missing before a service's deadlines can be worked out
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
-import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, parseCivilDate, type CivilDate } from './dates'
+import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, parseCivilDate, startOfMonth, type CivilDate } from './dates'
 
 /** Bumped whenever a rule changes, and stored with each deadline it made. */
 export const DEADLINE_RULES_VERSION = '2026.10'
@@ -138,6 +139,12 @@ export function taxYearEndYear(taxYear: string | null | undefined): number | nul
 export function taxYearEnd(taxYear: string): CivilDate | null {
   const y = taxYearEndYear(taxYear)
   return y === null ? null : civilDate(y, 4, 5)
+}
+
+/** '2025-26' → '2025-04-06'. */
+export function taxYearStart(taxYear: string): CivilDate | null {
+  const y = taxYearEndYear(taxYear)
+  return y === null ? null : civilDate(y - 1, 4, 6)
 }
 
 /** The tax year that ends in `year`: 2026 → '2025-26'. */
@@ -297,6 +304,17 @@ export interface DeadlineOccurrence {
   /** The register row it comes from ('pension:3', 'payroll:2'), or ''. */
   source: string
   dueDate: CivilDate
+  /**
+   * The day its period opens: worked out from the facts, never stored.
+   * Accounts, CT600 and CT payment: the start of the period of account
+   * (incorporation for a first period; both Corporation Tax periods of a
+   * long first period use it). Confirmation statement: the day after the
+   * previous made-up-to date (incorporation for the first). SA100, SA800,
+   * SA900, P11D and payroll year end: 6 April, the start of the tax year.
+   * Re-declaration: the re-enrolment date. VAT, CIS and MTD: their period's
+   * first day.
+   */
+  opensOn: CivilDate
   /** Why it is due then, in a sentence. */
   basis: string
   /** The rule that made it, with the rules' version. */
@@ -345,6 +363,16 @@ function withinService(s: Service | null, periodEnd: CivilDate, dueDate: CivilDa
   return true
 }
 
+/** The day after the year end a year before `end` (29 February kept to the 28th in other years). */
+function dayAfterPreviousYearEnd(end: CivilDate, yearEnd: { month: number; day: number }): CivilDate {
+  return addDays(dayInYear(yearOf(end) - 1, yearEnd.month, yearEnd.day), 1)
+}
+
+/** The start of the period of account ending on `end`: incorporation for a first period, otherwise the day after the year end before. */
+function periodOfAccountStart(end: CivilDate, yearEnd: { month: number; day: number }, incorporated: CivilDate | null): CivilDate {
+  return incorporated && isFirstPeriod(end, incorporated) ? incorporated : dayAfterPreviousYearEnd(end, yearEnd)
+}
+
 /** Every year end from a year before the range to a year after it. */
 function yearEndsIn(yearEnd: { month: number; day: number }, r: DateRange): CivilDate[] {
   const out: CivilDate[] = []
@@ -355,12 +383,12 @@ function yearEndsIn(yearEnd: { month: number; day: number }, r: DateRange): Civi
   return out
 }
 
-/** 5 April of each tax year ending in the range. */
-function taxYearEndsIn(r: DateRange): Array<{ taxYear: string; end: CivilDate }> {
-  const out: Array<{ taxYear: string; end: CivilDate }> = []
+/** 5 April of each tax year ending in the range, with the 6 April it started on. */
+function taxYearEndsIn(r: DateRange): Array<{ taxYear: string; start: CivilDate; end: CivilDate }> {
+  const out: Array<{ taxYear: string; start: CivilDate; end: CivilDate }> = []
   for (let y = yearOf(r.from) - 1; y <= yearOf(r.to) + 1; y += 1) {
     const end = civilDate(y, 4, 5)
-    if (inRange(end, r)) out.push({ taxYear: taxYearEndingIn(y), end })
+    if (inRange(end, r)) out.push({ taxYear: taxYearEndingIn(y), start: civilDate(y - 1, 4, 6), end })
   }
   return out
 }
@@ -415,8 +443,9 @@ const rule = (name: string): string => `${name}@${DEADLINE_RULES_VERSION}`
 
 /**
  * Every deadline a client's services and registers give, for periods ending
- * within `range`: the period, the due date and the sentence that explains
- * it. Pure: the same facts always give the same deadlines.
+ * within `range`: the period, the day it opens, the due date and the
+ * sentence that explains it. Pure: the same facts always give the same
+ * deadlines.
  */
 export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): DeadlineOccurrence[] {
   const out: DeadlineOccurrence[] = []
@@ -430,6 +459,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
     for (const end of yearEndsIn(f.yearEnd, range)) {
       const inc = f.incorporationDate
       if (beforeFirstPeriod(end, inc)) continue
+      const opensOn = periodOfAccountStart(end, f.yearEnd, inc)
       if (f.type === 'charity' && !f.companyNumber) {
         push(
           {
@@ -439,6 +469,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
             taxYear: null,
             source: '',
             dueDate: charityAccountsDue(end),
+            opensOn,
             basis: `Annual return and accounts for the year ending ${d(end)}: 10 months after the year end (Charity Commission)`,
             rule: rule('accounts.charity.10m')
           },
@@ -457,6 +488,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
           taxYear: null,
           source: '',
           dueDate: accountsDue(end, { incorporated: inc }),
+          opensOn,
           basis: long
             ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 21 months after incorporation and 3 months after the period end (Companies House)`
             : first
@@ -475,21 +507,23 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
   const ct = serviceOf(f, 'ct600')
   if (ct && f.yearEnd && PAYS_CORPORATION_TAX(f)) {
     const inc = f.incorporationDate
-    const periods: Array<{ end: CivilDate; start: CivilDate | null; note: string }> = []
+    // Each Corporation Tax period opens with the period of account it is part of.
+    const periods: Array<{ end: CivilDate; start: CivilDate | null; opensOn: CivilDate; note: string }> = []
     for (const end of yearEndsIn(f.yearEnd, { from: range.from, to: addMonths(range.to, 12) })) {
       if (beforeFirstPeriod(end, inc)) continue
+      const opensOn = periodOfAccountStart(end, f.yearEnd, inc)
       if (inc && isLongFirstPeriod(end, inc)) {
         const split = addDays(addMonths(inc, 12), -1)
-        periods.push({ end: split, start: inc, note: ' (the first twelve months of the first, longer period of accounts)' })
-        periods.push({ end, start: addDays(split, 1), note: ' (the rest of the first period of accounts)' })
+        periods.push({ end: split, start: inc, opensOn, note: ' (the first twelve months of the first, longer period of accounts)' })
+        periods.push({ end, start: addDays(split, 1), opensOn, note: ' (the rest of the first period of accounts)' })
       } else {
-        periods.push({ end, start: null, note: '' })
+        periods.push({ end, start: null, opensOn, note: '' })
       }
     }
     for (const p of periods) {
       if (!inRange(p.end, range)) continue
       const what = p.start ? `${d(p.start)} to ${d(p.end)}` : `the period ending ${d(p.end)}`
-      push({ kind: 'ct600', periodEnd: p.end, periodStart: p.start, taxYear: null, source: '', dueDate: ct600Due(p.end), basis: `Corporation Tax return for ${what}${p.note}: 12 months after the period end`, rule: rule('ct600.12m') }, ct)
+      push({ kind: 'ct600', periodEnd: p.end, periodStart: p.start, taxYear: null, source: '', dueDate: ct600Due(p.end), opensOn: p.opensOn, basis: `Corporation Tax return for ${what}${p.note}: 12 months after the period end`, rule: rule('ct600.12m') }, ct)
       push(
         {
           kind: 'ct_payment',
@@ -498,6 +532,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
           taxYear: null,
           source: '',
           dueDate: ctPaymentDue(p.end),
+          opensOn: p.opensOn,
           basis: `Corporation Tax for ${what}${p.note}: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)`,
           rule: rule('ct_payment.9m1d')
         },
@@ -513,6 +548,8 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
     for (let y = Math.max(inc.year + 1, yearOf(range.from) - 1); y <= yearOf(range.to) + 1; y += 1) {
       const at = dayInYear(y, inc.month, inc.day)
       if (!inRange(at, range)) continue
+      // The first review period starts on incorporation; each later one the day after the previous made-up-to date.
+      const opensOn = y === inc.year + 1 ? f.incorporationDate : addDays(dayInYear(y - 1, inc.month, inc.day), 1)
       push(
         {
           kind: 'confirmation_statement',
@@ -521,6 +558,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
           taxYear: null,
           source: '',
           dueDate: confirmationStatementDue(at),
+          opensOn,
           basis: `Confirmation statement made up to ${d(at)}, the anniversary of incorporation: within 14 days (Companies House)`,
           rule: rule('confirmation_statement.14d')
         },
@@ -543,6 +581,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
               taxYear: null,
               source: '',
               dueDate: vatAnnualReturnDue(end),
+              opensOn: dayAfterPreviousYearEnd(end, f.yearEnd),
               basis: `Annual VAT return for the year ending ${d(end)} (the VAT year taken as the client’s year end): 2 months after the year end`,
               rule: rule('vat.annual.2m')
             },
@@ -562,6 +601,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
             taxYear: null,
             source: '',
             dueDate: vatReturnDue(end),
+            opensOn: startOfMonth(monthly ? end : addMonths(end, -2)),
             basis: monthly
               ? `VAT return for the month ending ${d(end)}: 1 month and 7 days after the month end`
               : `VAT return for the quarter ending ${d(end)}: 1 month and 7 days after the quarter end (${VAT_STAGGER_WORDS[f.vatStagger as '1' | '2' | '3']})`,
@@ -577,7 +617,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
   const saService = serviceOf(f, 'self_assessment')
   const saByRegister = !saService && f.sa?.status === 'registered' && f.sa.filingRoutes.includes('own_agent')
   if ((saService || saByRegister) && (f.type === 'individual' || f.type === 'sole_trader')) {
-    for (const { taxYear, end } of taxYearEndsIn(range)) {
+    for (const { taxYear, start, end } of taxYearEndsIn(range)) {
       push(
         {
           kind: 'self_assessment',
@@ -586,6 +626,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
           taxYear,
           source: '',
           dueDate: selfAssessmentDue(taxYear)!,
+          opensOn: start,
           basis: `Self Assessment return for ${taxYear}: online by 31 January after the tax year${saByRegister ? ' (registered, filed through our agent account)' : ''}`,
           rule: rule('sa.31jan')
         },
@@ -595,18 +636,18 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
   }
   const partnership = serviceOf(f, 'partnership_return')
   if (partnership && (f.type === 'partnership' || f.type === 'llp')) {
-    for (const { taxYear, end } of taxYearEndsIn(range)) {
+    for (const { taxYear, start, end } of taxYearEndsIn(range)) {
       push(
-        { kind: 'partnership_return', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: selfAssessmentDue(taxYear)!, basis: `Partnership return (SA800) for ${taxYear}: online by 31 January after the tax year`, rule: rule('sa800.31jan') },
+        { kind: 'partnership_return', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: selfAssessmentDue(taxYear)!, opensOn: start, basis: `Partnership return (SA800) for ${taxYear}: online by 31 January after the tax year`, rule: rule('sa800.31jan') },
         partnership
       )
     }
   }
   const trust = serviceOf(f, 'trust_return')
   if (trust && f.type === 'trust') {
-    for (const { taxYear, end } of taxYearEndsIn(range)) {
+    for (const { taxYear, start, end } of taxYearEndsIn(range)) {
       push(
-        { kind: 'trust_return', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: selfAssessmentDue(taxYear)!, basis: `Trust and estate return (SA900) for ${taxYear}: online by 31 January after the tax year`, rule: rule('sa900.31jan') },
+        { kind: 'trust_return', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: selfAssessmentDue(taxYear)!, opensOn: start, basis: `Trust and estate return (SA900) for ${taxYear}: online by 31 January after the tax year`, rule: rule('sa900.31jan') },
         trust
       )
     }
@@ -617,7 +658,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
   const schemes = f.payrollSchemes.filter((s) => s.status === 'running' || s.status === 'not_started' || s.status === 'unknown')
   if (payroll || schemes.some((s) => s.status === 'running')) {
     const targets = schemes.length ? schemes.map((s) => ({ source: `payroll:${s.id}`, ref: s.payeReference })) : [{ source: '', ref: null as string | null }]
-    for (const { taxYear, end } of taxYearEndsIn(range)) {
+    for (const { taxYear, start, end } of taxYearEndsIn(range)) {
       for (const t of targets) {
         push(
           {
@@ -627,6 +668,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
             taxYear,
             source: t.source,
             dueDate: payrollYearEndDue(taxYear)!,
+            opensOn: start,
             basis: `Payroll year end for ${taxYear}${t.ref ? ` (PAYE ${t.ref})` : ''}: the final FPS, or an EPS, by 19 April; P60s to employees by 31 May`,
             rule: rule('payroll_year_end.19apr')
           },
@@ -639,8 +681,8 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
   // P11D.
   const p11d = serviceOf(f, 'p11d')
   if (p11d) {
-    for (const { taxYear, end } of taxYearEndsIn(range)) {
-      push({ kind: 'p11d', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: p11dDue(taxYear)!, basis: `P11D and P11D(b) for ${taxYear}: by 6 July after the tax year`, rule: rule('p11d.6jul') }, p11d)
+    for (const { taxYear, start, end } of taxYearEndsIn(range)) {
+      push({ kind: 'p11d', periodEnd: end, periodStart: null, taxYear, source: '', dueDate: p11dDue(taxYear)!, opensOn: start, basis: `P11D and P11D(b) for ${taxYear}: by 6 July after the tax year`, rule: rule('p11d.6jul') }, p11d)
     }
   }
 
@@ -648,14 +690,16 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
   const cis = serviceOf(f, 'cis')
   if (cis || f.payrollSchemes.some((s) => s.cisContractor && s.status === 'running')) {
     for (const end of fifthsIn(null, range)) {
+      const start = addDays(addMonths(end, -1), 1)
       push(
         {
           kind: 'cis_return',
           periodEnd: end,
-          periodStart: addDays(addMonths(end, -1), 1),
+          periodStart: start,
           taxYear: taxYearOf(end),
           source: '',
           dueDate: cisReturnDue(end),
+          opensOn: start,
           basis: `CIS monthly return for the tax month to ${d(end)}: by the 19th (a nil return too, unless HMRC has been told no payments were made)`,
           rule: rule('cis.19th')
         },
@@ -679,6 +723,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
           taxYear: taxYearOf(end),
           source: '',
           dueDate: due,
+          opensOn: start,
           basis: `MTD for Income Tax quarterly update for ${d(start)} to ${d(end)} (${taxYearOf(end)}): by ${d(due)}`,
           rule: rule('mtd.7th')
         },
@@ -704,6 +749,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
         taxYear: null,
         source: `pension:${p.id}`,
         dueDate: c.deadline,
+        opensOn: c.anniversary,
         basis:
           `Re-declaration of compliance${name ? ` (${name})` : ''}: within 5 months of the re-enrolment date ${d(c.anniversary)}, ` +
           `the ${ordinal(3 * k)} anniversary of the duties start date ${d(p.dutiesStartDate)} (assuming each re-enrolment used the anniversary)`,
@@ -818,7 +864,7 @@ export function deadlineUrgency(dueDate: CivilDate, today: CivilDate): DeadlineU
   return days <= DUE_SOON_DAYS ? 'soon' : 'upcoming'
 }
 
-/** '12 days overdue', 'Due today', 'Tomorrow', 'In 5 days', 'In 3 months'. */
+/** '12 days overdue', 'Due today', 'Tomorrow', 'In 5 days', 'In 3 months', 'In 23 months', 'In 2 years'. */
 export function dueInWords(dueDate: CivilDate, today: CivilDate): string {
   const days = daysBetween(today, dueDate)
   if (days === 0) return 'Due today'
@@ -827,5 +873,5 @@ export function dueInWords(dueDate: CivilDate, today: CivilDate): string {
   if (days === 1) return 'Tomorrow'
   if (days < 60) return `In ${days} days`
   const months = Math.round(days / 30.4)
-  return months < 12 ? `In ${months} months` : months < 18 ? 'In a year' : `In ${Math.round(months / 12)} years`
+  return months < 24 ? `In ${months} months` : `In ${Math.round(months / 12)} years`
 }
