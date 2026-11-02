@@ -73,8 +73,9 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
     { label: 'Engagement letter', value: c.engagementLetterOn ? `Signed ${formatDate(c.engagementLetterOn)}` : null, empty: 'None on file' },
     { label: 'On file since', value: formatDate(c.createdAt.slice(0, 10)) },
     ...(c.relationshipEndedOn ? [{ label: 'Relationship ended', value: formatDate(c.relationshipEndedOn) }] : []),
-    // The person's name never breaks across lines; the line may break before "by".
-    { label: 'Last changed', value: c.updatedBy ? <>{formatDateTime(c.updatedAt)} by <span className="whitespace-nowrap">{c.updatedBy}</span></> : formatDateTime(c.updatedAt) }
+    // "by" stays with the name, which moves to a line of its own rather than breaking, and wraps only when
+    // it is longer than the column.
+    { label: 'Last changed', value: c.updatedBy ? <>{formatDateTime(c.updatedAt)} <span className="inline-block max-w-full">by {c.updatedBy}</span></> : formatDateTime(c.updatedAt) }
   ]
 
   const reg = registers.data
