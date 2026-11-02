@@ -161,6 +161,8 @@ describe('StatTile', () => {
       expect(tile.className).toContain('content-start')
       expect(tile.className).not.toContain('block')
     }
+    // A one-line hint starts at the top of the row a two-line hint made taller.
+    expect(screen.getByText('1 live client with none on file').parentElement?.className).toContain('self-start')
   })
 })
 

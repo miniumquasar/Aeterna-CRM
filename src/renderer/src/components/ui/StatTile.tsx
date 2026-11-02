@@ -60,7 +60,8 @@ export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', tre
         )}
       </div>
       {(hint || trend) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-fg-muted">
+        // At the top of its shared row: a longer hint in the same row makes the row taller.
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 self-start text-xs leading-5 text-fg-muted">
           {trend && (
             <span
               className={cx(
