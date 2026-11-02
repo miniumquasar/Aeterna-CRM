@@ -95,10 +95,13 @@ export const GlassCard = forwardRef<HTMLElement, GlassCardProps>(function GlassC
   return (
     <GlassPanel ref={ref} as={as} padding={padding} {...rest}>
       {hasHeader && (
-        <header className="mb-4">
+        // A small button centred on the title's line overhangs it by 4px each way: the row keeps that room
+        // below, so the body stays 16px from the button, and a card with small padding keeps it above, so the
+        // button stays clear of the card's edge (and its focus ring of the border) in Compact too.
+        <header className={cx('mb-4', actions !== undefined && padding === 'sm' && 'pt-1')}>
           {eyebrow !== undefined && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-subtle">{eyebrow}</p>}
           {(title !== undefined || subtitle !== undefined || actions !== undefined) && (
-            <div className="flex items-start justify-between gap-4">
+            <div className={cx('flex items-start justify-between gap-4', actions !== undefined && 'pb-1')}>
               <div className="min-w-0">
                 {title !== undefined && <Heading className="text-[15px] font-semibold leading-6 tracking-[-0.005em] text-fg">{title}</Heading>}
                 {subtitle !== undefined && <p className="mt-0.5 text-[13px] leading-5 text-fg-muted">{subtitle}</p>}

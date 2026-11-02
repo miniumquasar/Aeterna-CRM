@@ -185,6 +185,13 @@ describe('GlassCard', () => {
     expect(screen.getByRole('heading', { name: 'AETERNA CRM' }).className).toContain('leading-6')
     expect(actions.className.split(' ')).toEqual(expect.arrayContaining(['h-6', 'items-center', 'shrink-0']))
     expect(actions.contains(screen.getByRole('button', { name: 'Copy these details' }))).toBe(true)
+    // The row keeps the button's 4px below the line, so the body stays 16px from it.
+    expect(row.className.split(' ')).toContain('pb-1')
+    // A card with small padding also keeps the 4px above, so the button stays clear of its edge.
+    expect(header.className.split(' ')).not.toContain('pt-1')
+    cleanup()
+    render(<GlassCard padding="sm" title="How the score works" actions={<GlassButton size="sm">Show</GlassButton>} />)
+    expect((screen.getByRole('heading', { name: 'How the score works' }).closest('header') as HTMLElement).className.split(' ')).toContain('pt-1')
   })
 
   it('draws no actions box without actions, and no row for an eyebrow alone', () => {
