@@ -95,6 +95,10 @@ export function nextSteps(state: AiState, platform: string, model: string, canDo
   const download = canDownload
     ? `Download the model “${model}”: choose Download the model here, or run “ollama pull ${model}” in a terminal.`
     : `Ask a partner or manager to download the model “${model}” here, or run “ollama pull ${model}” in a terminal.`
+  // Before Ollama runs there is no download button yet: it appears once Check again finds Ollama without the model.
+  const downloadOnceRunning = canDownload
+    ? `Then download the model “${model}”: choose Check again, and Download the model here appears once Ollama is running; or run “ollama pull ${model}” in a terminal.`
+    : download
   switch (state) {
     case 'ready':
       return []
@@ -103,7 +107,7 @@ export function nextSteps(state: AiState, platform: string, model: string, canDo
     case 'not_running':
       return [start, 'Then choose Check again.']
     case 'not_installed':
-      return ['Download Ollama from ollama.com/download and install it. It is free, and runs on this computer: nothing you ask it leaves the computer.', start, download]
+      return ['Download Ollama from ollama.com/download and install it. It is free, and runs on this computer: nothing you ask it leaves the computer.', start, downloadOnceRunning]
   }
 }
 
