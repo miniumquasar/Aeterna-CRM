@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build`, into which P3.94c merged the stacked branches (`3b8a07a`); the app's code is as at `93e9d33` · **Last recorded pass:** 33, on `3b8a07a` (the full check of the merged branches; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build`, into which P3.94c merged the stacked branches (`3b8a07a`); the app's code is as at `93e9d33` · **Last recorded pass:** 34, on `c6ba835` (the alignment review after five ticked tasks; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -34,15 +34,15 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 6 of 62 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 6 of 68 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 3 of 179 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 3 of 188 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 0 of 55 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 24 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 0 of 100 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 158 done |
-| **All** | | **10 of 663 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 1 of 160 done |
+| **All** | | **10 of 680 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -64,7 +64,7 @@ These change what some tasks do, so they are stated before the tasks. Each was s
 
 ## Owner decisions needed
 
-A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, and OD-57 on 1 Nov 2026; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
+A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026 and OD-58 on 2 Nov 2026; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
 
 | Id | Decision | Options | Record in | Gap | Blocks |
 |---|---|---|---|---|---|
@@ -125,10 +125,13 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-55 | Extend OD-29's early set with OD-46's fixes C15.1–C15.7 (except C15.5c and C15.6b) and C15.13 (data lost on a year-end edit, a reopen or a touched row; a period not ended marked filed; wording). DC-20, the missing next deadline after a filing, is not in this set: it comes with C15.8 and C15.9 in Stage 4 | Recommended: (a) yes, as Phase 3 correction tasks under C14.7, because they stop data loss today | `07_Onboarding_Corrections.md` §32 | GAP-19 | P7.21–P7.27, P7.33, P8.107; also cited in P6.33 |
 | OD-56 | Annual VAT stays on the client's year end when the accounting period changes; the preview warns | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-19 | — (cited in P7.46, P8.106) |
 | OD-57 | Whether P3.94a and P3.94b count as fixes under the feature freeze (asked by pass 28): both correct what the Import screen already offers, the passwords Settings → Import promises and a commit held to the file its report checked | **Decided (owner, 1 Nov 2026): yes**, both are fixes | this file | GAP-15 | — (cited in P3.94b) |
+| OD-58 | Whether the fixes pass 33's screenshots found, and the smoke script's artefacts, count as fixes under the feature freeze | **Decided (owner, 2 Nov 2026): yes** ("fix them") | this file | pass 33 | P3.94e, P3.94f, P3.94g, P3.94h, P3.94i, P3.94j |
+| OD-59 | P1.25 edits the released migration 0801, its output unchanged, which `CLAUDE.md` (*Schema changes only through migrations*) forbids without exception | (a) `CLAUDE.md`, then `.cursorrules`, names this one exception (as P8.107 does for the freeze); (b) P1.25 leaves 0801 as released and pins its seed with a test against a literal copy — recommended | `CLAUDE.md` (a) or this file (b) | GAP-SC-02 | P1.16f |
+| OD-60 | Whether a regenerated `schema.generated.ts` counts towards the three-code-file limit, which decides how Phase 5's migration tasks are re-cut | (a) it counts; (b) it doesn't, being produced by a command and never edited by hand (`CLAUDE.md`, *Types follow the schema*) — recommended | this file (rule 2) | pass 34 | P1.16f |
 
 ## Build order
 
-This is the order to take every task in, with the owner's actions and the checks between stages. It follows `07_Onboarding_Corrections.md` §34 (Stages 0 to 8) and extends it to Phases 1 to 4. Each of the 663 tasks appears once in *The order in full*, after everything its *Depends on* names. A script checks this each time the order changes (passes 26 and 28).
+This is the order to take every task in, with the owner's actions and the checks between stages. It follows `07_Onboarding_Corrections.md` §34 (Stages 0 to 8) and extends it to Phases 1 to 4. Each of the 680 tasks appears once in *The order in full*, after everything its *Depends on* names. A script checks this each time the order changes (passes 26 and 28).
 
 1. **Take tasks in the order listed.** A range such as `P7.28a–P7.31` means every task this plan lists from the first to the last, lettered tasks included, in the plan's order. The phase still says what a task is; this section says when it is done.
 2. **When the next task waits for a decision,** take the next task in the same stage that doesn't, and come back to it once the decision is recorded. If everything left before a release is waiting, the release may be cut without those tasks, which join the next one, and the next stage starts. **Nothing is merged ahead of a release:** a task listed after a release step stays on its branch until that release is cut (a task that needs it branches from it), so a release ships only what is listed before it. Stage 3 while OD-29 is open is the one exception (rule 6).
@@ -149,9 +152,9 @@ This is the order to take every task in, with the owner's actions and the checks
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and P1.16a and P1.16b, which need nothing | 12 (4 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (4 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 44 (4 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); the fixes pass 34 filed (P3.94d to P3.94l, P1.2b, P1.2c); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 55 (4 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **3. Foundation** | Phases 1 and 2, then their own release | 112 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 207 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork | 146 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -163,9 +166,9 @@ This is the order to take every task in, with the owner's actions and the checks
 
 Only the code spans are the order; the words around them say what each group is.
 
-- **Stage 0.** The plan's adoption (done), the two corrections found by pass 28, of the rules mirror and of the documents (both done), which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)): `P1.1, P8.106, P1.16a, P1.16b, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
+- **Stage 0.** The plan's adoption (done), the two corrections found by pass 28, of the rules mirror and of the documents (both done), which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)), with the document tasks pass 34 found (P1.16d needs the owner's wording, and P1.16f waits for OD-59 and OD-60): `P1.1, P8.106, P1.16a, P1.16b, P1.16c, P8.106a, P8.106b, P1.16e, P1.16d, P1.16f, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
 - **Stage 1.** No tasks; the owner's A9.
-- **Stage 2.** The import-report corrections (P3.94a, P1.2a, P3.94b and P3.94c are done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18: `P3.94a, P1.2a, P3.94b, P3.94c, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.7–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
+- **Stage 2.** The import-report corrections (P3.94a, P1.2a, P3.94b and P3.94c are done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18; then pass 34's fixes: the plan's rules after the merge (P3.94d), the smoke script and the screens pass 33 looked at, on one branch (P3.94e to P3.94k, OD-58), the import's read (P3.94l) and two tests that depend on their order (P1.2b, P1.2c): `P3.94a, P1.2a, P3.94b, P3.94c, P3.94d, P3.94e, P3.94f, P3.94g, P3.94h, P3.94i, P3.94j, P3.94k, P3.94l, P1.2b, P1.2c, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.21–P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.7–P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.47, P1.50, P1.48, P1.49, P1.51–P1.58, P2.1–P2.40, P3.171, P2.41–P2.53`. Then S3.1.
 - **Stage 4.**
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.2, P5.2a, P5.5, P5.10–P5.15a, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
@@ -233,7 +236,7 @@ Only the code spans are the order; the words around them say what each group is.
 | Needed | Decisions |
 |---|---|
 | Before more code | OD-18, because CI billing blocks P1.5, Stage 3's third open task (after P1.3a and P1.4), and P2.53 needs every Phase 1 task; OD-29 and OD-55, which settle whether Stage 2 runs now; OD-54, for P7.27 in Stage 2 under OD-55 (a) |
-| For Stage 0's documents | OD-25 to OD-28 (P6.31, P6.32); OD-21, OD-30 to OD-33, OD-35 to OD-40, OD-42, OD-44 and OD-53 (P8.101–P8.104, which write them down). The documents wait until these are recorded, and Stage 5 waits for the documents |
+| For Stage 0's documents | OD-25 to OD-28 (P6.31, P6.32); OD-21, OD-30 to OD-33, OD-35 to OD-40, OD-42, OD-44 and OD-53 (P8.101–P8.104, which write them down); OD-59 and OD-60 (P1.16f). The documents wait until these are recorded, and Stage 5 waits for the documents |
 | Stage 3 | OD-1, OD-3 to OD-13, OD-15 to OD-17 |
 | Stage 4 | OD-21 and OD-41 (4B); OD-52, decided, for the sweep (4B, 4E); OD-2, which opens Phase 3, and OD-14 (4C); OD-56 (4D); OD-19, OD-20, OD-22, OD-23, OD-24, OD-34 and OD-43 (4E) |
 | Stage 5 | OD-45, and any of OD-30 to OD-44 not yet recorded for the documents; OD-33 also settles whether P8.95–P8.95e run; OD-47 to OD-51 are decided |
@@ -290,6 +293,24 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `test/date-fixed-renderer-tests`, started from the head of the line of stacked branches, not from the integration branch, which has no plan to tick it in (rule 4; P3.94c, note)
   - Commit: `test(renderer): fix the date in two tests written for 27 Oct 2026`
   - Note: both tests also pass with the process clock shifted to eleven other instants (both clock changes, midnight in London during BST, the year end, a leap day, years either side), and the full `npm test` passes, 1,499 of 1,499 (pass 31). With the test order shuffled, the Mark filed test meets an Undo toast left by an earlier test, because the toast store is never reset between tests; that predates this task and is listed in pass 31 for the next review.
+
+- [ ] P1.2b Empty the toast store after every test
+  - Why: pass 31, confirmed by pass 34. The toast store is a module-level store (`src/renderer/src/components/ui/Toast.tsx:36-40`) that nothing empties, so a later test's `<Toaster />` draws an earlier test's toasts: with `--sequence.shuffle`, P1.2a's Mark filed test finds two Undo buttons (seeds 1, 2, 3 and 6), and `tests/renderer/work/screens.test.tsx` and `invoice-editor.test.tsx` fail at seed 1. The suite passes only in its declared order
+  - Files: `src/renderer/src/components/ui/Toast.tsx`, `vitest.config.ts`, `tests/helpers/renderer-setup.ts` (new)
+  - Depends on: P1.2a
+  - Acceptance: a test-only reset beside `toast` empties the store, and a setup file named in `vitest.config.ts` calls it after each test that has a DOM, loading the renderer only when one exists (the node-environment tests under `tests/main` don't load it); `npm test -- tests/renderer --sequence.shuffle --sequence.seed=N` has no toast failure for N = 1 to 6; the full `npm test` in its declared order passes; P3.50, which moves the store, gains a note that the reset moves with it.
+  - Verify: the shuffled runs for seeds 1 to 6; the full `npm test`
+  - Branch: `test/toast-store-reset`, from the integration branch
+  - Commit: `test(renderer): empty the toast store after every test`
+
+- [ ] P1.2c Make the client file test independent of order
+  - Why: pass 34: with `--sequence.shuffle --sequence.seed=1` (and 3), `tests/renderer/clients/screens.test.tsx:170` finds the client file's VAT number twice. It is an order dependence that isn't a toast
+  - Files: `tests/renderer/clients/screens.test.tsx`
+  - Depends on: P1.2b
+  - Acceptance: the cause is found and the test no longer depends on the order; `npm test -- tests/renderer/clients --sequence.shuffle --sequence.seed=N` passes for N = 1 to 6; no product code changes (a cause in product code is filed as its own lettered task instead).
+  - Verify: the shuffled runs for seeds 1 to 6; the full `npm test`
+  - Branch: `test/toast-store-reset`
+  - Commit: `test(clients): make the client file test independent of order`
 
 - [x] P1.3 Add a pre-commit hook that runs a secret scan, typecheck and lint — 037f1ed
   - Why: R-01; GAP-TRD-20; `CLAUDE.md` "Verification Gates" and "Secrets and client data"
@@ -463,6 +484,42 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `docs/drift-since-pass-20`
   - Commit: `docs(spec): bring the documents in line with the hook, the certificate fix and the passwords panel`
   - Note: it changes only documents, so the gates of pass 30 show the code as pass 29 left it, 1,497 of 1,499 with the two tests tied to 27 Oct 2026 failing (P1.2a); P1.2a now comes first in Stage 2, so no code task is ticked on them again. Its second commit, `1af4a40`, holds the fixes its review confirmed. What its sweep found outside this task is listed in pass 30, for the next review.
+
+- [ ] P1.16c Correct the headers and citations the merge left behind
+  - Why: the alignment review (pass 34). TRD §5.8 cites the saved report's audit as a bare `:143` straight after `master-workbook.ts:756-760`, so it reads as that file's line, not `service.ts:143`. `GAP_ANALYSIS.md`'s header names four of the six code commits since `8a01ebf` (not P1.2a's `ad69465` or P3.94b's `93e9d33`) and says only R-01 follows later code, though §4 item 1 follows P1.3; its line 178 still says the analysis should get a row in `docs/PASSES.md`, which it has (pass 20). `05_Schema.md`'s header proves "no data-access code has changed" only to `bf2609b`; P3.94b changed `import/service.ts` and `selections.ts`, though nothing 05 describes. P1.16b's second commit, `1af4a40`, has its own subject, which its note doesn't say
+  - Files: `docs/04_TRD.md`, `docs/GAP_ANALYSIS.md`, `docs/05_Schema.md`, `docs/06_Plan.md` — documentation only
+  - Depends on: P1.16b
+  - Acceptance: TRD §5.8 cites `service.ts:143`; the gap analysis's header lists the six code commits and says R-01 and §4 item 1 follow later code, and its line 178 points to pass 20; 05's header says P3.94b changed `import/service.ts` and `selections.ts` but nothing it describes, with `git diff --stat 8a01ebf <head> -- src/main/db src/shared/contracts/import-dictionary.ts` printing nothing; P1.16b's note says its second commit has its own subject; ticked entries keep their text.
+  - Verify: `git diff --name-only` shows only `docs/**`
+  - Branch: `docs/citations-after-merge`, from the integration branch
+  - Commit: `docs(spec): correct the headers and citations the merge left behind`
+
+- [ ] P1.16d Name 07 and the vault sheet in `CLAUDE.md`, then in `.cursorrules`
+  - Why: pass 30's items, confirmed by pass 34. `CLAUDE.md`'s secrets rule names only "a printed recovery sheet", though the vault sheet prints the vault passphrase (`src/main/references/vault-sheet.ts:1-5`) and the scan refuses both (`scripts/secret-scan.mjs:49`); its reading table and review gate don't name `07_Onboarding_Corrections.md`, which Phases 5–8 follow. `.cursorrules` repeats the gaps
+  - Files: `.cursorrules` (one code file under rule 2), `CLAUDE.md`
+  - Depends on: P1.16a
+  - Acceptance: the owner approves the new wording before the commit; `CLAUDE.md` is changed first: the reading table names 07 for Phases 5–8, the review gate reads 07 with 01–06 and the gap analysis, and the secrets rule names a printed or saved recovery or vault sheet; `.cursorrules` is then copied from it, keeping only its three known differences (pass 29). If P8.107 lands first, this follows its text.
+  - Verify: `git diff --name-only` lists only `CLAUDE.md` and `.cursorrules`; `diff CLAUDE.md .cursorrules` shows the three differences
+  - Branch: `docs/rules-07-vault-sheet`, from the integration branch
+  - Commit: `docs(rules): name 07 and the vault sheet in CLAUDE.md and .cursorrules`
+
+- [ ] P1.16e Bring the migration tasks, 05 §4.3 and the pass kinds in line with `CLAUDE.md`
+  - Why: pass 30's items, confirmed by pass 34. Since `acd6f22`, `CLAUDE.md` (*Schema changes only through migrations*) makes "no edits to a released migration" a rule and requires every schema change to be described in `05_Schema.md` and the import dictionary in the same task. `05_Schema.md` §4.3 calls rules 3 and 4 a convention (`:172-173`; GAP-SC-08) and has no row for the same-task rule; the Phase 1G migration tasks P1.33–P1.35 and P1.37–P1.40 don't name the `05_Schema.md` section they change. `docs/PASSES.md`'s *Review* kind describes only the four-area code review, not passes 20, 23–26 and 28
+  - Files: `docs/05_Schema.md`, `docs/06_Plan.md`, `docs/PASSES.md` — documentation only
+  - Depends on: P1.16b
+  - Acceptance: §4.3 rules 3 and 4 cite `CLAUDE.md` and stay untested until P1.26's checksum test; a row says every schema change is described in `05_Schema.md`, and a new table or column also in the dictionary, in the same task; GAP-SC-08 agrees; P1.33–P1.35 and P1.37–P1.40 each name the `05_Schema.md` section they update; the *Review* kind also covers the gap analysis, the document reviews in lenses and the clean-slate alignment review.
+  - Verify: `git diff --name-only` shows only `docs/**`
+  - Branch: `docs/migration-rules-alignment`, from the integration branch
+  - Commit: `docs(plan): bring the migration tasks, 05 §4.3 and the pass kinds in line with CLAUDE.md`
+
+- [ ] P1.16f Re-cut P1.25 and Phase 5's migration and channel tasks to `CLAUDE.md`'s rules
+  - Why: pass 30's items, confirmed by pass 34. P1.25 calls its edit of migration 0801 "the one sanctioned edit to a released migration", which `CLAUDE.md` doesn't allow (OD-59). Phase 5 splits migrations from their dictionary entries (P5.1/P5.1a, P5.2/P5.2a, P5.37/P5.37a; only P5.1's new table also fails `tests/main/import/explorer.test.ts`), and declares channels that only P5.23 classifies, so the access-matrix test (P1.42, P1.47) fails from P5.13 and P5.15 in 4B, across S4.1 and S4.2, until P5.23 in 4E; `issues.applyValue` (P5.37b) is classified by none; 07 §33 names P5.22, which declares no channel
+  - Files: `docs/06_Plan.md`, `docs/07_Onboarding_Corrections.md` — documentation only
+  - Depends on: P1.16e, OD-59, OD-60
+  - Acceptance: P1.25 follows OD-59; every Phase 5 task that adds a table, column or channel describes or classifies it in the same task within three code files (following OD-60), so the full `npm test` passes after each task; `issues.applyValue` is classified; 07 §33 names the right tasks; the build order and the progress table follow the re-cut, and the order script finds every task once, after its dependencies.
+  - Verify: `git diff --name-only` shows only `docs/**`; the order script
+  - Branch: `docs/phase5-recut`, from the integration branch
+  - Commit: `docs(plan): re-cut P1.25 and Phase 5's migration and channel tasks to CLAUDE.md's rules`
 
 - [ ] P1.17 Correct the trusted-keys comment
   - Why: GAP-TRD-27 (`src/main/licence/public-keys.ts:10-14` says no key is configured; key id 0 has been trusted since `17f12eb`)
@@ -2261,6 +2318,87 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `claude/aeterna-crm-build` (merges only)
   - Commit: the merge commits, then `docs(passes): record the full check of the merged branches`
   - Note: each of the eight branches descended from the one before, so the merges (`0157def` to `3b8a07a`) had no conflicts and the merged tree equals `b3800c9`; the integration branch moved from `5571469` to `3b8a07a` as a fast-forward push. OD-29 was still open, so nothing was cherry-picked. The look at the screenshots found nothing in code these branches changed; its findings are listed in pass 33 for the next review.
+
+- [ ] P3.94d Bring the plan's branch, merge and order rules in line with the merge of the stacked branches
+  - Why: the alignment review (pass 34). Rule 4 forbids direct commits to the integration branch, yet P3.94c's pass record (`c6ba835`) and eight record-only tasks (P2.53, P3.22, P3.174, P4.29, P4.31, P4.32, P5.39, P5.40) commit there, and P3.94c's *Branch* says "merges only"; rule 4's sentence about the stacked line is spent since P3.94c. Rule 7 asks for a *Full check* at each branch merge; P3.94c merged eight branches and checked the last, as its *Acceptance* said. The *Build order* says a script checks the order each time it changes (passes 26 and 28), but P1.16b's move of P1.2a (`e3e62a6`) was first checked in pass 34. Build-order rule 7 doesn't say that the integration branch and "none (owner action)" are not branches it separates. Rule 6's OD-29 (b) bullet names the first group as "the import-report corrections and P1.2a", without P3.94c
+  - Files: `docs/06_Plan.md` — documentation only
+  - Depends on: P3.94c
+  - Acceptance: rule 4 drops its sentence about the stacked line and names the one kind of commit made on the integration branch directly: after a merge, the record of its pass and tick, and a record-only task (*Branch*: integration branch (record only)); P3.94c gains a note that `c6ba835` was such a record and that its eight merges took one *Full check*, on the last (`0157def` to `2a2aab6` unchecked, and those before `2a2aab6` fail the full `npm test` on any day but 27 Oct 2026); rule 7 says branches merged together by one task take one *Full check*, on the last merge; build-order rule 7 says the integration branch and "none (owner action)" are not branches it separates; the *Build order*'s sentence on its script names passes 26, 28 and 34 and says `e3e62a6`'s change was first checked in pass 34; rule 6's OD-29 (b) bullet names the first group as the order does, P3.94a to P3.111b with P1.2a and P3.94c.
+  - Verify: `git diff --name-only` lists only `docs/06_Plan.md`
+  - Branch: `docs/review-pass-34`, with pass 34's record, so that the record after its merge follows the corrected rule 4
+  - Commit: `docs(plan): bring the branch, merge and order rules in line with the merge of the stacked branches`
+
+- [ ] P3.94e Take the smoke screenshots of settled screens
+  - Why: pass 33, from the screenshots: two apparent bugs, Day Home's welcome state and Day Risk's *Low risk* at 0, came from the smoke script, and two more shots mislead (the Settings item keeps its hover style on screens opened by address; the client-file tab shot isn't scrolled). A fix under the freeze (OD-58). It comes first, so that the screen fixes after it are judged on settled screenshots
+  - Files: `e2e/smoke.mjs`
+  - Depends on: P3.94c, OD-58
+  - Acceptance: Home is drawn after the made-up client exists (`e2e/smoke.mjs:105` adds it by a raw IPC call while Home is mounted), so day-home.png shows the figures; each route's screenshot waits until no stat tile is still counting (a tile counts up for up to 750 ms the first time its label is shown, `src/renderer/src/components/ui/StatTile.tsx:90-115`); the pointer is moved off the sidebar before a screen opened by address is captured; the tab shot waits for Overview to be chosen, clicks *Show more tabs*, waits until the strip stops moving and shows *Show earlier tabs*; the file's header comment says so; the route, tab and section counts and `report.json` are unchanged.
+  - Verify: `npm run smoke` and a look at day-home.png, day-risk.png, day-about.png and client-file-tabs.png
+  - Branch: `fix/screens-from-pass-33`, from the integration branch (P3.94e to P3.94k, merged after P3.94k with one *Full check*)
+  - Commit: `test(e2e): take the smoke screenshots of settled screens`
+
+- [ ] P3.94f Correct the wording of three screens found by pass 33
+  - Why: pass 33, from the screenshots; a fix under the freeze (OD-58). Home's *Engagement letters missing* tile counts live clients with no engagement letter but is captioned with the open data issues (`src/renderer/src/screens/home/HomeScreen.tsx:232`). The empty conversation list says "Choose a client on the right to start one" (`src/renderer/src/screens/comms/CommunicationsScreen.tsx:85`), but *Start with a client* is below it in the same left-hand panel (`:90`). When Ollama isn't installed, the Assistant's download step says "choose Download the model here" (`src/main/integrations/assistant/ollama.ts:96`, `:105`), a button drawn only when the model is missing (`src/renderer/src/screens/assistant/kit.tsx:137`)
+  - Files: `src/renderer/src/screens/home/HomeScreen.tsx`, `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/main/integrations/assistant/ollama.ts`
+  - Depends on: P3.94e, OD-58
+  - Acceptance: the tile's caption speaks only of engagement letters (its label, figure, tone and link unchanged), and the open data issues are either shown elsewhere on Home or `01_PRD.md` M-14 says Home no longer shows them; the empty list points to the picker below it ("No conversation matches" unchanged); in the not-installed state the download step says the button comes once Ollama is running, or to run `ollama pull`, without telling the person to choose a button they can't see; the no-model and can't-download wordings are unchanged, and `tests/main/integrations/ollama.test.ts` passes as it is.
+  - Verify: `npm test -- tests/renderer/insights tests/renderer/comms tests/main/integrations`; `npm run smoke` and a look at day-home.png, night-home.png, day-communications.png and day-assistant.png
+  - Branch: `fix/screens-from-pass-33`
+  - Commit: `fix(screens): correct the wording of three screens found by pass 33`
+
+- [ ] P3.94g Keep a row of stat tiles in line and the tab focus ring whole
+  - Why: pass 33, from the screenshots; a fix under the freeze (OD-58). A row of stat tiles drifts out of line when a label or hint wraps: the header row (`src/renderer/src/components/ui/StatTile.tsx:40-41`) is as tall as the label or the icon, and a tile that is a button (`:76-77`) centres its content when the row stretches it (Home's second row, Forecast's headline row). The client-file tab strip clips a tab's keyboard focus ring: the tablist is `.scroll-strip` (`src/renderer/src/components/ui/Tabs.tsx:112`, `overflow-x: auto`), and `:134` sets a 1 px outline offset where `03_UI_Spec.md` §7.2 (:850) and §8.1 (:938) give 2 px
+  - Files: `src/renderer/src/components/ui/StatTile.tsx`, `src/renderer/src/components/ui/Tabs.tsx`, `tests/renderer/design/components.test.tsx`
+  - Depends on: P3.94f, OD-58
+  - Acceptance: in a row of tiles every value sits at the same height whether a label or hint wraps, and a tile that is a button lays out from the top like one that isn't; a focused tab shows its whole ring with a 2 px gap at either end of the strip, in the line and pill variants, and the strip still scrolls, fades its cut-off end and keeps the chosen tab in view; the components test pins both; P3.32, which edits `Tabs.tsx` later, keeps them.
+  - Verify: `npm test -- tests/renderer/design`; `npm run smoke` and a look at day-home.png, night-home.png, day-forecast.png and client-file-tabs.png
+  - Branch: `fix/screens-from-pass-33`
+  - Commit: `fix(design): keep a row of stat tiles in line and the tab focus ring whole`
+
+- [ ] P3.94h Draw About's rules and the other opaque hairlines at the border's strength
+  - Why: pass 33, from the screenshots; a fix under the freeze (OD-58). About's guide rows and one rule are drawn in the text colour: `border-line` with no opacity draws `--border` at full strength, where `03_UI_Spec.md:136` says to give an opacity or use `.hairline` (`src/renderer/src/screens/about/AboutScreen.tsx:156`, `:237`, `:323`, `:328`; the same at `src/renderer/src/screens/risk/RiskScreen.tsx:81` and `src/renderer/src/screens/practice/LoginDialog.tsx:182`). Risk's collapsed *How the score works* card keeps its header's bottom margin (`src/renderer/src/components/ui/GlassPanel.tsx:98`), so it shows an empty band and its *Show* sits low (`RiskScreen.tsx:274-275`)
+  - Files: `src/renderer/src/screens/about/AboutScreen.tsx`, `src/renderer/src/screens/risk/RiskScreen.tsx`, `src/renderer/src/screens/practice/LoginDialog.tsx`
+  - Depends on: P3.94g, OD-58
+  - Acceptance: each of those borders draws at the token's own strength (`.hairline` or an explicit opacity) and matches the other hairlines in Day and Night; Risk's collapsed card has no empty band and its *Show* lines up with the title, the change made inside `RiskScreen.tsx`.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-about.png, night-about.png and day-risk.png
+  - Branch: `fix/screens-from-pass-33`
+  - Commit: `fix(design): draw About's rules and the other opaque hairlines at the border's strength`
+
+- [ ] P3.94i Open the Assistant at the top, round the table header and line up Security's Check again
+  - Why: pass 33, from the screenshots; a fix under the freeze (OD-58). The Assistant opens scrolled by about 16 px, because it calls `scrollIntoView` on mount even with no messages (`src/renderer/src/screens/assistant/AssistantScreen.tsx:152`), which scrolls every scrolling ancestor. In Night a table's frosted sticky header paints square corners outside its rounded frame (`src/renderer/src/components/ui/GlassTable.tsx:182`, `:186`). Security's *Check again* sits below its attention line (`src/renderer/src/screens/security/OverviewTab.tsx:85`)
+  - Files: `src/renderer/src/screens/assistant/AssistantScreen.tsx`, `src/renderer/src/components/ui/GlassTable.tsx`, `src/renderer/src/screens/security/OverviewTab.tsx`
+  - Depends on: P3.94h, OD-58
+  - Acceptance: opening the Assistant leaves the page at the top, and a new message or *Thinking…* scrolls only the conversation log; a sticky table header's first and last cells follow the frame's rounded corners in Day, Night and Reduce transparency, with nothing painted outside the frame; *Check again* is centred on the first line of the attention sentence, also when it wraps; the existing renderer tests pass.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-assistant.png, night-data.png and day-security.png
+  - Branch: `fix/screens-from-pass-33`
+  - Commit: `fix(design): open the Assistant at the top, round the table header and line up Security's Check again`
+
+- [ ] P3.94j Give the remaining line-colour uses their opacity
+  - Why: found by pass 34 beside pass 33's About item; a fix under the freeze (OD-58). `ring-line` and `bg-line` in `src/renderer/src/screens/aml/IssuesTable.tsx:99`, `:101`, `divide-line` in `src/renderer/src/screens/practice/VaultPanel.tsx:80` and `bg-line` in `src/renderer/src/components/notifications/NotificationItem.tsx:28` draw at full strength (`03_UI_Spec.md:136`)
+  - Files: `src/renderer/src/screens/aml/IssuesTable.tsx`, `src/renderer/src/screens/practice/VaultPanel.tsx`, `src/renderer/src/components/notifications/NotificationItem.tsx`
+  - Depends on: P3.94i, OD-58
+  - Acceptance: each draws at the token's own strength; the done notification's bar stays visibly muted against the severity bars; after P3.94h and this task, `grep -rnoE '\b(border|divide|ring|outline|bg)(-[trblxy])?-line(-strong)?([^/a-z-]|$)' src/renderer/src --include=*.tsx` prints nothing.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the Data issues, Practice and Activity screenshots
+  - Branch: `fix/screens-from-pass-33`
+  - Commit: `fix(design): give the remaining line-colour uses their opacity`
+
+- [ ] P3.94k Say in ImportScreen's header that the passwords can load before Import
+  - Why: pass 30, confirmed by pass 34: `src/renderer/src/screens/import/ImportScreen.tsx:2-4` says nothing changes until a partner presses Import, but since P3.94a the workbook's passwords can be loaded into the vault under the report before then (`ImportFlow.tsx:184-199`), and no later task edits the file
+  - Files: `src/renderer/src/screens/import/ImportScreen.tsx`
+  - Depends on: P3.94c
+  - Acceptance: the comment says the report comes first and the records change only when a partner presses Import, and that once an import is in place the passwords of the clients it brought in can be loaded under the report before then; no code changes.
+  - Verify: `git diff` shows only the comment
+  - Branch: `fix/screens-from-pass-33`
+  - Commit: `docs(import): say in ImportScreen's header that the passwords can load before Import`
+
+- [ ] P3.94l Parse the same bytes the workbook's hash was taken from
+  - Why: pass 32 left it, and pass 34 confirmed it by a run. `describeFile` hashes the bytes on disk (`src/main/import/core/xlsx.ts:33-43`); `load` then parses the file again by path (`xlsx.ts:26-30`) and caches the parse under the first read's hash (`src/main/import/adapters/master-workbook.ts:62-67`). A workbook saved between the two reads is reported under a hash its bytes don't have; saved back before Import, it passes the commit's check (`src/main/import/service.ts:114-118`) and the cached parse is imported. TRD §5.8 says a workbook changed after its report is refused. A fix: it completes P3.94b's guarantee, which OD-57 counts as a fix
+  - Files: `src/main/import/core/xlsx.ts`, `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P3.94b
+  - Acceptance: the workbook parsed and cached is always the one whose bytes give the hash it is cached and checked under (read once and hashed and parsed from the same buffer, or re-hashed after the read and dropped on a mismatch, reported as the existing conflict rather than as an unrecognised file); a test that changes the file between the hash and the read never finds the new content under the old hash, and a commit after it is refused with "The workbook has changed since it was previewed. Preview it again."; P3.94b's tests pass unchanged; the cache's comment (`master-workbook.ts:70`) says when it is forgotten.
+  - Verify: `npm test -- tests/main/import`
+  - Branch: `fix/import-read-once`, from the integration branch
+  - Commit: `fix(import): parse the same bytes the workbook's hash was taken from`
 
 - [ ] P3.95 Split the assistant kit
   - Why: R-06 (162 lines; 1 q, 2 m, 1 e, 0 c)
@@ -6460,6 +6598,24 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `docs/adopt-parts-b-c`
   - Commit: `docs(plan): adopt Parts B and C as Phases 6 to 8`
   - Note: `bd9dd29` was committed on `docs/onboarding-correction-area`, the branch then in use, not on `docs/adopt-parts-b-c`, which was never made, and its subject adds ", with decisions OD-25 to OD-56" to the *Commit* line. P3.94c merges that branch with the rest of the line.
+
+- [ ] P8.106a Say in 07 that Parts B and C are adopted
+  - Why: the alignment review (pass 34). P8.106 (`bd9dd29`) adopted Parts B and C as Phases 6–8, but 07 still says otherwise: its status line (Part B "not yet in `06_Plan.md`", Part C "likewise not yet in `06_Plan.md`"), Part B's status ("not yet planned … no task has a plan number"), §32's opening ("To be copied into `06_Plan.md` with Part C's tasks (C14.6)") and §34, which schedules C14.6 in Stages 0 and 3. §12 lists P3.94a, P3.111a and P3.111b without P3.94b
+  - Files: `docs/07_Onboarding_Corrections.md` — documentation only
+  - Depends on: P8.106
+  - Acceptance: 07 says Parts B and C are Phases 6–8 of `06_Plan.md` (P8.106, `bd9dd29`) in each of those places, and that C14.6 is done; §12 names P3.94b as P3.94a's follow-up (done, `93e9d33`).
+  - Verify: `git diff --name-only` shows only `docs/**`; `grep -n 'not yet in `06_Plan.md`\|not yet planned\|To be copied into' docs/07_Onboarding_Corrections.md` prints nothing
+  - Branch: `docs/onboarding-status-after-adoption`, from the integration branch
+  - Commit: `docs(onboarding): say Parts B and C are adopted`
+
+- [ ] P8.106b Make the decisions' Blocks and cited-in lists follow their rule
+  - Why: the alignment review (pass 34). The text above the decisions table (`bd9dd29`) defines *Blocks* as the tasks whose *Depends on* names the decision and "cited in" as those that apply it without waiting. A script finds rows that don't follow it: P1.24 (OD-1), P3.18 (OD-3), P1.55 (OD-6), P1.57 and P1.58 (OD-7), P2.46 (OD-11), P2.47 (OD-12), P2.49 (OD-13) and P5.17 (OD-23) wait only through another task; OD-29's, OD-30's and OD-55's ranges take in lettered tasks that don't name them and leave out some that do; "cited in" leaves out P3.94c (OD-29), P8.2 and P8.11 (OD-16), P8.1b (OD-31) and eleven tasks that cite OD-46
+  - Files: `docs/06_Plan.md` — documentation only
+  - Depends on: P8.106
+  - Acceptance: the text above the table says how a range is read, whether tasks that wait only through another are listed, and how "P3.1 onward" (OD-2) is read; every row follows it; a script over the table and every entry's *Depends on* and text finds no difference, and its output is recorded in the pass.
+  - Verify: `git diff --name-only` shows only `docs/06_Plan.md`
+  - Branch: `docs/decision-blocks`, from the integration branch
+  - Commit: `docs(plan): make the decisions' Blocks and cited-in lists follow their rule`
 
 - [ ] P8.107 Name OD-29's corrections as the allowed exception to the feature freeze
   - Why: C14.7; 07 §31 item 3, §34 Stages 0 and 2; OD-29, OD-55
