@@ -130,7 +130,7 @@ function Conversation({ ready, conversationId, client, onClient, onStarted, onPr
   const [messages, setMessages] = useState<AssistantMessage[]>([])
   const [text, setText] = useState('')
   const [failed, setFailed] = useState<string | null>(null)
-  const bottom = useRef<HTMLDivElement>(null)
+  const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const shown = conversationId !== null && detail.data ? [...detail.data.items, ...messages.filter((m) => !detail.data!.items.some((d) => d.id === m.id))] : messages
   const mine = conversationId === null || detail.data?.mine !== false
@@ -148,8 +148,11 @@ function Conversation({ ready, conversationId, client, onClient, onStarted, onPr
     }
   })
 
+  // Keep the newest message in view by scrolling the log itself: scrollIntoView would also scroll the
+  // main panel, so the screen would open scrolled.
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' })
+    const el = log.current
+    if (el) el.scrollTop = el.scrollHeight
   }, [shown.length, chat.isPending])
 
   const send = (message = text): void => {
@@ -165,7 +168,7 @@ function Conversation({ ready, conversationId, client, onClient, onStarted, onPr
       <div className="flex flex-col gap-4">
         {conversationId !== null && detail.isError && <LoadProblem size="sm" title="The conversation couldn’t be read" error={detail.error} onRetry={() => void detail.refetch()} />}
         {conversationId !== null && detail.isPending && <Loading size="sm" label="Loading the conversation…" />}
-        <div className="flex max-h-[55vh] min-h-[12rem] flex-col gap-4 overflow-y-auto px-1 py-1" role="log" aria-live="polite" aria-label="The conversation">
+        <div ref={log} className="flex max-h-[55vh] min-h-[12rem] flex-col gap-4 overflow-y-auto px-1 py-1" role="log" aria-live="polite" aria-label="The conversation">
           {shown.length === 0 && (conversationId === null || !detail.isPending) && (
             ready ? (
               <div className="flex flex-col gap-3 py-2">
@@ -190,7 +193,6 @@ function Conversation({ ready, conversationId, client, onClient, onStarted, onPr
               <Loading size="sm" inline label="Thinking…" />
             </div>
           )}
-          <div ref={bottom} />
         </div>
         {failed && (
           <p className="text-sm text-danger" role="alert">

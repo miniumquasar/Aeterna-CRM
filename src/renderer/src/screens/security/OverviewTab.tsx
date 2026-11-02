@@ -87,7 +87,8 @@ export default function OverviewTab(): JSX.Element {
           <Worst size={16} className={cx('mt-0.5 shrink-0', TONE_TEXT[o.worst])} aria-hidden />
           <span>{o.attention}</span>
         </p>
-        <Tooltip content="Checks everything again" describe={false}>
+        {/* The 32px button keeps to the sentence's first 20px line, also when the sentence wraps. */}
+        <Tooltip content="Checks everything again" describe={false} className="-my-1.5">
           <GlassButton size="sm" variant="ghost" icon={RefreshCw} loading={overview.isFetching} onClick={() => void overview.refetch()} aria-label="Check again" iconOnly data-print="hide" />
         </Tooltip>
       </div>
