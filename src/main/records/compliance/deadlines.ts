@@ -6,13 +6,19 @@
  *   working out  regenerateDeadlines(db, clientId, ctx) brings a client's
  *                deadlines in line with its facts: new ones are added from a
  *                month back to a year ahead (so a new client starts with its
- *                current cycle, not years of history), open ones whose basis
- *                has gone are removed, open ones whose due date or basis
- *                changed are updated, and filed or not-needed ones are never
- *                touched. Clients the practice no longer acts for are left
- *                alone. It runs on every change to a client (listeners.ts),
- *                and once every few hours for the whole practice. What
- *                changes is planned by planDeadlineChanges()
+ *                current cycle, not years of history); open accounts, CT and
+ *                confirmation statement rows move in place onto the period
+ *                that replaces theirs; other open ones whose basis has gone
+ *                are deleted, or retired (kept as not needed, and brought
+ *                back on the same id if the rules give them again) when a
+ *                person has worked on them or they are overdue; open ones
+ *                whose due date or basis changed are updated; and filed or
+ *                not-needed ones are never touched. A change of the rules'
+ *                version alone is one line for the whole run, not a "moved"
+ *                on every client. Clients the practice no longer acts for
+ *                are left alone. It runs on every change to a client
+ *                (listeners.ts), and once every few hours for the whole
+ *                practice. What changes is planned by planDeadlineChanges()
  *                (src/shared/domain/deadline-plan.ts); applyFacts here is
  *                the one writer, and only carries the plan out.
  *   one list     openDeadlines(db, actor, { withinDays, assignee,
@@ -26,7 +32,8 @@
  *                audited with the values before and after, and each marking
  *                the deadline's notifications done.
  *   who          a deadline's assignee starts as the client's, and follows
- *                the client when it is given to someone else.
+ *                the client when it is given to someone else (a retired one
+ *                too, so it comes back with the right person).
  */
 import { serviceLabel, type PersonRef } from '@shared/contracts/clients'
 import {
@@ -54,8 +61,8 @@ import {
 } from '@shared/contracts/compliance'
 import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
 import { addDays, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { planDeadlineChanges, type DeadlinePlanCounts, type StoredDeadline } from '@shared/domain/deadline-plan'
-import { DEADLINE_KINDS, DEADLINE_KIND_INFO, deadlinePeriod, deadlinePlanProblems, deadlineUrgency, doneWord, type DeadlineKind } from '@shared/domain/deadlines'
+import { RETIRED_RULE_PREFIX, planDeadlineChanges, type DeadlinePlanCounts, type StoredDeadline } from '@shared/domain/deadline-plan'
+import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, deadlinePeriod, deadlinePlanProblems, deadlineUrgency, doneWord, type DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { completeSubject } from '../../access/notify'
@@ -406,10 +413,17 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
 
 // ── Working deadlines out ───────────────────────────────────────────────────
 
-/** What a client's deadlines worked out again changed: added, removed, updated and closed by a register. */
+/**
+ * What a client's deadlines worked out again changed: added (of which
+ * revived), removed (of which retired), updated (of which moved),
+ * reversioned and closed by a register (see DeadlinePlanCounts).
+ */
 export type RegenerateResult = DeadlinePlanCounts
 
-const NOTHING: RegenerateResult = { added: 0, removed: 0, updated: 0, closedByRegister: 0 }
+const NOTHING: RegenerateResult = { added: 0, revived: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 }
+
+/** The SQL condition for a row the rules retired: kept as not needed, and brought back if they give it again. */
+const RETIRED_SQL = `status = 'not_needed' AND origin = 'generated' AND substr(rule, 1, ${RETIRED_RULE_PREFIX.length}) = '${RETIRED_RULE_PREFIX}'`
 
 /**
  * Brings one client's deadlines in line with its facts (already read).
@@ -419,12 +433,15 @@ const NOTHING: RegenerateResult = { added: 0, removed: 0, updated: 0, closedByRe
  */
 function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateResult {
   const client = facts.client
-  const stored = db
-    .prepare(
-      `SELECT id, kind, period_end AS periodEnd, period_start AS periodStart, tax_year AS taxYear, source, due_date AS dueDate, basis, rule, origin, status
-       FROM deadlines WHERE client_id = ?`
-    )
-    .all(client.id) as StoredDeadline[]
+  const stored = (
+    db
+      .prepare(
+        `SELECT d.id, d.kind, d.period_end AS periodEnd, d.period_start AS periodStart, d.tax_year AS taxYear, d.source, d.due_date AS dueDate, d.basis, d.rule,
+           d.origin, d.status, d.assignee_id AS assigneeId, d.note, EXISTS (SELECT 1 FROM hmrc_submission_log s WHERE s.deadline_id = d.id) AS hmrc
+         FROM deadlines d WHERE d.client_id = ?`
+      )
+      .all(client.id) as Array<Omit<StoredDeadline, 'linkedBy'> & { hmrc: number }>
+  ).map(({ hmrc, ...s }): StoredDeadline => ({ ...s, linkedBy: hmrc ? ['an HMRC submission'] : [] }))
   const plan = planDeadlineChanges({
     client: { status: client.status, companyStatus: client.company_status, assignedTo: client.assigned_to },
     facts: deadlineFacts(facts),
@@ -436,7 +453,15 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateR
   const by = actorId(ctx.actor)
 
   const remove = db.prepare('DELETE FROM deadlines WHERE id = ?')
+  const retire = db.prepare(
+    "UPDATE deadlines SET status = 'not_needed', rule = ?, not_needed_reason = ?, done_on = NULL, done_by = NULL, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'"
+  )
   const update = db.prepare('UPDATE deadlines SET due_date = ?, basis = ?, rule = ?, period_start = ?, tax_year = ?, updated_at = ?, updated_by = ? WHERE id = ?')
+  const move = db.prepare('UPDATE deadlines SET period_end = ?, due_date = ?, basis = ?, rule = ?, period_start = ?, tax_year = ?, updated_at = ?, updated_by = ? WHERE id = ?')
+  const revive = db.prepare(
+    `UPDATE deadlines SET status = 'open', not_needed_reason = NULL, done_on = NULL, done_by = NULL, done_at = NULL,
+       due_date = ?, basis = ?, rule = ?, period_start = ?, tax_year = ?, updated_at = ?, updated_by = ? WHERE id = ? AND ${RETIRED_SQL}`
+  )
   const close = db.prepare("UPDATE deadlines SET status = 'filed', done_on = ?, done_at = ?, done_by = NULL, note = coalesce(note, ?), updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'")
   const insert = db.prepare(
     `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, due_date, basis, rule, origin, status, assignee_id,
@@ -450,8 +475,18 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateR
         remove.run(step.id)
         completeSubject(db, deadlineSubjectKey(step.id), ctx.now)
         break
+      case 'retire':
+        retire.run(step.rule, step.reason, at, at, by, step.id)
+        completeSubject(db, deadlineSubjectKey(step.id), ctx.now)
+        break
       case 'update':
         update.run(step.dueDate, step.basis, step.rule, step.periodStart, step.taxYear, at, by, step.id)
+        break
+      case 'move':
+        move.run(step.periodEnd, step.dueDate, step.basis, step.rule, step.periodStart, step.taxYear, at, by, step.id)
+        break
+      case 'revive':
+        revive.run(step.dueDate, step.basis, step.rule, step.periodStart, step.taxYear, at, by, step.id)
         break
       case 'close':
         close.run(step.doneOn, at, step.note, at, by, step.id)
@@ -481,7 +516,7 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateR
   }
 
   if (plan.audit) {
-    const { summary, added, removed, changed } = plan.audit
+    const { summary, ...after } = plan.audit
     recordChange(
       db,
       ctx.actor,
@@ -491,12 +526,35 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateR
         entityId: client.id,
         clientId: client.id,
         summary: `Worked out ${client.name}’s deadlines again: ${summary}`,
-        after: { added, removed, changed }
+        after
       },
       ctx.now
     )
   }
   return { ...plan.counts }
+}
+
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+/**
+ * Open deadlines whose rule's version alone changed (a new version of the
+ * rules, with the same dates and reasons) are one line for the whole run,
+ * on no client's history, so a version bump never reads as a "moved" on
+ * every client.
+ */
+function recordReversioned(db: Db, ctx: ChangeContext, rows: number, clients: number): void {
+  if (rows === 0) return
+  recordChange(
+    db,
+    ctx.actor,
+    {
+      action: 'deadlines.reversion',
+      entity: 'deadline',
+      summary: `Brought ${count(rows, 'open deadline', 'open deadlines')} for ${count(clients, 'client', 'clients')} up to the deadline rules ${DEADLINE_RULES_VERSION}: only the rule’s version changed, not a date or reason`,
+      after: { reversioned: rows, clients, version: DEADLINE_RULES_VERSION }
+    },
+    ctx.now
+  )
 }
 
 /**
@@ -508,7 +566,9 @@ export function regenerateDeadlines(db: Db, clientId: number, ctx: ChangeContext
   const run = (): RegenerateResult => {
     const row = clientFactsRow(db, clientId)
     if (!row) return { ...NOTHING }
-    return applyFacts(db, loadFacts(db, [row]).get(clientId)!, ctx)
+    const r = applyFacts(db, loadFacts(db, [row]).get(clientId)!, ctx)
+    recordReversioned(db, ctx, r.reversioned, 1)
+    return r
   }
   return db.inTransaction ? run() : db.transaction(run)()
 }
@@ -519,12 +579,16 @@ export function regenerateAllDeadlines(db: Db, ctx: ChangeContext, onlyFor?: (ro
     const rows = (db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${liveClientsSql('c')} ORDER BY c.id`).all() as ClientFactsRow[]).filter((r) => !onlyFor || onlyFor(r))
     const facts = loadFacts(db, rows)
     const total: RecheckDeadlinesResult = { clients: rows.length, added: 0, removed: 0, updated: 0 }
+    const reversioned = { rows: 0, clients: 0 }
     for (const row of rows) {
       const r = applyFacts(db, facts.get(row.id)!, ctx)
       total.added += r.added
       total.removed += r.removed
       total.updated += r.updated + r.closedByRegister
+      reversioned.rows += r.reversioned
+      if (r.reversioned) reversioned.clients += 1
     }
+    recordReversioned(db, ctx, reversioned.rows, reversioned.clients)
     return total
   })()
 }
@@ -544,19 +608,24 @@ export function recheckDeadlines(db: Db, actor: Actor, req: { clientId?: number 
 
 /**
  * A client was given to someone else: its open deadlines that were with
- * the previous person (or nobody) follow it. One given to someone else by
- * hand stays with them.
+ * the previous person (or nobody) follow it, and so do its retired ones,
+ * so one brought back is with the right person. One given to someone else
+ * by hand stays with them.
  */
 export function followAssignment(db: Db, clientId: number, from: number | null, to: number | null, ctx: ChangeContext): number {
   const at = ctx.now.toISOString()
-  const moved = db
-    .prepare(
-      `UPDATE deadlines SET assignee_id = ?, updated_at = ?, updated_by = ?
-       WHERE client_id = ? AND status = 'open' AND (assignee_id IS NULL OR assignee_id IS ?) AND assignee_id IS NOT ?`
-    )
-    .run(to, at, actorId(ctx.actor), clientId, from, to).changes
-  if (moved > 0) {
+  const follow = (which: string): number =>
+    db
+      .prepare(
+        `UPDATE deadlines SET assignee_id = ?, updated_at = ?, updated_by = ?
+         WHERE client_id = ? AND ${which} AND (assignee_id IS NULL OR assignee_id IS ?) AND assignee_id IS NOT ?`
+      )
+      .run(to, at, actorId(ctx.actor), clientId, from, to).changes
+  const moved = follow("status = 'open'")
+  const retired = follow(RETIRED_SQL)
+  if (moved > 0 || retired > 0) {
     const name = to === null ? null : ((db.prepare('SELECT name FROM users WHERE id = ?').get(to) as { name: string } | undefined)?.name ?? null)
+    const which = [moved ? count(moved, 'open deadline', 'open deadlines') : null, retired ? count(retired, 'deadline kept as not needed', 'deadlines kept as not needed') : null].filter(Boolean).join(' and ')
     recordChange(
       db,
       ctx.actor,
@@ -565,9 +634,9 @@ export function followAssignment(db: Db, clientId: number, from: number | null, 
         entity: 'client',
         entityId: clientId,
         clientId,
-        summary: `${moved === 1 ? '1 open deadline' : `${moved} open deadlines`} went with the client to ${name ?? 'nobody'}`,
+        summary: `${which} went with the client to ${name ?? 'nobody'}`,
         before: { assignee_id: from },
-        after: { assignee_id: to, moved }
+        after: retired ? { assignee_id: to, moved, retired } : { assignee_id: to, moved }
       },
       ctx.now
     )

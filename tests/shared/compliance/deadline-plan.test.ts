@@ -11,29 +11,45 @@
  * exactly that output, so moving the decisions changed none of them.
  *
  * A later task that changes a decision on purpose (P7.23 onwards) changes
- * the golden output of the cases it affects in the same commit.
+ * the golden output of the cases it affects in the same commit. P7.23 did
+ * so for three: the year-end edit (its CT rows now move in place), the rows
+ * under older rules (a change of rule alone is now reversioned, not moved)
+ * and the old open row (an overdue row the rules no longer give is now
+ * retired, not deleted). Its own decisions are tested after the golden
+ * cases.
  */
 import { describe, expect, it } from 'vitest'
-import { planDeadlineChanges, type DeadlinePlan, type DeadlinePlanInput, type NewDeadline, type StoredDeadline } from '@shared/domain/deadline-plan'
+import { planDeadlineChanges, type DeadlinePlan, type DeadlinePlanCounts, type DeadlinePlanInput, type DeadlineStep, type NewDeadline, type StoredDeadline } from '@shared/domain/deadline-plan'
 import type { DeadlineFacts, DeadlineKind } from '@shared/domain/deadlines'
 
 // ── What applyFacts did, and the plan in the same terms ─────────────────────
 
 type Added = NewDeadline & { origin: 'generated' }
 
+type Written = Pick<StoredDeadline, 'id' | 'dueDate' | 'basis' | 'rule' | 'periodStart' | 'taxYear'>
+
 interface Golden {
   result: DeadlinePlan['counts']
   /** The rows deleted. */
   removed: number[]
   /** The rows written over, with the five values after. */
-  updated: Array<Pick<StoredDeadline, 'id' | 'dueDate' | 'basis' | 'rule' | 'periodStart' | 'taxYear'>>
+  updated: Written[]
   /** The rows closed, with the status, date and note after (no row closed here had a note before). */
   closed: Array<{ id: number; status: 'filed'; doneOn: string; note: string }>
   /** The rows added, in the order they were added. */
   inserted: Added[]
+  /** The rows retired (P7.23), with the rule and reason written; left out when there are none. */
+  retired?: Array<{ id: number; status: 'not_needed'; rule: string; reason: string }>
+  /** The rows moved onto a new period (P7.23), with the period end and five values written; left out when there are none. */
+  moved?: Array<Written & { periodEnd: string }>
+  /** The retired rows brought back (P7.23), open, with the five values written; left out when there are none. */
+  revived?: Array<Written & { status: 'open' }>
   /** The audit entry (deadlines.regenerate, on the client), or null when none was written. */
-  audit: { summary: string; after: Pick<NonNullable<DeadlinePlan['audit']>, 'added' | 'removed' | 'changed'> } | null
+  audit: { summary: string; after: Omit<NonNullable<DeadlinePlan['audit']>, 'summary'> } | null
 }
+
+/** The counts, with every one not given 0. */
+const counts = (c: Partial<DeadlinePlanCounts>): DeadlinePlanCounts => ({ added: 0, revived: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0, ...c })
 
 interface Case {
   name: string
@@ -45,10 +61,17 @@ interface Case {
 /** The plan carried out as applyFacts carries it out, in the golden output's terms. */
 function carriedOut(plan: DeadlinePlan, clientName: string): Golden {
   const out: Golden = { result: plan.counts, removed: [], updated: [], closed: [], inserted: [], audit: null }
+  const retired: NonNullable<Golden['retired']> = []
+  const moved: NonNullable<Golden['moved']> = []
+  const revived: NonNullable<Golden['revived']> = []
+  const written = (step: Extract<DeadlineStep, { dueDate: string }> & { id: number }): Written => ({ id: step.id, dueDate: step.dueDate, basis: step.basis, rule: step.rule, periodStart: step.periodStart, taxYear: step.taxYear })
   for (const step of plan.steps) {
     if (step.action === 'remove') out.removed.push(step.id)
-    else if (step.action === 'update') out.updated.push({ id: step.id, dueDate: step.dueDate, basis: step.basis, rule: step.rule, periodStart: step.periodStart, taxYear: step.taxYear })
+    else if (step.action === 'update') out.updated.push(written(step))
     else if (step.action === 'close') out.closed.push({ id: step.id, status: 'filed', doneOn: step.doneOn, note: step.note })
+    else if (step.action === 'retire') retired.push({ id: step.id, status: 'not_needed', rule: step.rule, reason: step.reason })
+    else if (step.action === 'move') moved.push({ ...written(step), periodEnd: step.periodEnd })
+    else if (step.action === 'revive') revived.push({ ...written(step), status: 'open' })
     else {
       const { action: _, ...row } = step
       out.inserted.push({ ...row, origin: 'generated' })
@@ -57,18 +80,21 @@ function carriedOut(plan: DeadlinePlan, clientName: string): Golden {
   out.removed.sort((a, b) => a - b)
   out.updated.sort((a, b) => a.id - b.id)
   out.closed.sort((a, b) => a.id - b.id)
+  if (retired.length) out.retired = retired.sort((a, b) => a.id - b.id)
+  if (moved.length) out.moved = moved.sort((a, b) => a.id - b.id)
+  if (revived.length) out.revived = revived.sort((a, b) => a.id - b.id)
   if (plan.audit) {
-    const { summary, added, removed, changed } = plan.audit
-    out.audit = { summary: `Worked out ${clientName}’s deadlines again: ${summary}`, after: { added, removed, changed } }
+    const { summary, ...after } = plan.audit
+    out.audit = { summary: `Worked out ${clientName}’s deadlines again: ${summary}`, after }
   }
   return out
 }
 
 // ── Building the cases ──────────────────────────────────────────────────────
 
-type RowExtra = Partial<Pick<StoredDeadline, 'periodStart' | 'taxYear' | 'source' | 'origin' | 'status'>>
+type RowExtra = Partial<Pick<StoredDeadline, 'periodStart' | 'taxYear' | 'source' | 'origin' | 'status' | 'assigneeId' | 'note' | 'linkedBy'>>
 
-/** A stored row: no period start, tax year or source, generated and open, unless `extra` says otherwise. */
+/** A stored row: no period start, tax year or source, generated and open, given to nobody, with no note and nothing linked, unless `extra` says otherwise. */
 const row = (id: number, kind: DeadlineKind, periodEnd: string, dueDate: string, rule: string, basis: string, extra: RowExtra = {}): StoredDeadline => ({
   id,
   kind,
@@ -81,6 +107,9 @@ const row = (id: number, kind: DeadlineKind, periodEnd: string, dueDate: string,
   rule,
   origin: 'generated',
   status: 'open',
+  assigneeId: null,
+  note: null,
+  linkedBy: [],
   ...extra
 })
 
@@ -107,7 +136,7 @@ const givenTo = (assigneeId: number, rows: Added[]): Added[] => rows.map((r) => 
 
 /** Rows added, as they are stored afterwards under these ids. */
 const stored = (rows: Added[], ids: number[]): StoredDeadline[] =>
-  rows.map((r, i) => row(ids[i], r.kind, r.periodEnd, r.dueDate, r.rule, r.basis, { periodStart: r.periodStart, taxYear: r.taxYear, source: r.source, status: r.status }))
+  rows.map((r, i) => row(ids[i], r.kind, r.periodEnd, r.dueDate, r.rule, r.basis, { periodStart: r.periodStart, taxYear: r.taxYear, source: r.source, status: r.status, assigneeId: r.assigneeId }))
 
 /** Stored rows with some of their values changed, by id. */
 const changed = (rows: StoredDeadline[], changes: Record<number, Partial<StoredDeadline>>): StoredDeadline[] => rows.map((r) => ({ ...r, ...changes[r.id] }))
@@ -181,7 +210,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 8, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 8, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -215,7 +244,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 0, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 0, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -232,29 +261,39 @@ const CASES: Case[] = [
       stored: changed(ALDER_ROWS, { 1: { status: 'filed' } }),
       today: '2026-10-27'
     },
+    // Before P7.23 the CT rows 2 and 3 were deleted and added again for 30 Jun 2026; now they move there in place.
     golden: {
-      result: { added: 3, removed: 2, updated: 0, closedByRegister: 0 },
-      removed: [2, 3],
+      result: counts({ added: 1, updated: 2, moved: 2 }),
+      removed: [],
       updated: [],
       closed: [],
       inserted: givenTo(SAM, [
-        added('accounts', '2026-06-30', '2027-03-31', 'accounts.private.9m@2026.10', 'Accounts for the year ending 30 Jun 2026: 9 months after the year end (private company, Companies House)'),
-        added('ct_payment', '2026-06-30', '2027-04-01', 'ct_payment.9m1d@2026.10', 'Corporation Tax for the period ending 30 Jun 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)'),
-        added('ct600', '2026-06-30', '2027-06-30', 'ct600.12m@2026.10', 'Corporation Tax return for the period ending 30 Jun 2026: 12 months after the period end')
+        added('accounts', '2026-06-30', '2027-03-31', 'accounts.private.9m@2026.10', 'Accounts for the year ending 30 Jun 2026: 9 months after the year end (private company, Companies House)')
       ]),
+      moved: [
+        { id: 2, periodEnd: '2026-06-30', dueDate: '2027-04-01', basis: 'Corporation Tax for the period ending 30 Jun 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)', rule: 'ct_payment.9m1d@2026.10', periodStart: null, taxYear: null },
+        { id: 3, periodEnd: '2026-06-30', dueDate: '2027-06-30', basis: 'Corporation Tax return for the period ending 30 Jun 2026: 12 months after the period end', rule: 'ct600.12m@2026.10', periodStart: null, taxYear: null }
+      ],
       audit: {
-        summary: 'Worked out Alder Bakeries Ltd’s deadlines again: added 3, removed 2 that no longer applied',
+        summary: 'Worked out Alder Bakeries Ltd’s deadlines again: added 1, moved 2',
         after: {
           added: [
-            'Annual accounts · Year ending 30 Jun 2026 · due 31 Mar 2027',
-            'Corporation Tax payment · Year ending 30 Jun 2026 · due 1 Apr 2027',
-            'Corporation Tax return · Year ending 30 Jun 2026 · due 30 Jun 2027'
+            'Annual accounts · Year ending 30 Jun 2026 · due 31 Mar 2027'
           ],
-          removed: [
-            'Corporation Tax payment · Year ending 31 Mar 2026 · due 1 Jan 2027',
-            'Corporation Tax return · Year ending 31 Mar 2026 · due 31 Mar 2027'
-          ],
-          changed: []
+          removed: [],
+          changed: [],
+          moved: [
+            {
+              deadline: 'Corporation Tax payment · Year ending 30 Jun 2026 · due 1 Apr 2027',
+              before: { period_end: '2026-03-31', due_date: '2027-01-01', basis: 'Corporation Tax for the period ending 31 Mar 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)' },
+              after: { period_end: '2026-06-30', due_date: '2027-04-01', basis: 'Corporation Tax for the period ending 30 Jun 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)' }
+            },
+            {
+              deadline: 'Corporation Tax return · Year ending 30 Jun 2026 · due 30 Jun 2027',
+              before: { period_end: '2026-03-31', due_date: '2027-03-31', basis: 'Corporation Tax return for the period ending 31 Mar 2026: 12 months after the period end' },
+              after: { period_end: '2026-06-30', due_date: '2027-06-30', basis: 'Corporation Tax return for the period ending 30 Jun 2026: 12 months after the period end' }
+            }
+          ]
         }
       }
     }
@@ -269,7 +308,7 @@ const CASES: Case[] = [
       today: '2027-01-10'
     },
     golden: {
-      result: { added: 3, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 3, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -302,7 +341,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 0, removed: 5, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 0, removed: 5, updated: 0, closedByRegister: 0 }),
       removed: [4, 5, 6, 7, 8],
       updated: [],
       closed: [],
@@ -337,8 +376,9 @@ const CASES: Case[] = [
       }),
       today: '2026-10-27'
     },
+    // Before P7.23 row 3, whose rule's version alone changed, was counted as moved and in the audit entry; now it is reversioned and left out.
     golden: {
-      result: { added: 0, removed: 0, updated: 4, closedByRegister: 0 },
+      result: counts({ updated: 3, reversioned: 1 }),
       removed: [],
       updated: [
         { id: 1, dueDate: '2026-12-31', basis: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)', rule: 'accounts.private.9m@2026.10', periodStart: null, taxYear: null },
@@ -349,15 +389,14 @@ const CASES: Case[] = [
       closed: [],
       inserted: [],
       audit: {
-        summary: 'Worked out Alder Bakeries Ltd’s deadlines again: moved 4',
+        summary: 'Worked out Alder Bakeries Ltd’s deadlines again: moved 3',
         after: {
           added: [],
           removed: [],
           changed: [
             { deadline: 'VAT return · Period ending 30 Sep 2026 · due 7 Nov 2026', before: { due_date: '2026-11-01', basis: 'An older reading' }, after: { due_date: '2026-11-07', basis: 'VAT return for the quarter ending 30 Sep 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)' } },
             { deadline: 'Annual accounts · Year ending 31 Mar 2026 · due 31 Dec 2026', before: { due_date: '2026-12-31', basis: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)' }, after: { due_date: '2026-12-31', basis: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)' } },
-            { deadline: 'VAT return · Period ending 31 Dec 2026 · due 7 Feb 2027', before: { due_date: '2027-02-07', basis: 'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)' }, after: { due_date: '2027-02-07', basis: 'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)' } },
-            { deadline: 'Corporation Tax return · Year ending 31 Mar 2026 · due 31 Mar 2027', before: { due_date: '2027-03-31', basis: 'Corporation Tax return for the period ending 31 Mar 2026: 12 months after the period end' }, after: { due_date: '2027-03-31', basis: 'Corporation Tax return for the period ending 31 Mar 2026: 12 months after the period end' } }
+            { deadline: 'VAT return · Period ending 31 Dec 2026 · due 7 Feb 2027', before: { due_date: '2027-02-07', basis: 'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)' }, after: { due_date: '2027-02-07', basis: 'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)' } }
           ]
         }
       }
@@ -383,7 +422,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 1, removed: 0, updated: 1, closedByRegister: 1 },
+      result: counts({ added: 1, removed: 0, updated: 1, closedByRegister: 1 }),
       removed: [],
       updated: [
         { id: 9, dueDate: '2027-02-28', basis: 'Re-declaration of compliance (NEST): within 5 months of the re-enrolment date 1 Oct 2026, the 9th anniversary of the duties start date 1 Oct 2017 (assuming each re-enrolment used the anniversary)', rule: 'pension.redeclaration.5m@2026.10', periodStart: null, taxYear: null }
@@ -418,7 +457,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 0, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 0, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -436,7 +475,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 0, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 0, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -462,7 +501,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 3, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 3, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -499,23 +538,28 @@ const CASES: Case[] = [
       ],
       today: '2026-10-27'
     },
+    // Before P7.23 the overdue row 11 the rules no longer give was deleted; now it is retired.
     golden: {
-      result: { added: 0, removed: 1, updated: 1, closedByRegister: 0 },
-      removed: [11],
+      result: counts({ removed: 1, retired: 1, updated: 1 }),
+      removed: [],
+      retired: [
+        { id: 11, status: 'not_needed', rule: 'retired:vat.1m7d@2026.01', reason: 'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it is overdue.' }
+      ],
       updated: [
         { id: 10, dueDate: '2023-12-31', basis: 'Accounts for the year ending 31 Mar 2023: 9 months after the year end (private company, Companies House)', rule: 'accounts.private.9m@2026.10', periodStart: null, taxYear: null }
       ],
       closed: [],
       inserted: [],
       audit: {
-        summary: 'Worked out Alder Bakeries Ltd’s deadlines again: removed 1 that no longer applied, moved 1',
+        summary: 'Worked out Alder Bakeries Ltd’s deadlines again: kept 1 that no longer applied as not needed, moved 1',
         after: {
           added: [],
-          removed: [
-            'VAT return · Period ending 29 Feb 2024 · due 7 Apr 2024'
-          ],
+          removed: [],
           changed: [
             { deadline: 'Annual accounts · Year ending 31 Mar 2023 · due 31 Dec 2023', before: { due_date: '2023-12-30', basis: 'Accounts for the year ending 31 Mar 2023: 9 months after the year end (private company, Companies House)' }, after: { due_date: '2023-12-31', basis: 'Accounts for the year ending 31 Mar 2023: 9 months after the year end (private company, Companies House)' } }
+          ],
+          retired: [
+            'VAT return · Period ending 29 Feb 2024 · due 7 Apr 2024'
           ]
         }
       }
@@ -541,7 +585,7 @@ const CASES: Case[] = [
       today: '2026-11-07'
     },
     golden: {
-      result: { added: 7, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 7, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -582,7 +626,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 3, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 3, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -611,7 +655,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 0, removed: 1, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 0, removed: 1, updated: 0, closedByRegister: 0 }),
       removed: [2],
       updated: [],
       closed: [],
@@ -648,7 +692,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 5, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 5, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -695,7 +739,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 1, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 1, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -734,7 +778,7 @@ const CASES: Case[] = [
       today: '2026-10-27'
     },
     golden: {
-      result: { added: 1, removed: 0, updated: 0, closedByRegister: 0 },
+      result: counts({ added: 1, removed: 0, updated: 0, closedByRegister: 0 }),
       removed: [],
       updated: [],
       closed: [],
@@ -770,14 +814,12 @@ describe('planDeadlineChanges', () => {
     ])
     expect(steps('an old open row keeps the range open back to its period')).toEqual([
       ['update', 10],
-      ['remove', 11]
+      ['retire', 11]
     ])
     expect(steps('a year-end edit moves the periods, keeping the filed accounts')).toEqual([
-      ['remove', 2],
-      ['remove', 3],
-      ['insert', 'accounts|2026-06-30|'],
-      ['insert', 'ct_payment|2026-06-30|'],
-      ['insert', 'ct600|2026-06-30|']
+      ['move', 2],
+      ['move', 3],
+      ['insert', 'accounts|2026-06-30|']
     ])
   })
 
@@ -788,5 +830,148 @@ describe('planDeadlineChanges', () => {
       expect(c.input).toEqual(before)
       expect(planDeadlineChanges(structuredClone(c.input))).toEqual(plan)
     }
+  })
+})
+
+// ── What P7.23 changed ──────────────────────────────────────────────────────
+
+/** A step in short: the action, the row's id (or an added row's key), and the values that matter here. */
+const brief = (step: DeadlineStep): Array<string | number | null> => {
+  switch (step.action) {
+    case 'insert':
+      return [step.action, `${step.kind}|${step.periodEnd}|${step.source}`, step.dueDate]
+    case 'move':
+      return [step.action, step.id, step.periodEnd, step.dueDate]
+    case 'update':
+    case 'revive':
+      return [step.action, step.id, step.dueDate, step.rule]
+    case 'retire':
+      return [step.action, step.id, step.rule]
+    case 'remove':
+      return [step.action, step.id]
+    case 'close':
+      return [step.action, step.id, step.doneOn]
+  }
+}
+
+/** Alder with only VAT returns. */
+const ALDER_VAT_ONLY: DeadlineFacts = { ...ALDER_FACTS, services: [service('vat')] }
+const NO_VAT: DeadlineFacts = { ...ALDER_FACTS, services: [service('accounts'), service('ct600'), service('confirmation_statement')] }
+
+describe('planDeadlineChanges: a touched row is retired, not deleted (P7.23)', () => {
+  it('retires an open row the rules no longer give when it has a note, was given away by hand, has something linked or is overdue, and deletes an untouched one', () => {
+    // VAT stops on 10 Nov 2026: row 4 (due 7 Nov) is overdue and has a note; 5 was given to someone else; 6 has an HMRC submission; 7 is untouched (left with nobody is not a hand assignment).
+    const plan = planDeadlineChanges({
+      client: ALDER_CLIENT,
+      facts: NO_VAT,
+      stored: changed(ALDER_ROWS, { 4: { note: 'Waiting for the bank statements' }, 5: { assigneeId: 9 }, 6: { linkedBy: ['an HMRC submission'] }, 7: { assigneeId: null } }),
+      today: '2026-11-10'
+    })
+    expect(plan.steps.map(brief)).toEqual([
+      ['retire', 4, 'retired:vat.1m7d@2026.10'],
+      ['retire', 5, 'retired:vat.1m7d@2026.10'],
+      ['retire', 6, 'retired:vat.1m7d@2026.10'],
+      ['remove', 7]
+    ])
+    const reasons = plan.steps.flatMap((s) => (s.action === 'retire' ? [[s.id, s.reason]] : []))
+    expect(reasons).toEqual([
+      [4, 'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has a note and is overdue.'],
+      [5, 'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it was given to someone by hand.'],
+      [6, 'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has an HMRC submission linked to it.']
+    ])
+    expect(plan.counts).toEqual(counts({ removed: 4, retired: 3 }))
+    expect(plan.audit).toEqual({
+      summary: 'removed 1 that no longer applied, kept 3 that no longer applied as not needed',
+      added: [],
+      removed: ['VAT return · Period ending 30 Jun 2027 · due 7 Aug 2027'],
+      changed: [],
+      retired: ['VAT return · Period ending 30 Sep 2026 · due 7 Nov 2026', 'VAT return · Period ending 31 Dec 2026 · due 7 Feb 2027', 'VAT return · Period ending 31 Mar 2027 · due 7 May 2027']
+    })
+  })
+
+  it('brings a retired row back as the same row when the rules give its key again, however long ago it was due', () => {
+    const retired = { status: 'not_needed' as const, rule: 'retired:vat.1m7d@2026.10' }
+    const rows = [
+      row(20, 'vat_return', '2026-06-30', '2026-08-07', 'vat.1m7d@2026.10', 'Filed', { status: 'filed', assigneeId: SAM }),
+      ...changed(ALDER_ROWS.filter((r) => r.kind === 'vat_return' && r.id !== 7), { 4: retired, 5: retired }),
+      // Marked not needed by a person: never brought back.
+      row(21, 'vat_return', '2027-06-30', '2027-08-07', 'vat.1m7d@2026.10', 'Dormant', { status: 'not_needed', assigneeId: SAM })
+    ]
+    // On 10 Jan 2027 row 4 was due 64 days ago, beyond the 31 days a new row may be: it comes back all the same.
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_VAT_ONLY, stored: rows, today: '2027-01-10' })
+    expect(plan.steps.map(brief)).toEqual([
+      ['revive', 4, '2026-11-07', 'vat.1m7d@2026.10'],
+      ['revive', 5, '2027-02-07', 'vat.1m7d@2026.10'],
+      ['insert', 'vat_return|2027-09-30|', '2027-11-07']
+    ])
+    expect(plan.counts).toEqual(counts({ added: 3, revived: 2 }))
+    expect(plan.audit?.summary).toBe('added 1, brought back 2 that apply again')
+    expect(plan.audit?.revived).toEqual(['VAT return · Period ending 30 Sep 2026 · due 7 Nov 2026', 'VAT return · Period ending 31 Dec 2026 · due 7 Feb 2027'])
+    // Deleted instead, the same period would not come back: it is too long overdue to be added.
+    const deleted = planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_VAT_ONLY, stored: rows.filter((r) => r.id !== 4), today: '2027-01-10' })
+    expect(deleted.steps.map(brief)).not.toContainEqual(expect.arrayContaining(['vat_return|2026-09-30|']))
+  })
+
+  it('reads a retired row’s period as part of the range, so an old one can still come back', () => {
+    const old = row(30, 'vat_return', '2024-06-30', '2024-08-07', 'retired:vat.1m7d@2026.10', 'Retired', { status: 'not_needed' })
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_VAT_ONLY, stored: [old, ...ALDER_ROWS.filter((r) => r.kind === 'vat_return')], today: '2026-10-27' })
+    expect(plan.steps.map(brief)).toEqual([['revive', 30, '2024-08-07', 'vat.1m7d@2026.10']])
+  })
+})
+
+describe('planDeadlineChanges: period rows move in place (P7.23)', () => {
+  it('moves a confirmation statement onto its new date, keeping the row', () => {
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: { ...ALDER_FACTS, incorporationDate: '2014-06-20' }, stored: ALDER_ROWS, today: '2026-10-27' })
+    expect(plan.steps.map(brief)).toEqual([['move', 8, '2027-06-20', '2027-07-04']])
+    expect(plan.counts).toEqual(counts({ updated: 1, moved: 1 }))
+    expect(plan.audit?.summary).toBe('moved 1')
+    expect(plan.audit?.moved).toEqual([
+      {
+        deadline: 'Confirmation statement · Made up to 20 Jun 2027 · due 4 Jul 2027',
+        before: { period_end: '2027-06-02', due_date: '2027-06-16', basis: 'Confirmation statement made up to 2 Jun 2027, the anniversary of incorporation: within 14 days (Companies House)' },
+        after: { period_end: '2027-06-20', due_date: '2027-07-04', basis: 'Confirmation statement made up to 20 Jun 2027, the anniversary of incorporation: within 14 days (Companies House)' }
+      }
+    ])
+  })
+
+  it('never moves a row onto a key already stored, in any origin or status', () => {
+    const imported = row(40, 'ct600', '2026-06-30', '2027-06-30', '', 'From the workbook', { origin: 'imported' })
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: { ...ALDER_FACTS, yearEnd: { month: 6, day: 30 } }, stored: [...changed(ALDER_ROWS, { 1: { status: 'filed' } }), imported], today: '2026-10-27' })
+    expect(plan.steps.map(brief)).toEqual([
+      ['move', 2, '2026-06-30', '2027-04-01'],
+      ['remove', 3],
+      ['insert', 'accounts|2026-06-30|', '2027-03-31']
+    ])
+  })
+
+  it('moves one to one, the largest overlap first, whatever order the rows were read in', () => {
+    // A year end moved to 31 Dec leaves one CT600 to take: the period to 31 Dec 2025 shares 275 days with the year to 31 Mar 2026, and 90 with the year to 31 Mar 2025 (overdue, so kept).
+    const older = row(30, 'ct600', '2025-03-31', '2026-03-31', 'ct600.12m@2026.10', 'Corporation Tax return for the period ending 31 Mar 2025: 12 months after the period end', { assigneeId: SAM })
+    const newer = ALDER_ROWS.find((r) => r.id === 3)!
+    const input = (stored: StoredDeadline[]): DeadlinePlanInput => ({ client: ALDER_CLIENT, facts: { ...ALDER_FACTS, yearEnd: { month: 12, day: 31 }, services: [service('ct600')] }, stored, today: '2026-10-27' })
+    // (The CT600 service gives the CT payments too; none is stored, so they are added.)
+    const payments = [
+      ['insert', 'ct_payment|2025-12-31|', '2026-10-01'],
+      ['insert', 'ct_payment|2026-12-31|', '2027-10-01']
+    ]
+    expect(planDeadlineChanges(input([older, newer])).steps.map(brief)).toEqual([['retire', 30, 'retired:ct600.12m@2026.10'], ['move', 3, '2025-12-31', '2026-12-31'], ...payments])
+    expect(planDeadlineChanges(input([newer, older])).steps.map(brief)).toEqual([['move', 3, '2025-12-31', '2026-12-31'], ['retire', 30, 'retired:ct600.12m@2026.10'], ...payments])
+  })
+
+  it('never moves a VAT row: a new stagger replaces the quarters', () => {
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: { ...ALDER_VAT_ONLY, vatStagger: '2' }, stored: ALDER_ROWS.filter((r) => r.kind === 'vat_return'), today: '2026-10-27' })
+    expect(plan.steps.filter((s) => s.action === 'move')).toEqual([])
+    expect(plan.counts.removed).toBe(4)
+    expect(plan.counts.added).toBeGreaterThan(0)
+  })
+})
+
+describe('planDeadlineChanges: a new version of the rules (P7.23)', () => {
+  it('writes the new rule, counts it as reversioned, and writes nothing to the client’s history', () => {
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_FACTS, stored: ALDER_ROWS.map((r) => ({ ...r, rule: r.rule.replace('@2026.10', '@2026.01') })), today: '2026-10-27' })
+    expect(plan.steps.map((s) => s.action)).toEqual(Array(8).fill('update'))
+    expect(plan.steps.every((s) => s.action === 'update' && s.rule.endsWith('@2026.10'))).toBe(true)
+    expect(plan.counts).toEqual(counts({ reversioned: 8 }))
+    expect(plan.audit).toBeNull()
   })
 })
