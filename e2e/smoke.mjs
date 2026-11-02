@@ -12,7 +12,11 @@
  *   4. every client-file tab and every settings section;
  *
  * failing on any console error or uncaught page error. Screenshots go to
- * test-results/smoke/. Run it with npm run smoke.
+ * test-results/smoke/. They show settled screens: Home is opened afresh
+ * after the made-up client is added, each route's shot waits until no stat
+ * tile is still counting up and moves the pointer off the sidebar first, and
+ * the client-file tab shot waits until the tab strip has stopped scrolling.
+ * Run it with npm run smoke.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -104,6 +108,22 @@ try {
   step('a made-up client')
   const added = await page.evaluate(() => window.aeterna.invoke('clients.quickAdd', { name: 'Smoke Test Client Ltd', type: 'company' }))
   if (!added.ok) problems.push(`clients.quickAdd failed: ${added.error.message}`)
+  // Home read its figures before the client existed and reads them again only when it is opened,
+  // so open another screen now: the first route below then opens Home afresh.
+  await page.evaluate(() => {
+    window.location.hash = '#/clients'
+  })
+  await page.locator('main[data-route="clients"] h1').first().waitFor()
+
+  // A screenshot of a settled screen: the pointer off the sidebar (or its hover style shows), and no stat
+  // tile still counting up (a counting figure is an aria-hidden .tabular span beside its .sr-only text).
+  const shot = async (name) => {
+    await page.mouse.move(1, 1)
+    await page.waitForFunction(() => !document.querySelector('main span.tabular[aria-hidden] + span.sr-only'), undefined, { timeout: 3_000 }).catch(() => {
+      problems.push(`${name}: a figure was still counting up after 3 seconds`)
+    })
+    await page.screenshot({ path: join(shots, `${name}.png`) })
+  }
 
   // ── 3. Every route, Day and Night ────────────────────────────────────────
   const sidebar = page.getByRole('navigation', { name: 'Main' })
@@ -125,7 +145,7 @@ try {
       await page.waitForFunction(() => !document.querySelector('main [role="status"]'), undefined, { timeout: 8_000 }).catch(() => {
         problems.push(`${route.id} (${mode}) was still loading after 8 seconds`)
       })
-      await page.screenshot({ path: join(shots, `${mode}-${route.id}.png`) })
+      await shot(`${mode}-${route.id}`)
       visited.push(`${mode}:${route.id}`)
     }
   }
@@ -163,16 +183,32 @@ try {
     await settled(`the client file’s ${tab.title} tab`)
     visited.push(`tab:${tab.id}`)
   }
-  // Tabs that don't fit can still be reached with the mouse.
+  // Tabs that don't fit can still be reached with the mouse. The strip scrolls smoothly to the chosen tab,
+  // so wait until it has stopped before looking for, and after pressing, Show more tabs.
+  const stripStill = async () => {
+    let last = null
+    for (let i = 0; i < 40; i++) {
+      const now = await page.evaluate(() => document.querySelector('main [role="tablist"]')?.scrollLeft ?? 0)
+      if (now === last) return
+      last = now
+      await page.waitForTimeout(50)
+    }
+  }
   await page.evaluate(() => {
     window.location.hash = '#/clientFile?clientId=1&tab=overview'
   })
+  await page.getByRole('tab', { name: 'Overview', selected: true }).waitFor()
+  await settled('the client file’s Overview tab')
+  await stripStill()
   const more = page.getByRole('button', { name: 'Show more tabs' })
   if (await more.count()) {
     await more.click()
     await page.getByRole('button', { name: 'Show earlier tabs' }).waitFor()
+    await stripStill()
+  } else {
+    problems.push('the client file’s tab strip had no Show more tabs to press')
   }
-  await page.screenshot({ path: join(shots, 'client-file-tabs.png') })
+  await shot('client-file-tabs')
   await sidebar.locator('[data-nav="settings"]').click()
   for (const section of SETTINGS_SECTIONS) {
     await page.locator(`[data-section="${section.id}"]`).click()
