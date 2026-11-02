@@ -22,7 +22,7 @@ git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'
 | Review | Four reviewers by area (access and privacy; records, money and dates; data integrity and start-up; screens), then a second reviewer per area who tries to refute each finding |
 | Fix check | An independent reviewer reads one fix branch's diff and runs its tests |
 | Installer | `npm run dist:win:linux`: builds the Windows x64 installer and checks the database module, the architecture and the security switches |
-| Task check | One task's *Verify* list on its commits, with the full `npm test`, and `npm run smoke` when a screen changed |
+| Task check | One task's *Verify* list on its commits, with the full `npm test`, and `npm run smoke` when a screen changed. A task that changes what a person sees or how data is handled also takes two independent reviews, of its code and of its screens; a task of documents, comments or a refactor its tests cover takes none (the owner, 2 Nov 2026). Until the app is built (OD-64) the reviews wait, a task's gates go in its note in `06_Plan.md` rather than in a row here, and a branch's checks are recorded once, as the *Full check* at its merge |
 | Data check | A step of the build order on the practice's data (`06_Plan.md` *Build order* rule 4): a health check, a re-import, a rollout check or the data readiness counts. Counts and reasons only, never a client's name. It checks data rather than code, so its state is the data at that step: it is taken at its step even when no file has changed, and steps that belong together are one pass |
 
 ## Log
