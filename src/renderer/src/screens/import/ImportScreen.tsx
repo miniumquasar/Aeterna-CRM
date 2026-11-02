@@ -1,7 +1,10 @@
 /**
  * Import: bring clients and every register in from the practice's master
- * workbook. The file is read and a report shown first; nothing changes
- * until a partner presses Import, and then exactly what the report showed.
+ * workbook. The file is read and a report shown first; the records change
+ * only when a partner presses Import, and then exactly as the report showed.
+ * The workbook's passwords go into the vault, not the records: once an
+ * import is in place, those of the clients already linked to the workbook
+ * can be loaded under the report before Import is pressed again (ImportFlow).
  * Earlier imports are listed, and the most recent can be undone. Owned by
  * the import domain.
  */
