@@ -263,6 +263,15 @@ describe('GlassCard', () => {
     cleanup()
     render(<GlassCard title="Totals" footer={<span>Footer</span>} />)
     expect(header('Totals').className.split(' ')).toContain('mb-4')
+    // A body that renders but is hidden still counts (Risk's collapsed card handles its own margin).
+    cleanup()
+    render(
+      <GlassCard padding="sm" title="How the score works" actions={<GlassButton size="sm">Show</GlassButton>}>
+        <div hidden>The score</div>
+      </GlassCard>
+    )
+    expect(header('How the score works').className.split(' ')).toContain('mb-4')
+    expect(row('How the score works').className.split(' ')).toContain('pb-1')
   })
 
   it('draws no actions box without actions, and no row for an eyebrow alone', () => {

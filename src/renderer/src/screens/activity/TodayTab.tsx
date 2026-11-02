@@ -115,11 +115,14 @@ function NeedsAttention(): JSX.Element {
   const count = useApiQuery('notifications.count', undefined, { staleTime: 15_000 })
   const done = useApiMutation('notifications.markDone', { invalidates: NOTIFICATION_QUERIES, onError: (e) => toast.error('The notification couldn’t be marked done', { description: e.message }) })
   const c = count.data
+  // Whether anything shows under the header: with nothing, the header keeps no room below it, as a GlassCard's.
+  const body = top.isError || (top.data?.length ?? 0) > 0
   return (
     <GlassPanel as="section" aria-labelledby="needs-attention">
-      {/* As a GlassCard's header: one row, the text wrapping beside the button. */}
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+      {/* As a GlassCard's header: one row, the text wrapping beside the button while it keeps 16rem; narrower
+          (a zoomed window), the button goes below, its 16px row gap less its 4px lift keeping it 12px down. */}
+      <div className={cx('flex flex-wrap items-start justify-between gap-x-3 gap-y-4', body && 'mb-3')}>
+        <div className="min-w-[16rem] flex-1">
           <h2 id="needs-attention" className="font-display text-[15px] font-semibold leading-6 text-fg">
             Needs attention
           </h2>
@@ -162,9 +165,9 @@ function CompaniesHouseChanges({ manager }: { manager: boolean }): JSX.Element {
   const sorted = useMemo(() => [...(changes.data ?? [])].sort((a, b) => Number(b.redFlag) - Number(a.redFlag)), [changes.data])
   return (
     <GlassPanel as="section" aria-labelledby="today-companies-house" data-testid="today-companies-house">
-      {/* As a GlassCard's header: one row, the text wrapping beside the buttons. */}
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+      {/* As Needs attention's header: one row while the text keeps 16rem, the buttons below it when narrower. */}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-4">
+        <div className="min-w-[16rem] flex-1">
           <h2 id="today-companies-house" className="font-display text-[15px] font-semibold leading-6 text-fg">
             Companies House today
           </h2>
