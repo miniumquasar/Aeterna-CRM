@@ -86,8 +86,9 @@ export function RadioCards<V extends string>({ value, onChange, options, label, 
             {selected && (
               <span
                 className={cx(
-                  'absolute flex h-6 w-6 items-center justify-center rounded-full text-white ring-2 ring-white/80',
-                  'bg-black/40 shadow-[0_2px_8px_-2px_rgb(0_0_0/0.45)] backdrop-blur-sm',
+                  // Solid accent, so it reads the same over a white preview as over a dark one.
+                  'absolute flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-fg ring-2 ring-white/80',
+                  'shadow-[0_2px_8px_-2px_rgb(0_0_0/0.45)]',
                   o.preview !== undefined ? 'right-[18px] top-[18px]' : 'right-3 top-3'
                 )}
                 aria-hidden
