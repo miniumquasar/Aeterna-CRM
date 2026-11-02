@@ -82,7 +82,7 @@ function Conversations({ clientId, search, filter, onSearch, onFilter }: { clien
           ) : !list.data ? (
             <Loading size="sm" label="Loading conversations…" />
           ) : list.data.rows.length === 0 ? (
-            <QuietEmpty icon={Search} title={query || filter !== 'all' ? 'No conversation matches' : 'No conversations yet'} body={query || filter !== 'all' ? 'Try other words, or show All.' : 'Choose a client on the right to start one.'} />
+            <QuietEmpty icon={Search} title={query || filter !== 'all' ? 'No conversation matches' : 'No conversations yet'} body={query || filter !== 'all' ? 'Try other words, or show All.' : 'Choose a client below to start one.'} />
           ) : (
             <ConversationList rows={list.data.rows} selectedId={clientId} onSelect={select} />
           )}

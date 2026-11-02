@@ -183,113 +183,119 @@ export function GlassTable<T>({
   const activeIndex = Math.min(focusIndex, Math.max(0, sorted.length - 1))
 
   return (
-    <div className={cx('glass overflow-auto rounded-2xl', className)} style={maxHeight ? { maxHeight } : undefined} data-print-flow>
-      <table className="tabular w-full border-separate border-spacing-0 text-sm">
-        <caption className={showCaption ? 'px-4 pb-2 pt-3.5 text-left text-[13px] font-semibold text-fg' : 'sr-only'}>{caption}</caption>
-        <thead>
-          <tr>
-            {selectable && (
-              <th scope="col" className={cx('w-11', headerCell, cellPad)}>
-                <Checkbox
-                  checked={sorted.length > 0 && selectedCount === sorted.length}
-                  indeterminate={selectedCount > 0 && selectedCount < sorted.length}
-                  onChange={(on) => onSelectionChange(on ? new Set([...selectedKeys, ...allKeys]) : new Set([...selectedKeys].filter((k) => !allKeys.includes(k))))}
-                  aria-label={selectedCount === sorted.length ? 'Untick every row' : 'Tick every row'}
-                />
-              </th>
-            )}
-            {columns.map((c) => {
-              const active = sort?.columnId === c.id
-              const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : c.sortValue ? 'none' : undefined
-              const SortIcon = active ? (sort.direction === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown
-              return (
-                <th
-                  key={c.id}
-                  scope="col"
-                  aria-sort={ariaSort}
-                  style={c.width ? { width: c.width } : undefined}
-                  className={cx(
-                    'h-10 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted',
-                    headerCell,
-                    cellPad,
-                    ALIGN[c.align ?? 'start'],
-                    c.hideBelow && HIDE[c.hideBelow]
-                  )}
-                >
-                  {c.sortValue ? (
-                    <button
-                      type="button"
-                      onClick={() => setSort(c.id)}
-                      className={cx(
-                        'group/sort -mx-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 uppercase tracking-[0.08em] transition-colors hover:text-fg',
-                        active && 'text-fg',
-                        c.align === 'end' && 'flex-row-reverse'
-                      )}
-                    >
-                      {c.header}
-                      <SortIcon size={13} aria-hidden className={cx('transition-opacity', active ? 'text-accent-text opacity-100' : 'opacity-40 group-hover/sort:opacity-80')} />
-                    </button>
-                  ) : (
-                    c.header
-                  )}
+    // The frame draws the glass and its shadow; the box inside it scrolls. A sticky header's frosted
+    // cells are drawn on their own layer, which a rounded overflow clip doesn't reach, so the scroller
+    // clips with a rounded clip-path (15px: the frame's 16px corner less its border), off in print. On
+    // the frame itself the clip-path would cut its shadow.
+    <div className={cx('glass rounded-2xl', className)} data-print-flow>
+      <div className="overflow-auto [clip-path:inset(0_round_15px)] print:[clip-path:none]" style={maxHeight ? { maxHeight } : undefined} data-print-flow>
+        <table className="tabular w-full border-separate border-spacing-0 text-sm">
+          <caption className={showCaption ? 'px-4 pb-2 pt-3.5 text-left text-[13px] font-semibold text-fg' : 'sr-only'}>{caption}</caption>
+          <thead>
+            <tr>
+              {selectable && (
+                <th scope="col" className={cx('w-11', headerCell, cellPad)}>
+                  <Checkbox
+                    checked={sorted.length > 0 && selectedCount === sorted.length}
+                    indeterminate={selectedCount > 0 && selectedCount < sorted.length}
+                    onChange={(on) => onSelectionChange(on ? new Set([...selectedKeys, ...allKeys]) : new Set([...selectedKeys].filter((k) => !allKeys.includes(k))))}
+                    aria-label={selectedCount === sorted.length ? 'Untick every row' : 'Tick every row'}
+                  />
                 </th>
-              )
-            })}
-          </tr>
-        </thead>
-        <tbody ref={body}>
-          {loading ? (
-            <tr>
-              <td colSpan={columns.length + (selectable ? 1 : 0)} className="p-8">
-                <Loading label={`Loading ${caption.charAt(0).toLowerCase()}${caption.slice(1)}…`} />
-              </td>
+              )}
+              {columns.map((c) => {
+                const active = sort?.columnId === c.id
+                const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : c.sortValue ? 'none' : undefined
+                const SortIcon = active ? (sort.direction === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown
+                return (
+                  <th
+                    key={c.id}
+                    scope="col"
+                    aria-sort={ariaSort}
+                    style={c.width ? { width: c.width } : undefined}
+                    className={cx(
+                      'h-10 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted',
+                      headerCell,
+                      cellPad,
+                      ALIGN[c.align ?? 'start'],
+                      c.hideBelow && HIDE[c.hideBelow]
+                    )}
+                  >
+                    {c.sortValue ? (
+                      <button
+                        type="button"
+                        onClick={() => setSort(c.id)}
+                        className={cx(
+                          'group/sort -mx-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 uppercase tracking-[0.08em] transition-colors hover:text-fg',
+                          active && 'text-fg',
+                          c.align === 'end' && 'flex-row-reverse'
+                        )}
+                      >
+                        {c.header}
+                        <SortIcon size={13} aria-hidden className={cx('transition-opacity', active ? 'text-accent-text opacity-100' : 'opacity-40 group-hover/sort:opacity-80')} />
+                      </button>
+                    ) : (
+                      c.header
+                    )}
+                  </th>
+                )
+              })}
             </tr>
-          ) : sorted.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length + (selectable ? 1 : 0)} className="p-6">
-                {empty ?? <p className="py-4 text-center text-sm text-fg-muted">Nothing to show here yet.</p>}
-              </td>
-            </tr>
-          ) : (
-            sorted.map((row, index) => {
-              const key = rowKey(row)
-              const selected = selectable && selectedKeys.has(key)
-              return (
-                <tr
-                  key={key}
-                  data-row
-                  tabIndex={index === activeIndex ? 0 : -1}
-                  aria-selected={selectable ? selected : undefined}
-                  aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  onKeyDown={(e) => onRowKey(e, row, index)}
-                  onFocus={() => setFocusIndex(index)}
-                  data-selected={selected || undefined}
-                  className={cx(
-                    'group outline-none transition-colors duration-150',
-                    onRowClick && 'cursor-pointer',
-                    'hover:bg-fg/[0.035]',
-                    // Focus and selection: the accent tint and a 3px bar on the first cell (rows can't draw shadows).
-                    'focus-visible:bg-accent-soft [&:focus-visible>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]',
-                    selected && 'bg-accent-soft [&>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]'
-                  )}
-                >
-                  {selectable && (
-                    <td className={cx('border-b hairline group-last:border-b-0', rowHeight, cellPad)} onClick={(e) => e.stopPropagation()}>
-                      <Checkbox checked={selected} onChange={() => toggle(key)} aria-label={rowLabel ? `Tick: ${rowLabel(row)}` : 'Tick this row'} />
-                    </td>
-                  )}
-                  {columns.map((c) => (
-                    <td key={c.id} className={cx('border-b hairline text-fg group-last:border-b-0', rowHeight, cellPad, ALIGN[c.align ?? 'start'], c.hideBelow && HIDE[c.hideBelow])}>
-                      {c.cell(row)}
-                    </td>
-                  ))}
-                </tr>
-              )
-            })
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody ref={body}>
+            {loading ? (
+              <tr>
+                <td colSpan={columns.length + (selectable ? 1 : 0)} className="p-8">
+                  <Loading label={`Loading ${caption.charAt(0).toLowerCase()}${caption.slice(1)}…`} />
+                </td>
+              </tr>
+            ) : sorted.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length + (selectable ? 1 : 0)} className="p-6">
+                  {empty ?? <p className="py-4 text-center text-sm text-fg-muted">Nothing to show here yet.</p>}
+                </td>
+              </tr>
+            ) : (
+              sorted.map((row, index) => {
+                const key = rowKey(row)
+                const selected = selectable && selectedKeys.has(key)
+                return (
+                  <tr
+                    key={key}
+                    data-row
+                    tabIndex={index === activeIndex ? 0 : -1}
+                    aria-selected={selectable ? selected : undefined}
+                    aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    onKeyDown={(e) => onRowKey(e, row, index)}
+                    onFocus={() => setFocusIndex(index)}
+                    data-selected={selected || undefined}
+                    className={cx(
+                      'group outline-none transition-colors duration-150',
+                      onRowClick && 'cursor-pointer',
+                      'hover:bg-fg/[0.035]',
+                      // Focus and selection: the accent tint and a 3px bar on the first cell (rows can't draw shadows).
+                      'focus-visible:bg-accent-soft [&:focus-visible>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]',
+                      selected && 'bg-accent-soft [&>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]'
+                    )}
+                  >
+                    {selectable && (
+                      <td className={cx('border-b hairline group-last:border-b-0', rowHeight, cellPad)} onClick={(e) => e.stopPropagation()}>
+                        <Checkbox checked={selected} onChange={() => toggle(key)} aria-label={rowLabel ? `Tick: ${rowLabel(row)}` : 'Tick this row'} />
+                      </td>
+                    )}
+                    {columns.map((c) => (
+                      <td key={c.id} className={cx('border-b hairline text-fg group-last:border-b-0', rowHeight, cellPad, ALIGN[c.align ?? 'start'], c.hideBelow && HIDE[c.hideBelow])}>
+                        {c.cell(row)}
+                      </td>
+                    ))}
+                  </tr>
+                )
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

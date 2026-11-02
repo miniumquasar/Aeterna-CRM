@@ -536,6 +536,7 @@ stateDiagram-v2
     home --> activity: Recent activity
     home --> onboardingGaps: figure
     home --> licence: status line
+    home --> issues: status line
     home --> import: first day, partner
     clients --> clientFile: row
     clients --> onboardingGaps: Onboarding gaps
@@ -603,8 +604,8 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Aspect | Detail | Status |
 |---|---|---|
 | Channels | `home.summary` (10 s stale, refetch on mount, every 5 min; re-read on `notifications.changed`, `backup.changed`, `system.statusChanged`); Quick actions: `backup.create` (managers), and the dialogs' channels (`QuickAddDialog`: `clients.nextCode`, `clients.filterOptions`, `clients.search`, `clients.quickAdd`; `TaskDialog`: `tasks.save`, `tasks.delete`, `deadlines.forClient`) | current |
-| Actions | Header quick actions (not on the first day): **Add a client**, **New task**, **Log a call**, **Back up now** (managers). Section buttons **All deadlines**, **All tasks**, **Activity**; status lines **Licence**, **Backups**, **Security** | current |
-| Transitions | `deadlines { due: 'week' \| 'overdue' \| 'month' }`, `clients` (staff: `{ assignee: 'me' }`), `tasks { assignee: 'me' }`, `wip`, `billing { tab: 'owed' }`, `hmrcAml { tab: 'aml' }`, `onboardingGaps`, `activity`, `clientFile { clientId }`, `calendar { month }`, `licence`, `settings { section: 'backups' }`, `security`, `import`; Log a call → `communications { clientId, log: 'call' }` | current |
+| Actions | Header quick actions (not on the first day): **Add a client**, **New task**, **Log a call**, **Back up now** (managers). Section buttons **All deadlines**, **All tasks**, **Activity**; status lines **Licence**, **Backups**, **Security**, **Data issues** (the open data issues and how many need fixing, P3.94f) | current |
+| Transitions | `deadlines { due: 'week' \| 'overdue' \| 'month' }`, `clients` (staff: `{ assignee: 'me' }`), `tasks { assignee: 'me' }`, `wip`, `billing { tab: 'owed' }`, `hmrcAml { tab: 'aml' }`, `onboardingGaps`, `activity`, `clientFile { clientId }`, `calendar { month }`, `licence`, `settings { section: 'backups' }`, `security`, `issues`, `import`; Log a call → `communications { clientId, log: 'call' }` | current |
 | Loading | `HomeSkeleton` (`Skeleton` blocks) | current |
 | Empty | First day: `EmptyState` "Welcome to AETERNA CRM" with **Import the master workbook** (partners) and the quick actions. Sections: "Nothing pressing", "No open tasks for you", "Nothing recorded yet" | current |
 | Error | `LoadProblem` "Home couldn’t be loaded" with Try again | current |

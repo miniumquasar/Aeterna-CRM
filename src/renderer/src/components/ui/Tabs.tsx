@@ -103,13 +103,14 @@ export function Tabs({ tabs, value, onChange, label, variant = 'line', idBase, c
 
   return (
     <div className={className}>
-      <div className={cx('relative', variant === 'pill' && 'inline-flex max-w-full')}>
+      {/* The line variant's hairline is drawn here, not on the strip: the strip keeps room on every side for the 2px focus ring and its 2px gap (5px below, where a tab hangs 1px onto the hairline), which it would otherwise clip (it scrolls), and its negative margins keep the tabs where they were. */}
+      <div className={cx('relative', variant === 'pill' ? 'inline-flex max-w-full' : 'hairline border-b')}>
         <div
           ref={strip}
           role="tablist"
           aria-label={label}
           style={mask}
-          className={cx('scroll-strip flex gap-1', variant === 'line' ? 'hairline border-b' : 'glass-sunken inline-flex rounded-xl p-[3px]')}
+          className={cx('scroll-strip flex gap-1', variant === 'line' ? '-m-1 -mb-[5px] p-1 pb-[5px]' : 'glass-sunken inline-flex rounded-xl p-[3px]')}
         >
           {tabs.map((t, i) => {
             const selected = i === current
@@ -131,7 +132,9 @@ export function Tabs({ tabs, value, onChange, label, variant = 'line', idBase, c
                 onKeyDown={(e) => onKey(e, i)}
                 className={cx(
                   'inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] font-medium transition-colors duration-150',
-                  'focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-40',
+                  // The pill's 3px padding holds a 2px ring 1px out; the line strip has room for the full 2px gap.
+                  variant === 'pill' ? 'focus-visible:outline-offset-1' : 'focus-visible:outline-offset-2',
+                  'disabled:cursor-not-allowed disabled:opacity-40',
                   variant === 'line'
                     ? cx('-mb-px rounded-t-lg border-b-2 px-3 py-2.5', selected ? 'border-accent-text text-fg' : 'border-transparent text-fg-muted hover:border-line/25 hover:text-fg')
                     : cx('rounded-[9px] px-3 py-1.5', selected ? 'segment-on' : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg')

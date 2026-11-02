@@ -30,6 +30,7 @@ import {
   Receipt,
   ShieldCheck,
   Sparkles,
+  TriangleAlert,
   Users,
   type LucideIcon
 } from 'lucide-react'
@@ -229,7 +230,7 @@ function Figures({ s, manager }: { s: HomeSummary; manager: boolean }): JSX.Elem
       <StatTile
         label="Engagement letters missing"
         value={formatCount(s.engagementGaps)}
-        hint={s.issues.open ? `${plural(s.issues.open, 'open data issue')}${s.issues.needFixing ? `, ${formatCount(s.issues.needFixing)} to fix` : ''}` : 'No open data issues'}
+        hint={s.engagementGaps ? `${plural(s.engagementGaps, 'live client')} with none on file` : 'Every live client has one on file'}
         icon={ClipboardList}
         tone={s.engagementGaps ? 'warning' : 'success'}
         onClick={() => navigate('onboardingGaps')}
@@ -354,7 +355,7 @@ function Status({ s }: { s: HomeSummary }): JSX.Element {
   const backupText = !b ? '' : b.problem ? b.problem : b.lastBackupAt ? `Last backup ${formatRelative(b.lastBackupAt)}.${b.automatic ? '' : ' Automatic backups are off.'}` : 'No backup has been made yet.'
   const h = s.health
   return (
-    <Section id="home-status" title="This PC and the practice" description="The licence, backups and the database.">
+    <Section id="home-status" title="This PC and the practice" description="The licence, backups, the database and the data issues.">
       <ul className="hairline divide-y">
         <StatusLine icon={KeyRound} tone={licenceTone} title="Licence" text={licenceText} action="Licence" onAction={() => navigate('licence')} />
         {b && <StatusLine icon={HardDrive} tone={backupTone} title="Backups" text={backupText} action="Backups" onAction={() => navigate('settings', { section: 'backups' })} />}
@@ -365,6 +366,14 @@ function Status({ s }: { s: HomeSummary }): JSX.Element {
           text={h.message ?? 'Encrypted and saved on this PC.'}
           action="Security"
           onAction={() => navigate('security')}
+        />
+        <StatusLine
+          icon={TriangleAlert}
+          tone={s.issues.needFixing ? 'attention' : 'ok'}
+          title="Data issues"
+          text={s.issues.open ? `${plural(s.issues.open, 'open data issue')}${s.issues.needFixing ? `, ${formatCount(s.issues.needFixing)} to fix` : ''}.` : 'No open data issues.'}
+          action="Data issues"
+          onAction={() => navigate('issues')}
         />
       </ul>
     </Section>

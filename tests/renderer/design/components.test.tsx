@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * Design-system behaviour beyond the core tests: choice cards and tabs by
- * keyboard, the stat tile's once-per-session count-up (and none under
- * reduced motion), money and references for screen readers, the table's
+ * keyboard, the room a line tab strip keeps for the focus ring, the stat
+ * tile's once-per-session count-up (and none under reduced motion) and the
+ * subgrid that keeps a row of tiles in line, money and references for screen readers, the table's
  * Space to tick, and Escape hiding a hint.
  */
 import { useState } from 'react'
@@ -77,6 +78,22 @@ describe('Tabs', () => {
     await user.keyboard('{Home}')
     expect(screen.getByRole('tabpanel').textContent).toBe('Panel a')
   })
+
+  it('keep room for the whole focus ring: the line strip scrolls, so it would clip a ring drawn outside a tab', () => {
+    const tabs = [{ id: 'a', label: 'Overview' }, { id: 'b', label: 'Deadlines' }]
+    render(<Tabs label="Client file" value="a" onChange={() => undefined} tabs={tabs} />)
+    const strip = screen.getByRole('tablist')
+    // 4px each side for a 2px ring with its 2px gap (5px below, where a tab hangs 1px onto the hairline), taken back by the margins.
+    expect(strip.className).toEqual(expect.stringContaining('-m-1 -mb-[5px] p-1 pb-[5px]'))
+    // The hairline is drawn by the wrapper, so the room below doesn't lift the tabs off it.
+    expect(strip.className).not.toContain('border-b')
+    expect(strip.parentElement?.className).toContain('border-b')
+    expect(screen.getByRole('tab', { name: 'Overview' }).className).toContain('focus-visible:outline-offset-2')
+    cleanup()
+    // The pill's 3px padding holds the ring 1px out.
+    render(<Tabs label="View" value="a" onChange={() => undefined} tabs={tabs} variant="pill" />)
+    expect(screen.getByRole('tab', { name: 'Overview' }).className).toContain('focus-visible:outline-offset-1')
+  })
 })
 
 describe('StatTile', () => {
@@ -128,6 +145,24 @@ describe('StatTile', () => {
     cleanup()
     render(<StatTile label="Overdue deadlines" value="7" loading />)
     expect(screen.getByRole('status', { name: 'Loading Overdue deadlines' })).toBeTruthy()
+  })
+
+  it('spans three rows of its grid as a subgrid laid out from the top, so a wrapped label or hint keeps the row in line', () => {
+    render(
+      <div className="grid grid-cols-2">
+        <StatTile label="Engagement letters missing" value="1" hint="1 live client with none on file" countUp={false} onClick={() => undefined} />
+        <StatTile label="AML gaps" value="1" countUp={false} />
+      </div>
+    )
+    for (const tile of [screen.getByRole('button', { name: /Engagement letters missing/ }), screen.getByText('AML gaps').closest('.glass')!]) {
+      // Label, figure and hint each take a row the tiles share; a button lays out from the top like a plain tile.
+      expect(tile.className).toEqual(expect.stringContaining('row-span-3 grid'))
+      expect(tile.className).toContain('grid-rows-subgrid')
+      expect(tile.className).toContain('content-start')
+      expect(tile.className).not.toContain('block')
+    }
+    // A one-line hint starts at the top of the row a two-line hint made taller.
+    expect(screen.getByText('1 live client with none on file').parentElement?.className).toContain('self-start')
   })
 })
 

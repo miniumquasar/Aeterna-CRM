@@ -25,7 +25,8 @@ export function NotificationItem({ n, compact = false, onOpen, onDone, onReopen,
   const unread = !done && n.readAt === null
   return (
     <li className={cx('relative flex gap-3 overflow-hidden rounded-xl glass-sunken', compact ? 'px-3 py-2.5' : 'px-4 py-3', done && 'opacity-80')} data-testid="notification" data-unread={unread ? 'true' : undefined}>
-      <span className={cx('absolute inset-y-0 left-0 w-[3px]', done ? 'bg-line' : SEVERITY_BAR[n.severity])} aria-hidden />
+      {/* A done notification's bar is the strong hairline: still there, muted beside the severity colours. */}
+      <span className={cx('absolute inset-y-0 left-0 w-[3px]', done ? 'bg-[color:var(--hairline-strong)]' : SEVERITY_BAR[n.severity])} aria-hidden />
       <span className={cx('mt-0.5 flex shrink-0 items-center justify-center rounded-lg bg-fg/[0.05] text-fg-muted', compact ? 'h-7 w-7' : 'h-8 w-8')} aria-hidden>
         <Icon size={compact ? 14 : 16} strokeWidth={1.8} />
       </span>

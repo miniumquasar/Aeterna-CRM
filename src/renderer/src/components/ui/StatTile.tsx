@@ -19,6 +19,11 @@ import { ICON_TILE_TONE, TEXT_TONE, type Tone } from './tones'
  * @prop onClick  Makes the tile a button that opens the detail.
  * @prop loading  Shows a placeholder instead of the value.
  * @prop countUp  Default true; false shows the figure as it is at once.
+ *
+ * In a grid of tiles each tile spans three of the grid's rows (label, figure,
+ * hint) as a subgrid, so a label or hint that wraps moves the whole row's
+ * figures together and the tiles stay in line. Outside a grid it lays out
+ * from the top as usual.
  */
 export interface StatTileProps {
   label: string
@@ -55,7 +60,8 @@ export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', tre
         )}
       </div>
       {(hint || trend) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-fg-muted">
+        // At the top of its shared row: a longer hint in the same row makes the row taller.
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 self-start text-xs leading-5 text-fg-muted">
           {trend && (
             <span
               className={cx(
@@ -72,7 +78,8 @@ export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', tre
       )}
     </>
   )
-  const base = cx('glass relative block w-full rounded-2xl p-pad-md text-left', className)
+  // A subgrid of the parent's rows; laid out from the top, also as a button (which would otherwise centre its content).
+  const base = cx('glass relative row-span-3 grid w-full grid-rows-subgrid content-start gap-y-0 rounded-2xl p-pad-md text-left', className)
   return onClick ? (
     <button type="button" onClick={onClick} className={cx(base, 'lift group')}>
       {inner}

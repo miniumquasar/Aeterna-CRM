@@ -82,12 +82,14 @@ export default function OverviewTab(): JSX.Element {
   const Worst = o.worst === 'problem' ? TriangleAlert : o.worst === 'attention' ? ShieldAlert : ShieldCheck
   return (
     <div className="flex flex-col gap-[var(--gap-section)]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="flex max-w-4xl items-start gap-2 text-sm text-fg" data-testid="security-attention">
+      <div className="flex items-start justify-between gap-3">
+        <p className="flex min-w-0 max-w-4xl flex-1 items-start gap-2 text-sm text-fg" data-testid="security-attention">
           <Worst size={16} className={cx('mt-0.5 shrink-0', TONE_TEXT[o.worst])} aria-hidden />
           <span>{o.attention}</span>
         </p>
-        <Tooltip content="Checks everything again" describe={false}>
+        {/* The row doesn't wrap: a long sentence wraps beside the button, and the 32px button keeps to its
+            first 20px line. */}
+        <Tooltip content="Checks everything again" describe={false} className="-my-1.5 shrink-0">
           <GlassButton size="sm" variant="ghost" icon={RefreshCw} loading={overview.isFetching} onClick={() => void overview.refetch()} aria-label="Check again" iconOnly data-print="hide" />
         </Tooltip>
       </div>

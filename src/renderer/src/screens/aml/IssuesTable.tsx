@@ -96,9 +96,9 @@ export function BulkBar({ selected, onClear, actions }: { selected: ReadonlySet<
   const ids = [...selected].map(Number)
   const done = (): void => onClear()
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl bg-surface-raised px-3 py-2 shadow-sm ring-1 ring-line" role="region" aria-label="Actions on the ticked issues" data-print="hide">
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl bg-surface-raised px-3 py-2 shadow-sm ring-1 ring-[color:var(--hairline)]" role="region" aria-label="Actions on the ticked issues" data-print="hide">
       <span className="text-sm font-medium text-fg">{plural(selected.size, 'issue')} ticked</span>
-      <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+      <span className="mx-1 h-5 w-px bg-[color:var(--hairline)]" aria-hidden />
       <WriteButton size="sm" variant="secondary" icon={Timer} loading={actions.pending} onClick={() => actions.setStatus(ids, 'in_progress', null, done)}>
         Mark in progress
       </WriteButton>

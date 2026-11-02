@@ -153,7 +153,7 @@ function Guides(): JSX.Element {
       <ul className="flex flex-col gap-2" data-testid="about-guides">
         {GUIDES.map((g) => (
           <li key={g.id}>
-            <details className="group rounded-xl border border-line bg-surface-sunken/40 open:bg-surface-sunken/70" data-testid={`guide-${g.id}`}>
+            <details className="hairline group rounded-xl border bg-surface-sunken/40 open:bg-surface-sunken/70" data-testid={`guide-${g.id}`}>
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
                 <ChevronRight aria-hidden size={14} className="shrink-0 text-fg-subtle transition-transform group-open:rotate-90" />
                 <span className="font-medium">{g.title}</span>
@@ -234,7 +234,7 @@ function SupportCard({ info, licence }: { info: ReturnType<typeof useApiQuery<'s
           </a>
         </li>
       </ul>
-      <form noValidate onSubmit={(e) => void write(e)} className="mt-5 flex flex-col gap-4 border-t border-line pt-5" aria-describedby={`${id}-about`} data-testid="support-form">
+      <form noValidate onSubmit={(e) => void write(e)} className="hairline mt-5 flex flex-col gap-4 border-t pt-5" aria-describedby={`${id}-about`} data-testid="support-form">
         <p id={`${id}-about`} className="text-sm leading-6 text-fg-muted">
           Or write it here: your mail app opens with the message ready to check and send. Leave out clients’ details — support doesn’t need them.
         </p>
@@ -320,12 +320,12 @@ function Notices(): JSX.Element {
       <ul className="mt-4 flex flex-col gap-2" data-testid="about-notices">
         {NOTICES.map((n) => (
           <li key={n.id}>
-            <details className="group rounded-xl border border-line bg-surface-sunken/40 open:bg-surface-sunken/70">
+            <details className="hairline group rounded-xl border bg-surface-sunken/40 open:bg-surface-sunken/70">
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
                 <ScrollText aria-hidden size={14} className="shrink-0 text-fg-subtle" />
                 <span className="font-medium">{n.title}</span>
               </summary>
-              <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words border-t border-line px-4 py-3 font-mono text-[11px] leading-5 text-fg-muted" tabIndex={0} aria-label={n.title}>
+              <pre className="hairline max-h-80 overflow-auto whitespace-pre-wrap break-words border-t px-4 py-3 font-mono text-[11px] leading-5 text-fg-muted" tabIndex={0} aria-label={n.title}>
                 {n.text}
               </pre>
             </details>
