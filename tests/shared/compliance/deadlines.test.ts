@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEADLINE_RULES_VERSION,
   accountsDue,
   charityAccountsDue,
   cisReturnDue,
@@ -19,6 +20,7 @@ import {
   selfAssessmentDue,
   taxYearEnd,
   taxYearOf,
+  taxYearStart,
   vatAnnualReturnDue,
   vatReturnDue,
   type DeadlineFacts,
@@ -88,6 +90,8 @@ describe('statutory rules', () => {
     expect(mtdUpdateDue('2027-04-05')).toBe('2027-05-07')
     expect(selfAssessmentDue('2025-27')).toBeNull()
     expect(taxYearEnd('2025-26')).toBe('2026-04-05')
+    expect(taxYearStart('2025-26')).toBe('2025-04-06')
+    expect(taxYearStart('2025-27')).toBeNull()
     expect(taxYearOf('2026-04-05')).toBe('2025-26')
     expect(taxYearOf('2026-04-06')).toBe('2026-27')
   })
@@ -109,6 +113,15 @@ describe('statutory rules', () => {
     expect(dueInWords('2026-10-28', '2026-10-27')).toBe('Tomorrow')
     expect(dueInWords('2026-11-07', '2026-10-27')).toBe('In 11 days')
     expect(dueInWords('2027-03-31', '2026-10-27')).toBe('In 5 months')
+  })
+
+  it('counts in months up to 23 months, then in years', () => {
+    expect(dueInWords('2027-10-27', '2026-10-27')).toBe('In 12 months')
+    // The CT600 of a 31 March company's year in progress.
+    expect(dueInWords('2028-03-31', '2026-10-27')).toBe('In 17 months')
+    expect(dueInWords('2028-04-27', '2026-10-27')).toBe('In 18 months')
+    expect(dueInWords('2028-10-10', '2026-10-27')).toBe('In 23 months')
+    expect(dueInWords('2028-10-27', '2026-10-27')).toBe('In 2 years')
   })
 })
 
@@ -252,6 +265,146 @@ describe('deadlines from a client’s facts', () => {
     ])
     expect(list[1].basis).toContain('NEST, letter code 1234567890')
     expect(list[1].basis).toContain('the 9th anniversary of the duties start date 1 Apr 2016')
+  })
+
+  it('gives accounts, CT600 and CT payment the start of their period of account as the day they open', () => {
+    const facts31Mar = facts({ yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', services: [service('accounts'), service('ct600')] })
+    const list = deadlineOccurrences(facts31Mar, RANGE)
+    for (const kind of ['accounts', 'ct600', 'ct_payment']) {
+      expect(pick(list, kind).map((o) => [o.periodEnd, o.opensOn])).toEqual([
+        ['2026-03-31', '2025-04-01'],
+        ['2027-03-31', '2026-04-01']
+      ])
+    }
+    // On 27 Oct 2026 the year to 31 Mar 2027 has opened, though its returns are due more than a year ahead.
+    const yearInProgress = list.filter((o) => o.periodEnd === '2027-03-31')
+    expect(yearInProgress.map((o) => [o.kind, o.dueDate])).toEqual([
+      ['accounts', '2027-12-31'],
+      ['ct_payment', '2028-01-01'],
+      ['ct600', '2028-03-31']
+    ])
+    expect(yearInProgress.every((o) => o.opensOn <= '2026-10-27')).toBe(true)
+
+    // A first period opens on incorporation; both Corporation Tax periods of a long first period use it.
+    const long = deadlineOccurrences(facts({ yearEnd: { month: 6, day: 30 }, incorporationDate: '2025-06-02', services: [service('accounts'), service('ct600')] }), { from: '2025-01-01', to: '2027-12-31' })
+    expect(pick(long, 'accounts').map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2026-06-30', '2025-06-02'],
+      ['2027-06-30', '2026-07-01']
+    ])
+    for (const kind of ['ct600', 'ct_payment']) {
+      expect(pick(long, kind).map((o) => [o.periodStart, o.periodEnd, o.opensOn])).toEqual([
+        ['2025-06-02', '2026-06-01', '2025-06-02'],
+        ['2026-06-02', '2026-06-30', '2025-06-02'],
+        [null, '2027-06-30', '2026-07-01']
+      ])
+    }
+    const short = deadlineOccurrences(facts({ yearEnd: { month: 3, day: 31 }, incorporationDate: '2025-06-02', services: [service('accounts'), service('ct600')] }), RANGE)
+    expect(short.filter((o) => o.periodEnd === '2026-03-31').map((o) => [o.kind, o.opensOn])).toEqual([
+      ['accounts', '2025-06-02'],
+      ['ct_payment', '2025-06-02'],
+      ['ct600', '2025-06-02']
+    ])
+
+    // A charity that isn't a company; and February year ends, with 29 February kept to the 28th in other years.
+    const charity = deadlineOccurrences(facts({ type: 'charity', yearEnd: { month: 12, day: 31 }, services: [service('accounts')] }), RANGE)
+    expect(charity.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2026-12-31', '2026-01-01'],
+      ['2027-12-31', '2027-01-01']
+    ])
+    const leap = deadlineOccurrences(facts({ yearEnd: { month: 2, day: 29 }, services: [service('accounts')] }), { from: '2027-01-01', to: '2029-12-31' })
+    expect(leap.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2027-02-28', '2026-03-01'],
+      ['2028-02-29', '2027-03-01'],
+      ['2029-02-28', '2028-03-01']
+    ])
+    const feb28 = deadlineOccurrences(facts({ yearEnd: { month: 2, day: 28 }, services: [service('accounts')] }), { from: '2029-01-01', to: '2029-12-31' })
+    expect(feb28.map((o) => [o.periodEnd, o.opensOn])).toEqual([['2029-02-28', '2028-02-29']])
+  })
+
+  it('opens a confirmation statement the day after the previous made-up-to date, the first on incorporation', () => {
+    const later = deadlineOccurrences(facts({ incorporationDate: '2014-06-02', services: [service('confirmation_statement')] }), RANGE)
+    expect(later.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2026-06-02', '2025-06-03'],
+      ['2027-06-02', '2026-06-03']
+    ])
+    const first = deadlineOccurrences(facts({ incorporationDate: '2025-06-02', services: [service('company_secretarial')] }), RANGE)
+    expect(first.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2026-06-02', '2025-06-02'],
+      ['2027-06-02', '2026-06-03']
+    ])
+  })
+
+  it('opens Self Assessment, the partnership and trust returns, P11D and the payroll year end on 6 April', () => {
+    const tax = (type: DeadlineFacts['type'], key: string): DeadlineOccurrence[] => deadlineOccurrences(facts({ type, services: [service(key)] }), RANGE)
+    const lists = [tax('individual', 'self_assessment'), tax('partnership', 'partnership_return'), tax('trust', 'trust_return'), tax('company', 'p11d'), tax('company', 'payroll')]
+    for (const list of lists) {
+      expect(list.map((o) => [o.taxYear, o.opensOn])).toEqual([
+        ['2025-26', '2025-04-06'],
+        ['2026-27', '2026-04-06']
+      ])
+    }
+    expect(lists.map((list) => list[0].kind)).toEqual(['self_assessment', 'partnership_return', 'trust_return', 'p11d', 'payroll_year_end'])
+    // SA 2026-27, due 31 Jan 2028, has opened by 27 Oct 2026.
+    expect(lists[0][1]).toMatchObject({ dueDate: '2028-01-31', opensOn: '2026-04-06', periodStart: null })
+  })
+
+  it('opens VAT, CIS and MTD on their period start, and a re-declaration on its re-enrolment date', () => {
+    const q = deadlineOccurrences(facts({ vatStagger: '2', services: [service('vat')] }), { from: '2026-06-01', to: '2027-01-31' })
+    expect(q.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2026-07-31', '2026-05-01'],
+      ['2026-10-31', '2026-08-01'],
+      ['2027-01-31', '2026-11-01']
+    ])
+    const feb = deadlineOccurrences(facts({ vatStagger: '3', services: [service('vat')] }), { from: '2027-02-01', to: '2027-02-28' })
+    expect(feb.map((o) => [o.periodEnd, o.opensOn])).toEqual([['2027-02-28', '2026-12-01']])
+    const m = deadlineOccurrences(facts({ vatStagger: 'monthly', services: [service('vat')] }), { from: '2026-09-01', to: '2026-10-31' })
+    expect(m.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2026-09-30', '2026-09-01'],
+      ['2026-10-31', '2026-10-01']
+    ])
+    const a = deadlineOccurrences(facts({ vatStagger: 'annual', yearEnd: { month: 12, day: 31 }, services: [service('vat')] }), RANGE)
+    expect(a.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2026-12-31', '2026-01-01'],
+      ['2027-12-31', '2027-01-01']
+    ])
+    // The VAT period's start is worked out, not stored: the stored period start is unchanged.
+    expect([...q, ...m, ...a].every((o) => o.periodStart === null)).toBe(true)
+
+    const cis = deadlineOccurrences(facts({ services: [service('cis')] }), { from: '2026-10-01', to: '2026-11-30' })
+    expect(cis.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2026-10-05', '2026-09-06'],
+      ['2026-11-05', '2026-10-06']
+    ])
+    const mtd = deadlineOccurrences(facts({ type: 'sole_trader', services: [service('mtd_income_tax')] }), { from: '2026-01-01', to: '2027-04-30' })
+    expect(mtd.every((o) => o.opensOn === o.periodStart)).toBe(true)
+    expect(mtd[0].opensOn).toBe('2026-04-06')
+    const pension = deadlineOccurrences(facts({ pensions: [{ id: 9, provider: 'NEST', letterCode: null, dutiesStartDate: '2016-04-01', declarationDate: null }] }), { from: '2020-01-01', to: '2028-12-31' })
+    expect(pension.map((o) => [o.periodEnd, o.opensOn, o.dueDate])).toEqual([
+      ['2022-04-01', '2022-04-01', '2022-08-31'],
+      ['2025-04-01', '2025-04-01', '2025-08-31'],
+      ['2028-04-01', '2028-04-01', '2028-08-31']
+    ])
+  })
+
+  it('gives every occurrence of every kind an opening day on or before its period end, without a rules version bump', () => {
+    const everything = deadlineOccurrences(
+      facts({
+        yearEnd: { month: 3, day: 31 },
+        incorporationDate: '2014-06-02',
+        vatStagger: '1',
+        services: ['accounts', 'ct600', 'confirmation_statement', 'vat', 'payroll', 'p11d', 'cis'].map((k) => service(k)),
+        payrollSchemes: [{ id: 4, payeReference: '123/AB45678', status: 'running', cisContractor: false }],
+        pensions: [{ id: 9, provider: 'NEST', letterCode: null, dutiesStartDate: '2017-04-01', declarationDate: null }]
+      }),
+      RANGE
+    )
+    expect(new Set(everything.map((o) => o.kind))).toEqual(new Set(['accounts', 'ct600', 'ct_payment', 'confirmation_statement', 'vat_return', 'payroll_year_end', 'p11d', 'cis_return', 'pension_redeclaration']))
+    for (const o of everything) {
+      expect(o.opensOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(o.opensOn <= o.periodEnd).toBe(true)
+    }
+    expect(DEADLINE_RULES_VERSION).toBe('2026.10')
+    expect(everything.every((o) => o.rule.endsWith('@2026.10'))).toBe(true)
   })
 
   it('says what’s missing before deadlines can be worked out', () => {
