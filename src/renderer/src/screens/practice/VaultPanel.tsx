@@ -77,7 +77,7 @@ export function VaultPanel({ owner, client, logins, vault, canManage, title = 'S
             }
           />
         ) : (
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="flex flex-col divide-y divide-[color:var(--hairline)]">
             {logins.map((entry) => (
               <li key={entry.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
