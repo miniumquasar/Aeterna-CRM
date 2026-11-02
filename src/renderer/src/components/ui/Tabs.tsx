@@ -36,6 +36,21 @@ export interface TabsProps {
   children?: ReactNode
 }
 
+/** How far a cut-off end's fade reaches into the strip: 4.5rem. */
+const STRIP_FADE_PX = 72
+
+/**
+ * The strip's mask at its cut-off ends. The arrow over an end is a 28px translucent button, 4px in from the
+ * line strip's edge, so the strip is clear under it (to 2.25rem) and fades in beyond it (by 4.5rem): no
+ * letters show through the button, and the end still reads as cut off.
+ */
+export function stripMask(edges: { start: boolean; end: boolean }): CSSProperties | undefined {
+  if (!edges.start && !edges.end) return undefined
+  const start = edges.start ? 'transparent, transparent 2.25rem, #000 4.5rem' : '#000'
+  const end = edges.end ? '#000 calc(100% - 4.5rem), transparent calc(100% - 2.25rem), transparent' : '#000'
+  return { maskImage: `linear-gradient(to right, ${start}, ${end})` }
+}
+
 export function Tabs({ tabs, value, onChange, label, variant = 'line', idBase, className, panelClassName, children }: TabsProps): JSX.Element {
   const auto = useId()
   const base = idBase ?? `tabs-${auto}`
@@ -63,15 +78,15 @@ export function Tabs({ tabs, value, onChange, label, variant = 'line', idBase, c
     }
   }, [])
 
-  // Keep the chosen tab in view, scrolling only the strip (never the page).
+  // Keep the chosen tab in view, clear of a cut-off end's fade, scrolling only the strip (never the page).
   useEffect(() => {
     const el = strip.current
     const tab = refs.current[current]
     if (!el || !tab) return
     const s = el.getBoundingClientRect()
     const t = tab.getBoundingClientRect()
-    if (t.left < s.left) el.scrollLeft -= s.left - t.left + 32
-    else if (t.right > s.right) el.scrollLeft += t.right - s.right + 32
+    if (t.left < s.left + STRIP_FADE_PX && el.scrollLeft > 0) el.scrollLeft -= s.left + STRIP_FADE_PX - t.left
+    else if (t.right > s.right - STRIP_FADE_PX && el.scrollLeft + el.clientWidth < el.scrollWidth - 1) el.scrollLeft += t.right - (s.right - STRIP_FADE_PX)
   }, [current])
 
   const scrollStrip = (direction: -1 | 1): void => {
@@ -81,12 +96,7 @@ export function Tabs({ tabs, value, onChange, label, variant = 'line', idBase, c
     el.scrollBy({ left: direction * Math.max(120, el.clientWidth * 0.7), behavior })
   }
   // Fade whichever end is cut off.
-  const mask: CSSProperties | undefined =
-    edges.start || edges.end
-      ? {
-          maskImage: `linear-gradient(to right, ${edges.start ? 'transparent, #000 2.5rem' : '#000'}, ${edges.end ? '#000 calc(100% - 2.5rem), transparent' : '#000'})`
-        }
-      : undefined
+  const mask = stripMask(edges)
 
   const onKey = (event: KeyboardEvent<HTMLButtonElement>, from: number): void => {
     let next: number | undefined

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Design-system behaviour beyond the core tests: choice cards and tabs by
- * keyboard, the room a line tab strip keeps for the focus ring, the stat
+ * keyboard, the room a line tab strip keeps for the focus ring and its fade under the arrows, the stat
  * tile's once-per-session count-up (and none under reduced motion) and the
  * subgrid that keeps a row of tiles in line, a card's actions on its title's line, money and
  * references for screen readers, the table's Space to tick, and Escape hiding a hint.
@@ -12,6 +12,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
 import { figureAt, readFigure, resetCounted } from '@renderer/components/ui/countUp'
+import { stripMask } from '@renderer/components/ui/Tabs'
 
 afterEach(() => {
   cleanup()
@@ -93,6 +94,13 @@ describe('Tabs', () => {
     // The pill's 3px padding holds the ring 1px out.
     render(<Tabs label="View" value="a" onChange={() => undefined} tabs={tabs} variant="pill" />)
     expect(screen.getByRole('tab', { name: 'Overview' }).className).toContain('focus-visible:outline-offset-1')
+  })
+  it('clear the strip under each arrow and fade it in beyond, so a cut-off label never shows through the button', () => {
+    // The arrow is a 28px button 4px in from the line strip's edge: clear to 2.25rem (36px), opaque by 4.5rem.
+    expect(stripMask({ start: false, end: false })).toBeUndefined()
+    expect(stripMask({ start: true, end: false })?.maskImage).toBe('linear-gradient(to right, transparent, transparent 2.25rem, #000 4.5rem, #000)')
+    expect(stripMask({ start: false, end: true })?.maskImage).toBe('linear-gradient(to right, #000, #000 calc(100% - 4.5rem), transparent calc(100% - 2.25rem), transparent)')
+    expect(stripMask({ start: true, end: true })?.maskImage).toBe('linear-gradient(to right, transparent, transparent 2.25rem, #000 4.5rem, #000 calc(100% - 4.5rem), transparent calc(100% - 2.25rem), transparent)')
   })
 })
 
