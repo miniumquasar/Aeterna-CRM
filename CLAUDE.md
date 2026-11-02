@@ -2,7 +2,9 @@
 
 ## Core Workflow Constraints
 - BEFORE executing or modifying any file, you MUST read the respective documents in `/docs/` to maintain absolute context sanity.
-- You are strictly FORBIDDEN from writing new application features until Phase 1 and Phase 2 items in `/docs/06_Plan.md` are marked as fully completed. One exception, decided by the owner on 2 November 2026 (OD-64): the HMRC integration (Phase 8) and the Companies House watch (Phase 6B), with the tasks they depend on, are built now, ahead of Phases 1 and 2, in the order `06_Plan.md` gives (OD-65).
+- You are strictly FORBIDDEN from writing new application features until Phase 1 and Phase 2 items in `/docs/06_Plan.md` are marked as fully completed. Two exceptions, both decided by the owner on 2 November 2026, are built now, ahead of Phases 1 and 2, in the order `06_Plan.md` gives (OD-65):
+  - **HMRC and Companies House (OD-64):** the HMRC integration (Phase 8) and the Companies House watch (Phase 6B), with the tasks they depend on.
+  - **The deadline corrections that fix today's behaviour (OD-29 (a), extended by OD-55 (a)):** they stop data loss in a practice that is already using the app, so they are corrections, not new features, and each cites GAP-19. OD-29's set (C6.1–C6.11 without C6.1a and C6.3b; C6.14–C6.14b; C6.17; the read-only health check C6.18, C6.18a and C6.18d; C6.19) is P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.6, P7.7, P7.7a, P7.7b, P7.8, P7.8a, P7.9, P7.10, P7.10a, P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18, P7.18a, P7.18d and P7.19. OD-55's set (C15.1–C15.7 except C15.5c and C15.6b; C15.13) is P7.21, P7.22, P7.23, P7.23a, P7.23b, P7.23c, P7.24, P7.25, P7.25a, P7.25b, P7.26, P7.26a, P7.27 and P7.33. Every other Phase 7 task, P7.1a, P7.3b, P7.25c and P7.26b among them, waits for Phases 1 and 2 unless the first exception covers it as a task HMRC or the Companies House watch depends on. P7.3b (C6.3b) creates new recurring deadlines, so it joins this set only if the owner accepts it as a fix.
 - Immediately after finishing any single code task, you MUST modify and update `/docs/06_Plan.md` with explicit progress checkboxes (`[x]`).
 
 ## Git & Task Management Rules
