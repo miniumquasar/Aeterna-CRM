@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
 import { cx } from '../../lib/cx'
 
@@ -60,7 +60,25 @@ export function Tabs({ tabs, value, onChange, label, variant = 'line', idBase, c
   const strip = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ start: false, end: false })
 
-  // Which ends are cut off, as the strip is resized or scrolled.
+  // The chosen tab, for the resize observer below, which is set up once.
+  const chosen = useRef(current)
+  useEffect(() => {
+    chosen.current = current
+  }, [current])
+
+  // Keep the chosen tab in view, clear of a cut-off end's fade, scrolling only the strip (never the page).
+  const keepChosenInView = useCallback((): void => {
+    const el = strip.current
+    const tab = refs.current[chosen.current]
+    if (!el || !tab) return
+    const s = el.getBoundingClientRect()
+    const t = tab.getBoundingClientRect()
+    if (t.left < s.left + STRIP_FADE_PX && el.scrollLeft > 0) el.scrollLeft -= s.left + STRIP_FADE_PX - t.left
+    else if (t.right > s.right - STRIP_FADE_PX && el.scrollLeft + el.clientWidth < el.scrollWidth - 1) el.scrollLeft += t.right - (s.right - STRIP_FADE_PX)
+  }, [])
+
+  // Which ends are cut off, as the strip is resized or scrolled. A resize (a narrower window, say) also keeps
+  // the chosen tab in view; a scroll doesn't, so the arrows can still show the other tabs.
   useEffect(() => {
     const el = strip.current
     if (!el) return
@@ -69,25 +87,23 @@ export function Tabs({ tabs, value, onChange, label, variant = 'line', idBase, c
       const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
       setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
     }
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    const resized = (): void => {
+      keepChosenInView()
+      measure()
+    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resized)
     observer?.observe(el)
     el.addEventListener('scroll', measure, { passive: true })
     return () => {
       observer?.disconnect()
       el.removeEventListener('scroll', measure)
     }
-  }, [])
+  }, [keepChosenInView])
 
-  // Keep the chosen tab in view, clear of a cut-off end's fade, scrolling only the strip (never the page).
+  // And when a tab is chosen.
   useEffect(() => {
-    const el = strip.current
-    const tab = refs.current[current]
-    if (!el || !tab) return
-    const s = el.getBoundingClientRect()
-    const t = tab.getBoundingClientRect()
-    if (t.left < s.left + STRIP_FADE_PX && el.scrollLeft > 0) el.scrollLeft -= s.left + STRIP_FADE_PX - t.left
-    else if (t.right > s.right - STRIP_FADE_PX && el.scrollLeft + el.clientWidth < el.scrollWidth - 1) el.scrollLeft += t.right - (s.right - STRIP_FADE_PX)
-  }, [current])
+    keepChosenInView()
+  }, [current, keepChosenInView])
 
   const scrollStrip = (direction: -1 | 1): void => {
     const el = strip.current

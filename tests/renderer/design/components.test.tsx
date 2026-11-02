@@ -95,6 +95,45 @@ describe('Tabs', () => {
     render(<Tabs label="View" value="a" onChange={() => undefined} tabs={tabs} variant="pill" />)
     expect(screen.getByRole('tab', { name: 'Overview' }).className).toContain('focus-visible:outline-offset-1')
   })
+  it('keep the chosen tab clear of the fade when the strip is made narrower, but not when it is scrolled', () => {
+    const resized: Array<() => void> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback)
+        }
+        observe(): void {}
+        disconnect(): void {}
+      }
+    )
+    try {
+      const tabs = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, label: `Tab ${i}` }))
+      render(<Tabs label="Parts" tabs={tabs} value="t6" onChange={() => {}} />)
+      // Eight 100px tabs in a strip as wide as `width`, scrolled by `scroll`.
+      const strip = screen.getByRole('tablist')
+      let width = 1000
+      let scroll = 0
+      Object.defineProperties(strip, {
+        clientWidth: { get: () => width },
+        scrollWidth: { get: () => 800 },
+        scrollLeft: { get: () => scroll, set: (v: number) => (scroll = Math.max(0, Math.min(v, Math.max(0, 800 - width)))) },
+        getBoundingClientRect: { value: () => ({ left: 0, right: width }) }
+      })
+      screen.getAllByRole('tab').forEach((tab, i) => Object.defineProperty(tab, 'getBoundingClientRect', { value: () => ({ left: i * 100 - scroll, right: i * 100 + 100 - scroll }) }))
+      // The window narrows: the strip is 500px, so tab 6 (600-700) would be off its end.
+      width = 500
+      act(() => resized.forEach((r) => r()))
+      expect(scroll).toBe(700 - (500 - 72))
+      // A scroll (the arrows, or a wheel) leaves it be.
+      scroll = 0
+      act(() => strip.dispatchEvent(new Event('scroll')))
+      expect(scroll).toBe(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('clear the strip under each arrow and fade it in beyond, so a cut-off label never shows through the button', () => {
     // The arrow is a 28px button 4px in from the line strip's edge: clear to 2.25rem (36px), opaque by 4.5rem.
     expect(stripMask({ start: false, end: false })).toBeUndefined()
