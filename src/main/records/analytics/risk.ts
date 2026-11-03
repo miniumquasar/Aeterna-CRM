@@ -66,7 +66,7 @@ const PRACTICE_WIDE = 0.9
 const PRACTICE_WIDE_MIN_CLIENTS = 10
 
 const PRACTICE_GAPS: ReadonlyArray<{ code: string; what: string; target: RiskTarget }> = [
-  { code: 'aml_missing', what: 'an AML check', target: { route: 'hmrcAml', params: { tab: 'aml' }, label: 'Open HMRC & AML' } },
+  { code: 'aml_missing', what: 'an AML check', target: { route: 'aml', label: 'Open AML' } },
   { code: 'engagement_letter', what: 'an engagement letter', target: { route: 'onboardingGaps', label: 'Open Onboarding gaps' } },
   { code: 'authorisation_missing', what: 'an agent authorisation', target: { route: 'onboardingGaps', label: 'Open Onboarding gaps' } }
 ]

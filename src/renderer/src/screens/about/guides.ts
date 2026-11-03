@@ -47,7 +47,7 @@ export const GUIDES: readonly Guide[] = [
     points: [
       'One list of open deadlines, worked out from each client’s year end, VAT quarters, payroll and Self Assessment by the statutory rules. Home, Deadlines, Calendar, Forecast and Reports all count from it, so their numbers agree.',
       'Filters: overdue, this week, this month, a quarter; by kind, by who looks after the client; filed ones under Done.',
-      'Mark a deadline filed from its row or from the client file; HMRC submissions are logged under HMRC & AML.',
+      'Mark a deadline filed from its row or from the client file; submissions to HMRC are logged under HMRC.',
       'Tasks are grouped as overdue, due today, in the next 7 days and later. Mark one done from the list; Undo is offered for a moment.'
     ]
   },
@@ -65,8 +65,8 @@ export const GUIDES: readonly Guide[] = [
   {
     id: 'aml',
     title: 'AML checks and the audit log',
-    where: 'Compliance → HMRC & AML → AML · The practice → Security',
-    open: { route: 'hmrcAml', params: { tab: 'aml' }, label: 'Open AML' },
+    where: 'Compliance → AML · The practice → Security',
+    open: { route: 'aml', label: 'Open AML' },
     points: [
       'Each client has a due-diligence standing: checked, due for review, overdue, or no check yet; reviews are reminded through the bell.',
       'ID document numbers are sealed in the database and shown only when asked for.',
