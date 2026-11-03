@@ -489,7 +489,7 @@ A provider that throws is treated as having no results (GAP-AF-06).
 
 ## 9. Top-level navigation map
 
-Sidebar groups (`NAV_GROUPS` in `nav.ts`, titles as shown; the group ids `practice` and `system` are titled "Money" and "The practice"). Staff see 11 entries; managers and partners 14.
+Sidebar groups (`NAV_GROUPS` in `nav.ts`, titles as shown; the group ids `practice` and `system` are titled "Money" and "The practice"). Staff see 12 entries; managers and partners 15. No one may have more than sixteen (OD-67, the owner, 3 Nov 2026, raising the brief's fourteen; `tests/renderer/router.test.ts`), and sixteen with the footer fit the default 1360 × 860 window without the list scrolling; in a shorter window it scrolls.
 
 ```mermaid
 stateDiagram-v2
@@ -504,7 +504,8 @@ stateDiagram-v2
     }
     state Compliance {
         deadlines
-        hmrcAml
+        hmrc
+        aml
         risk
     }
     state Money {
@@ -542,7 +543,7 @@ stateDiagram-v2
     clients --> onboardingGaps: Onboarding gaps
     clientFile --> communications: Email, Log a call
     clientFile --> tasks: New task
-    deadlines --> hmrcAml: HMRC submissions
+    deadlines --> hmrc: HMRC submissions
     wip --> billing: Bill, invoice link
     billing --> wip: Unbilled work tile
     forecast --> billing: Owed
@@ -572,7 +573,8 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `clients` | Clients | Clients | staff | link: `assignee`, `status`, `type`, `service`, `view` (`current` \| `no_longer` \| `all`), `search` | `screens/clients/ClientsScreen.tsx` |
 | `communications` | Communications | Clients | staff | `clientId`, `tab` (`templates`); link: `compose` (`email` \| `whatsapp`), `log` (a `COMM_CHANNELS` value) | `screens/comms/CommunicationsScreen.tsx` |
 | `deadlines` | Deadlines | Compliance | staff | link: `due` (`overdue` \| `week` \| `month` \| `quarter` \| `all`), `kind`, `assignee`, `search`, `view` (`done`) | `screens/compliance/DeadlinesScreen.tsx`, `deadlinesState.ts` |
-| `hmrcAml` | HMRC & AML | Compliance | staff | `tab` (`hmrc` default \| `aml`) | `screens/compliance/HmrcAmlScreen.tsx` |
+| `hmrc` | HMRC | Compliance | staff | — | `screens/compliance/HmrcScreen.tsx` (the submissions log, `HmrcTab.tsx`) |
+| `aml` | AML | Compliance | staff | — | `screens/compliance/AmlScreen.tsx` (the list, `AmlTab.tsx`) |
 | `risk` | Risk | Compliance | staff | — | `screens/risk/RiskScreen.tsx` |
 | `billing` | Billing | Money | staff | `tab` (`invoices` default \| `receipts` \| `owed`); link: `invoice` (id), `new` (`invoice` \| `receipt`), `clientId` | `screens/work/BillingScreen.tsx` |
 | `wip` | Work in progress | Money | staff | link: `clientId`, `new` (`entry`) | `screens/work/WipScreen.tsx` |
@@ -593,6 +595,8 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `importCorrections` (**target**, Phase 5 P5.24) | Import corrections | — | partner (OD-19) | `tab` (`emails` \| `history` \| `logins` \| `issues` \| `leftOut`) | `screens/import/CorrectionsScreen.tsx` (proposed) |
 | `design` | Design gallery | — | staff, development builds only (`devOnly`) | — | `screens/system/DesignGallery.tsx` |
 
+`hmrc` and `aml` were one screen, `hmrcAml` (*HMRC & AML*), with an HMRC and an AML tab, until the owner split it (OD-63, 2 Nov 2026). An old address or remembered route naming `hmrcAml` is sent where its tab went before the route list is consulted: `?tab=aml` opens `aml`, any other tab or none opens `hmrc`, and the `tab` is dropped (`resolveLocation` in `src/renderer/src/stores/router.ts`; `tests/renderer/router.test.ts`).
+
 ---
 
 ## 11. Per-route detail
@@ -605,7 +609,7 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 |---|---|---|
 | Channels | `home.summary` (10 s stale, refetch on mount, every 5 min; re-read on `notifications.changed`, `backup.changed`, `system.statusChanged`); Quick actions: `backup.create` (managers), and the dialogs' channels (`QuickAddDialog`: `clients.nextCode`, `clients.filterOptions`, `clients.search`, `clients.quickAdd`; `TaskDialog`: `tasks.save`, `tasks.delete`, `deadlines.forClient`) | current |
 | Actions | Header quick actions (not on the first day): **Add a client**, **New task**, **Log a call**, **Back up now** (managers). Section buttons **All deadlines**, **All tasks**, **Activity**; status lines **Licence**, **Backups**, **Security**, **Data issues** (the open data issues and how many need fixing, P3.94f) | current |
-| Transitions | `deadlines { due: 'week' \| 'overdue' \| 'month' }`, `clients` (staff: `{ assignee: 'me' }`), `tasks { assignee: 'me' }`, `wip`, `billing { tab: 'owed' }`, `hmrcAml { tab: 'aml' }`, `onboardingGaps`, `activity`, `clientFile { clientId }`, `calendar { month }`, `licence`, `settings { section: 'backups' }`, `security`, `issues`, `import`; Log a call → `communications { clientId, log: 'call' }` | current |
+| Transitions | `deadlines { due: 'week' \| 'overdue' \| 'month' }`, `clients` (staff: `{ assignee: 'me' }`), `tasks { assignee: 'me' }`, `wip`, `billing { tab: 'owed' }`, `aml`, `onboardingGaps`, `activity`, `clientFile { clientId }`, `calendar { month }`, `licence`, `settings { section: 'backups' }`, `security`, `issues`, `import`; Log a call → `communications { clientId, log: 'call' }` | current |
 | Loading | `HomeSkeleton` (`Skeleton` blocks) | current |
 | Empty | First day: `EmptyState` "Welcome to AETERNA CRM" with **Import the master workbook** (partners) and the quick actions. Sections: "Nothing pressing", "No open tasks for you", "Nothing recorded yet" | current |
 | Error | `LoadProblem` "Home couldn’t be loaded" with Try again | current |
@@ -662,22 +666,37 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 |---|---|---|
 | Channels | `deadlines.list`, `deadlines.summary`; `DeadlineDialog` (§13.2): `deadlines.get`, `deadlines.assign`, `deadlines.markFiled`, `deadlines.markNotNeeded`, `deadlines.reopen`, `people.directory` | current |
 | Actions | **HMRC submissions**; due-window and view segments; filters; **Clear the search and filters**; **See filed and not needed**; **Show all open**; **Show {next window}**; per row open, mark filed, not needed. `/` search | current |
-| Transitions | `hmrcAml { tab: 'hmrc' }`, `clients`, `clientFile { clientId, tab: 'deadlines' }` | current |
+| Transitions | `hmrc`, `clients`, `clientFile { clientId, tab: 'deadlines' }` | current |
 | Loading | Table `loading` | current |
 | Empty | "No open deadlines" (with **Open the client list**, **See filed and not needed**); done view "Nothing closed yet" / "Nothing matches"; window "Nothing overdue" / "Nothing due in the {window}" | current |
 | Error | `LoadProblem` "The deadlines couldn’t be loaded" with Try again | current |
 
-### 11.7 `hmrcAml` — HMRC & AML
+### 11.7 `hmrc` — HMRC
+
+The submissions log (`HmrcTab.tsx`) under the page header *HMRC*. Until OD-63 it was the HMRC tab of one screen with AML (§10's note).
 
 | Aspect | Detail | Status |
 |---|---|---|
-| Channels | HMRC tab: `hmrc.list`; `SubmissionDialog`: `hmrc.save`, `hmrc.delete`, `deadlines.forClient`. AML tab: `aml.list`; `AmlCheckDialog`: `aml.save`, `aml.delete`, `people.directory`, `aml.reveal` | current |
-| Actions | Tabs HMRC / AML; **Log a submission**; **Record a check**; filters, **Clear**, **Clear the search and filters**; **Open Clients** | current |
+| Channels | `hmrc.list`; `SubmissionDialog`: `hmrc.save`, `hmrc.delete`, `deadlines.forClient` | current |
+| Actions | **Log a submission**; search and filters (kind of return, what HMRC said, submitted by, submitted from and to), **Clear**, **Clear the search and filters** | current |
 | Filing guard (DC-19, P7.25) | `hmrc.save` refuses to link a deadline whose period is still running, under the deadline field ("This period ends on {date}; it can’t be filed yet."), and a submitted date on or before an ended period's last day, under that field; the dialog showing running periods as disabled options is P7.25b | current |
-| Transitions | AML row → `clientFile { clientId, tab: 'aml' }`; `clients` | current |
+| Transitions | Opens `SubmissionDialog` in place | current |
 | Loading | Table `loading` | current |
-| Empty | "No HMRC submissions logged yet"; "No clients to check yet"; "Nothing matches" | current |
-| Error | "The submissions log couldn’t be loaded"; "The AML list couldn’t be loaded" — with Try again | current |
+| Empty | "No HMRC submissions logged yet" with **Log a submission**; "Nothing matches" | current |
+| Error | `LoadProblem` "The submissions log couldn’t be loaded" with Try again | current |
+
+### 11.7a `aml` — AML
+
+Every client's AML standing (`AmlTab.tsx`, the aml domain's) under the page header *AML*. Until OD-63 it was the AML tab of one screen with HMRC (§10's note).
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `aml.list`; `AmlCheckDialog`: `aml.save`, `aml.delete`, `people.directory`, `aml.reveal` | current |
+| Actions | **Record a check**; tiles (*Reviews overdue*, *Reviews due*, *No check yet*, *High risk*); segments *Current clients*, *No longer clients*, *Everyone*; search, chips and filters (risk level, looked after by), **Clear**, **Clear the search and filters** | current |
+| Transitions | Row → `clientFile { clientId, tab: 'aml' }`; `clients` (**Open Clients**) | current |
+| Loading | Table `loading` | current |
+| Empty | "No clients to check yet" with **Open Clients**; "Nothing matches" | current |
+| Error | `LoadProblem` "The AML list couldn’t be loaded" with Try again | current |
 
 ### 11.8 `risk` — Risk
 
@@ -729,8 +748,8 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Aspect | Detail | Status |
 |---|---|---|
 | Channels | `reports.practice`, `reports.exportPdf` (allowed read-only) | current |
-| Actions | **Export PDF…**; **Open Deadlines**, **Open Billing**, **Open HMRC & AML**, **Open Clients**; tiles | current |
-| Transitions | `clients`, `deadlines { due: 'overdue' }`, `deadlines`, `billing { tab: 'owed' }`, `tasks`, `hmrcAml { tab: 'aml' }`, `clientFile { clientId, tab: 'work' }` | current |
+| Actions | **Export PDF…**; **Open Deadlines**, **Open Billing**, **Open AML**, **Open Clients**; tiles | current |
+| Transitions | `clients`, `deadlines { due: 'overdue' }`, `deadlines`, `billing { tab: 'owed' }`, `tasks`, `aml`, `clientFile { clientId, tab: 'work' }` | current |
 | Loading | Tiles `loading` | current |
 | Empty | "Nothing overdue or due in 90 days"; "No client owes anything" | current |
 | Error | `LoadProblem` "The report couldn’t be worked out" with Try again | current |

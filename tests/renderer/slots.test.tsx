@@ -73,8 +73,8 @@ describe('pre-wired slots', () => {
   })
 
   it.each([
-    ['the HMRC tab of HMRC & AML (compliance)', lazy(() => import('@renderer/screens/compliance/HmrcTab'))],
-    ['the AML tab of HMRC & AML (aml)', lazy(() => import('@renderer/screens/compliance/AmlTab'))],
+    ['the submissions log of the HMRC screen (compliance)', lazy(() => import('@renderer/screens/compliance/HmrcTab'))],
+    ['the list of the AML screen (aml)', lazy(() => import('@renderer/screens/compliance/AmlTab'))],
     ['the audit log tab of Security (aml)', lazy(() => import('@renderer/screens/security/AuditLogTab'))]
   ] as const)('%s draws', async (_label, component) => {
     await draws(component as LazyExoticComponent<ComponentType<object>>, {})

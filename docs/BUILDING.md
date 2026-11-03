@@ -188,7 +188,8 @@ the foundation settled while it was being built.
   inside `dataPaths().documents` with stable relative paths so a restore puts them back.
   `tests/renderer/backup/screenshots.mjs` proves unlock-with-sheet and restore-on-a-new-PC in the
   built app (`npx electron-vite build && xvfb-run -a node tests/renderer/backup/screenshots.mjs`).
-- **navigation:** the sidebar holds at most 14 entries (the brief). Activity, Onboarding gaps
+- **navigation:** the sidebar holds at most 16 entries (OD-67; the brief said 14), which with
+  its 32px rows fit the default 1360 × 860 window unscrolled. Activity, Onboarding gaps
   and Practice details have no sidebar entry: insights links to Activity from the bell and
   Home, clients and compliance link to Onboarding gaps from Clients and Home, and Settings →
   Firm details already links to Practice details. All three are in Go to….
@@ -239,8 +240,10 @@ the foundation settled while it was being built.
   'unassigned' | id, search, view: 'done' }`. Renderer kit in `screens/compliance/kit.tsx`
   (`DeadlineStatusBadge`, `DueCell`, `Chip`, `useDeadlineActions`), `DeadlineTable.tsx`,
   `DeadlineDialog.tsx` and `SubmissionDialog.tsx` (takes `clientId`/`clientName`/`clientCode` from a
-  client file). The HMRC table is `hmrc_submission_log`. The AML tab of HMRC & AML
-  (`screens/compliance/AmlTab.tsx`) and the client file's `ClientAmlTab.tsx` belong to aml.
+  client file). The HMRC table is `hmrc_submission_log`, listed on the HMRC screen
+  (`screens/compliance/HmrcScreen.tsx`, its log `HmrcTab.tsx`). The AML screen
+  (`screens/compliance/AmlScreen.tsx`, its list `AmlTab.tsx`) and the client file's
+  `ClientAmlTab.tsx` belong to aml.
 - **work:** built. One receivables rule, `computeReceivables(invoices, receipts, today)` in
   `src/shared/domain/money.ts` (drafts and cancelled excluded, credit notes and receipts reduce
   what is owed oldest-first, a credit note against a cancelled or missing invoice counts for
@@ -278,7 +281,7 @@ the foundation settled while it was being built.
   in `screens/aml/kit.tsx` (`AmlStateBadge`, `RiskBadge`, `IssueStatusBadge`, `SeverityBadge`,
   `SealedIdNumber`, `AML_QUERIES`, `ISSUE_QUERIES`), `AmlCheckDialog`, `IssueDialog` and
   `IssuesTable` (`BulkBar`, `WaiveDialog`, `useIssueActions`). Routes: `issues` `{ view, severity,
-  source, search, clientId }`, `hmrcAml { tab: 'aml' }`, `security { tab: 'audit' }`, client-file
+  source, search, clientId }`, `aml`, `security { tab: 'audit' }`, client-file
   tabs `aml` and `issues`. Tables: `aml_checks`; `data_issues` gained `note`, `status_by`,
   `status_at`. A `GlassModal` taller than the window now scrolls from its top (Dialog centres with
   auto margins), so long forms need no inner scroll of their own.

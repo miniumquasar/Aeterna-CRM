@@ -32,6 +32,7 @@ import {
   Sparkles,
   TrendingUp,
   TriangleAlert,
+  UserCheck,
   Users,
   type LucideIcon
 } from 'lucide-react'
@@ -44,7 +45,8 @@ export const ROUTE_IDS = [
   'clients',
   'communications',
   'deadlines',
-  'hmrcAml',
+  'hmrc',
+  'aml',
   'risk',
   'billing',
   'wip',
@@ -107,7 +109,8 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'communications', title: 'Communications', description: 'Emails, calls, meetings and notes with each client', group: 'clients', icon: MessagesSquare, minRole: 'staff', screen: screen(() => import('../screens/comms/CommunicationsScreen')), keywords: ['email', 'whatsapp', 'messages', 'templates'] },
   // ── Compliance ──
   { id: 'deadlines', title: 'Deadlines', description: 'Every open statutory deadline, overdue first', group: 'compliance', icon: CalendarClock, minRole: 'staff', screen: screen(() => import('../screens/compliance/DeadlinesScreen')), keywords: ['due', 'filing', 'vat', 'accounts', 'ct600'] },
-  { id: 'hmrcAml', title: 'HMRC & AML', description: 'HMRC submissions and anti-money-laundering checks', group: 'compliance', icon: Landmark, minRole: 'staff', screen: screen(() => import('../screens/compliance/HmrcAmlScreen')), keywords: ['submissions', 'money laundering', 'due diligence'] },
+  { id: 'hmrc', title: 'HMRC', description: 'Every return filed with HMRC, with its receipt and outcome', group: 'compliance', icon: Landmark, minRole: 'staff', screen: screen(() => import('../screens/compliance/HmrcScreen')), keywords: ['submissions'] },
+  { id: 'aml', title: 'AML', description: 'Anti-money-laundering checks for each client', group: 'compliance', icon: UserCheck, minRole: 'staff', screen: screen(() => import('../screens/compliance/AmlScreen')), keywords: ['money laundering', 'due diligence'] },
   { id: 'risk', title: 'Risk', description: 'Clients ranked by risk, with the reasons', group: 'compliance', icon: ShieldAlert, minRole: 'staff', screen: screen(() => import('../screens/risk/RiskScreen')) },
   // ── Money ──
   { id: 'billing', title: 'Billing', description: 'Invoices, receipts and what is owed', group: 'practice', icon: Receipt, minRole: 'staff', screen: screen(() => import('../screens/work/BillingScreen')), keywords: ['invoices', 'payments', 'receivables'] },

@@ -225,7 +225,7 @@ function Figures({ s, manager }: { s: HomeSummary; manager: boolean }): JSX.Elem
         hint={amlGaps ? `${formatCount(s.aml.noCheck)} no check · ${formatCount(s.aml.overdue)} review overdue${s.aml.dueSoon ? ` · ${formatCount(s.aml.dueSoon)} due soon` : ''}` : s.aml.dueSoon ? `${formatCount(s.aml.dueSoon)} reviews due soon` : 'Every live client checked'}
         icon={ShieldCheck}
         tone={amlGaps ? 'warning' : 'success'}
-        onClick={() => navigate('hmrcAml', { tab: 'aml' })}
+        onClick={() => navigate('aml')}
       />
       <StatTile
         label="Engagement letters missing"

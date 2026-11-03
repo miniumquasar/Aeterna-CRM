@@ -2,7 +2,8 @@
  * The in-app router: a store, not URLs. navigate('clientFile', { clientId: 42 }),
  * back and forward, and the last route remembered per person on this PC.
  * The current route is mirrored in the address's #hash, so a reload keeps
- * it (and the smoke test can open any route).
+ * it (and the smoke test can open any route); an old address, or a
+ * remembered route, naming a screen that has moved is sent to where it went.
  */
 import { create } from 'zustand'
 import { isRouteId, type RouteId, type RouteParams } from '../navigation/routes'
@@ -26,10 +27,26 @@ export function locationToHash(location: RouteLocation): string {
 
 export function hashToLocation(hash: string): RouteLocation | null {
   const m = /^#\/([A-Za-z]+)(?:\?(.*))?$/.exec(hash)
-  if (!m || !isRouteId(m[1])) return null
+  if (!m) return null
   const params: Record<string, string | number> = {}
   for (const [k, v] of new URLSearchParams(m[2] ?? '')) params[k] = /^-?\d+$/.test(v) && v.length < 16 ? Number(v) : v
-  return { id: m[1], params }
+  return resolveLocation(m[1], params)
+}
+
+/**
+ * A route named in an address or a remembered route, as a location, or null
+ * if it names no route. Old addresses are sent where their screen went before
+ * the route list is consulted, so they keep working once the old route is
+ * gone: `hmrcAml`, one screen with an HMRC and an AML tab, became the HMRC and
+ * AML screens (OD-63), so `?tab=aml` opens AML and any other tab, or none,
+ * HMRC, without the `tab`.
+ */
+function resolveLocation(id: unknown, params: RouteParams): RouteLocation | null {
+  if (id === 'hmrcAml') {
+    const { tab, ...rest } = params
+    return { id: tab === 'aml' ? 'aml' : 'hmrc', params: rest }
+  }
+  return isRouteId(id) ? { id, params } : null
 }
 
 interface RouterState {
@@ -118,8 +135,8 @@ export function recallRoute(userId: number): RouteLocation | null {
   try {
     const raw = window.localStorage.getItem(rememberKey(userId))
     if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<RouteLocation>
-    return isRouteId(parsed.id) ? { id: parsed.id, params: parsed.params && typeof parsed.params === 'object' ? parsed.params : {} } : null
+    const parsed = JSON.parse(raw) as { id?: unknown; params?: unknown }
+    return resolveLocation(parsed.id, parsed.params && typeof parsed.params === 'object' ? (parsed.params as RouteParams) : {})
   } catch {
     return null
   }

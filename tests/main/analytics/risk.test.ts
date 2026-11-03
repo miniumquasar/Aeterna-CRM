@@ -136,7 +136,7 @@ describe('the risk list', () => {
       ['authorisation_missing', 11]
     ])
     expect(gaps[0].text).toBe('11 of 12 clients have no record of an AML check.')
-    expect(gaps[0].target).toMatchObject({ route: 'hmrcAml', params: { tab: 'aml' } })
+    expect(gaps[0].target).toEqual({ route: 'aml', label: 'Open AML' })
     await tidy(p, ids[1])
     expect(riskReport(p.db, partner, NOW).practiceGaps).toEqual([])
   })

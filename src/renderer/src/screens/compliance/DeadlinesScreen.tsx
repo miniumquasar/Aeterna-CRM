@@ -75,7 +75,7 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
       icon={CalendarClock}
       subtitle={subtitle}
       actions={
-        <GlassButton variant="ghost" icon={Landmark} onClick={() => navigate('hmrcAml', { tab: 'hmrc' })}>
+        <GlassButton variant="ghost" icon={Landmark} onClick={() => navigate('hmrc')}>
           HMRC submissions
         </GlassButton>
       }

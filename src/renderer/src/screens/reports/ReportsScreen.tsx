@@ -1,7 +1,7 @@
 /**
  * Reports: the practice report — clients, deadlines, money owed, open work
  * and compliance, real figures only, the same ones Home, Deadlines, Billing
- * and HMRC & AML show — and Export PDF, which saves the report naming the
+ * and AML show — and Export PDF, which saves the report naming the
  * licensed firm on every page. Staff see their own clients. Owned by the
  * analytics domain.
  */
@@ -187,7 +187,7 @@ export default function ReportsScreen(): JSX.Element {
             )}
           </GlassCard>
 
-          <GlassCard as="section" title="Compliance" subtitle="AML, data issues and onboarding gaps, as HMRC & AML, Issues and Onboarding gaps count them." actions={<GlassButton size="sm" variant="ghost" icon={ShieldCheck} onClick={() => navigate('hmrcAml', { tab: 'aml' })}>Open HMRC & AML</GlassButton>}>
+          <GlassCard as="section" title="Compliance" subtitle="AML, data issues and onboarding gaps, as AML, Issues and Onboarding gaps count them." actions={<GlassButton size="sm" variant="ghost" icon={ShieldCheck} onClick={() => navigate('aml')}>Open AML</GlassButton>}>
             <dl>
               <Line label="Clients with no AML check" tone={r.compliance.amlNoCheck > 0 ? 'danger' : 'neutral'}>
                 {formatCount(r.compliance.amlNoCheck)}

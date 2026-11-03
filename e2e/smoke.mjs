@@ -7,8 +7,9 @@
  *   2. sign out, open the invitation-code page and come back, and sign in
  *      again through the sign-in screen;
  *   3. every route in src/renderer/src/navigation/routes.ts, in Day and in
- *      Night (sidebar routes by clicking the sidebar, the rest by address),
- *      plus Go to… (Ctrl+K);
+ *      Night (sidebar routes by clicking the sidebar, the rest by address,
+ *      each waiting for the screen the router opens for it, so an old address
+ *      it sends on is checked where it goes), plus Go to… (Ctrl+K);
  *   4. every client-file tab and every settings section;
  *
  * failing on any console error or uncaught page error. Screenshots go to
@@ -34,6 +35,7 @@ rmSync(shots, { recursive: true, force: true })
 mkdirSync(shots, { recursive: true })
 
 const { ROUTES } = await tsImport('../src/renderer/src/navigation/routes.ts', import.meta.url)
+const { hashToLocation } = await tsImport('../src/renderer/src/stores/router.ts', import.meta.url)
 const { CLIENT_FILE_TABS } = await tsImport('../src/renderer/src/screens/clients/clientFileTabs.ts', import.meta.url)
 const { SETTINGS_SECTIONS } = await tsImport('../src/renderer/src/screens/settings/sections.ts', import.meta.url)
 const routes = ROUTES.filter((r) => !r.devOnly)
@@ -134,16 +136,20 @@ try {
     await sidebar.getByRole('radio', { name: mode === 'day' ? 'Day' : 'Night', exact: true }).click()
     await page.waitForFunction((m) => document.documentElement.dataset.mode === m, mode)
     for (const route of routes) {
+      let opens = route.id
       if (route.group) {
         await sidebar.locator(`[data-nav="${route.id}"]`).click()
       } else {
         const params = route.requiredParams?.length ? SAMPLE_PARAMS : {}
         const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
-        await page.evaluate((hash) => {
-          window.location.hash = hash
-        }, `#/${route.id}${query ? `?${query}` : ''}`)
+        const hash = `#/${route.id}${query ? `?${query}` : ''}`
+        // The screen the router opens for the address: an old one is sent to where its screen went (OD-63).
+        opens = hashToLocation(hash)?.id ?? route.id
+        await page.evaluate((h) => {
+          window.location.hash = h
+        }, hash)
       }
-      await page.locator(`main[data-route="${route.id}"] h1`).first().waitFor()
+      await page.locator(`main[data-route="${opens}"] h1`).first().waitFor()
       await page.waitForFunction(() => !document.querySelector('main [role="status"]'), undefined, { timeout: 8_000 }).catch(() => {
         problems.push(`${route.id} (${mode}) was still loading after 8 seconds`)
       })

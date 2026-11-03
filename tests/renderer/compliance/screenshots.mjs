@@ -154,19 +154,25 @@ try {
   await add('Juniper Joinery Ltd', 'company', 'Morgan Manager', { status: 'former_client', yearEnd: { month: 6, day: 30 } }, [['accounts', 'annual']])
 
   // Some history: an overdue VAT return, a filed set of accounts (logged), a not-needed one.
+  // The filing guard (DC-19) refuses a VAT return whose quarter is still running, or one filed on
+  // or before its quarter's last day, so each VAT return filed here is the first whose quarter has
+  // ended, filed the day after it ended: the same on whatever day the script runs.
+  const today = new Date().toISOString().slice(0, 10)
+  const dayAfter = (date) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+  const endedVat = (deadlines) => deadlines.open.find((d) => d.kind === 'vat_return' && d.periodEnd < today)
   const alderDeadlines = await invoke('deadlines.forClient', { clientId: alder })
-  const vat = alderDeadlines.open.find((d) => d.kind === 'vat_return')
+  const vat = endedVat(alderDeadlines)
   const ct = alderDeadlines.open.find((d) => d.kind === 'ct600')
   const p11d = alderDeadlines.open.find((d) => d.kind === 'p11d')
   const damsonDeadlines = await invoke('deadlines.forClient', { clientId: damson })
-  const damsonVat = damsonDeadlines.open.find((d) => d.kind === 'vat_return')
+  const damsonVat = endedVat(damsonDeadlines)
   await invoke('hmrc.save', { values: { clientId: alder, kind: 'vat_return', periodEnd: '2026-06-30', submittedOn: '2026-08-04', reference: '012-345678-901', amountPence: 1_245_600, deadlineId: null } })
   await invoke('hmrc.save', { values: { clientId: ann, kind: 'self_assessment', taxYear: '2024-25', submittedOn: '2026-01-20', reference: 'SA-77812340', amountPence: -42_050 } })
   await invoke('hmrc.save', { values: { clientId: cedar, kind: 'partnership_return', taxYear: '2024-25', submittedOn: '2026-01-28', outcome: 'pending' } })
-  if (vat) await invoke('deadlines.markFiled', { id: vat.id, doneOn: '2026-10-26', reference: '012-345678-902', submission: { outcome: 'accepted', amountPence: 1_310_000 } })
+  if (vat) await invoke('deadlines.markFiled', { id: vat.id, doneOn: dayAfter(vat.periodEnd), reference: '012-345678-902', submission: { outcome: 'accepted', amountPence: 1_310_000 } })
   if (p11d) await invoke('deadlines.markNotNeeded', { id: p11d.id, reason: 'No benefits in kind this year: payrolled.' })
   if (ct) await invoke('deadlines.assign', { ids: [ct.id], userId: pid('Morgan Manager') })
-  if (damsonVat) await invoke('deadlines.markFiled', { id: damsonVat.id, doneOn: '2026-10-05', reference: '012-999111-222' })
+  if (damsonVat) await invoke('deadlines.markFiled', { id: damsonVat.id, doneOn: dayAfter(damsonVat.periodEnd), reference: '012-999111-222' })
   await invoke('onboarding.mark', { clientId: fir, requirement: 'engagement_letter', status: 'provided' })
   await invoke('onboarding.mark', { clientId: ann, requirement: 'phone', status: 'waived', reason: 'Prefers email only' })
   await invoke('onboarding.recheck', undefined)
@@ -206,7 +212,7 @@ try {
   // ── HMRC ─────────────────────────────────────────────────────────────────
   for (const m of ['day', 'night']) {
     await mode(m)
-    await go('#/hmrcAml?tab=hmrc')
+    await go('#/hmrc')
     await shot(`${m}-hmrc`)
   }
   await page.getByTestId('hmrc-log').click()
