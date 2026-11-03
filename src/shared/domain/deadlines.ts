@@ -15,6 +15,8 @@
  *   ctPaymentDue(periodEnd)                     9 months and 1 day
  *   vatReturnDue(periodEnd)                     1 month and 7 days
  *   confirmationStatementDue(confirmationDate)  14 days
+ *   nextConfirmationDate(lastMadeUpTo)          the end of the 12 months starting the day after it (CA 2006 s853A)
+ *   confirmationMadeUpTo(sources, today)        the last made-up-to date (csMadeUpTo): Companies House's while fresh, then the workbook's
  *   selfAssessmentDue(taxYear)                  31 January after the tax year
  *   p11dDue(taxYear)                            6 July after the tax year
  *   payrollYearEndDue(taxYear)                  19 April after the tax year
@@ -233,6 +235,54 @@ export function confirmationStatementDue(confirmationDate: CivilDate): CivilDate
   return addDays(confirmationDate, 14)
 }
 
+/**
+ * The confirmation date that follows a statement made up to `lastMadeUpTo`:
+ * the last day of the review period, the 12 months beginning with the day
+ * after it (CA 2006 s853A(3)(b)). 1 Nov 2026 gives 1 Nov 2027; 28 Feb 2027
+ * gives 29 Feb 2028; 28 Feb 2028 gives 28 Feb 2029.
+ */
+export function nextConfirmationDate(lastMadeUpTo: CivilDate): CivilDate {
+  const start = parseCivilDate(addDays(lastMadeUpTo, 1))!
+  // Twelve months beginning with `start` end the day before the same day a year on, or on that month's last day when it has no such day.
+  return start.day > daysInMonth(start.year + 1, start.month) ? civilDate(start.year + 1, start.month, daysInMonth(start.year + 1, start.month)) : addDays(civilDate(start.year + 1, start.month, start.day), -1)
+}
+
+/**
+ * Companies House's data is used by the rules while it was checked fewer
+ * than this many days ago (07 §36.7: its notes show "only when the data is
+ * under 30 days old"); older, it is left out, as if there were none.
+ */
+export const COMPANIES_HOUSE_FRESH_DAYS = 30
+
+/** Whether Companies House's data, checked on `checkedOn` (a London day), is fresh enough for the rules on `today`. */
+export function companiesHouseFresh(checkedOn: CivilDate, today: CivilDate): boolean {
+  return daysBetween(checkedOn, today) < COMPANIES_HOUSE_FRESH_DAYS
+}
+
+/** Where the last made-up-to date of a confirmation statement can come from. */
+export interface MadeUpToSources {
+  /** Companies House's `cs_last_made_up_to`, with the day the daily check last read it (`checked_at`, in London). */
+  companiesHouse?: { madeUpTo: CivilDate | null; checkedOn: CivilDate } | null
+  /** The workbook's `LAST_STATEMENT_DATE`. */
+  workbook?: CivilDate | null
+}
+
+/**
+ * The date the last confirmation statement was made up to, which the rules
+ * take as `DeadlineFacts.csMadeUpTo`, in the order of 07 §24 item 7:
+ * Companies House's `cs_last_made_up_to` while its data is fresh, then the
+ * workbook's `LAST_STATEMENT_DATE`, then none, so that the rules use the
+ * anniversary of incorporation. A date that isn't a date, or is after
+ * `today`, can't be the last one and is passed over.
+ */
+export function confirmationMadeUpTo(sources: MadeUpToSources, today: CivilDate): CivilDate | null {
+  const usable = (date: CivilDate | null | undefined): date is CivilDate => !!date && parseCivilDate(date) !== null && compareDates(date, today) <= 0
+  const ch = sources.companiesHouse
+  if (ch && usable(ch.madeUpTo) && parseCivilDate(ch.checkedOn) && companiesHouseFresh(ch.checkedOn, today)) return ch.madeUpTo
+  if (usable(sources.workbook)) return sources.workbook
+  return null
+}
+
 /** Self Assessment (and the partnership and trust returns) online: 31 January after the tax year. */
 export function selfAssessmentDue(taxYear: string): CivilDate | null {
   const y = taxYearEndYear(taxYear)
@@ -296,6 +346,21 @@ export interface DeadlineFacts {
   payrollSchemes: ReadonlyArray<{ id: number; payeReference: string; status: PayrollStatus; cisContractor: boolean }>
   pensions: ReadonlyArray<{ id: number; provider: string | null; letterCode: string | null; dutiesStartDate: CivilDate | null; declarationDate: CivilDate | null }>
   sa: { status: SaStatus; filingRoutes: readonly FilingRoute[] } | null
+  /**
+   * The date the last confirmation statement was made up to, filled in the
+   * order of `confirmationMadeUpTo()`. When set, each statement is made up
+   * to the end of the review period after the one before
+   * (`nextConfirmationDate()`), starting from it; left out or null, they
+   * fall on the anniversaries of incorporation.
+   */
+  csMadeUpTo?: CivilDate | null
+  /**
+   * Companies House's next accounts due date (`accounts_next_due`), given
+   * only while its data is fresh (`companiesHouseFresh()`). A cross-check:
+   * the accounts deadline it is about says so when the rules give another
+   * date, and the rules' date stands (OD-27 (a)).
+   */
+  chAccountsNextDue?: CivilDate | null
 }
 
 export interface DeadlineOccurrence {
@@ -374,6 +439,67 @@ function dayAfterPreviousYearEnd(end: CivilDate, yearEnd: { month: number; day: 
 /** The start of the period of account ending on `end`: incorporation for a first period, otherwise the day after the year end before. */
 function periodOfAccountStart(end: CivilDate, yearEnd: { month: number; day: number }, incorporated: CivilDate | null): CivilDate {
   return incorporated && isFirstPeriod(end, incorporated) ? incorporated : dayAfterPreviousYearEnd(end, yearEnd)
+}
+
+/**
+ * The accounts Companies House's next due date is about, when the rules give
+ * them another date: of the year ends that could be due then, the one whose
+ * due date under these rules is nearest it (the earlier on a tie). Null when
+ * a year end's accounts are due on that very day, or there is nothing to
+ * check. Worked out from the facts alone, never from the range asked for,
+ * so the same period always reads the same.
+ */
+function accountsCrossCheck(f: DeadlineFacts): { periodEnd: CivilDate; companiesHouse: CivilDate } | null {
+  const theirs = f.chAccountsNextDue
+  if (!theirs || !parseCivilDate(theirs) || !f.yearEnd || !AT_COMPANIES_HOUSE(f)) return null
+  let best: { periodEnd: CivilDate; gap: number } | null = null
+  for (let y = yearOf(theirs) - 3; y <= yearOf(theirs); y += 1) {
+    const end = dayInYear(y, f.yearEnd.month, f.yearEnd.day)
+    if (beforeFirstPeriod(end, f.incorporationDate)) continue
+    const gap = Math.abs(daysBetween(accountsDue(end, { incorporated: f.incorporationDate }), theirs))
+    if (gap === 0) return null
+    if (!best || gap < best.gap) best = { periodEnd: end, gap }
+  }
+  return best && { periodEnd: best.periodEnd, companiesHouse: theirs }
+}
+
+/** The last made-up-to date the rules can use: a date, and not before incorporation (that can't be right, so the anniversaries are used instead). */
+function usableMadeUpTo(f: DeadlineFacts): CivilDate | null {
+  const m = f.csMadeUpTo
+  return m && parseCivilDate(m) && !(f.incorporationDate && compareDates(m, f.incorporationDate) < 0) ? m : null
+}
+
+/**
+ * The confirmation dates in the range, each with the day its review period
+ * opens and its place in the cycle (1 for the first after the anchor): from
+ * the last made-up-to date when it is known, each the end of the review
+ * period after the one before, and never that date itself or one before it
+ * (those statements have been made); otherwise each anniversary of
+ * incorporation.
+ */
+function confirmationDatesIn(f: DeadlineFacts, r: DateRange): Array<{ at: CivilDate; opensOn: CivilDate; nth: number; madeUpTo: CivilDate | null }> {
+  const out: Array<{ at: CivilDate; opensOn: CivilDate; nth: number; madeUpTo: CivilDate | null }> = []
+  const inc = f.incorporationDate
+  const madeUpTo = usableMadeUpTo(f)
+  if (madeUpTo) {
+    let previous = madeUpTo
+    for (let nth = 1; nth <= 400; nth += 1) {
+      const at = nextConfirmationDate(previous)
+      if (compareDates(at, r.to) > 0) break
+      if (compareDates(at, r.from) >= 0) out.push({ at, opensOn: addDays(previous, 1), nth, madeUpTo })
+      previous = at
+    }
+    return out
+  }
+  if (!inc) return out
+  const p = parseCivilDate(inc)!
+  for (let y = Math.max(p.year + 1, yearOf(r.from) - 1); y <= yearOf(r.to) + 1; y += 1) {
+    const at = dayInYear(y, p.month, p.day)
+    if (!inRange(at, r)) continue
+    // The first review period starts on incorporation; each later one the day after the previous made-up-to date.
+    out.push({ at, opensOn: y === p.year + 1 ? inc : addDays(dayInYear(y - 1, p.month, p.day), 1), nth: y - p.year, madeUpTo: null })
+  }
+  return out
 }
 
 /** Every year end from a year before the range to a year after it. */
@@ -456,9 +582,11 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
     if (withinService(service, o.periodEnd, o.dueDate)) out.push(o)
   }
 
-  // Accounts.
+  // Accounts, with the cross-check against Companies House's next due date.
   const accounts = serviceOf(f, 'accounts')
   if (accounts && f.yearEnd && (AT_COMPANIES_HOUSE(f) || f.type === 'charity')) {
+    const check = accountsCrossCheck(f)
+    const checked = (end: CivilDate, basis: string): string => (check && check.periodEnd === end ? `${basis}; Companies House has them due on ${d(check.companiesHouse)}: check the year end on the record` : basis)
     for (const end of yearEndsIn(f.yearEnd, range)) {
       const inc = f.incorporationDate
       if (beforeFirstPeriod(end, inc)) continue
@@ -492,11 +620,14 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
           source: '',
           dueDate: accountsDue(end, { incorporated: inc }),
           opensOn,
-          basis: long
-            ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 21 months after incorporation and 3 months after the period end (Companies House)`
-            : first
-              ? `First accounts, for ${d(inc!)} to ${d(end)}: 9 months after the period end (${who}, Companies House)`
-              : `Accounts for the year ending ${d(end)}: 9 months after the year end (${who}, Companies House)`,
+          basis: checked(
+            end,
+            long
+              ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 21 months after incorporation and 3 months after the period end (Companies House)`
+              : first
+                ? `First accounts, for ${d(inc!)} to ${d(end)}: 9 months after the period end (${who}, Companies House)`
+                : `Accounts for the year ending ${d(end)}: 9 months after the year end (${who}, Companies House)`
+          ),
           rule: rule(long ? 'accounts.first.21m3m' : 'accounts.private.9m')
         },
         accounts
@@ -544,15 +675,10 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
     }
   }
 
-  // Confirmation statement: each anniversary of incorporation.
+  // Confirmation statement: a review period after the last made-up-to date, or each anniversary of incorporation.
   const cs = serviceOf(f, 'confirmation_statement') ?? serviceOf(f, 'company_secretarial')
-  if (cs && f.incorporationDate && AT_COMPANIES_HOUSE(f)) {
-    const inc = parseCivilDate(f.incorporationDate)!
-    for (let y = Math.max(inc.year + 1, yearOf(range.from) - 1); y <= yearOf(range.to) + 1; y += 1) {
-      const at = dayInYear(y, inc.month, inc.day)
-      if (!inRange(at, range)) continue
-      // The first review period starts on incorporation; each later one the day after the previous made-up-to date.
-      const opensOn = y === inc.year + 1 ? f.incorporationDate : addDays(dayInYear(y - 1, inc.month, inc.day), 1)
+  if (cs && AT_COMPANIES_HOUSE(f)) {
+    for (const { at, opensOn, nth, madeUpTo } of confirmationDatesIn(f, range)) {
       push(
         {
           kind: 'confirmation_statement',
@@ -562,8 +688,12 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
           source: '',
           dueDate: confirmationStatementDue(at),
           opensOn,
-          basis: `Confirmation statement made up to ${d(at)}, the anniversary of incorporation: within 14 days (Companies House)`,
-          rule: rule('confirmation_statement.14d')
+          basis: !madeUpTo
+            ? `Confirmation statement made up to ${d(at)}, the anniversary of incorporation: within 14 days (Companies House)`
+            : nth === 1
+              ? `Confirmation statement made up to ${d(at)}, a year after the last one, made up to ${d(madeUpTo)}: within 14 days (Companies House)`
+              : `Confirmation statement made up to ${d(at)}, a year after the one before (the last one was made up to ${d(madeUpTo)}): within 14 days (Companies House)`,
+          rule: rule(madeUpTo ? 'confirmation_statement.made_up_to.14d' : 'confirmation_statement.14d')
         },
         cs
       )
@@ -785,7 +915,7 @@ export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
   if (has('confirmation_statement') || has('company_secretarial')) {
     if (!AT_COMPANIES_HOUSE(f)) {
       if (has('confirmation_statement')) out.push({ service: 'confirmation_statement', kind: 'confirmation_statement', need: 'Confirmation statements are for companies and LLPs: check the type of client, or the service.', fix: 'services' })
-    } else if (!f.incorporationDate) {
+    } else if (!f.incorporationDate && !usableMadeUpTo(f)) {
       out.push({ service: 'confirmation_statement', kind: 'confirmation_statement', need: 'Add the incorporation date to the client’s record to work out the confirmation statement deadline.', fix: 'record' })
     }
   }
