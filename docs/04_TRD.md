@@ -367,7 +367,7 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError }
 
 `tests/contract.test.ts` checks that every channel has a handler and every handler a channel, that `audited` is only ever `false` and only on writes, and that `allowWhenReadOnly` is only ever `true`.
 
-Counted from `CHANNELS` on 28 Oct 2026 (running `src/shared/ipc/contract.ts` under `tsx`):
+Counted from `CHANNELS` on 3 Nov 2026 (running `src/shared/ipc/contract.ts` under `tsx`):
 
 | Domain | Channels | Read | Write | `public` | `allowWhenReadOnly` | `audited: false` |
 |---|---|---|---|---|---|---|
@@ -377,7 +377,7 @@ Counted from `CHANNELS` on 28 Oct 2026 (running `src/shared/ipc/contract.ts` und
 | licence | 6 | 4 | 2 | `licence.status` | `licence.activate`, `licence.chooseTrial` | — |
 | backup | 19 | 6 | 13 | `backup.chooseFile`, `backup.restoreFile`, `backup.restartToRestore`, `unlock.status`, `unlock.submit`, `unlock.quit` | 13 | `backup.restartToRestore`, `unlock.submit`, `unlock.quit` |
 | clients | 38 | 11 | 27 | — | `clients.reveal` | — |
-| compliance | 18 | 8 | 10 | — | — | — |
+| compliance | 19 | 9 | 10 | — | — | — |
 | work | 35 | 15 | 20 | — | `invoices.savePdf`, `invoices.print` | — |
 | aml | 15 | 9 | 6 | — | `aml.reveal`, `audit.exportCsv` | — |
 | comms | 31 | 14 | 17 | — | — | — |
@@ -386,7 +386,7 @@ Counted from `CHANNELS` on 28 Oct 2026 (running `src/shared/ipc/contract.ts` und
 | insights | 12 | 7 | 5 | — | 5 (`notifications.*`) | 4 (`notifications.refresh`, `markRead`, `markDone`, `reopen`) |
 | analytics | 7 | 5 | 2 | — | `risk.exportCsv`, `reports.exportPdf` | — |
 | integrations | 21 | 13 | 8 | — | — | `assistant.chat`, `assistant.deleteConversation` |
-| **Total** | **278** | **119** | **159** | **21** | **57** | **15** |
+| **Total** | **279** | **120** | **159** | **21** | **57** | **15** |
 
 Of the public channels, 11 are writes: `appearance.set`, `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `backup.restoreFile`, `backup.restartToRestore`, `unlock.submit`, `unlock.quit`. Two public channels carry an explicit guard of their own:
 
@@ -464,7 +464,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | 4 | Conversions | One-time re-sealing of values under an older scheme; `CONVERSIONS` is empty in this build | `startup/conversions.ts` |
 | 5 | Licence | `startLicence()`: read and heal every marker copy, start the trial on first run, seal the high-water time, set the gate the registry asks | `licence/startup.ts`, `licence/boot.ts` |
 | 6 | Handlers | `registerAllHandlers()` in the order system, appearance, auth, licence, backup, clients, compliance, work, aml, comms, references, import, insights, analytics, integrations; then `registerCrossDomainSources()`; then `installIpc(ipcMain, …, { isTrustedSender })` | `ipc/register-all.ts`; `index.ts:131-136` |
-| 7 | Wiring report | Logs any channel without a handler ("all 278 channels have handlers" otherwise) | `:139-147` |
+| 7 | Wiring report | Logs any channel without a handler ("all 279 channels have handlers" otherwise) | `:139-147` |
 | 8 | Main window | Offline spell-check installed; app menu; permission handlers (deny all but `clipboard-sanitized-write`); `createMainWindow()` with the saved theme's background; event target set | `:150-178` |
 | 9 | Background jobs | `startJobs()` | `:181-184` |
 
@@ -720,7 +720,7 @@ Set in `electron-builder.yml` (`electronFuses`) and read back from the pass 19 p
 |---|---|---|
 | CORS | **None, and none applies.** The page's own reach is limited by CSP `connect-src 'self'` (no network from the renderer). All network calls are made by the main process. | current |
 | Origin check on API calls | `isTrustedSender` (top frame of the exact app page) before every IPC call | current |
-| API surface | One bridge, `window.aeterna`; 278 typed channels; preload refuses anything else | current |
+| API surface | One bridge, `window.aeterna`; 279 typed channels; preload refuses anything else | current |
 | Row-Level Security | **None (SQLite).** `policy.ts` in the main process (§8.7) | current |
 | Session cookies or JWT | **None.** Session bound to `webContents.id` in main memory (§8.3); no token in the renderer | current |
 | Rate limiting | Lockout per account; invite attempts per window; vault pause; Companies House client-side limiter | current |
@@ -1029,7 +1029,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-06 | Toolchain | `engines` `>=22` looser than tool minimums (22.12, and 22.22.2 for jsdom); tests run on Electron's Node 24.14.1, outside jsdom's range; no `.nvmrc` | True minimum in `engines`, `.nvmrc`, jsdom range resolved | Low |
 | GAP-TRD-07 | TypeScript | No `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`; `.mjs` scripts and e2e not type-checked | Turn on the flags; check JS scripts | Low |
 | GAP-TRD-08 | Architecture | Boundaries partly lint-enforced: bare Node built-ins in renderer and shared, preload → main, main-internal layering and cycles not checked | Extend lint rules; add a cycle and layer check | Low |
-| GAP-TRD-09 | IPC | No runtime request schema; validation by hand per handler | Schema per channel in `dispatch()`, or a malformed-input test over all 278 channels | Medium |
+| GAP-TRD-09 | IPC | No runtime request schema; validation by hand per handler | Schema per channel in `dispatch()`, or a malformed-input test over all 279 channels | Medium |
 | GAP-TRD-10 | Performance | Synchronous scrypt (sign-in about 100 ms, vault about 0.5 s) and SQLite on the main thread block IPC | Async scrypt or a worker; a main-thread budget in `06_Plan` | Low |
 | GAP-TRD-11 | CSP | `style-src 'unsafe-inline'`; CSP as a meta tag only | Remove, or record as an accepted risk; header with GAP-TRD-12 | Low |
 | GAP-TRD-12 | Electron | Renderer served from `file://`; `grantFileProtocolExtraPrivileges` fuse on | Custom privileged scheme; fuse off | Medium |

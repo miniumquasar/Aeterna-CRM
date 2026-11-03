@@ -1,8 +1,9 @@
 /**
- * IPC handlers for the compliance domain: deadlines, the HMRC submissions
- * log and onboarding gaps. The rules live in src/main/records/compliance/;
- * every handler names the person signed in, and every write is audited
- * there in the same transaction.
+ * IPC handlers for the compliance domain: deadlines, the deadline health
+ * check, the HMRC submissions log and onboarding gaps. The rules live in
+ * src/main/records/compliance/; every handler names the person signed in,
+ * and every write is audited there in the same transaction. The health
+ * check is read-only, for managers and partners.
  *
  * Registering also: listens to every change to a client (deadlines are
  * worked out again, open ones follow a reassigned client, onboarding marks
@@ -15,6 +16,7 @@
 import { registerPersonLinkCheck } from '../auth'
 import type { Db } from '../db/connection'
 import { SYSTEM_ACTOR } from '../access/audit'
+import { requireRole } from '../access/policy'
 import { intervalJob, registerJob } from '../jobs'
 import { registerClientDeleteCheck } from '../records/clients'
 import {
@@ -29,6 +31,7 @@ import {
   regenerateAllDeadlines,
   reopenDeadline
 } from '../records/compliance/deadlines'
+import { deadlineHealth } from '../records/compliance/health'
 import { deleteSubmission, getSubmission, listSubmissions, saveSubmission } from '../records/compliance/hmrc'
 import { listenToClients } from '../records/compliance/listeners'
 import { clientGaps, gapsWorklist, markGap, recheckGaps, unmarkGap } from '../records/compliance/onboarding'
@@ -85,6 +88,10 @@ export function registerComplianceHandlers(): void {
   handle('deadlines.reopen', (req, ctx) => reopenDeadline(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.assign', (req, ctx) => assignDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.recheck', (req, ctx) => recheckDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.health', (_req, ctx) => {
+    requireRole(ctx.actor, 'manager', 'run the deadline health check')
+    return deadlineHealth(ctx.db, ctx.now())
+  })
 
   // ── HMRC submissions ──────────────────────────────────────────────────────
   handle('hmrc.list', (req, ctx) => listSubmissions(ctx.db, ctx.requireActor(), req))
