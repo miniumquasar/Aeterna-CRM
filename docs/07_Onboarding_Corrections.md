@@ -691,6 +691,19 @@ GROUP BY a.kind;
 
 Twenty further checks (year end missing, confirmation statement off the Companies House cycle, SA-registered people with no route, PAYE schemes that give nothing, CT evidence with no CT service, period ends worked back from a due date after the 7th, and so on) are specified with C6.18. The record of a run goes to `PASSES.md` as counts only.
 
+C6.18 (`deadlineHealth()`, `src/main/records/compliance/health.ts`, P7.18) runs H1–H8 with London's day in place of `date('now')`, and these six, over live clients, each by a stable id:
+
+| Id | Cause | Counts |
+|---|---|---|
+| `year_end_missing` | DC-13 | Clients with no year end whose running service needs one: accounts (company, LLP, charity), Corporation Tax (company, charity) or VAT with the annual stagger; broken down by the kind it blocks |
+| `cs_off_cycle` | DC-9 | Clients with an open confirmation statement made up to a date after the last made-up-to date Companies House holds that is not the end of a review period counted on from it; only where Companies House's data is fresh, read through the fact sources (`registerDeadlineFactSource`) |
+| `sa_no_route` | DC-15 | Individuals and sole traders registered for Self Assessment with no running Self Assessment service and no `own_agent` filing route, so no return is worked out |
+| `paye_gives_nothing` | DC-16 | PAYE schemes of `unknown` status on a client with no running payroll service and no running scheme, so no payroll year end is worked out |
+| `ct_without_service` | DC-11 | Clients with a Corporation Tax UTR or imported CT600 or CT payment rows, and no Corporation Tax service at all |
+| `vat_period_month_out` | DC-14 | Imported VAT returns due no later than a month after their period end, which no VAT return is: the period end was worked back from a due date after the 7th (accounts that lost the month end show as near misses in H8) |
+
+Later checks are added with the tasks that make what they count: OD-46's H9–H18 (§36) and §29.3's data readiness counts (P8.64b).
+
 ---
 
 ## 24. Making the current and next period appear without HMRC (target)
