@@ -125,18 +125,21 @@ export interface TaskListQuery {
   assignee?: TaskAssigneeFilter | null
   clientId?: number | null
   priority?: TaskPriority | null
-  /** The title, notes, or the client's name or code. */
+  /** The title, notes, the client's name or code, or the deadline's name. */
   search?: string
   /** Default 500, at most 2,000. */
   limit?: number
+  /** The tasks to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export const DEFAULT_WORK_LIMIT = 500
 export const MAX_WORK_LIMIT = 2000
 
 export interface TaskFacets {
-  /** Open tasks in each group, with the search, client and priority applied (the assignee filter left out). */
+  /** Open tasks in each group, with the search, client, priority and assignee filters applied; all 0 in the done view. */
   groups: Record<TaskGroup, number>
+  /** Tasks given to the person. This, `unassigned` and `people` have the search, client and priority applied, the assignee filter left out. */
   mine: number
   unassigned: number
   people: Array<PersonRef & { count: number }>
@@ -144,6 +147,7 @@ export interface TaskFacets {
 
 export interface TaskList {
   rows: TaskRow[]
+  /** Every task the view, filters and search find, not only the page in `rows`. */
   total: number
   facets: TaskFacets
   today: CivilDate

@@ -103,7 +103,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Delete an AML check (only after 5-year retention) | — | — | Yes | `checks.ts:597`, `:183` |
 | Work data issues | Own clients' | All, incl. practice issues | All | `src/main/records/aml/issues.ts` |
 | Read, check and export the audit log | — | Yes | Yes | `audit-log.ts:209`, `:237`, `:292` |
-| Tasks: see/assign | Own clients', own tasks; assign only on own clients | All | All | `src/main/records/work/tasks.ts` (header, `:543`) |
+| Tasks: see/assign | Own clients', own tasks; assign only on own clients | All | All | `src/main/records/work/tasks.ts` (header, `:589`) |
 | WIP, invoices, receipts: record and change | Own | All | All | `wip.ts`, `invoices.ts`, `receipts.ts` |
 | Delete a draft invoice | Own | All | All | `invoices.ts:591` |
 | Delete an issued invoice / credit note, a receipt, a WIP entry | — | — | Yes | `invoices.ts:591`, `receipts.ts:204`, `wip.ts:338` |
@@ -307,7 +307,7 @@ Acceptance criteria:
 | US-WRK-04 | As a partner, I want what each client owes worked out the same way on every screen, aged. |
 
 Acceptance criteria:
-- Task statuses open, in progress, done, cancelled (cancelled is never open); priorities urgent, high, normal, low; grouped overdue, today, next 7 days, later, no date (`TASK_STATUSES`, `TASK_PRIORITIES`, `TASK_GROUPS`, `src/shared/contracts/work.ts:40-67`). A member of staff can only be given a task on a client they look after; open tasks follow a reassigned client (`tasks.ts` header). Mark done offers Undo (`screens/work/TaskTable.tsx`).
+- Task statuses open, in progress, done, cancelled (cancelled is never open); priorities urgent, high, normal, low; grouped overdue, today, next 7 days, later, no date (`TASK_STATUSES`, `TASK_PRIORITIES`, `TASK_GROUPS`, `src/shared/contracts/work.ts:40-67`). A member of staff can only be given a task on a client they look after; open tasks follow a reassigned client (`tasks.ts` header). Mark done offers Undo (`screens/work/TaskTable.tsx`). The Tasks list is filtered (view, client, priority, person), searched (title, notes, client name and code, the deadline as the screen names it), sorted, counted and paged in SQL: `total` counts every match, the chips' counts are `GROUP BY` queries over every match, and `limit` and `offset` choose the page (`listTasks`, P2.15).
 - WIP: time (minutes at an hourly rate) or fixed fee, in whole pence, billable or not; views unbilled, billed, not billable, all; an entry on an invoice can't be changed (`wip.ts`; `WIP_KINDS`, `WIP_VIEWS`). The list is filtered, searched (description, client name and code, service label, who did it, invoice number), counted and paged in SQL: `total` counts every match, and `limit` and `offset` choose the page (`listWip`, P2.14).
 - Invoices: draft → issued (number from the practice's prefix and next number, never reused) → open → paid or cancelled; issued lines are fixed; cancelled keeps its number and unbills its WIP; an invoice with an issued credit note against it can't be cancelled (`invoices.ts` header). VAT rates standard 20 %, reduced 5 %, zero, exempt (`VAT_RATE_PERCENT`). Print and save as PDF, both open while read-only (`invoices.print`, `invoices.savePdf`).
 - Receipts: optionally for one invoice; below zero for a refund; methods bank transfer, card, direct debit, cheque, cash, other (`receipts.ts`; `RECEIPT_METHODS`).

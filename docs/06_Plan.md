@@ -1126,7 +1126,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
 
 - [ ] P2.15 Search, count and page tasks in SQL
   - Why: R-05 (`tasks.ts:226-227`)
-  - Files: `src/main/records/work/tasks.ts`, `tests/main/work/tasks.test.ts`
+  - Files: `src/main/records/work/tasks.ts`, `tests/main/work/tasks.test.ts`, `src/shared/contracts/work.ts` (`TaskListQuery` gains `offset`, as `WipListQuery` did in P2.14)
   - Depends on: P2.14
   - Acceptance: as P2.14, including the assignee filter (`matchesAssignee`, `tasks.ts:152`) and facets as `GROUP BY` queries.
   - Verify: `npm test -- tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
