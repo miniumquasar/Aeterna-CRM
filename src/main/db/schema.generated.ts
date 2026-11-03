@@ -1249,6 +1249,7 @@ export const SCHEMA: readonly TableDescription[] = [
     ],
     indexes: [
       { name: 'payroll_schemes_client', unique: false, origin: 'index', columns: ['client_id'], partial: false, sql: 'CREATE INDEX payroll_schemes_client ON payroll_schemes(client_id)' },
+      { name: 'payroll_schemes_contact', unique: false, origin: 'index', columns: ['payroll_contact_id'], partial: true, sql: 'CREATE INDEX payroll_schemes_contact ON payroll_schemes(payroll_contact_id) WHERE payroll_contact_id IS NOT NULL' },
       { name: 'payroll_schemes_one_reference', unique: true, origin: 'index', columns: ['client_id', null], partial: false, sql: 'CREATE UNIQUE INDEX payroll_schemes_one_reference ON payroll_schemes(client_id, upper(paye_reference))' }
     ]
   },

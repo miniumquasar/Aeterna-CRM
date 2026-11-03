@@ -1,10 +1,47 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { openMemoryDatabase } from '@main/db/connection'
+import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
 import { addClient, createTestDb } from '../helpers/db'
+
+/** The root page of a table or index, which EXPLAIN's Open opcodes name. */
+function rootPageOf(db: Db, type: 'table' | 'index', name: string): number | undefined {
+  return db.prepare('SELECT rootpage FROM sqlite_schema WHERE type = ? AND name = ?').pluck().get(type, name) as number | undefined
+}
+
+/**
+ * The root pages a statement seeks into and the ones it scans from the start,
+ * foreign-key actions included. EXPLAIN lists the main program, then each
+ * foreign-key action as a sub-program whose addresses start again at 0. A SET
+ * NULL rewrites the column, so its sub-program opens the column's index to
+ * maintain it either way: what shows the look-up uses the index is a seek on a
+ * cursor opened on it, and no Rewind (a full scan) on one opened on the table.
+ */
+function seeksAndScans(db: Db, statement: string): { seeks: number[]; scans: number[] } {
+  const ops = db.prepare(`EXPLAIN ${statement}`).all(1) as Array<{ addr: number; opcode: string; p1: number; p2: number; p3: number }>
+  const programs: Array<typeof ops> = []
+  for (const op of ops) {
+    if (op.addr === 0) programs.push([])
+    programs[programs.length - 1].push(op)
+  }
+  const seeks: number[] = []
+  const scans: number[] = []
+  for (const program of programs) {
+    // Cursor numbers are a program's own and may be opened again on something else, so follow them in order.
+    const cursorRoot = new Map<number, number>()
+    for (const op of program) {
+      if ((op.opcode === 'OpenRead' || op.opcode === 'OpenWrite') && op.p3 === 0) cursorRoot.set(op.p1, op.p2)
+      else if (op.opcode.startsWith('Open')) cursorRoot.delete(op.p1)
+      const root = cursorRoot.get(op.p1)
+      if (root === undefined) continue
+      if (op.opcode.startsWith('Seek')) seeks.push(root)
+      if (op.opcode === 'Rewind') scans.push(root)
+    }
+  }
+  return { seeks, scans }
+}
 
 describe('the core schema', () => {
   it('refuses values the CHECK constraints rule out', () => {
@@ -94,34 +131,10 @@ describe('the conversation index a client delete walks', () => {
 
   it('searches that index, and never scans the table, in DELETE FROM clients', () => {
     const { db } = createTestDb()
-    const rootOf = (type: string, name: string): number | undefined =>
-      db.prepare('SELECT rootpage FROM sqlite_schema WHERE type = ? AND name = ?').pluck().get(type, name) as number | undefined
-    const index = rootOf('index', 'assistant_conversations_client')
-    const table = rootOf('table', 'assistant_conversations')
+    const index = rootPageOf(db, 'index', 'assistant_conversations_client')
+    const table = rootPageOf(db, 'table', 'assistant_conversations')
     expect(index, 'the index assistant_conversations_client exists').toBeGreaterThan(0)
-    // EXPLAIN lists the main program, then each foreign-key action as a sub-program whose addresses start again at 0.
-    // A SET NULL rewrites client_id, so its sub-program opens the index to maintain it either way: what shows the
-    // look-up uses it is a seek on a cursor opened on the index, and no Rewind (a full scan) on one opened on the table.
-    const ops = db.prepare('EXPLAIN DELETE FROM clients WHERE id = ?').all(1) as Array<{ addr: number; opcode: string; p1: number; p2: number; p3: number }>
-    const programs: Array<typeof ops> = []
-    for (const op of ops) {
-      if (op.addr === 0) programs.push([])
-      programs[programs.length - 1].push(op)
-    }
-    const seeks: number[] = []
-    const scans: number[] = []
-    for (const program of programs) {
-      // Cursor numbers are a program's own and may be opened again on something else, so follow them in order.
-      const cursorRoot = new Map<number, number>()
-      for (const op of program) {
-        if ((op.opcode === 'OpenRead' || op.opcode === 'OpenWrite') && op.p3 === 0) cursorRoot.set(op.p1, op.p2)
-        else if (op.opcode.startsWith('Open')) cursorRoot.delete(op.p1)
-        const root = cursorRoot.get(op.p1)
-        if (root === undefined) continue
-        if (op.opcode.startsWith('Seek')) seeks.push(root)
-        if (op.opcode === 'Rewind') scans.push(root)
-      }
-    }
+    const { seeks, scans } = seeksAndScans(db, 'DELETE FROM clients WHERE id = ?')
     expect(seeks).toContain(index)
     expect(scans).not.toContain(table)
   })
@@ -132,6 +145,43 @@ describe('the conversation index a client delete walks', () => {
     const id = Number(db.prepare('INSERT INTO assistant_conversations (user_id, client_id, title) VALUES (?, ?, ?)').run(users.staff.id, clientId, 'About the client').lastInsertRowid)
     db.prepare('DELETE FROM clients WHERE id = ?').run(clientId)
     expect(db.prepare('SELECT client_id FROM assistant_conversations WHERE id = ?').pluck().get(id)).toBeNull()
+  })
+})
+
+/**
+ * Removing a contact clears it as the payroll contact of the client's PAYE
+ * schemes (ON DELETE SET NULL), and SQLite finds them by payroll_contact_id.
+ * Without 0411_payroll_contact_index's index that scans the whole table on
+ * every contact delete (R-11).
+ */
+describe('the PAYE scheme index a contact delete walks', () => {
+  it("finds a contact's PAYE schemes through payroll_schemes_contact", () => {
+    const { db } = createTestDb()
+    const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM payroll_schemes WHERE payroll_contact_id = ?').all(1) as Array<{ detail: string }>
+    expect(plan.map((step) => step.detail)).toEqual([
+      expect.stringMatching(/^SEARCH payroll_schemes USING (COVERING )?INDEX payroll_schemes_contact \(payroll_contact_id=\?\)$/)
+    ])
+  })
+
+  it('searches that index, and never scans the table, in DELETE FROM client_contacts', () => {
+    const { db } = createTestDb()
+    const index = rootPageOf(db, 'index', 'payroll_schemes_contact')
+    const table = rootPageOf(db, 'table', 'payroll_schemes')
+    expect(index, 'the index payroll_schemes_contact exists').toBeGreaterThan(0)
+    const { seeks, scans } = seeksAndScans(db, 'DELETE FROM client_contacts WHERE id = ?')
+    expect(seeks).toContain(index)
+    expect(scans).not.toContain(table)
+  })
+
+  it('keeps the scheme and clears its payroll contact when the contact goes', () => {
+    const { db } = createTestDb()
+    const clientId = addClient(db)
+    const contactId = Number(db.prepare('INSERT INTO client_contacts (client_id, name) VALUES (?, ?)').run(clientId, 'Payroll Clerk').lastInsertRowid)
+    const id = Number(
+      db.prepare('INSERT INTO payroll_schemes (client_id, paye_reference, payroll_contact_id) VALUES (?, ?, ?)').run(clientId, '123/AB45678', contactId).lastInsertRowid
+    )
+    db.prepare('DELETE FROM client_contacts WHERE id = ?').run(contactId)
+    expect(db.prepare('SELECT payroll_contact_id FROM payroll_schemes WHERE id = ?').pluck().get(id)).toBeNull()
   })
 })
 
