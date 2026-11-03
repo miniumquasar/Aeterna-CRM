@@ -16,7 +16,8 @@
  *   vatReturnDue(periodEnd)                     1 month and 7 days
  *   confirmationStatementDue(confirmationDate)  14 days
  *   nextConfirmationDate(lastMadeUpTo)          the end of the 12 months starting the day after it (CA 2006 s853A)
- *   confirmationMadeUpTo(sources, today)        the last made-up-to date (csMadeUpTo): Companies House's while fresh, then the workbook's
+ *   confirmationMadeUpTo(sources, today)        the last made-up-to date (csMadeUpTo): the later of Companies House's while fresh and
+ *                                               the latest filed statement's, then the workbook's
  *   selfAssessmentDue(taxYear)                  31 January after the tax year
  *   p11dDue(taxYear)                            6 July after the tax year
  *   payrollYearEndDue(taxYear)                  19 April after the tax year
@@ -267,22 +268,33 @@ export function companiesHouseFresh(checkedOn: CivilDate, today: CivilDate): boo
 export interface MadeUpToSources {
   /** Companies House's `cs_last_made_up_to`, with the day the daily check last read it (`checked_at`, in London). */
   companiesHouse?: { madeUpTo: CivilDate | null; checkedOn: CivilDate } | null
+  /**
+   * The period end of the client's latest confirmation statement marked
+   * filed: the date it was made up to, recorded when it was marked filed
+   * (C15.5c), so a statement filed early moves the cycle before Companies
+   * House's data shows it.
+   */
+  filed?: CivilDate | null
   /** The workbook's `LAST_STATEMENT_DATE`. */
   workbook?: CivilDate | null
 }
 
 /**
  * The date the last confirmation statement was made up to, which the rules
- * take as `DeadlineFacts.csMadeUpTo`, in the order of 07 §24 item 7:
- * Companies House's `cs_last_made_up_to` while its data is fresh, then the
- * workbook's `LAST_STATEMENT_DATE`, then none, so that the rules use the
- * anniversary of incorporation. A date that isn't a date, or is after
- * `today`, can't be the last one and is passed over.
+ * take as `DeadlineFacts.csMadeUpTo`, in the order of 07 §24 item 7: the
+ * later of Companies House's `cs_last_made_up_to`, while its data is fresh,
+ * and the latest filed statement's period end; then the workbook's
+ * `LAST_STATEMENT_DATE`; then none, so that the rules use the anniversary
+ * of incorporation. A date that isn't a date, or is after `today`, can't be
+ * the last one and is passed over.
  */
 export function confirmationMadeUpTo(sources: MadeUpToSources, today: CivilDate): CivilDate | null {
   const usable = (date: CivilDate | null | undefined): date is CivilDate => !!date && parseCivilDate(date) !== null && compareDates(date, today) <= 0
   const ch = sources.companiesHouse
-  if (ch && usable(ch.madeUpTo) && parseCivilDate(ch.checkedOn) && companiesHouseFresh(ch.checkedOn, today)) return ch.madeUpTo
+  const register = ch && usable(ch.madeUpTo) && parseCivilDate(ch.checkedOn) && companiesHouseFresh(ch.checkedOn, today) ? ch.madeUpTo : null
+  const filed = usable(sources.filed) ? sources.filed : null
+  if (register !== null && filed !== null) return compareDates(register, filed) >= 0 ? register : filed
+  if (register !== null || filed !== null) return register ?? filed
   if (usable(sources.workbook)) return sources.workbook
   return null
 }

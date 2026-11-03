@@ -156,3 +156,90 @@ describe('facts other domains supply to the deadline rules', () => {
     expect(p.deadlines(birch).filter((r) => r.kind === 'confirmation_statement').map((r) => r.period_end)).toEqual(['2027-06-02'])
   })
 })
+
+describe('the last made-up-to date: the later of Companies House’s and the latest statement filed (C15.5c)', () => {
+  let p: Practice
+  afterEach(() => clearDeadlineFactSources())
+  beforeEach(() => {
+    p = practice()
+  })
+
+  const statements = (clientId: number): Array<[number, string, string, string]> =>
+    p
+      .deadlines(clientId)
+      .filter((r) => r.kind === 'confirmation_statement')
+      .map((r) => [r.id, r.period_end, r.due_date, r.status])
+
+  it('orders the sources: the later of Companies House’s while fresh and the filed one, then the workbook’s, then none', () => {
+    const fresh = { madeUpTo: '2026-08-01', checkedOn: TODAY }
+    expect(confirmationMadeUpTo({ companiesHouse: fresh, filed: '2026-10-01', workbook: '2026-09-01' }, TODAY)).toBe('2026-10-01')
+    expect(confirmationMadeUpTo({ companiesHouse: fresh, filed: '2026-07-01', workbook: '2026-09-01' }, TODAY)).toBe('2026-08-01')
+    expect(confirmationMadeUpTo({ filed: '2026-07-01', workbook: '2026-09-01' }, TODAY)).toBe('2026-07-01')
+    // Companies House's data checked 56 days ago is stale: the filed one alone.
+    expect(confirmationMadeUpTo({ companiesHouse: { madeUpTo: '2026-08-01', checkedOn: '2026-09-01' }, filed: '2026-07-01' }, TODAY)).toBe('2026-07-01')
+    // A filed date after today, or one that isn't a date, can't be the last one.
+    expect(confirmationMadeUpTo({ companiesHouse: fresh, filed: '2026-11-01' }, TODAY)).toBe('2026-08-01')
+    expect(confirmationMadeUpTo({ filed: '2026-02-30', workbook: '2026-09-01' }, TODAY)).toBe('2026-09-01')
+    expect(confirmationMadeUpTo({ filed: null }, TODAY)).toBeNull()
+  })
+
+  it('gives the rules the later of what a source supplies and the statement last marked filed, and keeps the source’s own', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', ALDER, ['confirmation_statement'])
+    const factsOf = (): { rules: string | null | undefined; supplied: string | null | undefined } => {
+      const f = loadFacts(p.db, [clientFactsRow(p.db, alder)!], NOW).get(alder)!
+      return { rules: deadlineFacts(f).csMadeUpTo, supplied: f.supplied.csMadeUpTo }
+    }
+    expect(factsOf()).toEqual({ rules: undefined, supplied: undefined })
+    const [[id]] = statements(alder)
+    await p.ok('partner', 'deadlines.markFiled', { id, doneOn: TODAY, madeUpTo: '2026-10-01' })
+    expect(factsOf()).toEqual({ rules: '2026-10-01', supplied: undefined })
+    // Companies House hasn't caught up: the filing's date is the later.
+    source('integrations.test', { [alder]: { csMadeUpTo: '2025-06-02' } })
+    expect(factsOf()).toEqual({ rules: '2026-10-01', supplied: '2025-06-02' })
+    // Companies House holds a later one than the practice recorded: Companies House's.
+    clearDeadlineFactSources()
+    source('integrations.test', { [alder]: { csMadeUpTo: '2026-10-20' } })
+    expect(factsOf()).toEqual({ rules: '2026-10-20', supplied: '2026-10-20' })
+  })
+
+  it('puts the next statement a year after one filed early, not on the anniversary (anniversary 15 Mar, made up to 1 Nov 2026)', async () => {
+    const birch = await p.client('Birch Joinery Ltd', { incorporationDate: '2014-03-15', companyNumber: '07654321' }, ['confirmation_statement'])
+    const [[id, periodEnd, dueDate]] = statements(birch)
+    expect([periodEnd, dueDate]).toEqual(['2027-03-15', '2027-03-29'])
+    // Filed early on 1 November 2026, made up to that day, with no Companies House data.
+    p.setNow(new Date('2026-11-01T10:00:00Z'))
+    await p.ok('partner', 'deadlines.markFiled', { id, doneOn: '2026-11-01' })
+    regenerateDeadlines(p.db, birch, { actor: partner, now: new Date('2026-11-01T10:00:00Z') })
+    // No second statement for the year on the old anniversary. (The next one, due 15 Nov 2027, isn't due within the year ahead yet: P7.28's rule (c) adds it at once.)
+    expect(statements(birch)).toEqual([[id, '2026-11-01', '2027-03-29', 'filed']])
+    // A fortnight later, the practice's check puts it on the list: made up to 1 Nov 2027, due 15 Nov 2027.
+    regenerateAllDeadlines(p.db, { actor: partner, now: new Date('2026-11-15T10:00:00Z') })
+    const [filed, next] = statements(birch)
+    expect(filed).toEqual([id, '2026-11-01', '2027-03-29', 'filed'])
+    expect(next.slice(1)).toEqual(['2027-11-01', '2027-11-15', 'open'])
+    expect(p.db.prepare('SELECT basis FROM deadlines WHERE id = ?').get(next[0])).toEqual({
+      basis: 'Confirmation statement made up to 1 Nov 2027, a year after the last one, made up to 1 Nov 2026: within 14 days (Companies House)'
+    })
+  })
+
+  it('moves an open statement already on the old anniversary onto the new cycle, on the same row, never a second one', async () => {
+    // Incorporated on 1 October 2014: the statement made up to 1 Oct 2026 is overdue, and the one to 1 Oct 2027 is due within the year.
+    const cedar = await p.client('Cedar Joinery Ltd', { incorporationDate: '2014-10-01', companyNumber: '07111111' }, ['confirmation_statement'])
+    const [[overdue, first], [successor, second, secondDue]] = statements(cedar)
+    expect([first, second, secondDue]).toEqual(['2026-10-01', '2027-10-01', '2027-10-15'])
+    // It was in fact filed on 20 September, early, made up to that day: recorded now.
+    const r = await p.ok('partner', 'deadlines.markFiled', { id: overdue, doneOn: '2026-09-20' })
+    expect(r.deadline.periodEnd).toBe('2026-09-20')
+    regenerateDeadlines(p.db, cedar, { actor: partner, now: NOW })
+    expect(statements(cedar)).toEqual([
+      [overdue, '2026-09-20', '2026-10-15', 'filed'],
+      [successor, '2027-09-20', '2027-10-04', 'open']
+    ])
+    expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Cedar Joinery Ltd’s deadlines again: moved 1')
+    // Again, nothing to do.
+    const regenerated = p.audit('deadlines.regenerate').length
+    regenerateAllDeadlines(p.db, { actor: partner, now: NOW })
+    expect(p.audit('deadlines.regenerate')).toHaveLength(regenerated)
+    expect(statements(cedar)).toHaveLength(2)
+  })
+})
