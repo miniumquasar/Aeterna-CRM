@@ -7,22 +7,24 @@
  * arranged on the client through the channels, signed in as a partner; a
  * data issue is raised the way the other domains raise one, and the audit
  * log's CSV is saved through a stand-in for the save dialog.
- * onboarding.recheck is still pending in the access matrix: a member of
- * staff's recheck tidies every client's marks (P1.44a).
+ * A member of staff's onboarding recheck tidies the marks of only the
+ * clients assigned to them, so nothing about anyone else's is recorded in
+ * their name, where their Activity would show it (P1.44a).
  * Made-up data only.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, describe, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
 import { raiseIssue } from '@main/access/issues'
 import { setBackupPlatform } from '@main/backup/platform'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
-import { checkClientScoping, proveClientScoping, type ScopeKit } from '../../helpers/access'
+import { SCOPE_AT, checkClientScoping, proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
+import { registerAllForTest } from '../../helpers/ipc'
 
 /** Where the audit log's CSV exports go: one folder for the file, removed at the end. */
 const exportsDir = mkdtempSync(join(tmpdir(), 'aeterna-access-'))
@@ -81,6 +83,12 @@ const check = (k: ScopeKit, outcome: 'verified' | 'pending' = 'verified') =>
       outcome
     }
   })
+
+/** A mark made by hand on the client's AML requirement, which its verified check now covers: the next recheck drops it. */
+async function coveredMark(k: ScopeKit): Promise<void> {
+  await seed(k, 'onboarding.mark', { clientId: k.clientId, requirement: 'aml_check', status: 'provided' })
+  await check(k)
+}
 
 /** A data issue on the client, as the reference checks raise one. */
 const issue = (k: ScopeKit): number =>
@@ -155,6 +163,13 @@ proveClientScoping({
       return { clientId: k.clientId, requirement: 'email' }
     },
     shows: 'refused'
+  },
+  // Only those who may see the client tidy its mark.
+  'onboarding.recheck': {
+    arrange: async (k) => {
+      await coveredMark(k)
+    },
+    shows: (r) => r.marksSettled > 0
   },
 
   // ── AML checks ──
@@ -276,4 +291,28 @@ describe('client scoping, by a second route', () => {
       },
       shows: (list, k) => list.rows.some((r) => r.client?.id === k.clientId)
     }))
+})
+
+describe('a recheck of the onboarding gaps', () => {
+  it('tidies the marks of only the clients the person may see, recording nothing in their name about anyone else’s', async () => {
+    for (const who of ['outsider', 'staff', 'manager'] as const) {
+      registerAllForTest()
+      const k = scopeKit()
+      await coveredMark(k)
+      k.signInAs(who)
+      const r = await k.ipc.ok('onboarding.recheck', undefined)
+      const day = await k.ipc.ok('activity.day', {})
+      const marks = (k.db.prepare('SELECT count(*) AS n FROM onboarding_marks WHERE client_id = ?').get(k.clientId) as { n: number }).n
+      const noted = (await seed(k, 'onboarding.gaps', undefined)).checkedAt
+      if (who === 'outsider') {
+        expect({ settled: r.marksSettled, marks, noted }, who).toEqual({ settled: 0, marks: 1, noted: null })
+        expect(day.items.length, who).toBeGreaterThan(0)
+        expect(day.items.filter((i) => i.client?.id === k.clientId || i.summary.includes(nameOf(k))), who).toEqual([])
+      } else {
+        // Sam's covers his own clients only, so the time every client was checked waits for a manager's or a partner's.
+        expect({ settled: r.marksSettled, marks, noted }, who).toEqual({ settled: 1, marks: 0, noted: who === 'manager' ? new Date(SCOPE_AT).toISOString() : null })
+        expect(day.items.some((i) => i.client?.id === k.clientId), who).toBe(true)
+      }
+    }
+  })
 })

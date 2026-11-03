@@ -154,7 +154,7 @@ const ACCESS = {
   'onboarding.forClient': 'client-scoped',
   'onboarding.mark': 'client-scoped',
   'onboarding.unmark': 'client-scoped',
-  'onboarding.recheck': 'client-scoped', // rechecks every client’s gaps
+  'onboarding.recheck': 'client-scoped', // tidies the marks of the clients the person may see
   // work
   'tasks.list': 'client-scoped',
   'tasks.get': 'client-scoped',
@@ -324,8 +324,6 @@ const ACCESS = {
 
 /** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
 const PENDING: readonly Channel[] = [
-  // P1.44a: a member of staff's recheck tidies every client's onboarding marks, in their name, so their Activity names clients not assigned to them
-  'onboarding.recheck',
   // P1.45: work and billing
   'tasks.list', 'tasks.get', 'tasks.summary', 'tasks.forClient', 'tasks.save', 'tasks.setStatus', 'tasks.complete', 'tasks.assign', 'tasks.delete',
   'wip.list', 'wip.get', 'wip.summary', 'wip.save', 'wip.setBillable', 'wip.delete', 'wip.bill', 'invoices.list', 'invoices.get', 'invoices.save',
@@ -348,7 +346,7 @@ const PENDING: readonly Channel[] = [
 ]
 
 /** PENDING's length. Lower it in the commit that shortens the list; never raise it. */
-const PENDING_BASELINE = 104
+const PENDING_BASELINE = 103
 
 const access: Partial<Record<string, ChannelAccess>> = ACCESS
 const channels = Object.keys(CHANNELS) as Channel[]

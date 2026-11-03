@@ -19,14 +19,16 @@
  *                every mark the record doesn't yet cover.
  *   live         gaps are worked out from the record each time they are
  *                read, so they are never out of date; Recheck all clients
- *                tidies the marks and notes when it ran.
+ *                tidies the marks of the clients the person may see (staff:
+ *                their own) and, run by a manager or a partner, notes when
+ *                every client was checked.
  */
 import { CLIENT_TYPE_LABELS, type ClientType, type PersonRef } from '@shared/contracts/clients'
 import type { ClientGapItem, ClientGaps, GapClientRow, GapsWorklist, MarkGapInput, RecheckGapsResult, Requirement } from '@shared/contracts/compliance'
 import { isNoLongerClient, liveClientsSql } from '@shared/domain/client-status'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
-import { assertClientAccess, clientScopeSql } from '../../access/policy'
+import { assertClientAccess, clientScopeSql, seesAllClients } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { getSetting, setSetting } from '../../db/settings'
 import { conflict, invalid, notFound } from '../../ipc/errors'
@@ -425,14 +427,20 @@ export function settleClientMarks(db: Db, clientId: number, ctx: { actor: Actor 
   return row ? settle(db, [row], ctx.actor, ctx.now) : 0
 }
 
-/** Recheck all clients: every current client's marks tidied, and the time noted. The figures are for the clients the person may see. */
+/**
+ * Recheck all clients: the marks of every current client the person may see
+ * tidied (a member of staff: the clients assigned to them, so nothing is
+ * changed or recorded in their name about anyone else's), and the figures
+ * for those clients. Only a recheck that covers every client (a manager's
+ * or a partner's) notes the time every client was last checked.
+ */
 export function recheckGaps(db: Db, actor: Actor, now: Date): RecheckGapsResult {
   const started = Date.now()
   return db.transaction((): RecheckGapsResult => {
-    const all = liveRows(db)
-    const settled = settle(db, all, actor, now)
+    const rows = liveRows(db, clientScopeSql(actor, 'c'))
+    const settled = settle(db, rows, actor, now)
     const checkedAt = now.toISOString()
-    setSetting(db, CHECKED_AT.group, CHECKED_AT.key, checkedAt, actor.id)
+    if (seesAllClients(actor)) setSetting(db, CHECKED_AT.group, CHECKED_AT.key, checkedAt, actor.id)
     const list = gapsWorklist(db, actor)
     recordChange(
       db,
@@ -440,8 +448,8 @@ export function recheckGaps(db: Db, actor: Actor, now: Date): RecheckGapsResult 
       {
         action: 'onboarding.recheck',
         entity: 'onboarding',
-        summary: `Rechecked the onboarding gaps of ${all.length.toLocaleString('en-GB')} current clients`,
-        after: { clients: all.length, marks_dropped: settled }
+        summary: `Rechecked the onboarding gaps of ${rows.length.toLocaleString('en-GB')} current clients`,
+        after: { clients: rows.length, marks_dropped: settled }
       },
       now
     )
