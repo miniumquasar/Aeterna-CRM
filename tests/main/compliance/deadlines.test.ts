@@ -320,6 +320,45 @@ describe('closing deadlines', () => {
     expect((await p.refused('staff', 'deadlines.markFiled', { id: 99999, doneOn: TODAY })).code).toBe('not_found')
   })
 
+  it('refuses to mark filed a VAT quarter or accounts period that hasn’t ended, and a filing dated on or before an ended one’s last day (the filing guard)', async () => {
+    const [ended, running] = p.deadlines(alder).filter((r) => r.kind === 'vat_return')
+    expect([ended.period_end, running.period_end]).toEqual(['2026-09-30', '2026-12-31'])
+    const cedar = await p.client('Cedar Consulting Ltd', { yearEnd: { month: 11, day: 30 }, assignedToId: staff.id }, ['accounts'])
+    const accounts = p.deadlines(cedar).find((r) => r.kind === 'accounts' && r.period_end === '2026-11-30')!
+    expect(accounts.status).toBe('open')
+    const before = p.ipc.auditCount()
+
+    // A period still running: the deadline is the problem, so the refusal names no field, whatever the date and even with a submission to log.
+    const vat = await p.refused('staff', 'deadlines.markFiled', { id: running.id, doneOn: TODAY, reference: '123456789012', submission: {} })
+    expect(vat).toEqual({ code: 'conflict', message: 'This period ends on 31 Dec 2026; it can’t be filed yet.' })
+    const year = await p.refused('staff', 'deadlines.markFiled', { id: accounts.id, doneOn: TODAY })
+    expect(year).toEqual({ code: 'conflict', message: 'This period ends on 30 Nov 2026; it can’t be filed yet.' })
+    // A period that has ended, given its last day or earlier: refused under the date.
+    for (const doneOn of ['2026-09-30', '2026-08-15']) {
+      const early = await p.refused('staff', 'deadlines.markFiled', { id: ended.id, doneOn })
+      expect(early).toEqual({ code: 'invalid', message: 'This period ended on 30 Sep 2026, so it can only have been filed after that.', field: 'doneOn' })
+    }
+    // Nothing was changed, logged or written to the audit log.
+    expect(p.deadlines(alder).find((r) => r.id === running.id)?.status).toBe('open')
+    expect(p.deadlines(alder).find((r) => r.id === ended.id)?.status).toBe('open')
+    expect(p.deadlines(cedar).find((r) => r.id === accounts.id)?.status).toBe('open')
+    expect((await p.ok('partner', 'hmrc.list', {})).total).toBe(0)
+    expect(p.ipc.auditCount()).toBe(before)
+
+    // From the day after it ends, it can be filed.
+    expect((await p.ok('staff', 'deadlines.markFiled', { id: ended.id, doneOn: '2026-10-01' })).deadline.status).toBe('filed')
+  })
+
+  it('lets a CT payment and a confirmation statement be marked done before their period ends', async () => {
+    const cedar = await p.client('Cedar Consulting Ltd', { yearEnd: { month: 11, day: 30 }, incorporationDate: '2019-11-20', assignedToId: staff.id }, ['ct600', 'confirmation_statement'])
+    const rows = p.deadlines(cedar)
+    const payment = rows.find((r) => r.kind === 'ct_payment' && r.period_end === '2026-11-30')!
+    const statement = rows.find((r) => r.kind === 'confirmation_statement' && r.period_end === '2026-11-20')!
+    expect([payment.status, statement.status]).toEqual(['open', 'open'])
+    expect((await p.ok('staff', 'deadlines.markFiled', { id: payment.id, doneOn: TODAY })).deadline.status).toBe('filed')
+    expect((await p.ok('staff', 'deadlines.markFiled', { id: statement.id, doneOn: TODAY, reference: 'CS01 made up to 20 Nov 2026' })).deadline.status).toBe('filed')
+  })
+
   it('reopens (undo), keeping a logged submission in the log and saying so', async () => {
     await p.ok('staff', 'deadlines.markFiled', { id: vatId, doneOn: TODAY, reference: 'ABC', submission: {} })
     const r = await p.ok('staff', 'deadlines.reopen', { id: vatId })
