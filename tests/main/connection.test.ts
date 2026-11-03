@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3-multiple-ciphers'
-import { DatabaseOpenError, openDatabase } from '@main/db/connection'
+import { DatabaseOpenError, openDatabase, openMemoryDatabase, type Db } from '@main/db/connection'
+import { searchWords, wordsMatchSql } from '@main/db/sql'
+import { matches, words } from '@main/records/work/common'
 
 const KEY = '1f'.repeat(32)
 const OTHER = '2e'.repeat(32)
@@ -162,3 +164,103 @@ describe('opening the practice database', () => {
   })
 })
 
+
+describe('the lists’ word search in SQL', () => {
+  const dbs: Db[] = []
+  function memory(): Db {
+    const db = openMemoryDatabase()
+    dbs.push(db)
+    return db
+  }
+  afterEach(() => {
+    for (const db of dbs.splice(0)) db.close()
+  })
+
+  const sqlWords = (db: Db, ...values: unknown[]): unknown =>
+    (db.prepare(`SELECT aeterna_words(${values.map(() => '?').join(', ')}) AS w`).get(...values) as { w: unknown }).w
+
+  // Text as clients, references and notes hold it, with what the lists make of it.
+  const CASES: Array<[string, string]> = [
+    ['Smith & Sons (No. 2) Ltd', 'smith sons no 2 ltd'],
+    ['Éloïse Ångström-Müller', 'éloïse ångström müller'],
+    // İ lowers to i and a combining dot, which isn't a letter, so the word splits: in both, as today.
+    ['ŞAHİN Çelik', 'şahi n çelik'],
+    ['O’Brien', 'o brien'],
+    ['ΟΔΟΣ Λτδ', 'οδος λτδ'],
+    ['株式会社テスト', '株式会社テスト'],
+    ['ＡＢＣ１２３', 'ａｂｃ１２３'],
+    ['£1,234.50 VAT/2026-27', '1 234 50 vat 2026 27'],
+    ['🙂 Bakery', 'bakery'],
+    ['  tab\tand\nnew line  ', 'tab and new line'],
+    ['—…!?', ''],
+    ['', '']
+  ]
+
+  it('gives aeterna_words() exactly what words() gives, accents and punctuation included', () => {
+    const db = memory()
+    for (const [text, expected] of CASES) {
+      expect(words(text)).toBe(expected)
+      expect(searchWords(text)).toBe(words(text))
+      expect(sqlWords(db, text)).toBe(words(text))
+    }
+  })
+
+  it('reads NULL as empty text, joins several values with spaces and writes numbers as JavaScript does', () => {
+    const db = memory()
+    expect(sqlWords(db, null)).toBe(words(''))
+    expect(sqlWords(db, 'Smith', null, 'AB-12')).toBe(words(['Smith', '', 'AB-12'].join(' ')))
+    expect(sqlWords(db, 42, 1.5)).toBe(words('42 1.5'))
+    expect(db.prepare('SELECT aeterna_words() AS w').get()).toEqual({ w: '' })
+  })
+
+  it('is on an opened practice database, not only the tests’ in-memory one', () => {
+    const opened = openDatabase({ file: join(tempDir(), 'aeterna.db'), key: KEY })
+    expect(sqlWords(opened.db, 'Smith & Sons')).toBe('smith sons')
+    opened.db.close()
+  })
+
+  it('can’t be built into the schema, so a copy opened without it still reads', () => {
+    const db = memory()
+    db.exec('CREATE TABLE t (x TEXT)')
+    expect(() => db.exec('CREATE INDEX t_words ON t (aeterna_words(x))')).toThrow(/unsafe use of aeterna_words/)
+    expect(() => db.exec('CREATE TABLE g (x TEXT, w TEXT GENERATED ALWAYS AS (aeterna_words(x)))')).toThrow(/unsafe use of aeterna_words/)
+  })
+
+  it('builds one instr(aeterna_words(…), ?) > 0 per query word, joined with AND, the words as parameters', () => {
+    expect(wordsMatchSql('c.name', 'smi 2')).toEqual({ sql: '(instr(aeterna_words(c.name), ?) > 0 AND instr(aeterna_words(c.name), ?) > 0)', params: ['smi', '2'] })
+    expect(wordsMatchSql(['c.name', 'c.trading_name', 'c.code'], 'Smith')).toEqual({ sql: '(instr(aeterna_words(c.name, c.trading_name, c.code), ?) > 0)', params: ['smith'] })
+    // Typed text is put in search form first, as searchOf() does for the lists.
+    expect(wordsMatchSql('x', '  SMITH,  & Sons ')).toEqual(wordsMatchSql('x', searchWords('  SMITH,  & Sons ')))
+    expect(wordsMatchSql('x', '')).toEqual({ sql: '1', params: [] })
+    expect(wordsMatchSql('x', '…!?')).toEqual({ sql: '1', params: [] })
+    expect(() => wordsMatchSql([], 'smith')).toThrow(/at least one SQL expression/)
+  })
+
+  it('finds in SQL exactly the rows matches() finds in JavaScript', () => {
+    const db = memory()
+    db.exec('CREATE TABLE r (id INTEGER PRIMARY KEY, name TEXT, trading TEXT, code TEXT)')
+    const rows: Array<[number, string, string | null, string | null]> = [
+      [1, 'Smith & Sons (No. 2) Ltd', 'Smiths Bakery', 'SMI001'],
+      [2, 'Éloïse Ångström-Müller', null, 'ANG002'],
+      [3, 'O’Brien 100% Ltd', 'OB_Trading', null],
+      [4, 'Jones', null, null],
+      [5, '—', null, '2'],
+      [6, 'Ali Şahin', 'Şahin İnşaat', 'SAH-006']
+    ]
+    const insert = db.prepare('INSERT INTO r VALUES (?, ?, ?, ?)')
+    for (const row of rows) insert.run(...row)
+    const found = (typed: string): number[] => {
+      const { sql, params } = wordsMatchSql(['name', 'trading', 'code'], typed)
+      return (db.prepare(`SELECT id FROM r WHERE ${sql} ORDER BY id`).all(...params) as Array<{ id: number }>).map((r) => r.id)
+    }
+    expect([found('smi'), found('2 smith'), found("O'Brien"), found('100%'), found('nobody'), found('')]).toEqual([[1], [1], [3], [3], [], [1, 2, 3, 4, 5, 6]])
+    const queries = ['', 'smi', 'SMITH sons', '2 smith', 'no 2', 'éloïse', 'eloise', 'ångström müller', 'o brien', "O'Brien", '100%', '%', '_', 'ob trading', 'bakery smi001', 'şahin', 'inşaat', 'nobody', "'); DROP TABLE r; --"]
+    for (const typed of queries) {
+      const query = searchWords(typed)
+      const inSql = found(typed)
+      const inJs = rows.filter(([, name, trading, code]) => matches([name, trading ?? '', code ?? ''].join(' '), query)).map(([id]) => id)
+      expect(inSql, `search ${JSON.stringify(typed)}`).toEqual(inJs)
+    }
+    expect(db.prepare('SELECT count(*) AS n FROM r').get()).toEqual({ n: rows.length })
+  })
+})

@@ -15,6 +15,8 @@
  *    nothing changed: a healthy database is never moved because it was busy.
  *  - A -wal file with no database beside it is never joined to a new, empty
  *    database (SQLite would replay it into the new file): start-up stops.
+ *  - Every app connection (this one and the tests' in-memory one) has the
+ *    lists' word search as a SQL function, `aeterna_words(…)` (sql.ts).
  *
  * Services never import the handle: they take `db` as a parameter (handlers
  * get it from their context), so tests can pass an in-memory database.
@@ -24,6 +26,7 @@ import Database from 'better-sqlite3-multiple-ciphers'
 import { PlainError } from '../app/plain-error'
 import { nullLogger, type Logger } from '../app/logger'
 import { isDatabaseKey } from './key-file'
+import { searchWords, WORDS_FUNCTION } from './sql'
 
 export type Db = Database.Database
 
@@ -65,6 +68,19 @@ export function applyConnectionPragmas(db: Db, options: { wal?: boolean } = {}):
   if (options.wal !== false) db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   db.pragma('synchronous = NORMAL')
+}
+
+/**
+ * The SQL functions every app connection has. `aeterna_words(a, b, …)` is
+ * `searchWords()` of its arguments joined with spaces, NULL read as empty
+ * text, as the services' `?? ''` does; numbers are written as JavaScript
+ * writes them. Deterministic, and direct-only so that no view, trigger,
+ * index or constraint can depend on it (see WORDS_FUNCTION in sql.ts).
+ */
+export function registerSqlFunctions(db: Db): void {
+  db.function(WORDS_FUNCTION, { deterministic: true, directOnly: true, varargs: true }, (...parts: unknown[]) =>
+    searchWords(parts.map((part) => (part === null || part === undefined ? '' : String(part))).join(' '))
+  )
 }
 
 /** True when `file` exists and holds at least one byte. */
@@ -260,13 +276,15 @@ export function openDatabase(o: OpenOptions): OpenedDatabase {
   }
 
   applyConnectionPragmas(db)
+  registerSqlFunctions(db)
   return { db, created: !existed || setAsideAt !== null, setAsideAt, notices }
 }
 
-/** An unencrypted in-memory database with the app's connection settings, for tests. */
+/** An unencrypted in-memory database with the app's connection settings and SQL functions, for tests. */
 export function openMemoryDatabase(): Db {
   const db = new Database(':memory:')
   applyConnectionPragmas(db, { wal: false })
+  registerSqlFunctions(db)
   return db
 }
 
