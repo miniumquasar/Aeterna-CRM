@@ -673,6 +673,7 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 |---|---|---|
 | Channels | HMRC tab: `hmrc.list`; `SubmissionDialog`: `hmrc.save`, `hmrc.delete`, `deadlines.forClient`. AML tab: `aml.list`; `AmlCheckDialog`: `aml.save`, `aml.delete`, `people.directory`, `aml.reveal` | current |
 | Actions | Tabs HMRC / AML; **Log a submission**; **Record a check**; filters, **Clear**, **Clear the search and filters**; **Open Clients** | current |
+| Filing guard (DC-19, P7.25) | `hmrc.save` refuses to link a deadline whose period is still running, under the deadline field ("This period ends on {date}; it can’t be filed yet."), and a submitted date on or before an ended period's last day, under that field; the dialog showing running periods as disabled options is P7.25b | current |
 | Transitions | AML row → `clientFile { clientId, tab: 'aml' }`; `clients` | current |
 | Loading | Table `loading` | current |
 | Empty | "No HMRC submissions logged yet"; "No clients to check yet"; "Nothing matches" | current |
@@ -972,6 +973,7 @@ stateDiagram-v2
 | Title | "Mark {filed \| paid}: {kind}" | current |
 | Fields | "Filed on" / "Paid on" (required: "Enter the date it was {word}."), Reference, Note; when the deadline has a submission kind, "Log it in the HMRC submissions log" with "What HMRC said" and Amount (negative = repayment) | current |
 | Save | `deadlines.markFiled { id, doneOn, reference, note, submission }`; field refusals shown under the field, others as a form problem | current |
+| Too early (filing guard, DC-19, P7.25) | Accounts, CT600, VAT returns, SA100, SA800, SA900 and P11D only: while the period runs, Save is refused as a form problem, "This period ends on {date}; it can’t be filed yet."; once it has ended, a "Filed on" date on or before its last day is refused under the field, "This period ended on {date}, so it can only have been filed after that." CT payment, payroll year end, confirmation statement, CIS, MTD updates, re-declarations and *other* may be filed early. The rule is `filingOpensOn()` (`src/shared/domain/deadlines.ts`) | current |
 | After | Toast "{kind} marked {filed}" with **Undo** (`deadlines.reopen`, quiet) | current |
 | Closing while saving | Blocked; backdrop does not close | current |
 

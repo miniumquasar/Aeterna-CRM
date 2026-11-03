@@ -2,9 +2,11 @@
  * The HMRC submissions log: each return filed with HMRC, its reference and
  * what HMRC said, and the deadline it filed. A record the practice must
  * keep: it stops the client being deleted, and only a partner deletes one.
- * Logging a submission against an open deadline marks that deadline filed.
- * Staff see and change only their own clients' submissions. Owned by the
- * compliance domain.
+ * Logging a submission against an open deadline marks that deadline filed;
+ * a CT600, VAT return, SA100, SA800, SA900 or P11D deadline only once its
+ * period has ended (the filing guard, refuseEarlyFiling). Staff see and
+ * change only their own clients' submissions. Owned by the compliance
+ * domain.
  */
 import type { PersonRef } from '@shared/contracts/clients'
 import {
@@ -29,7 +31,7 @@ import { assertClientAccess, clientScopeSql, requirePartnerToDelete } from '../.
 import type { Db } from '../../db/connection'
 import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId } from '../../ipc/input'
-import { LIMITS, deadlineClient, deadlineSubjectKey } from './deadlines'
+import { LIMITS, deadlineClient, deadlineSubjectKey, refuseEarlyFiling } from './deadlines'
 
 interface SubmissionDbRow {
   id: number
@@ -289,6 +291,7 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
         if (!deadline || deadline.client_id !== clientId) throw invalid('That deadline isn’t one of this client’s.', 'deadlineId')
         if (deadline.status !== 'open') throw conflict('That deadline is already closed. Choose an open one, or leave it out.', 'deadlineId')
         if (DEADLINE_KIND_INFO[deadline.kind].submission !== kind) throw invalid(`A ${HMRC_SUBMISSION_LABELS[kind]} can’t file a ${DEADLINE_KIND_INFO[deadline.kind].label} deadline.`, 'deadlineId')
+        refuseEarlyFiling(deadline.kind, deadline.period_end, (values.submitted_on ?? before?.submitted_on) as CivilDate, today, 'submittedOn', 'deadlineId')
         values.deadline_id = deadlineId
       }
     }

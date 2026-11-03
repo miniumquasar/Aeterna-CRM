@@ -34,12 +34,44 @@ describe('the HMRC submissions log', () => {
     expect((await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'self_assessment', taxYear: '2025/2027' } })).field).toBe('taxYear')
     expect((await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'other', submittedOn: '2027-01-01' } })).message).toBe('The date it was submitted can’t be in the future.')
     const ct = p.deadlines(alder).find((d) => d.kind === 'ct600')!
-    const wrong = await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'vat_return', periodEnd: '2026-09-30', deadlineId: ct.id } })
+    // The year to 31 Mar 2026, which has ended, so the refusal is about the kind of return, not the filing guard.
+    expect([ct.period_end, ct.period_end < TODAY]).toEqual(['2026-03-31', true])
+    const wrong =await p.refused('staff', 'hmrc.save', { values: { ...base, kind: 'vat_return', periodEnd: '2026-09-30', deadlineId: ct.id } })
     expect(wrong.message).toBe('A VAT return can’t file a Corporation Tax return deadline.')
     // "2025/26" reads as 2025-26.
     const sa = await p.ok('staff', 'hmrc.save', { values: { ...base, kind: 'self_assessment', taxYear: '2025/26' } })
     expect(sa.submission.taxYear).toBe('2025-26')
     expect(sa.submission.period).toBe('Tax year 2025-26')
+  })
+
+  it('refuses to link a submission to a period still running, or to an ended one with a date on or before its end (the filing guard)', async () => {
+    const vatRows = (): ReturnType<Practice['deadlines']> => p.deadlines(alder).filter((d) => d.kind === 'vat_return')
+    const [ended, running] = vatRows()
+    expect([ended.period_end, running.period_end]).toEqual(['2026-09-30', '2026-12-31'])
+    const base = { clientId: alder, kind: 'vat_return' as const, submittedOn: TODAY, reference: '987654321' }
+    const before = p.ipc.auditCount()
+
+    // A period still running is refused under the deadline, whatever the date.
+    const now = await p.refused('staff', 'hmrc.save', { values: { ...base, periodEnd: running.period_end, deadlineId: running.id } })
+    expect(now).toEqual({ code: 'conflict', message: 'This period ends on 31 Dec 2026; it can’t be filed yet.', field: 'deadlineId' })
+    // One that has ended, submitted on its last day or earlier, is refused under the date.
+    for (const submittedOn of ['2026-09-30', '2026-09-01']) {
+      const early = await p.refused('staff', 'hmrc.save', { values: { ...base, periodEnd: ended.period_end, submittedOn, deadlineId: ended.id } })
+      expect(early).toEqual({ code: 'invalid', message: 'This period ended on 30 Sep 2026, so it can only have been filed after that.', field: 'submittedOn' })
+    }
+    // Nothing was logged or filed.
+    expect((await p.ok('staff', 'hmrc.list', {})).total).toBe(0)
+    expect(vatRows().map((d) => d.status)).toEqual(['open', 'open', 'open', 'open'])
+    expect(p.ipc.auditCount()).toBe(before)
+
+    // A submission logged without its deadline is checked by the date it already has when it is linked later.
+    const { submission } = await p.ok('staff', 'hmrc.save', { values: { ...base, periodEnd: ended.period_end, submittedOn: '2026-09-30' } })
+    const later = await p.refused('staff', 'hmrc.save', { id: submission.id, values: { deadlineId: ended.id } })
+    expect(later).toEqual({ code: 'invalid', message: 'This period ended on 30 Sep 2026, so it can only have been filed after that.', field: 'submittedOn' })
+    // With its date put right, it files the period that has ended.
+    const linked = await p.ok('staff', 'hmrc.save', { id: submission.id, values: { submittedOn: '2026-10-01', deadlineId: ended.id } })
+    expect(linked.submission.deadline).toMatchObject({ id: ended.id, status: 'filed' })
+    expect(vatRows().map((d) => d.status)).toEqual(['filed', 'open', 'open', 'open'])
   })
 
   it('lists with filters, scoped to the person', async () => {

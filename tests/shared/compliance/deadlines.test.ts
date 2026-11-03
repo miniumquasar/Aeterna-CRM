@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEADLINE_KINDS,
   DEADLINE_RULES_VERSION,
+  FILED_AFTER_PERIOD_END,
   accountsDue,
   charityAccountsDue,
   cisReturnDue,
@@ -12,6 +14,8 @@ import {
   deadlinePlanProblems,
   deadlineUrgency,
   dueInWords,
+  earlyFiling,
+  filingOpensOn,
   isFirstPeriod,
   mtdUpdateDue,
   p11dDue,
@@ -24,6 +28,7 @@ import {
   vatAnnualReturnDue,
   vatReturnDue,
   type DeadlineFacts,
+  type DeadlineKind,
   type DeadlineOccurrence
 } from '@shared/domain/deadlines'
 
@@ -426,5 +431,48 @@ describe('deadlines from a client’s facts', () => {
     expect(deadlinePeriod({ kind: 'vat_return', periodEnd: '2026-09-30' })).toBe('Period ending 30 Sep 2026')
     expect(deadlinePeriod({ kind: 'confirmation_statement', periodEnd: '2026-06-02' })).toBe('Made up to 2 Jun 2026')
     expect(deadlinePeriod({ kind: 'other', periodEnd: '2026-06-02', title: 'CGT on 4 Mill Lane' })).toBe('CGT on 4 Mill Lane')
+  })
+})
+
+// The two lists of 07 §36.4 (*Filing guard*, DC-19), written out here rather than read from the rules, so moving a kind is a change this file sees.
+const FILED_AFTER_THE_PERIOD: DeadlineKind[] = ['accounts', 'ct600', 'vat_return', 'self_assessment', 'partnership_return', 'trust_return', 'p11d']
+const FILED_AT_ANY_TIME: DeadlineKind[] = ['ct_payment', 'payroll_year_end', 'confirmation_statement', 'cis_return', 'mtd_update', 'pension_redeclaration', 'other']
+
+describe('the filing guard', () => {
+  it('puts every kind of deadline in exactly one of the two lists, as the rules do', () => {
+    const both = [...FILED_AFTER_THE_PERIOD, ...FILED_AT_ANY_TIME]
+    expect(new Set(both).size).toBe(both.length)
+    expect([...both].sort()).toEqual([...DEADLINE_KINDS].sort())
+    expect([...FILED_AFTER_PERIOD_END].sort()).toEqual([...FILED_AFTER_THE_PERIOD].sort())
+  })
+
+  it.each(FILED_AFTER_THE_PERIOD)('opens %s for filing on the day after its period ends', (kind) => {
+    expect(filingOpensOn(kind, '2026-09-30')).toBe('2026-10-01')
+    expect(filingOpensOn(kind, '2026-12-31')).toBe('2027-01-01')
+    expect(filingOpensOn(kind, '2026-04-05')).toBe('2026-04-06')
+    expect(filingOpensOn(kind, '2028-02-28')).toBe('2028-02-29')
+    expect(filingOpensOn(kind, '2027-02-28')).toBe('2027-03-01')
+  })
+
+  it.each(FILED_AFTER_THE_PERIOD)('refuses %s while its period runs, then a filing dated on or before its last day', (kind) => {
+    const running = { running: true, message: 'This period ends on 31 Dec 2026; it can’t be filed yet.' }
+    const ended = { running: false, message: 'This period ended on 31 Dec 2026, so it can only have been filed after that.' }
+    // Before the period starts, while it runs and on its last day: refused whatever date is given.
+    expect(earlyFiling(kind, '2026-12-31', '2026-01-15', '2026-01-15')).toEqual(running)
+    expect(earlyFiling(kind, '2026-12-31', '2026-10-27', '2026-10-27')).toEqual(running)
+    expect(earlyFiling(kind, '2026-12-31', '2026-12-31', '2026-12-31')).toEqual(running)
+    // Once it has ended, a filing dated on or before its last day is refused; from the next day it is taken.
+    expect(earlyFiling(kind, '2026-12-31', '2026-12-31', '2027-01-01')).toEqual(ended)
+    expect(earlyFiling(kind, '2026-12-31', '2026-11-30', '2027-02-01')).toEqual(ended)
+    expect(earlyFiling(kind, '2026-12-31', '2027-01-01', '2027-01-01')).toBeNull()
+    expect(earlyFiling(kind, '2026-12-31', '2027-01-20', '2027-02-01')).toBeNull()
+  })
+
+  it.each(FILED_AT_ANY_TIME)('lets %s be filed at any time, even before its period ends', (kind) => {
+    expect(filingOpensOn(kind, '2026-12-31')).toBeNull()
+    expect(filingOpensOn(kind, '2026-04-05')).toBeNull()
+    expect(earlyFiling(kind, '2026-12-31', '2026-10-27', '2026-10-27')).toBeNull()
+    expect(earlyFiling(kind, '2026-12-31', '2026-12-31', '2027-01-01')).toBeNull()
+    expect(earlyFiling(kind, '2027-06-02', '2026-01-15', '2026-10-27')).toBeNull()
   })
 })
