@@ -6,7 +6,8 @@ For the vendor. A release is the Windows installer, `AETERNA CRM Setup <version>
 
 1. **The version.** Raise `"version"` in `package.json`: the last number for fixes (1.0.1), the middle one for new features (1.1.0). The installer's name, About and the title bar follow it.
 2. **What's new.** Add the release at the top of `WHATS_NEW` in `src/renderer/src/screens/about/guides.ts`. About and help shows it.
-3. **Checks:** `npm run build` (typecheck, lint, every test, the production build), then `npm run smoke`.
+3. **Released migrations.** Add each migration this release ships for the first time to `tests/fixtures/released-migrations.json`: a new entry at the end of `releases` with the version, and each migration's id, file and SHA-256 (`sha256sum` of the file as committed). Commit it on its own as `chore(db): …`. From then on `tests/main/migration-rules.test.ts` fails if one of them is edited, moved or renamed (`docs/05_Schema.md` §4.3).
+4. **Checks:** `npm run build` (typecheck, lint, every test, the production build), then `npm run smoke`.
 
 Two names must never change, because upgrades and the data folder depend on them:
 
