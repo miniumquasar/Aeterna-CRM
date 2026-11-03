@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/access-matrix`, from the integration branch at `ac374e4`; the app's code is as at `dd8f93a` · **Last recorded pass:** 57, on `a487188` (the full check of `fix/deadline-health`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/access-matrix`, from the integration branch at `ac374e4`; the app's code is as at `28ffb5b` · **Last recorded pass:** 57, on `a487188` (the full check of `fix/deadline-health`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -34,7 +34,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 7 of 70 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 8 of 70 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -42,7 +42,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 13 of 102 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **49 of 718 done** |
+| **All** | | **50 of 718 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -162,7 +162,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (6 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 205 (13 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 205 (14 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 201 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -776,7 +776,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `test(access): classify every channel for client access`
   - Note: tests/main/access-matrix.test.ts classifies all 279 channels (21 public, exactly the auth: 'public' ones; 86 no client data; 172 client-scoped) and fails on any left unclassified; the 172 client-scoped channels have no fixture yet, so they are held in a pending list grouped by P1.43 to P1.47, at a baseline of 172 that may only fall. tests/helpers/access.ts defines the classes and proveClientScoping(), which runs each fixture as an unassigned member of staff (refused, or left out), the assigned one, a manager and a partner; the matrix reads those tables from the test files' source, and the check's own tests pass clients.get and clients.list and fail leaky stand-in handlers. Gates on dd8f93a: typecheck, lint, npm test 1,632 of 1,632, electron-vite build pass; smoke not run (no screen changed).
 
-- [ ] P1.43 Prove client scoping for the clients channels
+- [x] P1.43 Prove client scoping for the clients channels — 28ffb5b
   - Why: GAP-SC-09
   - Files: `tests/main/access/clients.test.ts` (new), `tests/main/access-matrix.test.ts`
   - Depends on: P1.42
@@ -784,6 +784,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/access tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `test/access-matrix`
   - Commit: `test(access): prove client scoping for the clients channels`
+  - Note: tests/main/access/clients.test.ts proves 36 of the 37 client-scoped clients channels with proveClientScoping() (the list, Go to, the pickers' options, one client, the pasted list, contacts, services and every register; staff refused or left without the client, the assigned member of staff, a manager and a partner served, managers only where the channel says), plus the member's sealed NI number as a second route of clients.reveal; the pending list falls from 172 to 136. clients.quickAdd stays pending: a code clash names the client holding the code to anyone (codes.ts:75), a real leak, filed as P1.43a with its proof as P1.43b. Gates on 28ffb5b: typecheck, lint, npm test 1,669 of 1,669, electron-vite build pass; smoke not run (no screen changed).
 
 - [ ] P1.43a Keep another client’s name out of a code clash
   - Why: GAP-SC-09, found by P1.43: Quick add refuses a code already taken with “The code CL0005 is already used by <the client’s name>. Choose another.” whoever asks (`src/main/records/clients/codes.ts:75`, reached from `clients.quickAdd`, which staff may use), so a member of staff who types the codes in turn (they are given in order, CL0001 on) learns the name of every client, assigned to them or not. The company number (`src/main/records/clients/clients.ts:258`) and the workplace pension’s letter code (`src/main/records/clients/registers.ts:602`) already name the other client only to someone who may see it.
