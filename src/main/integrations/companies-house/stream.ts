@@ -8,10 +8,10 @@
  * again from now).
  *
  * The connection itself is behind `connect`, so tests can play Companies
- * House; the real one uses Node's HTTPS client.
+ * House; the real one goes through Chromium's network stack (Electron's
+ * `net.fetch`), and so the way this PC's proxy settings say, as every
+ * outbound call does (04_TRD.md §10.6, OD-16).
  */
-import { request as httpRequest, type IncomingMessage } from 'node:http'
-import { request as httpsRequest } from 'node:https'
 import { CH_STREAM_LABELS, type ChStreamEndpoint, type ChStreamState, type ChStreamStatus } from '@shared/contracts/integrations'
 
 export const CH_STREAM_BASE = 'https://stream.companieshouse.gov.uk'
@@ -75,49 +75,96 @@ export interface ConnectHandlers {
 /** Opens a stream; `handlers` hear what happens. */
 export type Connect = (url: string, headers: Record<string, string>, handlers: ConnectHandlers) => StreamConnection
 
-export const nodeConnect: Connect = (url, headers, handlers) => {
-  const u = new URL(url)
-  let closed = false
-  let buffer = ''
-  const req = (u.protocol === 'http:' ? httpRequest : httpsRequest)({ hostname: u.hostname, port: u.port || undefined, path: `${u.pathname}${u.search}`, method: 'GET', headers }, (res: IncomingMessage) => {
-    if (closed) {
-      res.resume()
-      return
+/** The part of a fetch a stream needs: the status, and the body as it arrives. */
+export type StreamFetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'status' | 'body'>>
+
+/** Electron's net.fetch, loaded when a stream opens, so this module still loads under plain Node. */
+const electronFetch: StreamFetch = async (url, init) => {
+  const { net } = await import('electron')
+  return net.fetch(url, init)
+}
+
+const SILENT_MESSAGE = 'No data from Companies House for two minutes'
+
+/**
+ * Opens streams through `fetch`. Each reads its body as it arrives and hands
+ * on whole lines, a name split across two pieces read whole. Nothing is
+ * kept in Chromium's HTTP cache, and a redirect is refused rather than
+ * followed (it would go somewhere the egress register doesn't list, the key
+ * with it). A connection gone quiet for SILENT_MS (sleep, a dropped network)
+ * is given up, which reconnects it from the last event; after `close()`
+ * nothing more is heard.
+ */
+export function fetchConnect(fetch: StreamFetch = electronFetch): Connect {
+  return (url, headers, handlers) => {
+    const controller = new AbortController()
+    let closed = false
+    let silent = false
+    let quiet: ReturnType<typeof setTimeout> | null = null
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null
+    const hush = (): void => {
+      if (quiet) clearTimeout(quiet)
+      quiet = null
     }
-    handlers.onStatus(res.statusCode ?? 0)
-    if (res.statusCode !== 200) {
-      res.resume()
-      return
+    const stopListening = (): void => {
+      hush()
+      controller.abort()
+      void reader?.cancel().catch(() => undefined)
     }
-    // Whole characters only: a name split across two chunks still reads correctly.
-    res.setEncoding('utf8')
-    res.on('data', (chunk: string) => {
-      if (closed) return
-      buffer += chunk
-      const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''
-      for (const line of lines) handlers.onLine(line)
+    // Every piece of data, the heartbeat included, starts the two minutes again.
+    const heard = (): void => {
+      hush()
+      quiet = setTimeout(() => {
+        silent = true
+        stopListening()
+      }, SILENT_MS)
+      quiet.unref?.()
+    }
+    const listen = async (): Promise<void> => {
+      heard()
+      const res = await fetch(url, { method: 'GET', headers, cache: 'no-store', redirect: 'error', signal: controller.signal })
+      if (!closed) handlers.onStatus(res.status)
+      if (closed || res.status !== 200 || !res.body) {
+        hush()
+        await res.body?.cancel().catch(() => undefined)
+        if (!closed && res.status === 200) handlers.onEnd()
+        return
+      }
+      reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (closed) return
+        if (silent) throw new Error(SILENT_MESSAGE)
+        if (done) break
+        heard()
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+        for (const line of lines) {
+          handlers.onLine(line)
+          if (closed) return
+        }
+      }
+      hush()
+      handlers.onEnd()
+    }
+    listen().catch((err: unknown) => {
+      hush()
+      if (!closed) handlers.onError(silent ? SILENT_MESSAGE : err instanceof Error && err.message ? err.message : String(err))
     })
-    res.on('end', () => {
-      if (!closed) handlers.onEnd()
-    })
-    res.on('error', (err) => {
-      if (!closed) handlers.onError(err.message)
-    })
-  })
-  req.on('error', (err) => {
-    if (!closed) handlers.onError(err.message)
-  })
-  // A connection gone quiet (sleep, a dropped network) is closed, which reconnects it from the last event.
-  req.setTimeout(SILENT_MS, () => req.destroy(new Error('No data from Companies House for two minutes')))
-  req.end()
-  return {
-    close() {
-      closed = true
-      req.destroy()
+    return {
+      close() {
+        closed = true
+        stopListening()
+      }
     }
   }
 }
+
+/** The streams' own connection: Chromium's network stack, and with it the OS proxy. */
+export const netConnect: Connect = fetchConnect()
 
 interface StreamState {
   active: boolean
@@ -149,7 +196,7 @@ export class Streamer {
   private key: string | null = null
 
   constructor(private readonly options: StreamerOptions) {
-    this.connect = options.connect ?? nodeConnect
+    this.connect = options.connect ?? netConnect
     this.base = (options.base ?? CH_STREAM_BASE).replace(/\/+$/, '')
   }
 

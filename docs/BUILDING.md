@@ -49,6 +49,10 @@ the foundation settled while it was being built.
 - External links open only through the allow-list in `src/main/app/external-links.ts` (gov.uk and
   subdomains, ollama.com, bitopi.co.uk, login.microsoftonline.com, `mailto:`, `wa.me`). Ask the
   integrator for another host.
+- Every place the main process calls, listens on or hands to the OS is in the egress register,
+  `src/main/app/egress.ts`, and a row of `04_TRD.md` §10.1. `tests/main/egress.test.ts` fails on a
+  network call, URL or host the register doesn't list for that module: ask the integrator to add
+  the destination before the code that calls it.
 
 ## Migrations
 

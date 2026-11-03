@@ -19,7 +19,9 @@
  *             signing in again.
  *
  * Nothing here talks to Microsoft except through the `fetch` given, so the
- * whole flow is tested against a stand-in. Owned by the comms domain.
+ * whole flow is tested against a stand-in. Every call is given up after 30
+ * seconds (`callWithTimeout`, which Resend's calls use too). Owned by the
+ * comms domain.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
@@ -30,7 +32,52 @@ export interface FetchResponse {
   headers: { get(name: string): string | null }
   text(): Promise<string>
 }
-export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<FetchResponse>
+export interface FetchInit {
+  method?: string
+  headers?: Record<string, string>
+  body?: string
+  signal?: AbortSignal
+}
+export type FetchLike = (url: string, init?: FetchInit) => Promise<FetchResponse>
+
+/**
+ * How long one call to Microsoft 365 or Resend may take, from sending the
+ * request to the end of the reply (04_TRD.md §10.1). A connection that hangs
+ * is given up then, instead of waiting on Chromium's own limits.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000
+
+/** A reply, its body read. */
+export interface Reply {
+  status: number
+  headers: FetchResponse['headers']
+  /** '' when `readBody` said the status was enough. */
+  text: string
+}
+
+/**
+ * One call through `fetch`, carrying an AbortSignal that gives it up after
+ * REQUEST_TIMEOUT_MS. The reply's body is read under the same signal, so a
+ * reply that stops half-way is given up too; `readBody` skips it when the
+ * status says all that's needed (an accepted email), so nothing after the
+ * service has accepted a message can turn it into a failure. With no reply
+ * it throws `fail(timedOut)`, a plain sentence for the person, keeping what
+ * the network said as the error's cause for the log.
+ */
+export async function callWithTimeout(fetch: FetchLike, url: string, init: Omit<FetchInit, 'signal'>, fail: (timedOut: boolean) => Error, readBody: (status: number) => boolean = () => true): Promise<Reply> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal })
+    return { status: res.status, headers: res.headers, text: readBody(res.status) ? await res.text() : '' }
+  } catch (err) {
+    const plain = fail(controller.signal.aborted)
+    plain.cause = err
+    throw plain
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 export interface MicrosoftEndpoints {
   /** https://login.microsoftonline.com */
@@ -50,6 +97,10 @@ export class MicrosoftError extends Error {
     this.name = 'MicrosoftError'
   }
 }
+
+/** A call to Microsoft that got no reply, in plain words. */
+const noReply = (timedOut: boolean): MicrosoftError =>
+  new MicrosoftError(timedOut ? 'Microsoft 365 didn’t answer in time. Check the internet connection and try again.' : 'Microsoft 365 couldn’t be reached. Check this computer is online.')
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DOMAIN = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
@@ -105,14 +156,15 @@ interface TokenReply {
 }
 
 async function tokenRequest(fetch: FetchLike, e: MicrosoftEndpoints, tenant: string, form: Record<string, string>): Promise<{ accessToken: string; refreshToken: string | null; expiresAt: number }> {
-  const res = await fetch(`${e.authority}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(form).toString()
-  })
+  const res = await callWithTimeout(
+    fetch,
+    `${e.authority}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`,
+    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() },
+    noReply
+  )
   let reply: TokenReply = {}
   try {
-    reply = JSON.parse(await res.text()) as TokenReply
+    reply = JSON.parse(res.text) as TokenReply
   } catch {
     /* not JSON */
   }
@@ -125,9 +177,9 @@ async function tokenRequest(fetch: FetchLike, e: MicrosoftEndpoints, tenant: str
 
 /** Who is signed in: their address. */
 export async function whoAmI(fetch: FetchLike, accessToken: string, e: MicrosoftEndpoints = MICROSOFT): Promise<string> {
-  const res = await fetch(`${e.graph}/v1.0/me?$select=mail,userPrincipalName`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  const res = await callWithTimeout(fetch, `${e.graph}/v1.0/me?$select=mail,userPrincipalName`, { headers: { Authorization: `Bearer ${accessToken}` } }, noReply)
   if (res.status !== 200) throw new MicrosoftError(`Signed in, but the account couldn’t be read (HTTP ${res.status}). Check the app has the User.Read permission.`)
-  const me = JSON.parse(await res.text()) as { mail?: string | null; userPrincipalName?: string }
+  const me = JSON.parse(res.text) as { mail?: string | null; userPrincipalName?: string }
   return me.mail || me.userPrincipalName || 'the signed-in account'
 }
 
@@ -243,7 +295,8 @@ const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 /**
  * Sends with Graph. A 401 throws `sign-in-again` so the caller can refresh the
  * token once and try again; busy replies (429, 503, 504) are retried twice,
- * waiting as Microsoft asks (at most 10 seconds).
+ * waiting as Microsoft asks (at most 10 seconds). A send given up after 30
+ * seconds may have reached Microsoft, so it says to check Sent Items first.
  */
 export async function graphSendMail(fetch: FetchLike, accessToken: string, email: OutgoingEmail, e: MicrosoftEndpoints = MICROSOFT): Promise<void> {
   const payload = JSON.stringify({
@@ -255,16 +308,21 @@ export async function graphSendMail(fetch: FetchLike, accessToken: string, email
     },
     saveToSentItems: true
   })
+  const sent = (status: number): boolean => status === 202 || status === 200
+  const noAnswer = (timedOut: boolean): MicrosoftError =>
+    timedOut ? new MicrosoftError('Microsoft 365 didn’t answer in time, so it isn’t known whether the email went. Check Sent Items in Outlook before sending it again.') : noReply(false)
   for (let attempt = 1; ; attempt++) {
-    const res = await fetch(`${e.graph}/v1.0/me/sendMail`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: payload
-    })
-    if (res.status === 202 || res.status === 200) return
+    const res = await callWithTimeout(
+      fetch,
+      `${e.graph}/v1.0/me/sendMail`,
+      { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: payload },
+      noAnswer,
+      (status) => !sent(status)
+    )
+    if (sent(res.status)) return
     let message = ''
     try {
-      message = (JSON.parse(await res.text()) as { error?: { message?: string } }).error?.message ?? ''
+      message = (JSON.parse(res.text) as { error?: { message?: string } }).error?.message ?? ''
     } catch {
       /* not JSON */
     }

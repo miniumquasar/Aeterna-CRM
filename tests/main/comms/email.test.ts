@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto'
 import { get } from 'node:http'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { authorizeUrl, explainSignInError, graphSendMail, signIn, type FetchLike } from '@main/email/microsoft'
+import { connect, createServer, type Server, type Socket } from 'node:net'
+import { createServer as createTlsServer } from 'node:tls'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MicrosoftError, REQUEST_TIMEOUT_MS, authorizeUrl, explainSignInError, graphSendMail, refreshTokens, signIn, whoAmI, type FetchLike } from '@main/email/microsoft'
 import { MAILTO_LIMIT, checkEmail, mailtoLink, parseAddresses } from '@main/email/message'
 import { microsoftSignIn, microsoftSignOut, sendEmail, sendTestEmail, type EmailDeps } from '@main/email/service'
-import { sendByResend, sendBySmtp } from '@main/email/transports'
+import { SendError, proxyEntries, sendByResend, sendBySmtp } from '@main/email/transports'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { mailServer, type MailServer } from './mail-server'
 import { manager, partner, practice, response, staff, type Practice } from './helpers'
@@ -15,6 +17,111 @@ const EMAIL = { to: ['client@example.org'], cc: [], subject: 'Your accounts', bo
 const CREDENTIALS = { username: 'practice@example.org', password: 'app-password-1234' }
 
 const server = (offerTls = true): Promise<MailServer> => mailServer({ key: TLS.key, cert: TLS.cert, offerTls, ...CREDENTIALS })
+
+/** Chromium's proxy lookup (Electron's default session), played here: what SMTP asked it, and its answer (DIRECT unless a test says). */
+const chromium = vi.hoisted(() => ({ asked: [] as string[], answer: (_url: string): Promise<string> => Promise.resolve('DIRECT') }))
+vi.mock('electron', () => ({
+  session: {
+    defaultSession: {
+      resolveProxy: (url: string) => {
+        chromium.asked.push(url)
+        return chromium.answer(url)
+      }
+    }
+  }
+}))
+afterEach(() => {
+  chromium.asked = []
+  chromium.answer = () => Promise.resolve('DIRECT')
+})
+
+/** Closes a server and every connection it has open. */
+const closing = (server: Server, sockets: Set<Socket>): Promise<void> =>
+  new Promise((resolve) => {
+    for (const s of sockets) s.destroy()
+    server.close(() => resolve())
+  })
+
+interface StandInProxy {
+  port: number
+  /** What each CONNECT asked for (host:port). */
+  targets: string[]
+  close(): Promise<void>
+}
+
+/** A stand-in HTTP proxy on this PC: answers each CONNECT with `status` and, on 200, joins the tunnel to what it asked for. */
+async function standInProxy(status = 200): Promise<StandInProxy> {
+  const targets: string[] = []
+  const sockets = new Set<Socket>()
+  const keep = (s: Socket): void => {
+    sockets.add(s)
+    s.on('close', () => sockets.delete(s))
+    s.on('error', () => undefined)
+  }
+  const proxy = createServer((client) => {
+    keep(client)
+    let head = Buffer.alloc(0)
+    const onData = (chunk: Buffer): void => {
+      head = Buffer.concat([head, chunk])
+      const end = head.indexOf('\r\n\r\n')
+      if (end < 0) return
+      client.off('data', onData)
+      const target = /^CONNECT (\S+) HTTP\/1\.[01]\r\n/.exec(head.toString('latin1'))?.[1] ?? ''
+      targets.push(target)
+      if (status !== 200 || !target) {
+        client.end(`HTTP/1.1 ${status} Not here\r\nContent-Length: 0\r\n\r\n`)
+        return
+      }
+      const at = target.lastIndexOf(':')
+      const upstream = connect(Number(target.slice(at + 1)), target.slice(0, at), () => {
+        client.write('HTTP/1.1 200 Connection established\r\n\r\n')
+        client.pipe(upstream)
+        upstream.pipe(client)
+      })
+      keep(upstream)
+      upstream.on('close', () => client.destroy())
+    }
+    client.on('data', onData)
+  })
+  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', () => resolve()))
+  return { port: (proxy.address() as { port: number }).port, targets, close: () => closing(proxy, sockets) }
+}
+
+/** A port on this PC with nothing listening: a proxy that can't be reached. */
+async function deadPort(): Promise<number> {
+  const s = createServer()
+  await new Promise<void>((resolve) => s.listen(0, '127.0.0.1', () => resolve()))
+  const port = (s.address() as { port: number }).port
+  await new Promise<void>((resolve) => s.close(() => resolve()))
+  return port
+}
+
+/** Stands in for a service that never answers: each call waits until its signal gives it up. `signals` keeps what each call carried. */
+function silent(): { fetch: FetchLike; signals: Array<AbortSignal | undefined> } {
+  const signals: Array<AbortSignal | undefined> = []
+  const fetch: FetchLike = (_url, init) => {
+    signals.push(init?.signal)
+    return new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)))
+  }
+  return { fetch, signals }
+}
+
+/**
+ * Moves a faked clock on under `call`: it is still waiting a millisecond
+ * before 30 seconds and has settled at 30. Returns the call.
+ */
+async function at30s<T>(call: Promise<T>): Promise<T> {
+  let settled = false
+  call.then(
+    () => (settled = true),
+    () => (settled = true)
+  )
+  await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1)
+  expect(settled).toBe(false)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(settled).toBe(true)
+  return call
+}
 
 describe('an email as the app sends it', () => {
   it('takes only plain addresses, and no line break into the subject', () => {
@@ -73,10 +180,133 @@ describe('sending by SMTP', () => {
   })
 })
 
+describe('SMTP through the PC’s proxy (OD-16)', () => {
+  const FROM = { name: 'P', address: 'practice@example.org' }
+  const smtp = (port: number, security: 'starttls' | 'tls' = 'starttls') => ({ host: '127.0.0.1', port, security, ...CREDENTIALS, testCa: TLS.cert })
+
+  it('reads Chromium’s answer as entries in its order', () => {
+    expect(proxyEntries('DIRECT')).toEqual([{ kind: 'direct' }])
+    expect(proxyEntries('PROXY proxy.example:8080; HTTPS secure.example:443;DIRECT')).toEqual([
+      { kind: 'http', host: 'proxy.example', port: 8080, text: 'PROXY proxy.example:8080' },
+      { kind: 'https', host: 'secure.example', port: 443, text: 'HTTPS secure.example:443' },
+      { kind: 'direct' }
+    ])
+    expect(proxyEntries('PROXY [::1]:3128')).toEqual([{ kind: 'http', host: '::1', port: 3128, text: 'PROXY [::1]:3128' }])
+    expect(proxyEntries('SOCKS5 socks.example:1080; SOCKS socks.example:1080; QUIC quic.example:443; PROXY nonsense; PROXY proxy.example:0').map((e) => e.kind)).toEqual(['unusable', 'unusable', 'unusable', 'unusable', 'unusable'])
+    expect(proxyEntries('')).toEqual([])
+  })
+
+  it('asks Electron’s default session which way the PC’s settings send it, and tunnels through the proxy they name, STARTTLS end to end', async () => {
+    const s = await server()
+    const proxy = await standInProxy()
+    chromium.answer = async () => `PROXY 127.0.0.1:${proxy.port}; DIRECT`
+    try {
+      const r = await sendBySmtp(smtp(s.port), FROM, null, EMAIL)
+      expect(r.messageId).toMatch(/@/)
+      expect(chromium.asked).toEqual([`https://127.0.0.1:${s.port}`])
+      expect(proxy.targets).toEqual([`127.0.0.1:${s.port}`])
+      expect(s.received).toHaveLength(1)
+      expect(s.received[0]).toMatchObject({ to: ['client@example.org'], user: CREDENTIALS.username, secure: true })
+    } finally {
+      await proxy.close()
+      await s.close()
+    }
+  })
+
+  it('runs TLS from the start through the tunnel too', async () => {
+    const s = await server()
+    // A TLS front for the plain test server: TLS from the first byte, as on port 465.
+    const sockets = new Set<Socket>()
+    let handshakes = 0
+    const front = createTlsServer({ key: TLS.key, cert: TLS.cert }, (secure) => {
+      handshakes++
+      const inner = connect(s.port, '127.0.0.1')
+      for (const x of [secure, inner]) {
+        sockets.add(x)
+        x.on('error', () => undefined)
+      }
+      secure.pipe(inner).pipe(secure)
+    })
+    await new Promise<void>((resolve) => front.listen(0, '127.0.0.1', () => resolve()))
+    const frontPort = (front.address() as { port: number }).port
+    const proxy = await standInProxy()
+    chromium.answer = async () => `PROXY 127.0.0.1:${proxy.port}`
+    try {
+      await sendBySmtp(smtp(frontPort, 'tls'), FROM, null, EMAIL)
+      expect(proxy.targets).toEqual([`127.0.0.1:${frontPort}`])
+      expect(handshakes).toBe(1)
+      expect(s.received).toHaveLength(1)
+    } finally {
+      await proxy.close()
+      await closing(front, sockets)
+      await s.close()
+    }
+  })
+
+  it('goes directly only when the settings say so, passing over a proxy that can’t be reached or used', async () => {
+    const s = await server()
+    const proxy = await standInProxy()
+    const dead = await deadPort()
+    try {
+      chromium.answer = async () => `PROXY 127.0.0.1:${dead}; SOCKS5 127.0.0.1:${dead}; DIRECT`
+      await sendBySmtp(smtp(s.port), FROM, null, EMAIL)
+      expect(s.received).toHaveLength(1)
+      expect(proxy.targets).toEqual([])
+
+      chromium.answer = async () => `SOCKS5 127.0.0.1:${dead}; PROXY 127.0.0.1:${dead}; PROXY 127.0.0.1:${proxy.port}; DIRECT`
+      await sendBySmtp(smtp(s.port), FROM, null, EMAIL)
+      expect(s.received).toHaveLength(2)
+      expect(proxy.targets).toEqual([`127.0.0.1:${s.port}`])
+    } finally {
+      await proxy.close()
+      await s.close()
+    }
+  })
+
+  it('sends nothing, in plain words, when a proxy refuses or none can be reached, and never goes round it', async () => {
+    const s = await server()
+    const refusing = await standInProxy(403)
+    const signIn = await standInProxy(407)
+    const dead = await deadPort()
+    try {
+      chromium.answer = async () => `PROXY 127.0.0.1:${refusing.port}; DIRECT`
+      const refused = await sendBySmtp(smtp(s.port), FROM, null, EMAIL).catch((e: unknown) => e)
+      expect(refused).toBeInstanceOf(SendError)
+      expect((refused as Error).message).toBe(
+        `The PC’s proxy (PROXY 127.0.0.1:${refusing.port}) wouldn’t connect to the mail server (it answered 403), so nothing was sent. Ask whoever looks after the network to allow it, or choose Microsoft 365 or Resend in Settings → Email, which go through it as web traffic.`
+      )
+      expect(refusing.targets).toEqual([`127.0.0.1:${s.port}`])
+
+      chromium.answer = async () => `PROXY 127.0.0.1:${signIn.port}; DIRECT`
+      await expect(sendBySmtp(smtp(s.port), FROM, null, EMAIL)).rejects.toThrow(/asked for a sign-in before it would connect to the mail server, so nothing was sent/)
+
+      chromium.answer = async () => `PROXY 127.0.0.1:${dead}`
+      await expect(sendBySmtp(smtp(s.port), FROM, null, EMAIL)).rejects.toThrow(new RegExp(`^The mail server couldn’t be reached through the PC’s proxy settings \\(PROXY 127\\.0\\.0\\.1:${dead}: connect ECONNREFUSED [^)]*\\), so nothing was sent\\.`))
+
+      chromium.answer = async () => 'SOCKS5 127.0.0.1:1080'
+      await expect(sendBySmtp(smtp(s.port), FROM, null, EMAIL)).rejects.toThrow('(SOCKS5 127.0.0.1:1080 is a kind of proxy the app can’t use for SMTP)')
+
+      const unreadable = new Error('The default session isn’t ready')
+      chromium.answer = async () => {
+        throw unreadable
+      }
+      const unread = await sendBySmtp(smtp(s.port), FROM, null, EMAIL).catch((e: unknown) => e)
+      expect(unread).toMatchObject({ message: 'The PC’s proxy settings couldn’t be read, so nothing was sent. Try again; if it keeps happening, restart the app.', cause: unreadable })
+
+      expect(s.received).toHaveLength(0)
+    } finally {
+      await refusing.close()
+      await signIn.close()
+      await s.close()
+    }
+  })
+})
+
 describe('sending by Resend', () => {
   it('posts the message with the key, and explains refusals', async () => {
     const calls: Array<{ url: string; init: Parameters<FetchLike>[1] }> = []
     const ok: FetchLike = async (url, init) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal)
       calls.push({ url, init })
       return response(200, { id: 're-123' })
     }
@@ -99,6 +329,7 @@ const GRAPH = 'https://graph.example.test'
 function microsoft(): { state: { challenge: string; refreshes: number; sent: unknown[]; token: string; refreshValid: boolean; failNextSend: number }; fetch: FetchLike; openBrowser: (link: string, answer?: (u: URL) => string) => Promise<void> } {
   const state = { challenge: '', refreshes: 0, sent: [] as unknown[], token: 'access-1', refreshValid: true, failNextSend: 0 }
   const fetch: FetchLike = async (url, init) => {
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
     if (url === `${AUTH}/${TENANT}/oauth2/v2.0/token`) {
       const form = new URLSearchParams(init?.body ?? '')
       expect(form.get('client_id')).toBe(CLIENT_ID)
@@ -164,6 +395,65 @@ describe('Microsoft 365', () => {
     expect(explainSignInError('invalid_client', 'AADSTS7000218: The request body must contain client_assertion')).toMatch(/Allow public client flows/)
     expect(explainSignInError('invalid_request', 'AADSTS50011: The redirect URI does not match')).toMatch(/http:\/\/localhost/)
     expect(authorizeUrl({ authority: AUTH, graph: GRAPH }, TENANT, CLIENT_ID, 'http://localhost:1234', 'c', 's')).toContain('prompt=select_account')
+  })
+})
+
+describe('a call that gets no answer', () => {
+  const ENDPOINTS = { authority: AUTH, graph: GRAPH }
+  const FROM = { name: 'Made Up Accountants Ltd', address: 'office@example.org' }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('gives up the Microsoft token, Graph and Resend calls after 30 seconds, in plain words', async () => {
+    expect(REQUEST_TIMEOUT_MS).toBe(30_000)
+    const ms = silent()
+    const token = at30s(refreshTokens({ tenant: TENANT, clientId: CLIENT_ID, refreshToken: 'refresh-1', fetch: ms.fetch, endpoints: ENDPOINTS }))
+    await expect(token).rejects.toBeInstanceOf(MicrosoftError)
+    await expect(token).rejects.toThrow(/^Microsoft 365 didn’t answer in time. Check the internet connection and try again.$/)
+    await expect(at30s(whoAmI(ms.fetch, 'access-1', ENDPOINTS))).rejects.toThrow(/^Microsoft 365 didn’t answer in time/)
+    const send = at30s(graphSendMail(ms.fetch, 'access-1', EMAIL, ENDPOINTS))
+    await expect(send).rejects.toBeInstanceOf(MicrosoftError)
+    await expect(send).rejects.toThrow(/isn’t known whether the email went. Check Sent Items/)
+    const resend = silent()
+    const viaResend = at30s(sendByResend(resend.fetch, 're_test_key_1234', FROM, null, EMAIL))
+    await expect(viaResend).rejects.toBeInstanceOf(SendError)
+    await expect(viaResend).rejects.toThrow(/^Resend didn’t answer in time, so it isn’t known whether the email went/)
+    // Each call carried its own signal, and each was given up by it.
+    const signals = [...ms.signals, ...resend.signals]
+    expect(signals).toHaveLength(4)
+    for (const signal of signals) {
+      expect(signal).toBeInstanceOf(AbortSignal)
+      expect(signal?.aborted).toBe(true)
+    }
+  })
+
+  it('gives up a reply that stops half-way, but never an email already accepted', async () => {
+    const stalls: FetchLike = async (_url, init) => ({
+      status: 200,
+      headers: { get: () => null },
+      text: () => new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)))
+    })
+    await expect(at30s(refreshTokens({ tenant: TENANT, clientId: CLIENT_ID, refreshToken: 'refresh-1', fetch: stalls, endpoints: ENDPOINTS }))).rejects.toThrow(/didn’t answer in time/)
+    await expect(at30s(sendByResend(stalls, 're_test_key_1234', FROM, null, EMAIL))).rejects.toThrow(/didn’t answer in time/)
+    // Graph has accepted the email (202): its body is never waited for.
+    const accepted: FetchLike = async (url, init) => ({ ...(await stalls(url, init)), status: 202 })
+    await expect(graphSendMail(accepted, 'access-1', EMAIL, ENDPOINTS)).resolves.toBeUndefined()
+  })
+
+  it('says plainly when a service can’t be reached at all', async () => {
+    const offline: FetchLike = async () => {
+      throw new TypeError('net::ERR_NAME_NOT_RESOLVED')
+    }
+    const token = refreshTokens({ tenant: TENANT, clientId: CLIENT_ID, refreshToken: 'refresh-1', fetch: offline, endpoints: ENDPOINTS })
+    await expect(token).rejects.toThrow('Microsoft 365 couldn’t be reached. Check this computer is online.')
+    // The network's own words are kept for the log, not shown.
+    await expect(token).rejects.toMatchObject({ cause: expect.objectContaining({ message: 'net::ERR_NAME_NOT_RESOLVED' }) })
+    await expect(graphSendMail(offline, 'access-1', EMAIL, ENDPOINTS)).rejects.toThrow(/^Microsoft 365 couldn’t be reached/)
+    await expect(sendByResend(offline, 're_test_key_1234', FROM, null, EMAIL)).rejects.toThrow('Resend couldn’t be reached. Check this computer is online.')
   })
 })
 
@@ -272,6 +562,21 @@ describe('the email service', () => {
     ])
     expect(microsoftSignOut(p.db, manager, new Date()).method).toBe('mail_app')
     expect((await p.refused('staff', 'email.microsoftSignOut', undefined)).code).toBe('forbidden')
+  })
+
+  it('records a send that timed out as not sent, and refuses a test email that timed out as unavailable', async () => {
+    await p.ok('manager', 'email.saveSettings', { method: 'resend', resend: { from: 'office@example.org', apiKey: 're_test_key_1234' } })
+    p.platform.fetchImpl = silent().fetch
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const failed = await at30s(sendEmail(p.db, partner, { clientId: alder, to: 'client@example.org', subject: 'Year end', body: 'Hi' }, { platform: p.platform }, new Date()))
+      expect(failed).toMatchObject({ outcome: 'failed', via: 'resend', error: expect.stringMatching(/^Resend didn’t answer in time/) })
+      expect(failed.communication).toMatchObject({ status: 'failed', error: failed.error })
+      const refused = await at30s(p.refused('manager', 'email.sendTest', { to: 'pat@example.org' }))
+      expect(refused).toMatchObject({ code: 'unavailable', message: expect.stringMatching(/^Resend didn’t answer in time/) })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('sends a test email by the mail app and refuses it while read-only', async () => {

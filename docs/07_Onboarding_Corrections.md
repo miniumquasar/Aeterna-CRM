@@ -383,7 +383,7 @@ Route `companiesHouseWatch` ("Companies House", group *clients*, managers and pa
 
 | Tab | Rows | Source | Row actions |
 |---|---|---|---|
-| **Red flags** (default) | Every watched company with a red flag as last seen: client, company, the flags in words (`profileRedFlags`, `client.ts:103-111`), since when, the client's status in the app | new `companiesHouse.flagged` (read) over `ch_company_state` joined to live clients | **Open client** (Companies House tab), **Update from Companies House** (existing dialog), **Open Risk** |
+| **Red flags** (default) | Every watched company with a red flag as last seen: client, company, the flags in words (`profileRedFlags`, `client.ts:104-112`), since when, the client's status in the app | new `companiesHouse.flagged` (read) over `ch_company_state` joined to live clients | **Open client** (Companies House tab), **Update from Companies House** (existing dialog), **Open Risk** |
 | **Changes** | `ch_changes`, newest first, red flags first | existing `companiesHouse.changes`; filters: period (today, 7, 30, 90, 365 days), red flags only, category, client | **Open client** |
 | **Not found** | Companies the check could not find, with the number as held | new `companiesHouse.notFoundList` (read) | **Open client** (Registers tab, to fix the number), **Search the register** |
 
@@ -789,7 +789,7 @@ So "the latest and the next period from the API" is fully answerable for **VAT**
 | **3 requests per second per application**, across every installation of every firm; HMRC advises against batching and asks to be contacted when the limit keeps being hit | Paced queue, back-off on 429; see §26.7 | KB §B12 |
 | Fraud-prevention headers on every VAT and Income Tax call, by law; no placeholder values; a value may be left out (or sent empty) only after HMRC has agreed it | §26.4 | KB §C1–§C6 |
 | Error format `{code, message, errors[]}`; evidence that errors are handled to the specification | One mapper from every documented code to a plain sentence and an action | KB §B11 |
-| TLS 1.2+, no certificate pinning, no CORS (no call from the renderer) | Calls only from the main process, through the transport OD-16 settles (P2.8): `net.fetch` if every outbound call follows the OS proxy | KB §B1, §B14 |
+| TLS 1.2+, no certificate pinning, no CORS (no call from the renderer) | Calls only from the main process, through the transport OD-16 settled: `net.fetch`, Chromium's network stack, so the PC's proxy settings apply (`04_TRD.md` §10.6, P2.8) | KB §B1, §B14 |
 | Encrypt tokens and personal data at rest; separate customers' data; role-based access; export and delete; **"You should not store customers' HMRC sign-in details"**; 72-hour breach reporting to HMRC and the ICO | §26.6; the vault conflict in §31 | KB §B18 |
 | Period keys never shown to users | Stored, hidden in the data explorer, never in any channel's result | KB §E3 |
 | HMRC's Income Tax wording ("Making Tax Digital for Income Tax", "quarterly update", "tax return"; never "crystallisation", "EOPS", "latent" or "final declaration") | UI copy | KB §F13; HMRC's MTD terminology guide (the KB wrongly allows "final declaration") |

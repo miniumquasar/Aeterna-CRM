@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `7d7d64e`; the app's code is as at `c10bfc4` · **Last recorded pass:** 58, on `7d7d64e` (the full check of `test/access-matrix`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/egress-timeouts`, from the integration branch at `fe9a7d5`; the app's code is as at `b526b8d` · **Last recorded pass:** 58, on `7d7d64e` (the full check of `test/access-matrix`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -35,14 +35,14 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 14 of 72 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 5 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 0 of 55 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 13 of 102 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **56 of 720 done** |
+| **All** | | **61 of 722 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -162,7 +162,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (6 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 207 (20 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 209 (25 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 201 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -177,7 +177,7 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 0.** The plan's adoption (done), the two corrections found by pass 28, of the rules mirror and of the documents (both done), which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)), with the document tasks pass 34 found (P1.16d needs the owner's wording, and P1.16f waits for OD-59 and OD-60): `P1.1, P8.106, P1.16a, P1.16b, P1.16c, P8.106a, P8.106b, P1.16e, P1.16d, P1.16f, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
 - **Stage 1.** No tasks; the owner's A9.
 - **Stage 2.** The import-report corrections (P3.94a, P1.2a, P3.94b, P3.94c, P3.94d, P3.94e, P3.94f, P3.94g, P3.94h, P3.94i, P3.94j, P3.94k, P3.94t, P3.94u, P3.94v, P3.94w, P3.94x and P3.94y are done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18. Then the fixes, each group under the pass that found it: pass 34's, the plan's rules after the merge (P3.94d) and the smoke script and the screens pass 33 looked at, on one branch (P3.94e to P3.94k, OD-58); then pass 43's six, which the owner asked for next, on a branch of their own (P3.94t to P3.94v, OD-62), with pass 46's after them on that branch (P3.94w to P3.94y); then HMRC and AML as two screens, which the owner also asked for next, on a branch of their own (P3.175 to P3.180a, OD-63): `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`. Then the shortest path to HMRC (OD-65, the next bullet), and after it the rest of this stage (*Stage 2, continued*): the rest of pass 34's fixes, the import's read (P3.94l) and two tests that depend on their order (P1.2b, P1.2c); then pass 40's, on a branch started once HMRC and AML's has merged (P3.94m's *Branch*): the plan's lists (P3.94m), four screen fixes (P3.94n to P3.94q, OD-58), the smoke run's description and the documents (P3.94r, P3.94s).
-- **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b). One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P1.25, P1.26, P1.28, P1.33–P1.40, P1.42–P1.47, P1.51–P1.55, P2.6–P2.8, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.28, P7.20, P7.29, P6.1, P6.2, P8.20, P8.1, P8.1a, P8.2–P8.19, P8.21–P8.41, P8.46–P8.48, P8.42–P8.45a, P8.51–P8.59, P8.60a, P8.60, P8.61–P8.62c, P8.64, P8.63–P8.63d, P8.64a–P8.66, P6.11–P6.12a, P6.14–P6.16, P6.13, P6.17, P6.17a, P8.71–P8.83, P8.95–P8.95e, P8.105`.
+- **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b). One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P1.25, P1.26, P1.28, P1.33–P1.40, P1.42–P1.47, P1.51–P1.55, P2.6–P2.8b, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.28, P7.20, P7.29, P6.1, P6.2, P8.20, P8.1, P8.1a, P8.2–P8.19, P8.21–P8.41, P8.46–P8.48, P8.42–P8.45a, P8.51–P8.59, P8.60a, P8.60, P8.61–P8.62c, P8.64, P8.63–P8.63d, P8.64a–P8.66, P6.11–P6.12a, P6.14–P6.16, P6.13, P6.17, P6.17a, P8.71–P8.83, P8.95–P8.95e, P8.105`.
 - **Stage 2, continued.** The import's read, the two tests and pass 40's fixes, as above: `P3.94l, P1.2b, P1.2c, P3.94m–P3.94s, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.23a–P7.24, P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4–P7.5, P7.8–P7.11, P7.14–P7.14b, P7.17, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12, P2.20–P2.40, P3.171, P2.41–P2.53`. Then S3.1.
 - **Stage 4.**
@@ -1016,7 +1016,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Branch: `fix/unresponsive-page`
   - Commit: `fix(app): log and offer a reload when the page stops responding`
 
-- [ ] P2.6 Time out outbound email calls
+- [x] P2.6 Time out outbound email calls — f214d16
   - Why: GAP-TRD-14 (no timeout on Microsoft token, Graph and Resend calls)
   - Files: `src/main/email/microsoft.ts`, `src/main/email/transports.ts`, `tests/main/comms/email.test.ts`
   - Depends on: Phase 1 complete
@@ -1024,8 +1024,9 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/main/comms`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/egress-timeouts`
   - Commit: `fix(comms): time out Microsoft and Resend calls after 30 seconds`
+  - Note: Every Microsoft token, Graph and Resend call now goes through callWithTimeout, which aborts it with an AbortSignal after 30 s (the reply's body included; an accepted Graph send never waits for its body), and a timed-out or unreachable call becomes a plain sentence: unavailable for the sign-in and the test email, not sent for a client's email; 04_TRD.md §10.1 and §10.5 record it and close GAP-TRD-14. Gates on f214d16: typecheck, lint, npm test 1,800 of 1,800 (tests/main/comms 35 of 35), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P2.7 Keep one register of outbound destinations, with a test
+- [x] P2.7 Keep one register of outbound destinations, with a test — 75a301b
   - Why: GAP-TRD-13 (no single egress register or test)
   - Files: `src/main/app/egress.ts` (new), `tests/main/egress.test.ts` (new)
   - Depends on: P2.6
@@ -1033,15 +1034,37 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/main/egress.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/egress-timeouts`
   - Commit: `test(app): keep one register of outbound destinations`
+  - Note: src/main/app/egress.ts lists every destination of 04_TRD.md §10.1 (schemes, hosts, ports, modules; egressFor(url) for clients), and tests/main/egress.test.ts keeps it in step with §10.1 and fails on a network call or a URL or host in src/main or src/shared that it doesn't list for that module, scheme and port; §10.1 gains the browser-link row and the redirect as http://localhost. Gates on 75a301b: typecheck, lint, npm test 1,811 of 1,811 (tests/main/egress.test.ts 11 of 11), electron-vite build pass; no screen changed, so no smoke. The clients don't read the register at run time yet, and the proxy rule is P2.8.
 
-- [ ] P2.8 Make proxy handling one rule
+- [x] P2.8 Make proxy handling one rule — 707c646
   - Why: GAP-TRD-13 (Companies House over Node `https` and SMTP ignore the OS proxy; Graph and Resend over `net.fetch` follow it)
-  - Files: `src/main/integrations/companies-house/http.ts`, `src/main/email/transports.ts`, `tests/main/integrations/client.test.ts`
+  - Files: `src/main/integrations/companies-house/http.ts`, `src/main/integrations/companies-house/client.ts` (its default GET), `tests/main/integrations/client.test.ts`. The rule needed five code files, so SMTP (`src/main/email/transports.ts`, with its test) went to P2.8a and the Companies House stream to P2.8b
   - Depends on: OD-16, P2.7
-  - Acceptance: every destination follows the OD-16 rule; `04_TRD.md` §10.6 records it.
+  - Acceptance: every destination follows the OD-16 rule: Companies House's REST calls here, through Chromium's network stack (`net.fetch`); SMTP in P2.8a; the stream in P2.8b; `04_TRD.md` §10.6 records the rule.
   - Verify: `npm test -- tests/main/integrations tests/main/comms`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/egress-timeouts`
   - Commit: `fix(integrations): apply one proxy rule to every outbound call`
+  - Note: Companies House's REST client now makes its GETs with Electron's net.fetch (http.ts netHttpGet, the client's default), so the PC's proxy settings apply as they do for Microsoft 365 and Resend; each call is given up after 15 s with its body, keeps nothing in the HTTP cache and follows no redirect, and 04_TRD.md §10.6 records the OD-16 rule for every destination. Gates on 707c646: typecheck, lint, npm test 1,815 of 1,815 (tests/main/integrations/client.test.ts 11 of 11), electron-vite build pass; no screen changed, so no smoke. SMTP (P2.8a) and the Companies House stream (P2.8b) were split off, since the rule needed five code files.
+
+- [x] P2.8a Send SMTP through the OS proxy — abf6d0f
+  - Why: GAP-TRD-13 (nodemailer connects straight to the mail server, round the OS proxy); OD-16; split from P2.8
+  - Files: `src/main/email/transports.ts`, `tests/main/comms/email.test.ts`, `tests/main/egress.test.ts`
+  - Depends on: OD-16, P2.8
+  - Acceptance: before connecting, `sendBySmtp` asks Chromium which proxy the PC's settings give for the mail server (`session.defaultSession.resolveProxy`, the answer `net.fetch` would use) and takes its entries in order: `DIRECT` connects directly; `PROXY` and `HTTPS` open an HTTP `CONNECT` tunnel to the server (15 s), the next entry tried only when a proxy can't be reached; a SOCKS entry is passed over as one that can't be used; a tunnel the proxy refuses, or no entry left, means not sent, with a plain sentence, never a direct connection the settings don't list; STARTTLS and implicit TLS still run end to end with the mail server through the tunnel; the egress test reads a URL handed to `resolveProxy` as a question to Chromium, not a destination; the tests use a local stand-in proxy and mail server, no network; `04_TRD.md` §10.1 and §10.6 say so.
+  - Verify: `npm test -- tests/main/comms tests/main/egress.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/egress-timeouts`
+  - Commit: `fix(comms): send SMTP through the PC's proxy`
+  - Note: sendBySmtp now asks Electron's default session for the PC's proxy (resolveProxy) and follows its entries in order: DIRECT direct, PROXY or HTTPS through an HTTP CONNECT tunnel with STARTTLS or TLS end to end, the next entry only when a proxy can't be reached, SOCKS passed over; a refused tunnel, no entry left or unreadable settings mean not sent in plain words, never a direct connection the settings don't list, and the egress test reads a URL handed to resolveProxy as a question, not a destination. Gates on abf6d0f: typecheck, lint, npm test 1,820 of 1,820 (tests/main/comms/email.test.ts 21 of 21, tests/main/egress.test.ts 11 of 11), electron-vite build pass; no screen changed, so no smoke. The tunnel's 15 s limit isn't driven by a test (it would take 15 s of real time).
+
+- [x] P2.8b Read the Companies House stream through Chromium's network stack — b526b8d
+  - Why: GAP-TRD-13 (the stream connects with Node `https`, round the OS proxy); OD-16; split from P2.8
+  - Files: `src/main/integrations/companies-house/stream.ts`, `tests/main/integrations/stream.test.ts` (new)
+  - Depends on: OD-16, P2.8
+  - Acceptance: the default `Connect` opens each stream with `net.fetch` (`cache: 'no-store'`, no redirect followed) and reads the body as it arrives, whole lines to `onLine` and the status to `onStatus`; two minutes with no data (`SILENT_MS`) gives it up as now, and `close()` aborts it with no callback after; `stream.ts` imports neither Node's `http` nor `https`; the test plays Electron's `net.fetch` with a body that arrives in pieces, no network; `04_TRD.md` §10.1 and §10.6 say so, and GAP-TRD-13 closes with it once P2.8a is in.
+  - Verify: `npm test -- tests/main/integrations`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/egress-timeouts`
+  - Commit: `fix(integrations): read the Companies House stream through the PC's proxy`
+  - Note: The Companies House stream's default connection (fetchConnect, netConnect) now opens each stream with Electron's net.fetch, so the PC's proxy settings apply, reading the body as it arrives into whole lines, with no HTTP cache, no redirect followed, the two-minute silence limit kept and nothing heard after close(); 04_TRD.md closes GAP-TRD-13, every outbound call now following the one OD-16 rule. Gates on b526b8d: typecheck, lint, npm test 1,826 of 1,826 (tests/main/integrations 77 of 77, the new stream.test.ts 6 of 6), electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P2.9 Hash passwords off the main thread on the sign-in path
   - Why: GAP-TRD-10 (synchronous scrypt, about 100 ms per sign-in, blocks IPC)
@@ -5903,7 +5926,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Files: `src/main/app/egress.ts` (created by P2.7; integrator file); `docs/04_TRD.md` §10.1 — the document edit is not a code file
   - Depends on: OD-30, P8.101, P2.7 (OD-64 lifts the Phase 2 gate)
   - Acceptance: HMRC's four hosts are in the register and in `04_TRD.md` §10.1; `tests/main/egress.test.ts` passes.
-  - Note: P8.1 depends on this task, because P2.7's egress test fails on HMRC's base URLs in `config.ts` until the hosts are registered.
+  - Note: P8.1 depends on this task, because P2.7's egress test fails on HMRC's base URLs in `config.ts` until the hosts are registered. Each entry also names the modules that will call the host or name it (`config.ts` and the client modules P8.1 onwards write; the test allows a module not written yet), with a row of §10.1 whose Destination cell is the entry's `destination`; the redirect `http://localhost:8095/hmrc-callback` (8095–8099) is an inbound loopback entry of its own, since the Microsoft sign-in's lists only `email/microsoft.ts`.
   - Verify: `npm test -- tests/main/egress.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-egress`
   - Commit: `feat(integrations): add HMRC's hosts to the egress register`
