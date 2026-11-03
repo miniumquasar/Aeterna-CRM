@@ -142,7 +142,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
 | backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
 | clients | 0400–0499 | `0400_clients/` | `0410_client_registers` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number` |
-| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance` | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | — |
+| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0503_deadline_historic` (0502 reserved for P1.39, folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+`historic`, 1 partial index) |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
 | comms | 0800–0899 | `0800_comms/` | `0801_comms` | `communications`, `email_templates` (seeded), `documents` | — |
@@ -727,18 +727,18 @@ What is due when, Self Assessment registrations, submissions to HMRC and onboard
 
 #### 6.3.1 `deadlines` — Deadlines
 
-> **Target (Phase 5, P5.2; OD-21):** compliance migration `0503_deadline_historic` adds `historic INTEGER NOT NULL DEFAULT 0 CHECK (historic IN (0, 1))` and a partial index `deadlines_historic (client_id, period_end) WHERE historic = 1`. A historic row is open with no known outcome, hidden from every open list by `openWhere()`. Design: `docs/07_Onboarding_Corrections.md` §6.
+> **Historic periods (OD-21 (b); design `docs/07_Onboarding_Corrections.md` §6).** A historic row is open with no known outcome; it is hidden from every open list (`openWhere`). **Current (P5.2, P5.2a):** compliance migration `0503_deadline_historic` adds the `historic` column and the partial index `deadlines_historic` below; every row that existed before it reads 0, and the three status CHECKs and the UNIQUE key are unchanged, because a historic row keeps `status = 'open'`. The data dictionary lists `historic` under `bools`, labelled "Historic (no known outcome)", so the Data explorer shows it as Yes/No. **Target (P5.10):** `openWhere()` (`src/main/records/compliance/deadlines.ts`) does not read the flag yet; P5.10 adds `d.historic = 0` to it and to the client file's open query, and gives the client file its own list of historic rows. Until then nothing writes a 1: the import starts doing so in P5.5.
 
 | | |
 |---|---|
 | Purpose | Every statutory deadline worked out for a client, added by hand or brought in by an import: the period, the due date, why it is due then, and whether it is filed or not needed. Generated from services and dates, added by hand, or imported (`origin`). Status rules are table CHECKs. |
 | Grain | One row per deadline for one period. |
-| Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`) |
+| Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`); `historic` and its index added by `0503_deadline_historic` |
 | Owning domain | compliance |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
 | Client link (dictionary) | `client_id` |
-| Data explorer | everyone (staff: their clients' rows only) |
+| Data explorer | everyone (staff: their clients' rows only); `historic` shown as Yes/No |
 
 Columns:
 
@@ -768,6 +768,7 @@ Columns:
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
 | `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
 | `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `historic` | INTEGER | yes | `0` | boolean 0 or 1 | 1: open with no known outcome, such as a period the master workbook archived without a filing date (`0503_deadline_historic`). Dictionary label "Historic (no known outcome)". Only an open row is meant to carry it: marking the row filed or not needed clears it (target, P5.14). |
 
 Table constraints:
 
@@ -793,6 +794,7 @@ Indexes:
 | `deadlines_assignee` | assignee_id |  |  | Worklist by person; person-link check `compliance.deadlines`. |
 | `deadlines_client` | client_id, due_date |  |  | A client's deadlines by due date. |
 | `deadlines_done_by` | done_by |  | `done_by IS NOT NULL` | Person-link check `compliance.deadlinesClosed`. |
+| `deadlines_historic` | client_id, period_end |  | `historic = 1` | A client's historic rows by period, for its file (`0503_deadline_historic`; read from P5.10). |
 | `deadlines_open_due` | due_date |  | `status = 'open'` | The one open-deadline list (Home, Deadlines, notifications, forecast, reports). |
 | `sqlite_autoindex_deadlines_1` | client_id, kind, period_end, source | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
 

@@ -119,6 +119,8 @@ interface DeadlineDbRow {
   done_by: number | null
   done_at: string | null
   note: string | null
+  /** 1: open with no known outcome, kept as history (0503_deadline_historic). */
+  historic: 0 | 1
   created_at: string
   updated_at: string
   client_code: string

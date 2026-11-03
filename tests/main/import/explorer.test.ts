@@ -64,6 +64,8 @@ describe('the data dictionary', () => {
     expect(columnTreatment('deadlines', 'due_date')).toBe('date')
     expect(columnTreatment('deadlines', 'created_at')).toBe('instant')
     expect(columnTreatment('clients', 'mtd_vat')).toBe('bool')
+    expect(columnLabel('deadlines', 'historic')).toBe('Historic (no known outcome)')
+    expect(columnTreatment('deadlines', 'historic')).toBe('bool')
     expect(maskValue('AB123456C')).toBe('•••••••6C')
     expect(maskValue('A1')).toBe('••')
     expect(maskValue(null)).toBeNull()
@@ -109,6 +111,18 @@ describe('the explorer', () => {
     expect(one.total).toBe(1)
     expect(one.client).toMatchObject({ id: a, name: 'Alder Ltd' })
     expect(() => readRegister(db, manager, { table: 'email_templates', clientId: a })).toThrow(/per client/)
+  })
+
+  it('shows a deadline’s historic flag as a yes/no column', () => {
+    const { db } = createTestDb()
+    const a = addClient(db, { name: 'Alder Ltd', assignedTo: 3 })
+    const add = db.prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, historic) VALUES (?, 'accounts', ?, ?, 'Nine months after the year end.', 'imported', ?)")
+    add.run(a, '2019-03-31', '2019-12-31', 1)
+    add.run(a, '2025-03-31', '2025-12-31', 0)
+    const page = readRegister(db, manager, { table: 'deadlines', sort: { column: 'period_end', direction: 'asc' } })
+    const at = page.columns.findIndex((c) => c.name === 'historic')
+    expect(page.columns[at]).toMatchObject({ label: 'Historic (no known outcome)', treatment: 'bool', sortable: true })
+    expect(page.rows.map((r) => r[at])).toEqual([1, 0])
   })
 
   it('keeps staff to their own clients’ rows, including through a parent table, and refuses what they may not browse', () => {
