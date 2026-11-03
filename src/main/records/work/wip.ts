@@ -7,7 +7,7 @@
  * first. Staff see and change only their own clients' work. Owned by the
  * work domain.
  */
-import { serviceLabel, type PersonRef } from '@shared/contracts/clients'
+import { SERVICE_KINDS, serviceLabel, type PersonRef } from '@shared/contracts/clients'
 import { BILLING_LIMITS, WIP_KINDS, WIP_VIEWS, type SaveWipInput, type WipClientTotal, type WipEntry, type WipInput, type WipKind, type WipList, type WipListQuery, type WipTotals } from '@shared/contracts/work'
 import { todayInLondon } from '@shared/domain/dates'
 import { formatPence, timeValue } from '@shared/domain/money'
@@ -15,9 +15,10 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess, clientScopeSql, requirePartnerToDelete } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
-import { oneOf, optionalBoolean, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
-import { CLIENT_COLUMNS, activePerson, changedWords, dateRange, has, idList, insertRow, limitOf, matches, onlyChanged, optionalWholeNumber, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
+import { oneOf, optionalBoolean, optionalInteger, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
+import { CLIENT_COLUMNS, activePerson, changedWords, dateRange, has, idList, insertRow, limitOf, onlyChanged, optionalWholeNumber, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
 
 export interface WipDbRow extends ClientColumns {
   id: number
@@ -39,12 +40,15 @@ export interface WipDbRow extends ClientColumns {
   invoice_status: 'draft' | 'open' | 'paid' | 'cancelled' | null
 }
 
-export const SELECT_WIP = `
-  SELECT w.*, ${CLIENT_COLUMNS}, p.name AS person_name, i.number AS invoice_number, i.status AS invoice_status
+/** An entry with its client, the person who did it and the invoice it is on: `w`, `c`, `p` and `i`. */
+const FROM_WIP = `
   FROM wip_entries w
   JOIN clients c ON c.id = w.client_id
   LEFT JOIN users p ON p.id = w.person_id
   LEFT JOIN invoices i ON i.id = w.invoice_id`
+
+export const SELECT_WIP = `
+  SELECT w.*, ${CLIENT_COLUMNS}, p.name AS person_name, i.number AS invoice_number, i.status AS invoice_status${FROM_WIP}`
 
 export function toWipEntry(r: WipDbRow, actor: Actor): WipEntry {
   return {
@@ -84,6 +88,29 @@ export function getWip(db: Db, actor: Actor, id: number): WipEntry {
 
 const UNBILLED_SQL = 'w.invoice_id IS NULL AND w.billable = 1'
 
+/** A string literal in SQL, for text written in the code (the service labels), never for what a person typed. */
+const sqlText = (text: string): string => `'${text.replace(/'/g, "''")}'`
+
+/** The characters serviceLabel() finds no words in: '_' and '-', and the white space String.prototype.trim() removes. */
+const NO_WORDS = `char(${[0x5f, 0x2d, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff].join(', ')})`
+
+/**
+ * The entry's service label in SQL, as toWipEntry() gives it, so the search
+ * reads the words the screen shows: NULL for no service, the label of a key
+ * in SERVICE_KINDS, 'Service' for a key with no words, and otherwise the key
+ * itself. That last is a key from outside the list, which only an older
+ * import or a direct call stores; serviceLabel() only spaces out its '_' and
+ * '-' and capitalises its first letter, so its search form is the key's (a
+ * first letter whose capital is not one letter, like 'ß', is the exception).
+ */
+const SERVICE_LABEL_SQL = `CASE WHEN w.service IS NULL OR w.service = '' THEN NULL
+  ${SERVICE_KINDS.map((s) => `WHEN w.service = ${sqlText(s.key)} THEN ${sqlText(s.label)}`).join('\n  ')}
+  WHEN trim(w.service, ${NO_WORDS}) = '' THEN 'Service'
+  ELSE w.service END`
+
+/** What the search reads, in the order the old JavaScript filter joined it: the description, the client's name and code, the service, who did it and the invoice number. */
+const SEARCHED = ['w.description', 'c.name', 'c.code', SERVICE_LABEL_SQL, 'p.name', 'i.number']
+
 /** The Work in progress screen: entries by view, with the totals and the clients with unbilled work. */
 export function listWip(db: Db, actor: Actor, req: WipListQuery | undefined, now: Date): WipList {
   const body = req ? record(req) : {}
@@ -94,6 +121,7 @@ export function listWip(db: Db, actor: Actor, req: WipListQuery | undefined, now
   const { from, to } = dateRange(body)
   const query = searchOf(body)
   const limit = limitOf(body)
+  const offset = optionalInteger(body.offset, 'offset', 'Where the page starts', { min: 0 }) ?? 0
   const scope = clientScopeSql(actor, 'c')
 
   const parts = [scope.sql]
@@ -117,8 +145,12 @@ export function listWip(db: Db, actor: Actor, req: WipListQuery | undefined, now
     parts.push('w.entry_date <= ?')
     params.push(to)
   }
-  const all = (db.prepare(`${SELECT_WIP} WHERE ${parts.join(' AND ')} ORDER BY w.entry_date DESC, w.id DESC LIMIT 20000`).all(...params) as WipDbRow[]).map((r) => toWipEntry(r, actor))
-  const rows = all.filter((r) => matches([r.description, r.client.name, r.client.code, r.serviceLabel ?? '', r.person?.name ?? '', r.invoice?.number ?? ''].join(' '), query))
+  const search = wordsMatchSql(SEARCHED, query)
+  parts.push(search.sql)
+  params.push(...search.params)
+  const where = parts.join(' AND ')
+  const total = (db.prepare(`SELECT count(*) AS n ${FROM_WIP} WHERE ${where}`).get(...params) as { n: number }).n
+  const rows = (db.prepare(`${SELECT_WIP} WHERE ${where} ORDER BY w.entry_date DESC, w.id DESC LIMIT ? OFFSET ?`).all(...params, limit, offset) as WipDbRow[]).map((r) => toWipEntry(r, actor))
 
   const t = db
     .prepare(
@@ -146,7 +178,7 @@ export function listWip(db: Db, actor: Actor, req: WipListQuery | undefined, now
     .prepare(`SELECT DISTINCT p.id, p.name FROM wip_entries w JOIN clients c ON c.id = w.client_id JOIN users p ON p.id = w.person_id WHERE ${scope.sql} ORDER BY p.name COLLATE NOCASE`)
     .all(...scope.params) as PersonRef[]
 
-  return { rows: rows.slice(0, limit), total: rows.length, totals, byClient, people, today: todayInLondon(now), canDelete: roleAtLeast(actor.role, 'partner') }
+  return { rows, total, totals, byClient, people, today: todayInLondon(now), canDelete: roleAtLeast(actor.role, 'partner') }
 }
 
 // ── Saving ──────────────────────────────────────────────────────────────────

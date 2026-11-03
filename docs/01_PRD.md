@@ -106,7 +106,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Tasks: see/assign | Own clients', own tasks; assign only on own clients | All | All | `src/main/records/work/tasks.ts` (header, `:543`) |
 | WIP, invoices, receipts: record and change | Own | All | All | `wip.ts`, `invoices.ts`, `receipts.ts` |
 | Delete a draft invoice | Own | All | All | `invoices.ts:591` |
-| Delete an issued invoice / credit note, a receipt, a WIP entry | — | — | Yes | `invoices.ts:591`, `receipts.ts:204`, `wip.ts:306` |
+| Delete an issued invoice / credit note, a receipt, a WIP entry | — | — | Yes | `invoices.ts:591`, `receipts.ts:204`, `wip.ts:338` |
 | Change invoice numbering and billing defaults | — | Yes | Yes | `work/settings.ts:108` |
 | Communications: log, edit others' items | Own clients; own items | All | All | `comms/communications.ts:306`, `:358` |
 | Change, delete or reset email templates | — | Yes | Yes | `comms/templates.ts:99-149` |
@@ -308,7 +308,7 @@ Acceptance criteria:
 
 Acceptance criteria:
 - Task statuses open, in progress, done, cancelled (cancelled is never open); priorities urgent, high, normal, low; grouped overdue, today, next 7 days, later, no date (`TASK_STATUSES`, `TASK_PRIORITIES`, `TASK_GROUPS`, `src/shared/contracts/work.ts:40-67`). A member of staff can only be given a task on a client they look after; open tasks follow a reassigned client (`tasks.ts` header). Mark done offers Undo (`screens/work/TaskTable.tsx`).
-- WIP: time (minutes at an hourly rate) or fixed fee, in whole pence, billable or not; views unbilled, billed, not billable, all; an entry on an invoice can't be changed (`wip.ts`; `WIP_KINDS`, `WIP_VIEWS`).
+- WIP: time (minutes at an hourly rate) or fixed fee, in whole pence, billable or not; views unbilled, billed, not billable, all; an entry on an invoice can't be changed (`wip.ts`; `WIP_KINDS`, `WIP_VIEWS`). The list is filtered, searched (description, client name and code, service label, who did it, invoice number), counted and paged in SQL: `total` counts every match, and `limit` and `offset` choose the page (`listWip`, P2.14).
 - Invoices: draft → issued (number from the practice's prefix and next number, never reused) → open → paid or cancelled; issued lines are fixed; cancelled keeps its number and unbills its WIP; an invoice with an issued credit note against it can't be cancelled (`invoices.ts` header). VAT rates standard 20 %, reduced 5 %, zero, exempt (`VAT_RATE_PERCENT`). Print and save as PDF, both open while read-only (`invoices.print`, `invoices.savePdf`).
 - Receipts: optionally for one invoice; below zero for a refund; methods bank transfer, card, direct debit, cheque, cash, other (`receipts.ts`; `RECEIPT_METHODS`).
 - Receivables, one rule (`computeReceivables`, `src/shared/domain/money.ts:253-279`): drafts and cancelled don't count; credit notes reduce their invoice first; money on account pays open invoices oldest first by due date; paid means settled; aged into Not yet due, 1–30, 31–60, 61–90, over 90 days (`AGED_BUCKETS`, line 199). Staff see their own clients' figures.

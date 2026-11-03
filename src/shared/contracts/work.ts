@@ -258,7 +258,10 @@ export interface WipListQuery {
   search?: string
   from?: CivilDate | null
   to?: CivilDate | null
+  /** Default 500, at most 2,000. */
   limit?: number
+  /** The entries to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export interface WipClientTotal {
@@ -280,6 +283,7 @@ export interface WipTotals {
 
 export interface WipList {
   rows: WipEntry[]
+  /** Every entry the view, filters and search find, not only the page in `rows`. */
   total: number
   /** Across everything the person may see (the filters left out). */
   totals: WipTotals
