@@ -10,8 +10,10 @@
  *       clients the practice acts for now, as 07 §23.4 defines them) on
  *       `now`'s London day, and returns counts only: each check's count,
  *       and how it breaks down where it does (by kind, by where the
- *       deadlines came from, by when they are due). H1 also gives the
- *       workbook's own VAT periods texts. Never a name, a code or an id.
+ *       deadlines came from, by when they are due), with coverage's counts
+ *       (deadlineCoverage(), below). H1 also gives the workbook's own VAT
+ *       periods texts, and coverage the plan problems' reasons. Never a
+ *       name, a code or an id.
  *       It writes nothing: every statement it prepares is checked to be
  *       read-only before it runs. The channel deadlines.health returns it
  *       to managers and partners (src/main/ipc/compliance.ts); its types
@@ -49,25 +51,62 @@
  * H1 to H8 are the queries of 07 §23.4, with London's day in place of
  * date('now'). The checks of OD-46 (H9 onward, 07 §36) come with the tasks
  * that make what they count.
+ *
+ *   deadlineCoverage(db, now)
+ *       Coverage (07 §29.7, C6.20): for every live client and every kind
+ *       of deadline its services and registers give (the kinds the rules
+ *       give it from two years back to 42 months ahead, and the kinds a
+ *       plan problem stops them working out), its *latest* period, the
+ *       most recent stored row ending on or before `now`'s London day, in
+ *       any status, and its *next*, the first open stored row ending after
+ *       it. Rows kept as history are left out of both, and rows the rules
+ *       retired out of the latest. Each is labelled where it came from:
+ *       HMRC (an HMRC-confirmed rule, `vat.hmrc@…`), rule, import or
+ *       manual. When one is missing, the line carries the reason the plan
+ *       problems give for its kind, if any. It names clients, so it stays
+ *       in main (Settings → HMRC lists the lines); it writes nothing, like
+ *       the checks. deadlineHealth() carries its counts (`coverage`): by
+ *       kind, where the latest and next came from or that there is none,
+ *       the clients with neither and no stated reason (the pass is 0), and
+ *       the reasons given.
  */
 import {
   DUE_BUCKETS,
+  type CoverageLine,
+  type CoverageOrigin,
+  type CoverageOriginCounts,
+  type CoveragePeriod,
+  type DeadlineCoverage,
+  type DeadlineCoverageCounts,
+  type DeadlineCoverageKind,
   type DeadlineHealth,
   type DeadlineHealthCheck,
   type DeadlineHealthCheckId,
   type DeadlineHealthPart,
-  type DeadlineHealthUnit
+  type DeadlineHealthUnit,
+  type DeadlineRow,
+  type DeadlineStatus
 } from '@shared/contracts/compliance'
 import { liveClientsSql } from '@shared/domain/client-status'
-import { addDays, addMonths, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { DEADLINE_KINDS, nextConfirmationDate, type DeadlineKind } from '@shared/domain/deadlines'
+import { addDays, addMonths, addYears, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { RETIRED_RULE_PREFIX } from '@shared/domain/deadline-plan'
+import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
-import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, loadFacts, type ClientFactsRow } from './facts'
+import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, deadlineFacts, loadFacts, type ClientFactsRow } from './facts'
 
 // What it returns is the channel's result (deadlines.health), declared in the compliance contract.
 export {
+  COVERAGE_ORIGINS,
+  COVERAGE_ORIGIN_LABELS,
   DEADLINE_HEALTH_CHECKS,
   DUE_BUCKETS,
+  type CoverageLine,
+  type CoverageOrigin,
+  type CoverageOriginCounts,
+  type CoveragePeriod,
+  type DeadlineCoverage,
+  type DeadlineCoverageCounts,
+  type DeadlineCoverageKind,
   type DeadlineHealth,
   type DeadlineHealthCheck,
   type DeadlineHealthCheckId,
@@ -323,6 +362,99 @@ function vatPeriodMonthOut(db: Db): number {
   return rows.filter((r) => parseCivilDate(r.period_end) && parseCivilDate(r.due_date) && compareDates(r.due_date, addMonths(r.period_end, 1, { monthEnd: 'keep' })) <= 0).length
 }
 
+// ── Coverage: each client's latest and next period (07 §29.7) ───────────────
+
+/** The rules are asked for periods ending this many years back… */
+const COVERAGE_YEARS_BACK = 2
+/** …to this many months ahead, as the plan asks them (src/shared/domain/deadline-plan.ts), to see which kinds a client's services and registers give. */
+const COVERAGE_MONTHS_AHEAD = 42
+
+/** An HMRC-confirmed row's rule: 'vat.hmrc@2026.12', 'sa.hmrc@…' (07 §27.1). A retired row's or an override's prefix ('retired:', 'manual:override:') keeps it from matching. */
+const HMRC_RULE = /^[\w.]+\.hmrc@/
+
+const ORIGIN_LABEL: Record<DeadlineRow['origin'], CoverageOrigin> = { generated: 'rule', imported: 'import', manual: 'manual' }
+
+/** Where a stored row came from, as coverage labels it: HMRC by its rule, otherwise by its origin. */
+const coverageOrigin = (r: { origin: DeadlineRow['origin']; rule: string }): CoverageOrigin => (HMRC_RULE.test(r.rule) ? 'hmrc' : ORIGIN_LABEL[r.origin])
+
+/** The kinds a plan problem keeps the rules from working out: the Corporation Tax service gives the payment as well as the return. */
+const problemKinds = (p: PlanProblem): DeadlineKind[] => (p.kind === 'ct600' ? ['ct600', 'ct_payment'] : [p.kind])
+
+/** Rows that count: not kept as history, and not retired by the rules (kept as not needed only because a person had worked on them). */
+const COUNTED_ROW = `d.historic = 0 AND NOT (d.status = 'not_needed' AND d.origin = 'generated' AND substr(d.rule, 1, ${RETIRED_RULE_PREFIX.length}) = '${RETIRED_RULE_PREFIX}')`
+
+/** Of the live clients' counted rows that `where` selects, the first of each client and kind in `order`, by 'client|kind'. */
+function firstOfEach(db: Db, where: string, order: string, today: CivilDate): Map<string, CoveragePeriod> {
+  const rows = all<{ client_id: number; kind: DeadlineKind; id: number; period_end: CivilDate; due_date: CivilDate; status: DeadlineStatus; origin: DeadlineRow['origin']; rule: string }>(
+    db,
+    `SELECT client_id, kind, id, period_end, due_date, status, origin, rule FROM (
+       SELECT d.client_id, d.kind, d.id, d.period_end, d.due_date, d.status, d.origin, d.rule,
+              row_number() OVER (PARTITION BY d.client_id, d.kind ORDER BY ${order}) AS n
+       FROM deadlines d JOIN clients c ON c.id = d.client_id
+       WHERE ${LIVE} AND ${COUNTED_ROW} AND ${where})
+     WHERE n = 1`,
+    today
+  )
+  return new Map(rows.map((r) => [`${r.client_id}|${r.kind}`, { deadlineId: r.id, periodEnd: r.period_end, dueDate: r.due_date, status: r.status, from: coverageOrigin(r) }]))
+}
+
+/**
+ * Every live client's latest and next period of each kind its services and
+ * registers give, labelled, with the plan problems' reason when one is
+ * missing, on `now`'s London day (see the top of this file). Reads only.
+ */
+export function deadlineCoverage(db: Db, now: Date = new Date()): DeadlineCoverage {
+  const today = todayInLondon(now)
+  const range = { from: addYears(today, -COVERAGE_YEARS_BACK), to: addMonths(today, COVERAGE_MONTHS_AHEAD) }
+  const latest = firstOfEach(db, 'd.period_end <= ?', 'd.period_end DESC, d.due_date DESC, d.id DESC', today)
+  const next = firstOfEach(db, "d.status = 'open' AND d.period_end > ?", 'd.period_end, d.due_date, d.id', today)
+  const clients = all<ClientFactsRow>(db, `SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${LIVE} ORDER BY c.id`)
+  const lines: CoverageLine[] = []
+  let covered = 0
+  for (const [clientId, f] of loadFacts(db, clients, now)) {
+    const facts = deadlineFacts(f)
+    const reasons = new Map<DeadlineKind, string>()
+    for (const problem of deadlinePlanProblems(facts)) for (const kind of problemKinds(problem)) if (!reasons.has(kind)) reasons.set(kind, problem.need)
+    const kinds = [...new Set([...deadlineOccurrences(facts, range).map((o) => o.kind), ...reasons.keys()])].sort((a, b) => kindOrder(a) - kindOrder(b))
+    if (kinds.length) covered += 1
+    for (const kind of kinds) {
+      const l = latest.get(`${clientId}|${kind}`) ?? null
+      const n = next.get(`${clientId}|${kind}`) ?? null
+      lines.push({ clientId, kind, latest: l, next: n, reason: l && n ? null : (reasons.get(kind) ?? null) })
+    }
+  }
+  return { today, clients: covered, lines }
+}
+
+const noPeriods = (): CoverageOriginCounts => ({ hmrc: 0, rule: 0, import: 0, manual: 0, none: 0 })
+
+/** Coverage counted for the health check: by kind, the clients with neither period nor a reason, and the reasons given. Never a client's id. */
+function coverageCounts(coverage: DeadlineCoverage): DeadlineCoverageCounts {
+  const kinds = new Map<DeadlineKind, DeadlineCoverageKind>()
+  const reasons = new Map<string, Set<number>>()
+  const unexplained = new Set<number>()
+  for (const line of coverage.lines) {
+    let k = kinds.get(line.kind)
+    if (!k) kinds.set(line.kind, (k = { kind: line.kind, clients: 0, latest: noPeriods(), next: noPeriods(), neither: { explained: 0, unexplained: 0 } }))
+    k.clients += 1
+    k.latest[line.latest?.from ?? 'none'] += 1
+    k.next[line.next?.from ?? 'none'] += 1
+    if (line.reason) reasons.set(line.reason, (reasons.get(line.reason) ?? new Set<number>()).add(line.clientId))
+    if (line.latest || line.next) continue
+    if (line.reason) k.neither.explained += 1
+    else {
+      k.neither.unexplained += 1
+      unexplained.add(line.clientId)
+    }
+  }
+  return {
+    clients: coverage.clients,
+    unexplained: unexplained.size,
+    kinds: [...kinds.values()].sort((a, b) => kindOrder(a.kind) - kindOrder(b.kind)),
+    reasons: [...reasons].map(([text, ids]) => ({ text, count: ids.size })).sort((a, b) => b.count - a.count || a.text.localeCompare(b.text))
+  }
+}
+
 // ── The check ───────────────────────────────────────────────────────────────
 
 /** The deadline health check on `now`'s London day: counts only, and nothing written. */
@@ -348,6 +480,7 @@ export function deadlineHealth(db: Db, now: Date = new Date()): DeadlineHealth {
       counted('paye_gives_nothing', ['DC-16'], 'PAYE schemes of unknown status that give no payroll year end', 'schemes', payeGivesNothing(db)),
       counted('ct_without_service', ['DC-11'], 'A Corporation Tax UTR or imported Corporation Tax deadlines, but no Corporation Tax service', 'clients', ctWithoutService(db)),
       counted('vat_period_month_out', ['DC-14'], 'Imported VAT returns whose period end, worked back from a due date after the 7th, is a month late', 'deadlines', vatPeriodMonthOut(db))
-    ]
+    ],
+    coverage: coverageCounts(deadlineCoverage(db, now))
   }
 }
