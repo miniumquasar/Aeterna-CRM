@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { openMemoryDatabase } from '@main/db/connection'
+import { compareMigrationIds, migrate } from '@main/db/migrate'
+import { MIGRATIONS } from '@main/db/migrations'
 import { addClient, createTestDb } from '../helpers/db'
 
 describe('the core schema', () => {
@@ -46,5 +51,47 @@ describe('the core schema', () => {
     const { db } = createTestDb()
     const row = db.prepare("SELECT value FROM app_meta WHERE key = 'install_id'").get() as { value: string }
     expect(row.value).toMatch(/^[0-9a-f]{32}$/)
+  })
+})
+
+/**
+ * 0801_comms is released, yet it seeds the built-in templates from
+ * DEFAULT_TEMPLATES in @shared/contracts/comms rather than from data written
+ * into the migration (GAP-SC-02). It stays exactly as it shipped (OD-59 (b));
+ * this test pins what it writes against a literal copy, so editing the
+ * constant fails here instead of quietly changing a fresh install.
+ */
+describe("migration 0801's template seed", () => {
+  const FIXTURE = 'tests/fixtures/email-templates-0801.json'
+  const WHY =
+    'DEFAULT_TEMPLATES (src/shared/contracts/comms.ts) feeds the released migration 0801_comms, whose seed must stay as it shipped ' +
+    `(${FIXTURE}). New wording for a built-in template is a new migration in the comms range (0800-0899), never an edit of 0801 or of the constant it seeds from.`
+
+  interface SeedRow {
+    key: string
+    name: string
+    channel: string
+    subject: string
+    body: string
+  }
+
+  it('writes exactly the released templates, in seed order, each built in', () => {
+    const released = JSON.parse(readFileSync(resolve(process.cwd(), FIXTURE), 'utf8')) as SeedRow[]
+    // Up to and including 0801 only, so a later migration that rewords a template (the right way) can't disturb the pin.
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0801_comms') <= 0))
+    const rows = db.prepare('SELECT id, key, name, channel, subject, body, built_in FROM email_templates ORDER BY id').all() as Array<
+      SeedRow & { id: number; built_in: number }
+    >
+
+    expect(released.length, `${FIXTURE} is empty`).toBeGreaterThan(0)
+    expect(rows.length, `${WHY} It seeds ${rows.length} templates; it shipped with ${released.length}`).toBe(released.length)
+    rows.forEach((row, i) => {
+      const was = released[i]!
+      for (const field of ['key', 'name', 'channel', 'subject', 'body'] as const) {
+        expect(row[field], `${WHY} Template ${i + 1} (${was.key}): ${field} differs`).toBe(was[field])
+      }
+      expect(row.built_in, `${WHY} Template ${i + 1} (${was.key}) must be built in`).toBe(1)
+    })
   })
 })
