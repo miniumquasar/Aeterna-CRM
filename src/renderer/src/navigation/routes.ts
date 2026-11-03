@@ -55,7 +55,6 @@ export const ROUTE_IDS = [
   'security',
   'settings',
   'activity',
-  'hmrcAml',
   'onboardingGaps',
   'practice',
   'clientFile',
@@ -123,11 +122,8 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'settings', title: 'Settings', description: 'Appearance, firm, people, backups and more', group: 'system', icon: Settings, minRole: 'staff', screen: screen(() => import('../screens/settings/SettingsScreen')), keywords: ['preferences', 'appearance', 'theme'] },
   // ── No sidebar entry ──
   // Activity from the bell and Home, Onboarding gaps from Clients and Home,
-  // Practice details from Settings → Firm details; all from Go to…. HMRC &
-  // AML is the screen HMRC and AML were split from (OD-63), kept until the
-  // links to it are moved (P3.176 to P3.179).
+  // Practice details from Settings → Firm details; all from Go to….
   { id: 'activity', title: 'Activity', description: 'Today’s changes, Companies House news and notifications', group: null, icon: Activity, minRole: 'staff', screen: screen(() => import('../screens/activity/ActivityScreen')), keywords: ['notifications', 'today'] },
-  { id: 'hmrcAml', title: 'HMRC & AML', description: 'HMRC submissions and anti-money-laundering checks', group: null, icon: Landmark, minRole: 'staff', screen: screen(() => import('../screens/compliance/HmrcAmlScreen')), keywords: ['submissions', 'money laundering', 'due diligence'] },
   { id: 'onboardingGaps', title: 'Onboarding gaps', description: 'What each client still needs to provide', group: null, icon: ClipboardList, minRole: 'staff', screen: screen(() => import('../screens/compliance/OnboardingGapsScreen')), keywords: ['missing', 'requirements'] },
   { id: 'practice', title: 'Practice details', description: 'The firm’s own references and renewals', group: null, icon: Building, minRole: 'staff', screen: screen(() => import('../screens/practice/PracticeScreen')), keywords: ['firm', 'references', 'aml supervisor', 'insurance'] },
   { id: 'clientFile', title: 'Client file', description: 'One client’s record', group: null, icon: FolderOpen, minRole: 'staff', screen: screen(() => import('../screens/clients/ClientFileScreen')), requiredParams: ['clientId'] },

@@ -1,5 +1,5 @@
 /**
- * The AML tab of HMRC & AML: every client with its AML standing, reviews
+ * The AML screen's list: every client with its AML standing, reviews
  * overdue first, then due soon, then those with no check yet; tiles for
  * what needs doing, chips with counts, filters by risk and person, and a
  * search; a row opens the client's AML tab; Record a check. Owned by the
