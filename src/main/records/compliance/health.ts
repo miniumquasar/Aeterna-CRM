@@ -13,7 +13,9 @@
  *       deadlines came from, by when they are due). H1 also gives the
  *       workbook's own VAT periods texts. Never a name, a code or an id.
  *       It writes nothing: every statement it prepares is checked to be
- *       read-only before it runs.
+ *       read-only before it runs. The channel deadlines.health returns it
+ *       to managers and partners (src/main/ipc/compliance.ts); its types
+ *       are the compliance contract's.
  *
  * The checks, in the order returned (ids are stable; later checks are
  * added to the end):
@@ -48,67 +50,31 @@
  * date('now'). The checks of OD-46 (H9 onward, 07 §36) come with the tasks
  * that make what they count.
  */
+import {
+  DUE_BUCKETS,
+  type DeadlineHealth,
+  type DeadlineHealthCheck,
+  type DeadlineHealthCheckId,
+  type DeadlineHealthPart,
+  type DeadlineHealthUnit
+} from '@shared/contracts/compliance'
 import { liveClientsSql } from '@shared/domain/client-status'
 import { addDays, addMonths, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KINDS, nextConfirmationDate, type DeadlineKind } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, loadFacts, type ClientFactsRow } from './facts'
 
-// ── What it returns ─────────────────────────────────────────────────────────
-
-export const DEADLINE_HEALTH_CHECKS = [
-  'H1',
-  'H2',
-  'H2b',
-  'H3',
-  'H4',
-  'H5',
-  'H6',
-  'H7',
-  'H8',
-  'year_end_missing',
-  'cs_off_cycle',
-  'sa_no_route',
-  'paye_gives_nothing',
-  'ct_without_service',
-  'vat_period_month_out'
-] as const
-export type DeadlineHealthCheckId = (typeof DEADLINE_HEALTH_CHECKS)[number]
-
-/** What a check counts. */
-export type DeadlineHealthUnit = 'clients' | 'deadlines' | 'pairs' | 'schemes'
-
-/** When an open deadline is due, from London's today (H5). */
-export const DUE_BUCKETS = ['overdue', 'next_30_days', 'next_90_days', 'later'] as const
-export type DueBucket = (typeof DUE_BUCKETS)[number]
-
-/** One line of a check's breakdown: what it is about, and how many. */
-export interface DeadlineHealthPart {
-  kind?: DeadlineKind
-  origin?: 'generated' | 'manual' | 'imported'
-  bucket?: DueBucket
-  /** H1 only: the VAT periods as the workbook wrote them. */
-  text?: string
-  count: number
-}
-
-export interface DeadlineHealthCheck {
-  id: DeadlineHealthCheckId
-  /** The causes of 07 §23.2 it measures. */
-  causes: string[]
-  /** What it counts, in a line. */
-  title: string
-  unit: DeadlineHealthUnit
-  count: number
-  /** How the count breaks down, where it does; empty otherwise. */
-  parts: DeadlineHealthPart[]
-}
-
-export interface DeadlineHealth {
-  /** The London day the counts are for. */
-  today: CivilDate
-  checks: DeadlineHealthCheck[]
-}
+// What it returns is the channel's result (deadlines.health), declared in the compliance contract.
+export {
+  DEADLINE_HEALTH_CHECKS,
+  DUE_BUCKETS,
+  type DeadlineHealth,
+  type DeadlineHealthCheck,
+  type DeadlineHealthCheckId,
+  type DeadlineHealthPart,
+  type DeadlineHealthUnit,
+  type DueBucket
+} from '@shared/contracts/compliance'
 
 // ── Reading, and only reading ───────────────────────────────────────────────
 

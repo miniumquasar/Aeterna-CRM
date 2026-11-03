@@ -9,6 +9,10 @@
  * step whenever those facts change. One open-deadline list serves the whole
  * app, so Home, Deadlines, notifications, the forecast and reports agree.
  *
+ * The deadline health check counts, without a name, whether those
+ * deadlines are complete and right and, where they aren't, which known
+ * cause is behind it (07 §23.4); managers and partners only.
+ *
  * Staff see only their own clients' deadlines, submissions and gaps;
  * managers and partners see everyone's. Only partners delete an HMRC
  * submission (a record the practice must keep).
@@ -231,6 +235,64 @@ export interface RecheckDeadlinesResult {
   updated: number
 }
 
+// ── The deadline health check ───────────────────────────────────────────────
+
+/** The checks, in the order returned; ids are stable, and later checks are added to the end (src/main/records/compliance/health.ts). */
+export const DEADLINE_HEALTH_CHECKS = [
+  'H1',
+  'H2',
+  'H2b',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'H7',
+  'H8',
+  'year_end_missing',
+  'cs_off_cycle',
+  'sa_no_route',
+  'paye_gives_nothing',
+  'ct_without_service',
+  'vat_period_month_out'
+] as const
+export type DeadlineHealthCheckId = (typeof DEADLINE_HEALTH_CHECKS)[number]
+
+/** What a check counts. */
+export type DeadlineHealthUnit = 'clients' | 'deadlines' | 'pairs' | 'schemes'
+
+/** When an open deadline is due, from London's today (H5). */
+export const DUE_BUCKETS = ['overdue', 'next_30_days', 'next_90_days', 'later'] as const
+export type DueBucket = (typeof DUE_BUCKETS)[number]
+
+/** One line of a check's breakdown: what it is about, and how many. */
+export interface DeadlineHealthPart {
+  kind?: DeadlineKind
+  origin?: DeadlineRow['origin']
+  bucket?: DueBucket
+  /** H1 only: the VAT periods as the workbook wrote them. */
+  text?: string
+  count: number
+}
+
+export interface DeadlineHealthCheck {
+  id: DeadlineHealthCheckId
+  /** The causes of 07 §23.2 it measures. */
+  causes: string[]
+  /** What it counts, in a line. */
+  title: string
+  unit: DeadlineHealthUnit
+  count: number
+  /** How the count breaks down, where it does; empty otherwise. */
+  parts: DeadlineHealthPart[]
+}
+
+/** Counts only: never a client's name, code or id. */
+export interface DeadlineHealth {
+  /** The London day the counts are for. */
+  today: CivilDate
+  checks: DeadlineHealthCheck[]
+}
+
 // ── HMRC submissions ────────────────────────────────────────────────────────
 
 export const SUBMISSION_OUTCOMES = ['accepted', 'pending', 'rejected'] as const
@@ -406,6 +468,8 @@ export interface ComplianceContract {
   'deadlines.assign': ChannelSpec<AssignDeadlinesInput, { changed: number }>
   /** Works deadlines out again (they follow every change on their own; this is for after a rule changes). */
   'deadlines.recheck': ChannelSpec<{ clientId?: number | null }, RecheckDeadlinesResult>
+  /** The deadline health check's counts (managers and partners); it reads and never writes. */
+  'deadlines.health': ChannelSpec<void, DeadlineHealth>
 
   'hmrc.list': ChannelSpec<HmrcListQuery, HmrcList>
   'hmrc.get': ChannelSpec<{ id: number }, HmrcSubmission>
@@ -430,6 +494,7 @@ export const complianceChannels = {
   'deadlines.reopen': { kind: 'write' },
   'deadlines.assign': { kind: 'write' },
   'deadlines.recheck': { kind: 'write' },
+  'deadlines.health': { kind: 'read' },
 
   'hmrc.list': { kind: 'read' },
   'hmrc.get': { kind: 'read' },
