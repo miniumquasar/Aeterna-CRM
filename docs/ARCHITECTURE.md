@@ -358,6 +358,9 @@ transparency; the choice is saved for the user on this PC.
 - `tests/contract.test.ts`: every channel in `CHANNELS` has a handler, every handler a
   channel, flags are valid. That every write audits is checked on each call through
   `createTestIpc` (above), so a domain's own handler tests catch a missing `recordChange()`.
+- `tests/main/access-matrix.test.ts`: every channel classified for client access (public, no
+  client data, client-scoped); client-scoped channels proved by `proveClientScoping()` fixtures
+  (`tests/helpers/access.ts`), the rest held in a pending list that may only shrink.
 - `tests/renderer/slots.test.tsx`: every route's screen, settings section, client-file tab and
   setup step loads and draws.
 - `e2e/`: Playwright `_electron` smoke over every route in Day and Night, then every client-file

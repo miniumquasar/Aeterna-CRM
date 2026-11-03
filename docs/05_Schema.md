@@ -3008,7 +3008,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `app_meta` | never | Main process only | Main process only | Never | `access/audit.ts`, `records/clients/codes.ts` |
 | `schema_migrations` | never | Main process only | `migrate()` only | Never | `db/migrate.ts` |
 
-Every table in the database has a row above, and every table has an entry in the data dictionary (enforced by `tests/main/import/explorer.test.ts:14`). There is no table without an access rule. The rules are, however, enforced by each handler calling the policy functions, and no test walks every channel as each role to prove it (GAP-SC-09).
+Every table in the database has a row above, and every table has an entry in the data dictionary (enforced by `tests/main/import/explorer.test.ts:14`). There is no table without an access rule. The rules are, however, enforced by each handler calling the policy functions, and no test yet walks every channel as each role to prove it (GAP-SC-09): the access matrix (`tests/main/access-matrix.test.ts`, P1.42) classifies every channel and proves client-scoped ones as their fixtures land (P1.43–P1.47), holding the rest in a pending list that may only shrink.
 
 ### 7.4 Kept records: what stops a client being deleted
 

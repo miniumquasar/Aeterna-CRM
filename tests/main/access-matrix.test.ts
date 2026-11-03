@@ -1,0 +1,436 @@
+/**
+ * The access matrix (GAP-SC-09): every channel in the contract classified
+ * for client access, as public, no client data or client-scoped (the classes
+ * are defined in tests/helpers/access.ts), and the client-scoped channels no
+ * fixture proves yet held in a pending list that may only shrink.
+ *
+ * A task that declares a channel classifies it here in the same commit, and
+ * a task that retires one takes it out. A client-scoped channel is proved by
+ * a proveClientScoping() table (tests/main/access/, P1.43 to P1.47): proving
+ * one takes it out of PENDING and lowers PENDING_BASELINE in the same commit.
+ * A new client-scoped channel comes with its fixture, because nothing may
+ * raise the baseline (docs/06_Plan.md, rule 8).
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { CHANNELS, isChannel, type Channel } from '@shared/ipc/contract'
+import { clearSessionBindings } from '@main/ipc/context'
+import { clearHandlers, handle } from '@main/ipc/registry'
+import { clearJobs } from '@main/jobs'
+import { CHANNEL_ACCESS, checkClientScoping, provedChannels, provedInSource, type ChannelAccess, type ScopeFixture } from '../helpers/access'
+
+afterEach(() => {
+  clearHandlers()
+  clearJobs()
+  clearSessionBindings()
+})
+
+/** Every channel's class, domain by domain in the contract's order (src/shared/ipc/contract.ts). */
+const ACCESS = {
+  // system
+  'system.ping': 'public',
+  'system.info': 'public',
+  'system.databaseStatus': 'no client data',
+  'system.openDataFolder': 'no client data',
+  'system.crashReports': 'no client data',
+  // appearance
+  'appearance.get': 'public',
+  'appearance.set': 'public',
+  // auth
+  'auth.status': 'public',
+  'auth.signIn': 'public',
+  'auth.completePasswordChange': 'public',
+  'auth.signOut': 'public',
+  'auth.activity': 'no client data',
+  'auth.session': 'no client data',
+  'auth.reauth': 'no client data',
+  'auth.checkInvite': 'public',
+  'auth.acceptInvite': 'public',
+  'dev.firstUser': 'public',
+  'account.get': 'no client data',
+  'account.changePassword': 'no client data',
+  'account.setIdle': 'no client data',
+  'people.list': 'no client data',
+  'people.directory': 'no client data',
+  'people.invite': 'no client data',
+  'people.renewInvite': 'no client data',
+  'people.cancelInvite': 'no client data',
+  'people.update': 'no client data',
+  'people.setRole': 'no client data',
+  'people.setAccess': 'no client data',
+  'people.unlock': 'no client data',
+  'people.resetPassword': 'no client data',
+  'people.removalCheck': 'no client data', // how many records name the person, in words
+  'people.remove': 'no client data',
+  'people.setIdlePolicy': 'no client data',
+  'firm.get': 'no client data',
+  'firm.update': 'no client data',
+  'setup.status': 'public',
+  'setup.saveFirm': 'public',
+  'setup.createFirstPartner': 'public',
+  'setup.progress': 'no client data',
+  'setup.finish': 'no client data',
+  // licence
+  'licence.status': 'public',
+  'licence.keys': 'no client data',
+  'licence.check': 'no client data',
+  'licence.activate': 'no client data',
+  'licence.chooseTrial': 'no client data',
+  'licence.clipboardKey': 'no client data',
+  // backup
+  'backup.status': 'no client data',
+  'backup.list': 'no client data',
+  'backup.create': 'no client data',
+  'backup.test': 'no client data',
+  'backup.delete': 'no client data',
+  'backup.saveSettings': 'no client data',
+  'backup.chooseFolder': 'no client data',
+  'backup.openFolder': 'no client data',
+  'backup.restore': 'no client data',
+  'backup.chooseFile': 'public',
+  'backup.restoreFile': 'public',
+  'backup.cancelRestore': 'no client data',
+  'backup.restartToRestore': 'public',
+  'recovery.status': 'no client data',
+  'recovery.savePdf': 'no client data',
+  'recovery.print': 'no client data',
+  'unlock.status': 'public',
+  'unlock.submit': 'public',
+  'unlock.quit': 'public',
+  // clients
+  'clients.list': 'client-scoped',
+  'clients.matchingIds': 'client-scoped',
+  'clients.filterOptions': 'client-scoped', // clients per service, staff counting only their own
+  'clients.search': 'client-scoped',
+  'clients.nextCode': 'no client data', // the next free code, not a client’s
+  'clients.get': 'client-scoped',
+  'clients.quickAdd': 'client-scoped',
+  'clients.update': 'client-scoped',
+  'clients.assign': 'client-scoped',
+  'clients.setStatus': 'client-scoped',
+  'clients.deleteCheck': 'client-scoped',
+  'clients.delete': 'client-scoped',
+  'clients.reveal': 'client-scoped',
+  'clients.importPreview': 'client-scoped',
+  'clients.importRows': 'client-scoped',
+  'clients.contacts': 'client-scoped',
+  'clients.saveContact': 'client-scoped',
+  'clients.removeContact': 'client-scoped',
+  'clients.services': 'client-scoped',
+  'clients.saveService': 'client-scoped',
+  'clients.removeService': 'client-scoped',
+  'clients.registers': 'client-scoped',
+  'clients.savePayrollScheme': 'client-scoped',
+  'clients.removePayrollScheme': 'client-scoped',
+  'clients.savePayrollYear': 'client-scoped',
+  'clients.removePayrollYear': 'client-scoped',
+  'clients.savePension': 'client-scoped',
+  'clients.removePension': 'client-scoped',
+  'clients.saveSaRegistration': 'client-scoped',
+  'clients.removeSaRegistration': 'client-scoped',
+  'clients.saveIncomeSource': 'client-scoped',
+  'clients.removeIncomeSource': 'client-scoped',
+  'clients.saveLink': 'client-scoped',
+  'clients.removeLink': 'client-scoped',
+  'clients.saveOtherName': 'client-scoped',
+  'clients.removeOtherName': 'client-scoped',
+  'clients.saveMember': 'client-scoped',
+  'clients.removeMember': 'client-scoped',
+  // compliance
+  'deadlines.list': 'client-scoped',
+  'deadlines.summary': 'client-scoped',
+  'deadlines.forClient': 'client-scoped',
+  'deadlines.get': 'client-scoped',
+  'deadlines.markFiled': 'client-scoped',
+  'deadlines.markNotNeeded': 'client-scoped',
+  'deadlines.reopen': 'client-scoped',
+  'deadlines.assign': 'client-scoped',
+  'deadlines.recheck': 'client-scoped',
+  'deadlines.health': 'no client data', // totals across the practice, the same for every manager (P7.18a)
+  'hmrc.list': 'client-scoped',
+  'hmrc.get': 'client-scoped',
+  'hmrc.save': 'client-scoped',
+  'hmrc.delete': 'client-scoped',
+  'onboarding.gaps': 'client-scoped',
+  'onboarding.forClient': 'client-scoped',
+  'onboarding.mark': 'client-scoped',
+  'onboarding.unmark': 'client-scoped',
+  'onboarding.recheck': 'client-scoped', // rechecks every client’s gaps
+  // work
+  'tasks.list': 'client-scoped',
+  'tasks.get': 'client-scoped',
+  'tasks.summary': 'client-scoped',
+  'tasks.forClient': 'client-scoped',
+  'tasks.save': 'client-scoped',
+  'tasks.setStatus': 'client-scoped',
+  'tasks.complete': 'client-scoped',
+  'tasks.assign': 'client-scoped',
+  'tasks.delete': 'client-scoped',
+  'wip.list': 'client-scoped',
+  'wip.get': 'client-scoped',
+  'wip.summary': 'client-scoped',
+  'wip.save': 'client-scoped',
+  'wip.setBillable': 'client-scoped',
+  'wip.delete': 'client-scoped',
+  'wip.bill': 'client-scoped',
+  'invoices.list': 'client-scoped',
+  'invoices.get': 'client-scoped',
+  'invoices.save': 'client-scoped',
+  'invoices.issue': 'client-scoped',
+  'invoices.markPaid': 'client-scoped',
+  'invoices.reopen': 'client-scoped',
+  'invoices.cancel': 'client-scoped',
+  'invoices.delete': 'client-scoped',
+  'invoices.savePdf': 'client-scoped',
+  'invoices.print': 'client-scoped',
+  'receipts.list': 'client-scoped',
+  'receipts.get': 'client-scoped',
+  'receipts.save': 'client-scoped',
+  'receipts.delete': 'client-scoped',
+  'billing.summary': 'client-scoped',
+  'billing.owedByClient': 'client-scoped',
+  'billing.settings': 'no client data',
+  'billing.saveSettings': 'no client data',
+  'work.forClient': 'client-scoped',
+  // aml
+  'aml.list': 'client-scoped',
+  'aml.summary': 'client-scoped',
+  'aml.forClient': 'client-scoped',
+  'aml.get': 'client-scoped',
+  'aml.save': 'client-scoped',
+  'aml.delete': 'client-scoped',
+  'aml.reveal': 'client-scoped',
+  'issues.list': 'client-scoped',
+  'issues.summary': 'client-scoped',
+  'issues.get': 'client-scoped',
+  'issues.setStatus': 'client-scoped',
+  'issues.setNote': 'client-scoped',
+  'audit.list': 'client-scoped',
+  'audit.check': 'no client data', // the chain’s integrity: totals and a fingerprint
+  'audit.exportCsv': 'client-scoped',
+  // comms
+  'comms.conversations': 'client-scoped',
+  'comms.timeline': 'client-scoped',
+  'comms.get': 'client-scoped',
+  'comms.summary': 'client-scoped',
+  'comms.log': 'client-scoped',
+  'comms.update': 'client-scoped',
+  'comms.setFollowUp': 'client-scoped',
+  'comms.completeFollowUp': 'client-scoped',
+  'comms.delete': 'client-scoped',
+  'email.status': 'no client data',
+  'email.send': 'client-scoped',
+  'email.settings': 'no client data',
+  'email.saveSettings': 'no client data',
+  'email.sendTest': 'no client data',
+  'email.microsoftSignIn': 'no client data',
+  'email.microsoftSignOut': 'no client data',
+  'whatsapp.open': 'client-scoped',
+  'templates.list': 'no client data',
+  'templates.get': 'no client data',
+  'templates.save': 'no client data',
+  'templates.delete': 'no client data',
+  'templates.reset': 'no client data',
+  'templates.merge': 'client-scoped',
+  'templates.suggest': 'client-scoped',
+  'documents.list': 'client-scoped',
+  'documents.add': 'client-scoped',
+  'documents.open': 'client-scoped',
+  'documents.showInFolder': 'client-scoped',
+  'documents.openFolder': 'client-scoped',
+  'documents.update': 'client-scoped',
+  'documents.delete': 'client-scoped',
+  // references
+  'practice.overview': 'client-scoped', // lists clients’ authorisations still waiting
+  'practice.saveIdentifier': 'no client data',
+  'practice.removeIdentifier': 'no client data',
+  'references.forClient': 'client-scoped',
+  'references.saveIdentifier': 'client-scoped',
+  'references.removeIdentifier': 'client-scoped',
+  'references.saveAuthorisation': 'client-scoped',
+  'references.removeAuthorisation': 'client-scoped',
+  'references.setAuthorisationCode': 'client-scoped',
+  'references.revealAuthorisationCode': 'client-scoped',
+  'references.lookup': 'client-scoped',
+  'vault.status': 'no client data', // totals across the practice
+  'vault.setUp': 'no client data',
+  'vault.unlock': 'no client data',
+  'vault.lock': 'no client data',
+  'vault.setGovernmentSignIn': 'no client data',
+  'vault.changePassphrase': 'no client data',
+  'vault.printSheet': 'no client data',
+  'vault.saveSheetPdf': 'no client data',
+  'vault.recordConsent': 'client-scoped',
+  'vault.recordConsents': 'client-scoped',
+  'vault.withdrawConsent': 'client-scoped',
+  'vault.saveLogin': 'client-scoped', // a client’s login, or the practice’s own
+  'vault.removeLogin': 'client-scoped',
+  'vault.removeSecret': 'client-scoped',
+  'vault.reveal': 'client-scoped',
+  // import
+  'import.status': 'no client data', // the batches and totals across the practice
+  'import.chooseFile': 'no client data',
+  'import.preview': 'client-scoped',
+  'import.commit': 'client-scoped',
+  'import.undo': 'client-scoped',
+  'import.saveReport': 'client-scoped',
+  'import.previewPasswords': 'client-scoped',
+  'import.loadPasswords': 'client-scoped',
+  'data.catalogue': 'client-scoped', // counts the rows each person may see
+  'data.rows': 'client-scoped',
+  // insights
+  'home.summary': 'client-scoped',
+  'activity.day': 'client-scoped',
+  'activity.health': 'client-scoped', // carries the person’s notification counts (GAP-SC-14)
+  'notifications.list': 'client-scoped',
+  'notifications.count': 'client-scoped', // a notification can be about a client (GAP-SC-14)
+  'notifications.refresh': 'client-scoped',
+  'notifications.markRead': 'client-scoped', // a notification can be about a client (GAP-SC-14)
+  'notifications.markDone': 'client-scoped',
+  'notifications.reopen': 'client-scoped',
+  'notifications.settings': 'no client data',
+  'notifications.saveSettings': 'no client data',
+  'calendar.range': 'client-scoped',
+  // analytics
+  'risk.report': 'client-scoped',
+  'risk.exportCsv': 'client-scoped',
+  'forecast.get': 'client-scoped',
+  'reports.practice': 'client-scoped',
+  'reports.exportPdf': 'client-scoped',
+  'security.overview': 'no client data', // tiles and totals across the practice
+  'security.signIns': 'no client data',
+  // integrations
+  'companiesHouse.settings': 'no client data',
+  'companiesHouse.saveSettings': 'no client data',
+  'companiesHouse.testKey': 'no client data',
+  'companiesHouse.status': 'no client data', // the watch’s totals
+  'companiesHouse.checkNow': 'no client data', // starts the practice-wide check; answers totals
+  'companiesHouse.search': 'client-scoped', // names the client holding a company number
+  'companiesHouse.company': 'client-scoped', // names the client holding the company number
+  'companiesHouse.changes': 'client-scoped',
+  'companiesHouse.forClient': 'client-scoped',
+  'companiesHouse.preview': 'client-scoped',
+  'companiesHouse.applyToClient': 'client-scoped',
+  'assistant.status': 'no client data',
+  'assistant.settings': 'no client data',
+  'assistant.saveSettings': 'no client data',
+  'assistant.pullModel': 'no client data',
+  'assistant.cancelPull': 'no client data',
+  'assistant.chat': 'client-scoped', // a conversation can be about a client
+  'assistant.conversations': 'client-scoped',
+  'assistant.conversation': 'client-scoped',
+  'assistant.deleteConversation': 'client-scoped',
+  'assistant.briefing': 'client-scoped',
+} as const satisfies Partial<Record<Channel, ChannelAccess>>
+
+/** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
+const PENDING: readonly Channel[] = [
+  // P1.43: the clients channels
+  'clients.list', 'clients.matchingIds', 'clients.filterOptions', 'clients.search', 'clients.get', 'clients.quickAdd', 'clients.update',
+  'clients.assign', 'clients.setStatus', 'clients.deleteCheck', 'clients.delete', 'clients.reveal', 'clients.importPreview', 'clients.importRows',
+  'clients.contacts', 'clients.saveContact', 'clients.removeContact', 'clients.services', 'clients.saveService', 'clients.removeService',
+  'clients.registers', 'clients.savePayrollScheme', 'clients.removePayrollScheme', 'clients.savePayrollYear', 'clients.removePayrollYear',
+  'clients.savePension', 'clients.removePension', 'clients.saveSaRegistration', 'clients.removeSaRegistration', 'clients.saveIncomeSource',
+  'clients.removeIncomeSource', 'clients.saveLink', 'clients.removeLink', 'clients.saveOtherName', 'clients.removeOtherName', 'clients.saveMember',
+  'clients.removeMember',
+  // P1.44: compliance and AML
+  'deadlines.list', 'deadlines.summary', 'deadlines.forClient', 'deadlines.get', 'deadlines.markFiled', 'deadlines.markNotNeeded',
+  'deadlines.reopen', 'deadlines.assign', 'deadlines.recheck', 'hmrc.list', 'hmrc.get', 'hmrc.save', 'hmrc.delete', 'onboarding.gaps',
+  'onboarding.forClient', 'onboarding.mark', 'onboarding.unmark', 'onboarding.recheck', 'aml.list', 'aml.summary', 'aml.forClient', 'aml.get',
+  'aml.save', 'aml.delete', 'aml.reveal', 'issues.list', 'issues.summary', 'issues.get', 'issues.setStatus', 'issues.setNote', 'audit.list',
+  'audit.exportCsv',
+  // P1.45: work and billing
+  'tasks.list', 'tasks.get', 'tasks.summary', 'tasks.forClient', 'tasks.save', 'tasks.setStatus', 'tasks.complete', 'tasks.assign', 'tasks.delete',
+  'wip.list', 'wip.get', 'wip.summary', 'wip.save', 'wip.setBillable', 'wip.delete', 'wip.bill', 'invoices.list', 'invoices.get', 'invoices.save',
+  'invoices.issue', 'invoices.markPaid', 'invoices.reopen', 'invoices.cancel', 'invoices.delete', 'invoices.savePdf', 'invoices.print',
+  'receipts.list', 'receipts.get', 'receipts.save', 'receipts.delete', 'billing.summary', 'billing.owedByClient', 'work.forClient',
+  // P1.46: comms and references
+  'comms.conversations', 'comms.timeline', 'comms.get', 'comms.summary', 'comms.log', 'comms.update', 'comms.setFollowUp', 'comms.completeFollowUp',
+  'comms.delete', 'email.send', 'whatsapp.open', 'templates.merge', 'templates.suggest', 'documents.list', 'documents.add', 'documents.open',
+  'documents.showInFolder', 'documents.openFolder', 'documents.update', 'documents.delete', 'practice.overview', 'references.forClient',
+  'references.saveIdentifier', 'references.removeIdentifier', 'references.saveAuthorisation', 'references.removeAuthorisation',
+  'references.setAuthorisationCode', 'references.revealAuthorisationCode', 'references.lookup', 'vault.recordConsent', 'vault.recordConsents',
+  'vault.withdrawConsent', 'vault.saveLogin', 'vault.removeLogin', 'vault.removeSecret', 'vault.reveal',
+  // P1.47: import, insights, analytics and integrations
+  'import.preview', 'import.commit', 'import.undo', 'import.saveReport', 'import.previewPasswords', 'import.loadPasswords', 'data.catalogue',
+  'data.rows', 'home.summary', 'activity.day', 'activity.health', 'notifications.list', 'notifications.count', 'notifications.refresh',
+  'notifications.markRead', 'notifications.markDone', 'notifications.reopen', 'calendar.range', 'risk.report', 'risk.exportCsv', 'forecast.get',
+  'reports.practice', 'reports.exportPdf', 'companiesHouse.search', 'companiesHouse.company', 'companiesHouse.changes', 'companiesHouse.forClient',
+  'companiesHouse.preview', 'companiesHouse.applyToClient', 'assistant.chat', 'assistant.conversations', 'assistant.conversation',
+  'assistant.deleteConversation', 'assistant.briefing',
+]
+
+/** PENDING's length. Lower it in the commit that shortens the list; never raise it. */
+const PENDING_BASELINE = 172
+
+const access: Partial<Record<string, ChannelAccess>> = ACCESS
+const channels = Object.keys(CHANNELS) as Channel[]
+
+describe('the access matrix', () => {
+  it('classifies every channel in the contract, and nothing else', () => {
+    expect(channels.filter((c) => access[c] === undefined), 'classify these channels in ACCESS').toEqual([])
+    expect(Object.keys(access).filter((c) => !isChannel(c)), 'these are no longer in the contract: take them out of ACCESS').toEqual([])
+    for (const [channel, kind] of Object.entries(access)) expect(CHANNEL_ACCESS, channel).toContain(kind)
+  })
+
+  it('calls a channel public exactly when it works signed out', () => {
+    for (const c of channels) expect(access[c] === 'public', `${c} is ${CHANNELS[c].auth === 'public' ? '' : 'not '}public in the contract`).toBe(CHANNELS[c].auth === 'public')
+  })
+
+  it('holds every client-scoped channel no fixture proves in a pending list that only shrinks', () => {
+    const proved = provedChannels()
+    const scoped = channels.filter((c) => access[c] === 'client-scoped')
+    expect(PENDING.filter((c, i) => PENDING.indexOf(c) !== i), 'listed in PENDING twice').toEqual([])
+    expect(PENDING.filter((c) => access[c] !== 'client-scoped'), 'in PENDING but not client-scoped').toEqual([])
+    expect(PENDING.filter((c) => proved.has(c)), 'proved now: take these out of PENDING').toEqual([])
+    expect(scoped.filter((c) => !PENDING.includes(c) && !proved.has(c)), 'client-scoped with no fixture: prove these with proveClientScoping()').toEqual([])
+    expect(PENDING.length, 'lower PENDING_BASELINE as PENDING shrinks; never raise it').toBe(PENDING_BASELINE)
+  })
+
+  it('proves only client-scoped channels', () => {
+    for (const [channel, files] of provedChannels()) {
+      expect(access[channel], `${channel} is proved in ${files.join(', ')}, so classify it client-scoped`).toBe('client-scoped')
+    }
+  })
+})
+
+describe('the scoping check', () => {
+  const get: ScopeFixture<'clients.get'> = { arrange: (k) => ({ id: k.clientId }), shows: 'refused' }
+  const list: ScopeFixture<'clients.list'> = { arrange: () => ({}), shows: (page, k) => page.rows.some((r) => r.id === k.clientId) }
+  /** Handlers that serve whoever is signed in, whatever is assigned to them. */
+  const leaky = (): void => {
+    clearHandlers()
+    handle('clients.get', (req, ctx) => {
+      ctx.requireActor()
+      return ctx.db.prepare('SELECT id, name FROM clients WHERE id = ?').get(req.id) as never
+    })
+    handle('clients.list', (_req, ctx) => {
+      ctx.requireActor()
+      return { rows: ctx.db.prepare('SELECT id, name FROM clients').all() } as never
+    })
+  }
+
+  it('passes channels that keep a member of staff to the clients assigned to them', async () => {
+    await checkClientScoping('clients.get', get)
+    await checkClientScoping('clients.list', list)
+  })
+
+  it('fails a channel that serves the outsider a client that isn’t theirs', async () => {
+    await expect(checkClientScoping('clients.get', get, { register: leaky })).rejects.toThrow('clients.get served Olly Outsider')
+    await expect(checkClientScoping('clients.list', list, { register: leaky })).rejects.toThrow('clients.list showed Olly Outsider')
+  })
+
+  it('fails a fixture that proves nothing, and a role the channel doesn’t serve getting an answer', async () => {
+    await expect(checkClientScoping('clients.get', { arrange: () => ({ id: 9999 }), shows: 'refused' })).rejects.toThrow('clients.get refused a staff, who may use it: not_found')
+    await expect(checkClientScoping('clients.list', { ...list, shows: () => false })).rejects.toThrow('left the client out of a staff’s answer')
+    await expect(checkClientScoping('clients.get', { ...get, minRole: 'manager' })).rejects.toThrow('clients.get serves a manager and above, but a staff got an answer')
+  })
+
+  it('reads which channels a test file proves from its source', () => {
+    const table = "proveClientScoping({ 'clients.get': { arrange: (k) => ({ id: k.clientId }), shows: 'refused' }, 'clients.list': fixture })"
+    expect(provedInSource(table)).toEqual(['clients.get', 'clients.list'])
+    expect(provedInSource(`describe('x', () => { ${table} })`, 'nested.test.tsx')).toEqual(['clients.get', 'clients.list'])
+    expect(provedInSource("// proveClientScoping({ 'clients.get': … }) in a comment proves nothing")).toEqual([])
+    expect(() => provedInSource('proveClientScoping(table)')).toThrow('inline')
+    expect(() => provedInSource('proveClientScoping({ ...table })')).toThrow('quoted name')
+  })
+})
