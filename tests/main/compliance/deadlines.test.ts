@@ -3,7 +3,10 @@ import { personLinks } from '@main/auth/person-links'
 import { registeredJobs } from '@main/jobs'
 import { countOpenDeadlines, deadlineSummary, openDeadlines, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
 import { notify } from '@main/access/notify'
-import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
+import { searchWords } from '@main/db/sql'
+import type { DeadlineAssigneeFilter, DeadlineFacets, DeadlineRow } from '@shared/contracts/compliance'
+import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, type DeadlineKind } from '@shared/domain/deadlines'
+import type { Actor } from '@shared/domain/roles'
 import { NOW, TODAY, manager, partner, practice, staff, type Practice } from './helpers'
 
 const ALDER = {
@@ -280,6 +283,276 @@ describe('the one open-deadline list', () => {
     await p.ok('manager', 'deadlines.markNotNeeded', { id: first.id, reason: 'Dormant this quarter' })
     const done = await p.ok('manager', 'deadlines.list', { view: 'done' })
     expect(done.rows.map((r) => [r.id, r.status, r.notNeededReason])).toEqual([[first.id, 'not_needed', 'Dormant this quarter']])
+  })
+})
+
+/**
+ * The done view as it was worked out in JavaScript before P2.18, from every
+ * done deadline the person may see (newest first), kept here as the rule SQL
+ * must agree with: the search over the client's name, trading name and code,
+ * the deadline's name and short name, its period and reference; the kind
+ * chips counted with the assignee filter, the person chips with the kind
+ * filter; and the rows with both.
+ */
+function doneInJs(all: DeadlineRow[], tradingNames: Map<number, string | null>, actor: Actor, o: DoneOptions): Omit<DeadlineFacets, 'due'> & { ids: number[] } {
+  const query = searchWords(o.search ?? '')
+  const searched = (r: DeadlineRow): boolean => {
+    if (!query) return true
+    const hay = searchWords([r.client.name, tradingNames.get(r.client.id) ?? '', r.client.code, r.kindLabel, DEADLINE_KIND_INFO[r.kind].short, r.period, r.reference ?? ''].join(' '))
+    return query.split(' ').every((q) => hay.includes(q))
+  }
+  const assigned = (r: DeadlineRow): boolean => {
+    const a = o.assignee ?? null
+    if (a === null) return true
+    if (a === 'me') return r.assignee?.id === actor.id
+    if (a === 'unassigned') return r.assignee === null
+    return r.assignee?.id === a
+  }
+  const base = all.filter(searched)
+  const kinds = new Map<DeadlineKind, number>()
+  for (const r of base) if (assigned(r)) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1)
+  const people = new Map<number, { id: number; name: string; count: number }>()
+  let mine = 0
+  let unassigned = 0
+  for (const r of base) {
+    if (o.kind && r.kind !== o.kind) continue
+    if (r.assignee) {
+      const p = people.get(r.assignee.id) ?? { ...r.assignee, count: 0 }
+      p.count += 1
+      people.set(p.id, p)
+      if (r.assignee.id === actor.id) mine += 1
+    } else unassigned += 1
+  }
+  return {
+    ids: base.filter((r) => (!o.kind || r.kind === o.kind) && assigned(r)).map((r) => r.id),
+    kinds: [...kinds.entries()].map(([kind, count]) => ({ kind, label: DEADLINE_KIND_INFO[kind].label, count })).sort((a, b) => DEADLINE_KINDS.indexOf(a.kind) - DEADLINE_KINDS.indexOf(b.kind)),
+    people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-GB')),
+    mine,
+    unassigned
+  }
+}
+
+interface DoneOptions {
+  search?: string
+  kind?: DeadlineKind
+  assignee?: DeadlineAssigneeFilter
+}
+
+describe('the done view, searched, counted and paged in SQL', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  let elan: number
+  let stamp: number
+  const insert = (values: {
+    clientId: number
+    kind: DeadlineKind
+    periodEnd: string
+    periodStart?: string | null
+    taxYear?: string | null
+    source?: string
+    title?: string | null
+    assigneeId?: number | null
+    reference?: string | null
+    notNeeded?: string
+    doneAt?: string
+  }): number => {
+    // Most close a minute apart; some at the same moment, so the newest-first order falls back on the id.
+    stamp += 1
+    const doneAt = values.doneAt ?? new Date(Date.UTC(2026, 9, 1, 9, Math.floor(stamp / 3))).toISOString()
+    return Number(
+      p.db
+        .prepare(
+          `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, title, due_date, basis, origin, status, assignee_id, done_on, reference, not_needed_reason, done_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Added for the test', 'manual', ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          values.clientId,
+          values.kind,
+          values.periodEnd,
+          values.periodStart ?? null,
+          values.taxYear ?? null,
+          values.source ?? '',
+          values.title ?? null,
+          values.periodEnd,
+          values.notNeeded ? 'not_needed' : 'filed',
+          values.assigneeId ?? null,
+          values.notNeeded ? null : values.periodEnd,
+          values.reference ?? null,
+          values.notNeeded ?? null,
+          doneAt
+        ).lastInsertRowid
+    )
+  }
+
+  beforeEach(async () => {
+    p = practice()
+    stamp = 0
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id, tradingName: 'The Crusty Loaf' }, ['accounts', 'vat'])
+    cedar = await p.client('Cedar Consulting Ltd', { yearEnd: { month: 12, day: 31 }, vatStagger: '2', assignedToId: manager.id }, ['accounts', 'vat'])
+    elan = await p.client('Café Élan & Co (No. 2)', { assignedToId: staff.id, tradingName: 'Élan – Studio' }, [], 'individual')
+  })
+
+  /** Done deadlines of every kind, with and without a period start, tax year and title, for three clients and every kind of assignee. */
+  async function closeSome(): Promise<void> {
+    const assignees = [staff.id, manager.id, null, partner.id]
+    let n = 0
+    for (const kind of DEADLINE_KINDS) {
+      for (const [i, clientId] of [alder, cedar, elan].entries()) {
+        n += 1
+        insert({
+          clientId,
+          kind,
+          periodEnd: ['2026-03-31', '2025-09-30', '2026-04-05'][i],
+          periodStart: i === 0 ? '2025-04-01' : null,
+          taxYear: i === 2 ? '2025-26' : null,
+          source: `test:${n}`,
+          title: kind === 'other' ? ['Charity Commission return (annual)', null, 'Gift Aid claim'][i] : i === 1 ? 'A title only an other deadline shows' : null,
+          assigneeId: assignees[n % assignees.length],
+          reference: n % 3 === 0 ? null : `REF-${n} (No. ${n % 7})`,
+          notNeeded: n % 4 === 0 ? 'Dormant this year' : undefined
+        })
+      }
+    }
+    // An 'other' deadline whose title is blank, white space (JavaScript's, not only spaces) or only punctuation.
+    for (const [i, title] of ['', '   ', ' \t ', '!!!', ' Late filing penalty appeal '].entries()) {
+      insert({ clientId: cedar, kind: 'other', periodEnd: `2026-0${i + 1}-15`, source: `blank:${i}`, title, assigneeId: i % 2 ? manager.id : null, reference: i === 4 ? 'APPEAL 7' : null })
+    }
+    // Two closed through the channels, so the rows a person makes are there too.
+    const open = await p.ok('partner', 'deadlines.list', { due: 'all', limit: 2000 })
+    const accounts = open.rows.find((r) => r.kind === 'accounts' && r.client.id === cedar)!
+    await p.ok('partner', 'deadlines.markFiled', { id: accounts.id, doneOn: '2026-10-20', reference: 'CH barcode X1Y2Z3' })
+    const vat = open.rows.find((r) => r.kind === 'vat_return' && r.client.id === alder && r.daysLeft >= 0)!
+    await p.ok('manager', 'deadlines.markNotNeeded', { id: vat.id, reason: 'Deregistered for VAT' })
+  }
+
+  it('searches and counts as the old JavaScript did: names, trading names, codes, kinds, periods and references', async () => {
+    await closeSome()
+    const tradingNames = new Map((p.db.prepare('SELECT id, trading_name FROM clients').all() as Array<{ id: number; trading_name: string | null }>).map((c) => [c.id, c.trading_name]))
+    const actors = { partner, manager, staff }
+    const everything = (await p.ok('partner', 'deadlines.list', { view: 'done', limit: 2000 })).rows
+    expect(everything.length).toBe(DEADLINE_KINDS.length * 3 + 5 + 2)
+    // Newest first (the same moment by id, latest first), and staff see only their own clients'.
+    const newest = p.db.prepare("SELECT id FROM deadlines WHERE status <> 'open' ORDER BY done_at DESC, id DESC").pluck().all()
+    expect(everything.map((r) => r.id)).toEqual(newest)
+    const staffs = (await p.ok('staff', 'deadlines.list', { view: 'done', limit: 2000 })).rows
+    expect(staffs.map((r) => r.id)).toEqual(everything.filter((r) => r.client.id !== cedar).map((r) => r.id))
+
+    const codes = [...new Set(everything.map((r) => r.client.code))]
+    const searches = [
+      '', '  –  ', 'alder', 'crusty loaf', 'CRUSTY', 'café', 'CAFÉ', 'cafe', 'élan studio', 'no 2', 'cedar ltd', 'ltd',
+      'accounts', 'annual accounts', 'ct600', 'ct payment', 'corporation tax', 'vat', 'vat return', 'self assessment', 'p11d', 'cis', 'mtd update', 're declaration', 're enrolment', 'other', 'other deadline',
+      'year ending', 'year ending 31 mar 2026', '1 apr 2025 to 31 mar 2026', 'made up to', 'period ending 30 sep 2025', 'tax year 2025 26', '2025-26', 'tax year to', 'tax month to', 'quarter to', 'due 15', 'due',
+      'charity', 'gift aid', 'late filing', 'appeal 7', 'penalty', 'a title only', 'ref 1', 'ref', 'no 3', 'ch barcode', 'x1y2z3', 'dormant', 'filed', 'zzz', ...codes
+    ]
+    // Every filter for the partner; the scope and their own chip for the others. The partner also searches each row's own period, name and short name, as on screen.
+    const own = [...new Set(everything.flatMap((r) => [r.period, r.kindLabel, DEADLINE_KIND_INFO[r.kind].short]))]
+    const runs: Array<{ role: 'partner' | 'manager' | 'staff'; options: DoneOptions[]; searches: string[] }> = [
+      { role: 'partner', options: [{}, { kind: 'other' }, { assignee: 'unassigned' }, { kind: 'vat_return', assignee: manager.id }], searches },
+      { role: 'partner', options: [{}], searches: own },
+      { role: 'manager', options: [{}, { assignee: 'me' }], searches },
+      { role: 'staff', options: [{}, { assignee: 'me' }], searches }
+    ]
+    let found = 0
+    const partners = new Map<string, number[]>()
+    for (const run of runs) {
+      const all = (await p.ok(run.role, 'deadlines.list', { view: 'done', limit: 2000 })).rows
+      for (const o of run.options) {
+        for (const search of run.searches) {
+          const got = await p.ok(run.role, 'deadlines.list', { view: 'done', ...o, search })
+          const want = doneInJs(all, tradingNames, actors[run.role], { ...o, search })
+          const label = JSON.stringify({ role: run.role, ...o, search })
+          expect(got.rows.map((r) => r.id), label).toEqual(want.ids)
+          expect(got.total, label).toBe(want.ids.length)
+          expect({ kinds: got.facets.kinds, people: got.facets.people, mine: got.facets.mine, unassigned: got.facets.unassigned }, label).toEqual({
+            kinds: want.kinds,
+            people: want.people,
+            mine: want.mine,
+            unassigned: want.unassigned
+          })
+          found += got.total
+          if (run.role === 'partner' && Object.keys(o).length === 0) partners.set(search, got.rows.map((r) => r.id))
+        }
+      }
+    }
+    // Each row is found by its own period, name and short name.
+    for (const r of everything) {
+      for (const search of [r.period, r.kindLabel, DEADLINE_KIND_INFO[r.kind].short]) expect(partners.get(search), JSON.stringify({ id: r.id, search })).toContain(r.id)
+    }
+    expect(found).toBeGreaterThan(1000)
+
+    // Not vacuous: the trading name, the period and the reference are each found in SQL.
+    const ids = async (search: string): Promise<number[]> => (await p.ok('partner', 'deadlines.list', { view: 'done', search })).rows.map((r) => r.id)
+    expect(new Set((await p.ok('partner', 'deadlines.list', { view: 'done', search: 'crusty loaf' })).rows.map((r) => r.client.id))).toEqual(new Set([alder]))
+    expect((await p.ok('partner', 'deadlines.list', { view: 'done', search: 'tax month to' })).rows.map((r) => [r.client.id, r.period])).toEqual([
+      [elan, 'Tax month to 5 Apr 2026'],
+      [cedar, 'Tax month to 30 Sep 2025'],
+      [alder, 'Tax month to 31 Mar 2026']
+    ])
+    // A blank title, or one of white space alone, reads as 'Due …'; one of punctuation alone is still the title.
+    expect((await p.ok('partner', 'deadlines.list', { view: 'done', search: 'due 15' })).rows.map((r) => r.period)).toEqual(['Due 15 Mar 2026', 'Due 15 Feb 2026', 'Due 15 Jan 2026'])
+    expect(await ids('x1y2z3')).toHaveLength(1)
+    expect(await ids('dormant')).toEqual([])
+  })
+
+  it('counts and pages in SQL: 20,050 matching deadlines total 20,050, and page 2 starts where page 1 ends', async () => {
+    // Deadline i: an 'other' deadline for Cedar (a manager's client), closed up to 399 hours before 9am today, a third of them the manager's, every fifth not needed.
+    p.db
+      .prepare(
+        `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+         INSERT INTO deadlines (client_id, kind, period_end, source, title, due_date, basis, origin, status, assignee_id, done_on, reference, not_needed_reason, done_at)
+         SELECT ?, 'other', date('2026-10-27', '-' || (i % 3000) || ' days'), 'bulk:' || i, 'Bulk return ' || i, date('2026-10-27', '-' || (i % 3000) || ' days'), 'Added for the test', 'manual',
+           CASE WHEN i % 5 = 0 THEN 'not_needed' ELSE 'filed' END,
+           CASE WHEN i % 3 = 0 THEN ? END,
+           CASE WHEN i % 5 = 0 THEN NULL ELSE '2026-10-27' END,
+           'REF ' || i,
+           CASE WHEN i % 5 = 0 THEN 'Dormant' END,
+           strftime('%Y-%m-%dT%H:%M:%fZ', '2026-10-27T09:00:00Z', '-' || (i % 400) || ' hours')
+         FROM n`
+      )
+      .run(20_050, cedar, manager.id)
+    type Stored = { id: number; doneAt: string; assigneeId: number | null }
+    const stored = p.db.prepare("SELECT id, done_at AS doneAt, assignee_id AS assigneeId FROM deadlines WHERE source LIKE 'bulk:%'").all() as Stored[]
+    expect(stored).toHaveLength(20_050)
+    const newest = [...stored].sort((a, b) => (a.doneAt < b.doneAt ? 1 : a.doneAt > b.doneAt ? -1 : 0) || b.id - a.id)
+    const page = (rows: Stored[], offset: number, limit: number): number[] => rows.slice(offset, offset + limit).map((r) => r.id)
+    const managers = newest.filter((r) => r.assigneeId === manager.id)
+
+    const first = await p.ok('manager', 'deadlines.list', { view: 'done', search: 'bulk return', limit: 2000 })
+    expect(first.total).toBe(20_050)
+    expect(first.rows.map((r) => r.id)).toEqual(page(newest, 0, 2000))
+    expect(first.facets).toMatchObject({ kinds: [{ kind: 'other', label: 'Other deadline', count: 20_050 }], people: [{ id: manager.id, name: manager.name, count: managers.length }], mine: managers.length, unassigned: 20_050 - managers.length })
+    const second = await p.ok('manager', 'deadlines.list', { view: 'done', search: 'bulk return', limit: 2000, offset: 2000 })
+    expect(second.total).toBe(20_050)
+    expect(second.rows.map((r) => r.id)).toEqual(page(newest, 2000, 2000))
+    expect(new Set([...first.rows, ...second.rows].map((r) => r.id)).size).toBe(4000)
+    const last = await p.ok('manager', 'deadlines.list', { view: 'done', search: 'bulk return', limit: 2000, offset: 20_000 })
+    expect(last.rows.map((r) => r.id)).toEqual(page(newest, 20_000, 2000))
+    expect(last.rows).toHaveLength(50)
+    expect(await p.ok('manager', 'deadlines.list', { view: 'done', search: 'bulk return', offset: 20_050 })).toMatchObject({ rows: [], total: 20_050 })
+
+    // A person's chip, and the default page of 500, are counted and paged in SQL too.
+    const mine = await p.ok('manager', 'deadlines.list', { view: 'done', search: 'bulk', assignee: 'me', offset: 6000 })
+    expect(mine.total).toBe(managers.length)
+    expect(mine.rows.map((r) => r.id)).toEqual(page(managers, 6000, 500))
+    const unassigned = await p.ok('partner', 'deadlines.list', { view: 'done', kind: 'other', assignee: 'unassigned', search: 'bulk', limit: 100, offset: 100 })
+    expect(unassigned.total).toBe(20_050 - managers.length)
+    expect(unassigned.rows.map((r) => r.id)).toEqual(page(newest.filter((r) => r.assigneeId === null), 100, 100))
+
+    // The scope still holds, and a page can't start before the first.
+    expect((await p.ok('partner', 'deadlines.list', { view: 'done' })).total).toBe(20_050)
+    expect((await p.ok('staff', 'deadlines.list', { view: 'done', search: 'bulk' })).total).toBe(0)
+    expect((await p.refused('manager', 'deadlines.list', { view: 'done', offset: -1 })).field).toBe('offset')
+    expect((await p.refused('manager', 'deadlines.list', { view: 'done', offset: 1.5 })).field).toBe('offset')
+  })
+
+  it('pages the open view with the same offset', async () => {
+    const all = await p.ok('partner', 'deadlines.list', { due: 'all', limit: 2000 })
+    expect(all.total).toBeGreaterThan(4)
+    const second = await p.ok('partner', 'deadlines.list', { due: 'all', limit: 2, offset: 2 })
+    expect(second.total).toBe(all.total)
+    expect(second.rows.map((r) => r.id)).toEqual(all.rows.slice(2, 4).map((r) => r.id))
+    expect(second.facets).toEqual(all.facets)
   })
 })
 

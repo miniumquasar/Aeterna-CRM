@@ -63,7 +63,7 @@ import {
   type RecheckDeadlinesResult
 } from '@shared/contracts/compliance'
 import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
-import { addDays, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { MONTHS_SHORT, addDays, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { RETIRED_RULE_PREFIX, planDeadlineChanges, type DeadlinePlanCounts, type StoredDeadline } from '@shared/domain/deadline-plan'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, deadlinePeriod, deadlinePlanProblems, deadlineUrgency, doneWord, earlyFiling, type DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
@@ -71,8 +71,9 @@ import { recordChange, type SystemActor } from '../../access/audit'
 import { completeSubject } from '../../access/notify'
 import { assertClientAccess, clientScopeSql, requireRole } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
-import { oneOf, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
+import { oneOf, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, clientFactsRow, deadlineFacts, loadFacts, type ClientFacts, type ClientFactsRow } from './facts'
 
 /** New deadlines are added when due from CREATE_LOOKBACK_DAYS ago to CREATE_HORIZON_DAYS ahead (the plan's rule). */
@@ -297,6 +298,57 @@ function matchesSearch(r: DeadlineRow, tradingName: string | null, query: string
   return query.split(' ').every((q) => hay.includes(q))
 }
 
+/** A string literal in SQL, for text written in the code (the kinds' names, the months), never for what a person typed. */
+const sqlText = (text: string): string => `'${text.replace(/'/g, "''")}'`
+
+/** formatCivilDate() in SQL: '31 Mar 2026' for a real calendar date in `column`, and '—' for anything else. */
+function civilDateSql(column: string): string {
+  const months = MONTHS_SHORT.map((m, i) => `WHEN ${sqlText(String(i + 1).padStart(2, '0'))} THEN ${sqlText(m)}`).join(' ')
+  return `(CASE WHEN ${column} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(${column}) = ${column} AND substr(${column}, 1, 4) <> '0000'
+    THEN CAST(substr(${column}, 9, 2) AS INTEGER) || ' ' || CASE substr(${column}, 6, 2) ${months} END || ' ' || CAST(substr(${column}, 1, 4) AS INTEGER)
+    ELSE '—' END)`
+}
+
+/** The characters JavaScript's trim() takes off (white space and line ends), for SQL's trim(text, characters). */
+const JS_TRIMMED_SQL = `char(${[9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279].join(', ')})`
+
+/** The deadline's name as toRow() gives it (`kindLabel`): an 'other' deadline's own title when it has one, otherwise its kind's label. */
+const KIND_LABEL_SQL = `CASE WHEN d.kind = 'other' AND d.title <> '' THEN d.title
+  ${DEADLINE_KINDS.map((k) => `WHEN d.kind = ${sqlText(k)} THEN ${sqlText(DEADLINE_KIND_INFO[k].label)}`).join('\n  ')}
+  END`
+
+/** The kind's short name (`DEADLINE_KIND_INFO[kind].short`). */
+const KIND_SHORT_SQL = `CASE d.kind ${DEADLINE_KINDS.map((k) => `WHEN ${sqlText(k)} THEN ${sqlText(DEADLINE_KIND_INFO[k].short)}`).join(' ')} END`
+
+/**
+ * deadlinePeriod() in SQL, so the search reads the period the screen shows
+ * ('Year ending 31 Mar 2026', 'Tax year 2025-26', 'Due 30 Nov 2026'). The
+ * tests hold the search in SQL equal to matchesSearch() for every kind.
+ */
+const PERIOD_SQL = (() => {
+  const end = civilDateSql('d.period_end')
+  const span = `CASE WHEN coalesce(d.period_start, '') <> '' THEN ${civilDateSql('d.period_start')} || ' to ' || ${end}`
+  const title = `trim(d.title, ${JS_TRIMMED_SQL})`
+  return `CASE
+    WHEN d.kind IN ('accounts', 'ct600', 'ct_payment') THEN ${span} ELSE 'Year ending ' || ${end} END
+    WHEN d.kind = 'confirmation_statement' THEN 'Made up to ' || ${end}
+    WHEN d.kind = 'vat_return' THEN 'Period ending ' || ${end}
+    WHEN d.kind IN ('self_assessment', 'partnership_return', 'trust_return', 'payroll_year_end', 'p11d') THEN
+      CASE WHEN coalesce(d.tax_year, '') <> '' THEN 'Tax year ' || d.tax_year ELSE 'Tax year to ' || ${end} END
+    WHEN d.kind = 'cis_return' THEN 'Tax month to ' || ${end}
+    WHEN d.kind = 'mtd_update' THEN ${span} ELSE 'Quarter to ' || ${end} END
+    WHEN d.kind = 'pension_redeclaration' THEN 'Re-enrolment ' || ${end}
+    WHEN d.kind = 'other' THEN CASE WHEN ${title} <> '' THEN ${title} ELSE 'Due ' || ${end} END
+  END`
+})()
+
+/**
+ * What the worklist's search reads, in the order matchesSearch() joins it:
+ * the client's name, trading name and code, the deadline's name and short
+ * name, its period and the filing's reference.
+ */
+const SEARCHED = ['c.name', 'c.trading_name', 'c.code', KIND_LABEL_SQL, KIND_SHORT_SQL, PERIOD_SQL, 'd.reference']
+
 function inWindow(r: DeadlineRow, window: DueWindow): boolean {
   if (r.daysLeft < 0) return true
   const days = DUE_WINDOW_DAYS[window]
@@ -311,13 +363,105 @@ function matchesAssignee(r: DeadlineRow, actor: Actor, a: DeadlineAssigneeFilter
   return r.assignee?.id === a
 }
 
+/** matchesAssignee() as a WHERE condition on `d`. */
+function assigneeSql(actor: Actor, a: DeadlineAssigneeFilter | null): { sql: string; params: unknown[] } {
+  if (a === null) return { sql: '1', params: [] }
+  if (a === 'unassigned') return { sql: 'd.assignee_id IS NULL', params: [] }
+  return { sql: 'd.assignee_id = ?', params: [a === 'me' ? actor.id : a] }
+}
+
 function assigneeFilter(value: unknown): DeadlineAssigneeFilter | null {
   if (value === null || value === undefined || value === '') return null
   if (value === 'me' || value === 'unassigned') return value
   return requiredId(value, 'assignee', 'The person')
 }
 
-/** The Deadlines screen: open deadlines by due window (or done ones), with every chip's count. */
+type Chips = Omit<DeadlineFacets, 'due'>
+
+/**
+ * The kind and person chips from their counts: kinds in DEADLINE_KINDS'
+ * order, people by name (then id), and a deadline with no one on it counted
+ * as unassigned.
+ */
+function chips(actor: Actor, kinds: Array<{ kind: DeadlineKind; n: number }>, people: Array<{ id: number | null; name: string | null; n: number }>): Chips {
+  const facets: Chips = { kinds: [], people: [], mine: 0, unassigned: 0 }
+  facets.kinds = kinds
+    .filter((k) => k.n > 0)
+    .map((k) => ({ kind: k.kind, label: DEADLINE_KIND_INFO[k.kind].label, count: k.n }))
+    .sort((a, b) => DEADLINE_KINDS.indexOf(a.kind) - DEADLINE_KINDS.indexOf(b.kind))
+  for (const c of people) {
+    const who = person(c.id, c.name)
+    if (!who) {
+      facets.unassigned += c.n
+      continue
+    }
+    facets.people.push({ ...who, count: c.n })
+    if (who.id === actor.id) facets.mine += c.n
+  }
+  facets.people.sort((a, b) => a.name.localeCompare(b.name, 'en-GB') || a.id - b.id)
+  return facets
+}
+
+/** A deadline with its client and assignee, for the done view's counts: `d`, `c` and `a`. */
+const FROM_COUNTED = `
+  FROM deadlines d
+  JOIN clients c ON c.id = d.client_id
+  LEFT JOIN users a ON a.id = d.assignee_id`
+
+interface DoneQuery {
+  query: string
+  kind: DeadlineKind | null
+  assignee: DeadlineAssigneeFilter | null
+  limit: number
+  offset: number
+}
+
+/**
+ * The done view (filed and not needed, newest first): scoped, searched,
+ * counted and paged in SQL. One GROUP BY over every match, by kind and
+ * person, gives the chips and the total: the kind chips count with the
+ * assignee filter applied and the kind filter left out, the person chips the
+ * other way round, and the total with both.
+ */
+function doneDeadlines(db: Db, actor: Actor, q: DoneQuery, today: CivilDate): { rows: DeadlineRow[]; total: number; chips: Chips } {
+  const scope = clientScopeSql(actor, 'c')
+  const search = wordsMatchSql(SEARCHED, q.query)
+  const base = `d.status <> 'open' AND ${scope.sql} AND ${search.sql}`
+  const params: unknown[] = [...scope.params, ...search.params]
+  const kind = q.kind ? { sql: 'd.kind = ?', params: [q.kind] } : { sql: '1', params: [] }
+  const who = assigneeSql(actor, q.assignee)
+
+  const groups = db
+    .prepare(
+      `SELECT d.kind AS kind, d.assignee_id AS id, a.name AS name, coalesce(${kind.sql}, 0) AS ofKind, coalesce(${who.sql}, 0) AS ofAssignee, count(*) AS n
+       ${FROM_COUNTED} WHERE ${base} GROUP BY d.kind, d.assignee_id, a.name`
+    )
+    .all(...kind.params, ...who.params, ...params) as Array<{ kind: DeadlineKind; id: number | null; name: string | null; ofKind: number; ofAssignee: number; n: number }>
+  const kinds = new Map<DeadlineKind, number>()
+  const people = new Map<number | null, { id: number | null; name: string | null; n: number }>()
+  let total = 0
+  for (const g of groups) {
+    if (g.ofAssignee) kinds.set(g.kind, (kinds.get(g.kind) ?? 0) + g.n)
+    if (!g.ofKind) continue
+    const p = people.get(g.id) ?? { id: g.id, name: g.name, n: 0 }
+    p.n += g.n
+    people.set(g.id, p)
+    if (g.ofAssignee) total += g.n
+  }
+
+  const where = `${base} AND ${kind.sql} AND ${who.sql}`
+  const rows = (
+    db.prepare(`${SELECT_DEADLINE} WHERE ${where} ORDER BY d.done_at DESC, d.id DESC LIMIT ? OFFSET ?`).all(...params, ...kind.params, ...who.params, q.limit, q.offset) as DeadlineDbRow[]
+  ).map((r) => toRow(r, actor, today))
+  return { rows, total, chips: chips(actor, [...kinds].map(([k, n]) => ({ kind: k, n })), [...people.values()]) }
+}
+
+/**
+ * The Deadlines screen: open deadlines by due window (or done ones), with
+ * every chip's count. The done view is searched, counted and paged in SQL;
+ * the due-window counts, which both views show, still come from the open
+ * deadlines read here.
+ */
 export function listDeadlines(db: Db, actor: Actor, req: DeadlineListQuery | undefined, now: Date): DeadlineList {
   const body = req ? record(req) : {}
   const view = body.view === 'done' ? 'done' : 'open'
@@ -326,19 +470,16 @@ export function listDeadlines(db: Db, actor: Actor, req: DeadlineListQuery | und
   const assignee = assigneeFilter(body.assignee)
   const query = words(optionalText(body.search, 'search', 'The search', { max: 200 }) ?? '')
   const limit = body.limit === undefined || body.limit === null ? DEFAULT_DEADLINE_LIMIT : Math.min(MAX_DEADLINE_LIMIT, requiredId(body.limit, 'limit', 'The number of deadlines'))
+  const offset = optionalInteger(body.offset, 'offset', 'Where the page starts', { min: 0 }) ?? 0
   const today = todayInLondon(now)
-
-  // Trading names, for the search (the rows themselves don't carry them).
-  const tradingNames = new Map<number, string | null>()
-  const withTrading = (rows: DeadlineDbRow[]): DeadlineRow[] =>
-    rows.map((r) => {
-      tradingNames.set(r.client_id, r.client_trading_name)
-      return toRow(r, actor, today)
-    })
+  const canAssign = roleAtLeast(actor.role, 'manager')
 
   const w = openWhere(actor, { includeOverdue: true }, today)
-  const open = withTrading(db.prepare(`${SELECT_DEADLINE} WHERE ${w.sql} ORDER BY d.due_date, c.name COLLATE NOCASE, d.kind, d.id`).all(...w.params) as DeadlineDbRow[])
-  const searched = open.filter((r) => matchesSearch(r, tradingNames.get(r.client.id) ?? null, query))
+  const open = (db.prepare(`${SELECT_DEADLINE} WHERE ${w.sql} ORDER BY d.due_date, c.name COLLATE NOCASE, d.kind, d.id`).all(...w.params) as DeadlineDbRow[]).map((r) => ({
+    row: toRow(r, actor, today),
+    tradingName: r.client_trading_name
+  }))
+  const searched = open.filter((o) => matchesSearch(o.row, o.tradingName, query)).map((o) => o.row)
 
   const dueFacet = Object.fromEntries(DUE_WINDOWS.map((win) => [win, 0])) as Record<DueWindow, number>
   for (const r of searched) {
@@ -349,35 +490,26 @@ export function listDeadlines(db: Db, actor: Actor, req: DeadlineListQuery | und
     }
   }
 
-  let base: DeadlineRow[]
-  if (view === 'open') {
-    base = searched.filter((r) => (due === 'overdue' ? r.daysLeft < 0 : inWindow(r, due)))
-  } else {
-    const scope = clientScopeSql(actor, 'c')
-    const done = withTrading(db.prepare(`${SELECT_DEADLINE} WHERE d.status <> 'open' AND ${scope.sql} ORDER BY d.done_at DESC, d.id DESC LIMIT 20000`).all(...scope.params) as DeadlineDbRow[])
-    base = done.filter((r) => matchesSearch(r, tradingNames.get(r.client.id) ?? null, query))
+  if (view === 'done') {
+    const done = doneDeadlines(db, actor, { query, kind, assignee, limit, offset }, today)
+    return { rows: done.rows, total: done.total, facets: { due: dueFacet, ...done.chips }, today, canAssign }
   }
 
-  const facets: DeadlineFacets = { due: dueFacet, kinds: [], people: [], mine: 0, unassigned: 0 }
+  const base = searched.filter((r) => (due === 'overdue' ? r.daysLeft < 0 : inWindow(r, due)))
   const kinds = new Map<DeadlineKind, number>()
   for (const r of base) if (matchesAssignee(r, actor, assignee)) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1)
-  facets.kinds = [...kinds.entries()]
-    .map(([k, count]) => ({ kind: k, label: DEADLINE_KIND_INFO[k].label, count }))
-    .sort((a, b) => DEADLINE_KINDS.indexOf(a.kind) - DEADLINE_KINDS.indexOf(b.kind))
-  const people = new Map<number, { id: number; name: string; count: number }>()
+  const people = new Map<number | null, { id: number | null; name: string | null; n: number }>()
   for (const r of base) {
     if (kind && r.kind !== kind) continue
-    if (r.assignee) {
-      const p = people.get(r.assignee.id) ?? { ...r.assignee, count: 0 }
-      p.count += 1
-      people.set(p.id, p)
-      if (r.assignee.id === actor.id) facets.mine += 1
-    } else facets.unassigned += 1
+    const id = r.assignee?.id ?? null
+    const p = people.get(id) ?? { id, name: r.assignee?.name ?? null, n: 0 }
+    p.n += 1
+    people.set(id, p)
   }
-  facets.people = [...people.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
+  const facets: DeadlineFacets = { due: dueFacet, ...chips(actor, [...kinds].map(([k, n]) => ({ kind: k, n })), [...people.values()]) }
 
   const rows = base.filter((r) => (!kind || r.kind === kind) && matchesAssignee(r, actor, assignee))
-  return { rows: rows.slice(0, limit), total: rows.length, facets, today, canAssign: roleAtLeast(actor.role, 'manager') }
+  return { rows: rows.slice(offset, offset + limit), total: rows.length, facets, today, canAssign }
 }
 
 // ── One client ──────────────────────────────────────────────────────────────

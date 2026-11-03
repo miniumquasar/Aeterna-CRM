@@ -124,10 +124,12 @@ export interface DeadlineListQuery {
   due?: DueWindow
   kind?: DeadlineKind | null
   assignee?: DeadlineAssigneeFilter | null
-  /** A client's name, trading name or code, or the kind of deadline. */
+  /** A client's name, trading name or code, the kind of deadline, its period or the filing's reference. */
   search?: string
   /** Default 500, at most 2,000. */
   limit?: number
+  /** The deadlines to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export const DEFAULT_DEADLINE_LIMIT = 500
@@ -146,7 +148,7 @@ export interface DeadlineFacets {
 
 export interface DeadlineList {
   rows: DeadlineRow[]
-  /** Everything matching, before the limit. */
+  /** Every deadline the view, filters and search find, not only the page in `rows`. */
   total: number
   facets: DeadlineFacets
   /** Today in the UK, as the list was worked out. */
