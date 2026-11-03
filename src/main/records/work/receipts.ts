@@ -13,9 +13,10 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess, clientScopeSql, requirePartnerToDelete } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
-import { optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId } from '../../ipc/input'
-import { CLIENT_COLUMNS, changedWords, dateRange, has, insertRow, limitOf, matches, onlyChanged, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
+import { optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId } from '../../ipc/input'
+import { CLIENT_COLUMNS, changedWords, dateRange, has, insertRow, limitOf, onlyChanged, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
 
 export interface ReceiptDbRow extends ClientColumns {
   id: number
@@ -33,12 +34,15 @@ export interface ReceiptDbRow extends ClientColumns {
   invoice_number: string | null
 }
 
-export const SELECT_RECEIPT = `
-  SELECT r.*, ${CLIENT_COLUMNS}, u.name AS recorded_by_name, i.number AS invoice_number
+/** A receipt with its client, who recorded it and the invoice it is for: `r`, `c`, `u` and `i`. */
+const FROM_RECEIPT = `
   FROM receipts r
   JOIN clients c ON c.id = r.client_id
   LEFT JOIN users u ON u.id = r.recorded_by
   LEFT JOIN invoices i ON i.id = r.invoice_id`
+
+export const SELECT_RECEIPT = `
+  SELECT r.*, ${CLIENT_COLUMNS}, u.name AS recorded_by_name, i.number AS invoice_number${FROM_RECEIPT}`
 
 export function toReceiptRow(r: ReceiptDbRow, actor: Actor): ReceiptRow {
   return {
@@ -72,6 +76,14 @@ export function getReceipt(db: Db, actor: Actor, id: number): ReceiptRow {
   return toReceiptRow(receiptFor(db, actor, id), actor)
 }
 
+/** What the search reads, in the order the old JavaScript filter joined it: the client's name and code, the reference, the invoice's number and the notes. */
+const SEARCHED = ['c.name', 'c.code', 'r.reference', 'i.number', 'r.notes']
+
+/**
+ * Billing's receipts: newest first, filtered (client, invoice, dates),
+ * searched, counted, added up and paged in SQL. `total` and `totalPence`
+ * cover every match, not only the page in `rows`.
+ */
 export function listReceipts(db: Db, actor: Actor, req: ReceiptListQuery | undefined): ReceiptList {
   const body = req ? record(req) : {}
   const scope = clientScopeSql(actor, 'c')
@@ -96,11 +108,15 @@ export function listReceipts(db: Db, actor: Actor, req: ReceiptListQuery | undef
     parts.push('r.received_on <= ?')
     params.push(to)
   }
-  const query = searchOf(body)
+  const search = wordsMatchSql(SEARCHED, searchOf(body))
+  parts.push(search.sql)
+  params.push(...search.params)
   const limit = limitOf(body)
-  const all = (db.prepare(`${SELECT_RECEIPT} WHERE ${parts.join(' AND ')} ORDER BY r.received_on DESC, r.id DESC LIMIT 20000`).all(...params) as ReceiptDbRow[]).map((r) => toReceiptRow(r, actor))
-  const rows = all.filter((r) => matches([r.client.name, r.client.code, r.reference ?? '', r.invoice?.number ?? '', r.notes ?? ''].join(' '), query))
-  return { rows: rows.slice(0, limit), total: rows.length, totalPence: rows.reduce((s, r) => s + r.amountPence, 0), canDelete: roleAtLeast(actor.role, 'partner') }
+  const offset = optionalInteger(body.offset, 'offset', 'Where the page starts', { min: 0 }) ?? 0
+  const where = parts.join(' AND ')
+  const sums = db.prepare(`SELECT count(*) AS n, coalesce(sum(r.amount_pence), 0) AS pence ${FROM_RECEIPT} WHERE ${where}`).get(...params) as { n: number; pence: number }
+  const rows = (db.prepare(`${SELECT_RECEIPT} WHERE ${where} ORDER BY r.received_on DESC, r.id DESC LIMIT ? OFFSET ?`).all(...params, limit, offset) as ReceiptDbRow[]).map((r) => toReceiptRow(r, actor))
+  return { rows, total: sums.n, totalPence: sums.pence, canDelete: roleAtLeast(actor.role, 'partner') }
 }
 
 // ── Saving ──────────────────────────────────────────────────────────────────

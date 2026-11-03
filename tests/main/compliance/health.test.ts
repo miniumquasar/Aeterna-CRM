@@ -2,12 +2,22 @@
  * The deadline health check (07 §23.4, C6.18): each check counted on a
  * practice seeded with made-up clients, live and no longer, on a fixed day
  * (Tuesday 27 October 2026); London's day, not UTC's; counts only, never a
- * name; and nothing written.
+ * name; and nothing written. Coverage (07 §29.7, C6.20): each live client's
+ * latest and next period of every kind it gives, labelled, with the plan
+ * problems' reason when one is missing, and its counts in the health check.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '@main/db/connection'
 import { clearDeadlineFactSources, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
-import { DEADLINE_HEALTH_CHECKS, deadlineHealth, type DeadlineHealthCheck, type DeadlineHealthCheckId } from '@main/records/compliance/health'
+import {
+  DEADLINE_HEALTH_CHECKS,
+  deadlineCoverage,
+  deadlineHealth,
+  type CoverageOrigin,
+  type CoveragePeriod,
+  type DeadlineHealthCheck,
+  type DeadlineHealthCheckId
+} from '@main/records/compliance/health'
 import { createTestDb } from '../../helpers/db'
 import { NOW, TODAY } from './helpers'
 
@@ -32,12 +42,38 @@ function service(clientId: number, name: string, active = 1): void {
   db.prepare('INSERT INTO client_services (client_id, service, active) VALUES (?, ?, ?)').run(clientId, name, active)
 }
 
-function deadline(clientId: number, kind: string, periodEnd: string, dueDate: string, o: { origin?: 'generated' | 'manual' | 'imported'; status?: 'open' | 'filed'; source?: string } = {}): void {
-  const filed = o.status === 'filed'
-  db.prepare(
-    `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, status, done_on, done_at, source)
-     VALUES (?, ?, ?, ?, 'Made up for the test', ?, ?, ?, ?, ?)`
-  ).run(clientId, kind, periodEnd, dueDate, o.origin ?? 'imported', filed ? 'filed' : 'open', filed ? dueDate : null, filed ? `${dueDate}T12:00:00.000Z` : null, o.source ?? '')
+interface DeadlineOptions {
+  origin?: 'generated' | 'manual' | 'imported'
+  status?: 'open' | 'filed' | 'not_needed'
+  source?: string
+  rule?: string
+  /** Kept as history (open, with no known outcome). */
+  historic?: boolean
+}
+
+/** A made-up deadline (imported and open unless the options say otherwise), and its id. */
+function deadline(clientId: number, kind: string, periodEnd: string, dueDate: string, o: DeadlineOptions = {}): number {
+  const status = o.status ?? 'open'
+  const r = db
+    .prepare(
+      `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, status, done_on, done_at, not_needed_reason, source, rule, historic)
+       VALUES (?, ?, ?, ?, 'Made up for the test', ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      clientId,
+      kind,
+      periodEnd,
+      dueDate,
+      o.origin ?? 'imported',
+      status,
+      status === 'filed' ? dueDate : null,
+      status === 'open' ? null : `${dueDate}T12:00:00.000Z`,
+      status === 'not_needed' ? 'Made up for the test' : null,
+      o.source ?? '',
+      o.rule ?? '',
+      o.historic ? 1 : 0
+    )
+  return Number(r.lastInsertRowid)
 }
 
 function scheme(clientId: number, reference: string, status: string, cisContractor = 0): void {
@@ -68,6 +104,7 @@ describe('the deadline health check', () => {
     expect(health.today).toBe(TODAY)
     expect(health.checks.map((c) => c.id)).toEqual([...DEADLINE_HEALTH_CHECKS])
     expect(health.checks.every((c) => c.count === 0 && c.parts.length === 0 && c.title.length > 0 && c.causes.length > 0)).toBe(true)
+    expect(health.coverage).toEqual({ clients: 0, unexplained: 0, kinds: [], reasons: [] })
   })
 
   it('H1: live clients whose workbook VAT periods text could not be read, with the texts', () => {
@@ -362,6 +399,7 @@ describe('the deadline health check', () => {
     const changes = (db.prepare('SELECT total_changes() AS n').get() as { n: number }).n
     const health = deadlineHealth(db, NOW)
     deadlineHealth(db, NOW)
+    deadlineCoverage(db, NOW)
     expect(everything()).toBe(before)
     expect((db.prepare('SELECT total_changes() AS n').get() as { n: number }).n).toBe(changes)
 
@@ -370,5 +408,120 @@ describe('the deadline health check', () => {
     const text = JSON.stringify(health)
     for (const name of names) expect(text).not.toContain(name)
     expect(text).not.toMatch(/"(id|client_id|clientId|name|code)":\s*\d/)
+  })
+})
+
+describe('coverage: each live client’s latest and next period of every kind it gives', () => {
+  const company = { year_end_month: 3, year_end_day: 31, incorporation_date: '2014-06-02' }
+  const VAT_REASON = 'Add the VAT periods (the stagger) to the client’s record to work out the VAT return deadlines.'
+  const CT_REASON = 'Corporation Tax returns are for companies: check the type of client, or the Corporation Tax service.'
+  const period = (deadlineId: number, periodEnd: string, dueDate: string, status: CoveragePeriod['status'], from: CoverageOrigin): CoveragePeriod => ({ deadlineId, periodEnd, dueDate, status, from })
+  const origins = (counts: Partial<Record<CoverageOrigin | 'none', number>>): Record<CoverageOrigin | 'none', number> => ({ hmrc: 0, rule: 0, import: 0, manual: 0, none: 0, ...counts })
+
+  it('a client with both, each labelled; ones with a stated reason; none with neither and no reason; counted in the health check', () => {
+    const both = client({ ...company, vat_stagger: '1' })
+    service(both, 'accounts')
+    service(both, 'vat')
+    deadline(both, 'accounts', '2025-03-31', '2025-12-31', { status: 'filed' })
+    const accountsLatest = deadline(both, 'accounts', '2026-03-31', '2026-12-31', { status: 'filed' })
+    const accountsNext = deadline(both, 'accounts', '2027-03-31', '2027-12-31', { origin: 'generated' })
+    deadline(both, 'vat_return', '2026-06-30', '2026-08-07', { status: 'filed' })
+    const vatLatest = deadline(both, 'vat_return', '2026-09-30', '2026-11-07', { origin: 'generated', rule: 'vat.hmrc@2026.12' })
+    deadline(both, 'vat_return', '2027-03-31', '2027-05-07', { origin: 'generated' })
+    const vatNext = deadline(both, 'vat_return', '2026-12-31', '2027-02-07', { origin: 'manual' })
+
+    // The VAT service with no VAT periods: nothing stored, and the plan problem says why.
+    const stated = client()
+    service(stated, 'vat')
+    // The same, with the workbook's last return: the latest is there, the next is missing, with the reason.
+    const halfStated = client()
+    service(halfStated, 'vat')
+    const imported = deadline(halfStated, 'vat_return', '2026-06-30', '2026-08-07', { status: 'filed' })
+    // Corporation Tax for a person: the return and the payment both carry the reason.
+    const wrongType = client({ type: 'individual' })
+    service(wrongType, 'ct600')
+
+    // History and retired rows are left out; a register gives the payroll year end; a row filed early is no next.
+    const history = client(company)
+    service(history, 'accounts')
+    scheme(history, '123/H1', 'running')
+    const accountsFiled = deadline(history, 'accounts', '2025-03-31', '2025-12-31', { origin: 'generated', status: 'filed' })
+    deadline(history, 'accounts', '2026-03-31', '2026-12-31', { historic: true })
+    const accountsOpen = deadline(history, 'accounts', '2027-03-31', '2027-12-31', { origin: 'generated' })
+    const payrollFiled = deadline(history, 'payroll_year_end', '2025-04-05', '2025-04-19', { origin: 'generated', status: 'filed' })
+    deadline(history, 'payroll_year_end', '2026-04-05', '2026-04-19', { origin: 'generated', status: 'not_needed', rule: 'retired:payroll_year_end.19apr@2026.11' })
+    deadline(history, 'payroll_year_end', '2027-04-05', '2027-04-19', { origin: 'generated', status: 'filed' })
+
+    // Not looked at: no deadline services, no longer a client, dissolved.
+    service(client(), 'bookkeeping')
+    service(formerClient({ vat_stagger: '1' }), 'vat')
+    service(dissolvedCompany({ vat_stagger: '1' }), 'vat')
+
+    expect(deadlineCoverage(db, NOW)).toEqual({
+      today: TODAY,
+      clients: 5,
+      lines: [
+        { clientId: both, kind: 'accounts', latest: period(accountsLatest, '2026-03-31', '2026-12-31', 'filed', 'import'), next: period(accountsNext, '2027-03-31', '2027-12-31', 'open', 'rule'), reason: null },
+        { clientId: both, kind: 'vat_return', latest: period(vatLatest, '2026-09-30', '2026-11-07', 'open', 'hmrc'), next: period(vatNext, '2026-12-31', '2027-02-07', 'open', 'manual'), reason: null },
+        { clientId: stated, kind: 'vat_return', latest: null, next: null, reason: VAT_REASON },
+        { clientId: halfStated, kind: 'vat_return', latest: period(imported, '2026-06-30', '2026-08-07', 'filed', 'import'), next: null, reason: VAT_REASON },
+        { clientId: wrongType, kind: 'ct600', latest: null, next: null, reason: CT_REASON },
+        { clientId: wrongType, kind: 'ct_payment', latest: null, next: null, reason: CT_REASON },
+        { clientId: history, kind: 'accounts', latest: period(accountsFiled, '2025-03-31', '2025-12-31', 'filed', 'rule'), next: period(accountsOpen, '2027-03-31', '2027-12-31', 'open', 'rule'), reason: null },
+        { clientId: history, kind: 'payroll_year_end', latest: period(payrollFiled, '2025-04-05', '2025-04-19', 'filed', 'rule'), next: null, reason: null }
+      ]
+    })
+
+    const neither = { explained: 0, unexplained: 0 }
+    expect(deadlineHealth(db, NOW).coverage).toEqual({
+      clients: 5,
+      unexplained: 0,
+      kinds: [
+        { kind: 'accounts', clients: 2, latest: origins({ import: 1, rule: 1 }), next: origins({ rule: 2 }), neither },
+        { kind: 'ct600', clients: 1, latest: origins({ none: 1 }), next: origins({ none: 1 }), neither: { explained: 1, unexplained: 0 } },
+        { kind: 'ct_payment', clients: 1, latest: origins({ none: 1 }), next: origins({ none: 1 }), neither: { explained: 1, unexplained: 0 } },
+        { kind: 'vat_return', clients: 3, latest: origins({ hmrc: 1, import: 1, none: 1 }), next: origins({ manual: 1, none: 2 }), neither: { explained: 1, unexplained: 0 } },
+        { kind: 'payroll_year_end', clients: 1, latest: origins({ rule: 1 }), next: origins({ none: 1 }), neither }
+      ],
+      reasons: [
+        { text: VAT_REASON, count: 2 },
+        { text: CT_REASON, count: 1 }
+      ]
+    })
+  })
+
+  it('a client with neither a latest nor a next period, and no stated reason, fails the pass', () => {
+    const fine = client({ ...company, vat_stagger: '1' })
+    service(fine, 'vat')
+    deadline(fine, 'vat_return', '2026-09-30', '2026-11-07', { origin: 'generated' })
+    const nothingStored = client({ vat_stagger: '1' })
+    service(nothingStored, 'vat')
+    service(nothingStored, 'accounts')
+    const onlyHistory = client({ vat_stagger: 'monthly' })
+    service(onlyHistory, 'vat')
+    deadline(onlyHistory, 'vat_return', '2026-09-30', '2026-11-07', { historic: true })
+
+    expect(deadlineCoverage(db, NOW).lines.filter((l) => !l.latest && !l.next)).toEqual([
+      { clientId: nothingStored, kind: 'accounts', latest: null, next: null, reason: 'Add the year end to the client’s record to work out the accounts deadline.' },
+      { clientId: nothingStored, kind: 'vat_return', latest: null, next: null, reason: null },
+      { clientId: onlyHistory, kind: 'vat_return', latest: null, next: null, reason: null }
+    ])
+    expect(deadlineHealth(db, NOW).coverage).toMatchObject({
+      clients: 3,
+      unexplained: 2,
+      kinds: [
+        { kind: 'accounts', clients: 1, neither: { explained: 1, unexplained: 0 } },
+        { kind: 'vat_return', clients: 3, latest: origins({ rule: 1, none: 2 }), neither: { explained: 0, unexplained: 2 } }
+      ]
+    })
+  })
+
+  it('takes the day in London: a statement made up to 1 August is the latest late on 31 July (UTC), and the next an hour before', () => {
+    const c = client({ incorporation_date: '2014-08-01' })
+    service(c, 'confirmation_statement')
+    const id = deadline(c, 'confirmation_statement', '2026-08-01', '2026-08-15', { origin: 'generated' })
+    const lateEvening = new Date('2026-07-31T23:30:00Z')
+    expect(deadlineCoverage(db, lateEvening)).toMatchObject({ today: '2026-08-01', lines: [{ kind: 'confirmation_statement', latest: { deadlineId: id }, next: null }] })
+    expect(deadlineCoverage(db, new Date('2026-07-31T22:30:00Z'))).toMatchObject({ today: '2026-07-31', lines: [{ kind: 'confirmation_statement', latest: null, next: { deadlineId: id } }] })
   })
 })

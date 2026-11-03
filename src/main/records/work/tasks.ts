@@ -13,7 +13,6 @@
  *              look after; open tasks follow a client given to someone else
  *   audit      every change, with the values before and after
  */
-import type { PersonRef } from '@shared/contracts/clients'
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -34,15 +33,16 @@ import {
   BILLING_LIMITS
 } from '@shared/contracts/work'
 import type { DeadlineStatus } from '@shared/contracts/compliance'
-import { daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { DEADLINE_KIND_INFO, deadlinePeriod, type DeadlineKind } from '@shared/domain/deadlines'
+import { addDays, daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { DEADLINE_KINDS, DEADLINE_KIND_INFO, deadlinePeriod, type DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { assertClientAccess, seesAllClients } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import { wordsMatchSql } from '../../db/sql'
 import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
-import { oneOf, optionalDate, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
-import { CLIENT_COLUMNS, activePerson, changedWords, has, idList, insertRow, limitOf, matches, onlyChanged, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
+import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
+import { CLIENT_COLUMNS, activePerson, changedWords, has, idList, insertRow, limitOf, onlyChanged, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
 
 interface TaskDbRow extends Omit<ClientColumns, 'client_id'> {
   id: number
@@ -72,16 +72,19 @@ interface TaskDbRow extends Omit<ClientColumns, 'client_id'> {
   d_status: DeadlineStatus | null
 }
 
-const SELECT_TASK = `
-  SELECT t.*, ${CLIENT_COLUMNS}, a.name AS assignee_name, b.name AS done_by_name, cr.name AS created_by_name,
-    d.kind AS d_kind, d.period_end AS d_period_end, d.period_start AS d_period_start, d.tax_year AS d_tax_year, d.title AS d_title,
-    d.due_date AS d_due_date, d.status AS d_status
+/** A task with its client, the person it is with, who closed and who added it, and its deadline: `t`, `c`, `a`, `b`, `cr` and `d`. */
+const FROM_TASK = `
   FROM tasks t
   LEFT JOIN clients c ON c.id = t.client_id
   LEFT JOIN users a ON a.id = t.assignee_id
   LEFT JOIN users b ON b.id = t.done_by
   LEFT JOIN users cr ON cr.id = t.created_by
   LEFT JOIN deadlines d ON d.id = t.deadline_id`
+
+const SELECT_TASK = `
+  SELECT t.*, ${CLIENT_COLUMNS}, a.name AS assignee_name, b.name AS done_by_name, cr.name AS created_by_name,
+    d.kind AS d_kind, d.period_end AS d_period_end, d.period_start AS d_period_start, d.tax_year AS d_tax_year, d.title AS d_title,
+    d.due_date AS d_due_date, d.status AS d_status${FROM_TASK}`
 
 const OPEN_SQL = "t.status IN ('open', 'in_progress')"
 
@@ -149,27 +152,47 @@ function assigneeFilter(value: unknown): TaskAssigneeFilter | null {
   return requiredId(value, 'assignee', 'The person')
 }
 
-function matchesAssignee(r: TaskRow, actor: Actor, a: TaskAssigneeFilter | null): boolean {
-  if (a === null) return true
-  if (a === 'me') return r.assignee?.id === actor.id
-  if (a === 'unassigned') return r.assignee === null
-  return r.assignee?.id === a
+/**
+ * The assignee filter in SQL: 'me', 'unassigned' or one person, and every
+ * task for none. A task is with someone exactly when `assignee_id` is set, as
+ * person() reads it: the foreign key keeps the person, and a person's name is
+ * never empty (the users table's CHECK).
+ */
+function assigneeSql(actor: Actor, a: TaskAssigneeFilter | null): { sql: string; params: unknown[] } {
+  if (a === null) return { sql: '1', params: [] }
+  if (a === 'unassigned') return { sql: 't.assignee_id IS NULL', params: [] }
+  return { sql: 't.assignee_id = ?', params: [a === 'me' ? actor.id : a] }
 }
 
-const searchText = (r: TaskRow): string => [r.title, r.notes ?? '', r.client?.name ?? '', r.client?.code ?? '', r.deadline?.kindLabel ?? ''].join(' ')
+/** A string literal in SQL, for text written in the code (the deadline kinds' labels and the priorities), never for what a person typed. */
+const sqlText = (text: string): string => `'${text.replace(/'/g, "''")}'`
 
-const GROUP_ORDER: Record<TaskGroup, number> = { overdue: 0, today: 1, week: 2, later: 3, none: 4 }
-const PRIORITY_ORDER: Record<TaskPriority, number> = { urgent: 0, high: 1, normal: 2, low: 3 }
+/**
+ * The task's deadline as toRow() names it (`kindLabel`), in SQL, so the
+ * search reads the words the screen shows: NULL for no deadline, an 'other'
+ * deadline's own title when it has one, and otherwise its kind's label.
+ */
+const KIND_LABEL_SQL = `CASE WHEN d.id IS NULL THEN NULL
+  WHEN d.kind = 'other' AND d.title <> '' THEN d.title
+  ${DEADLINE_KINDS.map((k) => `WHEN d.kind = ${sqlText(k)} THEN ${sqlText(DEADLINE_KIND_INFO[k].label)}`).join('\n  ')}
+  END`
 
-/** Open tasks: by group, then due date, then priority. */
-function sortOpen(rows: TaskRow[]): TaskRow[] {
-  return rows.sort(
-    (a, b) =>
-      GROUP_ORDER[a.group] - GROUP_ORDER[b.group] ||
-      (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31') ||
-      PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] ||
-      a.id - b.id
-  )
+/** What the search reads, in the order the old JavaScript filter joined it: the title, the notes, the client's name and code, and the deadline. */
+const SEARCHED = ['t.title', 't.notes', 'c.name', 'c.code', KIND_LABEL_SQL]
+
+/**
+ * Open tasks, soonest first: by due date with no date last (the groups,
+ * overdue to no date, follow the date), then priority, urgent first, then
+ * the order they were added.
+ */
+const OPEN_ORDER = `t.due_date IS NULL, t.due_date, CASE t.priority ${TASK_PRIORITIES.map((p, i) => `WHEN ${sqlText(p)} THEN ${i}`).join(' ')} END, t.id`
+
+/** taskGroup() in SQL, for the group counts: the task's group on `today`. */
+function groupSql(today: CivilDate): { sql: string; params: unknown[] } {
+  return {
+    sql: "CASE WHEN t.due_date IS NULL THEN 'none' WHEN t.due_date < ? THEN 'overdue' WHEN t.due_date = ? THEN 'today' WHEN t.due_date <= ? THEN 'week' ELSE 'later' END",
+    params: [today, today, addDays(today, 7)]
+  }
 }
 
 export interface OpenTaskOptions {
@@ -186,15 +209,15 @@ export function openTasks(db: Db, actor: Actor, o: OpenTaskOptions = {}): TaskRo
   const now = o.now ?? new Date()
   const today = todayInLondon(now)
   const scope = scopeSql(actor)
-  const parts = [OPEN_SQL, scope.sql]
-  const params: unknown[] = [...scope.params]
+  const assignee = assigneeSql(actor, o.assignee ?? null)
+  const parts = [OPEN_SQL, scope.sql, assignee.sql]
+  const params: unknown[] = [...scope.params, ...assignee.params]
   if (o.clientId) {
     parts.push('t.client_id = ?')
     params.push(o.clientId)
   }
-  const rows = sortOpen((db.prepare(`${SELECT_TASK} WHERE ${parts.join(' AND ')}`).all(...params) as TaskDbRow[]).map((r) => toRow(r, actor, today)))
+  const rows = (db.prepare(`${SELECT_TASK} WHERE ${parts.join(' AND ')} ORDER BY ${OPEN_ORDER}`).all(...params) as TaskDbRow[]).map((r) => toRow(r, actor, today))
   return rows.filter((r) => {
-    if (!matchesAssignee(r, actor, o.assignee ?? null)) return false
     if (o.withinDays !== undefined && o.withinDays !== null) {
       if (r.daysLeft === null || r.daysLeft > o.withinDays) return false
       if (o.includeOverdue === false && r.daysLeft < 0) return false
@@ -203,45 +226,68 @@ export function openTasks(db: Db, actor: Actor, o: OpenTaskOptions = {}): TaskRo
   })
 }
 
-/** The Tasks screen: open tasks by group (or closed ones, newest first), with every chip's count. */
+/**
+ * The Tasks screen: open tasks by group (or closed ones, newest first), with
+ * every chip's count. The view, filters, search, counts and page are all
+ * worked out in SQL.
+ */
 export function listTasks(db: Db, actor: Actor, req: TaskListQuery | undefined, now: Date): TaskList {
   const body = req ? record(req) : {}
   const view = body.view === 'done' ? 'done' : 'open'
-  const assignee = assigneeFilter(body.assignee)
+  const assignee = assigneeSql(actor, assigneeFilter(body.assignee))
   const clientId = body.clientId === undefined || body.clientId === null ? null : requiredId(body.clientId, 'clientId', 'The client')
   if (clientId !== null) assertClientAccess(db, actor, clientId)
   const priority = optionalOneOf(body.priority, TASK_PRIORITIES, 'priority', 'The priority')
   const query = searchOf(body)
   const limit = limitOf(body)
+  const offset = optionalInteger(body.offset, 'offset', 'Where the page starts', { min: 0 }) ?? 0
   const today = todayInLondon(now)
   const scope = scopeSql(actor)
 
+  // Everything but the assignee filter, which the person chips count across.
   const parts = [view === 'open' ? OPEN_SQL : "t.status IN ('done', 'cancelled')", scope.sql]
   const params: unknown[] = [...scope.params]
   if (clientId !== null) {
     parts.push('t.client_id = ?')
     params.push(clientId)
   }
-  const order = view === 'open' ? 't.due_date, t.id' : 't.done_at DESC, t.id DESC'
-  const all = (db.prepare(`${SELECT_TASK} WHERE ${parts.join(' AND ')} ORDER BY ${order} LIMIT 20000`).all(...params) as TaskDbRow[]).map((r) => toRow(r, actor, today))
-  const base = all.filter((r) => matches(searchText(r), query) && (!priority || r.priority === priority))
+  if (priority) {
+    parts.push('t.priority = ?')
+    params.push(priority)
+  }
+  const search = wordsMatchSql(SEARCHED, query)
+  parts.push(search.sql)
+  params.push(...search.params)
+  const base = parts.join(' AND ')
+  const where = `${base} AND ${assignee.sql}`
+  const whereParams = [...params, ...assignee.params]
 
   const facets: TaskFacets = { groups: { overdue: 0, today: 0, week: 0, later: 0, none: 0 }, mine: 0, unassigned: 0, people: [] }
-  const people = new Map<number, PersonRef & { count: number }>()
-  for (const r of base) {
-    if (view === 'open' && matchesAssignee(r, actor, assignee)) facets.groups[r.group] += 1
-    if (r.assignee) {
-      const p = people.get(r.assignee.id) ?? { ...r.assignee, count: 0 }
-      p.count += 1
-      people.set(p.id, p)
-      if (r.assignee.id === actor.id) facets.mine += 1
-    } else facets.unassigned += 1
+  if (view === 'open') {
+    const group = groupSql(today)
+    const counts = db.prepare(`SELECT ${group.sql} AS g, count(*) AS n ${FROM_TASK} WHERE ${where} GROUP BY g`).all(...group.params, ...whereParams) as Array<{ g: TaskGroup; n: number }>
+    for (const c of counts) facets.groups[c.g] = c.n
   }
-  facets.people = [...people.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
+  const byPerson = db.prepare(`SELECT t.assignee_id AS id, a.name AS name, count(*) AS n ${FROM_TASK} WHERE ${base} GROUP BY t.assignee_id, a.name`).all(...params) as Array<{
+    id: number | null
+    name: string | null
+    n: number
+  }>
+  for (const c of byPerson) {
+    const who = person(c.id, c.name)
+    if (!who) {
+      facets.unassigned += c.n
+      continue
+    }
+    facets.people.push({ ...who, count: c.n })
+    if (who.id === actor.id) facets.mine += c.n
+  }
+  facets.people.sort((a, b) => a.name.localeCompare(b.name, 'en-GB') || a.id - b.id)
 
-  const filtered = base.filter((r) => matchesAssignee(r, actor, assignee))
-  const rows = view === 'open' ? sortOpen(filtered) : filtered
-  return { rows: rows.slice(0, limit), total: rows.length, facets, today, canAssign: true }
+  const total = (db.prepare(`SELECT count(*) AS n ${FROM_TASK} WHERE ${where}`).get(...whereParams) as { n: number }).n
+  const order = view === 'open' ? OPEN_ORDER : 't.done_at DESC, t.id DESC'
+  const rows = (db.prepare(`${SELECT_TASK} WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...whereParams, limit, offset) as TaskDbRow[]).map((r) => toRow(r, actor, today))
+  return { rows, total, facets, today, canAssign: true }
 }
 
 /** Home's figures: open, overdue, due today and this week, everyone's and the person's own. */
@@ -265,7 +311,7 @@ export function taskSummary(db: Db, actor: Actor, now: Date): TaskSummary {
 export function clientTasks(db: Db, actor: Actor, clientId: number, now: Date): ClientTasks {
   assertClientAccess(db, actor, clientId)
   const today = todayInLondon(now)
-  const open = sortOpen((db.prepare(`${SELECT_TASK} WHERE t.client_id = ? AND ${OPEN_SQL}`).all(clientId) as TaskDbRow[]).map((r) => toRow(r, actor, today)))
+  const open = (db.prepare(`${SELECT_TASK} WHERE t.client_id = ? AND ${OPEN_SQL} ORDER BY ${OPEN_ORDER}`).all(clientId) as TaskDbRow[]).map((r) => toRow(r, actor, today))
   const done = (db.prepare(`${SELECT_TASK} WHERE t.client_id = ? AND t.status IN ('done', 'cancelled') ORDER BY t.done_at DESC, t.id DESC LIMIT 50`).all(clientId) as TaskDbRow[]).map((r) =>
     toRow(r, actor, today)
   )

@@ -233,14 +233,23 @@ the foundation settled while it was being built.
   `src/main/records/compliance/index.ts`: `openDeadlines(db, actor, { withinDays?, assignee?,
   includeOverdue, clientId?, kind?, now? })` is THE open-deadline list (Home, notifications,
   forecast, reports never re-derive it), with `countOpenDeadlines` and `deadlineSummary(db, actor,
-  now)`; `regenerateDeadlines(db, clientId, { actor, now })` and `regenerateAllDeadlines` (import
-  calls these after writing clients without announcing changes); `deadlineSubjectKey(id)` is the
+  now)`; `regenerateDeadlines(db, clientId, { actor, now }, closed?)` and `regenerateAllDeadlines` (import
+  calls these after writing clients without announcing changes; a deadline the rules give is added
+  once, when due no more than 31 days ago and due within the year, its period under way (the year in
+  progress), or the next of its kind after the latest one filed or not needed, VAT, CIS and MTD within
+  the year only, each named in the client's audit entry as `due_within_year`, `period_started` or
+  `next_after_closed`; given `closed`, the row a person or HMRC has just closed, its successor is
+  added whatever its due date and put back on the worklist if kept as history, P7.28); `deadlineSubjectKey(id)` is the
   notification subjectKey (`deadline:<id>`) that filing completes; `registerDeadlineFactSource({ id,
   supply(db, clientIds, today) })` lets another domain supply a fact the deadline rules use (integrations,
   Companies House's `csMadeUpTo`, `chAccountsNextDue` and `chAccountingReferenceDate`), read once per source for every client `loadFacts`
   loads, with `today` the London day of the deadline read's or recheck's own `now`, the day the
   rules plan to (so a fact that holds only while fresh is judged on that day), and compliance never
-  reads the other domain's tables; `registerOnboardingEvidence({ id,
+  reads the other domain's tables; the last made-up-to date the rules take is the later of the
+  supplied `csMadeUpTo` and the period end of the client's latest confirmation statement marked
+  filed (`deadlines.markFiled`'s `madeUpTo`, C15.5c), then the workbook's, by
+  `confirmationMadeUpTo()`, while `supplied` keeps Companies House's own for the health check;
+  `registerOnboardingEvidence({ id,
   requirement, provided(db, clientIds) })` lets aml register `aml_check` and references
   `signed_64_8`, with `REQUIREMENTS` and `requirementLabel(key)`. The `deadlines.summary` channel
   (overdue, dueToday, dueThisWeek, dueIn30Days, mine, next) feeds Home's tiles. The deadlines route

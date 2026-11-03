@@ -54,6 +54,7 @@ This document specifies the practice database: every table, column, constraint, 
 | Location | `aeterna.db` with its key file `database-key.json` beside it, in the data folder (`app.getPath('appData')/AETERNA CRM`, or `AETERNA_DATA_DIR`) | `src/main/app/paths.ts:27`, `:28`; `docs/ARCHITECTURE.md` (Start-up, step 2) |
 | Encryption | SQLCipher 4 settings (`cipher = 'sqlcipher'`, `legacy = 4`) with a raw 256-bit key from `database-key.json` | `connection.ts:52` (`applyKey`) |
 | Connection pragmas | `busy_timeout = 5000`, `journal_mode = WAL`, `foreign_keys = ON`, `synchronous = NORMAL` | `connection.ts:63` (`applyConnectionPragmas`) |
+| SQL functions | `aeterna_words(a, b, …)`: the lists' search form of its arguments joined with spaces (lower case, each run of characters that are not letters or digits one space, trimmed; NULL read as empty), the same rule as `words()` in `src/main/records/work/common.ts`. Registered on every app connection (`openDatabase` and the tests' `openMemoryDatabase`), deterministic and direct-only, so no view, trigger, index, CHECK, DEFAULT or generated column can use it: a backup's copy, the read-only probe and outside tools open the file without it. `wordsMatchSql(exprs, query)` builds the lists' search as one `instr(aeterna_words(…), ?) > 0` per query word joined with `AND`, the words as parameters (P2.13); the work in progress list searches with it, its service label made in SQL by a `CASE` over `SERVICE_KINDS` (`listWip`, P2.14), and so does the Tasks list, its deadline named in SQL by a `CASE` over `DEADLINE_KINDS` (an `other` deadline's own title when it has one) (`listTasks`, P2.15), and so does the Invoices list, which works out each invoice's standing in SQL from what `receivables.ts` says is owed on it, handed over as JSON and read with `json_each` (`listInvoices`, P2.16), and so does the Receipts list, over the client's name and code, the reference, the invoice's number and the notes, with its count and sum in SQL (`listReceipts`, P2.17), and so does the Deadlines list's done view, over the client's name, trading name and code, the deadline's name (an `other` deadline's own title when it has one) and short name, both `CASE`s over `DEADLINE_KINDS`, its period as `deadlinePeriod()` words it, made in SQL with the dates as `formatCivilDate()` writes them, and the reference, its chips and total from one `GROUP BY` (`listDeadlines`, P2.18), and so does its open view, over the same columns, with each due window a `date()` condition against today in the UK passed in (`d.due_date <= date(?, '+N days')`) and the windows' counts one row of `count(CASE WHEN … THEN 1 END)` (`listDeadlines`, P2.19) | `connection.ts` (`registerSqlFunctions`); `sql.ts` (`searchWords`, `wordsMatchSql`); `tests/main/connection.test.ts` |
 | Who opens it | The main process only, once, at start-up step 3; services take `db` as a parameter | `connection.ts:200`, `:280` (`getDb`) |
 | Integrity | `PRAGMA quick_check` on open. A file that opens but fails the check is set aside (renamed) with its `-wal`/`-shm` as a matching set and a new database is started, with a notice saying where the old one went; a file that cannot be opened at all (wrong or missing key, not a database) is never renamed, emptied or replaced, and start-up stops | `connection.ts:1`–`:18`, `:110`, `:200` |
 | Tests | Unencrypted in-memory database with the same pragmas except WAL (`openMemoryDatabase` passes `wal: false`), every migration applied, a partner, a manager and a staff user seeded (`tests/helpers/db.ts`) | `connection.ts:267` |
@@ -119,7 +120,7 @@ Beyond column CHECKs, the schema itself holds these business rules (all listed p
 | Question | Answer | Status |
 |---|---|---|
 | Are row types generated from the schema? | **No.** There is no generator, ORM or query builder in `package.json` (runtime dependencies are `better-sqlite3-multiple-ciphers`, `exceljs`, `nodemailer`), and no script under `scripts/` produces types. | GAP-SC-01 |
-| How are rows typed today? | Hand-written interfaces next to the SQL that reads them, applied with a cast: about 60 `interface …Row` declarations in `src/main` (e.g. `ClientRow` `src/main/records/clients/rows.ts:42`, `DeadlineDbRow` `src/main/records/compliance/deadlines.ts:96`, `InvoiceDbRow` `src/main/records/work/invoices.ts:72`), used as `db.prepare(…).get(…) as XRow`. The same table can have several partial shapes (`ClientRow` also in `src/main/references/sheet.ts:37` and `src/main/records/analytics/risk.ts:77`). | Current |
+| How are rows typed today? | Hand-written interfaces next to the SQL that reads them, applied with a cast: about 60 `interface …Row` declarations in `src/main` (e.g. `ClientRow` `src/main/records/clients/rows.ts:42`, `DeadlineDbRow` `src/main/records/compliance/deadlines.ts:96`, `InvoiceDbRow` `src/main/records/work/invoices.ts:74`), used as `db.prepare(…).get(…) as XRow`. The same table can have several partial shapes (`ClientRow` also in `src/main/references/sheet.ts:37` and `src/main/records/analytics/risk.ts:77`). | Current |
 | What the renderer sees | Never a row: the channel contracts in `src/shared/contracts/<domain>.ts` define response shapes, which handlers build from rows (`toRow()`, `toItem()` and similar). | Current |
 | What catches a drift between SQL and types | Only tests that exercise the query, and the database's own CHECKs at write time. The compiler cannot see a renamed column or a wrong nullability. | GAP-SC-01 |
 | Do enum lists agree between migrations and TypeScript? | The migrations write their lists out locally and do not export them (e.g. `CLIENT_TYPES` in `0001_core.ts:16`, `DEADLINE_KINDS` in `0501_compliance.ts:22`), so no test compares them with the TypeScript unions in `src/shared`. A value added to a union without a migration is refused by the CHECK at run time. `0801_comms.ts` departs from the rule: it seeds templates from `DEFAULT_TEMPLATES` imported from `@shared/contracts/comms`, so editing that constant changes what a fresh install's migration writes. | GAP-SC-02 |
@@ -141,7 +142,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
 | backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
 | clients | 0400–0499 | `0400_clients/` | `0410_client_registers` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number` |
-| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance` | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | — |
+| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0503_deadline_historic` (0502 reserved for P1.39, folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+`historic`, 1 partial index) |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
 | comms | 0800–0899 | `0800_comms/` | `0801_comms` | `communications`, `email_templates` (seeded), `documents` | — |
@@ -727,18 +728,18 @@ What is due when, Self Assessment registrations, submissions to HMRC and onboard
 
 #### 6.3.1 `deadlines` — Deadlines
 
-> **Target (Phase 5, P5.2; OD-21):** compliance migration `0503_deadline_historic` adds `historic INTEGER NOT NULL DEFAULT 0 CHECK (historic IN (0, 1))` and a partial index `deadlines_historic (client_id, period_end) WHERE historic = 1`. A historic row is open with no known outcome, hidden from every open list by `openWhere()`. Design: `docs/07_Onboarding_Corrections.md` §6.
+> **Historic periods (OD-21 (b); design `docs/07_Onboarding_Corrections.md` §6).** A historic row is open with no known outcome; it is hidden from every open list (`openWhere`). **Current (P5.2, P5.2a):** compliance migration `0503_deadline_historic` adds the `historic` column and the partial index `deadlines_historic` below; every row that existed before it reads 0, and the three status CHECKs and the UNIQUE key are unchanged, because a historic row keeps `status = 'open'`. The data dictionary lists `historic` under `bools`, labelled "Historic (no known outcome)", so the Data explorer shows it as Yes/No. **Target (P5.10):** `openWhere()` (`src/main/records/compliance/deadlines.ts`) does not read the flag yet; P5.10 adds `d.historic = 0` to it and to the client file's open query, and gives the client file its own list of historic rows. Until then nothing writes a 1: the import starts doing so in P5.5.
 
 | | |
 |---|---|
 | Purpose | Every statutory deadline worked out for a client, added by hand or brought in by an import: the period, the due date, why it is due then, and whether it is filed or not needed. Generated from services and dates, added by hand, or imported (`origin`). Status rules are table CHECKs. |
 | Grain | One row per deadline for one period. |
-| Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`) |
+| Created by | `0501_compliance` (`src/main/db/migrations/0500_compliance/0501_compliance.ts`); `historic` and its index added by `0503_deadline_historic` |
 | Owning domain | compliance |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
 | Client link (dictionary) | `client_id` |
-| Data explorer | everyone (staff: their clients' rows only) |
+| Data explorer | everyone (staff: their clients' rows only); `historic` shown as Yes/No |
 
 Columns:
 
@@ -768,6 +769,7 @@ Columns:
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
 | `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
 | `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `historic` | INTEGER | yes | `0` | boolean 0 or 1 | 1: open with no known outcome, such as a period the master workbook archived without a filing date (`0503_deadline_historic`). Dictionary label "Historic (no known outcome)". Only an open row is meant to carry it: marking the row filed or not needed clears it (target, P5.14). The deadline rules clear it on the successor of a row a person or HMRC has just closed, when they run straight after the close (P7.28, `reinstate` in `src/shared/domain/deadline-plan.ts`). |
 
 Table constraints:
 
@@ -793,6 +795,7 @@ Indexes:
 | `deadlines_assignee` | assignee_id |  |  | Worklist by person; person-link check `compliance.deadlines`. |
 | `deadlines_client` | client_id, due_date |  |  | A client's deadlines by due date. |
 | `deadlines_done_by` | done_by |  | `done_by IS NOT NULL` | Person-link check `compliance.deadlinesClosed`. |
+| `deadlines_historic` | client_id, period_end |  | `historic = 1` | A client's historic rows by period, for its file (`0503_deadline_historic`; read from P5.10). |
 | `deadlines_open_due` | due_date |  | `status = 'open'` | The one open-deadline list (Home, Deadlines, notifications, forecast, reports). |
 | `sqlite_autoindex_deadlines_1` | client_id, kind, period_end, source | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
 
@@ -2940,7 +2943,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 
 | Table | Staff see | Source |
 |---|---|---|
-| `tasks` | Tasks on their clients, tasks given to them, and client-less tasks they created | `src/main/records/work/tasks.ts:130` (`taskFor`) |
+| `tasks` | Tasks on their clients, tasks given to them, and client-less tasks they created | `src/main/records/work/tasks.ts:133` (`taskFor`) |
 | `data_issues` | Issues on their clients; practice-wide issues (no client) are for managers and partners | `src/main/records/aml/issues.ts:145` |
 | `notifications` | Their own and those of their audiences (`everyone`; `managers` and `partners` by rank) — scoped by recipient, not by client | `src/main/records/insights/notifications.ts:34`, `:42` |
 | `audit_log` | Not the log itself (manager+). Activity → Today shows summaries of their own actions and their clients' entries, without the before/after values | `src/main/records/aml/audit-log.ts`; `src/main/records/insights/activity.ts:158` |
@@ -2970,7 +2973,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `pension_schemes` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
 | `aml_checks` | everyone | Client access; ID number revealed only through `aml.reveal` (audited) | Client access | **Partner only**, and only after five years from the relationship's end; blocks client delete | `records/aml/checks.ts` |
 | `data_issues` | everyone | Client access; practice-wide issues (no client) managers+ only | Status and note: client access (system raises and resolves) | Never deleted by a channel (resolved or waived) | `records/aml/issues.ts` (`scopeFor`, line 145) |
-| `tasks` | everyone | Staff: tasks on their clients, given to them, or their own client-less tasks; managers and partners: all | Same rule (`taskFor()` also guards `assignTasks()`) | Same rule | `records/work/tasks.ts` (`taskFor`, line 130) |
+| `tasks` | everyone | Staff: tasks on their clients, given to them, or their own client-less tasks; managers and partners: all | Same rule (`taskFor()` also guards `assignTasks()`) | Same rule | `records/work/tasks.ts` (`taskFor`, line 133) |
 | `wip_entries` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/work/wip.ts` |
 | `invoices` | everyone | Client access | Client access | Drafts: client access. Issued: **partner only**. Either is refused while credit notes point at it; blocks client delete | `records/work/invoices.ts` |
 | `invoice_lines` | everyone | Client access (via the invoice) | With the invoice | With the invoice (CASCADE) | `records/work/invoices.ts` |

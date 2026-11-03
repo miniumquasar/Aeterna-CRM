@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/migration-rules-alignment`, from the integration branch at `6bbf1d0`; the app's code is as at `b526b8d` · **Last recorded pass:** 59, on `f713645` (the full check of `fix/egress-timeouts`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `5364130`; the app's code is as at `2e80859` · **Last recorded pass:** 64, on `5364130` (the full check of `feat/deadline-coverage`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -35,14 +35,14 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 15 of 72 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 5 of 55 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 0 of 55 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 55 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 13 of 102 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 18 of 103 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **62 of 722 done** |
+| **All** | | **76 of 723 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -162,9 +162,9 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (7 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 209 (25 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 210 (38 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 201 | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 201 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -177,7 +177,7 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 0.** The plan's adoption (done), the two corrections found by pass 28, of the rules mirror and of the documents (both done), which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)), with the document tasks pass 34 found (P1.16d needs the owner's wording, and P1.16f waits for OD-59 and OD-60): `P1.1, P8.106, P1.16a, P1.16b, P1.16c, P8.106a, P8.106b, P1.16e, P1.16d, P1.16f, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
 - **Stage 1.** No tasks; the owner's A9.
 - **Stage 2.** The import-report corrections (P3.94a, P1.2a, P3.94b, P3.94c, P3.94d, P3.94e, P3.94f, P3.94g, P3.94h, P3.94i, P3.94j, P3.94k, P3.94t, P3.94u, P3.94v, P3.94w, P3.94x and P3.94y are done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18. Then the fixes, each group under the pass that found it: pass 34's, the plan's rules after the merge (P3.94d) and the smoke script and the screens pass 33 looked at, on one branch (P3.94e to P3.94k, OD-58); then pass 43's six, which the owner asked for next, on a branch of their own (P3.94t to P3.94v, OD-62), with pass 46's after them on that branch (P3.94w to P3.94y); then HMRC and AML as two screens, which the owner also asked for next, on a branch of their own (P3.175 to P3.180a, OD-63): `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`. Then the shortest path to HMRC (OD-65, the next bullet), and after it the rest of this stage (*Stage 2, continued*): the rest of pass 34's fixes, the import's read (P3.94l) and two tests that depend on their order (P1.2b, P1.2c); then pass 40's, on a branch started once HMRC and AML's has merged (P3.94m's *Branch*): the plan's lists (P3.94m), four screen fixes (P3.94n to P3.94q, OD-58), the smoke run's description and the documents (P3.94r, P3.94s).
-- **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b). One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P1.25, P1.26, P1.28, P1.33–P1.40, P1.42–P1.47, P1.51–P1.55, P2.6–P2.8b, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.28, P7.20, P7.29, P6.1, P6.2, P8.20, P8.1, P8.1a, P8.2–P8.19, P8.21–P8.41, P8.46–P8.48, P8.42–P8.45a, P8.51–P8.59, P8.60a, P8.60, P8.61–P8.62c, P8.64, P8.63–P8.63d, P8.64a–P8.66, P6.11–P6.12a, P6.14–P6.16, P6.13, P6.17, P6.17a, P8.71–P8.83, P8.95–P8.95e, P8.105`.
+- **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b). One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P1.25, P1.26, P1.28, P1.33–P1.40, P1.42–P1.47, P1.51–P1.55, P2.6–P2.8b, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.25d, P7.28, P7.20, P7.29, P6.1, P6.2, P8.20, P8.1, P8.1a, P8.2–P8.19, P8.21–P8.41, P8.46–P8.48, P8.42–P8.45a, P8.51–P8.59, P8.60a, P8.60, P8.61–P8.62c, P8.64, P8.63–P8.63d, P8.64a–P8.66, P6.11–P6.12a, P6.14–P6.16, P6.13, P6.17, P6.17a, P8.71–P8.83, P8.95–P8.95e, P8.105`.
 - **Stage 2, continued.** The import's read, the two tests and pass 40's fixes, as above: `P3.94l, P1.2b, P1.2c, P3.94m–P3.94s, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.23a–P7.24, P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4–P7.5, P7.8–P7.11, P7.14–P7.14b, P7.17, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12, P2.20–P2.40, P3.171, P2.41–P2.53`. Then S3.1.
 - **Stage 4.**
@@ -1105,7 +1105,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
 
 ### 2B. Records services: lists in SQL
 
-- [ ] P2.13 Give the database the work lists' search rule as a SQL function
+- [x] P2.13 Give the database the work lists' search rule as a SQL function — 75c36c8
   - Why: R-05, D-09 (search is `words()` then "every query word is a substring", `src/main/records/work/common.ts:72-79`, repeated in `deadlines.ts:290-296`)
   - Files: `src/main/db/connection.ts` (register a deterministic function, proposed `aeterna_words(text)`, with `db.function`), `src/main/db/sql.ts` (proposed `wordsMatchSql(expr, query)`), `tests/main/connection.test.ts`
   - Depends on: Phase 1 complete
@@ -1113,53 +1113,59 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/main/connection.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/lists-in-sql`
   - Commit: `refactor(db): give SQL the same word search the lists use`
+  - Note: Every app connection now has aeterna_words(…), the lists' word search, registered deterministic and direct-only in connection.ts (registerSqlFunctions); sql.ts gains searchWords() and wordsMatchSql(), one instr(aeterna_words(…), ?) > 0 per query word joined with AND; the tests hold it equal to words() and matches(), and 05_Schema §2.1 and 04_TRD record it. Gates on 75c36c8: typecheck, lint, npm test 1,832 of 1,832 and electron-vite build pass (no screen changed, so no smoke). work/common.ts keeps its own words() until P2.14 onwards use wordsMatchSql, since a fourth code file was out of scope.
 
-- [ ] P2.14 Search, count and page work-in-progress in SQL
+- [x] P2.14 Search, count and page work-in-progress in SQL — f3bb4d0
   - Why: R-05 (`src/main/records/work/wip.ts:120-121`: `LIMIT 20000` then JS filter and slice)
-  - Files: `src/main/records/work/wip.ts`, `tests/main/work/wip.test.ts`
+  - Files: `src/main/records/work/wip.ts`, `tests/main/work/wip.test.ts`, `src/shared/contracts/work.ts` (`WipListQuery` gains `offset`, so page 2 can be asked for)
   - Depends on: P2.13
   - Acceptance: filtering, search, totals (`count(*)` and sums) and `LIMIT`/`OFFSET` in SQL; labels searched in JS today (service label) are produced in SQL (`CASE` or a join); with 20,050 matching rows the total is 20,050 and page 2 is correct; existing tests unchanged; no `LIMIT 20000` in the file.
   - Verify: `npm test -- tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/lists-in-sql`
   - Commit: `refactor(work): search and page work in progress in SQL`
+  - Note: listWip filters, searches (wordsMatchSql over description, client name and code, service label, person and invoice number; the service label a CASE over SERVICE_KINDS), counts (count(*)) and pages (LIMIT ? OFFSET ?) in SQL, with offset added to WipListQuery; tests hold the SQL search equal to the old JavaScript filter and show 20,050 matches totalling 20,050 with page 2 correct. Gates on f3bb4d0: typecheck, lint, npm test 1,834 of 1,834 and electron-vite build pass (no screen changed, so no smoke). A service key from outside SERVICE_KINDS whose first letter capitalises to two letters (such as ß) is searched as the key, not its capitalised label; only a direct call can store one.
 
-- [ ] P2.15 Search, count and page tasks in SQL
+- [x] P2.15 Search, count and page tasks in SQL — 37bb7b0
   - Why: R-05 (`tasks.ts:226-227`)
-  - Files: `src/main/records/work/tasks.ts`, `tests/main/work/tasks.test.ts`
+  - Files: `src/main/records/work/tasks.ts`, `tests/main/work/tasks.test.ts`, `src/shared/contracts/work.ts` (`TaskListQuery` gains `offset`, as `WipListQuery` did in P2.14)
   - Depends on: P2.14
   - Acceptance: as P2.14, including the assignee filter (`matchesAssignee`, `tasks.ts:152`) and facets as `GROUP BY` queries.
   - Verify: `npm test -- tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/lists-in-sql`
   - Commit: `refactor(work): search and page tasks in SQL`
+  - Note: listTasks filters (view, client, priority, assignee), searches (wordsMatchSql over title, notes, client name and code and the deadline's name, a CASE over DEADLINE_KINDS), sorts, counts (count(*)) and pages (LIMIT ? OFFSET ?) in SQL, with the chips' counts as GROUP BY queries and offset added to TaskListQuery; openTasks and clientTasks share the SQL open order and assignee filter, so sortOpen and matchesAssignee are gone, and tests hold the SQL list, total and facets equal to the old JavaScript and show 20,050 matches totalling 20,050 with page 2 correct. Gates on 37bb7b0: typecheck, lint, npm test 1,836 of 1,836 and electron-vite build pass (no screen changed, so no smoke). The TaskFacets comment now says what the code always did: the group counts follow the assignee filter.
 
-- [ ] P2.16 Search, count and page invoices in SQL
+- [x] P2.16 Search, count and page invoices in SQL — 9699b8b
   - Why: R-05 (`invoices.ts:268-271`)
-  - Files: `src/main/records/work/invoices.ts`, `tests/main/work/invoices.test.ts`
+  - Files: `src/main/records/work/invoices.ts`, `tests/main/work/invoices.test.ts`, `src/shared/contracts/work.ts` (`InvoiceListQuery` gains `offset`, as `TaskListQuery` did in P2.15)
   - Depends on: P2.15
   - Acceptance: as P2.14.
   - Verify: `npm test -- tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/lists-in-sql`
   - Commit: `refactor(work): search and page invoices in SQL`
+  - Note: listInvoices filters (kind, client, dates), searches (wordsMatchSql over the number or 'draft', client name and code, reference and the credited invoice's number), works out each invoice's standing (invoiceStanding() as a CASE, fed receivables.ts's owed figures as JSON through a materialised json_each table in a correlated subquery), counts (one GROUP BY for the chips) and pages (LIMIT ? OFFSET ?) in SQL, with offset added to InvoiceListQuery; tests hold the SQL list, total and counts equal to the old JavaScript and show 20,050 matches totalling 20,050 with page 2 correct. Gates on 9699b8b: typecheck, lint, npm test 1,838 of 1,838 and electron-vite build pass (no screen changed, so no smoke). invoiceOwed still reads every invoice and receipt in the person's scope to work out what is owed, as before; only the list's rows are paged.
 
-- [ ] P2.17 Search, count and page receipts in SQL
+- [x] P2.17 Search, count and page receipts in SQL — d8e50ab
   - Why: R-05 (`receipts.ts:101-102`)
-  - Files: `src/main/records/work/receipts.ts`, `tests/main/work/invoices.test.ts` (holds the `receipts.list` tests)
+  - Files: `src/main/records/work/receipts.ts`, `tests/main/work/invoices.test.ts` (holds the `receipts.list` tests), `src/shared/contracts/work.ts` (`ReceiptListQuery` gains `offset`, as `InvoiceListQuery` did in P2.16)
   - Depends on: P2.16
   - Acceptance: as P2.14.
   - Verify: `npm test -- tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/lists-in-sql`
   - Commit: `refactor(work): search and page receipts in SQL`
+  - Note: listReceipts filters (client, invoice, dates), searches (wordsMatchSql over the client's name and code, the reference, the invoice's number and the notes), counts and adds up (one count(*) and sum() over every match) and pages (LIMIT ? OFFSET ?) in SQL, with offset added to ReceiptListQuery (the third code file, as P2.14 to P2.16 did); tests hold the SQL list, total and totalPence equal to the old JavaScript and show 20,050 matches totalling 20,050 with the right sum and page 2 correct. Gates on d8e50ab: typecheck, lint, npm test 1,840 of 1,840 and electron-vite build pass (no screen changed, so no smoke). The Receipts tab still asks for the first page only; nothing on screen asks for a later page yet.
 
-- [ ] P2.18 Search, count and page done deadlines in SQL
+- [x] P2.18 Search, count and page done deadlines in SQL — ce82b5d
   - Why: R-05 (`deadlines.ts:355`, done view capped at 20,000)
-  - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
+  - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`, `src/shared/contracts/compliance.ts` (`DeadlineListQuery` gains `offset`, as `ReceiptListQuery` did in P2.17)
   - Depends on: P2.17
   - Acceptance: as P2.14 for `view: 'done'`, with trading names and kind labels searchable in SQL.
   - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/lists-in-sql`
   - Commit: `refactor(compliance): search and page done deadlines in SQL`
+  - Note: listDeadlines' done view filters (kind, person), searches (wordsMatchSql over the client's name, trading name and code, the deadline's name and short name as CASEs over DEADLINE_KINDS, its period as deadlinePeriod() words it, made in SQL, and the reference), counts (one GROUP BY by kind and person for the chips and total) and pages (LIMIT ? OFFSET ?) in SQL, with offset added to DeadlineListQuery (the third code file, as P2.14 to P2.17 did); tests hold the SQL rows, total and chips equal to the old JavaScript and show 20,050 matches totalling 20,050 with page 2 correct. Gates on ce82b5d: typecheck, lint, npm test 1,843 of 1,843 and electron-vite build pass (no screen changed, so no smoke). The open view and the due-window counts are still worked out in JavaScript from every open deadline (P2.19); it slices with the new offset meanwhile.
 
-- [ ] P2.19 Search, count and page open deadlines in SQL
+- [x] P2.19 Search, count and page open deadlines in SQL — 64cc65b
   - Why: R-05; correction above (`deadlines.ts:337-338` loads every open deadline)
   - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
   - Depends on: P2.18
@@ -1167,6 +1173,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/main/compliance tests/shared/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/lists-in-sql`
   - Commit: `refactor(compliance): search and page open deadlines in SQL`
+  - Note: listDeadlines' open view filters (current clients, scope, kind, person), searches (wordsMatchSql over the same columns as the done view), counts (one GROUP BY by kind and person for the chips and total) and pages (LIMIT ? OFFSET ?, soonest first) in SQL through the done view's pageOf(), and every due window, and the window chips both views show, is a date() condition against todayInLondon(now) passed as a parameter (due_date <= date(today, '+N days')); tests hold the SQL rows, total, due counts and chips equal to the old JavaScript for a table of windows, searches, filters and roles, work the windows out across midnight and the end of BST, show 20,050 matches totalling 20,050 with page 2 correct, and check only a page of rows is read. Gates on 64cc65b: typecheck, lint, npm test 1,846 of 1,846 and electron-vite build pass (no screen changed, so no smoke). openDeadlines() and deadlineSummary() still read every open deadline, by design, for Home, notifications, the forecast and reports.
 
 - [ ] P2.20 Bill every unbilled entry for a client in main
   - Why: R-05 (Bill client asks for at most 2,000 entries, `WipScreen.tsx:74` with `MAX_WORK_LIMIT = 2000`, `src/shared/contracts/work.ts:135`, and bills them without checking the total)
@@ -3857,7 +3864,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Branch: `feat/held-rows-schema`
   - Commit: `feat(import): describe import_held_rows in the data dictionary`
 
-- [ ] P5.2 Add `deadlines.historic` (compliance migration 0503)
+- [x] P5.2 Add `deadlines.historic` (compliance migration 0503) — d204ef5
   - Why: §3.3 (b), §6; PRD KL-19
   - Files: `src/main/db/migrations/0500_compliance/0503_deadline_historic.ts` (new, proposed id; 0502 is P1.39's), `src/main/db/migrations/0500_compliance/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-21 (OD-64 lifts the Phase 2 gate)
@@ -3865,8 +3872,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/historic-periods`
   - Commit: `feat(compliance): add the historic flag to deadlines`
+  - Note: Added compliance migration 0503_deadline_historic (the historic flag and its partial index) and the column on the hand-written DeadlineDbRow, in place of schema.generated.ts, which P1.28 has not made yet. Gates on d204ef5: typecheck, lint, npm test 1,846 of 1,846 and electron-vite build pass; smoke not run, no screen changed. A scratch check outside the repository confirmed existing rows read 0, the CHECK refuses 2 and NULL, the index serves a client's historic rows and 0501's status CHECKs and UNIQUE key are unchanged. The dictionary entry and 05_Schema.md §6.3.1 are P5.2a.
 
-- [ ] P5.2a Describe `deadlines.historic` in the dictionary and the schema document
+- [x] P5.2a Describe `deadlines.historic` in the dictionary and the schema document — f71ae2a
   - Why: `05_Schema.md` §4.3 rule 9; §6
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6.3.1 — the document edit is not a code file
   - Depends on: P5.2
@@ -3874,6 +3882,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/historic-periods`
   - Commit: `feat(compliance): describe the historic flag`
+  - Note: Listed deadlines.historic under bools in the data dictionary with the label "Historic (no known outcome)", so the Data explorer shows it as Yes/No (an explorer test reads a historic and a live row back as 1 and 0), and described the column, its partial index and the openWhere rule in 05_Schema.md §6.3.1, the hiding marked Target until P5.10. Gates on f71ae2a: typecheck, lint, npm test 1,847 of 1,847, electron-vite build and smoke pass.
 
 ### 5B. The pipeline: held rows, history, omission
 
@@ -4935,7 +4944,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Branch: `test/stale-workbook`
   - Commit: `test(import): import a stale workbook at a later today`
 
-- [ ] P7.20 Add `deadlineCoverage()` to the health check
+- [x] P7.20 Add `deadlineCoverage()` to the health check — 2e80859
   - Why: C6.20; 07 §29.7, §36.9; DC-8
   - Files: `src/main/records/compliance/health.ts`, `src/shared/contracts/compliance.ts`, `tests/main/compliance/health.test.ts`
   - Depends on: P7.18a, P7.28 (OD-64 lifts the Phase 2 gate)
@@ -4943,6 +4952,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/deadline-coverage`
   - Commit: `feat(compliance): report each client's latest and next deadline`
+  - Note: deadlineCoverage(db, now) in src/main/records/compliance/health.ts gives every live client's latest and next period of each kind its services and registers give (the rules' kinds from two years back to 42 months ahead, and the kinds a plan problem blocks), history and retired rows left out, each labelled HMRC (an HMRC rule such as vat.hmrc@…), rule, import or manual, with the plan problem's reason when one is missing; deadlines.health carries its counts as coverage (by kind, where each came from or none, clients with neither and no reason, the reasons), not the per-client lines, because the health check never names a client and the access matrix classifies it as no client data. Gates on 2e80859: typecheck, lint, npm test 1,864 of 1,864, electron-vite build pass; smoke not run (no screen changed). Left: the HMRC state as a reason, and the projected next beyond HMRC's horizon, come with P8.64; P8.64 also needs to export deadlineCoverage from the compliance index.
 
 ### 7B. OD-46: fixes first, then the year in progress and roll-forward (C15.1–C15.13)
 
@@ -5043,7 +5053,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Branch: `fix/filing-guard`
   - Commit: `fix(compliance): show running periods as disabled in the submission dialog`
 
-- [ ] P7.25c Record the made-up-to date when a confirmation statement is filed
+- [x] P7.25c Record the made-up-to date when a confirmation statement is filed — 3a9cdf5
   - Why: C15.5c; 07 §36.4 (*Confirmation statements filed early*); OD-54 (CA 2006 s853A); OD-46 part 3
   - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
   - Depends on: P7.25, P7.7b (OD-64 lifts the Phase 2 gate)
@@ -5052,6 +5062,17 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/cs-made-up-to`
   - Commit: `feat(compliance): record the made-up-to date when filing a confirmation statement`
+  - Note: deadlines.markFiled takes madeUpTo for a confirmation statement: left out, the earlier of its period end and the filing date; refused under madeUpTo when after the filing date, on or before the latest filed statement ending before it, on a key another of the client's deadlines has, or given for another kind; in the same transaction the filed row's period end becomes it (its due date and basis stay those it was filed against), the audit summary and the result's note say so, and 02_AppFlow §13.2 records the channel's side. Gates on 3a9cdf5: typecheck, lint, npm test 1,848 of 1,848 and electron-vite build pass; no screen changed, so no smoke. Left: C6.7's 'later of' order (shared confirmationMadeUpTo and facts.ts) is split into P7.25d, a fourth and fifth code file, without which a rerun of the rules after a statement filed early would give the old anniversary again; the submission log's save needs no change, because the HMRC log can't file a confirmation statement (a Companies House filing: its kind has no HMRC submission, and the log refuses the link, as the test shows); the rules are rerun at once only by P7.29's afterDeadlineClosed, until then by the next check; s853A's bound that the made-up-to date is not after the review period's end is not enforced, as 07 §36.4 lists only the two checks (OD-54's sign-off).
+
+- [x] P7.25d Take the made-up-to date from the latest filed confirmation statement too — 272a672
+  - Why: C15.5c; 07 §24 item 7, §36.4 (*Confirmation statements filed early*); OD-54 (CA 2006 s853A); OD-46 part 3. P7.25c records the made-up-to date as the filed row's period end (`src/main/records/compliance/deadlines.ts`), but C6.7's order, which fills `csMadeUpTo`, still reads only Companies House (`confirmationMadeUpTo()` in `src/shared/domain/deadlines.ts`; `deadlineFacts()` in `src/main/records/compliance/facts.ts`), so after a statement filed early the rules give the old anniversary again and put a second statement for the same year on the list; the two files would have taken P7.25c to five code files (plan rule 2)
+  - Files: `src/shared/domain/deadlines.ts`, `src/main/records/compliance/facts.ts`, `tests/main/compliance/facts.test.ts`
+  - Depends on: P7.25c, P7.7b (OD-64 lifts the Phase 2 gate)
+  - Acceptance: `confirmationMadeUpTo()` takes the latest filed confirmation statement's period end (`filed`) and gives the later of it and Companies House's `cs_last_made_up_to` (while fresh), then the workbook's `LAST_STATEMENT_DATE`, then none (the anniversaries of incorporation); `loadFacts` reads each client's latest filed confirmation statement period end on or before the day in one query for every client it loads, and `deadlineFacts()` gives the rules that order's date as `csMadeUpTo`, while Companies House's own date stays in `supplied` for the health check; with no filed statement and no source the facts are as today; tests: anniversary 15 Mar, filed and made up on 1 Nov 2026 with no Companies House data, gives a successor made up to 1 Nov 2027 and due 15 Nov 2027, and no statement on 15 Mar; an open successor already on the old anniversary moves in place onto it, keeping its id, never duplicated; Companies House's date is taken when it is the later, the filed one when it is.
+  - Verify: `npm test -- tests/main/compliance tests/shared/compliance tests/main/integrations/ch-facts.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/cs-made-up-to`
+  - Commit: `feat(compliance): take the made-up-to date from the latest filed confirmation statement`
+  - Note: confirmationMadeUpTo() takes the latest filed confirmation statement's period end (filed) and gives the later of it and Companies House's date while fresh, then the workbook's, then none; loadFacts reads each client's latest filed statement on or before the day in one query, and deadlineFacts() gives the rules that date as csMadeUpTo while supplied keeps Companies House's own for the health check; tests/main/compliance/facts.test.ts covers the order, the facts, the acceptance example (anniversary 15 Mar, made up to 1 Nov 2026: no statement on 15 Mar 2027, the next made up to 1 Nov 2027 and due 15 Nov 2027) and an open successor on the old anniversary moved in place on its own row; docs/BUILDING.md says so. Gates on 272a672: typecheck, lint, npm test 1,852 of 1,852 and electron-vite build pass; no screen changed, so no smoke. Left: the successor is stored only once due within the year ahead (from 15 Nov 2026 in the example) until P7.28's rule (c) and P7.29's rerun at filing; health.ts's cs_off_cycle still measures open statements against Companies House's cycle alone, so a filing Companies House hasn't seen yet can count there until its next daily check.
 
 - [ ] P7.26 Work out periods of account from anchors, not the year end alone
   - Why: C15.6; 07 §36.7 (*The generator*), §36.1 (DC-17: `src/shared/domain/deadlines.ts:349-356`, `:430`, `:479`); OD-55
@@ -5089,7 +5110,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Branch: `fix/accounting-periods`
   - Commit: `fix(compliance): give first accounts over 12 months their s442(3) date`
 
-- [ ] P7.28 Store the year in progress: insert rules (a), (b) and (c), and the longer range
+- [x] P7.28 Store the year in progress: insert rules (a), (b) and (c), and the longer range — cadc01c, 5717c02
   - Why: C15.8; 07 §36.2 (R1); DC-8, DC-20; OD-46 parts 1 and 2
   - Files: `src/shared/domain/deadline-plan.ts`, `tests/shared/compliance/deadline-plan.test.ts`, `src/main/records/compliance/deadlines.ts`
   - Depends on: P7.23 (P2.19 recommended) (OD-64 lifts the Phase 2 gate)
@@ -5097,15 +5118,17 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/shared/compliance/deadline-plan.test.ts tests/main/compliance tests/main/import/workbook.test.ts` (passes only once P7.28a is done), `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/year-in-progress`
   - Commit: `feat(compliance): store the year in progress with insert rules (a), (b) and (c)`
+  - Note: planDeadlineChanges() adds a deadline the rules give on a key stored nowhere when it is due no more than 31 days ago, opens on or before ceasedOn when set, and (a) is due within 365 days, (b) its period has started or (c) it is the first of its chain after the latest closed row (retired rows not counting), VAT, CIS and MTD under (a) only; each insert names due_within_year, period_started or next_after_closed in the audit entry and writes only the row, with the client's person; regenerateDeadlines(db, clientId, ctx, closed) runs (c) without the lookback for the successor of the row just closed, and a 'reinstate' step clears a historic successor's flag with the line 'brought 1 back to the worklist: the previous period was filed on {date}'; the range runs from the earlier of today − 2 years, the oldest open or retired generated period end and the just-closed row's, to the later of today + 42 months and the latest open or retired generated period end; the header of deadlines.ts is rewritten; docs/BUILDING.md and 05_Schema.md say so. Built as one unit with P7.28a (5717c02); cadc01c alone fails the main fixtures P7.28a updates. Gates on 5717c02: typecheck, lint, npm test 1,861 of 1,861, electron-vite build and smoke pass. Left: clients.ceased_on does not exist until P7.38, so main passes no ceasedOn yet; markFiled, markNotNeeded and the HMRC save pass closed once P7.29's afterDeadlineClosed() calls it.
 
-- [ ] P7.28a Update the fixtures for the year in progress
+- [x] P7.28a Update the fixtures for the year in progress — 5717c02
   - Why: C15.8a; 07 §33 (one-unit pair C15.8/C15.8a), §36.2 (*Checked on the real rules*)
-  - Files: `tests/main/compliance/deadlines.test.ts`, `tests/main/import/workbook.test.ts`
+  - Files: `tests/main/compliance/deadlines.test.ts`, `tests/main/import/workbook.test.ts`, `tests/main/compliance/facts.test.ts` (added when P7.28 was built: P7.25d's test of a confirmation statement filed early waited for rule (c), as its comment said)
   - Depends on: P2.53, P7.28
-  - Acceptance: the ALDER fixture on 27 Oct 2026 goes from 8 rows to 11 (accounts due 31 Dec 2027, CT payment 1 Jan 2028, CT600 31 Mar 2028) at `tests/main/compliance/deadlines.test.ts:25-34`, `:87-94` and `:130`; the accounts facet count at `:192` goes from 3 to 4; the workbook `ct_payment` count at `tests/main/import/workbook.test.ts:174` follows; the late-filer case: accounts to 31 Mar 2024 filed on 31 Oct 2026 put the accounts to 31 Mar 2025 (due 31 Dec 2025) on the list at once, live and overdue. One unit with P7.28: built on one branch and ticked together after `npm test` passes.
+  - Acceptance: the ALDER fixture on 27 Oct 2026 goes from 8 rows to 11 (accounts due 31 Dec 2027, CT payment 1 Jan 2028, CT600 31 Mar 2028) at `tests/main/compliance/deadlines.test.ts:25-34`, `:87-94` and `:130`; the accounts facet count at `:192` goes from 3 to 4; the workbook `ct_payment` count at `tests/main/import/workbook.test.ts:174` follows; the late-filer case: accounts to 31 Mar 2024 filed on 31 Oct 2026 put the accounts to 31 Mar 2025 (due 31 Dec 2025) on the list at once, live and overdue; the confirmation statement filed early (anniversary 15 Mar, made up to 1 Nov 2026) has its successor, made up to 1 Nov 2027 and due 15 Nov 2027, at once (`tests/main/compliance/facts.test.ts`). One unit with P7.28: built on one branch and ticked together after `npm test` passes.
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/year-in-progress`
   - Commit: `test(compliance): update the fixtures for the year in progress`
+  - Note: tests/main/compliance/deadlines.test.ts: Alder on 27 Oct 2026 has 11 rows, the year in progress named period_started in the audit and no task or notice written; the open counts, followAssignment lines, the version line (10 rows) and the accounts chip (4) follow; the year-end edit moves the year in progress onto the year to 30 Jun 2027 on the same ids ('added 1, moved 5'); a re-declaration made puts the next one, due 28 Feb 2030, on the list; the late filer's accounts to 31 Mar 2025 go on at once, live, overdue and with the client's person, when the rules run straight after the filing, and not in a run of their own. tests/main/import/workbook.test.ts: Alder's generated CT payments are 2. tests/main/compliance/facts.test.ts: the confirmation statement filed early has its successor (1 Nov 2027, due 15 Nov 2027) at once. Ticked with P7.28. Gates on 5717c02: typecheck, lint, npm test 1,861 of 1,861, electron-vite build and smoke pass.
 
 - [ ] P7.28b Pin that notices, Home, the forecast and VAT rows do not change
   - Why: C15.8b; 07 §36.3, §36.9 (*Pinned unchanged*); OD-46 (reminders do not start early)
@@ -5119,7 +5142,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
 - [ ] P7.29 Put the next deadline on the list when one is closed (`afterDeadlineClosed()`)
   - Why: C15.9; 07 §36.4 (R3); DC-20; OD-46 part 3
   - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/hmrc.ts`, `tests/main/compliance/deadlines.test.ts`
-  - Depends on: P7.28, P7.25a, P7.25c (OD-64 lifts the Phase 2 gate)
+  - Depends on: P7.28, P7.25a, P7.25c, P7.25d (OD-64 lifts the Phase 2 gate)
   - Acceptance: `afterDeadlineClosed(db, clientId, ctx)` reruns the client's rules inside the same transaction as `markFiled`, `markNotNeeded` and the submission log's save when it closes a deadline, so rule (c) puts the successor on the list whatever its due date; a historic successor is brought back with the audit line "brought back to the worklist: the previous period was filed on {date}"; `closeByRegister` counts as closed; the result says exactly one of "Next: {kind} for {period}, due {date}, is on the list", "Next: {kind} for {period} was due on {date}; it is now on the list as overdue", "Next: {kind} for {period} is waiting for a partner to accept held changes", or "No next {kind}: {the service ended on d / deadlines stopped from d / it does not recur}", and never "is on the list" for a row not written; roll-forward needs the four conditions of "if the company remains active", and is not stopped by Dormant, prospect or onboarding status, a recorded trading stop for accounts and confirmation statements, or Companies House's insolvency or strike-off proposal statuses; tests cover a filing, a not-needed and the late-filer case.
   - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/deadline-roll-forward`
