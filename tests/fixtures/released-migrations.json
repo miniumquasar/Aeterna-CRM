@@ -1,0 +1,89 @@
+{
+  "about": [
+    "Every migration a release has shipped, with the SHA-256 of its file as it shipped (CRLF line endings read as LF, so a Windows checkout hashes the same).",
+    "tests/main/migration-rules.test.ts fails if a listed file changes, moves or loses its migration: a released migration is never edited or renamed; write a new one in the domain's range (CLAUDE.md, Schema changes only through migrations; docs/05_Schema.md §4.3, rules 3 and 4).",
+    "1.0.0 is the installer of pass 19, built from 17f12eb. Each later release adds the migrations it ships for the first time, as a new entry at the end, in a chore(db) commit (docs/06_Plan.md, Build order rule 5; docs/RELEASING.md §1). Entries are never edited or removed."
+  ],
+  "releases": [
+    {
+      "version": "1.0.0",
+      "migrations": [
+        {
+          "id": "0001_core",
+          "file": "src/main/db/migrations/0001_core.ts",
+          "sha256": "73c7d3c0d83a9bad18ff3834c5d3e508a774476236452accb63b18d7d74c00dc"
+        },
+        {
+          "id": "0101_people",
+          "file": "src/main/db/migrations/0100_auth/0101_people.ts",
+          "sha256": "0a229abb669c87bc8f4c30145bb3740c8e9e7d1fbdb9db042f79eb7c0c6cf89d"
+        },
+        {
+          "id": "0201_licence",
+          "file": "src/main/db/migrations/0200_licence/0201_licence.ts",
+          "sha256": "7efb1cca1af2d8bd9f1519eae66dbc8b81d820e35bac049e355bcc2d1166392a"
+        },
+        {
+          "id": "0301_backups",
+          "file": "src/main/db/migrations/0300_backup/0301_backups.ts",
+          "sha256": "358ed2dc6dbc49abf4dcff3f1376c4ccc871b92c427b2110f8fb2a8761904801"
+        },
+        {
+          "id": "0410_client_registers",
+          "file": "src/main/db/migrations/0400_clients/0410_client_registers.ts",
+          "sha256": "4a539d258c0794a09da14ac3eed9bf8d7c5febd912fa7e61dc2c85460b710d62"
+        },
+        {
+          "id": "0501_compliance",
+          "file": "src/main/db/migrations/0500_compliance/0501_compliance.ts",
+          "sha256": "1f82f0a55397a7239ee7507b7afec4c8c89144682dec1055e460d4db39f0866f"
+        },
+        {
+          "id": "0601_work",
+          "file": "src/main/db/migrations/0600_work/0601_work.ts",
+          "sha256": "0976e1098a2a60a681dad9286a5edaf77ae13c8a59966ac9bfe86f6243beb087"
+        },
+        {
+          "id": "0701_aml_checks",
+          "file": "src/main/db/migrations/0700_aml/0701_aml_checks.ts",
+          "sha256": "63200d46202cc153eb78098806363aa11e838fc2e17a090b8047ab5730db90d6"
+        },
+        {
+          "id": "0702_issue_notes",
+          "file": "src/main/db/migrations/0700_aml/0702_issue_notes.ts",
+          "sha256": "55d91861a2fb7e2572db57f6fa6f1d7bb7c7aa48b30d6084bdc9e82bb0f1df43"
+        },
+        {
+          "id": "0801_comms",
+          "file": "src/main/db/migrations/0800_comms/0801_comms.ts",
+          "sha256": "aea8037fc49c4cd247b976b18bed8549ac40bc83a5bbb43e265aa0c6f7a552c5"
+        },
+        {
+          "id": "0901_references",
+          "file": "src/main/db/migrations/0900_references/0901_references.ts",
+          "sha256": "7e80884ec68db01c52257001a42879b2906a345d91dc0239554653f333e698fc"
+        },
+        {
+          "id": "1001_import",
+          "file": "src/main/db/migrations/1000_import/1001_import.ts",
+          "sha256": "b3dcb28f9bdca1275ad1df6315f4f89e68a893f2e5fc49f920ef73d4e417e483"
+        },
+        {
+          "id": "1101_notification_seen",
+          "file": "src/main/db/migrations/1100_insights/1101_notification_seen.ts",
+          "sha256": "2b4424d053c21f0eed1dc2eecdbb0ed1806746c277943f5c3430d6a9afda3220"
+        },
+        {
+          "id": "1201_companies_house",
+          "file": "src/main/db/migrations/1200_integrations/1201_companies_house.ts",
+          "sha256": "c7dea6a3306e404e384652b1e37fe613233e8ec74ca00b8bddda598859f272a7"
+        },
+        {
+          "id": "1202_assistant",
+          "file": "src/main/db/migrations/1200_integrations/1202_assistant.ts",
+          "sha256": "72381f007055c8699251a67e6e4513df07eb2dca28e6a53475000fe2af6bf0a3"
+        }
+      ]
+    }
+  ]
+}

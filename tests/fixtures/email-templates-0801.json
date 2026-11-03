@@ -1,0 +1,86 @@
+[
+  {
+    "key": "fee_payment_reminder",
+    "name": "Fee Payment Reminder",
+    "channel": "both",
+    "subject": "Our invoice {invoice_number}: payment reminder",
+    "body": "{greeting}\n\nA gentle reminder that our invoice {invoice_number}, dated {invoice_date}, fell due on {invoice_due}. {invoice_owed} is still outstanding.\n\nIf you have already sent payment, thank you, and please ignore this note. Otherwise we would be grateful for payment within the next seven days. If anything about the invoice needs a word, do call us on {firm_phone}.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "records_request",
+    "name": "Records request for the year end",
+    "channel": "both",
+    "subject": "{client_name}: records for the year ending {next_year_end}",
+    "body": "{greeting}\n\nTo prepare the accounts for {client_name} for the year ending {next_year_end}, we need:\n\n- bank statements for the whole year, for every business account;\n- sales and purchase invoices (or your bookkeeping software login);\n- details of any new loans, hire purchase or large purchases;\n- anything else you think we should know about.\n\nPlease send what you have when convenient; we can work with partial records and chase the rest.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "accounts_approval",
+    "name": "Accounts ready for approval",
+    "channel": "email",
+    "subject": "{client_name}: accounts ready for your approval",
+    "body": "{greeting}\n\nThe accounts for {client_name} for the year ending [year end] are ready for your approval. Please read through them and let us know of anything that looks wrong or that you would like explained.\n\nOnce you are happy, sign and return the approval page and we will file them. The filing deadline is {deadline_date}, so a reply by [date] would give us comfortable time.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "vat_return_reminder",
+    "name": "VAT return reminder",
+    "channel": "both",
+    "subject": "VAT return: {deadline_period}",
+    "body": "{greeting}\n\nYour VAT return for the {deadline_period} is due on {deadline_date}. To file it on time we need your sales and purchase records for the quarter by [date].\n\nIf the bookkeeping is already up to date, just let us know and we will take it from there.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "self_assessment_reminder",
+    "name": "Self Assessment reminder",
+    "channel": "both",
+    "subject": "Your {tax_year} tax return",
+    "body": "{greeting}\n\nYour Self Assessment tax return for the tax year {deadline_period} must reach HMRC by {deadline_date}. Filing early means knowing what tax is due well before the payment date.\n\nPlease send us your income details for the year: employment (P60 and P11D), self-employment or property income and expenses, dividends, interest, pension contributions and anything else that came in.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "confirmation_statement_reminder",
+    "name": "Confirmation statement due",
+    "channel": "email",
+    "subject": "{client_name}: confirmation statement due {deadline_date}",
+    "body": "{greeting}\n\nThe confirmation statement for {client_name} (company number {company_number}) is due at Companies House by {deadline_date}.\n\nPlease confirm whether the registered office, the officers, the people with significant control and the shareholdings are all unchanged since last year, or tell us what has changed, and we will file it.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "corporation_tax_reminder",
+    "name": "Corporation Tax reminder",
+    "channel": "email",
+    "subject": "{client_name}: Corporation Tax for the {deadline_period}",
+    "body": "{greeting}\n\nA reminder that the Corporation Tax for {client_name} for the {deadline_period} is due on {deadline_date}. We will send the figures and HMRC's payment details as soon as the computation is final.\n\nIf cash flow makes paying on time difficult, tell us early: HMRC will sometimes agree a payment plan if asked before the due date.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "deadline_reminder",
+    "name": "Deadline reminder",
+    "channel": "both",
+    "subject": "{client_name}: {deadline_kind} due {deadline_date}",
+    "body": "{greeting}\n\nA reminder that the {deadline} is due on {deadline_date}. Please let us know if there is anything you still need to send us for it.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "aml_documents_request",
+    "name": "Identity documents request (AML)",
+    "channel": "email",
+    "subject": "{client_name}: identity documents we must hold",
+    "body": "{greeting}\n\nAs an accountancy practice we are required by the Money Laundering Regulations to verify the identity of every client and keep the evidence on file.\n\nFor {client_name}, please let us have:\n\n- a copy of a current passport or photocard driving licence for each director, partner or owner;\n- a recent (under three months old) utility bill or bank statement showing their home address.\n\nWe can take copies in the office, or you can send clear photographs or scans. The documents are kept securely and used for nothing else.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "engagement_letter",
+    "name": "Engagement letter to sign",
+    "channel": "email",
+    "subject": "{client_name}: our letter of engagement",
+    "body": "{greeting}\n\nAttached is our letter of engagement for {client_name}, setting out the work we will do, what we need from you and our fees. Please read it, sign where marked and return a copy to us so we can get started.\n\nDo ask if anything in it is unclear.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "meeting_follow_up",
+    "name": "Follow-up after a meeting",
+    "channel": "email",
+    "subject": "Following our meeting on [date]",
+    "body": "{greeting}\n\nThank you for your time on [date]. To confirm what we agreed:\n\n- [what we will do]\n- [what you will send us]\n\nOur next step is [next step]. I will be in touch again by [date].\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  },
+  {
+    "key": "general_update",
+    "name": "General check-in",
+    "channel": "both",
+    "subject": "Checking in from {firm_name}",
+    "body": "{greeting}\n\nI hope all is well with {client_name}. Nothing is outstanding on our side at the moment; I just wanted to check whether there is anything coming up that we should know about, or anything we can help with.\n\nKind regards\n\n{your_name}\n{firm_name}\n{firm_phone}"
+  }
+]

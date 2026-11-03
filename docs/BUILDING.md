@@ -60,8 +60,11 @@ the foundation settled while it was being built.
   `index.ts` array, with ids inside your range (a test enforces this; a shared number is refused).
 - Use STRICT tables and the helpers in `src/main/db/sql.ts`: `NOW`, `TIMESTAMPS`, `dateCheck`,
   `boolCheck`, `encryptedCheck`. Money is `INTEGER *_pence`, dates `TEXT`. Reference core tables
-  and lower-numbered domains only. Read `0001_core.ts` before writing SQL against the core tables.
+  and lower-numbered domains only (`tests/main/migration-rules.test.ts` fails on a foreign key to a
+  table a later migration creates). Read `0001_core.ts` before writing SQL against the core tables.
 - A migration may set `foreignKeys: 'off'` for a table rebuild; every key is checked before commit.
+- Never edit or rename a released migration; write a new one. The same test checks each file listed
+  in `tests/fixtures/released-migrations.json` against the SHA-256 it shipped with.
 
 ## Background jobs and events
 
