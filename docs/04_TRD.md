@@ -725,7 +725,7 @@ Set in `electron-builder.yml` (`electronFuses`) and read back from the pass 19 p
 | Session cookies or JWT | **None.** Session bound to `webContents.id` in main memory (§8.3); no token in the renderer | current |
 | Rate limiting | Lockout per account; invite attempts per window; vault pause; Companies House client-side limiter | current |
 | Outbound link policy | `isAllowedExternalUrl()` (§9.11) | current |
-| Egress firewall | **None at run time.** Hosts are hard-coded per integration (§10); one register, `src/main/app/egress.ts`, lists them, and a test fails on a call or host it doesn't list (§10.1, P2.7) | register current; proxy rule **gap, GAP-TRD-13** |
+| Egress firewall | **None at run time.** Hosts are hard-coded per integration (§10); one register, `src/main/app/egress.ts`, lists them, and a test fails on a call or host it doesn't list (§10.1, P2.7) | register current; proxy rule (OD-16, §10.6) current for Companies House's REST calls, Microsoft 365 and Resend, **gap, GAP-TRD-13** for SMTP and the stream (P2.8a, P2.8b) |
 
 ### 9.11 External-link allow-list (`src/main/app/external-links.ts`)
 
@@ -774,13 +774,13 @@ The same list is in code, `EGRESS` in `src/main/app/egress.ts` (P2.7): one entry
 
 | Destination | Protocol | Module | When | Credentials and storage | Timeout | Uses OS proxy? |
 |---|---|---|---|---|---|---|
-| `https://api.company-information.service.gov.uk` | HTTPS GET, Node `https.request` | `integrations/companies-house/client.ts:18`, `http.ts` | Search and lookup; daily check (if a key is saved) | REST API key as HTTP Basic username (`client.ts:358`); sealed `companies_house.api_key` | 15 s (`client.ts:347`) | No (Node `https`) |
-| `https://stream.companieshouse.gov.uk` | Long-lived HTTPS GET, newline-delimited JSON | `integrations/companies-house/stream.ts:17` | Only if streaming is switched on | Separate stream key, Basic; sealed `companies_house.stream_key` | Treated as dead after 120 s silent (`SILENT_MS`, `:20`) | No |
+| `https://api.company-information.service.gov.uk` | HTTPS GET, `net.fetch` (Chromium's network stack; no HTTP cache, no redirect followed) | `integrations/companies-house/client.ts:19`, `http.ts` | Search and lookup; daily check (if a key is saved) | REST API key as HTTP Basic username (`client.ts:359`); sealed `companies_house.api_key` | 15 s, the reply's body included (`client.ts:348`) | Yes (`net.fetch`, P2.8) |
+| `https://stream.companieshouse.gov.uk` | Long-lived HTTPS GET, newline-delimited JSON | `integrations/companies-house/stream.ts:17` | Only if streaming is switched on | Separate stream key, Basic; sealed `companies_house.stream_key` | Treated as dead after 120 s silent (`SILENT_MS`, `:20`) | No (Node `https`; P2.8b) |
 | `http://127.0.0.1:11434` | HTTP, Node `http.request` (loopback) | `integrations/assistant/ollama.ts:28`; another port for a stand-in, unpackaged only (`ipc/integrations.ts:145`) | Assistant status, model list, pull, generate | None | `/api/version` 2.5 s, `/api/tags` 5 s, `/api/generate` 90 s (`:126`, `:134`, `:246`) | n/a |
 | `https://login.microsoftonline.com/<tenant>/oauth2/v2.0/{authorize,token}` | Browser (authorize); `net.fetch` POST (token) | `email/microsoft.ts:88`, `:119-132`, `:158-164` | Microsoft 365 sign-in and token refresh | Public client, no secret; refresh token sealed `settings.email.m365RefreshToken_enc`; access token in memory only | Sign-in 5 min overall (`:262`); token call 30 s (`REQUEST_TIMEOUT_MS`, `:48`) | Yes (`net.fetch`) |
 | `https://graph.microsoft.com/v1.0/me`, `/v1.0/me/sendMail` | `net.fetch` | `email/microsoft.ts:179-184`, `:301-341` | Sign-in check; sending | Bearer access token | 30 s per request | Yes |
 | `https://api.resend.com/emails` | `net.fetch` POST | `email/transports.ts:85-122` | Sending, if Resend is chosen | API key, Bearer; sealed `settings.email.resendApiKey_enc` | 30 s per request | Yes |
-| Firm's SMTP host:port | SMTP with STARTTLS (`requireTLS`) or implicit TLS; TLS ≥ 1.2 | `email/transports.ts:53-83` (nodemailer) | Sending, if SMTP is chosen | Username, and password sealed `settings.email.smtpPassword_enc` | connection 15 s, greeting 15 s, socket 30 s | No (nodemailer connects directly) |
+| Firm's SMTP host:port | SMTP with STARTTLS (`requireTLS`) or implicit TLS; TLS ≥ 1.2 | `email/transports.ts:53-83` (nodemailer) | Sending, if SMTP is chosen | Username, and password sealed `settings.email.smtpPassword_enc` | connection 15 s, greeting 15 s, socket 30 s | No (nodemailer connects directly; P2.8a) |
 | `http://localhost:<random>`, served on `127.0.0.1` and `[::1]` (**inbound**, loopback) | One-off HTTP server for the OAuth redirect | `email/microsoft.ts:245-260` | During a Microsoft 365 sign-in only | `state` checked; only `GET /` | closes at the end of sign-in | n/a |
 | `mailto:` / `https://wa.me/<number>?text=…` | Handed to the OS (`shell.openExternal`) | `records/comms/platform.ts:55-59`, `whatsapp.ts`; the link built in `shared/contracts/comms.ts:432`; allowed by `app/external-links.ts` (§9.11) | Mail-app and WhatsApp messages | None | n/a | n/a |
 | `http://127.0.0.1:9/dictionaries/` | Chromium's dictionary download, pointed at the discard port | `release/spellcheck.ts:27` | Never succeeds, by design | — | — | — |
@@ -790,8 +790,8 @@ The app makes no other outbound calls. Ollama itself downloads models from its o
 
 ### 10.2 Companies House REST
 
-- Endpoints used: `/search/companies` (`items_per_page` ≤ 100), `/company/{n}`, `/company/{n}/officers`, `/company/{n}/persons-with-significant-control`, `/company/{n}/filing-history` (`client.ts:380-424`).
-- **Rate limit.** `RateLimiter(max = 600, windowMs = 5 min)`, a fixed window refilled every five minutes (`client.ts:33-60`); over the limit, it throws `CompaniesHouseError(…, 429)` without calling (`:355`). The daily check paces requests at 1.1 s (`PACE_MS`, `companies-house/service.ts`), and gives up a run after 5 consecutive unreachable failures (`GIVE_UP_AFTER`).
+- Endpoints used: `/search/companies` (`items_per_page` ≤ 100), `/company/{n}`, `/company/{n}/officers`, `/company/{n}/persons-with-significant-control`, `/company/{n}/filing-history` (`client.ts:381-425`).
+- **Rate limit.** `RateLimiter(max = 600, windowMs = 5 min)`, a fixed window refilled every five minutes (`client.ts:34-61`); over the limit, it throws `CompaniesHouseError(…, 429)` without calling (`:356`). The daily check paces requests at 1.1 s (`PACE_MS`, `companies-house/service.ts`), and gives up a run after 5 consecutive unreachable failures (`GIVE_UP_AFTER`).
 - **Errors.** Status 401 means the key was refused, 404 not found, 429 too many requests; `null` means unreachable or timed out.
 - **Storage.** Keys are entered in Settings → Companies House by managers or partners. They are stored sealed in `settings` (group `companiesHouse`, keys `api_key_enc` and `stream_key_enc`); only the last 4 characters are shown (`settings.ts`). A key sealed under another database key (a restore from another PC) reads as "no key".
 - **Read-only state.** Nothing is written while the licence is read-only; the stream's saved place stays put (`service.ts:18-20`).
@@ -833,7 +833,16 @@ Every send to a client is recorded in the client's conversation (`sending`, then
 - Every outbound call is in the main process, with its host hard-coded in one module, except SMTP, whose host is validated against a hostname or IPv4 pattern (`service.ts:61`).
 - Stand-in hosts for Companies House and Ollama are honoured only when unpackaged and only on loopback (`src/main/ipc/integrations.ts:132-140`).
 
-**GAP-TRD-13.** *The register: closed by P2.7.* `src/main/app/egress.ts` lists every destination, host and port, and `tests/main/egress.test.ts` fails on a network call or hard-coded URL or host it doesn't list (§10.1). The clients don't read it at run time yet; `egressFor(url)` is there for those that will. *The proxy: open.* Proxy behaviour differs: `net.fetch` follows the OS proxy, while Node `https` (Companies House) and nodemailer do not, so Companies House will fail behind a mandatory proxy. **Target:** one rule for every destination (OD-16, below; P2.8).
+**The proxy rule (OD-16, P2.8).** Every outbound call takes the way this PC's proxy settings say, and none goes round them:
+
+- **HTTPS goes through Chromium's network stack**, Electron's `net.fetch` on the default session, which applies the settings itself: the system proxy, a PAC script or automatic detection (WPAD), and the bypass list. The app sets no proxy of its own (no `session.setProxy`, no `--proxy-server` or `--no-proxy-server` switch), and no HTTPS call is made with Node's `http`, `https`, `net` or `tls`, which would go round the settings. *Current* for Companies House's REST calls (`companies-house/http.ts`, P2.8; `tests/main/integrations/client.test.ts` holds it), Microsoft 365 and Resend (the comms platform's `fetch`, `records/comms/platform.ts`). *Target* for the Companies House stream (P2.8b) and for HMRC, whose platform gives its calls the same `net.fetch` (`HmrcPlatform`, P8.2).
+- **SMTP**, which Chromium can't carry, asks Chromium which proxy the settings give for the mail server (`session.defaultSession.resolveProxy`, the answer `net.fetch` itself would use) and takes its entries in order: `DIRECT` connects directly; `PROXY` or `HTTPS` opens an HTTP `CONNECT` tunnel to the server, the next entry tried only when that proxy can't be reached; a SOCKS entry, which it can't use, is passed over the same way. A tunnel the proxy refuses, or no entry left, means the email isn't sent, with a sentence saying why, never a direct connection the settings don't list. *Target* (P2.8a).
+- **Loopback** is never proxied: Ollama on `127.0.0.1` and the Microsoft 365 sign-in's redirect (§10.1). Links handed to the operating system go the browser's way.
+- A proxy that asks for a sign-in the PC doesn't give on its own gets no prompt from the app (it has no `login` handler), so the call ends as unreachable and says so.
+
+The proxy is the PC's, not a destination of the app's: the register (§10.1) lists where each call goes, and each reaches it through whatever proxy the settings name.
+
+**GAP-TRD-13.** *The register: closed by P2.7.* `src/main/app/egress.ts` lists every destination, host and port, and `tests/main/egress.test.ts` fails on a network call or hard-coded URL or host it doesn't list (§10.1). The clients don't read it at run time yet; `egressFor(url)` is there for those that will. *The proxy: closing.* The rule above is in place for Companies House's REST calls (P2.8), Microsoft 365 and Resend; the Companies House stream (Node `https`) and SMTP (nodemailer) still connect directly, so behind a mandatory proxy they fail. **Target:** SMTP through the proxy (P2.8a) and the stream over `net.fetch` (P2.8b), which close it.
 
 ---
 
@@ -899,7 +908,7 @@ Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm 
 | Contract | Every channel has a handler and vice versa; flags valid | `tests/contract.test.ts` |
 | Access matrix | Every channel classified *public*, *no client data* or *client-scoped* (public exactly when `auth: 'public'`); client-scoped channels proved by a `proveClientScoping()` fixture (an unassigned member of staff refused or left out, the assigned one, a manager and a partner served), the rest held in a pending list that may only shrink (172 of 279 channels on 3 Nov 2026, P1.42; emptied by P1.43–P1.47) | `tests/main/access-matrix.test.ts`, `tests/helpers/access.ts` |
 | Slots | Every route, settings section, client-file tab and setup step renders without `console.error` | `tests/renderer/slots.test.tsx` |
-| Network | Integrations are tested against stand-ins (`HttpGet`, `Connect`, `FetchLike`, a local SMTP server with a throwaway certificate); no test calls a real service | `companies-house/http.ts:1-6`, `tests/main/comms/test-cert.ts` |
+| Network | Integrations are tested against stand-ins (`HttpGet`, `Connect`, `FetchLike`, a local SMTP server with a throwaway certificate); no test calls a real service | `companies-house/http.ts:1-7`, `tests/main/comms/test-cert.ts` |
 | Coverage | **Not measured.** No `@vitest/coverage-*` package; no thresholds | `package.json`, `vitest.config.ts` |
 
 **GAP-TRD-24.** There is no coverage measurement. **Target:** `@vitest/coverage-v8`, reported in CI, with a floor for `src/main/access`, `src/main/auth`, `src/main/security`, `src/main/backup` and `src/main/licence` (for example 90 % of lines), and no fall in the overall figure without a note in `docs/PASSES.md`.
@@ -1014,7 +1023,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | Secret-free logs, tested | gap | §9.14 | GAP-TRD-18 |
 | Second factor for privileged roles | **target** (absent) | §8.7 | PRD GAP-06 |
 | Request timeouts on every outbound call | current | §10.1 (30 s for Microsoft 365 and Resend, P2.6) | GAP-TRD-14 (closed) |
-| Single egress register; consistent proxy support | register current (P2.7); proxy gap | §10.1, §10.6 | GAP-TRD-13 |
+| Single egress register; consistent proxy support | register current (P2.7); one proxy rule (OD-16), current for every HTTPS call but the Companies House stream; SMTP and the stream gap | §10.1, §10.6 | GAP-TRD-13 |
 | Test hooks inert in production | gap | §11 | GAP-TRD-17 |
 
 ---
@@ -1035,7 +1044,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-10 | Performance | Synchronous scrypt (sign-in about 100 ms, vault about 0.5 s) and SQLite on the main thread block IPC | Async scrypt or a worker; a main-thread budget in `06_Plan` | Low |
 | GAP-TRD-11 | CSP | `style-src 'unsafe-inline'`; CSP as a meta tag only | Remove, or record as an accepted risk; header with GAP-TRD-12 | Low |
 | GAP-TRD-12 | Electron | Renderer served from `file://`; `grantFileProtocolExtraPrivileges` fuse on | Custom privileged scheme; fuse off | Medium |
-| GAP-TRD-13 | Network | The register and its test are in place (`src/main/app/egress.ts`, `tests/main/egress.test.ts`, P2.7); Companies House (Node `https`) and SMTP ignore the OS proxy while Graph and Resend (`net.fetch`) follow it | One proxy rule (OD-16, P2.8) | Low |
+| GAP-TRD-13 | Network | The register and its test are in place (`src/main/app/egress.ts`, `tests/main/egress.test.ts`, P2.7), and so is the proxy rule (OD-16, §10.6) for Companies House's REST calls (`net.fetch`, P2.8), Graph and Resend; the Companies House stream (Node `https`) and SMTP (nodemailer) still ignore the OS proxy | SMTP through the OS proxy (P2.8a); the stream over `net.fetch` (P2.8b) | Low |
 | GAP-TRD-14 | Network | **Closed** by P2.6 (§10.5): every Microsoft token, Graph and Resend call carries a 30 s `AbortSignal` | — | Low |
 | GAP-TRD-15 | Audit | Hash chain unkeyed; recomputable by anyone holding the key file | HMAC with a key not beside the database, or an external anchor of the head | Medium |
 | GAP-TRD-16 | Encryption | Database key in plain JSON beside the database | See PRD GAP-14 (DPAPI or OS keychain) | Medium |

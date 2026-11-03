@@ -4,16 +4,17 @@
  * control and its filing history. Documented at
  * developer.company-information.service.gov.uk.
  *
- * Every call goes through `HttpGet` (http.ts), so tests answer from
- * fixtures. Requests are paced inside Companies House's limit of 600 in
- * five minutes, and each failure becomes a CompaniesHouseError whose
- * message a person can act on and whose status says what happened (401
- * the key was refused, 404 not found, 429 too many requests).
+ * Every call goes through `HttpGet` (http.ts): Chromium's network stack,
+ * and with it the PC's proxy settings, in the app; fixtures in tests.
+ * Requests are paced inside Companies House's limit of 600 in five
+ * minutes, and each failure becomes a CompaniesHouseError whose message a
+ * person can act on and whose status says what happened (401 the key was
+ * refused, 404 not found, 429 too many requests).
  */
 import { companyNumber as normaliseNumber, companyTypeLabel, humanise, isRedStatus, natureOfControlLabel, officerRoleLabel, pscKindLabel, STRIKE_OFF_DETAIL } from '@shared/contracts/integrations'
 import type { CompanyAccounts, CompanyAddressParts, CompanyConfirmationStatement, CompanyFiling, CompanyOfficer, CompanyProfile, CompanyPsc, CompanySearchResult, CompanySection } from '@shared/contracts/integrations'
 import { companyStatusLabel } from '@shared/domain/client-status'
-import { HttpUnreachable, nodeHttpGet, type HttpGet } from './http'
+import { HttpUnreachable, netHttpGet, type HttpGet } from './http'
 
 export const CH_API_BASE = 'https://api.company-information.service.gov.uk'
 
@@ -341,7 +342,7 @@ export class CompaniesHouseClient {
     private readonly apiKey: string,
     options: ClientOptions = {}
   ) {
-    this.http = options.http ?? nodeHttpGet
+    this.http = options.http ?? netHttpGet
     this.base = (options.base ?? CH_API_BASE).replace(/\/+$/, '')
     this.limiter = options.limiter ?? new RateLimiter()
     this.timeoutMs = options.timeoutMs ?? 15_000

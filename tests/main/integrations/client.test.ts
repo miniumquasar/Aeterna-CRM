@@ -2,13 +2,36 @@
  * The Companies House REST client (companies-house/client.ts): profiles,
  * officers, PSCs, filings and searches read from fixtures written by hand
  * from the public API's documented shapes; every failure in words a person
- * can act on; and the pace kept inside Companies House's limit. No network.
+ * can act on; the pace kept inside Companies House's limit; and the way
+ * out, through Chromium's network stack and so the PC's proxy (OD-16,
+ * 04_TRD.md §10.6). No network: Electron's net.fetch is a stand-in here.
  */
-import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { companyNumber, natureOfControlLabel, officerRoleLabel, companyTypeLabel } from '@shared/contracts/integrations'
 import { CompaniesHouseClient, CompaniesHouseError, RateLimiter, addressLine, filingDescription, parseProfile, personName, requireCompanyNumber } from '@main/integrations/companies-house/client'
-import { HttpUnreachable } from '@main/integrations/companies-house/http'
-import { alphaRoutes, fakeCompaniesHouse, filingsFixture, json, profileFixture } from './helpers'
+import { fetchHttpGet, HttpUnreachable, type NetFetch } from '@main/integrations/companies-house/http'
+import { alphaRoutes, fakeCompaniesHouse, filingsFixture, json, profileFixture, searchFixture } from './helpers'
+
+/** Electron's net.fetch, played here: every call it gets, and how it answers. */
+const net = vi.hoisted(() => ({
+  calls: [] as Array<{ url: string; init: RequestInit }>,
+  answer: null as null | ((url: string, init: RequestInit) => Promise<{ status: number; text(): Promise<string> }>)
+}))
+vi.mock('electron', () => ({
+  net: {
+    fetch: (url: string, init: RequestInit) => {
+      net.calls.push({ url, init })
+      if (!net.answer) throw new Error('No answer set for net.fetch in this test.')
+      return net.answer(url, init)
+    }
+  }
+}))
+afterEach(() => {
+  net.calls = []
+  net.answer = null
+})
 
 describe('company numbers and names', () => {
   it('writes numbers as Companies House does', () => {
@@ -160,5 +183,67 @@ describe('the client', () => {
     now = 1000
     await client.profile('01234567')
     expect(client.remainingRequests).toBe(2)
+  })
+})
+
+describe('the way out (OD-16)', () => {
+  /** A fetch that answers only when it's given up: the call's signal is its one way to end. */
+  const hanging: NetFetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })))
+    })
+
+  it('goes through Electron’s net.fetch by default, so the PC’s proxy settings apply, keeping nothing in the HTTP cache and following no redirect', async () => {
+    net.answer = async () => ({ status: 200, text: async () => JSON.stringify(searchFixture) })
+    const client = new CompaniesHouseClient('my-key', { base: 'https://api.company-information.service.gov.uk' })
+    const found = await client.search('alpha', 5)
+    expect(found.map((r) => r.companyNumber)).toEqual(['01234567', 'SC012345'])
+    expect(net.calls).toHaveLength(1)
+    const [{ url, init }] = net.calls
+    expect(url).toBe('https://api.company-information.service.gov.uk/search/companies?q=alpha&items_per_page=5')
+    expect(init).toMatchObject({ method: 'GET', cache: 'no-store', redirect: 'error', headers: { Authorization: `Basic ${Buffer.from('my-key:').toString('base64')}`, Accept: 'application/json' } })
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+    expect(init.signal?.aborted).toBe(false)
+  })
+
+  it('gives a call up after its time, the reply’s body included, as “didn’t answer in time”', async () => {
+    const get = fetchHttpGet(hanging)
+    const err = await get('https://api.company-information.service.gov.uk/company/01234567', {}, 20).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(HttpUnreachable)
+    expect((err as Error).message).toBe('timeout')
+    expect((err as Error).cause).toMatchObject({ name: 'AbortError' })
+
+    // Headers came back, then the body stopped half-way.
+    const halfway = fetchHttpGet(async (_url, init) => ({ status: 200, text: () => hanging('', init).then(() => '') }))
+    await expect(halfway('https://api.company-information.service.gov.uk/company/01234567', {}, 20)).rejects.toMatchObject({ message: 'timeout' })
+
+    net.answer = (url, init) => hanging(url, init)
+    const client = new CompaniesHouseClient('k', { timeoutMs: 20 })
+    await expect(client.profile('01234567')).rejects.toMatchObject({ status: null, message: 'Companies House didn’t answer in time. Check the internet connection and try again.' })
+  })
+
+  it('turns a failure on the way (the proxy, the network) into “couldn’t be reached”, saying what Chromium said', async () => {
+    const refused = new TypeError('net::ERR_PROXY_CONNECTION_FAILED')
+    net.answer = async () => {
+      throw refused
+    }
+    const get = fetchHttpGet()
+    const err = await get('https://api.company-information.service.gov.uk/company/01234567', {}, 1000).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(HttpUnreachable)
+    expect((err as Error).message).toBe('net::ERR_PROXY_CONNECTION_FAILED')
+    expect((err as Error).cause).toBe(refused)
+
+    const client = new CompaniesHouseClient('k')
+    await expect(client.profile('01234567')).rejects.toMatchObject({
+      status: null,
+      message: 'Companies House couldn’t be reached (net::ERR_PROXY_CONNECTION_FAILED). Check the internet connection and try again.'
+    })
+  })
+
+  it('opens no connection of its own beside Chromium’s, which would go round the proxy', () => {
+    for (const file of ['src/main/integrations/companies-house/http.ts', 'src/main/integrations/companies-house/client.ts']) {
+      const code = readFileSync(resolve(__dirname, '../../..', file), 'utf8')
+      expect(code, file).not.toMatch(/from 'node:(https?|net|tls)'|require\('(node:)?(https?|net|tls)'\)/)
+    }
   })
 })
