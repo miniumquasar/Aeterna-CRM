@@ -1,0 +1,279 @@
+/**
+ * Client scoping for the compliance and AML channels (GAP-SC-09, P1.44):
+ * every client-scoped deadlines.*, hmrc.*, onboarding.*, aml.*, issues.*
+ * and audit.* channel, called as a member of staff the client isn't
+ * assigned to, as the one it is, as a manager and as a partner
+ * (proveClientScoping(), tests/helpers/access.ts). What a call needs is
+ * arranged on the client through the channels, signed in as a partner; a
+ * data issue is raised the way the other domains raise one, and the audit
+ * log's CSV is saved through a stand-in for the save dialog.
+ * onboarding.recheck is still pending in the access matrix: a member of
+ * staff's recheck tidies every client's marks (P1.44a).
+ * Made-up data only.
+ */
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, describe, it } from 'vitest'
+import type { Channel, Req, Res } from '@shared/ipc/contract'
+import { raiseIssue } from '@main/access/issues'
+import { setBackupPlatform } from '@main/backup/platform'
+import { clearSessionBindings } from '@main/ipc/context'
+import { clearHandlers } from '@main/ipc/registry'
+import { clearJobs } from '@main/jobs'
+import { checkClientScoping, proveClientScoping, type ScopeKit } from '../../helpers/access'
+import { actorFor } from '../../helpers/db'
+
+/** Where the audit log's CSV exports go: one folder for the file, removed at the end. */
+const exportsDir = mkdtempSync(join(tmpdir(), 'aeterna-access-'))
+let exported = 0
+
+afterEach(() => {
+  clearHandlers()
+  clearJobs()
+  clearSessionBindings()
+  setBackupPlatform(null)
+})
+
+afterAll(() => {
+  rmSync(exportsDir, { recursive: true, force: true })
+})
+
+/** Arranges a record through a channel, signed in as a partner. */
+async function seed<C extends Channel>(k: ScopeKit, channel: C, req: Req<C>): Promise<Res<C>> {
+  k.signInAs('partner')
+  return k.ipc.ok(channel, req)
+}
+
+const nameOf = (k: ScopeKit): string => (k.db.prepare('SELECT name FROM clients WHERE id = ?').get(k.clientId) as { name: string }).name
+
+/**
+ * The client's annual accounts for the year ended 31 Mar 2026 (open, due
+ * 31 Dec 2026), worked out from its year end, incorporation date and the
+ * accounts service.
+ */
+async function accounts(k: ScopeKit): Promise<number> {
+  await seed(k, 'clients.update', { id: k.clientId, values: { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02' } })
+  await seed(k, 'clients.saveService', { clientId: k.clientId, values: { service: 'accounts', frequency: 'annual' } })
+  const row = k.db.prepare("SELECT id FROM deadlines WHERE client_id = ? AND kind = 'accounts' AND status = 'open' ORDER BY due_date LIMIT 1").get(k.clientId) as { id: number } | undefined
+  if (!row) throw new Error('The accounts service gave the client no open accounts deadline.')
+  return row.id
+}
+
+/** A VAT return for the quarter to 30 Sep 2026, in the HMRC submissions log. */
+const submission = (k: ScopeKit) =>
+  seed(k, 'hmrc.save', { values: { clientId: k.clientId, kind: 'vat_return', periodEnd: '2026-09-30', submittedOn: '2026-10-20', reference: 'MADE-UP-0001' } })
+
+/** A low-risk check, its passport number sealed; `outcome` defaults to verified. */
+const check = (k: ScopeKit, outcome: 'verified' | 'pending' = 'verified') =>
+  seed(k, 'aml.save', {
+    values: {
+      clientId: k.clientId,
+      kind: 'cdd',
+      checkedOn: '2026-10-20',
+      riskLevel: 'low',
+      idType: 'passport',
+      idNumber: '533845612',
+      idExpiresOn: '2031-05-04',
+      verificationMethod: 'in_person',
+      pepOutcome: 'clear',
+      sanctionsOutcome: 'clear',
+      outcome
+    }
+  })
+
+/** A data issue on the client, as the reference checks raise one. */
+const issue = (k: ScopeKit): number =>
+  raiseIssue(
+    k.db,
+    { dedupeKey: `reference:client:${k.clientId}:utr`, source: 'reference_check', kind: 'utr_check', title: 'The UTR doesn’t pass its check', clientId: k.clientId, entity: 'client', entityId: k.clientId, field: 'utr' },
+    k.now()
+  ).id
+
+proveClientScoping({
+  // ── Deadlines ──
+  'deadlines.list': {
+    arrange: async (k) => {
+      await accounts(k)
+      return { due: 'all' }
+    },
+    shows: (list, k) => list.rows.some((r) => r.client.id === k.clientId)
+  },
+  'deadlines.summary': {
+    arrange: async (k) => {
+      await accounts(k)
+    },
+    shows: (summary, k) => summary.next?.client.id === k.clientId
+  },
+  'deadlines.forClient': {
+    arrange: async (k) => {
+      await accounts(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  'deadlines.get': { arrange: async (k) => ({ id: await accounts(k) }), shows: 'refused' },
+  'deadlines.markFiled': { arrange: async (k) => ({ id: await accounts(k), doneOn: '2026-10-30', reference: 'MADE-UP-CH-1' }), shows: 'refused' },
+  'deadlines.markNotNeeded': { arrange: async (k) => ({ id: await accounts(k), reason: 'Made-up reason: filed by the previous agent' }), shows: 'refused' },
+  'deadlines.reopen': {
+    arrange: async (k) => {
+      const id = await accounts(k)
+      await seed(k, 'deadlines.markFiled', { id, doneOn: '2026-10-30' })
+      return { id }
+    },
+    shows: 'refused'
+  },
+  'deadlines.assign': { arrange: async (k) => ({ ids: [await accounts(k)], userId: actorFor('partner').id }), shows: 'refused', minRole: 'manager' },
+  'deadlines.recheck': {
+    arrange: async (k) => {
+      await accounts(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+
+  // ── The HMRC submissions log ──
+  'hmrc.list': {
+    arrange: async (k) => {
+      await submission(k)
+      return {}
+    },
+    shows: (list, k) => list.rows.some((r) => r.client.id === k.clientId)
+  },
+  'hmrc.get': { arrange: async (k) => ({ id: (await submission(k)).submission.id }), shows: 'refused' },
+  'hmrc.save': { arrange: (k) => ({ values: { clientId: k.clientId, kind: 'vat_return', periodEnd: '2026-09-30', submittedOn: '2026-10-21' } }), shows: 'refused' },
+  // A record the practice must keep: partners only.
+  'hmrc.delete': { arrange: async (k) => ({ id: (await submission(k)).submission.id }), shows: 'refused', minRole: 'partner' },
+
+  // ── Onboarding gaps ──
+  'onboarding.gaps': { arrange: () => undefined, shows: (list, k) => list.rows.some((r) => r.client.id === k.clientId) },
+  'onboarding.forClient': { arrange: (k) => ({ clientId: k.clientId }), shows: 'refused' },
+  'onboarding.mark': { arrange: (k) => ({ clientId: k.clientId, requirement: 'email', status: 'provided' }), shows: 'refused' },
+  'onboarding.unmark': {
+    arrange: async (k) => {
+      await seed(k, 'onboarding.mark', { clientId: k.clientId, requirement: 'email', status: 'provided' })
+      return { clientId: k.clientId, requirement: 'email' }
+    },
+    shows: 'refused'
+  },
+
+  // ── AML checks ──
+  'aml.list': {
+    arrange: async (k) => {
+      await check(k)
+      return {}
+    },
+    shows: (list, k) => list.rows.some((r) => r.client.id === k.clientId)
+  },
+  // The client's check is awaiting evidence; the outsider's own client has none.
+  'aml.summary': {
+    arrange: async (k) => {
+      await check(k, 'pending')
+    },
+    shows: (summary) => summary.notVerified > 0
+  },
+  'aml.forClient': {
+    arrange: async (k) => {
+      await check(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  'aml.get': { arrange: async (k) => ({ id: (await check(k)).check.id }), shows: 'refused' },
+  'aml.save': {
+    arrange: (k) => ({ values: { clientId: k.clientId, kind: 'review', checkedOn: '2026-10-21', riskLevel: 'medium', outcome: 'verified' } }),
+    shows: 'refused'
+  },
+  // Partners only, and only once five years have passed since the relationship ended.
+  'aml.delete': {
+    arrange: async (k) => {
+      const { id } = (await check(k)).check
+      k.db.prepare("UPDATE clients SET status = 'former_client', relationship_ended_on = '2020-03-31' WHERE id = ?").run(k.clientId)
+      return { id }
+    },
+    shows: 'refused',
+    minRole: 'partner'
+  },
+  'aml.reveal': { arrange: async (k) => ({ id: (await check(k)).check.id }), shows: 'refused' },
+
+  // ── Data issues ──
+  'issues.list': {
+    arrange: (k) => {
+      issue(k)
+      return {}
+    },
+    shows: (list, k) => list.rows.some((r) => r.client?.id === k.clientId)
+  },
+  // The outsider's own client has no issues, and staff don't see the practice's own.
+  'issues.summary': {
+    arrange: (k) => {
+      issue(k)
+    },
+    shows: (summary) => summary.open > 0
+  },
+  'issues.get': { arrange: (k) => ({ id: issue(k) }), shows: 'refused' },
+  'issues.setStatus': { arrange: (k) => ({ ids: [issue(k)], status: 'in_progress' }), shows: 'refused' },
+  'issues.setNote': { arrange: (k) => ({ id: issue(k), note: 'Made-up note: asked the client for the letter' }), shows: 'refused' },
+
+  // ── The audit log: managers and partners ──
+  'audit.list': {
+    arrange: async (k) => {
+      await seed(k, 'clients.update', { id: k.clientId, values: { notes: 'Year end to move' } })
+      return {}
+    },
+    shows: (page, k) => page.entries.some((e) => e.client?.id === k.clientId),
+    minRole: 'manager'
+  },
+  // The answer says where the file went; the file shows the client's entries.
+  'audit.exportCsv': {
+    arrange: async (k) => {
+      await seed(k, 'clients.update', { id: k.clientId, values: { notes: 'Year end to move' } })
+      const path = join(exportsDir, `audit-${++exported}.csv`)
+      setBackupPlatform({
+        chooseFolder: async () => null,
+        chooseBackupFile: async () => null,
+        chooseSavePath: async () => path,
+        openPath: async () => '',
+        renderPdf: async () => Buffer.alloc(0),
+        printHtml: async () => false,
+        notify: () => undefined,
+        relaunch: () => undefined
+      })
+      return {}
+    },
+    shows: (r, k) => r.saved && r.path !== null && readFileSync(r.path, 'utf8').includes(nameOf(k)),
+    minRole: 'manager'
+  }
+})
+
+describe('client scoping, by a second route', () => {
+  it('hmrc.list keeps a member of staff to the clients assigned to them when asked for one client', () =>
+    checkClientScoping('hmrc.list', {
+      arrange: async (k) => {
+        await submission(k)
+        return { clientId: k.clientId }
+      },
+      shows: (list, k) => list.rows.some((r) => r.client.id === k.clientId)
+    }))
+
+  it('hmrc.save keeps a member of staff to the clients assigned to them when changing a submission', () =>
+    checkClientScoping('hmrc.save', {
+      arrange: async (k) => ({ id: (await submission(k)).submission.id, values: { reference: 'MADE-UP-0002' } }),
+      shows: 'refused'
+    }))
+
+  it('aml.save keeps a member of staff to the clients assigned to them when changing a check', () =>
+    checkClientScoping('aml.save', {
+      arrange: async (k) => ({ id: (await check(k)).check.id, values: { notes: 'Made-up note: seen again' } }),
+      shows: 'refused'
+    }))
+
+  it('issues.list keeps a member of staff to the clients assigned to them when asked for one client', () =>
+    checkClientScoping('issues.list', {
+      arrange: (k) => {
+        issue(k)
+        return { clientId: k.clientId }
+      },
+      shows: (list, k) => list.rows.some((r) => r.client?.id === k.clientId)
+    }))
+})
