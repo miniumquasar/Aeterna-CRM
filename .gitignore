@@ -15,3 +15,6 @@ database-key.json
 .DS_Store
 *.tsbuildinfo
 .vite/
+
+# Python bytecode from tools/plan-runner
+__pycache__/
