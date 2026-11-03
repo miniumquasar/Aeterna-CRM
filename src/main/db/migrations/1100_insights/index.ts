@@ -5,5 +5,6 @@
  */
 import type { Migration } from '../../migrate'
 import { migration1101NotificationSeen } from './1101_notification_seen'
+import { migration1102NotificationClient } from './1102_notification_client'
 
-export const insightsMigrations: readonly Migration[] = [migration1101NotificationSeen]
+export const insightsMigrations: readonly Migration[] = [migration1101NotificationSeen, migration1102NotificationClient]

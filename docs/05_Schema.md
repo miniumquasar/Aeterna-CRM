@@ -148,7 +148,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | comms | 0800–0899 | `0800_comms/` | `0801_comms` | `communications`, `email_templates` (seeded), `documents` | — |
 | references | 0900–0999 | `0900_references/` | `0901_references` | `practice_identifiers`, `client_identifiers`, `agent_authorisations`, `vault_keys`, `credential_consents`, `credential_vault`, `credential_secrets` | — |
 | import | 1000–1099 | `1000_import/` | `1001_import` | `import_batches`, `import_links`, `import_changes` | — |
-| insights | 1100–1149 | `1100_insights/` | `1101_notification_seen` | `notification_seen` | `notifications` (2 indexes) |
+| insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102) |
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages` | — |
 
@@ -2579,7 +2579,7 @@ Indexes:
 |---|---|
 | Purpose | What each person has been told about — deadlines, follow-ups, renewals, backups, the licence — and when it was marked done. Exactly one of `recipient_id` or `audience`. `subject_key` (e.g. `deadline:42`) lets a notification be marked done automatically (`src/main/access/notify.ts`). |
 | Grain | One row per notification to a person or audience. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `1101_notification_seen` (adds indexes `notifications_audience`, `notifications_kind`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `1101_notification_seen` (adds indexes `notifications_audience`, `notifications_kind`) and `1102_notification_client` (adds index `notifications_client`, P1.33) |
 | Owning domain | core (`src/main/access/notify.ts`); screens and scheduler by insights |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -2618,13 +2618,14 @@ Foreign keys:
 | Column | References | ON DELETE | ON UPDATE | Why |
 |---|---|---|---|---|
 | `recipient_id` | `users.id` | CASCADE | NO ACTION | A person's notifications go with them. |
-| `client_id` | `clients.id` | CASCADE | NO ACTION | A client's notifications go with it. **No index on `client_id`** (GAP-SC-03). |
+| `client_id` | `clients.id` | CASCADE | NO ACTION | A client's notifications go with it, found through `notifications_client`. |
 
 Indexes:
 
 | Index | Columns | Unique | Partial (WHERE) | Serves |
 |---|---|---|---|---|
 | `notifications_audience` | audience, done_at |  | `audience IS NOT NULL` | The bell: a person's audiences' notifications (1101 comment). |
+| `notifications_client` | client_id |  | `client_id IS NOT NULL` | Deleting a client: the CASCADE finds its notifications by index instead of scanning the table (1102; GAP-SC-03, R-11). `tests/main/schema.test.ts` (*the index a client delete walks*) checks the query plan and the delete's foreign-key action. |
 | `notifications_kind` | kind, done_at |  |  | Notifications by kind (scheduler). |
 | `notifications_open_subject` | subject_key |  | `done_at IS NULL` | Marking open notifications done when their subject is dealt with (`completeSubject()`). |
 | `notifications_recipient` | recipient_id, done_at |  |  | A person's own notifications, open or done. |
@@ -3175,7 +3176,7 @@ The import engine seals and opens with the same contexts (`src/main/import/core/
 |---|---|---|---|---|
 | GAP-SC-01 | Type safety | A schema description and one row type per table are generated from a freshly migrated database and checked in, with a staleness test (`schema.generated.ts`, P1.28), but the services still use ~60 hand-written `…Row` interfaces cast with `as`, so the compiler cannot see a renamed or retyped column (§3.4). | A schema description generated from a freshly migrated database, checked in, with a staleness test; row types derived from it or a typed query layer. | Medium |
 | GAP-SC-02 | Type safety | Enum lists in migrations are module-private copies of TypeScript unions with no test that they agree. `0801_comms.ts` still imports `DEFAULT_TEMPLATES`; it is released, so it is left as it shipped (OD-59 (b)), and `tests/main/schema.test.ts` pins its seed against a literal copy (`tests/fixtures/email-templates-0801.json`), so a change to that constant fails the test rather than changing a fresh install's seed (P1.25; §3.4). | A test per CHECK list comparing it with its union; new migrations seed from data written into the migration; 0801's seed stays pinned by its test. | Low |
-| GAP-SC-03 | Indexes | No index on two foreign keys that a client deletion walks: `notifications.client_id` (CASCADE) and `assistant_conversations.client_id` (SET NULL); each client delete scans those tables. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`, `backups.made_by`/`tested_by`, `recovery_sheets.user_id`, `licence_keys.entered_by`) — rare (person removal only); so does SQLite's own ON DELETE handling of the 68 unindexed `*_by` columns on `users` when a person is removed. `payroll_schemes.payroll_contact_id`, `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are also unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
+| GAP-SC-03 | Indexes | No index on two foreign keys that a client deletion walks: `notifications.client_id` (CASCADE; indexed since P1.33 by `1102_notification_client`) and `assistant_conversations.client_id` (SET NULL); each client delete scans the tables still unindexed. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`, `backups.made_by`/`tested_by`, `recovery_sheets.user_id`, `licence_keys.entered_by`) — rare (person removal only); so does SQLite's own ON DELETE handling of the 68 unindexed `*_by` columns on `users` when a person is removed. `payroll_schemes.payroll_contact_id`, `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are also unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
 | GAP-SC-04 | Indexes | No test asserts that every foreign key has a covering index or a recorded reason not to. | A schema test listing foreign keys without a leading index, against an allow-list with reasons. | Low |
 | GAP-SC-05 | Orphans | `ch_company_state` (keyed by company number, no foreign key) keeps a row after the client is deleted or its number changes; polymorphic references (`audit_log`, `data_issues`, `import_links`, `import_changes`) have no referential check by design. | A documented clean-up for `ch_company_state` rows no client references, or a statement that they are kept on purpose. | Low |
 | GAP-SC-06 | Value checks | Instants (`*_at`) have no shape CHECK; `import_batches.plan_date` is a civil date by comment with no `dateCheck`; tax years check shape only (`2026-99` passes). | `CHECK` on instants (`GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z'`), `dateCheck('plan_date')`, and a tax-year rule that the second part is the first plus one, in a new migration (table rebuild with `foreignKeys: 'off'`). | Low |

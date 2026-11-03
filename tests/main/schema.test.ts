@@ -55,6 +55,29 @@ describe('the core schema', () => {
 })
 
 /**
+ * Deleting a client deletes its notifications (ON DELETE CASCADE), and SQLite
+ * finds them by client_id. Without 1102_notification_client's index that
+ * scans the whole table on every client delete (GAP-SC-03, R-11).
+ */
+describe('the index a client delete walks', () => {
+  it("finds a client's notifications through notifications_client", () => {
+    const { db } = createTestDb()
+    const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM notifications WHERE client_id = ?').all(1) as Array<{ detail: string }>
+    expect(plan.map((step) => step.detail)).toEqual([expect.stringMatching(/^SEARCH notifications USING (COVERING )?INDEX notifications_client \(client_id=\?\)$/)])
+  })
+
+  it('opens that index in the foreign-key action of DELETE FROM clients', () => {
+    const { db } = createTestDb()
+    const root = db.prepare("SELECT rootpage FROM sqlite_schema WHERE type = 'index' AND name = 'notifications_client'").pluck().get() as number | undefined
+    expect(root, 'the index notifications_client exists').toBeGreaterThan(0)
+    // EXPLAIN lists the delete's foreign-key actions as sub-programs, each opening the tables and indexes it reads by root page.
+    const program = db.prepare('EXPLAIN DELETE FROM clients WHERE id = ?').all(1) as Array<{ opcode: string; p2: number; p3: number }>
+    const opened = program.filter((op) => (op.opcode === 'OpenRead' || op.opcode === 'OpenWrite') && op.p3 === 0).map((op) => op.p2)
+    expect(opened).toContain(root)
+  })
+})
+
+/**
  * 0801_comms is released, yet it seeds the built-in templates from
  * DEFAULT_TEMPLATES in @shared/contracts/comms rather than from data written
  * into the migration (GAP-SC-02). It stays exactly as it shipped (OD-59 (b));

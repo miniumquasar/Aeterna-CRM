@@ -1165,6 +1165,7 @@ export const SCHEMA: readonly TableDescription[] = [
     ],
     indexes: [
       { name: 'notifications_audience', unique: false, origin: 'index', columns: ['audience', 'done_at'], partial: true, sql: 'CREATE INDEX notifications_audience ON notifications(audience, done_at) WHERE audience IS NOT NULL' },
+      { name: 'notifications_client', unique: false, origin: 'index', columns: ['client_id'], partial: true, sql: 'CREATE INDEX notifications_client ON notifications(client_id) WHERE client_id IS NOT NULL' },
       { name: 'notifications_kind', unique: false, origin: 'index', columns: ['kind', 'done_at'], partial: false, sql: 'CREATE INDEX notifications_kind ON notifications(kind, done_at)' },
       { name: 'notifications_open_subject', unique: false, origin: 'index', columns: ['subject_key'], partial: true, sql: 'CREATE INDEX notifications_open_subject ON notifications(subject_key) WHERE done_at IS NULL' },
       { name: 'notifications_recipient', unique: false, origin: 'index', columns: ['recipient_id', 'done_at'], partial: false, sql: 'CREATE INDEX notifications_recipient ON notifications(recipient_id, done_at)' },
