@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { matches, words } from '@main/records/work/common'
-import { INVOICE_FILTERS, INVOICE_STANDINGS, type InvoiceFilter, type InvoiceListQuery, type InvoiceRow, type InvoiceStanding } from '@shared/contracts/work'
+import { INVOICE_FILTERS, INVOICE_STANDINGS, type InvoiceFilter, type InvoiceListQuery, type InvoiceRow, type InvoiceStanding, type ReceiptListQuery, type ReceiptRow } from '@shared/contracts/work'
 import { TODAY, manager, partner, practice, resetPlatform, staff, fakePlatform, type Practice } from './helpers'
 
 /** The chips as they were worked out in JavaScript before P2.16. */
@@ -31,6 +31,17 @@ function listedInJs(all: InvoiceRow[], filter: InvoiceFilter, search: string): {
   const base = all.filter((r) => matches([r.number ?? 'draft', r.client.name, r.client.code, r.reference ?? '', r.creditsInvoice?.number ?? ''].join(' '), query))
   const counts = Object.fromEntries(INVOICE_FILTERS.map((f) => [f, base.filter((r) => inFilter(r.standing, f)).length])) as Record<InvoiceFilter, number>
   return { ids: base.filter((r) => inFilter(r.standing, filter)).map((r) => r.id), counts }
+}
+
+/**
+ * Billing's receipts as they were worked out in JavaScript before P2.17,
+ * from every receipt the other filters find (newest first), kept here as the
+ * rule SQL must agree with.
+ */
+function receiptsInJs(all: ReceiptRow[], search: string): { ids: number[]; totalPence: number } {
+  const query = words(search)
+  const rows = all.filter((r) => matches([r.client.name, r.client.code, r.reference ?? '', r.invoice?.number ?? '', r.notes ?? ''].join(' '), query))
+  return { ids: rows.map((r) => r.id), totalPence: rows.reduce((s, r) => s + r.amountPence, 0) }
 }
 
 const line =(description: string, netPence: number, vatRate: 'standard' | 'reduced' | 'zero' | 'exempt' = 'standard'): { description: string; netPence: number; vatRate: typeof vatRate } => ({ description, netPence, vatRate })
@@ -519,6 +530,110 @@ describe('receipts', () => {
     const changed = await p.ok('staff', 'receipts.save', { id: r.id, values: { reference: 'CARD 9' } })
     expect(changed.reference).toBe('CARD 9')
     expect(p.audit('receipts.update')[0].summary).toBe('Changed the receipt of £120.00 from Alder Bakeries Ltd (reference)')
+  })
+
+  it('searches and filters in SQL exactly as the old JavaScript did: client, reference, invoice number and notes', async () => {
+    const elan = await p.client('Café Élan & Co (No. 2)', { assignedToId: staff.id })
+    const issued = async (clientId: number, description: string, netPence: number): Promise<number> => {
+      const id = (await p.ok('manager', 'invoices.save', { values: { clientId, lines: [line(description, netPence, 'zero')] } })).invoice.id
+      await p.ok('manager', 'invoices.issue', { id })
+      return id
+    }
+    const received = (clientId: number, invoiceId: number | null, receivedOn: string, amountPence: number, more: { reference?: string; notes?: string; method?: 'card' | 'cheque' } = {}): Promise<unknown> =>
+      p.ok('manager', 'receipts.save', { values: { clientId, invoiceId, receivedOn, amountPence, ...more } })
+    const accounts = await issued(alder, 'Annual accounts', 100000)
+    const advice = await issued(cedar, 'Advice', 50000)
+    const elanAccounts = await issued(elan, 'Accounts', 60000)
+    await received(alder, accounts, '2026-10-20', 40000, { reference: 'BACS 123 – café', notes: 'Part payment (Oct)' })
+    await received(alder, null, '2026-09-01', 15000, { reference: 'PO 77' })
+    await received(alder, null, TODAY, -2000, { notes: 'Overpaid R&D' })
+    await received(alder, accounts, '2026-10-20', 10000, { method: 'cheque' })
+    await received(cedar, advice, '2026-10-01', 20000, { method: 'card', reference: 'CARD 9' })
+    await received(cedar, null, '2026-08-15', 5000, { notes: 'Café float' })
+    await received(elan, elanAccounts, TODAY, 60000, { reference: 'Élan – Q3 (No. 2)' })
+    await received(elan, null, '2026-07-01', 2500)
+
+    const everything = (await p.ok('manager', 'receipts.list', { limit: 2000 })).rows
+    expect(everything).toHaveLength(8)
+    const codes = [...new Set(everything.map((r) => r.client.code))]
+    const searches = ['', '  –  ', 'inv', 'inv 0001', 'INV-0002', '0003', 'café', 'CAFÉ', 'cafe', 'élan', 'no 2', 'po 77', 'r&d', 'r d', 'q3', 'bacs', 'card 9', 'overpaid', 'part payment oct', 'oct part', 'alder', 'cedar ltd', 'ltd', 'zzz', ...codes]
+    const options: ReceiptListQuery[] = [{}, { clientId: alder }, { invoiceId: accounts }, { from: '2026-09-01' }, { to: '2026-10-01' }, { from: '2026-08-01', to: '2026-10-20' }]
+    let found = 0
+    for (const role of ['manager', 'staff'] as const) {
+      for (const o of options) {
+        const all = (await p.ok(role, 'receipts.list', { ...o, limit: 2000 })).rows
+        for (const search of searches) {
+          const got = await p.ok(role, 'receipts.list', { ...o, search })
+          const want = receiptsInJs(all, search)
+          const label = JSON.stringify({ role, ...o, search })
+          expect(got.rows.map((r) => r.id), label).toEqual(want.ids)
+          expect(got.total, label).toBe(want.ids.length)
+          expect(got.totalPence, label).toBe(want.totalPence)
+          found += got.total
+        }
+      }
+    }
+    expect(found).toBeGreaterThan(300)
+    // Not vacuous: each part of a receipt is found, newest first (the same day in the order recorded, latest first), and the scope holds.
+    const amounts = async (q: ReceiptListQuery, role: 'manager' | 'staff' = 'manager'): Promise<number[]> => (await p.ok(role, 'receipts.list', q)).rows.map((r) => r.amountPence)
+    expect(await amounts({})).toEqual([60000, -2000, 10000, 40000, 20000, 15000, 5000, 2500])
+    expect(await amounts({ search: 'café' })).toEqual([60000, 40000, 5000, 2500])
+    expect(await amounts({ search: 'inv 0001' })).toEqual([10000, 40000])
+    expect(await amounts({ search: 'overpaid r&d' })).toEqual([-2000])
+    expect(await amounts({ search: 'oct part' })).toEqual([40000])
+    expect(await amounts({ search: 'café' }, 'staff')).toEqual([60000, 40000, 2500])
+    expect(await amounts({ from: '2026-08-01', to: '2026-10-01' })).toEqual([20000, 15000, 5000])
+    expect((await p.ok('staff', 'receipts.list', { search: 'ltd' })).totalPence).toBe(63000)
+  })
+
+  it('counts, adds up and pages in SQL: 20,050 matching receipts total 20,050, and page 2 starts where page 1 ends', async () => {
+    // Receipt i: received up to 399 days before today, a refund when i % 7 = 0, notes on every eleventh.
+    const fill = p.db.prepare(`
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+      INSERT INTO receipts (client_id, received_on, amount_pence, method, reference, notes)
+      SELECT ?, date('2026-10-27', '-' || (i % 400) || ' days'),
+        CASE WHEN i % 7 = 0 THEN -(100 + i) ELSE 1000 + i END,
+        CASE WHEN i % 3 = 0 THEN 'bank_transfer' END,
+        ? || ' ' || i,
+        CASE WHEN i % 11 = 0 THEN 'Paid late' END
+      FROM n`)
+    fill.run(20_050, alder, 'Monthly standing order')
+    fill.run(30, cedar, 'Advice fee')
+    type Stored = { id: number; receivedOn: string; pence: number; notes: string | null }
+    const stored = p.db.prepare("SELECT id, received_on AS receivedOn, amount_pence AS pence, notes FROM receipts WHERE reference LIKE 'Monthly standing order %'").all() as Stored[]
+    expect(stored).toHaveLength(20_050)
+    // Newest first, then the order they were recorded, latest first.
+    const newest = [...stored].sort((a, b) => (a.receivedOn < b.receivedOn ? 1 : a.receivedOn > b.receivedOn ? -1 : 0) || b.id - a.id)
+    const page = (rows: Stored[], offset: number, limit: number): number[] => rows.slice(offset, offset + limit).map((r) => r.id)
+    const sum = (rows: Stored[]): number => rows.reduce((s, r) => s + r.pence, 0)
+
+    const first = await p.ok('manager', 'receipts.list', { search: 'standing order', limit: 2000 })
+    expect(first.total).toBe(20_050)
+    expect(first.totalPence).toBe(sum(stored))
+    expect(first.rows.map((r) => r.id)).toEqual(page(newest, 0, 2000))
+    const second = await p.ok('manager', 'receipts.list', { search: 'standing order', limit: 2000, offset: 2000 })
+    expect(second.total).toBe(20_050)
+    expect(second.totalPence).toBe(sum(stored))
+    expect(second.rows.map((r) => r.id)).toEqual(page(newest, 2000, 2000))
+    expect(new Set([...first.rows, ...second.rows].map((r) => r.id)).size).toBe(4000)
+    const last = await p.ok('manager', 'receipts.list', { search: 'standing order', limit: 2000, offset: 20_000 })
+    expect(last.rows.map((r) => r.id)).toEqual(page(newest, 20_000, 2000))
+    expect(last.rows).toHaveLength(50)
+    expect(await p.ok('manager', 'receipts.list', { search: 'standing order', offset: 20_050 })).toMatchObject({ rows: [], total: 20_050, totalPence: sum(stored) })
+
+    // A narrower search and date range is counted, added up and paged in SQL too.
+    const late = newest.filter((r) => r.notes !== null && r.receivedOn >= '2026-01-01' && r.receivedOn <= '2026-06-30')
+    const lateList = await p.ok('manager', 'receipts.list', { search: 'monthly late', from: '2026-01-01', to: '2026-06-30', limit: 100, offset: 100 })
+    expect(lateList.total).toBe(late.length)
+    expect(lateList.totalPence).toBe(sum(late))
+    expect(lateList.rows.map((r) => r.id)).toEqual(page(late, 100, 100))
+
+    // The scope still holds, and a page can't start before the first.
+    expect((await p.ok('manager', 'receipts.list', {})).total).toBe(20_080)
+    expect((await p.ok('manager', 'receipts.list', { search: 'advice' })).total).toBe(30)
+    expect((await p.ok('staff', 'receipts.list', { search: 'advice' })).total).toBe(0)
+    expect((await p.ok('staff', 'receipts.list', {})).total).toBe(20_050)
+    expect((await p.refused('manager', 'receipts.list', { offset: -1 })).field).toBe('offset')
   })
 
   it('lets only a partner delete a receipt, and keeps the client while receipts exist', async () => {

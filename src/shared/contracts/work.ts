@@ -571,17 +571,21 @@ export interface ReceiptRow {
 export interface ReceiptListQuery {
   clientId?: number | null
   invoiceId?: number | null
-  /** The client's name or code, a reference, an invoice number. */
+  /** The client's name or code, a reference, the invoice's number, or the notes. */
   search?: string
   from?: CivilDate | null
   to?: CivilDate | null
+  /** Default 500, at most 2,000. */
   limit?: number
+  /** The receipts to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export interface ReceiptList {
   rows: ReceiptRow[]
+  /** Every receipt the filters and search find, not only the page in `rows`. */
   total: number
-  /** The rows' amounts added up. */
+  /** The amounts of every receipt the filters and search find added up, not only the page's. */
   totalPence: number
   canDelete: boolean
 }
