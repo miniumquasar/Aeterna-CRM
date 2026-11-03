@@ -35,7 +35,10 @@
  *                the deadline's notifications done. Accounts, CT600, VAT,
  *                SA100, SA800, SA900 and P11D can't be marked filed, or
  *                have a submission linked, on or before their period's end
- *                (refuseEarlyFiling, the filing guard).
+ *                (refuseEarlyFiling, the filing guard). A confirmation
+ *                statement marked filed takes the date it was made up to as
+ *                its period end, in the same transaction (madeUpToOf,
+ *                C15.5c), so the next review period runs from it.
  *   who          a deadline's assignee starts as the client's, and follows
  *                the client when it is given to someone else (a retired one
  *                too, so it comes back with the right person).
@@ -75,7 +78,7 @@ import { assertClientAccess, clientScopeSql, requireRole } from '../../access/po
 import type { Db } from '../../db/connection'
 import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
-import { oneOf, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
+import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, clientFactsRow, deadlineFacts, loadFacts, type ClientFacts, type ClientFactsRow } from './facts'
 
 /** New deadlines are added when due from CREATE_LOOKBACK_DAYS ago to CREATE_HORIZON_DAYS ahead (the plan's rule). */
@@ -822,6 +825,44 @@ export function refuseEarlyFiling(kind: DeadlineKind, periodEnd: CivilDate, file
   if (early) throw early.running ? conflict(early.message, deadlineField) : invalid(early.message, dateField)
 }
 
+/**
+ * The date a confirmation statement marked filed was made up to, its
+ * confirmation date (C15.5c; CA 2006 s853A: the next review period runs from
+ * the date actually used): the date given, or the earlier of its period end
+ * and the day it was filed. It must be after the date the one before it was
+ * made up to (the latest confirmation statement already marked filed whose
+ * period ends before this one's), and not after the day it was filed; and
+ * no other deadline of the client's may already be on that key. Null for
+ * any other kind, which has no such date.
+ */
+function madeUpToOf(db: Db, r: DeadlineDbRow, value: unknown, doneOn: CivilDate): CivilDate | null {
+  const label = 'The date it was made up to'
+  if (r.kind !== 'confirmation_statement') {
+    if (value !== undefined && value !== null && value !== '') throw invalid(`${DEADLINE_KIND_INFO[r.kind].label} isn’t a confirmation statement, so it has no made-up-to date.`, 'madeUpTo')
+    return null
+  }
+  const madeUpTo = optionalDate(value, 'madeUpTo', label) ?? (compareDates(r.period_end, doneOn) < 0 ? r.period_end : doneOn)
+  if (compareDates(madeUpTo, doneOn) > 0) throw invalid(`${label} can’t be after the day it was filed, ${formatCivilDate(doneOn)}.`, 'madeUpTo')
+  const previous = (
+    db
+      .prepare("SELECT max(period_end) AS at FROM deadlines WHERE client_id = ? AND kind = 'confirmation_statement' AND status = 'filed' AND id <> ? AND period_end < ?")
+      .get(r.client_id, r.id, r.period_end) as { at: string | null }
+  ).at
+  if (previous !== null && compareDates(madeUpTo, previous) <= 0) {
+    throw invalid(`${label} must be after ${formatCivilDate(previous)}, the date the one before it was made up to.`, 'madeUpTo')
+  }
+  if (madeUpTo !== r.period_end) {
+    const used = db.prepare('SELECT status FROM deadlines WHERE client_id = ? AND kind = ? AND period_end = ? AND source = ? AND id <> ?').get(r.client_id, r.kind, madeUpTo, r.source, r.id) as
+      | { status: DeadlineStatus }
+      | undefined
+    if (used) {
+      const status = used.status === 'open' ? 'open' : used.status === 'filed' ? doneWord(r.kind) : 'not needed'
+      throw conflict(`There’s already a confirmation statement made up to ${formatCivilDate(madeUpTo)} for ${r.client_name} (${status}), so this one can’t be made up to that date too.`, 'madeUpTo')
+    }
+  }
+  return madeUpTo
+}
+
 export function markFiled(db: Db, actor: Actor, req: MarkFiledInput | undefined, now: Date): DeadlineChangeResult {
   const body = record(req)
   const id = requiredId(body.id, 'id', 'The deadline')
@@ -834,19 +875,15 @@ export function markFiled(db: Db, actor: Actor, req: MarkFiledInput | undefined,
     const doneOn = requiredDate(body.doneOn, 'doneOn', `The date it was ${word}`)
     noFuture(doneOn, today, 'doneOn', `The date it was ${word}`)
     refuseEarlyFiling(before.kind, before.period_end, doneOn, today, 'doneOn')
+    const madeUpTo = madeUpToOf(db, before, body.madeUpTo, doneOn)
+    const moved = madeUpTo !== null && madeUpTo !== before.period_end
     const reference = optionalText(body.reference, 'reference', 'The reference', { max: LIMITS.reference })
     const note = optionalText(body.note, 'note', 'The note', { max: LIMITS.note })
     const at = now.toISOString()
-    db.prepare("UPDATE deadlines SET status = 'filed', done_on = ?, reference = ?, note = ?, not_needed_reason = NULL, done_by = ?, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
-      doneOn,
-      reference,
-      note ?? before.note,
-      actor.id,
-      at,
-      at,
-      actor.id,
-      id
-    )
+    // A confirmation statement's period end becomes the date it was made up to, before anything works the client's deadlines out again.
+    db.prepare(
+      "UPDATE deadlines SET status = 'filed', period_end = ?, done_on = ?, reference = ?, note = ?, not_needed_reason = NULL, done_by = ?, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ?"
+    ).run(madeUpTo ?? before.period_end, doneOn, reference, note ?? before.note, actor.id, at, at, actor.id, id)
     let logged: number | null = null
     if (body.submission !== undefined && body.submission !== null) {
       if (!info.submission) throw invalid(`${info.label} isn’t an HMRC return, so it can’t go in the HMRC submissions log.`, 'submission')
@@ -886,14 +923,15 @@ export function markFiled(db: Db, actor: Actor, req: MarkFiledInput | undefined,
         entity: 'deadline',
         entityId: id,
         clientId: before.client_id,
-        summary: `Marked the ${what(before)} for ${before.client_name} ${word} on ${formatCivilDate(doneOn)}`,
+        summary: `Marked the ${what(before)} for ${before.client_name} ${word} on ${formatCivilDate(doneOn)}${moved ? `: made up to ${formatCivilDate(madeUpTo)}, not ${formatCivilDate(before.period_end)}` : ''}`,
         before: auditable(before),
         after: auditable(after)
       },
       now
     )
     completeSubject(db, deadlineSubjectKey(id), now)
-    return { deadline: toRow(after, actor, today), note: logged ? 'It’s in the HMRC submissions log too.' : null }
+    const said = logged ? 'It’s in the HMRC submissions log too.' : moved ? `It was made up to ${formatCivilDate(madeUpTo)}, so the next review period starts the day after.` : null
+    return { deadline: toRow(after, actor, today), note: said }
   })()
 }
 
