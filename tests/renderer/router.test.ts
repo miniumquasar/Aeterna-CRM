@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { hashToLocation, locationToHash, navigate, useRouter } from '@renderer/stores/router'
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hashToLocation, installHashSync, locationToHash, navigate, recallRoute, rememberRoute, useRouter } from '@renderer/stores/router'
 import { ROUTES, ROUTE_IDS } from '@renderer/navigation/routes'
 import { NAV_GROUPS, navFor } from '@renderer/navigation/nav'
 
@@ -56,5 +57,62 @@ describe('the router', () => {
     expect(useRouter.getState().back.map((l) => l.id)).toEqual(['home'])
     navigate('settings', { section: 'appearance' })
     expect(useRouter.getState().back).toHaveLength(1)
+  })
+})
+
+describe('old HMRC & AML addresses (OD-63)', () => {
+  // The one screen with an HMRC and an AML tab became two screens: its addresses and remembered routes
+  // open the screen their tab went to, and keep working once the old route is gone.
+  const OLD = [
+    { hash: '#/hmrcAml?tab=aml', params: { tab: 'aml' }, opens: 'aml' },
+    { hash: '#/hmrcAml?tab=hmrc', params: { tab: 'hmrc' }, opens: 'hmrc' },
+    { hash: '#/hmrcAml', params: {}, opens: 'hmrc' }
+  ] as const
+
+  afterEach(() => {
+    window.history.replaceState(null, '', window.location.pathname)
+    window.localStorage.clear()
+  })
+
+  it.each(OLD)('opens $hash as $opens at start', async ({ hash, opens }) => {
+    window.history.replaceState(null, '', hash)
+    vi.resetModules()
+    const fresh = await import('@renderer/stores/router')
+    expect(fresh.useRouter.getState().location).toEqual({ id: opens, params: {} })
+  })
+
+  it.each(OLD)('opens $hash as $opens when the address changes to it', async ({ hash, opens }) => {
+    const stop = installHashSync()
+    try {
+      expect(window.location.hash).toBe('#/home')
+      window.location.hash = hash
+      await vi.waitFor(() => expect(useRouter.getState().location).toEqual({ id: opens, params: {} }))
+      expect(window.location.hash).toBe(`#/${opens}`)
+    } finally {
+      stop()
+    }
+  })
+
+  it.each(OLD)('opens the remembered $hash as $opens', ({ params, opens }) => {
+    // Saved by an earlier version, when hmrcAml was a route.
+    window.localStorage.setItem('aeterna.lastRoute.7', JSON.stringify({ id: 'hmrcAml', params }))
+    expect(recallRoute(7)).toEqual({ id: opens, params: {} })
+  })
+
+  it('opens HMRC for any other tab, and drops only the tab', () => {
+    expect(hashToLocation('#/hmrcAml?tab=returns')).toEqual({ id: 'hmrc', params: {} })
+    expect(hashToLocation('#/hmrcAml?tab=aml&clientId=3')).toEqual({ id: 'aml', params: { clientId: 3 } })
+  })
+
+  it('leaves every other address and remembered route as it was', () => {
+    expect(hashToLocation('#/hmrc')).toEqual({ id: 'hmrc', params: {} })
+    expect(hashToLocation('#/aml?tab=hmrc')).toEqual({ id: 'aml', params: { tab: 'hmrc' } })
+    expect(hashToLocation('#/clientFile?clientId=42&tab=aml')).toEqual({ id: 'clientFile', params: { clientId: 42, tab: 'aml' } })
+    expect(hashToLocation('#/hmrcaml?tab=aml')).toBeNull()
+    rememberRoute(7, { id: 'clientFile', params: { clientId: 42, tab: 'aml' } })
+    expect(recallRoute(7)).toEqual({ id: 'clientFile', params: { clientId: 42, tab: 'aml' } })
+    window.localStorage.setItem('aeterna.lastRoute.7', JSON.stringify({ id: 'nowhere', params: { tab: 'aml' } }))
+    expect(recallRoute(7)).toBeNull()
+    expect(recallRoute(8)).toBeNull()
   })
 })
