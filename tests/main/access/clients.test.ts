@@ -4,9 +4,8 @@
  * isn't assigned to, as the one it is, as a manager and as a partner
  * (proveClientScoping(), tests/helpers/access.ts). What a call needs is
  * arranged on the client through the channels, signed in as a partner.
- * clients.quickAdd waits in the matrix's pending list for P1.43b; a code
- * already taken names the client holding it only to someone who may see
- * that client (P1.43a).
+ * A code already taken names the client holding it only to someone who may
+ * see that client (P1.43a).
  * Made-up data only.
  */
 import { afterEach, describe, expect, it } from 'vitest'
@@ -31,6 +30,7 @@ async function seed<C extends Channel>(k: ScopeKit, channel: C, req: Req<C>): Pr
 }
 
 const nameOf = (k: ScopeKit): string => (k.db.prepare('SELECT name FROM clients WHERE id = ?').get(k.clientId) as { name: string }).name
+const assigneeOf = (k: ScopeKit, id: number): number | null => (k.db.prepare('SELECT assigned_to FROM clients WHERE id = ?').get(id) as { assigned_to: number | null }).assigned_to
 
 const contact = (k: ScopeKit) => seed(k, 'clients.saveContact', { clientId: k.clientId, values: { name: 'Ann Alder', role: 'director' } })
 const service = (k: ScopeKit) => seed(k, 'clients.saveService', { clientId: k.clientId, values: { service: 'payroll', frequency: 'monthly' } })
@@ -58,6 +58,11 @@ proveClientScoping({
 
   // ── One client ──
   'clients.get': { arrange: (k) => ({ id: k.clientId }), shows: 'refused' },
+  // A member of staff's new client is theirs: asked to give it to Sam Staff, the outsider's goes on their own list.
+  'clients.quickAdd': {
+    arrange: () => ({ name: 'Rowan Scoping Ltd', type: 'company', assignedToId: actorFor('staff').id }),
+    shows: (added, k) => assigneeOf(k, added.id) === actorFor('staff').id
+  },
   'clients.update': { arrange: (k) => ({ id: k.clientId, values: { notes: 'Year end to move' } }), shows: 'refused' },
   'clients.assign': { arrange: (k) => ({ ids: [k.clientId], userId: actorFor('partner').id }), shows: 'refused', minRole: 'manager' },
   'clients.setStatus': { arrange: (k) => ({ ids: [k.clientId], status: 'dormant' }), shows: 'refused' },

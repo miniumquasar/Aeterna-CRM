@@ -324,8 +324,6 @@ const ACCESS = {
 
 /** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
 const PENDING: readonly Channel[] = [
-  // P1.43b: Quick add names the client holding a code to anyone who types it (src/main/records/clients/codes.ts), until P1.43a
-  'clients.quickAdd',
   // P1.44: compliance and AML
   'deadlines.list', 'deadlines.summary', 'deadlines.forClient', 'deadlines.get', 'deadlines.markFiled', 'deadlines.markNotNeeded',
   'deadlines.reopen', 'deadlines.assign', 'deadlines.recheck', 'hmrc.list', 'hmrc.get', 'hmrc.save', 'hmrc.delete', 'onboarding.gaps',
@@ -354,7 +352,7 @@ const PENDING: readonly Channel[] = [
 ]
 
 /** PENDING's length. Lower it in the commit that shortens the list; never raise it. */
-const PENDING_BASELINE = 136
+const PENDING_BASELINE = 135
 
 const access: Partial<Record<string, ChannelAccess>> = ACCESS
 const channels = Object.keys(CHANNELS) as Channel[]
