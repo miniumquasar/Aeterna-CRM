@@ -78,6 +78,64 @@ describe('the index a client delete walks', () => {
 })
 
 /**
+ * Deleting a client clears the client link of its assistant conversations
+ * (ON DELETE SET NULL), and SQLite finds them by client_id. Without
+ * 1203_conversation_client's index that scans the whole table on every
+ * client delete (GAP-SC-03, R-11).
+ */
+describe('the conversation index a client delete walks', () => {
+  it("finds a client's conversations through assistant_conversations_client", () => {
+    const { db } = createTestDb()
+    const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM assistant_conversations WHERE client_id = ?').all(1) as Array<{ detail: string }>
+    expect(plan.map((step) => step.detail)).toEqual([
+      expect.stringMatching(/^SEARCH assistant_conversations USING (COVERING )?INDEX assistant_conversations_client \(client_id=\?\)$/)
+    ])
+  })
+
+  it('searches that index, and never scans the table, in DELETE FROM clients', () => {
+    const { db } = createTestDb()
+    const rootOf = (type: string, name: string): number | undefined =>
+      db.prepare('SELECT rootpage FROM sqlite_schema WHERE type = ? AND name = ?').pluck().get(type, name) as number | undefined
+    const index = rootOf('index', 'assistant_conversations_client')
+    const table = rootOf('table', 'assistant_conversations')
+    expect(index, 'the index assistant_conversations_client exists').toBeGreaterThan(0)
+    // EXPLAIN lists the main program, then each foreign-key action as a sub-program whose addresses start again at 0.
+    // A SET NULL rewrites client_id, so its sub-program opens the index to maintain it either way: what shows the
+    // look-up uses it is a seek on a cursor opened on the index, and no Rewind (a full scan) on one opened on the table.
+    const ops = db.prepare('EXPLAIN DELETE FROM clients WHERE id = ?').all(1) as Array<{ addr: number; opcode: string; p1: number; p2: number; p3: number }>
+    const programs: Array<typeof ops> = []
+    for (const op of ops) {
+      if (op.addr === 0) programs.push([])
+      programs[programs.length - 1].push(op)
+    }
+    const seeks: number[] = []
+    const scans: number[] = []
+    for (const program of programs) {
+      // Cursor numbers are a program's own and may be opened again on something else, so follow them in order.
+      const cursorRoot = new Map<number, number>()
+      for (const op of program) {
+        if ((op.opcode === 'OpenRead' || op.opcode === 'OpenWrite') && op.p3 === 0) cursorRoot.set(op.p1, op.p2)
+        else if (op.opcode.startsWith('Open')) cursorRoot.delete(op.p1)
+        const root = cursorRoot.get(op.p1)
+        if (root === undefined) continue
+        if (op.opcode.startsWith('Seek')) seeks.push(root)
+        if (op.opcode === 'Rewind') scans.push(root)
+      }
+    }
+    expect(seeks).toContain(index)
+    expect(scans).not.toContain(table)
+  })
+
+  it('keeps the conversation and clears its client link when the client goes', () => {
+    const { db, users } = createTestDb()
+    const clientId = addClient(db)
+    const id = Number(db.prepare('INSERT INTO assistant_conversations (user_id, client_id, title) VALUES (?, ?, ?)').run(users.staff.id, clientId, 'About the client').lastInsertRowid)
+    db.prepare('DELETE FROM clients WHERE id = ?').run(clientId)
+    expect(db.prepare('SELECT client_id FROM assistant_conversations WHERE id = ?').pluck().get(id)).toBeNull()
+  })
+})
+
+/**
  * 0801_comms is released, yet it seeds the built-in templates from
  * DEFAULT_TEMPLATES in @shared/contracts/comms rather than from data written
  * into the migration (GAP-SC-02). It stays exactly as it shipped (OD-59 (b));

@@ -119,6 +119,7 @@ export const SCHEMA: readonly TableDescription[] = [
       { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
     ],
     indexes: [
+      { name: 'assistant_conversations_client', unique: false, origin: 'index', columns: ['client_id'], partial: true, sql: 'CREATE INDEX assistant_conversations_client ON assistant_conversations(client_id) WHERE client_id IS NOT NULL' },
       { name: 'assistant_conversations_user', unique: false, origin: 'index', columns: ['user_id', 'updated_at'], partial: false, sql: 'CREATE INDEX assistant_conversations_user ON assistant_conversations(user_id, updated_at)' }
     ]
   },
