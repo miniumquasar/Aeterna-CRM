@@ -7,6 +7,7 @@
  * and are unique whatever their case.
  */
 import { CLIENT_LIMITS, codeProblem } from '@shared/contracts/clients'
+import { seesAllClients, type Actor } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { conflict, invalid } from '../../ipc/errors'
 
@@ -33,8 +34,15 @@ function lastNumber(db: Db): number {
   return Math.max(Number.isFinite(stored) ? stored : 0, highest.n ?? 0)
 }
 
-const taken = (db: Db, code: string, exceptId: number | null = null): { id: number; name: string; code: string } | undefined =>
-  db.prepare('SELECT id, name, code FROM clients WHERE code = ? COLLATE NOCASE AND id IS NOT ?').get(code, exceptId) as { id: number; name: string; code: string } | undefined
+interface CodeHolder {
+  id: number
+  name: string
+  code: string
+  assigned_to: number | null
+}
+
+const taken = (db: Db, code: string, exceptId: number | null = null): CodeHolder | undefined =>
+  db.prepare('SELECT id, name, code, assigned_to FROM clients WHERE code = ? COLLATE NOCASE AND id IS NOT ?').get(code, exceptId) as CodeHolder | undefined
 
 /** The code the next client added will get, without taking it. */
 export function peekNextCode(db: Db): string {
@@ -63,16 +71,21 @@ function remember(db: Db, n: number, now: Date): void {
 /**
  * A code a person typed, tidied and checked: capitals, no spaces at the
  * ends, letters and digits (with - / . between), and not another client's.
- * A code in the app's own scheme moves the counter on, so it isn't given
- * again.
+ * A clash names the client holding the code only to someone who may see
+ * that client (a manager, a partner, or the member of staff it is assigned
+ * to); anyone else is told another client has it. A code in the app's own
+ * scheme moves the counter on, so it isn't given again.
  */
-export function chosenCode(db: Db, raw: unknown, exceptId: number | null, now: Date): string {
+export function chosenCode(db: Db, actor: Actor, raw: unknown, exceptId: number | null, now: Date): string {
   const text = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim().toUpperCase() : ''
   const problem = codeProblem(text)
   if (problem) throw invalid(problem, 'code')
   if (text.length > CLIENT_LIMITS.code) throw invalid(`A client code can be at most ${CLIENT_LIMITS.code} characters.`, 'code')
   const other = taken(db, text, exceptId)
-  if (other) throw conflict(`The code ${other.code} is already used by ${other.name}. Choose another.`, 'code')
+  if (other) {
+    const whose = seesAllClients(actor) || other.assigned_to === actor.id ? other.name : 'another client'
+    throw conflict(`The code ${other.code} is already used by ${whose}. Choose another.`, 'code')
+  }
   const n = codeNumber(text)
   if (n !== null) remember(db, n, now)
   return text

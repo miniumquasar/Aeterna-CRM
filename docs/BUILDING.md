@@ -18,6 +18,10 @@ the foundation settled while it was being built.
 - Declare each channel in `src/shared/contracts/<domain>.ts` with `kind: 'read' | 'write'`, plus
   `auth: 'public'` or `allowWhenReadOnly: true` where they apply. The contract test fails until
   every declared channel has a handler.
+- Classify each new channel in `tests/main/access-matrix.test.ts` (*public*, *no client data* or
+  *client-scoped*, as `tests/helpers/access.ts` defines them) in the same commit. A client-scoped
+  channel comes with its fixture, in a `proveClientScoping({ … })` table written inline in a test
+  file: the pending list there may only shrink.
 - In `src/main/ipc/<domain>.ts`, call `handle('area.verb', (req, ctx) => ...)`. `ctx` gives `db`,
   `actor`, `requireActor()`, `now()`, `emit(event, payload)`, `session` and `log`.
 - Validate requests with the helpers in `src/main/ipc/input.ts` (`record`, `requiredText`,

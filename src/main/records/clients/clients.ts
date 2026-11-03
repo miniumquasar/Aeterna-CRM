@@ -171,7 +171,7 @@ function parseClientValues(db: Db, actor: Actor, body: Record<string, unknown>, 
     const typed = typeof body.code === 'string' ? body.code.trim().toUpperCase() : body.code
     if (!before || typed !== before.code.toUpperCase()) {
       if (before && !manager) throw new UserFacingError('forbidden', 'Only a manager or a partner can change a client’s code.', 'code')
-      values.code = chosenCode(db, body.code, before?.id ?? null, now)
+      values.code = chosenCode(db, actor, body.code, before?.id ?? null, now)
     }
   }
   const trading = textIf(body, 'tradingName', 'The trading name', CLIENT_LIMITS.name)
