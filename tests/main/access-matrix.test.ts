@@ -324,11 +324,6 @@ const ACCESS = {
 
 /** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
 const PENDING: readonly Channel[] = [
-  // P1.45: work and billing
-  'tasks.list', 'tasks.get', 'tasks.summary', 'tasks.forClient', 'tasks.save', 'tasks.setStatus', 'tasks.complete', 'tasks.assign', 'tasks.delete',
-  'wip.list', 'wip.get', 'wip.summary', 'wip.save', 'wip.setBillable', 'wip.delete', 'wip.bill', 'invoices.list', 'invoices.get', 'invoices.save',
-  'invoices.issue', 'invoices.markPaid', 'invoices.reopen', 'invoices.cancel', 'invoices.delete', 'invoices.savePdf', 'invoices.print',
-  'receipts.list', 'receipts.get', 'receipts.save', 'receipts.delete', 'billing.summary', 'billing.owedByClient', 'work.forClient',
   // P1.46: comms and references
   'comms.conversations', 'comms.timeline', 'comms.get', 'comms.summary', 'comms.log', 'comms.update', 'comms.setFollowUp', 'comms.completeFollowUp',
   'comms.delete', 'email.send', 'whatsapp.open', 'templates.merge', 'templates.suggest', 'documents.list', 'documents.add', 'documents.open',
@@ -346,7 +341,7 @@ const PENDING: readonly Channel[] = [
 ]
 
 /** PENDING's length. Lower it in the commit that shortens the list; never raise it. */
-const PENDING_BASELINE = 103
+const PENDING_BASELINE = 70
 
 const access: Partial<Record<string, ChannelAccess>> = ACCESS
 const channels = Object.keys(CHANNELS) as Channel[]
