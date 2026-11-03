@@ -89,7 +89,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | Kind of value | Storage | Rule in the schema | Helper | Status |
 |---|---|---|---|---|
 | Money | `INTEGER`, whole pence, column named `*_pence` | Sign rules per column (`>= 0`, `<> 0` for receipts; none where negatives mean something) | — | Current (8 tables, §6) |
-| Civil date | `TEXT` `YYYY-MM-DD` | `CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) = c))`: the right shape and a real calendar day (`2026-02-30` is refused, `schema.test.ts:8`) | `dateCheck()` `src/main/db/sql.ts:7` | Current, except `import_batches.plan_date` (GAP-SC-06) |
+| Civil date | `TEXT` `YYYY-MM-DD` | `CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) = c))`: the right shape and a real calendar day (`2026-02-30` is refused, `schema.test.ts:8`) | `dateCheck()` `src/main/db/sql.ts:7` | Current. `import_batches.plan_date` is checked by triggers on new writes only (`1002_plan_date_check`, §6.10.1): rows written before it are not (GAP-SC-06). A CHECK passes a NULL result and SQLite's `date()` is NULL for a month or day out of range, so a `dateCheck()` CHECK lets `2026-13-01` or `2026-01-32` through; the plan-date triggers refuse them (GAP-SC-17) |
 | Tax year | `TEXT` `YYYY-YY` | `GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'` (shape only; the second part is not checked to follow the first) | local `TAX_YEAR()` in 0410 and 0501 | Current (GAP-SC-06 for the follow-on rule) |
 | Instant | `TEXT`, ISO 8601 UTC with milliseconds, `2026-10-20T15:36:18.992Z` | Default `NOW` = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`; **no CHECK on shape** | `NOW`, `nowIso()` `sql.ts:4`, `:26` | Current; unchecked (GAP-SC-06) |
 | Boolean | `INTEGER` 0/1 | `CHECK (c IN (0, 1))` | `boolCheck()` `sql.ts:12` | Current on every yes/no column |
@@ -147,7 +147,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
 | comms | 0800–0899 | `0800_comms/` | `0801_comms` | `communications`, `email_templates` (seeded), `documents` | — |
 | references | 0900–0999 | `0900_references/` | `0901_references` | `practice_identifiers`, `client_identifiers`, `agent_authorisations`, `vault_keys`, `credential_consents`, `credential_vault`, `credential_secrets` | — |
-| import | 1000–1099 | `1000_import/` | `1001_import` | `import_batches`, `import_links`, `import_changes` | — |
+| import | 1000–1099 | `1000_import/` | `1001_import`, `1002_plan_date_check` | `import_batches`, `import_links`, `import_changes` | `import_batches` (+2 triggers on `plan_date` in 1002) |
 | insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102) |
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
@@ -2253,7 +2253,7 @@ Each workbook import, where every imported row came from, and every change an im
 |---|---|
 | Purpose | Each import of the master workbook: the file and its SHA-256, the plan fingerprint, who imported it and whether it was undone. Append-only by use; nothing cascades to clients, because the journal must outlive what it describes (1001 comment). |
 | Grain | One row per import run. |
-| Created by | `1001_import` (`src/main/db/migrations/1000_import/1001_import.ts`) |
+| Created by | `1001_import` (`src/main/db/migrations/1000_import/1001_import.ts`); triggers `1002_plan_date_check` (`1002_plan_date_check.ts`) |
 | Owning domain | import |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -2272,7 +2272,7 @@ Columns:
 | `file_name` | TEXT | yes |  |  |  |
 | `file_sha256` | TEXT | yes |  | exactly 64 characters | SHA-256 hex |
 | `file_size` | INTEGER | yes |  | ≥ 0 |  |
-| `plan_date` | TEXT | yes |  |  | The practice's calendar day the plan was made for. civil date by comment ("the practice's calendar day") but **no date CHECK** (GAP-SC-06) |
+| `plan_date` | TEXT | yes |  | a real calendar day, `YYYY-MM-DD`, on new writes (triggers below) | The practice's calendar day the plan was made for. New writes are checked by `dateCheck()`'s rule; rows written before `1002_plan_date_check` are not, and there is no column CHECK (GAP-SC-06) |
 | `plan_fingerprint` | TEXT | yes |  | exactly 64 characters | SHA-256 hex of the previewed plan |
 | `status` | TEXT | yes |  | one of `committed`, `undone` |  |
 | `stats_json` | TEXT | yes | `'{}'` | valid JSON |  |
@@ -2285,6 +2285,15 @@ Columns:
 Table constraints:
 
 - An undone batch has its undo time, and only an undone one. `CHECK ((status = 'undone') = (undone_at IS NOT NULL))`
+
+Triggers (`1002_plan_date_check`, GAP-SC-06):
+
+| Trigger | When | Rule |
+|---|---|---|
+| `import_batches_plan_date_insert` | BEFORE INSERT | `RAISE(ABORT, 'An import’s plan date must be a real calendar day, written YYYY-MM-DD.')` unless `dateCheck()`'s condition on `NEW.plan_date` is true. Refusing a NULL result as well means a month or day out of range (`2026-13-01`), which a `dateCheck()` CHECK passes, is refused (GAP-SC-17); a NULL plan date passes the trigger and is refused by NOT NULL. |
+| `import_batches_plan_date_update` | BEFORE UPDATE OF `plan_date` | The same rule, whenever `plan_date` is written, even unchanged. An update of other columns (undo sets `status`, `undone_at`, `undone_by`; the commit sets `stats_json`) is not checked, so an import written before 1002 with an unreadable plan date can still be undone. |
+
+Rows already in the table are left as they are: 1002 rebuilds nothing, so no user data is at risk (`tests/main/schema.test.ts`, *an import's plan date*).
 
 Foreign keys:
 
@@ -3181,7 +3190,7 @@ The import engine seals and opens with the same contexts (`src/main/import/core/
 | GAP-SC-03 | Indexes | Two foreign keys that a client deletion walks had no index: `notifications.client_id` (CASCADE; indexed since P1.33 by `1102_notification_client`) and `assistant_conversations.client_id` (SET NULL; indexed since P1.34 by `1203_conversation_client`); a client delete now finds both by index. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`, `backups.made_by`/`tested_by`, `recovery_sheets.user_id`, `licence_keys.entered_by`) — rare (person removal only); so does SQLite's own ON DELETE handling of the 68 unindexed `*_by` columns on `users` when a person is removed. `payroll_schemes.payroll_contact_id`, which every contact delete walks, has been indexed since P1.35 by `0411_payroll_contact_index`; `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are still unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
 | GAP-SC-04 | Indexes | Closed by P1.36: `tests/main/schema-fk-index.test.ts` lists every foreign key in a freshly migrated database with no index led by its columns and fails on one missing from its allow-list, each entry with its reason (74 today, the keys GAP-SC-03 names), or on an entry that has since been indexed or is gone (§6). | A schema test listing foreign keys without a leading index, against an allow-list with reasons (done, P1.36). A new unindexed key gets an index in its domain's next migration, or an allow-list entry with its reason. | Low |
 | GAP-SC-05 | Orphans | `ch_company_state` (keyed by company number, no foreign key) keeps a row after the client is deleted or its number changes; polymorphic references (`audit_log`, `data_issues`, `import_links`, `import_changes`) have no referential check by design. | A documented clean-up for `ch_company_state` rows no client references, or a statement that they are kept on purpose. | Low |
-| GAP-SC-06 | Value checks | Instants (`*_at`) have no shape CHECK; `import_batches.plan_date` is a civil date by comment with no `dateCheck`; tax years check shape only (`2026-99` passes). | `CHECK` on instants (`GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z'`), `dateCheck('plan_date')`, and a tax-year rule that the second part is the first plus one, in a new migration (table rebuild with `foreignKeys: 'off'`). | Low |
+| GAP-SC-06 | Value checks | Instants (`*_at`) have no shape CHECK; `import_batches.plan_date` has no column CHECK, but since P1.37 two triggers (`1002_plan_date_check`) refuse a new plan date that is not a real calendar day, leaving rows written before alone; tax years check shape only (`2026-99` passes). | `CHECK` on instants (`GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z'`), `dateCheck('plan_date')`, and a tax-year rule that the second part is the first plus one, in a new migration (table rebuild with `foreignKeys: 'off'`). | Low |
 | GAP-SC-07 | Value checks | Some money columns carry no sign rule where one is meant: `client_members.capital_pence`. (`hmrc_submission_log.amount_pence` and `receipts.amount_pence` may be negative on purpose.) | Decide and state the sign rule for `capital_pence`; add the CHECK if non-negative. | Low |
 | GAP-SC-08 | Migrations | "Never edit a released migration" and "never drop user data" (no schema change outside a migration) are rules in `CLAUDE.md` (*Schema changes only through migrations*, since `acd6f22`), and "reference lower-numbered domains only" is a convention (§4.3 rules 3, 4 and 6). Since P1.26, `tests/main/migration-rules.test.ts` covers two of them: every foreign key in a freshly migrated database, traced migration by migration, points at a table created by the same or an earlier migration (rule 6); and each released migration's file matches the SHA-256 it shipped with in `tests/fixtures/released-migrations.json`, still holds its id and is still in `MIGRATIONS`, so editing, moving or renaming one fails CI (rule 3, and rule 4 for released migrations). Still untested: a new migration that drops data, DDL run from a script or a handler, and a change to what a released migration imports (the `sql.ts` helpers; 0801's seed has its own test, GAP-SC-02). | Each release adds the migrations it ships to the checksum list (§4.3). A new migration that drops data stays a review check. | Medium |
 | GAP-SC-09 | Access | Row access is enforced by each handler calling `policy.ts`; tests cover each domain's own rules, but no test walks every channel as partner, manager and staff (the read-only gate has such a test; roles and client scope do not). | A contract-level access test: for every channel that takes a client or record id, a staff user not assigned to that client is refused `forbidden` or gets nothing. | Medium |
@@ -3192,3 +3201,4 @@ The import engine seals and opens with the same contexts (`src/main/import/core/
 | GAP-SC-14 | Access | Notifications are scoped by recipient and audience, not by client; an audience notification carrying a client would reach staff not assigned to it. Today only `managers` and `partners` audiences are used. | Refuse in `notify()` an `everyone` notification that carries a `client_id`, or filter the bell by `clientScopeSql` for staff. | Low |
 | GAP-SC-15 | Encryption | Stored documents in the data folder are plain files; only their copies in backups are encrypted. | Encrypt documents at rest with a key derived from the database key (reuse the chunked AES-256-GCM in `src/main/backup/crypto.ts`), or record the decision that OS account protection is sufficient. | Medium |
 | GAP-SC-16 | Audit | No retention or archiving for `audit_log`; it grows without limit and cannot be pruned. | A retention period and an archive path that keeps the chain verifiable. | Low |
+| GAP-SC-17 | Value checks | `dateCheck()`'s condition is NULL when SQLite's `date()` can't read a value of the right shape (a month or day out of range: `2026-13-01`, `2026-00-10`, `2026-01-32`), and a CHECK passes a NULL result, so every civil-date column built with it accepts such a value (found in P1.37; `import_batches.plan_date`'s triggers refuse it, §6.10.1). | A condition that is never NULL (`date(c) IS c` in place of `date(c) = c`) in `dateCheck()` for new tables, and triggers or a rebuild for the columns already made with it; an owner decision on which. | Low |

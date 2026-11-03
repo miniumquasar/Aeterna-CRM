@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
+import { dateCheck } from '@main/db/sql'
 import { addClient, createTestDb } from '../helpers/db'
 
 /** The root page of a table or index, which EXPLAIN's Open opcodes name. */
@@ -224,5 +225,72 @@ describe("migration 0801's template seed", () => {
       }
       expect(row.built_in, `${WHY} Template ${i + 1} (${was.key}) must be built in`).toBe(1)
     })
+  })
+})
+
+/**
+ * import_batches.plan_date is a civil date that 1001_import left unchecked
+ * (GAP-SC-06). 1002_plan_date_check's triggers refuse a new plan date unless
+ * dateCheck()'s condition holds, and leave the rows already there alone.
+ */
+describe("an import's plan date", () => {
+  const REFUSED = /plan date must be a real calendar day/
+
+  function addBatch(db: Db, planDate: string | null, uid = `b-${String(planDate)}`): number {
+    return Number(
+      db
+        .prepare(
+          `INSERT INTO import_batches (batch_uid, adapter_id, adapter_version, source_system, file_name, file_sha256, file_size, plan_date, plan_fingerprint, status)
+           VALUES (?, 'workbook', '1', 'master', 'clients.xlsx', ?, 1, ?, ?, 'committed')`
+        )
+        .run(uid, 'f'.repeat(64), planDate, 'a'.repeat(64)).lastInsertRowid
+    )
+  }
+
+  /** dateCheck()'s condition on one value: 1, 0, or null when SQLite's date() can't read it. */
+  function dateCheckSays(db: Db, value: string): number | null {
+    const condition = dateCheck('v').replace(/^CHECK /, '')
+    return db.prepare(`SELECT ${condition} FROM (SELECT ? AS v)`).pluck().get(value) as number | null
+  }
+
+  const VALUES = ['2026-10-20', '2024-02-29', '0001-01-01', '9999-12-31', '2026-02-30', '2025-02-29', '2026-13-01', '2026-00-10', '2026-01-00', '2026-01-32', '2026-1-01', '20-10-2026', '2026-10-20T00:00:00Z', 'today', '']
+
+  it('accepts a new plan date exactly when dateCheck() says it is a real calendar day', () => {
+    const { db } = createTestDb()
+    for (const value of VALUES) {
+      const real = dateCheckSays(db, value) === 1
+      if (real) expect(() => addBatch(db, value), value).not.toThrow()
+      else expect(() => addBatch(db, value), value).toThrow(REFUSED)
+    }
+    // dateCheck()'s CHECK would pass a month or day out of range (its condition is NULL there); the triggers don't.
+    expect(dateCheckSays(db, '2026-13-01')).toBeNull()
+    expect(db.prepare('SELECT plan_date FROM import_batches ORDER BY id').pluck().all()).toEqual(['2026-10-20', '2024-02-29', '0001-01-01', '9999-12-31'])
+  })
+
+  it('leaves a missing plan date to the NOT NULL rule', () => {
+    const { db } = createTestDb()
+    expect(() => addBatch(db, null)).toThrow(/NOT NULL/)
+  })
+
+  it('refuses changing a plan date to one that is not a real calendar day, and checks no other change', () => {
+    const { db } = createTestDb()
+    const id = addBatch(db, '2026-10-20')
+    expect(() => db.prepare('UPDATE import_batches SET plan_date = ? WHERE id = ?').run('2026-02-30', id)).toThrow(REFUSED)
+    expect(() => db.prepare('UPDATE import_batches SET plan_date = ? WHERE id = ?').run('2026-13-01', id)).toThrow(REFUSED)
+    db.prepare('UPDATE import_batches SET plan_date = ? WHERE id = ?').run('2026-10-21', id)
+    expect(db.prepare('SELECT plan_date FROM import_batches WHERE id = ?').pluck().get(id)).toBe('2026-10-21')
+  })
+
+  it('leaves plan dates already written alone, and lets such an import be undone', () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '1001_import') <= 0))
+    const id = addBatch(db, '2026-02-30')
+    migrate(db, MIGRATIONS)
+    expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '1002_plan_date_check'").pluck().get()).toBe(1)
+    expect(db.prepare('SELECT plan_date FROM import_batches WHERE id = ?').pluck().get(id)).toBe('2026-02-30')
+    db.prepare("UPDATE import_batches SET status = 'undone', undone_at = ? WHERE id = ?").run('2026-10-21T09:00:00.000Z', id)
+    expect(db.prepare('SELECT status FROM import_batches WHERE id = ?').pluck().get(id)).toBe('undone')
+    // Writing the plan date again, even unchanged, is a new write and is checked.
+    expect(() => db.prepare('UPDATE import_batches SET plan_date = plan_date WHERE id = ?').run(id)).toThrow(REFUSED)
   })
 })
