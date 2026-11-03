@@ -228,7 +228,7 @@ the foundation settled while it was being built.
   calls these after writing clients without announcing changes); `deadlineSubjectKey(id)` is the
   notification subjectKey (`deadline:<id>`) that filing completes; `registerDeadlineFactSource({ id,
   supply(db, clientIds, today) })` lets another domain supply a fact the deadline rules use (integrations,
-  Companies House's `csMadeUpTo` and `chAccountsNextDue`), read once per source for every client `loadFacts`
+  Companies House's `csMadeUpTo`, `chAccountsNextDue` and `chAccountingReferenceDate`), read once per source for every client `loadFacts`
   loads, with `today` the London day of the deadline read's or recheck's own `now`, the day the
   rules plan to (so a fact that holds only while fresh is judged on that day), and compliance never
   reads the other domain's tables; `registerOnboardingEvidence({ id,
@@ -331,7 +331,14 @@ the foundation settled while it was being built.
   now) })`, `riskReasonsFor(db, clientIds, now)` and `companiesHouseRiskReasons(db, clientIds)`
   (strike-off, not active, accounts or confirmation statement overdue at Companies House,
   insolvency history, number not found), each reason with a route to the client's Companies
-  House tab. Activity: `listChanges(db, actor, { days?, clientId?, redFlagsOnly? }, now)`,
+  House tab. Deadline facts: `COMPANIES_HOUSE_FACT_SOURCE` (`companies-house/facts.ts`,
+  `companiesHouseDeadlineFacts(db, clientIds, today)`), registered with compliance's
+  `registerDeadlineFactSource` from `registerIntegrationsHandlers()`, gives each client whose company
+  was checked the last made-up-to date (`csMadeUpTo`), the accounts next due date
+  (`chAccountsNextDue`) and the accounting reference date (`chAccountingReferenceDate`, `{ month, day }`
+  from the profile kept), each only while the check is under 30 days old on the London day the rules
+  plan to (`companiesHouseFresh`), and nothing for a company the last check didn't find; a check that
+  couldn't reach Companies House keeps what was read before. Activity: `listChanges(db, actor, { days?, clientId?, redFlagsOnly? }, now)`,
   `companyStateFor(db, companyNumber)`, `watchCounts(db)`, `companiesHouseWatch().status()` /
   `.checkNow()` / `.companiesChanged()` (import calls the last after writing clients);
   notification kind `companiesHouse.redFlag`; events `companiesHouse.changed`,
