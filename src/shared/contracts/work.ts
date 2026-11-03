@@ -482,15 +482,19 @@ export interface InvoiceListQuery {
   filter?: InvoiceFilter
   kind?: InvoiceKind | null
   clientId?: number | null
-  /** The number, the client's name or code, or a reference. */
+  /** The number ('draft' until issued), the client's name or code, a reference, or the invoice a credit note is against. */
   search?: string
   from?: CivilDate | null
   to?: CivilDate | null
+  /** Default 500, at most 2,000. */
   limit?: number
+  /** The invoices to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export interface InvoiceList {
   rows: InvoiceRow[]
+  /** Every invoice the chip, filters and search find, not only the page in `rows`. */
   total: number
   /** How many match the search and client in each chip. */
   counts: Record<InvoiceFilter, number>

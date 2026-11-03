@@ -27,6 +27,7 @@ import {
   BILLING_LIMITS,
   INVOICE_FILTERS,
   INVOICE_KINDS,
+  INVOICE_STANDINGS,
   VAT_RATES,
   VAT_RATE_PERCENT,
   invoiceStanding,
@@ -58,11 +59,12 @@ import { assertClientAccess, clientScopeSql, requirePartnerToDelete } from '../.
 import { firmName, readFirm } from '../../auth'
 import type { BackupPlatform } from '../../backup/platform'
 import type { Db } from '../../db/connection'
+import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
-import { oneOf, optionalDate, optionalOneOf, optionalPence, optionalText, record, requiredId, requiredText } from '../../ipc/input'
+import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredId, requiredText } from '../../ipc/input'
 import { licenceHolder, licensedFileName } from '../../licence/gate'
 import { writeFileAtomic } from '../../system/atomic-write'
-import { CLIENT_COLUMNS, addressLines, changedWords, dateRange, has, idList, insertRow, limitOf, matches, onlyChanged, person, searchOf, updateRow, workClient, type ClientRecord, type Row } from './common'
+import { CLIENT_COLUMNS, addressLines, changedWords, dateRange, has, idList, insertRow, limitOf, onlyChanged, person, searchOf, updateRow, workClient, type ClientRecord, type Row } from './common'
 import { invoiceHtml } from './invoice-html'
 import { invoiceOwed } from './receivables'
 import { SELECT_RECEIPT, toReceiptRow, type ReceiptDbRow } from './receipts'
@@ -110,15 +112,20 @@ interface LineDbRow {
   vat_pence: number
 }
 
-const SELECT_INVOICE = `
-  SELECT i.*, ${CLIENT_COLUMNS}, c.address_line1 AS client_address_line1, c.address_line2 AS client_address_line2, c.town AS client_town,
-    c.county AS client_county, c.postcode AS client_postcode, c.country AS client_country,
-    iss.name AS issued_by_name, cr.name AS created_by_name, ci.number AS credits_number
+/** An invoice with its client, who issued and who added it, and the invoice a credit note is against: `i`, `c`, `iss`, `cr` and `ci`. */
+const FROM_INVOICE = `
   FROM invoices i
   JOIN clients c ON c.id = i.client_id
   LEFT JOIN users iss ON iss.id = i.issued_by
   LEFT JOIN users cr ON cr.id = i.created_by
   LEFT JOIN invoices ci ON ci.id = i.credits_invoice_id`
+
+const INVOICE_COLUMNS = `i.*, ${CLIENT_COLUMNS}, c.address_line1 AS client_address_line1, c.address_line2 AS client_address_line2, c.town AS client_town,
+    c.county AS client_county, c.postcode AS client_postcode, c.country AS client_country,
+    iss.name AS issued_by_name, cr.name AS created_by_name, ci.number AS credits_number`
+
+const SELECT_INVOICE = `
+  SELECT ${INVOICE_COLUMNS}${FROM_INVOICE}`
 
 const toLine = (l: LineDbRow): InvoiceLine => ({ id: l.id, position: l.position, description: l.description, service: l.service, netPence: l.net_pence, vatRate: l.vat_rate, vatPence: l.vat_pence, grossPence: l.net_pence + l.vat_pence })
 
@@ -218,23 +225,59 @@ const detailResult = (db: Db, actor: Actor, id: number, now: Date, note: string 
 
 // ── Lists ───────────────────────────────────────────────────────────────────
 
-const inFilter = (standing: InvoiceStanding, filter: InvoiceFilter): boolean => {
-  switch (filter) {
-    case 'open':
-      return standing === 'open' || standing === 'part_paid' || standing === 'overdue' || standing === 'credit'
-    case 'overdue':
-      return standing === 'overdue'
-    case 'draft':
-      return standing === 'draft'
-    case 'paid':
-      return standing === 'paid'
-    case 'cancelled':
-      return standing === 'cancelled'
-    default:
-      return true
-  }
+/** The standings each chip shows. */
+const FILTER_STANDINGS: Record<InvoiceFilter, readonly InvoiceStanding[]> = {
+  open: ['open', 'part_paid', 'overdue', 'credit'],
+  overdue: ['overdue'],
+  draft: ['draft'],
+  paid: ['paid'],
+  cancelled: ['cancelled'],
+  all: INVOICE_STANDINGS
 }
 
+/** The date an invoice is listed under: its invoice date, or the day a draft without one was started. */
+const LISTED_ON = 'coalesce(i.invoice_date, substr(i.created_at, 1, 10))'
+
+/** Newest first; invoices of the same day by number, newest first, then the order they were added. */
+const LIST_ORDER = `${LISTED_ON} DESC, i.sequence DESC, i.id DESC`
+
+/**
+ * What is still owed on each invoice, as receivables.ts works it out (the one
+ * rule every screen uses), handed to SQL as JSON (`{ "<id>": pence }`, the
+ * `?`) and read as the table `owed(id, pence)`. MATERIALIZED, so SQLite reads
+ * the JSON once, not once for each invoice.
+ */
+const WITH_OWED = 'WITH owed(id, pence) AS MATERIALIZED (SELECT CAST(key AS INTEGER), value FROM json_each(?))'
+
+/**
+ * toRow()'s owedPence in SQL: what is owed on an open invoice (all of it when
+ * receivables.ts has no figure), and 0 for anything else. A subquery, not a
+ * join: SQLite plans it on its own and indexes `owed` for it, where as a
+ * sixth table in the join it read `owed` whole for every invoice (12 s for
+ * 20,050 invoices in the tests).
+ */
+const OWED_SQL = "(CASE WHEN i.status = 'open' AND i.kind = 'invoice' THEN coalesce((SELECT o.pence FROM owed o WHERE o.id = i.id), i.gross_pence) ELSE 0 END)"
+
+/** invoiceStanding() in SQL, on `today` (its one `?`), so the chips filter and count where the rows are. */
+const STANDING_SQL = `(CASE
+    WHEN i.status = 'draft' THEN 'draft'
+    WHEN i.status = 'cancelled' THEN 'cancelled'
+    WHEN i.kind = 'credit_note' THEN 'credit'
+    WHEN i.status = 'paid' OR ${OWED_SQL} <= 0 THEN 'paid'
+    WHEN i.due_date < ? THEN 'overdue'
+    WHEN ${OWED_SQL} < i.gross_pence THEN 'part_paid'
+    ELSE 'open'
+  END)`
+
+/** What the search reads, in the order the old JavaScript filter joined it: the number ('draft' until issued), the client's name and code, the reference, and the invoice a credit note is against. */
+const SEARCHED = ["coalesce(i.number, 'draft')", 'c.name', 'c.code', 'i.reference', 'ci.number']
+
+/**
+ * The Billing screen's invoices: the chip's invoices (open by default),
+ * newest first, with every chip's count. The filters, search, standing,
+ * counts and page are worked out in SQL; what is owed on each invoice comes
+ * from receivables.ts.
+ */
 export function listInvoices(db: Db, actor: Actor, req: InvoiceListQuery | undefined, now: Date): InvoiceList {
   const body = req ? record(req) : {}
   const filter: InvoiceFilter = body.filter === undefined || body.filter === null ? 'open' : oneOf(body.filter, INVOICE_FILTERS, 'filter', 'Which invoices')
@@ -244,6 +287,7 @@ export function listInvoices(db: Db, actor: Actor, req: InvoiceListQuery | undef
   const { from, to } = dateRange(body)
   const query = searchOf(body)
   const limit = limitOf(body)
+  const offset = optionalInteger(body.offset, 'offset', 'Where the page starts', { min: 0 }) ?? 0
   const today = todayInLondon(now)
   const scope = clientScopeSql(actor, 'c')
   const parts = [scope.sql]
@@ -257,21 +301,33 @@ export function listInvoices(db: Db, actor: Actor, req: InvoiceListQuery | undef
     params.push(kind)
   }
   if (from) {
-    parts.push('coalesce(i.invoice_date, substr(i.created_at, 1, 10)) >= ?')
+    parts.push(`${LISTED_ON} >= ?`)
     params.push(from)
   }
   if (to) {
-    parts.push('coalesce(i.invoice_date, substr(i.created_at, 1, 10)) <= ?')
+    parts.push(`${LISTED_ON} <= ?`)
     params.push(to)
   }
+  const search = wordsMatchSql(SEARCHED, query)
+  parts.push(search.sql)
+  params.push(...search.params)
+  const where = parts.join(' AND ')
+
   const owed = invoiceOwed(db, actor, clientId, now)
-  const all = (db.prepare(`${SELECT_INVOICE} WHERE ${parts.join(' AND ')} ORDER BY coalesce(i.invoice_date, substr(i.created_at, 1, 10)) DESC, i.sequence DESC, i.id DESC LIMIT 20000`).all(...params) as InvoiceDbRow[]).map((r) =>
-    toRow(r, actor, today, owed)
+  const owedJson = JSON.stringify(Object.fromEntries(owed))
+  // Every chip's count from one GROUP BY over every match: each standing once, added up for the chips that show it.
+  const byStanding = new Map(
+    (db.prepare(`${WITH_OWED} SELECT ${STANDING_SQL} AS standing, count(*) AS n ${FROM_INVOICE} WHERE ${where} GROUP BY standing`).all(owedJson, today, ...params) as Array<{ standing: InvoiceStanding; n: number }>).map(
+      (r) => [r.standing, r.n]
+    )
   )
-  const base = all.filter((r) => matches([r.number ?? 'draft', r.client.name, r.client.code, r.reference ?? '', r.creditsInvoice?.number ?? ''].join(' '), query))
-  const counts = Object.fromEntries(INVOICE_FILTERS.map((f) => [f, base.filter((r) => inFilter(r.standing, f)).length])) as Record<InvoiceFilter, number>
-  const rows = base.filter((r) => inFilter(r.standing, filter))
-  return { rows: rows.slice(0, limit), total: rows.length, counts, today, canDelete: roleAtLeast(actor.role, 'partner') }
+  const counts = Object.fromEntries(INVOICE_FILTERS.map((f) => [f, FILTER_STANDINGS[f].reduce((n, s) => n + (byStanding.get(s) ?? 0), 0)])) as Record<InvoiceFilter, number>
+
+  const shown = filter === 'all' ? { sql: '', params: [] } : { sql: ` AND ${STANDING_SQL} IN (${FILTER_STANDINGS[filter].map(() => '?').join(', ')})`, params: [today, ...FILTER_STANDINGS[filter]] }
+  const rows = (
+    db.prepare(`${WITH_OWED} SELECT ${INVOICE_COLUMNS}${FROM_INVOICE} WHERE ${where}${shown.sql} ORDER BY ${LIST_ORDER} LIMIT ? OFFSET ?`).all(owedJson, ...params, ...shown.params, limit, offset) as InvoiceDbRow[]
+  ).map((r) => toRow(r, actor, today, owed))
+  return { rows, total: counts[filter], counts, today, canDelete: roleAtLeast(actor.role, 'partner') }
 }
 
 // ── Lines ───────────────────────────────────────────────────────────────────

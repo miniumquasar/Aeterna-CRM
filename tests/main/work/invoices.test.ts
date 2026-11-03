@@ -1,7 +1,39 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { matches, words } from '@main/records/work/common'
+import { INVOICE_FILTERS, INVOICE_STANDINGS, type InvoiceFilter, type InvoiceListQuery, type InvoiceRow, type InvoiceStanding } from '@shared/contracts/work'
 import { TODAY, manager, partner, practice, resetPlatform, staff, fakePlatform, type Practice } from './helpers'
 
-const line = (description: string, netPence: number, vatRate: 'standard' | 'reduced' | 'zero' | 'exempt' = 'standard'): { description: string; netPence: number; vatRate: typeof vatRate } => ({ description, netPence, vatRate })
+/** The chips as they were worked out in JavaScript before P2.16. */
+const inFilter = (standing: InvoiceStanding, filter: InvoiceFilter): boolean => {
+  switch (filter) {
+    case 'open':
+      return standing === 'open' || standing === 'part_paid' || standing === 'overdue' || standing === 'credit'
+    case 'overdue':
+      return standing === 'overdue'
+    case 'draft':
+      return standing === 'draft'
+    case 'paid':
+      return standing === 'paid'
+    case 'cancelled':
+      return standing === 'cancelled'
+    default:
+      return true
+  }
+}
+
+/**
+ * The Billing screen's invoices as they were worked out in JavaScript before
+ * P2.16, from every invoice the other filters find (newest first), kept here
+ * as the rule SQL must agree with.
+ */
+function listedInJs(all: InvoiceRow[], filter: InvoiceFilter, search: string): { ids: number[]; counts: Record<InvoiceFilter, number> } {
+  const query = words(search)
+  const base = all.filter((r) => matches([r.number ?? 'draft', r.client.name, r.client.code, r.reference ?? '', r.creditsInvoice?.number ?? ''].join(' '), query))
+  const counts = Object.fromEntries(INVOICE_FILTERS.map((f) => [f, base.filter((r) => inFilter(r.standing, f)).length])) as Record<InvoiceFilter, number>
+  return { ids: base.filter((r) => inFilter(r.standing, filter)).map((r) => r.id), counts }
+}
+
+const line =(description: string, netPence: number, vatRate: 'standard' | 'reduced' | 'zero' | 'exempt' = 'standard'): { description: string; netPence: number; vatRate: typeof vatRate } => ({ description, netPence, vatRate })
 
 describe('invoices', () => {
   let p: Practice
@@ -305,6 +337,154 @@ describe('invoices', () => {
     expect((await p.ok('manager', 'invoices.issue', { id: next.id })).invoice.number).toBe('INV-0004')
     const cn2 = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: ids[0], lines: [line('Credit', 100)] } })).invoice
     expect((await p.ok('manager', 'invoices.issue', { id: cn2.id })).invoice.number).toBe('CN-0002')
+  })
+
+  it('searches, filters and counts in SQL exactly as the old JavaScript did: number, client, reference, credited invoice and standing', async () => {
+    const elan = await p.client('Café Élan & Co (No. 2)', { assignedToId: staff.id })
+    const draft = async (clientId: number, values: Record<string, unknown>): Promise<number> => (await p.ok('manager', 'invoices.save', { values: { clientId, ...values } })).invoice.id
+    const issued = async (clientId: number, values: Record<string, unknown>, dates: { invoiceDate?: string; dueDate?: string } = {}): Promise<number> => {
+      const id = await draft(clientId, values)
+      await p.ok('manager', 'invoices.issue', { id, ...dates })
+      return id
+    }
+    const received = (clientId: number, invoiceId: number | null, amountPence: number): Promise<unknown> => p.ok('manager', 'receipts.save', { values: { clientId, invoiceId, receivedOn: '2026-10-01', amountPence } })
+    const late = { invoiceDate: '2026-07-01', dueDate: '2026-07-31' }
+
+    await draft(alder, { lines: [line('Payroll', 5000)], reference: 'PO 77 – café' })
+    await issued(alder, { lines: [line('Annual accounts', 100000)], reference: 'Q3 fees' })
+    await issued(alder, { lines: [line('Tax return', 30000, 'zero')] }, late)
+    const part = await issued(alder, { lines: [line('Bookkeeping', 20000, 'zero')], reference: 'Bookkeeping (Oct)' })
+    await received(alder, part, 5000)
+    const paid = await issued(alder, { lines: [line('Payroll', 8000, 'zero')] })
+    await p.ok('manager', 'invoices.markPaid', { id: paid, paidOn: '2026-10-20' })
+    const covered = await issued(alder, { lines: [line('Advice', 10000)] })
+    await received(alder, covered, 12000)
+    const gone = await issued(alder, { lines: [line('Duplicate', 4000, 'zero')] })
+    await p.ok('manager', 'invoices.cancel', { id: gone, reason: 'Raised twice' })
+    const advice = await issued(cedar, { lines: [line('Advice', 50000, 'zero')] }, { invoiceDate: '2026-09-01', dueDate: '2026-12-01' })
+    await issued(cedar, { kind: 'credit_note', creditsInvoiceId: advice, lines: [line('Overcharged', 10000, 'zero')], reference: 'Overcharged (R&D)' })
+    const withdrawn = await issued(cedar, { kind: 'credit_note', creditsInvoiceId: advice, lines: [line('Withdrawn', 1000, 'zero')] })
+    await p.ok('manager', 'invoices.cancel', { id: withdrawn, reason: 'Not needed' })
+    await draft(cedar, { kind: 'credit_note', creditsInvoiceId: advice, lines: [line('Part', 500, 'zero')] })
+    const behind = await issued(cedar, { lines: [line('Accounts', 30000, 'zero')] }, late)
+    await received(cedar, behind, 10000)
+    await issued(cedar, { lines: [line('Payroll', 7000, 'zero')] })
+    await received(cedar, null, 15000)
+    await issued(elan, { lines: [line('Accounts', 60000, 'zero')], reference: 'Café – Q3 (No. 2)' }, { invoiceDate: '2026-08-15', dueDate: '2026-09-14' })
+    await draft(elan, { lines: [line('Advice', 2500, 'zero')] })
+
+    const everything = (await p.ok('manager', 'invoices.list', { filter: 'all', limit: 2000 })).rows
+    expect(new Set(everything.map((r) => r.standing))).toEqual(new Set(INVOICE_STANDINGS))
+    const codes = [...new Set(everything.map((r) => r.client.code))]
+    const searches = ['', '  –  ', 'draft', 'inv', 'inv 0001', 'INV-0002', 'cn', 'cn 0001', '0001', 'café', 'CAFÉ', 'cafe', 'élan', 'no 2', 'po 77', 'r&d', 'r d', 'q3', 'alder', 'cedar ltd', 'bookkeeping oct', 'oct bookkeeping', 'ltd', 'zzz', ...codes]
+    const options: InvoiceListQuery[] = [{}, { kind: 'invoice' }, { kind: 'credit_note' }, { from: '2026-08-01' }, { to: '2026-09-30' }, { clientId: alder }]
+    let found = 0
+    for (const role of ['manager', 'staff'] as const) {
+      for (const o of options) {
+        const all = (await p.ok(role, 'invoices.list', { ...o, filter: 'all', limit: 2000 })).rows
+        for (const filter of INVOICE_FILTERS) {
+          for (const search of searches) {
+            const got = await p.ok(role, 'invoices.list', { ...o, filter, search })
+            const want = listedInJs(all, filter, search)
+            const label = JSON.stringify({ role, ...o, filter, search })
+            expect(got.rows.map((r) => r.id), label).toEqual(want.ids)
+            expect(got.total, label).toBe(want.ids.length)
+            expect(got.counts, label).toEqual(want.counts)
+            found += got.total
+          }
+        }
+      }
+    }
+    expect(found).toBeGreaterThan(1000)
+    // Not vacuous: each part of an invoice is found, each chip holds its standings, and the scope holds.
+    const numbers = async (q: InvoiceListQuery, role: 'manager' | 'staff' = 'manager'): Promise<Array<string | null>> => (await p.ok(role, 'invoices.list', q)).rows.map((r) => r.number)
+    expect(await numbers({ filter: 'all', search: 'draft' })).toEqual([null, null, null])
+    expect(await numbers({ filter: 'all', search: 'café' })).toEqual([null, null, 'INV-0010'])
+    expect(await numbers({ filter: 'all', search: 'overcharged r&d' })).toEqual(['CN-0001'])
+    // A credit note is found by the invoice it is against, and the same day sorts by number, a draft last.
+    expect(await numbers({ filter: 'all', search: 'inv 0007' })).toEqual(['CN-0002', 'CN-0001', null, 'INV-0007'])
+    expect((await p.ok('manager', 'invoices.list', { filter: 'all', search: 'inv 0007' })).rows.map((r) => r.standing)).toEqual(['cancelled', 'credit', 'draft', 'part_paid'])
+    expect(await numbers({ filter: 'open', search: 'inv 0007' })).toEqual(['CN-0001', 'INV-0007'])
+    expect(await numbers({ filter: 'open', search: 'cedar' })).toEqual(['INV-0009', 'CN-0001', 'INV-0007', 'INV-0008'])
+    // Money on account pays the oldest first: INV-0008 is still behind, INV-0009 untouched.
+    expect(await numbers({ filter: 'overdue' })).toEqual(['INV-0010', 'INV-0008', 'INV-0002'])
+    expect(await numbers({ filter: 'paid' })).toEqual(['INV-0005', 'INV-0004'])
+    expect(await numbers({ filter: 'overdue' }, 'staff')).toEqual(['INV-0010', 'INV-0002'])
+    expect(await numbers({ filter: 'all', to: '2026-09-30' })).toEqual(['INV-0007', 'INV-0010', 'INV-0008', 'INV-0002'])
+  })
+
+  it('counts and pages in SQL: 20,050 matching invoices total 20,050, and page 2 starts where page 1 ends', async () => {
+    // Invoice i: a draft (i % 5 = 0), open (1; part paid when i % 10 = 1, paid by a receipt when 6), overdue (2), paid (3) or cancelled (4).
+    const fill = p.db.prepare(`
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+      INSERT INTO invoices (client_id, kind, status, number, prefix, sequence, invoice_date, due_date, reference, net_pence, gross_pence, paid_on, cancelled_reason, cancelled_at, issued_at, created_at)
+      SELECT ?, 'invoice',
+        CASE i % 5 WHEN 0 THEN 'draft' WHEN 3 THEN 'paid' WHEN 4 THEN 'cancelled' ELSE 'open' END,
+        CASE WHEN i % 5 = 0 THEN NULL ELSE ? || printf('%05d', i) END,
+        CASE WHEN i % 5 = 0 THEN NULL ELSE ? END,
+        CASE WHEN i % 5 = 0 THEN NULL ELSE i END,
+        CASE WHEN i % 15 = 0 THEN NULL ELSE date('2026-10-27', '-' || (i % 400) || ' days') END,
+        CASE i % 5 WHEN 0 THEN NULL WHEN 2 THEN '2026-10-26' ELSE '2026-12-31' END,
+        ? || ' ' || i, 10000 + i, 10000 + i,
+        CASE WHEN i % 5 = 3 THEN '2026-10-20' END,
+        CASE WHEN i % 5 = 4 THEN 'Raised twice' END,
+        CASE WHEN i % 5 = 4 THEN '2026-10-21T09:00:00.000Z' END,
+        CASE WHEN i % 5 = 0 THEN NULL ELSE '2026-10-01T09:00:00.000Z' END,
+        '2026-' || printf('%02d', 1 + i % 10) || '-15T09:00:00.000Z'
+      FROM n`)
+    fill.run(20_050, alder, 'BK-', 'BK-', 'Monthly bookkeeping')
+    fill.run(30, cedar, 'AD-', 'AD-', 'Advice call')
+    p.db
+      .prepare(
+        `INSERT INTO receipts (client_id, invoice_id, received_on, amount_pence)
+         SELECT client_id, id, '2026-10-01', CASE WHEN sequence % 10 = 6 THEN gross_pence ELSE 5000 END
+         FROM invoices WHERE number LIKE 'BK-%' AND sequence % 10 IN (1, 6, 7)`
+      )
+      .run()
+    type Stored = { id: number; i: number; listedOn: string; sequence: number | null }
+    const stored = p.db
+      .prepare("SELECT id, CAST(substr(reference, 21) AS INTEGER) AS i, coalesce(invoice_date, substr(created_at, 1, 10)) AS listedOn, sequence FROM invoices WHERE reference LIKE 'Monthly bookkeeping %'")
+      .all() as Stored[]
+    expect(stored).toHaveLength(20_050)
+    const standingOf = (i: number): InvoiceStanding => (['draft', i % 10 === 1 ? 'part_paid' : 'paid', 'overdue', 'paid', 'cancelled'] as const)[i % 5]
+    // Newest first, then by number (drafts, with none, after), then the order they were added.
+    const newest = [...stored].sort((a, b) => (a.listedOn < b.listedOn ? 1 : a.listedOn > b.listedOn ? -1 : 0) || (b.sequence ?? 0) - (a.sequence ?? 0) || b.id - a.id)
+    const page = (rows: Stored[], offset: number, limit: number): number[] => rows.slice(offset, offset + limit).map((r) => r.id)
+
+    const first = await p.ok('manager', 'invoices.list', { filter: 'all', search: 'bookkeeping', limit: 2000 })
+    expect(first.total).toBe(20_050)
+    expect(first.rows.map((r) => r.id)).toEqual(page(newest, 0, 2000))
+    const second = await p.ok('manager', 'invoices.list', { filter: 'all', search: 'bookkeeping', limit: 2000, offset: 2000 })
+    expect(second.total).toBe(20_050)
+    expect(second.rows.map((r) => r.id)).toEqual(page(newest, 2000, 2000))
+    expect(new Set([...first.rows, ...second.rows].map((r) => r.id)).size).toBe(4000)
+    const last = await p.ok('manager', 'invoices.list', { filter: 'all', search: 'bookkeeping', limit: 2000, offset: 20_000 })
+    expect(last.rows.map((r) => r.id)).toEqual(page(newest, 20_000, 2000))
+    expect(last.rows).toHaveLength(50)
+    expect(await p.ok('manager', 'invoices.list', { filter: 'all', search: 'bookkeeping', offset: 20_050 })).toMatchObject({ rows: [], total: 20_050 })
+
+    // Every chip's count is over every match, not the page, and each standing is the one the row shows.
+    const count = (test: (s: InvoiceStanding) => boolean): number => stored.filter((r) => test(standingOf(r.i))).length
+    expect(first.counts).toEqual(Object.fromEntries(INVOICE_FILTERS.map((f) => [f, count((s) => inFilter(s, f))])))
+    expect(first.counts).toEqual({ open: 6015, overdue: 4010, draft: 4010, paid: 6015, cancelled: 4010, all: 20_050 })
+    for (const r of [...first.rows, ...second.rows]) expect(r.standing).toBe(standingOf(stored.find((s) => s.id === r.id)?.i ?? 0))
+
+    // A chip's page is SQL too: the open chip (part paid and overdue here), page 2.
+    const openOnes = newest.filter((r) => inFilter(standingOf(r.i), 'open'))
+    const open = await p.ok('manager', 'invoices.list', { search: 'bookkeeping', limit: 1000, offset: 1000 })
+    expect(open.total).toBe(6015)
+    expect(open.rows.map((r) => r.id)).toEqual(page(openOnes, 1000, 1000))
+    const paid = await p.ok('manager', 'invoices.list', { filter: 'paid', search: 'monthly', limit: 500, offset: 5500 })
+    expect(paid.total).toBe(6015)
+    expect(paid.rows.map((r) => r.id)).toEqual(page(newest.filter((r) => standingOf(r.i) === 'paid'), 5500, 500))
+    expect(paid.rows.map((r) => r.standing)).toEqual(Array(paid.rows.length).fill('paid'))
+
+    // The scope still holds, and a page can't start before the first.
+    expect((await p.ok('manager', 'invoices.list', { filter: 'all' })).total).toBe(20_080)
+    expect((await p.ok('manager', 'invoices.list', { filter: 'all', search: 'advice' })).total).toBe(30)
+    expect((await p.ok('staff', 'invoices.list', { filter: 'all', search: 'advice' })).total).toBe(0)
+    expect((await p.ok('staff', 'invoices.list', { filter: 'all' })).total).toBe(20_050)
+    expect((await p.refused('manager', 'invoices.list', { offset: -1 })).field).toBe('offset')
   })
 })
 
