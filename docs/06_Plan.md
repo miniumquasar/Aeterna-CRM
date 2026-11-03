@@ -617,10 +617,10 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `refactor(comms): write the template seed into migration 0801`
 
 - [ ] P1.26 Test that the migration rules hold
-  - Why: GAP-SC-08 (never edit a released migration; reference lower-numbered domains only — conventions with no test)
+  - Why: GAP-SC-08 (never edit a released migration, a `CLAUDE.md` rule; reference lower-numbered domains only, a convention; neither has a test)
   - Files: `tests/main/migration-rules.test.ts` (new), `tests/fixtures/released-migrations.json` (new)
   - Depends on: P1.25
-  - Acceptance: every foreign key in a freshly migrated database points at a table created by the same or an earlier migration; each released migration file's SHA-256 matches the fixture, so editing one fails CI; `05_Schema.md` §4.3 says to add a checksum when a release ships.
+  - Acceptance: every foreign key in a freshly migrated database points at a table created by the same or an earlier migration; each released migration file's SHA-256 matches the fixture, so editing one fails CI; `05_Schema.md` §4.3 says to add a checksum when a release ships, its rules 3, 4 and 6 name the test in place of "not tested until P1.26", and GAP-SC-08 says what the test covers.
   - Verify: `npm test -- tests/main/migration-rules.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `test/schema-rules`
   - Commit: `test(db): enforce the released-migration and lower-domain rules`
@@ -685,27 +685,27 @@ Gates and CI first (nothing else can be called complete without them), then depe
 
 - [ ] P1.33 Index `notifications.client_id` (insights migration 1102)
   - Why: R-11; GAP-SC-03 (scanned on every client delete, CASCADE; `src/main/records/clients/clients.ts:617`). `notifications` is a core table (`0001_core.ts:320`) already given indexes by insights' `1101_notification_seen`, so the change goes in insights' range (`05_Schema.md` §4.3 rule 8)
-  - Files: `src/main/db/migrations/1100_insights/1102_notification_client.ts` (new, proposed id), `src/main/db/migrations/1100_insights/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/1100_insights/1102_notification_client.ts` (new, proposed id), `src/main/db/migrations/1100_insights/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §4.1 (insights row) and §6.11.5 — the document edit is not a code file
   - Depends on: P1.28
-  - Acceptance: `EXPLAIN QUERY PLAN SELECT id FROM notifications WHERE client_id = ?` uses the new index; `schema.generated.ts` regenerated.
+  - Acceptance: `EXPLAIN QUERY PLAN SELECT id FROM notifications WHERE client_id = ?` uses the new index; `schema.generated.ts` regenerated. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's insights row lists the migration and its index, and §6.11.5 lists the index under *Indexes*, names the migration in *Created by* and drops the `client_id` foreign key's "No index" note (GAP-SC-03); it adds no table or column, so the data dictionary is unchanged.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/migrate.test.ts tests/main/schema-generated.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/fk-indexes`
   - Commit: `fix(insights): index notifications by client`
 
 - [ ] P1.34 Index `assistant_conversations.client_id` (integrations migration 1203)
   - Why: R-11; GAP-SC-03 (SET NULL on every client delete; table from `1202_assistant.ts`)
-  - Files: `src/main/db/migrations/1200_integrations/1203_conversation_client.ts` (new, proposed id), `src/main/db/migrations/1200_integrations/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/1200_integrations/1203_conversation_client.ts` (new, proposed id), `src/main/db/migrations/1200_integrations/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §4.1 (integrations row) and §6.11.7 — the document edit is not a code file
   - Depends on: P1.33
-  - Acceptance: as P1.33 for `assistant_conversations`.
+  - Acceptance: as P1.33 for `assistant_conversations`: the plan uses the new index and `schema.generated.ts` is regenerated. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's integrations row lists the migration and its index, and §6.11.7 lists the index under *Indexes*, names the migration in *Created by* and drops the `client_id` foreign key's "No index" note (GAP-SC-03); no dictionary change.
   - Verify: as P1.33
   - Branch: `fix/fk-indexes`
   - Commit: `fix(integrations): index assistant conversations by client`
 
 - [ ] P1.35 Index `payroll_schemes.payroll_contact_id` (clients migration 0411)
   - Why: R-11 (scanned on every contact delete; table from `0410_client_registers.ts`)
-  - Files: `src/main/db/migrations/0400_clients/0411_payroll_contact_index.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/0400_clients/0411_payroll_contact_index.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §4.1 (clients row) and §6.4.1 — the document edit is not a code file
   - Depends on: P1.34
-  - Acceptance: as P1.33 for `payroll_schemes`.
+  - Acceptance: as P1.33 for `payroll_schemes` (`payroll_contact_id`): the plan uses the new index and `schema.generated.ts` is regenerated. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's clients row lists the migration and its index, and §6.4.1 lists the index under *Indexes*, names the migration in *Created by* and drops the `payroll_contact_id` foreign key's "No index" note; no dictionary change.
   - Verify: as P1.33
   - Branch: `fix/fk-indexes`
   - Commit: `fix(clients): index PAYE schemes by payroll contact`
@@ -721,36 +721,36 @@ Gates and CI first (nothing else can be called complete without them), then depe
 
 - [ ] P1.37 Refuse an invalid import plan date on new writes (import migration 1002)
   - Why: GAP-SC-06 (`import_batches.plan_date` is a civil date by comment with no `dateCheck`)
-  - Files: `src/main/db/migrations/1000_import/1002_plan_date_check.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/1000_import/1002_plan_date_check.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (import row) and §6.10.1 — the document edit is not a code file
   - Depends on: P1.36
-  - Acceptance: `BEFORE INSERT` and `BEFORE UPDATE OF plan_date` triggers apply the same rule as `dateCheck()` (`src/main/db/sql.ts:7`) and raise on failure; existing rows are untouched (no table rebuild, so no user data is at risk); the migration log line reports how many existing rows would fail.
+  - Acceptance: `BEFORE INSERT` and `BEFORE UPDATE OF plan_date` triggers apply the same rule as `dateCheck()` (`src/main/db/sql.ts:7`) and raise on failure; existing rows are untouched (no table rebuild, so no user data is at risk); the migration log line reports how many existing rows would fail. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's import row lists the migration; §6.10.1's `plan_date` row says new writes are checked, in place of "no date CHECK", and a *Triggers* list names the two triggers; §3.2's *Civil date* row says `import_batches.plan_date` is checked by triggers on new writes only (GAP-SC-06); no dictionary change.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(import): refuse an invalid plan date on new writes`
 
 - [ ] P1.38 Refuse tax years whose second part does not follow the first (clients migration 0412)
   - Why: GAP-SC-06 (tax years check shape only; `2026-99` passes)
-  - Files: `src/main/db/migrations/0400_clients/0412_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/0400_clients/0412_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (clients row), §6.3.2 and §6.4.2 — the document edit is not a code file
   - Depends on: P1.37
-  - Acceptance: triggers on every column built with the local `TAX_YEAR()` helper in `0410_client_registers.ts` refuse a value whose last two digits are not the first year plus one (mod 100); existing rows untouched and counted in the log line.
+  - Acceptance: triggers on every column built with the local `TAX_YEAR()` helper in `0410_client_registers.ts` refuse a value whose last two digits are not the first year plus one (mod 100); existing rows untouched and counted in the log line. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's clients row lists the migration; §6.4.2 (`payroll_scheme_years.tax_year`) and §6.3.2 (`sa_registrations.first_year_on_file`, `last_year_on_file`) each gain a *Triggers* list and the rule in the column's row; §3.2's *Tax year* row says these columns check the follow-on rule on new writes (GAP-SC-06); no dictionary change.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(clients): refuse tax years that do not run on`
 
 - [ ] P1.39 Refuse tax years whose second part does not follow the first (compliance migration 0502)
   - Why: GAP-SC-06
-  - Files: `src/main/db/migrations/0500_compliance/0502_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0500_compliance/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/0500_compliance/0502_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0500_compliance/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (compliance row), §6.3.1 and §6.3.3 — the document edit is not a code file
   - Depends on: P1.38
-  - Acceptance: as P1.38 for the `TAX_YEAR()` columns in `0501_compliance.ts`.
+  - Acceptance: as P1.38 for the `TAX_YEAR()` columns in `0501_compliance.ts`. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's compliance row lists the migration; §6.3.1 (`deadlines.tax_year`) and §6.3.3 (`hmrc_submission_log.tax_year`) each gain a *Triggers* list and the rule in the column's row; §3.2's *Tax year* row says every `TAX_YEAR()` column now checks the follow-on rule on new writes (GAP-SC-06); no dictionary change.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(compliance): refuse tax years that do not run on`
 
 - [ ] P1.40 Apply the sign rule for partners' capital (clients migration 0413)
   - Why: GAP-SC-07 (`client_members.capital_pence` has no sign CHECK)
-  - Files: `src/main/db/migrations/0400_clients/0413_capital_sign.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/0400_clients/0413_capital_sign.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (clients row) and §6.2.2 — the document edit is not a code file
   - Depends on: OD-9, P1.39
-  - Acceptance: if OD-9 says non-negative, triggers refuse a negative value on new writes and the log counts existing ones; if negative is allowed, tick "closed by OD-9" with the rule recorded in `05_Schema.md` §6.2.2.
+  - Acceptance: if OD-9 says non-negative, triggers refuse a negative value on new writes and the log counts existing ones; if negative is allowed, tick "closed by OD-9" with the rule recorded in `05_Schema.md` §6.2.2. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's clients row lists the migration; §6.2.2's `capital_pence` row states the rule in place of "no sign CHECK" and a *Triggers* list names the triggers; §3.2's *Money* row includes it among the sign rules (GAP-SC-07); no dictionary change.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(clients): refuse negative capital on new writes`
