@@ -65,6 +65,11 @@ the foundation settled while it was being built.
 - A migration may set `foreignKeys: 'off'` for a table rebuild; every key is checked before commit.
 - Never edit or rename a released migration; write a new one. The same test checks each file listed
   in `tests/fixtures/released-migrations.json` against the SHA-256 it shipped with.
+- After every migration, regenerate the schema description and row types in
+  `src/main/db/schema.generated.ts` with `UPDATE_SCHEMA=1 npm test -- tests/main/schema-generated.test.ts`
+  and commit it with the migration; never edit it by hand. Without the variable the test fails
+  while the file is stale. Each table's row type is `<Table>Row` (`client_contacts` →
+  `ClientContactsRow`), also reachable as `Tables['client_contacts']`.
 
 ## Background jobs and events
 
