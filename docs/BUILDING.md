@@ -226,7 +226,10 @@ the foundation settled while it was being built.
   forecast, reports never re-derive it), with `countOpenDeadlines` and `deadlineSummary(db, actor,
   now)`; `regenerateDeadlines(db, clientId, { actor, now })` and `regenerateAllDeadlines` (import
   calls these after writing clients without announcing changes); `deadlineSubjectKey(id)` is the
-  notification subjectKey (`deadline:<id>`) that filing completes; `registerOnboardingEvidence({ id,
+  notification subjectKey (`deadline:<id>`) that filing completes; `registerDeadlineFactSource({ id,
+  supply(db, clientIds, today) })` lets another domain supply a fact the deadline rules use (integrations,
+  Companies House's `csMadeUpTo` and `chAccountsNextDue`), read once per source for every client `loadFacts`
+  loads, so compliance never reads the other domain's tables; `registerOnboardingEvidence({ id,
   requirement, provided(db, clientIds) })` lets aml register `aml_check` and references
   `signed_64_8`, with `REQUIREMENTS` and `requirementLabel(key)`. The `deadlines.summary` channel
   (overdue, dueToday, dueThisWeek, dueIn30Days, mine, next) feeds Home's tiles. The deadlines route
