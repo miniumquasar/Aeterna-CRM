@@ -9,7 +9,7 @@
 ## How to use this plan
 
 1. **Read first.** Before any task, read the documents `CLAUDE.md` names for what you are touching (always `01_PRD.md`, this file and `GAP_ANALYSIS.md`; plus 02/03 for screens, 04 for main process, IPC, build and security, 05 for tables and data access).
-2. **At most three code files a task.** A task changes **at most three code files**. For this plan a *code file* is any file outside `docs/**` that is not `*.md`: source, tests, fixtures, configuration, `package.json` and `package-lock.json` all count; a file moved with `git mv` and otherwise unchanged counts once. Where a task offers two file sets for the two answers to an owner decision, only the chosen set is changed. If a task turns out to need a fourth file, stop, split it into a new task with a letter suffix (`P2.14a`), add it here, and carry on. The limit is per task, not per prompt (OD-64; under the count per prompt it replaced, pass 46 found that P3.94i and P3.94j had changed six code files in one prompt): a prompt may take several tasks in a row, each committed, gated and ticked before the next starts, and an answer to a question asked during a task belongs to that task. A measurement in the built app (a crop, a computed colour, a position) is made with a script that drives a scratch build from outside the repository, never with a temporary edit to a code file, which would be one more file in the task (pass 46; P3.94v to P3.94x measured so).
+2. **At most three code files a task.** A task changes **at most three code files**. For this plan a *code file* is any file outside `docs/**` that is not `*.md`: source, tests, fixtures, configuration, `package.json` and `package-lock.json` all count; a file moved with `git mv` and otherwise unchanged counts once, and a regenerated `schema.generated.ts` doesn't count (OD-60). Where a task offers two file sets for the two answers to an owner decision, only the chosen set is changed. If a task turns out to need a fourth file, stop, split it into a new task with a letter suffix (`P2.14a`), add it here, and carry on. The limit is per task, not per prompt (OD-64; under the count per prompt it replaced, pass 46 found that P3.94i and P3.94j had changed six code files in one prompt): a prompt may take several tasks in a row, each committed, gated and ticked before the next starts, and an answer to a question asked during a task belongs to that task. A measurement in the built app (a crop, a computed colour, a position) is made with a script that drives a scratch build from outside the repository, never with a temporary edit to a code file, which would be one more file in the task (pass 46; P3.94v to P3.94x measured so).
 3. **Dependencies are strict.** Start a task only when every id in *Depends on* is ticked and every owner decision (`OD-n`, table below) it names is recorded. No task depends on a later phase, with one named exception: P8.107, which only amends `CLAUDE.md` and `.cursorrules` (see Phase 7). **No new application feature may be started until every Phase 1 and Phase 2 task is ticked** (`CLAUDE.md`); feature ideas wait in the parked list at the end. One exception (OD-64): the HMRC integration (Phase 8) and the Companies House watch (6B), with the tasks they depend on, are built now, so P2.53 no longer gates them.
 4. **Branches.** Branch from the integration branch `claude/aeterna-crm-build` (where passes 1 to 19 were recorded) unless the owner names another; never commit to `main` or the integration branch directly, except, straight after a merge, the record of its pass and tick, and a record-only task (*Branch*: integration branch (record only)). Tasks that share a *Branch* value are one feature: do them in order on that branch and merge after the last one.
 5. **Verify, then commit.** Every task's *Verify* includes `CLAUDE.md`'s gates, whether it lists them or not: `npm run typecheck`, `npm run lint`, the full `npm test` and `npx electron-vite build` (`CLAUDE.md` *Verification gates, exactly*), and `npm run smoke` when a screen changed; tests a *Verify* names are a quicker first run, not a substitute. Code is complete only when they and every other command in *Verify* pass. The pre-commit hook (P1.3) runs only the secret scan, typecheck and lint. Commit with the task's *Commit* line as the subject (semantic commits; add the session's attribution trailers).
@@ -34,7 +34,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 14 of 72 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 15 of 72 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -42,7 +42,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 18 of 103 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **75 of 723 done** |
+| **All** | | **76 of 723 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -64,7 +64,7 @@ These change what some tasks do, so they are stated before the tasks. Each was s
 
 ## Owner decisions needed
 
-A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-58 and OD-61 to OD-66 on 2 Nov 2026 (OD-18 deferred), and OD-67 on 3 Nov 2026; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
+A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-58 and OD-61 to OD-66 on 2 Nov 2026 (OD-18 deferred), and OD-59, OD-60 and OD-67 on 3 Nov 2026; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
 
 | Id | Decision | Options | Record in | Gap | Blocks |
 |---|---|---|---|---|---|
@@ -126,8 +126,8 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-56 | Annual VAT stays on the client's year end when the accounting period changes; the preview warns | Recommended: Yes | `07_Onboarding_Corrections.md` §32 | GAP-19 | — (cited in P7.46, P8.106) |
 | OD-57 | Whether P3.94a and P3.94b count as fixes under the feature freeze (asked by pass 28): both correct what the Import screen already offers, the passwords Settings → Import promises and a commit held to the file its report checked | **Decided (owner, 1 Nov 2026): yes**, both are fixes | this file | GAP-15 | — (cited in P3.94b) |
 | OD-58 | Whether the fixes pass 33's screenshots found, and the smoke script's artefacts, count as fixes under the feature freeze | **Decided (owner, 2 Nov 2026): yes** ("fix them") | this file | pass 33 | P3.94e, P3.94f, P3.94g, P3.94h, P3.94i, P3.94j, P3.94n, P3.94o, P3.94p, P3.94q, P3.94w |
-| OD-59 | P1.25 edits the released migration 0801, its output unchanged, which `CLAUDE.md` (*Schema changes only through migrations*) forbids without exception | (a) `CLAUDE.md`, then `.cursorrules`, names this one exception (as P8.107 does for the freeze); (b) P1.25 leaves 0801 as released and pins its seed with a test against a literal copy — recommended | `CLAUDE.md` (a) or this file (b) | GAP-SC-02 | P1.16f |
-| OD-60 | Whether a regenerated `schema.generated.ts` counts towards the three-code-file limit, which decides how Phase 5's migration tasks are re-cut | (a) it counts; (b) it doesn't, being produced by a command and never edited by hand (`CLAUDE.md`, *Types follow the schema*) — recommended | this file (rule 2) | pass 34 | P1.16f |
+| OD-59 | P1.25 edits the released migration 0801, its output unchanged, which `CLAUDE.md` (*Schema changes only through migrations*) forbids without exception | **Decided (owner, 3 Nov 2026): (b).** P1.25 leaves migration 0801 exactly as released and pins its seed with a test against a literal copy; `CLAUDE.md` keeps its rule without exception. (a) `CLAUDE.md`, then `.cursorrules`, names this one exception (as P8.107 does for the freeze); (b) P1.25 leaves 0801 as released and pins its seed with a test against a literal copy — recommended | `CLAUDE.md` (a) or this file (b) | GAP-SC-02 | P1.16f |
+| OD-60 | Whether a regenerated `schema.generated.ts` counts towards the three-code-file limit, which decides how Phase 5's migration tasks are re-cut | **Decided (owner, 3 Nov 2026): (b).** A regenerated `schema.generated.ts` doesn't count towards a task's three code files: it is written by a command and never edited by hand (rule 2). (a) it counts; (b) it doesn't, being produced by a command and never edited by hand (`CLAUDE.md`, *Types follow the schema*) — recommended | this file (rule 2) | pass 34 | P1.16f |
 | OD-61 | What strength a rule or divider draws at. `03_UI_Spec.md` §2.4 asks only for "an opacity or `.hairline`"; the code draws list dividers at 10 %, 40 % and 60 % of the border colour and table and figure rules at 60 %, beside `.hairline` rules at the token's own 8 to 10 % (pass 39, pass 40) | **Decided (owner, 2 Nov 2026): (a)**, "if it is helpful and doesn't contradict anything": every rule and divider at the hairline (`.hairline`, which P3.94n makes reach a list's dividers, or the token itself through `[color:var(--hairline)]`, P3.94j), a table's header and totals rules included. Checked against that condition, those take the plain hairline, not the strong one the option named, because `docs/design/PALETTES.md` keeps `borderStrong` for inputs and Reduce transparency (`:177`). The tables do not settle it either way: `GlassTable`'s header rule is the hairline, but the tables that draw their own `<table>` rule theirs at `line/60` (P3.37a; this reason corrected by P3.94y, after pass 46). `line` with an opacity stays for fills, box borders and control borders; a 1 px fill drawn as a separator is a rule (P3.37h). (b), keeping today's strengths, was not chosen | `03_UI_Spec.md` §2.4 | GAP-UI-17 | P3.37a, P3.37b, P3.37c, P3.37d, P3.37e, P3.37f, P3.37g, P3.37h |
 | OD-62 | Whether the six fixes pass 43's screenshots found count as fixes under the feature freeze: the card header's action, the tab strip's cut-off end, the main scrollbar's corners, the Import tile's caption, *Last changed* and the tick badge | **Decided (owner, 2 Nov 2026): yes** ("fix all of them and go next") | this file | pass 43 | P3.94t, P3.94u, P3.94v, P3.94w, P3.94x (pass 46 applies it to the same defects in Activity's cards and the sidebar) |
 | OD-63 | Whether HMRC submissions and AML checks stay one screen with two tabs (`hmrcAml`, `src/renderer/src/navigation/routes.ts:110`, `src/renderer/src/screens/compliance/HmrcAmlScreen.tsx`), and when a split is done | **Decided (owner, 2 Nov 2026): two screens, right after `fix/screens-from-pass-43` merges** ("HMRC & AML should be seperate"): *HMRC* and *AML*, each with its own sidebar entry under Compliance and its own route, an old `hmrcAml` address or remembered route sent to the matching one; taken before P3.94l, while the screen is fresh and before Phase 8 builds on the HMRC tab. The options not taken were two sidebar entries opening the one screen on its tab, and the split just before Phase 8. It moves the two tabs that exist into two screens and adds no capability, so its tasks are refactors the owner asked for under the freeze; the three-file limit cuts it into six tasks on one branch | this file | the owner's request | P3.175, P3.176, P3.177, P3.178, P3.179, P3.180 |
@@ -159,7 +159,7 @@ This is the order to take every task in, with the owner's actions and the checks
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (6 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (7 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 210 (38 done) | After P3.180a | Its last branch's merge |
@@ -513,7 +513,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `docs/rules-07-vault-sheet`, from the integration branch
   - Commit: `docs(rules): name 07 and the vault sheet in CLAUDE.md and .cursorrules`
 
-- [ ] P1.16e Bring the migration tasks, 05 §4.3 and the pass kinds in line with `CLAUDE.md`
+- [x] P1.16e Bring the migration tasks, 05 §4.3 and the pass kinds in line with `CLAUDE.md` — a3dad57
   - Why: pass 30's items, confirmed by pass 34. Since `acd6f22`, `CLAUDE.md` (*Schema changes only through migrations*) makes "no edits to a released migration" a rule and requires every schema change to be described in `05_Schema.md` and the import dictionary in the same task. `05_Schema.md` §4.3 calls rules 3 and 4 a convention (`:172-173`; GAP-SC-08) and has no row for the same-task rule; the Phase 1G migration tasks P1.33–P1.35 and P1.37–P1.40 don't name the `05_Schema.md` section they change. `docs/PASSES.md`'s *Review* kind describes only the four-area code review, not passes 20, 23–26 and 28
   - Files: `docs/05_Schema.md`, `docs/06_Plan.md`, `docs/PASSES.md` — documentation only
   - Depends on: P1.16b
@@ -521,6 +521,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `git diff --name-only` shows only `docs/**`
   - Branch: `docs/migration-rules-alignment`, from the integration branch
   - Commit: `docs(plan): bring the migration tasks, 05 §4.3 and the pass kinds in line with CLAUDE.md`
+  - Note: 05_Schema.md §4.3 rules 3 and 4 cite CLAUDE.md, untested until P1.26's checksum test, and a new rule 11 holds the same-task description rule (GAP-SC-08 agrees); P1.33-P1.35 and P1.37-P1.40 name the 05 sections they update; PASSES.md's Review kind covers the review by area, the gap analysis, the document reviews in lenses and the clean-slate alignment review. Documents only: git diff --name-only lists only docs/**, so the gates did not run.
 
 - [ ] P1.16f Re-cut P1.25 and Phase 5's migration and channel tasks to `CLAUDE.md`'s rules
   - Why: pass 30's items, confirmed by pass 34. P1.25 calls its edit of migration 0801 "the one sanctioned edit to a released migration", which `CLAUDE.md` doesn't allow (OD-59). Phase 5 splits migrations from their dictionary entries (P5.1/P5.1a, P5.2/P5.2a, P5.37/P5.37a; only P5.1's new table also fails `tests/main/import/explorer.test.ts`), and declares channels that only P5.23 classifies, so the access-matrix test (P1.42, P1.47) fails from P5.13 and P5.15 in 4B, across S4.1 and S4.2, until P5.23 in 4E; `issues.applyValue` (P5.37b) is classified by none; 07 §33 names P5.22, which declares no channel
@@ -617,10 +618,10 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `refactor(comms): write the template seed into migration 0801`
 
 - [ ] P1.26 Test that the migration rules hold
-  - Why: GAP-SC-08 (never edit a released migration; reference lower-numbered domains only — conventions with no test)
+  - Why: GAP-SC-08 (never edit a released migration, a `CLAUDE.md` rule; reference lower-numbered domains only, a convention; neither has a test)
   - Files: `tests/main/migration-rules.test.ts` (new), `tests/fixtures/released-migrations.json` (new)
   - Depends on: P1.25
-  - Acceptance: every foreign key in a freshly migrated database points at a table created by the same or an earlier migration; each released migration file's SHA-256 matches the fixture, so editing one fails CI; `05_Schema.md` §4.3 says to add a checksum when a release ships.
+  - Acceptance: every foreign key in a freshly migrated database points at a table created by the same or an earlier migration; each released migration file's SHA-256 matches the fixture, so editing one fails CI; `05_Schema.md` §4.3 says to add a checksum when a release ships, its rules 3, 4 and 6 name the test in place of "not tested until P1.26", and GAP-SC-08 says what the test covers.
   - Verify: `npm test -- tests/main/migration-rules.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `test/schema-rules`
   - Commit: `test(db): enforce the released-migration and lower-domain rules`
@@ -685,27 +686,27 @@ Gates and CI first (nothing else can be called complete without them), then depe
 
 - [ ] P1.33 Index `notifications.client_id` (insights migration 1102)
   - Why: R-11; GAP-SC-03 (scanned on every client delete, CASCADE; `src/main/records/clients/clients.ts:617`). `notifications` is a core table (`0001_core.ts:320`) already given indexes by insights' `1101_notification_seen`, so the change goes in insights' range (`05_Schema.md` §4.3 rule 8)
-  - Files: `src/main/db/migrations/1100_insights/1102_notification_client.ts` (new, proposed id), `src/main/db/migrations/1100_insights/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/1100_insights/1102_notification_client.ts` (new, proposed id), `src/main/db/migrations/1100_insights/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §4.1 (insights row) and §6.11.5 — the document edit is not a code file
   - Depends on: P1.28
-  - Acceptance: `EXPLAIN QUERY PLAN SELECT id FROM notifications WHERE client_id = ?` uses the new index; `schema.generated.ts` regenerated.
+  - Acceptance: `EXPLAIN QUERY PLAN SELECT id FROM notifications WHERE client_id = ?` uses the new index; `schema.generated.ts` regenerated. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's insights row lists the migration and its index, and §6.11.5 lists the index under *Indexes*, names the migration in *Created by* and drops the `client_id` foreign key's "No index" note (GAP-SC-03); it adds no table or column, so the data dictionary is unchanged.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/migrate.test.ts tests/main/schema-generated.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/fk-indexes`
   - Commit: `fix(insights): index notifications by client`
 
 - [ ] P1.34 Index `assistant_conversations.client_id` (integrations migration 1203)
   - Why: R-11; GAP-SC-03 (SET NULL on every client delete; table from `1202_assistant.ts`)
-  - Files: `src/main/db/migrations/1200_integrations/1203_conversation_client.ts` (new, proposed id), `src/main/db/migrations/1200_integrations/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/1200_integrations/1203_conversation_client.ts` (new, proposed id), `src/main/db/migrations/1200_integrations/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §4.1 (integrations row) and §6.11.7 — the document edit is not a code file
   - Depends on: P1.33
-  - Acceptance: as P1.33 for `assistant_conversations`.
+  - Acceptance: as P1.33 for `assistant_conversations`: the plan uses the new index and `schema.generated.ts` is regenerated. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's integrations row lists the migration and its index, and §6.11.7 lists the index under *Indexes*, names the migration in *Created by* and drops the `client_id` foreign key's "No index" note (GAP-SC-03); no dictionary change.
   - Verify: as P1.33
   - Branch: `fix/fk-indexes`
   - Commit: `fix(integrations): index assistant conversations by client`
 
 - [ ] P1.35 Index `payroll_schemes.payroll_contact_id` (clients migration 0411)
   - Why: R-11 (scanned on every contact delete; table from `0410_client_registers.ts`)
-  - Files: `src/main/db/migrations/0400_clients/0411_payroll_contact_index.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/0400_clients/0411_payroll_contact_index.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §4.1 (clients row) and §6.4.1 — the document edit is not a code file
   - Depends on: P1.34
-  - Acceptance: as P1.33 for `payroll_schemes`.
+  - Acceptance: as P1.33 for `payroll_schemes` (`payroll_contact_id`): the plan uses the new index and `schema.generated.ts` is regenerated. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's clients row lists the migration and its index, and §6.4.1 lists the index under *Indexes*, names the migration in *Created by* and drops the `payroll_contact_id` foreign key's "No index" note; no dictionary change.
   - Verify: as P1.33
   - Branch: `fix/fk-indexes`
   - Commit: `fix(clients): index PAYE schemes by payroll contact`
@@ -721,36 +722,36 @@ Gates and CI first (nothing else can be called complete without them), then depe
 
 - [ ] P1.37 Refuse an invalid import plan date on new writes (import migration 1002)
   - Why: GAP-SC-06 (`import_batches.plan_date` is a civil date by comment with no `dateCheck`)
-  - Files: `src/main/db/migrations/1000_import/1002_plan_date_check.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/1000_import/1002_plan_date_check.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (import row) and §6.10.1 — the document edit is not a code file
   - Depends on: P1.36
-  - Acceptance: `BEFORE INSERT` and `BEFORE UPDATE OF plan_date` triggers apply the same rule as `dateCheck()` (`src/main/db/sql.ts:7`) and raise on failure; existing rows are untouched (no table rebuild, so no user data is at risk); the migration log line reports how many existing rows would fail.
+  - Acceptance: `BEFORE INSERT` and `BEFORE UPDATE OF plan_date` triggers apply the same rule as `dateCheck()` (`src/main/db/sql.ts:7`) and raise on failure; existing rows are untouched (no table rebuild, so no user data is at risk); the migration log line reports how many existing rows would fail. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's import row lists the migration; §6.10.1's `plan_date` row says new writes are checked, in place of "no date CHECK", and a *Triggers* list names the two triggers; §3.2's *Civil date* row says `import_batches.plan_date` is checked by triggers on new writes only (GAP-SC-06); no dictionary change.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(import): refuse an invalid plan date on new writes`
 
 - [ ] P1.38 Refuse tax years whose second part does not follow the first (clients migration 0412)
   - Why: GAP-SC-06 (tax years check shape only; `2026-99` passes)
-  - Files: `src/main/db/migrations/0400_clients/0412_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/0400_clients/0412_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (clients row), §6.3.2 and §6.4.2 — the document edit is not a code file
   - Depends on: P1.37
-  - Acceptance: triggers on every column built with the local `TAX_YEAR()` helper in `0410_client_registers.ts` refuse a value whose last two digits are not the first year plus one (mod 100); existing rows untouched and counted in the log line.
+  - Acceptance: triggers on every column built with the local `TAX_YEAR()` helper in `0410_client_registers.ts` refuse a value whose last two digits are not the first year plus one (mod 100); existing rows untouched and counted in the log line. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's clients row lists the migration; §6.4.2 (`payroll_scheme_years.tax_year`) and §6.3.2 (`sa_registrations.first_year_on_file`, `last_year_on_file`) each gain a *Triggers* list and the rule in the column's row; §3.2's *Tax year* row says these columns check the follow-on rule on new writes (GAP-SC-06); no dictionary change.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(clients): refuse tax years that do not run on`
 
 - [ ] P1.39 Refuse tax years whose second part does not follow the first (compliance migration 0502)
   - Why: GAP-SC-06
-  - Files: `src/main/db/migrations/0500_compliance/0502_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0500_compliance/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/0500_compliance/0502_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0500_compliance/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (compliance row), §6.3.1 and §6.3.3 — the document edit is not a code file
   - Depends on: P1.38
-  - Acceptance: as P1.38 for the `TAX_YEAR()` columns in `0501_compliance.ts`.
+  - Acceptance: as P1.38 for the `TAX_YEAR()` columns in `0501_compliance.ts`. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's compliance row lists the migration; §6.3.1 (`deadlines.tax_year`) and §6.3.3 (`hmrc_submission_log.tax_year`) each gain a *Triggers* list and the rule in the column's row; §3.2's *Tax year* row says every `TAX_YEAR()` column now checks the follow-on rule on new writes (GAP-SC-06); no dictionary change.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(compliance): refuse tax years that do not run on`
 
 - [ ] P1.40 Apply the sign rule for partners' capital (clients migration 0413)
   - Why: GAP-SC-07 (`client_members.capital_pence` has no sign CHECK)
-  - Files: `src/main/db/migrations/0400_clients/0413_capital_sign.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`
+  - Files: `src/main/db/migrations/0400_clients/0413_capital_sign.ts` (new, proposed id), `src/main/db/migrations/0400_clients/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (clients row) and §6.2.2 — the document edit is not a code file
   - Depends on: OD-9, P1.39
-  - Acceptance: if OD-9 says non-negative, triggers refuse a negative value on new writes and the log counts existing ones; if negative is allowed, tick "closed by OD-9" with the rule recorded in `05_Schema.md` §6.2.2.
+  - Acceptance: if OD-9 says non-negative, triggers refuse a negative value on new writes and the log counts existing ones; if negative is allowed, tick "closed by OD-9" with the rule recorded in `05_Schema.md` §6.2.2. In the same task (`CLAUDE.md`, *Schema changes only through migrations*; `05_Schema.md` §4.3 rule 11), `05_Schema.md` §4.1's clients row lists the migration; §6.2.2's `capital_pence` row states the rule in place of "no sign CHECK" and a *Triggers* list names the triggers; §3.2's *Money* row includes it among the sign rules (GAP-SC-07); no dictionary change.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(clients): refuse negative capital on new writes`
