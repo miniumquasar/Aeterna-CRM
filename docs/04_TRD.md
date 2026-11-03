@@ -676,7 +676,7 @@ The audit log never records these values. Fields named like secrets are dropped,
 | IPC sender | Top frame of the app page only | §5.3 step 0 | current |
 | Crashed page | Reloaded at most 3 times a minute, then a static error page | `window.ts:85-93`, `:155-176` | current |
 | Other windows | Print window: `javascript: false`, sandboxed, no devtools (`backup/platform.ts:66`). Start-up error window: sandboxed, no devtools (`startup/error-window.ts:57`). Unlock window: same preload, sandboxed, `contextIsolation` (`backup/unlock-window.ts:21-40`). Generated HTML pages carry `default-src 'none'; style-src 'unsafe-inline'` (`error-window.ts:24`, `recovery-sheet.ts:65`, `vault-sheet.ts:52`, `practice-report.ts:143`). | | current |
-| TLS certificate errors | No `certificate-error` handler and no `setCertificateVerifyProc`, so Chromium's default (reject) applies to `net.fetch` (Microsoft 365, Resend and Companies House's REST calls); Node's `https` (the Companies House stream, until P2.8b) uses Node's default verification; SMTP sets `tls.minVersion: 'TLSv1.2'` (`transports.ts:210`), with its TLS end to end with the mail server even through a proxy's tunnel (§10.6) | grep of `src/main` | current |
+| TLS certificate errors | No `certificate-error` handler and no `setCertificateVerifyProc`, so Chromium's default (reject) applies to `net.fetch` (Microsoft 365, Resend and Companies House's REST calls and stream); Node's `https` is left only for reaching an HTTPS proxy for SMTP's tunnel (§10.6), with Node's default verification; SMTP sets `tls.minVersion: 'TLSv1.2'` (`transports.ts:210`), with its TLS end to end with the mail server even through a proxy's tunnel (§10.6) | grep of `src/main` | current |
 | Patched Electron | 41.2.1 has open advisories on context isolation and `contextBridge` | §2.7 | **gap, GAP-TRD-01** |
 
 **Content-Security-Policy** (meta tag, `src/renderer/index.html:5-8`), shipped as:
@@ -725,7 +725,7 @@ Set in `electron-builder.yml` (`electronFuses`) and read back from the pass 19 p
 | Session cookies or JWT | **None.** Session bound to `webContents.id` in main memory (§8.3); no token in the renderer | current |
 | Rate limiting | Lockout per account; invite attempts per window; vault pause; Companies House client-side limiter | current |
 | Outbound link policy | `isAllowedExternalUrl()` (§9.11) | current |
-| Egress firewall | **None at run time.** Hosts are hard-coded per integration (§10); one register, `src/main/app/egress.ts`, lists them, and a test fails on a call or host it doesn't list (§10.1, P2.7) | register current; proxy rule (OD-16, §10.6) current for Companies House's REST calls, Microsoft 365, Resend and SMTP, **gap, GAP-TRD-13** for the Companies House stream (P2.8b) |
+| Egress firewall | **None at run time.** Hosts are hard-coded per integration (§10); one register, `src/main/app/egress.ts`, lists them, and a test fails on a call or host it doesn't list (§10.1, P2.7) | register current; proxy rule current (OD-16, §10.6; P2.8 to P2.8b) |
 
 ### 9.11 External-link allow-list (`src/main/app/external-links.ts`)
 
@@ -775,7 +775,7 @@ The same list is in code, `EGRESS` in `src/main/app/egress.ts` (P2.7): one entry
 | Destination | Protocol | Module | When | Credentials and storage | Timeout | Uses OS proxy? |
 |---|---|---|---|---|---|---|
 | `https://api.company-information.service.gov.uk` | HTTPS GET, `net.fetch` (Chromium's network stack; no HTTP cache, no redirect followed) | `integrations/companies-house/client.ts:19`, `http.ts` | Search and lookup; daily check (if a key is saved) | REST API key as HTTP Basic username (`client.ts:359`); sealed `companies_house.api_key` | 15 s, the reply's body included (`client.ts:348`) | Yes (`net.fetch`, P2.8) |
-| `https://stream.companieshouse.gov.uk` | Long-lived HTTPS GET, newline-delimited JSON | `integrations/companies-house/stream.ts:17` | Only if streaming is switched on | Separate stream key, Basic; sealed `companies_house.stream_key` | Treated as dead after 120 s silent (`SILENT_MS`, `:20`) | No (Node `https`; P2.8b) |
+| `https://stream.companieshouse.gov.uk` | Long-lived HTTPS GET, newline-delimited JSON, `net.fetch` (Chromium's network stack; the body read as it arrives; no HTTP cache, no redirect followed) | `integrations/companies-house/stream.ts:17` | Only if streaming is switched on | Separate stream key, Basic; sealed `companies_house.stream_key` | Treated as dead after 120 s silent (`SILENT_MS`, `:20`) | Yes (`net.fetch`, P2.8b) |
 | `http://127.0.0.1:11434` | HTTP, Node `http.request` (loopback) | `integrations/assistant/ollama.ts:28`; another port for a stand-in, unpackaged only (`ipc/integrations.ts:145`) | Assistant status, model list, pull, generate | None | `/api/version` 2.5 s, `/api/tags` 5 s, `/api/generate` 90 s (`:126`, `:134`, `:246`) | n/a |
 | `https://login.microsoftonline.com/<tenant>/oauth2/v2.0/{authorize,token}` | Browser (authorize); `net.fetch` POST (token) | `email/microsoft.ts:88`, `:119-132`, `:158-164` | Microsoft 365 sign-in and token refresh | Public client, no secret; refresh token sealed `settings.email.m365RefreshToken_enc`; access token in memory only | Sign-in 5 min overall (`:262`); token call 30 s (`REQUEST_TIMEOUT_MS`, `:48`) | Yes (`net.fetch`) |
 | `https://graph.microsoft.com/v1.0/me`, `/v1.0/me/sendMail` | `net.fetch` | `email/microsoft.ts:179-184`, `:301-341` | Sign-in check; sending | Bearer access token | 30 s per request | Yes |
@@ -799,8 +799,8 @@ The app makes no other outbound calls. Ollama itself downloads models from its o
 ### 10.3 Companies House Streaming
 
 - Endpoints: `/companies`, `/filings`, `/officers`, `/persons-with-significant-control`, `/charges`, `/insolvency-cases` (the defaults, `DEFAULT_STREAMS`), plus `/disqualified-officers`, `/company-exemptions` and `/persons-with-significant-control-statements` (`CH_STREAM_ENDPOINTS`, `src/shared/contracts/integrations.ts:23-49`).
-- Resumes from the saved `?timepoint=` (`stream.ts:202`). On HTTP 416 (further back than Companies House keeps) it starts again from now.
-- Reconnects with backoff: starting at 5 s, growing ×1.5, ×2 or ×4 by cause, capped at 60 s or 120 s (`stream.ts:160`, `:211-269`). Statuses 401, 403 and 429 are handled separately (`:216-227`).
+- Resumes from the saved `?timepoint=` (`stream.ts:249`). On HTTP 416 (further back than Companies House keeps) it starts again from now.
+- Reconnects with backoff: starting at 5 s, growing ×1.5, ×2 or ×4 by cause, capped at 60 s or 120 s (`stream.ts:207`, `:258-316`). Statuses 401, 403 and 429 are handled separately (`:263-274`).
 - Only events about the practice's clients are kept (`watch.ts`).
 
 ### 10.4 Ollama (local assistant)
@@ -835,14 +835,14 @@ Every send to a client is recorded in the client's conversation (`sending`, then
 
 **The proxy rule (OD-16, P2.8).** Every outbound call takes the way this PC's proxy settings say, and none goes round them:
 
-- **HTTPS goes through Chromium's network stack**, Electron's `net.fetch` on the default session, which applies the settings itself: the system proxy, a PAC script or automatic detection (WPAD), and the bypass list. The app sets no proxy of its own (no `session.setProxy`, no `--proxy-server` or `--no-proxy-server` switch), and no HTTPS call is made with Node's `http`, `https`, `net` or `tls`, which would go round the settings. *Current* for Companies House's REST calls (`companies-house/http.ts`, P2.8; `tests/main/integrations/client.test.ts` holds it), Microsoft 365 and Resend (the comms platform's `fetch`, `records/comms/platform.ts`). *Target* for the Companies House stream (P2.8b) and for HMRC, whose platform gives its calls the same `net.fetch` (`HmrcPlatform`, P8.2).
+- **HTTPS goes through Chromium's network stack**, Electron's `net.fetch` on the default session, which applies the settings itself: the system proxy, a PAC script or automatic detection (WPAD), and the bypass list. The app sets no proxy of its own (no `session.setProxy`, no `--proxy-server` or `--no-proxy-server` switch), and no HTTPS call is made with Node's `http`, `https`, `net` or `tls`, which would go round the settings. *Current* for Companies House's REST calls (`companies-house/http.ts`, P2.8; `tests/main/integrations/client.test.ts` holds it), the Companies House stream (`fetchConnect`, `companies-house/stream.ts`, P2.8b; `tests/main/integrations/stream.test.ts`), Microsoft 365 and Resend (the comms platform's `fetch`, `records/comms/platform.ts`). *Target* for HMRC, whose platform gives its calls the same `net.fetch` (`HmrcPlatform`, P8.2).
 - **SMTP**, which Chromium can't carry, asks Chromium which proxy the settings give for the mail server (`session.defaultSession.resolveProxy`, the answer `net.fetch` itself would use) and takes its entries in order: `DIRECT` connects directly; `PROXY` or `HTTPS` opens an HTTP `CONNECT` tunnel to the server, the next entry tried only when that proxy can't be reached; a SOCKS entry, which it can't use, is passed over the same way. A tunnel the proxy refuses, or no entry left, means the email isn't sent, with a sentence saying why, never a direct connection the settings don't list. *Current* (`smtpRoute`, `email/transports.ts`, P2.8a; `tests/main/comms/email.test.ts` holds it with a stand-in proxy and mail server). The egress test reads a URL handed to `resolveProxy` as this question to Chromium, not as a destination (§10.1).
 - **Loopback** is never proxied: Ollama on `127.0.0.1` and the Microsoft 365 sign-in's redirect (§10.1). Links handed to the operating system go the browser's way.
 - A proxy that asks for a sign-in the PC doesn't give on its own gets no prompt from the app (it has no `login` handler), so the call ends as unreachable and says so.
 
 The proxy is the PC's, not a destination of the app's: the register (§10.1) lists where each call goes, and each reaches it through whatever proxy the settings name.
 
-**GAP-TRD-13.** *The register: closed by P2.7.* `src/main/app/egress.ts` lists every destination, host and port, and `tests/main/egress.test.ts` fails on a network call or hard-coded URL or host it doesn't list (§10.1). The clients don't read it at run time yet; `egressFor(url)` is there for those that will. *The proxy: closing.* The rule above is in place for Companies House's REST calls (P2.8), Microsoft 365, Resend and SMTP (P2.8a); the Companies House stream (Node `https`) still connects directly, so behind a mandatory proxy it fails. **Target:** the stream over `net.fetch` (P2.8b), which closes it.
+**GAP-TRD-13.** *The register: closed by P2.7.* `src/main/app/egress.ts` lists every destination, host and port, and `tests/main/egress.test.ts` fails on a network call or hard-coded URL or host it doesn't list (§10.1). The clients don't read it at run time yet; `egressFor(url)` is there for those that will. *The proxy: closed by P2.8 to P2.8b.* Every outbound call follows the rule above: Companies House's REST calls (P2.8) and stream (P2.8b), Microsoft 365 and Resend over `net.fetch`, and SMTP through the proxy Chromium names (P2.8a).
 
 ---
 
@@ -1023,7 +1023,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | Secret-free logs, tested | gap | §9.14 | GAP-TRD-18 |
 | Second factor for privileged roles | **target** (absent) | §8.7 | PRD GAP-06 |
 | Request timeouts on every outbound call | current | §10.1 (30 s for Microsoft 365 and Resend, P2.6) | GAP-TRD-14 (closed) |
-| Single egress register; consistent proxy support | register current (P2.7); one proxy rule (OD-16), current for every call but the Companies House stream; the stream gap | §10.1, §10.6 | GAP-TRD-13 |
+| Single egress register; consistent proxy support | current: the register (P2.7) and one proxy rule (OD-16; P2.8 to P2.8b) | §10.1, §10.6 | GAP-TRD-13 (closed) |
 | Test hooks inert in production | gap | §11 | GAP-TRD-17 |
 
 ---
@@ -1044,7 +1044,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-10 | Performance | Synchronous scrypt (sign-in about 100 ms, vault about 0.5 s) and SQLite on the main thread block IPC | Async scrypt or a worker; a main-thread budget in `06_Plan` | Low |
 | GAP-TRD-11 | CSP | `style-src 'unsafe-inline'`; CSP as a meta tag only | Remove, or record as an accepted risk; header with GAP-TRD-12 | Low |
 | GAP-TRD-12 | Electron | Renderer served from `file://`; `grantFileProtocolExtraPrivileges` fuse on | Custom privileged scheme; fuse off | Medium |
-| GAP-TRD-13 | Network | The register and its test are in place (`src/main/app/egress.ts`, `tests/main/egress.test.ts`, P2.7), and so is the proxy rule (OD-16, §10.6) for Companies House's REST calls (`net.fetch`, P2.8), Graph, Resend and SMTP (Chromium's `resolveProxy` and a `CONNECT` tunnel, P2.8a); the Companies House stream (Node `https`) still ignores the OS proxy | The stream over `net.fetch` (P2.8b) | Low |
+| GAP-TRD-13 | Network | **Closed** by P2.7 (the register and its test, `src/main/app/egress.ts`, `tests/main/egress.test.ts`) and P2.8 to P2.8b (one proxy rule, OD-16, §10.6): Companies House's REST calls and stream, Graph and Resend over `net.fetch`; SMTP through Chromium's `resolveProxy` and a `CONNECT` tunnel | — | Low |
 | GAP-TRD-14 | Network | **Closed** by P2.6 (§10.5): every Microsoft token, Graph and Resend call carries a 30 s `AbortSignal` | — | Low |
 | GAP-TRD-15 | Audit | Hash chain unkeyed; recomputable by anyone holding the key file | HMAC with a key not beside the database, or an external anchor of the head | Medium |
 | GAP-TRD-16 | Encryption | Database key in plain JSON beside the database | See PRD GAP-14 (DPAPI or OS keychain) | Medium |
