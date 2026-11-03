@@ -446,7 +446,7 @@ Where HMRC lives today, for the owner's tour of the app:
 | The practice's own HMRC agent references (agent codes, the agent dedicated line reference) | *The practice* → Practice details (identifiers, category `hmrc`, issuer HMRC) | `reference-types.ts:30-74` |
 | Storing clients' HMRC and GOV.UK sign-ins (the switch, the passphrase, its sheet) | Settings → **Vault** | `VaultSection.tsx:135` |
 | A client's HMRC sign-ins, agent authorisations (64-8 and the like) and the codes HMRC posts | Client file → **References** tab; permission to hold sign-in details is recorded there | `ClientReferencesTab.tsx`, `AuthorisationDialog.tsx`, `reference-types.ts:197-199, 271` |
-| What was filed with HMRC and what HMRC said | Compliance → **HMRC & AML** → HMRC tab (`hmrcAml`) | `HmrcAmlScreen.tsx`, `SubmissionDialog.tsx` |
+| What was filed with HMRC and what HMRC said | Compliance → **HMRC** (`hmrc`; until OD-63 the HMRC tab of one screen with AML) | `HmrcScreen.tsx`, `HmrcTab.tsx`, `SubmissionDialog.tsx` |
 | HMRC deadlines, including MTD quarterly updates computed from the rules | Compliance → **Deadlines** | `src/shared/domain/deadlines.ts:250` |
 | Loading the workbook's HMRC logins | Import → the passwords panel (§17) | `PasswordsPanel.tsx` |
 
@@ -1307,7 +1307,7 @@ Shadow mode for every client first (§29.4). Then `pilot` on 5 clients, then on 
 - **Client file → Deadlines:** the open card in two groups (*Due within 12 months*, *Later: periods under way*); **Add a deadline**; **Stop deadlines…** and the "Deadlines stopped from {date}" banner; the **Accounting periods** card and **Change the accounting period…**; the Historic periods card (P5.12).
 - **Deadline dialog:** **Edit**, **Remove**, **Change the due date…**, **Return to the worked-out date**; the filing guard's message; the "Next: …" note after filing.
 - **Home:** priorities keep slots for the next 7 days; the chart caption "Open deadlines due in the next 12 months, by month".
-- **Compliance → HMRC & AML:** API-filed returns appear in the submission log with the form bundle number.
+- **Compliance → HMRC:** API-filed returns appear in the submission log with the form bundle number.
 - **Risk:** HMRC reasons (penalty points at or near the threshold, late-payment penalties accruing, overdue liabilities, authorisation lost).
 
 ### 30.6 Notifications (kinds, *proposed*)

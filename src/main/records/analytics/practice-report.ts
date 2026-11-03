@@ -4,7 +4,7 @@
  * work, AML, data issues and onboarding gaps — for the person's own clients
  * when they are staff, the whole practice otherwise. Every figure comes from
  * the domain that owns it, so the report agrees with Home, Deadlines, Billing
- * and HMRC & AML.
+ * and the HMRC and AML screens.
  *
  * The PDF names the firm the licence is issued to on every page, so a report
  * always shows whose licence produced it.

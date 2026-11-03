@@ -189,9 +189,10 @@ schema and these contracts.
 ### compliance — deadlines, HMRC, onboarding gaps
 - **Owns:** `src/shared/contracts/compliance.ts`, `src/shared/domain/deadlines.ts`,
   `src/main/records/compliance/**`, `src/main/ipc/compliance.ts`, migrations `0500`–`0599`,
-  `src/renderer/src/screens/compliance/**` (Deadlines, HMRC & AML shell with its HMRC tab,
-  Onboarding gaps, the client file's `ClientDeadlinesTab.tsx`, the Go to… provider `searchProvider.ts`) except `AmlTab.tsx` and
-  `ClientAmlTab.tsx`, which are the aml domain's.
+  `src/renderer/src/screens/compliance/**` (Deadlines, the HMRC screen `HmrcScreen.tsx` with its
+  submissions log `HmrcTab.tsx`, Onboarding gaps, the client file's `ClientDeadlinesTab.tsx`, the Go to…
+  provider `searchProvider.ts`) except `AmlScreen.tsx`, `AmlTab.tsx` and `ClientAmlTab.tsx`, which are
+  the aml domain's.
 - **Must (4B, 4C, 4F):** statutory rules from period ends — accounts (9 months after year end
   for private companies), CT600 (12 months), CT payment (9 months and 1 day), VAT (1 month and
   7 days after quarter end, by stagger), confirmation statement, Self Assessment (31 January),
@@ -223,8 +224,8 @@ schema and these contracts.
 
 ### aml — AML, data issues, audit log
 - **Owns:** `src/shared/contracts/aml.ts`, `src/main/records/aml/**`, `src/main/ipc/aml.ts`,
-  migrations `0700`–`0799`, the AML tab of the HMRC & AML screen
-  (`src/renderer/src/screens/compliance/AmlTab.tsx`), the client file AML tab
+  migrations `0700`–`0799`, the AML screen (`src/renderer/src/screens/compliance/AmlScreen.tsx`)
+  and its list (`src/renderer/src/screens/compliance/AmlTab.tsx`), the client file AML tab
   (`src/renderer/src/screens/compliance/ClientAmlTab.tsx`), `src/renderer/src/screens/data/IssuesScreen.tsx`,
   the client file Issues tab (`src/renderer/src/screens/data/ClientIssuesTab.tsx`),
   `src/renderer/src/screens/security/AuditLogTab.tsx`. The hash chain itself (`recordChange`,

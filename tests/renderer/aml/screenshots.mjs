@@ -11,8 +11,8 @@
  * the wizard, then seeds people, clients and AML checks through the app's
  * own handlers (so the standing, review dates and audit entries are made
  * the way they are in use), raises a few data issues, and captures the AML
- * tab, a client's AML tab and check dialog, Data issues and its dialog, the
- * client file's Issues tab and Security → Audit log. Screenshots go to
+ * screen, a client's AML tab and check dialog, Data issues and its dialog,
+ * the client file's Issues tab and Security → Audit log. Screenshots go to
  * test-results/aml/. No real client data is used, and the data folder is
  * deleted afterwards.
  */
@@ -164,12 +164,12 @@ try {
   await invoke('clients.update', { id: hazel, values: { vatNumber: 'GB123456788' } })
   await invoke('firm.update', { name: 'Alder & Birch LLP', vatNumber: 'GB111111112' }).catch(() => undefined)
 
-  // ── The AML tab ──────────────────────────────────────────────────────────
+  // ── The AML screen ───────────────────────────────────────────────────────
   await page.reload()
   await page.getByTestId('title-bar').waitFor()
   for (const m of ['day', 'night']) {
     await mode(m)
-    await go('#/hmrcAml?tab=aml')
+    await go('#/aml')
     await shot(`${m}-aml`)
   }
   await page.getByRole('button', { name: /^Review due/ }).first().click()

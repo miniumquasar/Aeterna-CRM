@@ -37,7 +37,8 @@ Your own password: Settings → Your sign-in.
 | Clients | **Clients** | The client list (current clients to start with; *No longer clients* and *Everyone* list the rest) and each client's file |
 | | **Communications** | Emails, calls and meetings with clients; templates |
 | Compliance | **Deadlines** | Every open deadline, with filters by due date, kind and who looks after the client |
-| | **HMRC & AML** | HMRC submissions logged, and the AML checks |
+| | **HMRC** | HMRC submissions logged, with the reference HMRC gave and what HMRC said |
+| | **AML** | Each client's AML checks: due diligence, the risk level and when the next review is due |
 | | **Risk** | Every client ranked by what needs attention, with the reasons |
 | Money | **Billing** | Invoices, receipts and what is owed |
 | | **Work in progress** | Unbilled time |
@@ -74,13 +75,13 @@ Tab and Shift Tab move between controls, with an outline showing where you are; 
 Deadlines are worked out for each client from the statutory rules — accounts and confirmation statements at Companies House, corporation tax, VAT returns, PAYE, Self Assessment and the rest — from the dates on the client's registers, and kept up to date as those change. Compliance → Deadlines lists every open one; Home, Calendar, Forecast and Reports count from the same list, so their numbers agree.
 
 - Filter by due date (overdue, this week, this month, a quarter), kind, and who looks after the client; filed deadlines are under Done.
-- Mark a deadline filed from its row or from the client file. HMRC submissions are logged under HMRC & AML with the reference HMRC gave.
+- Mark a deadline filed from its row or from the client file. HMRC submissions are logged under Compliance → HMRC with the reference HMRC gave.
 - Tasks have a due date, a priority and an assignee, and can be linked to a deadline or a client. Mark one done from any list; Undo is offered for a moment.
 - Notifications (the bell) tell you about deadlines and AML reviews coming due, and about anything that needs a look.
 
 ## 6. AML checks
 
-Each client's due-diligence standing is on HMRC & AML → AML and on the client file's AML tab: checked, due for review, overdue, or no check yet, with the risk level. Record a check with the documents seen and the outcome; reviews come due by the risk level and are reminded through the bell. Data issues found anywhere — a reference that fails, a check overdue, an import finding — are listed under Data issues and on each client's Issues tab, where they can be resolved or waived with a note.
+Each client's due-diligence standing is on Compliance → AML and on the client file's AML tab: checked, due for review, overdue, or no check yet, with the risk level. Record a check with the documents seen and the outcome; reviews come due by the risk level and are reminded through the bell. Data issues found anywhere — a reference that fails, a check overdue, an import finding — are listed under Data issues and on each client's Issues tab, where they can be resolved or waived with a note.
 
 ## 7. Billing and work in progress
 
