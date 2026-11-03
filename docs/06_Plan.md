@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `5364130`; the app's code is as at `2e80859` · **Last recorded pass:** 64, on `5364130` (the full check of `feat/deadline-coverage`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/phase5-recut`, from the integration branch at `cdaecb3`; the app's code is as at `2e80859` · **Last recorded pass:** 64, on `5364130` (the full check of `feat/deadline-coverage`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -34,7 +34,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 15 of 73 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 16 of 73 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -42,7 +42,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 18 of 103 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **76 of 728 done** |
+| **All** | | **77 of 728 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -159,7 +159,7 @@ This is the order to take every task in, with the owner's actions and the checks
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (7 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 211 (38 done) | After P3.180a | Its last branch's merge |
@@ -523,7 +523,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `docs(plan): bring the migration tasks, 05 §4.3 and the pass kinds in line with CLAUDE.md`
   - Note: 05_Schema.md §4.3 rules 3 and 4 cite CLAUDE.md, untested until P1.26's checksum test, and a new rule 11 holds the same-task description rule (GAP-SC-08 agrees); P1.33-P1.35 and P1.37-P1.40 name the 05 sections they update; PASSES.md's Review kind covers the review by area, the gap analysis, the document reviews in lenses and the clean-slate alignment review. Documents only: git diff --name-only lists only docs/**, so the gates did not run.
 
-- [ ] P1.16f Re-cut P1.25 and Phase 5's migration and channel tasks to `CLAUDE.md`'s rules
+- [x] P1.16f Re-cut P1.25 and Phase 5's migration and channel tasks to `CLAUDE.md`'s rules — 11256ab
   - Why: pass 30's items, confirmed by pass 34. P1.25 calls its edit of migration 0801 "the one sanctioned edit to a released migration", which `CLAUDE.md` doesn't allow (OD-59). Phase 5 splits migrations from their dictionary entries (P5.1/P5.1a, P5.2/P5.2a, P5.37/P5.37a; only P5.1's new table also fails `tests/main/import/explorer.test.ts`), and declares channels that only P5.23 classifies, so the access-matrix test (P1.42, P1.47) fails from P5.13 and P5.15 in 4B, across S4.1 and S4.2, until P5.23 in 4E; `issues.applyValue` (P5.37b) is classified by none; 07 §33 names P5.22, which declares no channel
   - Files: `docs/06_Plan.md`, `docs/07_Onboarding_Corrections.md` — documentation only
   - Depends on: P1.16e, OD-59, OD-60
@@ -531,6 +531,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `git diff --name-only` shows only `docs/**`; the order script
   - Branch: `docs/phase5-recut`, from the integration branch
   - Commit: `docs(plan): re-cut P1.25 and Phase 5's migration and channel tasks to CLAUDE.md's rules`
+  - Note: P1.25 now leaves migration 0801 as released and pins its seed with a test against a literal copy (OD-59 (b)); Phase 5 is re-cut so each task passes the full npm test within three code files: P5.1 and P5.37 describe their table or column in the dictionary and 05 in the same task (OD-60), each channel is declared, handled and classified after its service (P5.13a, P5.15b, P5.16a, P5.17a, P5.18a, P5.19a, P5.37c, which classifies issues.applyValue), P5.17b and P5.23 carry the reveal's password rule and the read-only flags, and the dialogs move to P5.13b and P5.37d; P1.47a, filed after P1.47, lets a client-scoped channel's fixture classify it, since a class and a fixture with the contract and handler made four code files. 07's counts and §33's note name the right tasks, and 02's table of re-entered passwords and 05 §6.10.4 follow the re-cut tasks; the order script finds 728 tasks, each once, after its dependencies. Documents only: git diff --name-only lists only docs/**, so the gates did not run. Left for the next review: Phases 6 to 8 keep 07 §33's one-unit migration pairs (P7.45/P7.45a and the HMRC tables), which CLAUDE.md's same-task rule forbids, and their client-scoped channel tasks (P6.12a, P7.35, P8.27, P8.42 and others) name no fixture.
 
 - [ ] P1.17 Correct the trusted-keys comment
   - Why: GAP-TRD-27 (`src/main/licence/public-keys.ts:10-14` says no key is configured; key id 0 has been trusted since `17f12eb`)
