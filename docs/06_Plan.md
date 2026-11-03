@@ -5904,7 +5904,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Files: `src/main/app/egress.ts` (created by P2.7; integrator file); `docs/04_TRD.md` §10.1 — the document edit is not a code file
   - Depends on: OD-30, P8.101, P2.7 (OD-64 lifts the Phase 2 gate)
   - Acceptance: HMRC's four hosts are in the register and in `04_TRD.md` §10.1; `tests/main/egress.test.ts` passes.
-  - Note: P8.1 depends on this task, because P2.7's egress test fails on HMRC's base URLs in `config.ts` until the hosts are registered.
+  - Note: P8.1 depends on this task, because P2.7's egress test fails on HMRC's base URLs in `config.ts` until the hosts are registered. Each entry also names the modules that will call the host or name it (`config.ts` and the client modules P8.1 onwards write; the test allows a module not written yet), with a row of §10.1 whose Destination cell is the entry's `destination`; the redirect `http://localhost:8095/hmrc-callback` (8095–8099) is an inbound loopback entry of its own, since the Microsoft sign-in's lists only `email/microsoft.ts`.
   - Verify: `npm test -- tests/main/egress.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-egress`
   - Commit: `feat(integrations): add HMRC's hosts to the egress register`
