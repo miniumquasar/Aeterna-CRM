@@ -4,17 +4,19 @@
  * isn't assigned to, as the one it is, as a manager and as a partner
  * (proveClientScoping(), tests/helpers/access.ts). What a call needs is
  * arranged on the client through the channels, signed in as a partner.
- * clients.quickAdd waits in the matrix's pending list: its refusal of a code
- * already taken names the client holding it, to anyone (P1.43a, P1.43b).
+ * clients.quickAdd waits in the matrix's pending list for P1.43b; a code
+ * already taken names the client holding it only to someone who may see
+ * that client (P1.43a).
  * Made-up data only.
  */
-import { afterEach, describe, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
-import { checkClientScoping, proveClientScoping, type ScopeKit } from '../../helpers/access'
+import { checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
 import { actorFor, addClient } from '../../helpers/db'
+import { registerAllForTest } from '../../helpers/ipc'
 
 afterEach(() => {
   clearHandlers()
@@ -140,4 +142,24 @@ describe('client scoping, by a second route', () => {
       arrange: async (k) => ({ kind: 'member', id: (await member(k)).id, field: 'nino' }),
       shows: 'refused'
     }))
+})
+
+describe('a code already taken', () => {
+  it('names the client holding it only to someone who may see that client', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const { code } = k.db.prepare('SELECT code FROM clients WHERE id = ?').get(k.clientId) as { code: string }
+    const clients = (): number => (k.db.prepare('SELECT count(*) AS n FROM clients').get() as { n: number }).n
+    const before = clients()
+    const clash = async (who: Caller): Promise<unknown> => {
+      k.signInAs(who)
+      const r = await k.ipc.call('clients.quickAdd', { name: 'Rowan Scoping Ltd', type: 'company', code: code.toLowerCase() })
+      return r.ok ? r.data : r.error
+    }
+    expect(await clash('outsider')).toEqual({ code: 'conflict', field: 'code', message: `The code ${code} is already used by another client. Choose another.` })
+    for (const who of ['staff', 'manager'] as const) {
+      expect(await clash(who), who).toEqual({ code: 'conflict', field: 'code', message: `The code ${code} is already used by ${nameOf(k)}. Choose another.` })
+    }
+    expect(clients()).toBe(before)
+  })
 })
