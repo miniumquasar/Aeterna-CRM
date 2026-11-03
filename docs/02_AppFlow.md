@@ -489,7 +489,7 @@ A provider that throws is treated as having no results (GAP-AF-06).
 
 ## 9. Top-level navigation map
 
-Sidebar groups (`NAV_GROUPS` in `nav.ts`, titles as shown; the group ids `practice` and `system` are titled "Money" and "The practice"). Staff see 11 entries; managers and partners 14.
+Sidebar groups (`NAV_GROUPS` in `nav.ts`, titles as shown; the group ids `practice` and `system` are titled "Money" and "The practice"). Staff see 11 entries; managers and partners 14. No one may have more than sixteen (OD-67, the owner, 3 Nov 2026, raising the brief's fourteen; `tests/renderer/router.test.ts`), and sixteen with the footer fit the default 1360 × 860 window without the list scrolling; in a shorter window it scrolls.
 
 ```mermaid
 stateDiagram-v2

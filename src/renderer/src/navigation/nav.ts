@@ -11,9 +11,10 @@ export interface NavGroupDef {
 }
 
 /**
- * Plain-language groups, with no more than 14 entries for anyone (the brief),
- * so the sidebar fits a default window without scrolling. Screens with no
- * entry are reached from the screens that lead to them and from Go to….
+ * Plain-language groups, with no more than 16 entries for anyone (the
+ * brief's fourteen, raised by the owner, OD-67), so the sidebar fits a default
+ * window without scrolling. Screens with no entry are reached from the
+ * screens that lead to them and from Go to….
  */
 export const NAV_GROUPS: readonly NavGroupDef[] = [
   { id: 'work', title: 'Your day' },

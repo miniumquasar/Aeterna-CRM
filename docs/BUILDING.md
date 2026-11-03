@@ -188,7 +188,8 @@ the foundation settled while it was being built.
   inside `dataPaths().documents` with stable relative paths so a restore puts them back.
   `tests/renderer/backup/screenshots.mjs` proves unlock-with-sheet and restore-on-a-new-PC in the
   built app (`npx electron-vite build && xvfb-run -a node tests/renderer/backup/screenshots.mjs`).
-- **navigation:** the sidebar holds at most 14 entries (the brief). Activity, Onboarding gaps
+- **navigation:** the sidebar holds at most 16 entries (OD-67; the brief said 14), which with
+  its 32px rows fit the default 1360 × 860 window unscrolled. Activity, Onboarding gaps
   and Practice details have no sidebar entry: insights links to Activity from the bell and
   Home, clients and compliance link to Onboarding gaps from Clients and Home, and Settings →
   Firm details already links to Practice details. All three are in Go to….
