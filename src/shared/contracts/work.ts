@@ -125,18 +125,21 @@ export interface TaskListQuery {
   assignee?: TaskAssigneeFilter | null
   clientId?: number | null
   priority?: TaskPriority | null
-  /** The title, notes, or the client's name or code. */
+  /** The title, notes, the client's name or code, or the deadline's name. */
   search?: string
   /** Default 500, at most 2,000. */
   limit?: number
+  /** The tasks to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export const DEFAULT_WORK_LIMIT = 500
 export const MAX_WORK_LIMIT = 2000
 
 export interface TaskFacets {
-  /** Open tasks in each group, with the search, client and priority applied (the assignee filter left out). */
+  /** Open tasks in each group, with the search, client, priority and assignee filters applied; all 0 in the done view. */
   groups: Record<TaskGroup, number>
+  /** Tasks given to the person. This, `unassigned` and `people` have the search, client and priority applied, the assignee filter left out. */
   mine: number
   unassigned: number
   people: Array<PersonRef & { count: number }>
@@ -144,6 +147,7 @@ export interface TaskFacets {
 
 export interface TaskList {
   rows: TaskRow[]
+  /** Every task the view, filters and search find, not only the page in `rows`. */
   total: number
   facets: TaskFacets
   today: CivilDate
@@ -258,7 +262,10 @@ export interface WipListQuery {
   search?: string
   from?: CivilDate | null
   to?: CivilDate | null
+  /** Default 500, at most 2,000. */
   limit?: number
+  /** The entries to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export interface WipClientTotal {
@@ -280,6 +287,7 @@ export interface WipTotals {
 
 export interface WipList {
   rows: WipEntry[]
+  /** Every entry the view, filters and search find, not only the page in `rows`. */
   total: number
   /** Across everything the person may see (the filters left out). */
   totals: WipTotals
@@ -474,15 +482,19 @@ export interface InvoiceListQuery {
   filter?: InvoiceFilter
   kind?: InvoiceKind | null
   clientId?: number | null
-  /** The number, the client's name or code, or a reference. */
+  /** The number ('draft' until issued), the client's name or code, a reference, or the invoice a credit note is against. */
   search?: string
   from?: CivilDate | null
   to?: CivilDate | null
+  /** Default 500, at most 2,000. */
   limit?: number
+  /** The invoices to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export interface InvoiceList {
   rows: InvoiceRow[]
+  /** Every invoice the chip, filters and search find, not only the page in `rows`. */
   total: number
   /** How many match the search and client in each chip. */
   counts: Record<InvoiceFilter, number>
@@ -559,17 +571,21 @@ export interface ReceiptRow {
 export interface ReceiptListQuery {
   clientId?: number | null
   invoiceId?: number | null
-  /** The client's name or code, a reference, an invoice number. */
+  /** The client's name or code, a reference, the invoice's number, or the notes. */
   search?: string
   from?: CivilDate | null
   to?: CivilDate | null
+  /** Default 500, at most 2,000. */
   limit?: number
+  /** The receipts to skip before the page starts, for a later page; default 0. */
+  offset?: number
 }
 
 export interface ReceiptList {
   rows: ReceiptRow[]
+  /** Every receipt the filters and search find, not only the page in `rows`. */
   total: number
-  /** The rows' amounts added up. */
+  /** The amounts of every receipt the filters and search find added up, not only the page's. */
   totalPence: number
   canDelete: boolean
 }

@@ -1,5 +1,45 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { matches, words } from '@main/records/work/common'
+import type { PersonRef } from '@shared/contracts/clients'
+import { taskGroup, type TaskFacets, type TaskGroup, type TaskListQuery, type TaskPriority, type TaskRow } from '@shared/contracts/work'
 import { TODAY, manager, partner, practice, staff, type Practice } from './helpers'
+
+const GROUP_ORDER: Record<TaskGroup, number> = { overdue: 0, today: 1, week: 2, later: 3, none: 4 }
+const PRIORITY_ORDER: Record<TaskPriority, number> = { urgent: 0, high: 1, normal: 2, low: 3 }
+
+/** The order open tasks were sorted in JavaScript before P2.15: by group, then due date, then priority. */
+const soonestFirst = (a: { group: TaskGroup; dueDate: string | null; priority: TaskPriority; id: number }, b: typeof a): number =>
+  GROUP_ORDER[a.group] - GROUP_ORDER[b.group] ||
+  (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31') ||
+  PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] ||
+  a.id - b.id
+
+/**
+ * The Tasks screen's list as it was worked out in JavaScript before P2.15,
+ * from every task in the view, kept here as the rule SQL must agree with.
+ */
+function listedInJs(all: TaskRow[], view: 'open' | 'done', actorId: number, f: TaskListQuery): { ids: number[]; facets: TaskFacets } {
+  const query = words(f.search ?? '')
+  const withAssignee = (r: TaskRow): boolean =>
+    f.assignee === undefined || f.assignee === null ? true : f.assignee === 'me' ? r.assignee?.id === actorId : f.assignee === 'unassigned' ? r.assignee === null : r.assignee?.id === f.assignee
+  const base = all.filter(
+    (r) => matches([r.title, r.notes ?? '', r.client?.name ?? '', r.client?.code ?? '', r.deadline?.kindLabel ?? ''].join(' '), query) && (!f.priority || r.priority === f.priority)
+  )
+  const facets: TaskFacets = { groups: { overdue: 0, today: 0, week: 0, later: 0, none: 0 }, mine: 0, unassigned: 0, people: [] }
+  const people = new Map<number, PersonRef & { count: number }>()
+  for (const r of base) {
+    if (view === 'open' && withAssignee(r)) facets.groups[r.group] += 1
+    if (r.assignee) {
+      const who = people.get(r.assignee.id) ?? { ...r.assignee, count: 0 }
+      who.count += 1
+      people.set(who.id, who)
+      if (r.assignee.id === actorId) facets.mine += 1
+    } else facets.unassigned += 1
+  }
+  facets.people = [...people.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
+  const rows = base.filter(withAssignee)
+  return { ids: (view === 'open' ? [...rows].sort(soonestFirst) : rows).map((r) => r.id), facets }
+}
 
 describe('tasks', () => {
   let p: Practice
@@ -123,6 +163,134 @@ describe('tasks', () => {
     await p.ok('staff', 'tasks.delete', { id: t.id })
     expect((await p.refused('staff', 'tasks.get', { id: t.id })).code).toBe('not_found')
     expect(p.audit('tasks.delete')[0].summary).toBe('Deleted the task “Temporary” for Alder Bakeries Ltd')
+  })
+
+  it('searches, filters and counts in SQL exactly as the old JavaScript did: title, notes, client, deadline, priority and person', async () => {
+    const otherDeadline = (title: string | null, periodEnd: string): number =>
+      Number(
+        p.db
+          .prepare("INSERT INTO deadlines (client_id, kind, period_end, title, due_date, basis, origin) VALUES (?, 'other', ?, ?, '2026-12-31', 'Agreed with the client', 'manual')")
+          .run(cedar, periodEnd, title).lastInsertRowid
+      )
+    const grant = otherDeadline('Grant claim (R&D)', '2026-06-30')
+    const untitled = otherDeadline(null, '2026-07-31')
+    const blank = otherDeadline('', '2026-08-31')
+    const accounts = (p.db.prepare("SELECT id FROM deadlines WHERE client_id = ? AND kind = 'accounts' ORDER BY due_date LIMIT 1").get(alder) as { id: number }).id
+    const save = (title: string, values: Record<string, unknown> = {}): Promise<TaskRow> => p.ok('manager', 'tasks.save', { values: { title, assigneeId: null, ...values } })
+    await save('Chase the bank statements', { clientId: alder, dueDate: '2026-10-30', assigneeId: staff.id, notes: 'Café receipts – Q3' })
+    await save('Prepare the accounts', { deadlineId: accounts, dueDate: '2026-10-20', priority: 'urgent', assigneeId: staff.id })
+    await save('Draft the claim', { deadlineId: grant, dueDate: TODAY, priority: 'high', assigneeId: manager.id })
+    await save('Ask about the other one', { deadlineId: untitled, dueDate: '2026-11-03', assigneeId: partner.id })
+    await save('Blank title deadline', { deadlineId: blank, priority: 'low' })
+    await save('Renew the software', { notes: 'Annual licence (No. 2)', dueDate: '2026-11-04' })
+    await save('Review the fee letter', { clientId: cedar, dueDate: '2026-10-20', priority: 'high', assigneeId: manager.id })
+    await save('Same day, lower priority', { clientId: cedar, dueDate: '2026-10-20', priority: 'low' })
+    await save('Same day, same priority', { clientId: cedar, dueDate: '2026-10-20', priority: 'high' })
+    await save('Filed VAT', { clientId: alder, status: 'done', assigneeId: staff.id })
+    await save('Old R&D note', { clientId: cedar, status: 'cancelled', notes: 'Café' })
+    await save('Practice newsletter', { status: 'done', assigneeId: manager.id })
+
+    const searches = ['', '  –  ', 'café', 'CAFÉ', 'cafe', 'q3', 'annual accounts', 'accounts annual', 'grant claim', 'r&d', 'r d', 'other deadline', 'other', 'no 2', 'licence', 'alder bak', 'cedar fee', 'ltd', 'the', 'vat', 'zzz']
+    const filters: TaskListQuery[] = [{}, { assignee: 'me' }, { assignee: 'unassigned' }, { assignee: staff.id }, { assignee: manager.id }, { priority: 'high' }, { priority: 'low', assignee: 'unassigned' }]
+    let found = 0
+    for (const [role, actor] of [['manager', manager], ['staff', staff]] as const) {
+      for (const view of ['open', 'done'] as const) {
+        const all = (await p.ok(role, 'tasks.list', { view, limit: 2000 })).rows
+        for (const filter of filters) {
+          for (const search of searches) {
+            const got = await p.ok(role, 'tasks.list', { view, ...filter, search })
+            const want = listedInJs(all, view, actor.id, { ...filter, search })
+            const label = JSON.stringify({ role, view, ...filter, search })
+            expect(got.rows.map((r) => r.id), label).toEqual(want.ids)
+            expect(got.total, label).toBe(want.ids.length)
+            expect(got.facets, label).toEqual(want.facets)
+            found += got.total
+          }
+        }
+      }
+    }
+    expect(found).toBeGreaterThan(100)
+    // Not vacuous: each part of a task is found, and the deadline is named as the screen names it.
+    const titles = async (search: string, view: 'open' | 'done' = 'open'): Promise<string[]> => (await p.ok('manager', 'tasks.list', { view, search })).rows.map((r) => r.title)
+    expect(await titles('annual accounts')).toEqual(['Prepare the accounts'])
+    expect(await titles('annual')).toEqual(['Prepare the accounts', 'Renew the software'])
+    expect(await titles('grant claim r d')).toEqual(['Draft the claim'])
+    expect(await titles('other deadline')).toEqual(['Ask about the other one', 'Blank title deadline'])
+    expect(await titles('café')).toEqual(['Chase the bank statements'])
+    expect(await titles('café', 'done')).toEqual(['Old R&D note'])
+    // A deadline brings its client; the same day sorts by priority, then the order they were added.
+    expect(await titles('cedar')).toEqual(['Review the fee letter', 'Same day, same priority', 'Same day, lower priority', 'Draft the claim', 'Ask about the other one', 'Blank title deadline'])
+  })
+
+  it('counts, groups and pages in SQL: 20,050 matching tasks total 20,050, and page 2 starts where page 1 ends', async () => {
+    const fill = p.db.prepare(`
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+      INSERT INTO tasks (client_id, title, assignee_id, due_date, priority, status, done_at)
+      SELECT ?, ? || ' ' || i,
+        CASE i % 3 WHEN 0 THEN ? WHEN 1 THEN NULL ELSE ? END,
+        CASE WHEN i % 7 = 0 THEN NULL ELSE date('2026-10-27', ((i % 40) - 10) || ' days') END,
+        CASE i % 4 WHEN 0 THEN 'urgent' WHEN 1 THEN 'high' WHEN 2 THEN 'normal' ELSE 'low' END,
+        ?, CASE WHEN ? = 'done' THEN '2026-10-' || printf('%02d', 1 + i % 26) || 'T09:00:00.000Z' END
+      FROM n`)
+    fill.run(20_050, alder, 'Monthly bookkeeping', staff.id, manager.id, 'open', 'open')
+    fill.run(30, cedar, 'Advice call', staff.id, manager.id, 'open', 'open')
+    fill.run(2_050, alder, 'Bookkeeping filed', staff.id, manager.id, 'done', 'done')
+    type Stored = { id: number; dueDate: string | null; priority: TaskPriority; assignee: number | null; group: TaskGroup }
+    const stored = (p.db.prepare("SELECT id, due_date AS dueDate, priority, assignee_id AS assignee FROM tasks WHERE title LIKE 'Monthly bookkeeping %'").all() as Stored[]).map((r) => ({
+      ...r,
+      group: taskGroup(r.dueDate, TODAY)
+    }))
+    const soonest = [...stored].sort(soonestFirst).map((r) => r.id)
+    const page = (offset: number, limit: number): number[] => soonest.slice(offset, offset + limit)
+
+    const first = await p.ok('manager', 'tasks.list', { search: 'bookkeeping', limit: 2000 })
+    expect(first.total).toBe(20_050)
+    expect(first.rows.map((r) => r.id)).toEqual(page(0, 2000))
+    const second = await p.ok('manager', 'tasks.list', { search: 'bookkeeping', limit: 2000, offset: 2000 })
+    expect(second.total).toBe(20_050)
+    expect(second.rows.map((r) => r.id)).toEqual(page(2000, 2000))
+    expect(new Set([...first.rows, ...second.rows].map((r) => r.id)).size).toBe(4000)
+    const last = await p.ok('manager', 'tasks.list', { search: 'bookkeeping', limit: 2000, offset: 20_000 })
+    expect(last.rows.map((r) => r.id)).toEqual(page(20_000, 2000))
+    expect(last.rows).toHaveLength(50)
+    expect(await p.ok('manager', 'tasks.list', { search: 'bookkeeping', offset: 20_050 })).toMatchObject({ rows: [], total: 20_050 })
+
+    // The chips' counts come from GROUP BY over every match, not the page.
+    const count = (test: (r: Stored) => boolean): number => stored.filter(test).length
+    expect(first.facets.groups).toEqual({
+      overdue: count((r) => r.group === 'overdue'),
+      today: count((r) => r.group === 'today'),
+      week: count((r) => r.group === 'week'),
+      later: count((r) => r.group === 'later'),
+      none: count((r) => r.group === 'none')
+    })
+    expect(Object.values(first.facets.groups).reduce((a, b) => a + b, 0)).toBe(20_050)
+    expect(first.facets.unassigned).toBe(count((r) => r.assignee === null))
+    expect(first.facets.people).toEqual([
+      { id: manager.id, name: manager.name, count: count((r) => r.assignee === manager.id) },
+      { id: staff.id, name: staff.name, count: count((r) => r.assignee === staff.id) }
+    ])
+    expect(first.facets.mine).toBe(count((r) => r.assignee === manager.id))
+
+    // The assignee filter is SQL too: the total, the groups and the page follow it; the person chips don't.
+    const mine = await p.ok('staff', 'tasks.list', { search: 'bookkeeping', assignee: 'me', limit: 100, offset: 100 })
+    const staffs = soonest.filter((id) => stored.find((r) => r.id === id)?.assignee === staff.id)
+    expect(mine.total).toBe(staffs.length)
+    expect(mine.rows.map((r) => r.id)).toEqual(staffs.slice(100, 200))
+    expect(Object.values(mine.facets.groups).reduce((a, b) => a + b, 0)).toBe(staffs.length)
+    expect(mine.facets.mine).toBe(staffs.length)
+    expect(mine.facets.unassigned).toBe(first.facets.unassigned)
+    expect((await p.ok('manager', 'tasks.list', { search: 'bookkeeping', assignee: 'unassigned', priority: 'urgent' })).total).toBe(count((r) => r.assignee === null && r.priority === 'urgent'))
+
+    // The done view pages newest first; the scope still holds.
+    const done = await p.ok('manager', 'tasks.list', { view: 'done', search: 'bookkeeping', limit: 1000, offset: 1000 })
+    const newest = p.db.prepare("SELECT id FROM tasks WHERE title LIKE 'Bookkeeping filed %' ORDER BY done_at DESC, id DESC LIMIT 1000 OFFSET 1000").pluck().all() as number[]
+    expect(done.total).toBe(2_050)
+    expect(done.rows.map((r) => r.id)).toEqual(newest)
+    expect(done.facets.groups).toEqual({ overdue: 0, today: 0, week: 0, later: 0, none: 0 })
+    expect((await p.ok('manager', 'tasks.list', {})).total).toBe(20_080)
+    expect((await p.ok('staff', 'tasks.list', { search: 'advice' })).total).toBe(10)
+    expect((await p.refused('manager', 'tasks.list', { offset: -1 })).field).toBe('offset')
   })
 
   it('is refused while read-only', async () => {

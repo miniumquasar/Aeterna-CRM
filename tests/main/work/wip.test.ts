@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { matches, words } from '@main/records/work/common'
+import type { WipEntry } from '@shared/contracts/work'
 import { TODAY, manager, partner, practice, staff, type Practice } from './helpers'
+
+/** The search the list ran in JavaScript before P2.14, kept here as the rule SQL must agree with. */
+const searchedInJs = (rows: WipEntry[], search: string): number[] =>
+  rows.filter((r) => matches([r.description, r.client.name, r.client.code, r.serviceLabel ?? '', r.person?.name ?? '', r.invoice?.number ?? ''].join(' '), words(search))).map((r) => r.id)
 
 describe('work in progress', () => {
   let p: Practice
@@ -82,5 +88,71 @@ describe('work in progress', () => {
     await p.ok('partner', 'wip.delete', { id: e.id })
     expect(p.audit('wip.delete')[0].actor_name).toBe(partner.name)
     expect((await p.ok('partner', 'clients.deleteCheck', { id: alder })).canDelete).toBe(true)
+  })
+
+  it('searches in SQL exactly as the old JavaScript filter did: description, client, service label, who did it and invoice number', async () => {
+    const save = (clientId: number, description: string, service: string | null, personId: number | null): Promise<WipEntry> =>
+      p.ok('manager', 'wip.save', { values: { clientId, entryDate: '2026-10-20', kind: 'fee', description, service, valuePence: 100, personId } })
+    const billed = await save(alder, 'Year-end (draft)', 'ct600', null)
+    await save(alder, 'Café review – Q3', 'accounts', staff.id)
+    await save(alder, 'Nothing special', null, staff.id)
+    // Keys from outside SERVICE_KINDS, which only an older import or a direct call stores.
+    await save(cedar, 'Advice on R&D claims', 'old_import-key', manager.id)
+    await save(cedar, 'Payroll run', '_', null)
+    await save(cedar, 'Tidy up', '-_-', manager.id)
+    const draft = await p.ok('manager', 'wip.bill', { clientId: alder, entryIds: [billed.id] })
+    await p.ok('manager', 'invoices.issue', { id: draft.invoice.id })
+
+    const all = (await p.ok('manager', 'wip.list', { show: 'all' })).rows
+    expect(all).toHaveLength(6)
+    const ids = (search: string): Promise<number[]> => p.ok('manager', 'wip.list', { show: 'all', search }).then((l) => l.rows.map((r) => r.id))
+    const code = all.find((r) => r.client.id === cedar)?.client.code ?? ''
+    const searches = ['café', 'CAFÉ', 'cafe', 'q3', 'annual accounts', 'accounts annual', 'corporation tax', 'old import', 'import key', 'old_import-key', 'service', 'r&d', 'r d', 'morgan', 'sam staff', 'inv-0001', 'inv 0001', '0001', code, code.toLowerCase(), 'alder bak', 'cedar advice', 'ltd', 'draft', 'year end', 'nothing', 'zzz', '', '  –  ']
+    for (const search of searches) expect(await ids(search), search).toEqual(searchedInJs(all, search))
+    // Not vacuous: each part of the entry is found.
+    expect((await ids('annual accounts')).length).toBe(1)
+    expect((await ids('corporation tax')).length).toBe(1)
+    expect((await ids('import key')).length).toBe(1)
+    expect((await ids('service')).length).toBe(2)
+    expect((await ids('inv 0001')).length).toBe(1)
+    expect((await ids('morgan')).length).toBe(2)
+    expect((await ids(code)).length).toBe(3)
+    expect(await ids('zzz')).toEqual([])
+  })
+
+  it('counts and pages in SQL: 20,050 matching entries total 20,050, and page 2 starts where page 1 ends', async () => {
+    const fill = p.db.prepare(`
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+      INSERT INTO wip_entries (client_id, entry_date, kind, description, service, value_pence, billable)
+      SELECT ?, date('2026-10-27', '-' || (i % 400) || ' days'), 'fee', ? || ' ' || i, ?, 100, 1 FROM n`)
+    fill.run(20_050, alder, 'Monthly bookkeeping', 'bookkeeping')
+    fill.run(30, cedar, 'Advice', 'tax_advice')
+    const expected = (offset: number, limit: number): number[] =>
+      p.db.prepare("SELECT id FROM wip_entries WHERE description LIKE 'Monthly bookkeeping %' ORDER BY entry_date DESC, id DESC LIMIT ? OFFSET ?").pluck().all(limit, offset) as number[]
+
+    const first = await p.ok('manager', 'wip.list', { search: 'bookkeeping', limit: 2000 })
+    expect(first.total).toBe(20_050)
+    expect(first.rows.map((r) => r.id)).toEqual(expected(0, 2000))
+    const second = await p.ok('manager', 'wip.list', { search: 'bookkeeping', limit: 2000, offset: 2000 })
+    expect(second.total).toBe(20_050)
+    expect(second.rows.map((r) => r.id)).toEqual(expected(2000, 2000))
+    expect(new Set([...first.rows, ...second.rows].map((r) => r.id)).size).toBe(4000)
+    const last = await p.ok('manager', 'wip.list', { search: 'bookkeeping', limit: 2000, offset: 20_000 })
+    expect(last.rows.map((r) => r.id)).toEqual(expected(20_000, 2000))
+    expect(last.rows).toHaveLength(50)
+    expect(await p.ok('manager', 'wip.list', { search: 'bookkeeping', offset: 20_050 })).toMatchObject({ rows: [], total: 20_050 })
+
+    // The service label is searched in SQL; the view, the scope and the totals still hold.
+    expect((await p.ok('manager', 'wip.list', { search: 'tax advice' })).total).toBe(30)
+    const everything = await p.ok('manager', 'wip.list', { show: 'all' })
+    expect(everything.total).toBe(20_080)
+    expect(everything.rows).toHaveLength(500)
+    expect(everything.totals).toMatchObject({ unbilledEntries: 20_080, unbilledPence: 2_008_000 })
+    expect((await p.ok('manager', 'wip.list', { show: 'billed' })).total).toBe(0)
+    const mine = await p.ok('staff', 'wip.list', { search: 'bookkeeping', limit: 10, offset: 10 })
+    expect(mine.total).toBe(20_050)
+    expect(mine.rows.map((r) => r.id)).toEqual(expected(10, 10))
+    expect((await p.ok('staff', 'wip.list', { search: 'advice' })).total).toBe(0)
+    expect((await p.refused('manager', 'wip.list', { offset: -1 })).field).toBe('offset')
   })
 })
