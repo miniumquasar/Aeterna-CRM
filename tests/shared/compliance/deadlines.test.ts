@@ -536,7 +536,7 @@ describe('deadlines from a client’s facts', () => {
     ])
   })
 
-  it('gives every occurrence of every kind an opening day on or before its period end, without a rules version bump', () => {
+  it('gives every occurrence of every kind an opening day on or before its period end, under the rules’ current version', () => {
     const everything = deadlineOccurrences(
       facts({
         yearEnd: { month: 3, day: 31 },
@@ -553,8 +553,9 @@ describe('deadlines from a client’s facts', () => {
       expect(o.opensOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(o.opensOn <= o.periodEnd).toBe(true)
     }
-    expect(DEADLINE_RULES_VERSION).toBe('2026.10')
-    expect(everything.every((o) => o.rule.endsWith('@2026.10'))).toBe(true)
+    // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c).
+    expect(DEADLINE_RULES_VERSION).toBe('2026.11')
+    expect(everything.every((o) => o.rule.endsWith('@2026.11'))).toBe(true)
   })
 
   it('says what’s missing before deadlines can be worked out', () => {

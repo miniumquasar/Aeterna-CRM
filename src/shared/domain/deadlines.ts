@@ -32,8 +32,12 @@
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
 import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, parseCivilDate, startOfMonth, type CivilDate } from './dates'
 
-/** Bumped whenever a rule changes, and stored with each deadline it made. */
-export const DEADLINE_RULES_VERSION = '2026.10'
+/**
+ * Bumped whenever a rule changes, and stored with each deadline it made.
+ * 2026.11: confirmation statements from the last made-up-to date, and the
+ * accounts' cross-check against Companies House (P7.7).
+ */
+export const DEADLINE_RULES_VERSION = '2026.11'
 
 // ── Kinds of deadline ───────────────────────────────────────────────────────
 
