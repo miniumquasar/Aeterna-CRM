@@ -777,11 +777,11 @@ From `grep` of `https?://` in `src/main` and `src/shared`, plus the SMTP host th
 | `https://api.company-information.service.gov.uk` | HTTPS GET, Node `https.request` | `integrations/companies-house/client.ts:18`, `http.ts` | Search and lookup; daily check (if a key is saved) | REST API key as HTTP Basic username (`client.ts:358`); sealed `companies_house.api_key` | 15 s (`client.ts:347`) | No (Node `https`) |
 | `https://stream.companieshouse.gov.uk` | Long-lived HTTPS GET, newline-delimited JSON | `integrations/companies-house/stream.ts:17` | Only if streaming is switched on | Separate stream key, Basic; sealed `companies_house.stream_key` | Treated as dead after 120 s silent (`SILENT_MS`, `:20`) | No |
 | `http://127.0.0.1:11434` | HTTP, Node `http.request` (loopback) | `integrations/assistant/ollama.ts:28` | Assistant status, model list, pull, generate | None | `/api/version` 2.5 s, `/api/tags` 5 s, `/api/generate` 90 s (`:126`, `:134`, `:246`) | n/a |
-| `https://login.microsoftonline.com/<tenant>/oauth2/v2.0/{authorize,token}` | Browser (authorize); `net.fetch` POST (token) | `email/microsoft.ts:41`, `:68-81`, `:107-112` | Microsoft 365 sign-in and token refresh | Public client, no secret; refresh token sealed `settings.email.m365RefreshToken_enc`; access token in memory only | Sign-in 5 min overall (`:210`); **token call none** | Yes (`net.fetch`) |
-| `https://graph.microsoft.com/v1.0/me`, `/v1.0/me/sendMail` | `net.fetch` | `email/microsoft.ts:127-131`, `:248-280` | Sign-in check; sending | Bearer access token | **none** | Yes |
-| `https://api.resend.com/emails` | `net.fetch` POST | `email/transports.ts:84-122` | Sending, if Resend is chosen | API key, Bearer; sealed `settings.email.resendApiKey_enc` | **none** | Yes |
-| Firm's SMTP host:port | SMTP with STARTTLS (`requireTLS`) or implicit TLS; TLS ≥ 1.2 | `email/transports.ts:52-82` (nodemailer) | Sending, if SMTP is chosen | Username, and password sealed `settings.email.smtpPassword_enc` | connection 15 s, greeting 15 s, socket 30 s | No (nodemailer connects directly) |
-| `http://127.0.0.1:<random>` and `[::1]:<same>` (**inbound**, loopback) | One-off HTTP server for the OAuth redirect | `email/microsoft.ts:193-209` | During a Microsoft 365 sign-in only | `state` checked; only `GET /` | closes at the end of sign-in | n/a |
+| `https://login.microsoftonline.com/<tenant>/oauth2/v2.0/{authorize,token}` | Browser (authorize); `net.fetch` POST (token) | `email/microsoft.ts:88`, `:119-132`, `:158-164` | Microsoft 365 sign-in and token refresh | Public client, no secret; refresh token sealed `settings.email.m365RefreshToken_enc`; access token in memory only | Sign-in 5 min overall (`:262`); token call 30 s (`REQUEST_TIMEOUT_MS`, `:48`) | Yes (`net.fetch`) |
+| `https://graph.microsoft.com/v1.0/me`, `/v1.0/me/sendMail` | `net.fetch` | `email/microsoft.ts:179-184`, `:301-341` | Sign-in check; sending | Bearer access token | 30 s per request | Yes |
+| `https://api.resend.com/emails` | `net.fetch` POST | `email/transports.ts:85-122` | Sending, if Resend is chosen | API key, Bearer; sealed `settings.email.resendApiKey_enc` | 30 s per request | Yes |
+| Firm's SMTP host:port | SMTP with STARTTLS (`requireTLS`) or implicit TLS; TLS ≥ 1.2 | `email/transports.ts:53-83` (nodemailer) | Sending, if SMTP is chosen | Username, and password sealed `settings.email.smtpPassword_enc` | connection 15 s, greeting 15 s, socket 30 s | No (nodemailer connects directly) |
+| `http://127.0.0.1:<random>` and `[::1]:<same>` (**inbound**, loopback) | One-off HTTP server for the OAuth redirect | `email/microsoft.ts:245-260` | During a Microsoft 365 sign-in only | `state` checked; only `GET /` | closes at the end of sign-in | n/a |
 | `mailto:` / `https://wa.me/<number>?text=…` | Handed to the OS (`shell.openExternal`) | `records/comms/platform.ts:55-59`, `whatsapp.ts` | Mail-app and WhatsApp messages | None | n/a | n/a |
 | `http://127.0.0.1:9/dictionaries/` | Chromium's dictionary download, pointed at the discard port | `release/spellcheck.ts:27` | Never succeeds, by design | — | — | — |
 
@@ -817,12 +817,12 @@ The app makes no other outbound calls. Ollama itself downloads models from its o
 |---|---|---|
 | `mail_app` (default) | Builds a `mailto:` link for the PC's own mail app; recorded as "opened in the mail app" | current |
 | `smtp` | nodemailer; `secure` for `tls`, `requireTLS` for `starttls`; `tls.minVersion: 'TLSv1.2'`; `disableFileAccess` and `disableUrlAccess` true (no attachments from paths or URLs); plain-text body | current |
-| `microsoft365` | OAuth 2.0 authorisation code with **PKCE S256** in the system browser (`prompt=select_account`, `response_mode=query`); scopes **`offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.Send`** (`microsoft.ts:42`). The practice registers a public client with redirect URI `http://localhost` and delegated `Mail.Send`, `User.Read`; tenant ID or domain and client ID are entered in Settings → Email (`:7-11`). `state` is 16 random bytes; the verifier is 32. Sending is `POST /v1.0/me/sendMail` with `saveToSentItems: true`. A 401 refreshes the token once; 429, 503 and 504 are retried twice, honouring `Retry-After` up to 10 s. | current |
+| `microsoft365` | OAuth 2.0 authorisation code with **PKCE S256** in the system browser (`prompt=select_account`, `response_mode=query`); scopes **`offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.Send`** (`microsoft.ts:89`). The practice registers a public client with redirect URI `http://localhost` and delegated `Mail.Send`, `User.Read`; tenant ID or domain and client ID are entered in Settings → Email (`:7-11`). `state` is 16 random bytes; the verifier is 32. Sending is `POST /v1.0/me/sendMail` with `saveToSentItems: true`. A 401 refreshes the token once; 429, 503 and 504 are retried twice, honouring `Retry-After` up to 10 s. | current |
 | `resend` | `POST /emails` with an `Idempotency-Key` reused across retries; 429 retried twice | current |
 
 Every send to a client is recorded in the client's conversation (`sending`, then `sent` or `not sent`) and in the audit log. Staff send only to their own clients (`service.ts:18-21`).
 
-**GAP-TRD-14.** The Microsoft token, Graph and Resend calls pass no `AbortSignal` (the `FetchLike` type allows one, `microsoft.ts:33`), so a hung connection waits on Chromium's own limits. **Target:** 30 s per request, with the same plain-language error as a timeout elsewhere.
+**GAP-TRD-14 (closed by P2.6).** Every Microsoft token, Graph and Resend call goes through `callWithTimeout` (`microsoft.ts:67`), which gives it an `AbortSignal` that aborts it after 30 s (`REQUEST_TIMEOUT_MS`), reading of the reply included; a Graph send that Microsoft has accepted (200 or 202) doesn't wait for the reply's body. A call that times out, or can't connect, becomes a plain sentence ("Microsoft 365 didn’t answer in time. Check the internet connection and try again.", as Companies House says), which the sign-in and the test email return as `unavailable` and a client's email records as not sent; a send that timed out says it isn't known whether the email went, and to check Sent Items (Microsoft 365) or Resend's Emails page before sending again. What the network said is kept as the error's `cause`, for the log.
 
 ### 10.6 How egress is enforced
 
@@ -1012,7 +1012,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | No telemetry; crash reports local | current | §9.14 | — |
 | Secret-free logs, tested | gap | §9.14 | GAP-TRD-18 |
 | Second factor for privileged roles | **target** (absent) | §8.7 | PRD GAP-06 |
-| Request timeouts on every outbound call | gap | §10.1 | GAP-TRD-14 |
+| Request timeouts on every outbound call | current | §10.1 (30 s for Microsoft 365 and Resend, P2.6) | GAP-TRD-14 (closed) |
 | Single egress register; consistent proxy support | gap | §10.6 | GAP-TRD-13 |
 | Test hooks inert in production | gap | §11 | GAP-TRD-17 |
 
@@ -1035,7 +1035,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-11 | CSP | `style-src 'unsafe-inline'`; CSP as a meta tag only | Remove, or record as an accepted risk; header with GAP-TRD-12 | Low |
 | GAP-TRD-12 | Electron | Renderer served from `file://`; `grantFileProtocolExtraPrivileges` fuse on | Custom privileged scheme; fuse off | Medium |
 | GAP-TRD-13 | Network | No single egress register or test; Companies House (Node `https`) and SMTP ignore the OS proxy while Graph and Resend (`net.fetch`) follow it | `egress.ts` plus a test; one proxy decision | Low |
-| GAP-TRD-14 | Network | No timeout on Microsoft token, Graph and Resend calls | 30 s `AbortSignal` per request | Low |
+| GAP-TRD-14 | Network | **Closed** by P2.6 (§10.5): every Microsoft token, Graph and Resend call carries a 30 s `AbortSignal` | — | Low |
 | GAP-TRD-15 | Audit | Hash chain unkeyed; recomputable by anyone holding the key file | HMAC with a key not beside the database, or an external anchor of the head | Medium |
 | GAP-TRD-16 | Encryption | Database key in plain JSON beside the database | See PRD GAP-14 (DPAPI or OS keychain) | Medium |
 | GAP-TRD-17 | Configuration | `AETERNA_DATA_DIR` honoured by installed copies | Ignore when packaged, or support and surface it | Low |

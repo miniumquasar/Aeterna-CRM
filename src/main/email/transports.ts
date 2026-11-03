@@ -1,11 +1,12 @@
 /**
  * Sending by SMTP (any mail provider) and by Resend. Microsoft 365 is in
  * microsoft.ts. Each returns the provider's message id when it gives one,
- * and throws a SendError with a plain sentence when it doesn't send. Owned
- * by the comms domain.
+ * and throws a SendError with a plain sentence when it doesn't send. A call
+ * to Resend is given up after 30 seconds, as Microsoft's are; SMTP has
+ * nodemailer's own limits. Owned by the comms domain.
  */
 import { createTransport } from 'nodemailer'
-import type { FetchLike } from './microsoft'
+import { callWithTimeout, type FetchLike } from './microsoft'
 import type { OutgoingEmail } from './message'
 
 export class SendError extends Error {
@@ -94,21 +95,19 @@ export async function sendByResend(fetch: FetchLike, apiKey: string, from: Sende
   })
   // The same key on a retry, so Resend never sends twice.
   const idempotency = `aeterna-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  // Given up after 30 seconds, the email may have reached Resend.
+  const noReply = (timedOut: boolean): SendError =>
+    new SendError(timedOut ? 'Resend didn’t answer in time, so it isn’t known whether the email went. Check the Emails page in Resend before sending it again.' : 'Resend couldn’t be reached. Check this computer is online.')
   for (let attempt = 1; ; attempt++) {
-    let res
-    try {
-      res = await fetch(`${api}/emails`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotency },
-        body
-      })
-    } catch {
-      throw new SendError('Resend couldn’t be reached. Check this computer is online.')
-    }
-    const text = await res.text()
+    const res = await callWithTimeout(
+      fetch,
+      `${api}/emails`,
+      { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotency }, body },
+      noReply
+    )
     let reply: { id?: string; message?: string; name?: string } = {}
     try {
-      reply = JSON.parse(text)
+      reply = JSON.parse(res.text)
     } catch {
       /* not JSON */
     }
