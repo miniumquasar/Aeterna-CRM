@@ -171,7 +171,8 @@ describe('the pipeline', () => {
         expect.objectContaining({ kind: 'vat_return', period_end: '2026-09-30', status: 'open', assignee_id: null })
       ])
     )
-    expect(count(db, 'deadlines', "client_id = ? AND kind = 'ct_payment' AND origin = 'generated'", alder.id)).toBe(1)
+    // The CT payment for the year to 31 Mar 2026, and for the year in progress, to 31 Mar 2027 (P7.28).
+    expect(count(db, 'deadlines', "client_id = ? AND kind = 'ct_payment' AND origin = 'generated'", alder.id)).toBe(2)
     expect(count(db, 'deadlines', "kind = 'vat_return' AND period_end = '2026-09-30' AND client_id = ?", alder.id)).toBe(1)
     const open = openDeadlines(db, partner, { includeOverdue: true, now: NOW })
     expect(open.some((d) => d.client.id === alder.id && d.kind === 'confirmation_statement')).toBe(true)

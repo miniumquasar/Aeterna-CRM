@@ -5119,9 +5119,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
 
 - [ ] P7.28a Update the fixtures for the year in progress
   - Why: C15.8a; 07 §33 (one-unit pair C15.8/C15.8a), §36.2 (*Checked on the real rules*)
-  - Files: `tests/main/compliance/deadlines.test.ts`, `tests/main/import/workbook.test.ts`
+  - Files: `tests/main/compliance/deadlines.test.ts`, `tests/main/import/workbook.test.ts`, `tests/main/compliance/facts.test.ts` (added when P7.28 was built: P7.25d's test of a confirmation statement filed early waited for rule (c), as its comment said)
   - Depends on: P2.53, P7.28
-  - Acceptance: the ALDER fixture on 27 Oct 2026 goes from 8 rows to 11 (accounts due 31 Dec 2027, CT payment 1 Jan 2028, CT600 31 Mar 2028) at `tests/main/compliance/deadlines.test.ts:25-34`, `:87-94` and `:130`; the accounts facet count at `:192` goes from 3 to 4; the workbook `ct_payment` count at `tests/main/import/workbook.test.ts:174` follows; the late-filer case: accounts to 31 Mar 2024 filed on 31 Oct 2026 put the accounts to 31 Mar 2025 (due 31 Dec 2025) on the list at once, live and overdue. One unit with P7.28: built on one branch and ticked together after `npm test` passes.
+  - Acceptance: the ALDER fixture on 27 Oct 2026 goes from 8 rows to 11 (accounts due 31 Dec 2027, CT payment 1 Jan 2028, CT600 31 Mar 2028) at `tests/main/compliance/deadlines.test.ts:25-34`, `:87-94` and `:130`; the accounts facet count at `:192` goes from 3 to 4; the workbook `ct_payment` count at `tests/main/import/workbook.test.ts:174` follows; the late-filer case: accounts to 31 Mar 2024 filed on 31 Oct 2026 put the accounts to 31 Mar 2025 (due 31 Dec 2025) on the list at once, live and overdue; the confirmation statement filed early (anniversary 15 Mar, made up to 1 Nov 2026) has its successor, made up to 1 Nov 2027 and due 15 Nov 2027, at once (`tests/main/compliance/facts.test.ts`). One unit with P7.28: built on one branch and ticked together after `npm test` passes.
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/year-in-progress`
   - Commit: `test(compliance): update the fixtures for the year in progress`
