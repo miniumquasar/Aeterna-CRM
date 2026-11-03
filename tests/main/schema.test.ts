@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { createMemoryLogger } from '@main/app/logger'
 import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
+import { dateCheck } from '@main/db/sql'
 import { addClient, createTestDb } from '../helpers/db'
 
 /** The root page of a table or index, which EXPLAIN's Open opcodes name. */
@@ -224,5 +226,372 @@ describe("migration 0801's template seed", () => {
       }
       expect(row.built_in, `${WHY} Template ${i + 1} (${was.key}) must be built in`).toBe(1)
     })
+  })
+})
+
+/**
+ * import_batches.plan_date is a civil date that 1001_import left unchecked
+ * (GAP-SC-06). 1002_plan_date_check's triggers refuse a new plan date unless
+ * dateCheck()'s condition holds, and leave the rows already there alone.
+ */
+describe("an import's plan date", () => {
+  const REFUSED = /plan date must be a real calendar day/
+
+  function addBatch(db: Db, planDate: string | null, uid = `b-${String(planDate)}`): number {
+    return Number(
+      db
+        .prepare(
+          `INSERT INTO import_batches (batch_uid, adapter_id, adapter_version, source_system, file_name, file_sha256, file_size, plan_date, plan_fingerprint, status)
+           VALUES (?, 'workbook', '1', 'master', 'clients.xlsx', ?, 1, ?, ?, 'committed')`
+        )
+        .run(uid, 'f'.repeat(64), planDate, 'a'.repeat(64)).lastInsertRowid
+    )
+  }
+
+  /** dateCheck()'s condition on one value: 1, 0, or null when SQLite's date() can't read it. */
+  function dateCheckSays(db: Db, value: string): number | null {
+    const condition = dateCheck('v').replace(/^CHECK /, '')
+    return db.prepare(`SELECT ${condition} FROM (SELECT ? AS v)`).pluck().get(value) as number | null
+  }
+
+  const VALUES = ['2026-10-20', '2024-02-29', '0001-01-01', '9999-12-31', '2026-02-30', '2025-02-29', '2026-13-01', '2026-00-10', '2026-01-00', '2026-01-32', '2026-1-01', '20-10-2026', '2026-10-20T00:00:00Z', 'today', '']
+
+  it('accepts a new plan date exactly when dateCheck() says it is a real calendar day', () => {
+    const { db } = createTestDb()
+    for (const value of VALUES) {
+      const real = dateCheckSays(db, value) === 1
+      if (real) expect(() => addBatch(db, value), value).not.toThrow()
+      else expect(() => addBatch(db, value), value).toThrow(REFUSED)
+    }
+    // dateCheck()'s CHECK would pass a month or day out of range (its condition is NULL there); the triggers don't.
+    expect(dateCheckSays(db, '2026-13-01')).toBeNull()
+    expect(db.prepare('SELECT plan_date FROM import_batches ORDER BY id').pluck().all()).toEqual(['2026-10-20', '2024-02-29', '0001-01-01', '9999-12-31'])
+  })
+
+  it('leaves a missing plan date to the NOT NULL rule', () => {
+    const { db } = createTestDb()
+    expect(() => addBatch(db, null)).toThrow(/NOT NULL/)
+  })
+
+  it('refuses changing a plan date to one that is not a real calendar day, and checks no other change', () => {
+    const { db } = createTestDb()
+    const id = addBatch(db, '2026-10-20')
+    expect(() => db.prepare('UPDATE import_batches SET plan_date = ? WHERE id = ?').run('2026-02-30', id)).toThrow(REFUSED)
+    expect(() => db.prepare('UPDATE import_batches SET plan_date = ? WHERE id = ?').run('2026-13-01', id)).toThrow(REFUSED)
+    db.prepare('UPDATE import_batches SET plan_date = ? WHERE id = ?').run('2026-10-21', id)
+    expect(db.prepare('SELECT plan_date FROM import_batches WHERE id = ?').pluck().get(id)).toBe('2026-10-21')
+  })
+
+  it('leaves plan dates already written alone, and lets such an import be undone', () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '1001_import') <= 0))
+    const id = addBatch(db, '2026-02-30')
+    migrate(db, MIGRATIONS)
+    expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '1002_plan_date_check'").pluck().get()).toBe(1)
+    expect(db.prepare('SELECT plan_date FROM import_batches WHERE id = ?').pluck().get(id)).toBe('2026-02-30')
+    db.prepare("UPDATE import_batches SET status = 'undone', undone_at = ? WHERE id = ?").run('2026-10-21T09:00:00.000Z', id)
+    expect(db.prepare('SELECT status FROM import_batches WHERE id = ?').pluck().get(id)).toBe('undone')
+    // Writing the plan date again, even unchanged, is a new write and is checked.
+    expect(() => db.prepare('UPDATE import_batches SET plan_date = plan_date WHERE id = ?').run(id)).toThrow(REFUSED)
+  })
+
+  it('logs how many plan dates already written fail the rule, through the log migrate() was given', () => {
+    const LINE = 'Migration 1002_plan_date_check:'
+    const fresh = createMemoryLogger()
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh)
+    expect(fresh.lines.filter((l) => l.includes(LINE))).toEqual([expect.stringMatching(/ INFO Migration 1002_plan_date_check: 0 existing import\(s\) /)])
+
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '1001_import') <= 0))
+    for (const planDate of ['2026-02-30', '2026-13-01', '2026-10-20']) addBatch(db, planDate)
+    const log = createMemoryLogger()
+    migrate(db, MIGRATIONS, log)
+    expect(log.lines.filter((l) => l.includes(LINE))).toEqual([expect.stringMatching(/ WARN Migration 1002_plan_date_check: 2 existing import\(s\) /)])
+    expect(db.prepare('SELECT count(*) FROM import_batches').pluck().get()).toBe(3)
+  })
+})
+
+/**
+ * 0410_client_registers checks a tax year's shape only, so '2026-99' passed
+ * (GAP-SC-06). 0412_tax_year_rule's triggers refuse a new tax year on every
+ * column 0410 built with TAX_YEAR() unless its second year follows the first,
+ * and leave the rows already there alone.
+ */
+describe("a tax year on the client's registers", () => {
+  const REFUSED = /tax year must run from one year to the next/
+  const RUNS_ON = ['2025-26', '2026-27', '2006-07', '2099-00', '1999-00', '0000-01']
+  const DOES_NOT = ['2026-99', '2025-25', '2025-27', '2026-07', '2099-01', '1999-01', '2025-2026', '2025/26', '25-26', 'abcd-ef', '2025-26 ', '']
+
+  function addScheme(db: Db): number {
+    return Number(db.prepare('INSERT INTO payroll_schemes (client_id, paye_reference) VALUES (?, ?)').run(addClient(db), '123/AB45678').lastInsertRowid)
+  }
+
+  function addYear(db: Db, schemeId: number, taxYear: string | null): number {
+    return Number(db.prepare('INSERT INTO payroll_scheme_years (scheme_id, tax_year) VALUES (?, ?)').run(schemeId, taxYear).lastInsertRowid)
+  }
+
+  function addRegistration(db: Db, first: string | null, last: string | null): number {
+    return Number(db.prepare('INSERT INTO sa_registrations (client_id, first_year_on_file, last_year_on_file) VALUES (?, ?, ?)').run(addClient(db), first, last).lastInsertRowid)
+  }
+
+  it('accepts a new payroll year exactly when its second year follows the first', () => {
+    const { db } = createTestDb()
+    const scheme = addScheme(db)
+    for (const value of RUNS_ON) expect(() => addYear(db, scheme, value), value).not.toThrow()
+    for (const value of DOES_NOT) expect(() => addYear(db, scheme, value), value).toThrow(REFUSED)
+    expect(db.prepare('SELECT tax_year FROM payroll_scheme_years ORDER BY id').pluck().all()).toEqual(RUNS_ON)
+    expect(() => addYear(db, scheme, null)).toThrow(/NOT NULL/)
+  })
+
+  it('accepts a first or last year on file exactly when it runs on, or is blank', () => {
+    const { db } = createTestDb()
+    for (const value of RUNS_ON) {
+      expect(() => addRegistration(db, value, null), `first ${value}`).not.toThrow()
+      expect(() => addRegistration(db, null, value), `last ${value}`).not.toThrow()
+    }
+    for (const value of DOES_NOT) {
+      expect(() => addRegistration(db, value, null), `first ${value}`).toThrow(REFUSED)
+      expect(() => addRegistration(db, null, value), `last ${value}`).toThrow(REFUSED)
+    }
+    expect(() => addRegistration(db, '2024-25', '2026-27')).not.toThrow()
+    expect(() => addRegistration(db, '2024-25', '2026-99')).toThrow(REFUSED)
+    expect(db.prepare('SELECT count(*) FROM sa_registrations').pluck().get()).toBe(RUNS_ON.length * 2 + 1)
+  })
+
+  it('refuses changing a tax year to one that does not run on, and checks no other change', () => {
+    const { db } = createTestDb()
+    const year = addYear(db, addScheme(db), '2025-26')
+    expect(() => db.prepare('UPDATE payroll_scheme_years SET tax_year = ? WHERE id = ?').run('2025-99', year)).toThrow(REFUSED)
+    db.prepare('UPDATE payroll_scheme_years SET tax_year = ? WHERE id = ?').run('2026-27', year)
+    expect(db.prepare('SELECT tax_year FROM payroll_scheme_years WHERE id = ?').pluck().get(year)).toBe('2026-27')
+
+    const sa = addRegistration(db, '2024-25', '2025-26')
+    expect(() => db.prepare('UPDATE sa_registrations SET first_year_on_file = ? WHERE id = ?').run('2024-26', sa)).toThrow(REFUSED)
+    expect(() => db.prepare('UPDATE sa_registrations SET last_year_on_file = ? WHERE id = ?').run('2026-28', sa)).toThrow(REFUSED)
+    db.prepare('UPDATE sa_registrations SET first_year_on_file = ?, last_year_on_file = ? WHERE id = ?').run('2023-24', null, sa)
+    expect(db.prepare('SELECT first_year_on_file, last_year_on_file FROM sa_registrations WHERE id = ?').get(sa)).toEqual({ first_year_on_file: '2023-24', last_year_on_file: null })
+  })
+
+  it('leaves tax years already written alone, and checks only the columns an update writes', () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0411_payroll_contact_index') <= 0))
+    const year = addYear(db, addScheme(db), '2026-99')
+    const sa = addRegistration(db, '2024-26', '2025-27')
+    migrate(db, MIGRATIONS)
+    expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '0412_tax_year_rule'").pluck().get()).toBe(1)
+    expect(db.prepare('SELECT tax_year FROM payroll_scheme_years WHERE id = ?').pluck().get(year)).toBe('2026-99')
+    expect(db.prepare('SELECT first_year_on_file, last_year_on_file FROM sa_registrations WHERE id = ?').get(sa)).toEqual({ first_year_on_file: '2024-26', last_year_on_file: '2025-27' })
+
+    db.prepare('UPDATE payroll_scheme_years SET employees = 3 WHERE id = ?').run(year)
+    db.prepare("UPDATE sa_registrations SET notes = 'checked' WHERE id = ?").run(sa)
+    // Correcting one year on file isn't held up by the other, which the update doesn't write.
+    db.prepare('UPDATE sa_registrations SET first_year_on_file = ? WHERE id = ?').run('2024-25', sa)
+    expect(db.prepare('SELECT first_year_on_file, last_year_on_file, notes FROM sa_registrations WHERE id = ?').get(sa)).toEqual({ first_year_on_file: '2024-25', last_year_on_file: '2025-27', notes: 'checked' })
+    // Writing a year again, even unchanged, is a new write and is checked.
+    expect(() => db.prepare('UPDATE payroll_scheme_years SET tax_year = tax_year WHERE id = ?').run(year)).toThrow(REFUSED)
+    expect(() => db.prepare('UPDATE sa_registrations SET last_year_on_file = last_year_on_file WHERE id = ?').run(sa)).toThrow(REFUSED)
+  })
+
+  it('logs how many tax years already written fail the rule, through the log migrate() was given', () => {
+    const LINE = 'Migration 0412_tax_year_rule:'
+    const fresh = createMemoryLogger()
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh)
+    expect(fresh.lines.filter((l) => l.includes(LINE))).toEqual([
+      expect.stringMatching(
+        / INFO Migration 0412_tax_year_rule: 0 existing tax year\(s\) .*\(payroll_scheme_years\.tax_year 0, sa_registrations\.first_year_on_file 0, sa_registrations\.last_year_on_file 0\)/
+      )
+    ])
+
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0411_payroll_contact_index') <= 0))
+    const scheme = addScheme(db)
+    for (const taxYear of ['2026-99', '2025-25', '2025-26']) addYear(db, scheme, taxYear)
+    addRegistration(db, '2024-26', null)
+    addRegistration(db, '2024-25', '2025-27')
+    addRegistration(db, null, null)
+    const log = createMemoryLogger()
+    migrate(db, MIGRATIONS, log)
+    expect(log.lines.filter((l) => l.includes(LINE))).toEqual([
+      expect.stringMatching(
+        / WARN Migration 0412_tax_year_rule: 4 existing tax year\(s\) .*\(payroll_scheme_years\.tax_year 2, sa_registrations\.first_year_on_file 1, sa_registrations\.last_year_on_file 1\), left as they are/
+      )
+    ])
+    expect(db.prepare('SELECT count(*) FROM payroll_scheme_years').pluck().get()).toBe(3)
+    expect(db.prepare('SELECT count(*) FROM sa_registrations').pluck().get()).toBe(3)
+  })
+})
+
+/**
+ * 0410_client_registers gave a partner's or member's capital no sign rule
+ * (GAP-SC-07), and OD-9 says it may not be below zero. 0413_capital_sign's
+ * triggers refuse a new capital below zero and leave the rows already there
+ * alone.
+ */
+describe("a partner's or member's capital", () => {
+  const REFUSED = /capital account can’t be below zero/
+  const KEPT = [0, 1, 50_025, 120_000, 100_000_000_000, null]
+  const BELOW = [-1, -50_025, -120_000, -100_000_000_000]
+
+  function addMember(db: Db, capitalPence: number | null, clientId = addClient(db, { type: 'partnership' })): number {
+    return Number(db.prepare("INSERT INTO client_members (client_id, kind, name, capital_pence) VALUES (?, 'partner', 'Jo Bloggs', ?)").run(clientId, capitalPence).lastInsertRowid)
+  }
+
+  it('accepts a new capital exactly when it is not below zero, or is blank', () => {
+    const { db } = createTestDb()
+    const client = addClient(db, { type: 'partnership' })
+    for (const value of KEPT) expect(() => addMember(db, value, client), String(value)).not.toThrow()
+    for (const value of BELOW) expect(() => addMember(db, value, client), String(value)).toThrow(REFUSED)
+    expect(db.prepare('SELECT capital_pence FROM client_members ORDER BY id').pluck().all()).toEqual(KEPT)
+  })
+
+  it('refuses changing a capital to one below zero', () => {
+    const { db } = createTestDb()
+    const member = addMember(db, 50_025)
+    expect(() => db.prepare('UPDATE client_members SET capital_pence = ? WHERE id = ?').run(-1, member)).toThrow(REFUSED)
+    db.prepare('UPDATE client_members SET capital_pence = ? WHERE id = ?').run(0, member)
+    expect(db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(member)).toBe(0)
+    db.prepare('UPDATE client_members SET capital_pence = NULL WHERE id = ?').run(member)
+    expect(db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(member)).toBeNull()
+  })
+
+  it('leaves capitals already written alone, and checks only the updates that write one', () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0412_tax_year_rule') <= 0))
+    const member = addMember(db, -120_000)
+    migrate(db, MIGRATIONS)
+    expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '0413_capital_sign'").pluck().get()).toBe(1)
+    expect(db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(member)).toBe(-120_000)
+
+    // A change to the notes or dates doesn't write the capital, so it isn't checked.
+    db.prepare("UPDATE client_members SET notes = 'Drawings over the year', appointed_on = '2018-04-06' WHERE id = ?").run(member)
+    expect(db.prepare('SELECT capital_pence, notes FROM client_members WHERE id = ?').get(member)).toEqual({ capital_pence: -120_000, notes: 'Drawings over the year' })
+    // Writing the capital again, even unchanged, is a new write and is checked; one not below zero puts it right.
+    expect(() => db.prepare('UPDATE client_members SET capital_pence = capital_pence WHERE id = ?').run(member)).toThrow(REFUSED)
+    db.prepare('UPDATE client_members SET capital_pence = 0 WHERE id = ?').run(member)
+    expect(db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(member)).toBe(0)
+  })
+
+  it('logs how many capitals already written are below zero, through the log migrate() was given', () => {
+    const LINE = 'Migration 0413_capital_sign:'
+    const fresh = createMemoryLogger()
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh)
+    expect(fresh.lines.filter((l) => l.includes(LINE))).toEqual([expect.stringMatching(/ INFO Migration 0413_capital_sign: 0 existing capital account\(s\) below zero, left as they are/)])
+
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0412_tax_year_rule') <= 0))
+    const client = addClient(db, { type: 'partnership' })
+    for (const capital of [-120_000, -1, 0, 50_025, null]) addMember(db, capital, client)
+    const log = createMemoryLogger()
+    migrate(db, MIGRATIONS, log)
+    expect(log.lines.filter((l) => l.includes(LINE))).toEqual([expect.stringMatching(/ WARN Migration 0413_capital_sign: 2 existing capital account\(s\) below zero, left as they are/)])
+    expect(db.prepare('SELECT count(*) FROM client_members').pluck().get()).toBe(5)
+  })
+})
+
+/**
+ * 0501_compliance checks a tax year's shape only, so '2026-99' passed
+ * (GAP-SC-06). 0502_tax_year_rule's triggers refuse a new tax year on every
+ * column 0501 built with TAX_YEAR() unless its second year follows the first,
+ * and leave the rows already there alone.
+ */
+describe('a tax year on a deadline or an HMRC submission', () => {
+  const REFUSED = /tax year must run from one year to the next/
+  const RUNS_ON = ['2025-26', '2026-27', '2006-07', '2099-00', '1999-00', '0000-01']
+  const DOES_NOT = ['2026-99', '2025-25', '2025-27', '2026-07', '2099-01', '1999-01', '2025-2026', '2025/26', '25-26', 'abcd-ef', '2025-26 ', '']
+  const BEFORE_0502 = (id: string): boolean => id !== '0502_tax_year_rule'
+
+  let periods = 0
+  function addDeadline(db: Db, clientId: number, taxYear: string | null): number {
+    // Each deadline its own period end, so none trips the UNIQUE key.
+    const periodEnd = new Date(Date.UTC(2000, 0, 1 + periods++)).toISOString().slice(0, 10)
+    return Number(
+      db
+        .prepare("INSERT INTO deadlines (client_id, kind, period_end, tax_year, due_date, basis) VALUES (?, 'self_assessment', ?, ?, '2027-01-31', 'Due 31 January after the tax year.')")
+        .run(clientId, periodEnd, taxYear).lastInsertRowid
+    )
+  }
+
+  function addSubmission(db: Db, clientId: number, taxYear: string | null): number {
+    return Number(db.prepare("INSERT INTO hmrc_submission_log (client_id, kind, tax_year, submitted_on) VALUES (?, 'self_assessment', ?, '2026-10-20')").run(clientId, taxYear).lastInsertRowid)
+  }
+
+  it('accepts a new deadline exactly when its tax year runs on, or is blank', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    for (const value of RUNS_ON) expect(() => addDeadline(db, client, value), value).not.toThrow()
+    for (const value of DOES_NOT) expect(() => addDeadline(db, client, value), value).toThrow(REFUSED)
+    expect(() => addDeadline(db, client, null)).not.toThrow()
+    expect(db.prepare('SELECT tax_year FROM deadlines ORDER BY id').pluck().all()).toEqual([...RUNS_ON, null])
+  })
+
+  it('accepts a new HMRC submission exactly when its tax year runs on, or is blank', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    for (const value of RUNS_ON) expect(() => addSubmission(db, client, value), value).not.toThrow()
+    for (const value of DOES_NOT) expect(() => addSubmission(db, client, value), value).toThrow(REFUSED)
+    expect(() => addSubmission(db, client, null)).not.toThrow()
+    expect(db.prepare('SELECT tax_year FROM hmrc_submission_log ORDER BY id').pluck().all()).toEqual([...RUNS_ON, null])
+  })
+
+  it('refuses changing a tax year to one that does not run on', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    const deadline = addDeadline(db, client, '2025-26')
+    expect(() => db.prepare('UPDATE deadlines SET tax_year = ? WHERE id = ?').run('2025-99', deadline)).toThrow(REFUSED)
+    db.prepare('UPDATE deadlines SET tax_year = ? WHERE id = ?').run('2026-27', deadline)
+    expect(db.prepare('SELECT tax_year FROM deadlines WHERE id = ?').pluck().get(deadline)).toBe('2026-27')
+    db.prepare('UPDATE deadlines SET tax_year = NULL WHERE id = ?').run(deadline)
+    expect(db.prepare('SELECT tax_year FROM deadlines WHERE id = ?').pluck().get(deadline)).toBeNull()
+
+    const submission = addSubmission(db, client, '2025-26')
+    expect(() => db.prepare('UPDATE hmrc_submission_log SET tax_year = ? WHERE id = ?').run('2025-27', submission)).toThrow(REFUSED)
+    db.prepare('UPDATE hmrc_submission_log SET tax_year = ? WHERE id = ?').run('2024-25', submission)
+    expect(db.prepare('SELECT tax_year FROM hmrc_submission_log WHERE id = ?').pluck().get(submission)).toBe('2024-25')
+  })
+
+  it('leaves tax years already written alone, and checks only the updates that write one', () => {
+    const db = openMemoryDatabase()
+    // Every migration but 0502, which then runs after 0503 as it would on a database that already has 0503.
+    migrate(db, MIGRATIONS.filter((m) => BEFORE_0502(m.id)))
+    const client = addClient(db)
+    const deadline = addDeadline(db, client, '2026-99')
+    const submission = addSubmission(db, client, '2025-27')
+    migrate(db, MIGRATIONS)
+    expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '0502_tax_year_rule'").pluck().get()).toBe(1)
+    expect(db.prepare('SELECT tax_year FROM deadlines WHERE id = ?').pluck().get(deadline)).toBe('2026-99')
+    expect(db.prepare('SELECT tax_year FROM hmrc_submission_log WHERE id = ?').pluck().get(submission)).toBe('2025-27')
+
+    // Closing the deadline, or changing the submission's notes, doesn't write the tax year, so it isn't checked.
+    db.prepare("UPDATE deadlines SET status = 'filed', done_on = '2026-10-20', done_at = '2026-10-20T09:00:00.000Z', note = 'filed' WHERE id = ?").run(deadline)
+    db.prepare("UPDATE hmrc_submission_log SET notes = 'checked' WHERE id = ?").run(submission)
+    expect(db.prepare('SELECT status, tax_year FROM deadlines WHERE id = ?').get(deadline)).toEqual({ status: 'filed', tax_year: '2026-99' })
+    expect(db.prepare('SELECT notes, tax_year FROM hmrc_submission_log WHERE id = ?').get(submission)).toEqual({ notes: 'checked', tax_year: '2025-27' })
+    // Writing a tax year again, even unchanged, is a new write and is checked; one that runs on puts it right.
+    expect(() => db.prepare('UPDATE deadlines SET tax_year = tax_year WHERE id = ?').run(deadline)).toThrow(REFUSED)
+    expect(() => db.prepare('UPDATE hmrc_submission_log SET tax_year = tax_year WHERE id = ?').run(submission)).toThrow(REFUSED)
+    db.prepare("UPDATE deadlines SET tax_year = '2025-26' WHERE id = ?").run(deadline)
+    expect(db.prepare('SELECT tax_year FROM deadlines WHERE id = ?').pluck().get(deadline)).toBe('2025-26')
+  })
+
+  it('logs how many tax years already written fail the rule, through the log migrate() was given', () => {
+    const LINE = 'Migration 0502_tax_year_rule:'
+    const fresh = createMemoryLogger()
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh)
+    expect(fresh.lines.filter((l) => l.includes(LINE))).toEqual([
+      expect.stringMatching(/ INFO Migration 0502_tax_year_rule: 0 existing tax year\(s\) .*\(deadlines\.tax_year 0, hmrc_submission_log\.tax_year 0\)/)
+    ])
+
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0501_compliance') <= 0))
+    const client = addClient(db)
+    for (const taxYear of ['2026-99', '2025-25', '2025-26', null]) addDeadline(db, client, taxYear)
+    for (const taxYear of ['2024-26', '2024-25', null]) addSubmission(db, client, taxYear)
+    const log = createMemoryLogger()
+    migrate(db, MIGRATIONS, log)
+    expect(log.lines.filter((l) => l.includes(LINE))).toEqual([
+      expect.stringMatching(/ WARN Migration 0502_tax_year_rule: 3 existing tax year\(s\) .*\(deadlines\.tax_year 2, hmrc_submission_log\.tax_year 1\), left as they are/)
+    ])
+    expect(db.prepare('SELECT count(*) FROM deadlines').pluck().get()).toBe(4)
+    expect(db.prepare('SELECT count(*) FROM hmrc_submission_log').pluck().get()).toBe(3)
   })
 })

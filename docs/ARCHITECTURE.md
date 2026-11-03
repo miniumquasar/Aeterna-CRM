@@ -220,8 +220,9 @@ system's; the page leaves room for them with `env(titlebar-area-*)`. macOS keeps
   written only where none exists (`createDatabaseKey()`, `writeDatabaseKey()`).
 - `getDb()` returns the open handle; services take `db` as a parameter so tests can pass an
   in-memory one.
-- Migrations are the only schema source: each exports `{ id: 'NNNN_name', up(db) }` (with
-  `foreignKeys: 'off'` for a table rebuild, which then has every key checked before it commits).
+- Migrations are the only schema source: each exports `{ id: 'NNNN_name', up(db, log) }` (`log`
+  is `migrate()`'s logger, which most ignore; with `foreignKeys: 'off'` for a table rebuild, which
+  then has every key checked before it commits).
   Core's is `src/main/db/migrations/0001_core.ts`; each domain keeps its own in
   `src/main/db/migrations/<range>_<domain>/` (e.g. `0400_clients/0401_registers.ts`), listed in that
   folder's `index.ts`, and `migrations/index.ts` composes the folders. They are applied in id order,

@@ -167,7 +167,7 @@ try {
 
   const birch = await add('Birch & Sons', 'partnership', 'Morgan Manager', { utr: '7234578212', yearEnd: { month: 4, day: 5 }, email: 'hello@birchandsons.example' })
   await invoke('clients.saveMember', { clientId: birch, values: { kind: 'partner', name: 'Tom Birch', utr: '9234583373', nino: 'AB654321D', sharePercent: 60, capitalPence: 2_500_000, appointedOn: '2010-04-06' } })
-  await invoke('clients.saveMember', { clientId: birch, values: { kind: 'partner', name: 'Will Birch', utr: '2234567802', nino: 'QQ123456A', sharePercent: 40, capitalPence: -120_000, appointedOn: '2018-04-06' } })
+  await invoke('clients.saveMember', { clientId: birch, values: { kind: 'partner', name: 'Will Birch', utr: '2234567802', nino: 'QQ123456A', sharePercent: 40, capitalPence: 120_000, appointedOn: '2018-04-06' } })
   await invoke('clients.saveSaRegistration', { clientId: birch, values: { utr: '7234578212', status: 'registered', filingRoutes: ['own_agent'] } })
 
   const more = [

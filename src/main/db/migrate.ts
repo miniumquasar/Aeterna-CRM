@@ -16,7 +16,12 @@ import { NOW } from './sql'
 export interface Migration {
   /** Sortable and unique, 'NNNN_name', in the domain's number range. Never renamed. */
   id: string
-  up(db: Db): void
+  /**
+   * Makes the change. `log` is the logger migrate() was given, for a line
+   * worth keeping, such as how many rows a new rule leaves as they are;
+   * most migrations don't use it.
+   */
+  up(db: Db, log: Logger): void
   /** 'off' for a migration that rebuilds tables (see above). */
   foreignKeys?: 'off'
 }
@@ -87,7 +92,7 @@ export function migrate(db: Db, migrations: readonly Migration[], log: Logger = 
     if (keysOff) db.pragma('foreign_keys = OFF')
     try {
       db.transaction(() => {
-        m.up(db)
+        m.up(db, log)
         if (keysOff) {
           const problems = db.pragma('foreign_key_check') as unknown[]
           if (problems.length) throw new Error(`${problems.length} foreign key problem(s) after the migration.`)
