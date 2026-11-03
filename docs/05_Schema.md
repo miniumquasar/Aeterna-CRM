@@ -142,7 +142,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
 | backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
 | clients | 0400–0499 | `0400_clients/` | `0410_client_registers` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number` |
-| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance` | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | — |
+| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0503_deadline_historic` (0502 reserved for P1.39, folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+`historic`, 1 partial index) |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
 | comms | 0800–0899 | `0800_comms/` | `0801_comms` | `communications`, `email_templates` (seeded), `documents` | — |
