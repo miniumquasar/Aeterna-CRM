@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/value-rules`, from the integration branch at `2fd6a25`; the app's code is as at `15107f0` · **Last recorded pass:** 67, on `781f259` (the full check of `fix/fk-indexes`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/value-rules`, from the integration branch at `2fd6a25`; the app's code is as at `04f707f` · **Last recorded pass:** 67, on `781f259` (the full check of `fix/fk-indexes`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -34,7 +34,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 26 of 74 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 27 of 74 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -42,7 +42,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 18 of 103 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **87 of 729 done** |
+| **All** | | **88 of 729 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -162,7 +162,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 212 (48 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 212 (49 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -758,7 +758,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `fix(clients): refuse tax years that do not run on`
   - Note: Clients migration 0412_tax_year_rule adds BEFORE INSERT and BEFORE UPDATE OF triggers on payroll_scheme_years.tax_year and sa_registrations.first_year_on_file and last_year_on_file that refuse a new tax year unless it is YYYY-YY with its last two digits the first year plus one (mod 100); nothing is rebuilt, so existing rows are untouched, and 0412 logs how many fail per column (a warning when above 0); 05_Schema.md §3.2, §4.1, §4.3, §6.3.2, §6.4.2 and GAP-SC-06 describe it, schema.generated.ts is unchanged (triggers are not in it). Gates on 15107f0: typecheck, lint, npm test 1,902 of 1,902, electron-vite build pass (no screen changed, so no smoke).
 
-- [ ] P1.39 Refuse tax years whose second part does not follow the first (compliance migration 0502)
+- [x] P1.39 Refuse tax years whose second part does not follow the first (compliance migration 0502) — 04f707f
   - Why: GAP-SC-06
   - Files: `src/main/db/migrations/0500_compliance/0502_tax_year_rule.ts` (new, proposed id), `src/main/db/migrations/0500_compliance/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §3.2, §4.1 (compliance row), §6.3.1 and §6.3.3 — the document edit is not a code file
   - Depends on: P1.38
@@ -766,6 +766,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/value-rules`
   - Commit: `fix(compliance): refuse tax years that do not run on`
+  - Note: Compliance migration 0502_tax_year_rule adds BEFORE INSERT and BEFORE UPDATE OF tax_year triggers on deadlines and hmrc_submission_log that refuse a new tax year unless it is YYYY-YY with its last two digits the first year plus one (mod 100); nothing is rebuilt, so existing rows are untouched, and 0502 logs how many fail per column (a warning when above 0), so every TAX_YEAR() column now checks the rule on new writes; 05_Schema.md §3.2, §4.1, §4.3, §6.3.1, §6.3.3 and GAP-SC-06 describe it, schema.generated.ts is unchanged (triggers are not in it), no dictionary change. Gates on 04f707f: typecheck, lint, npm test 1,907 of 1,907, electron-vite build pass (no screen changed, so no smoke).
 
 - [ ] P1.40 Apply the sign rule for partners' capital (clients migration 0413)
   - Why: GAP-SC-07 (`client_members.capital_pence` has no sign CHECK)
