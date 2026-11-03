@@ -422,6 +422,73 @@ describe("a tax year on the client's registers", () => {
 })
 
 /**
+ * 0410_client_registers gave a partner's or member's capital no sign rule
+ * (GAP-SC-07), and OD-9 says it may not be below zero. 0413_capital_sign's
+ * triggers refuse a new capital below zero and leave the rows already there
+ * alone.
+ */
+describe("a partner's or member's capital", () => {
+  const REFUSED = /capital account can’t be below zero/
+  const KEPT = [0, 1, 50_025, 120_000, 100_000_000_000, null]
+  const BELOW = [-1, -50_025, -120_000, -100_000_000_000]
+
+  function addMember(db: Db, capitalPence: number | null, clientId = addClient(db, { type: 'partnership' })): number {
+    return Number(db.prepare("INSERT INTO client_members (client_id, kind, name, capital_pence) VALUES (?, 'partner', 'Jo Bloggs', ?)").run(clientId, capitalPence).lastInsertRowid)
+  }
+
+  it('accepts a new capital exactly when it is not below zero, or is blank', () => {
+    const { db } = createTestDb()
+    const client = addClient(db, { type: 'partnership' })
+    for (const value of KEPT) expect(() => addMember(db, value, client), String(value)).not.toThrow()
+    for (const value of BELOW) expect(() => addMember(db, value, client), String(value)).toThrow(REFUSED)
+    expect(db.prepare('SELECT capital_pence FROM client_members ORDER BY id').pluck().all()).toEqual(KEPT)
+  })
+
+  it('refuses changing a capital to one below zero', () => {
+    const { db } = createTestDb()
+    const member = addMember(db, 50_025)
+    expect(() => db.prepare('UPDATE client_members SET capital_pence = ? WHERE id = ?').run(-1, member)).toThrow(REFUSED)
+    db.prepare('UPDATE client_members SET capital_pence = ? WHERE id = ?').run(0, member)
+    expect(db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(member)).toBe(0)
+    db.prepare('UPDATE client_members SET capital_pence = NULL WHERE id = ?').run(member)
+    expect(db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(member)).toBeNull()
+  })
+
+  it('leaves capitals already written alone, and checks only the updates that write one', () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0412_tax_year_rule') <= 0))
+    const member = addMember(db, -120_000)
+    migrate(db, MIGRATIONS)
+    expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '0413_capital_sign'").pluck().get()).toBe(1)
+    expect(db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(member)).toBe(-120_000)
+
+    // A change to the notes or dates doesn't write the capital, so it isn't checked.
+    db.prepare("UPDATE client_members SET notes = 'Drawings over the year', appointed_on = '2018-04-06' WHERE id = ?").run(member)
+    expect(db.prepare('SELECT capital_pence, notes FROM client_members WHERE id = ?').get(member)).toEqual({ capital_pence: -120_000, notes: 'Drawings over the year' })
+    // Writing the capital again, even unchanged, is a new write and is checked; one not below zero puts it right.
+    expect(() => db.prepare('UPDATE client_members SET capital_pence = capital_pence WHERE id = ?').run(member)).toThrow(REFUSED)
+    db.prepare('UPDATE client_members SET capital_pence = 0 WHERE id = ?').run(member)
+    expect(db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(member)).toBe(0)
+  })
+
+  it('logs how many capitals already written are below zero, through the log migrate() was given', () => {
+    const LINE = 'Migration 0413_capital_sign:'
+    const fresh = createMemoryLogger()
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh)
+    expect(fresh.lines.filter((l) => l.includes(LINE))).toEqual([expect.stringMatching(/ INFO Migration 0413_capital_sign: 0 existing capital account\(s\) below zero, left as they are/)])
+
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0412_tax_year_rule') <= 0))
+    const client = addClient(db, { type: 'partnership' })
+    for (const capital of [-120_000, -1, 0, 50_025, null]) addMember(db, capital, client)
+    const log = createMemoryLogger()
+    migrate(db, MIGRATIONS, log)
+    expect(log.lines.filter((l) => l.includes(LINE))).toEqual([expect.stringMatching(/ WARN Migration 0413_capital_sign: 2 existing capital account\(s\) below zero, left as they are/)])
+    expect(db.prepare('SELECT count(*) FROM client_members').pluck().get()).toBe(5)
+  })
+})
+
+/**
  * 0501_compliance checks a tax year's shape only, so '2026-99' passed
  * (GAP-SC-06). 0502_tax_year_rule's triggers refuse a new tax year on every
  * column 0501 built with TAX_YEAR() unless its second year follows the first,
