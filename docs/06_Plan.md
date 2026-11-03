@@ -34,7 +34,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 13 of 71 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 13 of 72 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 0 of 53 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -42,7 +42,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 13 of 102 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **55 of 719 done** |
+| **All** | | **55 of 720 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -162,7 +162,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (6 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 206 (19 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 207 (19 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 201 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -845,10 +845,19 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `test/access-matrix`
   - Commit: `test(access): prove client scoping for comms and references`
 
+- [ ] P1.46a Remind the person who looks after the client of a follow-up, not someone it has moved from
+  - Why: GAP-SC-09, found by P1.46: the follow-up check (`followUpNotices()`, `src/main/records/comms/communications.ts:439`, every twelve hours) reminds whoever logged the item (`:454`, `recipientId: r.author_id`) while they can sign in, whoever the client is assigned to now, and the bell shows a person what is addressed to them, not by client (`mineSql()`, `src/main/records/insights/notifications.ts:42`; `05_Schema.md` §7.2). So a member of staff who logged a call while they looked after a client is still told “Follow up Alder Scoping Ltd” (“A call with Alder Scoping Ltd on 2 Nov 2026 — follow-up due today.”) once the client has moved to someone else, and the person now looking after it isn’t told. Checked on a made-up practice: Olly Outsider logs a call with a follow-up while the client is his, the client moves to Sam Staff, and the reminder is on Olly’s `notifications.list`. A reminder raised before the move stays on the former assignee’s bell until the follow-up is done. The comms channels refuse him the item itself (P1.46); open tasks and deadlines already follow a reassigned client (`src/main/records/work/listeners.ts:12`, `src/main/records/compliance/listeners.ts`).
+  - Files: `src/main/records/comms/communications.ts`, `src/main/access/notify.ts`, `tests/main/access/comms-references.test.ts`
+  - Depends on: P1.46
+  - Acceptance: a follow-up reminder goes to the item’s author while they can sign in and may still see the client (a manager, a partner, or the member of staff it is assigned to); otherwise to the member of staff the client is assigned to, or to managers when nobody is (as now when the author can’t sign in); a reminder raised earlier to someone who may no longer see the client is marked done when the next check raises it for the right person, and one already on the right person’s bell is left as it is, not raised afresh; a test in `tests/main/access/comms-references.test.ts` shows that once the client has moved to Sam Staff the outsider’s `notifications.list` and `notifications.count` hold no reminder about it while Sam’s hold it, and fails without the fix; `tests/main/comms/communications.test.ts` and `tests/main/insights/notifier.test.ts` pass unchanged.
+  - Verify: `npm test -- tests/main/access tests/main/comms tests/main/insights tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `test/access-matrix`
+  - Commit: `fix(access): remind the person who looks after the client of a follow-up`
+
 - [ ] P1.47 Prove client scoping for the remaining channels and empty the pending list
   - Why: GAP-SC-09
   - Files: `tests/main/access/other.test.ts` (new), `tests/main/access-matrix.test.ts`
-  - Depends on: P1.46, P1.43b, P1.44a
+  - Depends on: P1.46, P1.43b, P1.44a, P1.46a
   - Acceptance: as P1.43 for insights, analytics, integrations and import; the pending list is empty and the test now fails on any unclassified or unfixtured client-scoped channel.
   - Verify: as P1.43
   - Branch: `test/access-matrix`
