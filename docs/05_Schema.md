@@ -768,7 +768,7 @@ Columns:
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
 | `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
 | `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
-| `historic` | INTEGER | yes | `0` | boolean 0 or 1 | 1: open with no known outcome, such as a period the master workbook archived without a filing date (`0503_deadline_historic`). Dictionary label "Historic (no known outcome)". Only an open row is meant to carry it: marking the row filed or not needed clears it (target, P5.14). |
+| `historic` | INTEGER | yes | `0` | boolean 0 or 1 | 1: open with no known outcome, such as a period the master workbook archived without a filing date (`0503_deadline_historic`). Dictionary label "Historic (no known outcome)". Only an open row is meant to carry it: marking the row filed or not needed clears it (target, P5.14). The deadline rules clear it on the successor of a row a person or HMRC has just closed, when they run straight after the close (P7.28, `reinstate` in `src/shared/domain/deadline-plan.ts`). |
 
 Table constraints:
 

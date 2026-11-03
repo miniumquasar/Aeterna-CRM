@@ -233,8 +233,13 @@ the foundation settled while it was being built.
   `src/main/records/compliance/index.ts`: `openDeadlines(db, actor, { withinDays?, assignee?,
   includeOverdue, clientId?, kind?, now? })` is THE open-deadline list (Home, notifications,
   forecast, reports never re-derive it), with `countOpenDeadlines` and `deadlineSummary(db, actor,
-  now)`; `regenerateDeadlines(db, clientId, { actor, now })` and `regenerateAllDeadlines` (import
-  calls these after writing clients without announcing changes); `deadlineSubjectKey(id)` is the
+  now)`; `regenerateDeadlines(db, clientId, { actor, now }, closed?)` and `regenerateAllDeadlines` (import
+  calls these after writing clients without announcing changes; a deadline the rules give is added
+  once, when due no more than 31 days ago and due within the year, its period under way (the year in
+  progress), or the next of its kind after the latest one filed or not needed, VAT, CIS and MTD within
+  the year only, each named in the client's audit entry as `due_within_year`, `period_started` or
+  `next_after_closed`; given `closed`, the row a person or HMRC has just closed, its successor is
+  added whatever its due date and put back on the worklist if kept as history, P7.28); `deadlineSubjectKey(id)` is the
   notification subjectKey (`deadline:<id>`) that filing completes; `registerDeadlineFactSource({ id,
   supply(db, clientIds, today) })` lets another domain supply a fact the deadline rules use (integrations,
   Companies House's `csMadeUpTo`, `chAccountsNextDue` and `chAccountingReferenceDate`), read once per source for every client `loadFacts`
