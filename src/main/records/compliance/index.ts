@@ -20,6 +20,12 @@
  *       'deadline:42': the subject a deadline's notifications name, so they
  *       are marked done automatically once it is filed or not needed.
  *
+ *   registerDeadlineFactSource({ id, supply(db, clientIds, today) })
+ *       Supplies a fact the deadline rules use from another domain's
+ *       records, read in one batch for every client worked out: integrations
+ *       for Companies House's dates ('csMadeUpTo', 'chAccountsNextDue'), so
+ *       compliance never reads ch_company_state itself.
+ *
  *   registerOnboardingEvidence({ id, requirement, provided(db, clientIds) })
  *       Answers an onboarding requirement from another domain's records:
  *       the aml domain for 'aml_check', references for 'signed_64_8'.
@@ -39,4 +45,5 @@ export {
   type OpenDeadlineOptions,
   type RegenerateResult
 } from './deadlines'
+export { registerDeadlineFactSource, clearDeadlineFactSources, type DeadlineFactSource, type SuppliedDeadlineFacts } from './facts'
 export { registerOnboardingEvidence, clearOnboardingEvidence, gapsWorklist, REQUIREMENTS, requirementLabel, type OnboardingEvidence } from './onboarding'

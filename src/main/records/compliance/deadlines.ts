@@ -391,7 +391,7 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
   if (!row) throw notFound('That client no longer exists.')
   const today = todayInLondon(now)
   const noLonger = isNoLongerClient({ status: row.status, companyStatus: row.company_status })
-  const facts = loadFacts(db, [row]).get(clientId)!
+  const facts = loadFacts(db, [row], now).get(clientId)!
   const open = noLonger
     ? []
     : (db.prepare(`${SELECT_DEADLINE} WHERE d.client_id = ? AND d.status = 'open' ORDER BY d.due_date, d.kind, d.id`).all(clientId) as DeadlineDbRow[]).map((r) => toRow(r, actor, today))
@@ -429,7 +429,8 @@ const NOTHING: RegenerateResult = { added: 0, revived: 0, removed: 0, retired: 0
 const RETIRED_SQL = `status = 'not_needed' AND origin = 'generated' AND substr(rule, 1, ${RETIRED_RULE_PREFIX.length}) = '${RETIRED_RULE_PREFIX}'`
 
 /**
- * Brings one client's deadlines in line with its facts (already read).
+ * Brings one client's deadlines in line with its facts (already read, for
+ * `ctx.now`'s London day, the day it plans to: loadFacts(db, rows, ctx.now)).
  * Runs inside the caller's transaction. Every decision is
  * planDeadlineChanges()'s (src/shared/domain/deadline-plan.ts); this only
  * carries out the plan's steps, in order, and records its audit entry.
@@ -569,7 +570,7 @@ export function regenerateDeadlines(db: Db, clientId: number, ctx: ChangeContext
   const run = (): RegenerateResult => {
     const row = clientFactsRow(db, clientId)
     if (!row) return { ...NOTHING }
-    const r = applyFacts(db, loadFacts(db, [row]).get(clientId)!, ctx)
+    const r = applyFacts(db, loadFacts(db, [row], ctx.now).get(clientId)!, ctx)
     recordReversioned(db, ctx, r.reversioned, 1)
     return r
   }
@@ -580,7 +581,7 @@ export function regenerateDeadlines(db: Db, clientId: number, ctx: ChangeContext
 export function regenerateAllDeadlines(db: Db, ctx: ChangeContext, onlyFor?: (row: ClientFactsRow) => boolean): RecheckDeadlinesResult {
   return db.transaction((): RecheckDeadlinesResult => {
     const rows = (db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${liveClientsSql('c')} ORDER BY c.id`).all() as ClientFactsRow[]).filter((r) => !onlyFor || onlyFor(r))
-    const facts = loadFacts(db, rows)
+    const facts = loadFacts(db, rows, ctx.now)
     const total: RecheckDeadlinesResult = { clients: rows.length, added: 0, removed: 0, updated: 0 }
     const reversioned = { rows: 0, clients: 0 }
     for (const row of rows) {

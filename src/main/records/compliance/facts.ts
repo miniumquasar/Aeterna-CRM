@@ -3,10 +3,16 @@
  * client's record, its running services, contacts and registers. Read in a
  * handful of queries for any number of clients at once, so a recheck of the
  * whole practice stays quick. Owned by the compliance domain.
+ *
+ * What only another domain knows (Companies House's dates, later HMRC's
+ * obligations) reaches the deadline rules through a fact source the other
+ * domain registers (registerDeadlineFactSource), read in one batch with the
+ * rest, so compliance never reads that domain's tables itself (07 §24 item
+ * 7, §27.1; the precedent is registerOnboardingEvidence).
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '@shared/contracts/clients'
 import type { ClientStatus } from '@shared/domain/client-status'
-import type { CivilDate } from '@shared/domain/dates'
+import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { DeadlineFacts } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 
@@ -72,6 +78,75 @@ export interface ClientFacts {
   payrollSchemes: DeadlineFacts['payrollSchemes']
   pensions: DeadlineFacts['pensions']
   sa: { utr: string | null; status: SaStatus; filingRoutes: FilingRoute[] } | null
+  /** What the registered fact sources supply for it, merged (see registerDeadlineFactSource); empty when none do. */
+  supplied: SuppliedDeadlineFacts
+}
+
+// ── Facts from other domains ────────────────────────────────────────────────
+
+/** The facts the client's own records give (deadlineFacts below), which no source may replace. */
+const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa'] as const satisfies ReadonlyArray<keyof DeadlineFacts>
+
+const IS_RECORD_FACT: ReadonlySet<string> = new Set(RECORD_FACTS)
+
+/**
+ * What a fact source may tell the rules about a client: any of the facts
+ * the client's own records don't give (`csMadeUpTo`, `chAccountsNextDue`,
+ * and whatever the rules take next), each left out when it isn't known.
+ */
+export type SuppliedDeadlineFacts = Partial<Omit<DeadlineFacts, (typeof RECORD_FACTS)[number]>>
+
+export interface DeadlineFactSource {
+  /** Unique: '<domain>.<what>'. Registering the same id again replaces it, in its place. */
+  id: string
+  /**
+   * Of these clients, what it knows about each, by client id (read them all
+   * in one go; a client it knows nothing about is left out). `today` is the
+   * London day the facts are for, for anything that holds only while fresh.
+   */
+  supply: (db: Db, clientIds: readonly number[], today: CivilDate) => ReadonlyMap<number, SuppliedDeadlineFacts>
+}
+
+const sources = new Map<string, DeadlineFactSource>()
+
+/**
+ * Lets another domain supply a fact the deadline rules use: integrations,
+ * Companies House's last made-up-to date and accounts next due date
+ * (07 §24 items 7 and 8), and later HMRC's obligations (§27.1).
+ */
+export function registerDeadlineFactSource(source: DeadlineFactSource): void {
+  sources.set(source.id, source)
+}
+
+/** Forgets every fact source (tests). */
+export function clearDeadlineFactSources(): void {
+  sources.clear()
+}
+
+/**
+ * What every registered source supplies for these clients, by client id,
+ * each source read once for all of them. Sources are read in the order
+ * they were registered, and a fact goes to the first that supplies a value
+ * for it (null or missing supplies nothing); a fact the client's own
+ * records give is never taken from a source.
+ */
+function suppliedFacts(db: Db, clientIds: readonly number[], now: Date): Map<number, SuppliedDeadlineFacts> {
+  const out = new Map<number, SuppliedDeadlineFacts>()
+  if (sources.size === 0) return out
+  const today = todayInLondon(now)
+  const wanted = new Set(clientIds)
+  for (const source of sources.values()) {
+    for (const [clientId, facts] of source.supply(db, clientIds, today)) {
+      if (!wanted.has(clientId)) continue
+      const merged: Record<string, unknown> = out.get(clientId) ?? {}
+      for (const [key, value] of Object.entries(facts)) {
+        if (IS_RECORD_FACT.has(key) || value === undefined || value === null || key in merged) continue
+        merged[key] = value
+      }
+      out.set(clientId, merged as SuppliedDeadlineFacts)
+    }
+  }
+  return out
 }
 
 const NO_CONTACTS: ContactFacts = { total: 0, withName: 0, withEmail: 0, withPhone: 0, directors: 0, members: 0, partners: 0, trustees: 0 }
@@ -93,8 +168,12 @@ function group<T extends { client_id: number }>(rows: T[]): Map<number, T[]> {
   return out
 }
 
-/** The facts for each of these clients (rows already read), by client id. */
-export function loadFacts(db: Db, clients: readonly ClientFactsRow[]): Map<number, ClientFacts> {
+/**
+ * The facts for each of these clients (rows already read), by client id,
+ * with what the registered fact sources supply for them on `now`'s London
+ * day.
+ */
+export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date = new Date()): Map<number, ClientFacts> {
   const ids = clients.map((c) => c.id)
   const out = new Map<number, ClientFacts>()
   if (ids.length === 0) return out
@@ -148,6 +227,7 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[]): Map<numbe
       r
     ])
   )
+  const supplied = suppliedFacts(db, ids, now)
 
   for (const client of clients) {
     const all = services.get(client.id) ?? []
@@ -169,7 +249,8 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[]): Map<numbe
       memberKinds: Object.fromEntries((members.get(client.id) ?? []).map((m) => [m.kind, m.n])),
       payrollSchemes: (schemes.get(client.id) ?? []).map((s) => ({ id: s.id, payeReference: s.paye_reference, status: s.status, cisContractor: s.cis_contractor === 1 })),
       pensions: (pensions.get(client.id) ?? []).map((p) => ({ id: p.id, provider: p.provider, letterCode: p.letter_code, dutiesStartDate: p.duties_start_date, declarationDate: p.declaration_date })),
-      sa: saRow ? { utr: saRow.utr, status: saRow.status, filingRoutes: routes } : null
+      sa: saRow ? { utr: saRow.utr, status: saRow.status, filingRoutes: routes } : null,
+      supplied: supplied.get(client.id) ?? {}
     })
   }
   return out
@@ -180,10 +261,11 @@ export function clientFactsRow(db: Db, clientId: number): ClientFactsRow | null 
   return (db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE c.id = ?`).get(clientId) as ClientFactsRow | undefined) ?? null
 }
 
-/** What deadlines are worked out from (the shared rules' shape). */
+/** What deadlines are worked out from (the shared rules' shape): the client's own records, then what the fact sources supply. */
 export function deadlineFacts(f: ClientFacts): DeadlineFacts {
   const c = f.client
   return {
+    ...f.supplied,
     type: c.type,
     yearEnd: c.year_end_month !== null && c.year_end_day !== null ? { month: c.year_end_month, day: c.year_end_day } : null,
     incorporationDate: c.incorporation_date,

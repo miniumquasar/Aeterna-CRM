@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/hmrc-aml-screens`, from the integration branch at `43d8099`; the app's code is as at `78314e4` · **Last recorded pass:** 54, on `5a7d357` (the full check of `fix/filing-guard`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/hmrc-aml-screens`, from the integration branch at `43d8099`, with the integration branch at `88da8c4` merged in; the app's code is as at `78314e4` and `a0ec4df` · **Last recorded pass:** 55, on `9c453ec` (the full check of `fix/cs-made-up-to`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -40,9 +40,9 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 0 of 55 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 6 of 100 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 11 of 102 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **41 of 714 done** |
+| **All** | | **46 of 716 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -162,7 +162,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (6 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 201 (5 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 203 (10 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 201 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -4621,17 +4621,28 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Branch: `fix/deadline-one-row`
   - Commit: `fix(compliance): adopt the imported row instead of adding a second one`
 
-- [ ] P7.7 Work confirmation statements out from the last made-up-to date
+- [x] P7.7 Work confirmation statements out from the last made-up-to date — cc9be41
   - Why: C6.7; 07 §24 item 7, §23.2, §36.4; DC-9; GAP-19. Confirmation statements follow the incorporation anniversary (`src/shared/domain/deadlines.ts:509-530`)
-  - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`
+  - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`; and `tests/main/compliance/deadlines.test.ts`, which reads the rules version from `DEADLINE_RULES_VERSION` instead of writing it out, so that P7.7c's bump changes three code files (the bump itself moved to P7.7c: the version is written out in three test files, and the bump with these rules would have changed four, plan rule 2)
   - Depends on: OD-29 (a), P8.107 (OD-64 lifts the Phase 2 gate)
   - Acceptance: `DeadlineFacts` gains `csMadeUpTo`; when it is set the next confirmation statement is made up to one year after it, otherwise the incorporation anniversary is used as today; the order that fills `csMadeUpTo` is §24 item 7 (Companies House's `cs_last_made_up_to` when fresh, then the workbook's `LAST_STATEMENT_DATE`, then incorporation; P7.25c later makes the first step "the later of" it and the latest filed row's period end); accounts gain the cross-check against Companies House's `accounts_next_due`; `DEADLINE_RULES_VERSION` is bumped; tests: a company whose made-up-to date moved gets its statement on the new cycle, not the anniversary.
   - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/cs-made-up-to`
   - Commit: `fix(compliance): work confirmation statements out from the last made-up-to date`
   - Note: 07 says the workbook's `LAST_STATEMENT_DATE` "is read but never stored" (DC-9) and that C6.7 needs "no schema change", but no C6.7–C6.7b file stores it or passes it on; how the workbook step of the order is reached is not specified. "When fresh" is not defined either.
+  - Note: DeadlineFacts gains csMadeUpTo: each confirmation statement is made up to the end of the review period after the one before (s853A, nextConfirmationDate), from it; without it, the anniversary of incorporation as before. confirmationMadeUpTo() fills it in §24 item 7's order (Companies House while fresh, taken as checked under 30 days ago from §36.7, then the workbook's LAST_STATEMENT_DATE, then none), and the accounts carry a cross-check against Companies House's accounts_next_due in their basis, the rules' date standing (OD-27 (a)); tests/main/compliance/deadlines.test.ts now reads the rules version from the constant. Gates on cc9be41: typecheck, lint, npm test 1,581 of 1,581 and electron-vite build pass; no screen changed, so no smoke. Left: the version bump, split into P7.7c (four code files with it); reaching the workbook's date and Companies House's is P7.7a and P7.7b.
 
-- [ ] P7.7a Add `registerDeadlineFactSource()` to compliance
+- [x] P7.7c Bump the deadline rules version for the made-up-to cycle — 63632d1
+  - Why: C6.7; 07 §24 item 7 ("The rules change bumps `DEADLINE_RULES_VERSION`"); DC-9; GAP-19. P7.7 changed the confirmation statement rule and added the accounts cross-check (`src/shared/domain/deadlines.ts`) without the bump: the version is written out in `tests/shared/compliance/deadlines.test.ts` (which pins it), `tests/shared/compliance/deadline-plan.test.ts` (its golden cases) and `tests/main/compliance/deadlines.test.ts`, so the bump with P7.7's rules would have changed four code files (plan rule 2). P7.7 made the third read it from the constant.
+  - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`, `tests/shared/compliance/deadline-plan.test.ts`
+  - Depends on: P7.7; OD-29 (a), P8.107 (OD-64 lifts the Phase 2 gate)
+  - Acceptance: `DEADLINE_RULES_VERSION` is `2026.11`; the test that pins it names `2026.11`, and every rule it checks ends `@2026.11`; the golden cases of `deadline-plan.test.ts` carry the new version and are otherwise unchanged; open generated rows worked out under `2026.10` are brought up to it by `regenerateAllDeadlines` as reversioned, with its one line for the practice and no "moved" on the client (`tests/main/compliance/deadlines.test.ts`, unchanged).
+  - Verify: `npm test -- tests/shared/compliance tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/cs-made-up-to`
+  - Commit: `fix(compliance): bump the deadline rules version for the made-up-to cycle`
+  - Note: DEADLINE_RULES_VERSION is 2026.11 for P7.7's made-up-to cycle and accounts cross-check; the test that pins it names 2026.11, and deadline-plan.test.ts's golden cases carry it (its 59 uses of 2026.10; the 2026.01 rows unchanged); open generated rows under 2026.10 reversion through regenerateAllDeadlines. Gates on 63632d1: typecheck, lint, npm test 1,581 of 1,581 and electron-vite build pass; no screen changed, so no smoke. The example rule in deadline-plan.ts's comment still reads 2026.10, an illustration only.
+
+- [x] P7.7a Add `registerDeadlineFactSource()` to compliance — c57d7f4
   - Why: C6.7a; 07 §24 items 7–8, §27.1; DC-9; GAP-19. Compliance never reads `ch_company_state` itself; the precedent is `registerOnboardingEvidence` (`src/main/records/compliance/onboarding.ts:181`)
   - Files: `src/main/records/compliance/facts.ts`, `src/main/records/compliance/index.ts`, `tests/main/compliance/facts.test.ts` (new, proposed name)
   - Depends on: P7.7; OD-29 (a), P8.107 (OD-64 lifts the Phase 2 gate)
@@ -4639,15 +4650,27 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/cs-made-up-to`
   - Commit: `fix(compliance): let other domains supply deadline facts`
+  - Note: registerDeadlineFactSource({ id, supply(db, clientIds, today) }) and clearDeadlineFactSources() are exported from compliance's index.ts; loadFacts reads every registered source once for all the clients it loads, and deadlineFacts() merges what they supply under the client's own record facts (the first source with a value wins; with none registered the facts are as before); tests/main/compliance/facts.test.ts is new, and docs/BUILDING.md names the registry. Gates on c57d7f4: typecheck, lint, npm test 1,587 of 1,587 and electron-vite build pass; no screen changed, so no smoke. Left: deadlines.ts calls loadFacts without its now, so a source is given the clock's day, not the check's; P7.7d (a fourth code file).
 
-- [ ] P7.7b Supply Companies House facts to the deadline rules
+- [x] P7.7d Give the deadline fact sources the check's own day — bbc010f
+  - Why: C6.7a; 07 §24 item 7 ("when fresh"), §36.7; DC-9; GAP-19. P7.7a gave `loadFacts` the day the facts are for (`now`, defaulting to the clock), passed to each fact source as a London day so that Companies House's dates count only while fresh (P7.7b), but its three files left `src/main/records/compliance/deadlines.ts` calling `loadFacts` without it: `clientDeadlines`, `regenerateDeadlines` and `regenerateAllDeadlines` plan with their own `now` while a source is given the clock's day, so a check run for another day (a test's fixed day, a later sync's run time) could read Companies House's data as fresh or stale against the wrong day
+  - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/facts.test.ts`
+  - Depends on: P7.7a; OD-29 (a), P8.107 (OD-64 lifts the Phase 2 gate)
+  - Acceptance: `clientDeadlines`, `regenerateDeadlines` and `regenerateAllDeadlines` pass their `now` to `loadFacts`, so every fact source is given the same London day the planner works to; tests: a source registered for a client is given the day of a `now` far from the clock's, through `regenerateDeadlines`, `regenerateAllDeadlines` and the `deadlines.forClient` channel's facts.
+  - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/cs-made-up-to`
+  - Commit: `fix(compliance): give the deadline fact sources the check's own day`
+  - Note: clientDeadlines, regenerateDeadlines and regenerateAllDeadlines pass their own now to loadFacts, so every fact source is given the London day the planner works to, not the clock's; tests/main/compliance/facts.test.ts shows a source given a day years from the clock's through regenerateDeadlines, regenerateAllDeadlines and the deadlines.forClient channel, and a fresh-only source judged fresh, then stale, on the check's day; docs/BUILDING.md says so. Gates on bbc010f: typecheck, lint, npm test 1,589 of 1,589 and electron-vite build pass; no screen changed, so no smoke. onboarding.ts still calls loadFacts without a now (its gaps don't use supplied facts; outside this task's files).
+
+- [x] P7.7b Supply Companies House facts to the deadline rules — a0ec4df
   - Why: C6.7b; 07 §24 items 7–8, §23.2; DC-9, DC-13; GAP-19. The daily check stores `cs_last_made_up_to` and `cs_next_due` (`src/main/db/migrations/1200_integrations/1201_companies_house.ts:35-37`) but they are not facts
   - Files: `src/main/integrations/companies-house/facts.ts` (new, proposed name), `src/main/ipc/integrations.ts`, `tests/main/integrations/ch-facts.test.ts` (new, proposed name)
-  - Depends on: P7.7a; OD-29 (a), P8.107 (OD-64 lifts the Phase 2 gate)
+  - Depends on: P7.7a, P7.7d; OD-29 (a), P8.107 (OD-64 lifts the Phase 2 gate)
   - Acceptance: a Companies House fact source supplies the made-up-to date, the accounts next due date and the accounting reference date from `ch_company_state`, registered by integrations through `registerDeadlineFactSource()` in `src/main/ipc/integrations.ts`; compliance does not read `ch_company_state`; no schema change; tests: a stored state gives `csMadeUpTo` and the other two values for its client; a client with no state gives nothing.
   - Verify: `npm test -- tests/main/integrations/ch-facts.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/cs-made-up-to`
   - Commit: `fix(integrations): supply Companies House facts to the deadline rules`
+  - Note: A Companies House fact source (src/main/integrations/companies-house/facts.ts, companiesHouseDeadlineFacts and COMPANIES_HOUSE_FACT_SOURCE) gives each checked company's client csMadeUpTo, chAccountsNextDue and chAccountingReferenceDate ({ month, day } from the profile kept) from ch_company_state in two queries, each only while the check is under 30 days old on the rules' London day, nothing for a company the last check didn't find (a check that couldn't reach Companies House keeps what was read), registered by registerIntegrationsHandlers() through registerDeadlineFactSource(); tests/main/integrations/ch-facts.test.ts also shows the confirmation statement moving to the register's cycle and that compliance never reads ch_company_state; docs/BUILDING.md and docs/COMPANIES-HOUSE.md say so. Gates on a0ec4df: typecheck, lint, npm test 1,595 of 1,595 and electron-vite build pass; no screen changed, so no smoke. The accounting reference date is not yet a DeadlineFacts field (it rides on the supplied facts, typed in facts.ts); the rules take it as the year end's fallback in P7.8a.
 
 - [ ] P7.8 Accept a year end written without a year
   - Why: C6.8; 07 §24 item 8, §23.2; DC-13; GAP-19. "31 March" and "31/03" are refused (`src/main/import/core/normalise.ts:49-80`; `master-workbook.ts:239`, `:417-421`)
