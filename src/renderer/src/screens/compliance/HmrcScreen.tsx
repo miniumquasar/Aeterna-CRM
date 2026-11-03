@@ -1,7 +1,7 @@
 /**
  * HMRC: the submissions log (HmrcTab.tsx), under a page header of its own.
- * One of the two screens HMRC & AML became (OD-63). Owned by the compliance
- * domain.
+ * It and the AML screen (AmlScreen.tsx) were one screen with a tab each
+ * until OD-63. Owned by the compliance domain.
  */
 import { Landmark } from 'lucide-react'
 import { PageHeader } from '@renderer/components/ui'

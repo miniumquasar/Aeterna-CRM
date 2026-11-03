@@ -1,7 +1,7 @@
 /**
  * AML: every client's anti-money-laundering standing (AmlTab.tsx), under a
- * page header of its own. One of the two screens HMRC & AML became (OD-63).
- * Owned by the aml domain.
+ * page header of its own. It and the HMRC screen (HmrcScreen.tsx) were one
+ * screen with a tab each until OD-63. Owned by the aml domain.
  */
 import { UserCheck } from 'lucide-react'
 import { PageHeader } from '@renderer/components/ui'
