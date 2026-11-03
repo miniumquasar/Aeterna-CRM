@@ -152,17 +152,17 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
 
-`schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:53`) creates it on first use.
+`schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
 
-`migrate(db, migrations)` (`migrate.ts:70`):
+`migrate(db, migrations)` (`migrate.ts:75`):
 
-1. **Validates** the list (`validateMigrations()`, `:39`): every id matches `^\d{4}_[a-z0-9_]+$`, no id repeats, and no two share a four-digit number (`0401_a` and `0401_b` are refused).
-2. **Reads what has run** from `schema_migrations` (`appliedMigrations()`, `:60`).
-3. **Refuses a newer database**: if `schema_migrations` holds an id this build does not know, it throws a `MigrationError` saying a newer version made changes and that *the database has not been changed* (`:75`–`:81`).
-4. **Applies the pending ones in id order**, compared character by character, never by locale (`compareMigrationIds()`, `:34`). Each runs inside its own transaction: `up(db)`, then `INSERT INTO schema_migrations (id)` with `applied_at` defaulting to now. A failure rolls that migration back, logs it, and stops start-up with a plain message (`:83`–`:109`).
-5. **Table rebuilds**: a migration with `foreignKeys: 'off'` runs with foreign keys switched off around its transaction, and `PRAGMA foreign_key_check` must be empty before it commits (`:86`–`:105`). No migration uses this today.
+1. **Validates** the list (`validateMigrations()`, `:44`): every id matches `^\d{4}_[a-z0-9_]+$`, no id repeats, and no two share a four-digit number (`0401_a` and `0401_b` are refused).
+2. **Reads what has run** from `schema_migrations` (`appliedMigrations()`, `:65`).
+3. **Refuses a newer database**: if `schema_migrations` holds an id this build does not know, it throws a `MigrationError` saying a newer version made changes and that *the database has not been changed* (`:80`–`:86`).
+4. **Applies the pending ones in id order**, compared character by character, never by locale (`compareMigrationIds()`, `:39`). Each runs inside its own transaction: `up(db, log)`, where `log` is the logger `migrate()` was given (the app's log, `[migrate]`, at start-up; none when a restored backup is brought up to date), then `INSERT INTO schema_migrations (id)` with `applied_at` defaulting to now. A failure rolls that migration back, logs it, and stops start-up with a plain message (`:88`–`:114`).
+5. **Table rebuilds**: a migration with `foreignKeys: 'off'` runs with foreign keys switched off around its transaction, and `PRAGMA foreign_key_check` must be empty before it commits (`:91`–`:110`). No migration uses this today.
 
 Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges and core first (`:22`), rollback (`:36`), newer-database refusal (`:51`), id validation (`:58`), character-by-character order (`:64`), folders listed oldest first (`:73`), foreign-key check on rebuild (`:80`). §4.3's rules 3, 4 and 6 are tested in `tests/main/migration-rules.test.ts` (P1.26).
 
@@ -170,7 +170,7 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 
 | # | Rule | Enforced by | Status |
 |---|---|---|---|
-| 1 | One file per migration in your domain's folder, exporting `{ id: 'NNNN_name', up(db) }`, added to that folder's `index.ts` array in id order | `migrate.test.ts:73` | Current |
+| 1 | One file per migration in your domain's folder, exporting `{ id: 'NNNN_name', up(db, log) }` (most ignore `log`, the logger `migrate()` was given, and write `up(db)`; one that leaves rows a new rule would refuse logs how many, as `1002_plan_date_check` does), added to that folder's `index.ts` array in id order | `migrate.test.ts:73` | Current |
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
@@ -2293,7 +2293,7 @@ Triggers (`1002_plan_date_check`, GAP-SC-06):
 | `import_batches_plan_date_insert` | BEFORE INSERT | `RAISE(ABORT, 'An import’s plan date must be a real calendar day, written YYYY-MM-DD.')` unless `dateCheck()`'s condition on `NEW.plan_date` is true. Refusing a NULL result as well means a month or day out of range (`2026-13-01`), which a `dateCheck()` CHECK passes, is refused (GAP-SC-17); a NULL plan date passes the trigger and is refused by NOT NULL. |
 | `import_batches_plan_date_update` | BEFORE UPDATE OF `plan_date` | The same rule, whenever `plan_date` is written, even unchanged. An update of other columns (undo sets `status`, `undone_at`, `undone_by`; the commit sets `stats_json`) is not checked, so an import written before 1002 with an unreadable plan date can still be undone. |
 
-Rows already in the table are left as they are: 1002 rebuilds nothing, so no user data is at risk (`tests/main/schema.test.ts`, *an import's plan date*).
+Rows already in the table are left as they are: 1002 rebuilds nothing, so no user data is at risk (`tests/main/schema.test.ts`, *an import's plan date*). Before it finishes, 1002 counts the rows whose plan date fails the triggers' rule and logs `Migration 1002_plan_date_check: N existing import(s) with a plan date that isn’t a real calendar day, left as they are; new plan dates are checked.`, a warning when N is above 0 (P1.37a).
 
 Foreign keys:
 
@@ -2901,9 +2901,9 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | The database changes applied, in order. Created by `ensureMigrationTable()` (`src/main/db/migrate.ts:53`), not by a migration. One row per applied migration id. |
+| Purpose | The database changes applied, in order. Created by `ensureMigrationTable()` (`src/main/db/migrate.ts:58`), not by a migration. One row per applied migration id. |
 | Grain | One row per database change applied. |
-| Created by | `ensureMigrationTable()` in `src/main/db/migrate.ts:53` |
+| Created by | `ensureMigrationTable()` in `src/main/db/migrate.ts:58` |
 | Owning domain | core (`src/main/db/migrate.ts`) |
 | STRICT | yes |
 | Primary key | (`id`) (TEXT, with an automatic unique index) |

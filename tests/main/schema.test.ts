@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { createMemoryLogger } from '@main/app/logger'
 import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
@@ -292,5 +293,20 @@ describe("an import's plan date", () => {
     expect(db.prepare('SELECT status FROM import_batches WHERE id = ?').pluck().get(id)).toBe('undone')
     // Writing the plan date again, even unchanged, is a new write and is checked.
     expect(() => db.prepare('UPDATE import_batches SET plan_date = plan_date WHERE id = ?').run(id)).toThrow(REFUSED)
+  })
+
+  it('logs how many plan dates already written fail the rule, through the log migrate() was given', () => {
+    const LINE = 'Migration 1002_plan_date_check:'
+    const fresh = createMemoryLogger()
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh)
+    expect(fresh.lines.filter((l) => l.includes(LINE))).toEqual([expect.stringMatching(/ INFO Migration 1002_plan_date_check: 0 existing import\(s\) /)])
+
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '1001_import') <= 0))
+    for (const planDate of ['2026-02-30', '2026-13-01', '2026-10-20']) addBatch(db, planDate)
+    const log = createMemoryLogger()
+    migrate(db, MIGRATIONS, log)
+    expect(log.lines.filter((l) => l.includes(LINE))).toEqual([expect.stringMatching(/ WARN Migration 1002_plan_date_check: 2 existing import\(s\) /)])
+    expect(db.prepare('SELECT count(*) FROM import_batches').pluck().get()).toBe(3)
   })
 })

@@ -8,7 +8,8 @@
  *
  * Rows already there are left exactly as they are: nothing is rebuilt, so no
  * user data is at risk, and an import with an unreadable plan date can still
- * be undone (undo changes its status, not its plan date).
+ * be undone (undo changes its status, not its plan date). The log says how
+ * many there are: a warning when there are any.
  *
  * The triggers refuse a value unless dateCheck()'s condition is true. A
  * CHECK passes a NULL result, and SQLite's date() is NULL for a month or day
@@ -26,7 +27,8 @@ const REFUSED = 'An import’s plan date must be a real calendar day, written YY
 
 export const migration1002PlanDateCheck: Migration = {
   id: '1002_plan_date_check',
-  up(db) {
+  up(db, log) {
+    const failing = db.prepare(`SELECT count(*) FROM import_batches WHERE ${civilDate('plan_date')} IS NOT 1`).pluck().get() as number
     db.exec(`
 CREATE TRIGGER import_batches_plan_date_insert BEFORE INSERT ON import_batches
 WHEN ${civilDate('NEW.plan_date')} IS NOT 1
@@ -35,5 +37,8 @@ CREATE TRIGGER import_batches_plan_date_update BEFORE UPDATE OF plan_date ON imp
 WHEN ${civilDate('NEW.plan_date')} IS NOT 1
 BEGIN SELECT RAISE(ABORT, '${REFUSED}'); END;
 `)
+    const line = `Migration 1002_plan_date_check: ${failing} existing import(s) with a plan date that isn’t a real calendar day, left as they are; new plan dates are checked.`
+    if (failing > 0) log.warn(line)
+    else log.info(line)
   }
 }
