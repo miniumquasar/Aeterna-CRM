@@ -141,16 +141,16 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | auth | 0100–0199 | `0100_auth/` | `0101_people` | — | `users` (+`idle_minutes`); indexes on `sign_in_events`, `invites` |
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
 | backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
-| clients | 0400–0499 | `0400_clients/` | `0410_client_registers` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number` |
+| clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411) |
 | compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0503_deadline_historic` (0502 reserved for P1.39, folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+`historic`, 1 partial index) |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
 | comms | 0800–0899 | `0800_comms/` | `0801_comms` | `communications`, `email_templates` (seeded), `documents` | — |
 | references | 0900–0999 | `0900_references/` | `0901_references` | `practice_identifiers`, `client_identifiers`, `agent_authorisations`, `vault_keys`, `credential_consents`, `credential_vault`, `credential_secrets` | — |
 | import | 1000–1099 | `1000_import/` | `1001_import` | `import_batches`, `import_links`, `import_changes` | — |
-| insights | 1100–1149 | `1100_insights/` | `1101_notification_seen` | `notification_seen` | `notifications` (2 indexes) |
+| insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102) |
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
-| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages` | — |
+| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:53`) creates it on first use.
 
@@ -231,7 +231,7 @@ The code turns each NO ACTION refusal into a plain sentence *before* the databas
 
 ## 6. Table reference
 
-Tables are grouped by the data dictionary's domains (`DICTIONARY_DOMAINS`, `src/shared/contracts/import-dictionary.ts`), in its order, with its label, grain and description. For each: purpose, migration and owning domain, a column table (SQLite type, NOT NULL, default, CHECKs in words, keys, sealed values and their context, money and date kinds), table-level constraints, foreign keys with ON DELETE and why, and indexes with what they serve. Unless a note says otherwise, a `*_at` column is an instant (ISO 8601 UTC) with no shape CHECK, and a `*_on`/`*_date` column is a checked civil date. Partial indexes with `WHERE c IS NOT NULL` serve equality look-ups on `c` (SQLite infers `c IS NOT NULL` from `c = ?`). Foreign keys with no leading index are marked in the foreign-key tables where they matter (GAP-SC-03); nothing tests for them (GAP-SC-04).
+Tables are grouped by the data dictionary's domains (`DICTIONARY_DOMAINS`, `src/shared/contracts/import-dictionary.ts`), in its order, with its label, grain and description. For each: purpose, migration and owning domain, a column table (SQLite type, NOT NULL, default, CHECKs in words, keys, sealed values and their context, money and date kinds), table-level constraints, foreign keys with ON DELETE and why, and indexes with what they serve. Unless a note says otherwise, a `*_at` column is an instant (ISO 8601 UTC) with no shape CHECK, and a `*_on`/`*_date` column is a checked civil date. Partial indexes with `WHERE c IS NOT NULL` serve equality look-ups on `c` (SQLite infers `c IS NOT NULL` from `c = ?`). Foreign keys with no leading index are marked in the foreign-key tables where they matter (GAP-SC-03). Since P1.36, `tests/main/schema-fk-index.test.ts` fails on any foreign key with no index led by its columns (a partial index counts when the planner can search it on them, as `WHERE c IS NOT NULL` allows) unless its allow-list gives the reason, and fails on an entry that has since been indexed, so the list only shrinks. It holds 74 keys today: the 70 to `users` (68 `*_by` columns, `invites.accepted_user_id` and `recovery_sheets.user_id`), person removal only; and `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version` and `agent_authorisations.code_key_version`, small tables or bulk paths (GAP-SC-04).
 
 
 ### 6.1 Clients
@@ -959,7 +959,7 @@ PAYE schemes by tax year, and workplace pension duties. (3 tables: `payroll_sche
 |---|---|
 | Purpose | Employer PAYE and Accounts Office references, pay frequency and whether the scheme is running. One PAYE reference per client, case-insensitively (`payroll_schemes_one_reference`). |
 | Grain | One row per PAYE scheme. |
-| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`); altered by `0411_payroll_contact_index` (adds index `payroll_schemes_contact`, P1.35) |
 | Owning domain | clients |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -989,7 +989,7 @@ Foreign keys:
 | Column | References | ON DELETE | ON UPDATE | Why |
 |---|---|---|---|---|
 | `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
-| `payroll_contact_id` | `client_contacts.id` | SET NULL | NO ACTION | The scheme stays if the contact goes. **No index** on this column (small table; low impact). |
+| `payroll_contact_id` | `client_contacts.id` | SET NULL | NO ACTION | The scheme stays if the contact goes; its payroll contact is cleared. The SET NULL finds a contact's schemes through `payroll_schemes_contact`. |
 | `created_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
 | `updated_by` | `users.id` | SET NULL | NO ACTION | Who-did-it stamp; cleared if the person is ever removed, the row is kept. |
 
@@ -998,6 +998,7 @@ Indexes:
 | Index | Columns | Unique | Partial (WHERE) | Serves |
 |---|---|---|---|---|
 | `payroll_schemes_client` | client_id |  |  | A client's PAYE schemes. |
+| `payroll_schemes_contact` | payroll_contact_id |  | `payroll_contact_id IS NOT NULL` | Removing a contact, on its own or with its client: the SET NULL finds the schemes it is payroll contact for by index instead of scanning the table (0411; R-11). `tests/main/schema.test.ts` (*the PAYE scheme index a contact delete walks*) checks the query plan, that the delete's foreign-key action seeks the index and never scans the table, and that the scheme stays with its payroll contact cleared. |
 | `payroll_schemes_one_reference` | client_id, upper(paye_reference) | yes |  | UNIQUE expression index: one PAYE reference per client, case-insensitive. |
 
 #### 6.4.2 `payroll_scheme_years` — Payroll years
@@ -2579,7 +2580,7 @@ Indexes:
 |---|---|
 | Purpose | What each person has been told about — deadlines, follow-ups, renewals, backups, the licence — and when it was marked done. Exactly one of `recipient_id` or `audience`. `subject_key` (e.g. `deadline:42`) lets a notification be marked done automatically (`src/main/access/notify.ts`). |
 | Grain | One row per notification to a person or audience. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `1101_notification_seen` (adds indexes `notifications_audience`, `notifications_kind`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `1101_notification_seen` (adds indexes `notifications_audience`, `notifications_kind`) and `1102_notification_client` (adds index `notifications_client`, P1.33) |
 | Owning domain | core (`src/main/access/notify.ts`); screens and scheduler by insights |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -2618,13 +2619,14 @@ Foreign keys:
 | Column | References | ON DELETE | ON UPDATE | Why |
 |---|---|---|---|---|
 | `recipient_id` | `users.id` | CASCADE | NO ACTION | A person's notifications go with them. |
-| `client_id` | `clients.id` | CASCADE | NO ACTION | A client's notifications go with it. **No index on `client_id`** (GAP-SC-03). |
+| `client_id` | `clients.id` | CASCADE | NO ACTION | A client's notifications go with it, found through `notifications_client`. |
 
 Indexes:
 
 | Index | Columns | Unique | Partial (WHERE) | Serves |
 |---|---|---|---|---|
 | `notifications_audience` | audience, done_at |  | `audience IS NOT NULL` | The bell: a person's audiences' notifications (1101 comment). |
+| `notifications_client` | client_id |  | `client_id IS NOT NULL` | Deleting a client: the CASCADE finds its notifications by index instead of scanning the table (1102; GAP-SC-03, R-11). `tests/main/schema.test.ts` (*the index a client delete walks*) checks the query plan and the delete's foreign-key action. |
 | `notifications_kind` | kind, done_at |  |  | Notifications by kind (scheduler). |
 | `notifications_open_subject` | subject_key |  | `done_at IS NULL` | Marking open notifications done when their subject is dealt with (`completeSubject()`). |
 | `notifications_recipient` | recipient_id, done_at |  |  | A person's own notifications, open or done. |
@@ -2668,7 +2670,7 @@ Indexes:
 |---|---|
 | Purpose | Each person’s own conversations with the local assistant. Kept private to that person (managers can read them on the Assistant screen); never browsed here. The person's own notes, not records the practice must keep: they go with the person (CASCADE) and lose their client link if the client goes (SET NULL). |
 | Grain | One row per conversation with the assistant. |
-| Created by | `1202_assistant` (`src/main/db/migrations/1200_integrations/1202_assistant.ts`) |
+| Created by | `1202_assistant` (`src/main/db/migrations/1200_integrations/1202_assistant.ts`); altered by `1203_conversation_client` (adds index `assistant_conversations_client`, P1.34) |
 | Owning domain | integrations |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -2691,12 +2693,13 @@ Foreign keys:
 | Column | References | ON DELETE | ON UPDATE | Why |
 |---|---|---|---|---|
 | `user_id` | `users.id` | CASCADE | NO ACTION | The person's own notes go with them. |
-| `client_id` | `clients.id` | SET NULL | NO ACTION | The conversation stays; its client link is cleared. **No index on `client_id`** (GAP-SC-03). |
+| `client_id` | `clients.id` | SET NULL | NO ACTION | The conversation stays; its client link is cleared. The SET NULL finds a client's conversations through `assistant_conversations_client`. |
 
 Indexes:
 
 | Index | Columns | Unique | Partial (WHERE) | Serves |
 |---|---|---|---|---|
+| `assistant_conversations_client` | client_id |  | `client_id IS NOT NULL` | Deleting a client: the SET NULL finds its conversations by index instead of scanning the table (1203; GAP-SC-03, R-11). `tests/main/schema.test.ts` (*the conversation index a client delete walks*) checks the query plan, that the delete's foreign-key action seeks the index and never scans the table, and that the conversation stays with its client link cleared. |
 | `assistant_conversations_user` | user_id, updated_at |  |  | A person's conversations, newest first. |
 
 #### 6.11.8 `assistant_messages` — Assistant messages
@@ -3175,8 +3178,8 @@ The import engine seals and opens with the same contexts (`src/main/import/core/
 |---|---|---|---|---|
 | GAP-SC-01 | Type safety | A schema description and one row type per table are generated from a freshly migrated database and checked in, with a staleness test (`schema.generated.ts`, P1.28), but the services still use ~60 hand-written `…Row` interfaces cast with `as`, so the compiler cannot see a renamed or retyped column (§3.4). | A schema description generated from a freshly migrated database, checked in, with a staleness test; row types derived from it or a typed query layer. | Medium |
 | GAP-SC-02 | Type safety | Enum lists in migrations are module-private copies of TypeScript unions with no test that they agree. `0801_comms.ts` still imports `DEFAULT_TEMPLATES`; it is released, so it is left as it shipped (OD-59 (b)), and `tests/main/schema.test.ts` pins its seed against a literal copy (`tests/fixtures/email-templates-0801.json`), so a change to that constant fails the test rather than changing a fresh install's seed (P1.25; §3.4). | A test per CHECK list comparing it with its union; new migrations seed from data written into the migration; 0801's seed stays pinned by its test. | Low |
-| GAP-SC-03 | Indexes | No index on two foreign keys that a client deletion walks: `notifications.client_id` (CASCADE) and `assistant_conversations.client_id` (SET NULL); each client delete scans those tables. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`, `backups.made_by`/`tested_by`, `recovery_sheets.user_id`, `licence_keys.entered_by`) — rare (person removal only); so does SQLite's own ON DELETE handling of the 68 unindexed `*_by` columns on `users` when a person is removed. `payroll_schemes.payroll_contact_id`, `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are also unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
-| GAP-SC-04 | Indexes | No test asserts that every foreign key has a covering index or a recorded reason not to. | A schema test listing foreign keys without a leading index, against an allow-list with reasons. | Low |
+| GAP-SC-03 | Indexes | Two foreign keys that a client deletion walks had no index: `notifications.client_id` (CASCADE; indexed since P1.33 by `1102_notification_client`) and `assistant_conversations.client_id` (SET NULL; indexed since P1.34 by `1203_conversation_client`); a client delete now finds both by index. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`, `backups.made_by`/`tested_by`, `recovery_sheets.user_id`, `licence_keys.entered_by`) — rare (person removal only); so does SQLite's own ON DELETE handling of the 68 unindexed `*_by` columns on `users` when a person is removed. `payroll_schemes.payroll_contact_id`, which every contact delete walks, has been indexed since P1.35 by `0411_payroll_contact_index`; `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are still unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
+| GAP-SC-04 | Indexes | Closed by P1.36: `tests/main/schema-fk-index.test.ts` lists every foreign key in a freshly migrated database with no index led by its columns and fails on one missing from its allow-list, each entry with its reason (74 today, the keys GAP-SC-03 names), or on an entry that has since been indexed or is gone (§6). | A schema test listing foreign keys without a leading index, against an allow-list with reasons (done, P1.36). A new unindexed key gets an index in its domain's next migration, or an allow-list entry with its reason. | Low |
 | GAP-SC-05 | Orphans | `ch_company_state` (keyed by company number, no foreign key) keeps a row after the client is deleted or its number changes; polymorphic references (`audit_log`, `data_issues`, `import_links`, `import_changes`) have no referential check by design. | A documented clean-up for `ch_company_state` rows no client references, or a statement that they are kept on purpose. | Low |
 | GAP-SC-06 | Value checks | Instants (`*_at`) have no shape CHECK; `import_batches.plan_date` is a civil date by comment with no `dateCheck`; tax years check shape only (`2026-99` passes). | `CHECK` on instants (`GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z'`), `dateCheck('plan_date')`, and a tax-year rule that the second part is the first plus one, in a new migration (table rebuild with `foreignKeys: 'off'`). | Low |
 | GAP-SC-07 | Value checks | Some money columns carry no sign rule where one is meant: `client_members.capital_pence`. (`hmrc_submission_log.amount_pence` and `receipts.amount_pence` may be negative on purpose.) | Decide and state the sign rule for `capital_pence`; add the CHECK if non-negative. | Low |

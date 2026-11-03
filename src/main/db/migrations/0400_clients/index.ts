@@ -7,5 +7,6 @@
  */
 import type { Migration } from '../../migrate'
 import { migration0410ClientRegisters } from './0410_client_registers'
+import { migration0411PayrollContactIndex } from './0411_payroll_contact_index'
 
-export const clientsMigrations: readonly Migration[] = [migration0410ClientRegisters]
+export const clientsMigrations: readonly Migration[] = [migration0410ClientRegisters, migration0411PayrollContactIndex]
