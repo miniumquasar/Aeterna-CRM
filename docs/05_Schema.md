@@ -90,7 +90,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 |---|---|---|---|---|
 | Money | `INTEGER`, whole pence, column named `*_pence` | Sign rules per column (`>= 0`, `<> 0` for receipts; none where negatives mean something) | — | Current (8 tables, §6) |
 | Civil date | `TEXT` `YYYY-MM-DD` | `CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) = c))`: the right shape and a real calendar day (`2026-02-30` is refused, `schema.test.ts:8`) | `dateCheck()` `src/main/db/sql.ts:7` | Current. `import_batches.plan_date` is checked by triggers on new writes only (`1002_plan_date_check`, §6.10.1): rows written before it are not (GAP-SC-06). A CHECK passes a NULL result and SQLite's `date()` is NULL for a month or day out of range, so a `dateCheck()` CHECK lets `2026-13-01` or `2026-01-32` through; the plan-date triggers refuse them (GAP-SC-17) |
-| Tax year | `TEXT` `YYYY-YY` | `GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'` (shape only; the second part is not checked to follow the first) | local `TAX_YEAR()` in 0410 and 0501 | Current (GAP-SC-06 for the follow-on rule) |
+| Tax year | `TEXT` `YYYY-YY` | `GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'` (shape only; the second part is not checked to follow the first) | local `TAX_YEAR()` in 0410 and 0501 | Current. The clients columns (`payroll_scheme_years.tax_year`, `sa_registrations.first_year_on_file` and `last_year_on_file`) check the follow-on rule, the last two digits the first year plus one (mod 100), by triggers on new writes only (`0412_tax_year_rule`, §6.3.2, §6.4.2): rows written before it are not (GAP-SC-06). The compliance columns in 0501 still check shape only (P1.39) |
 | Instant | `TEXT`, ISO 8601 UTC with milliseconds, `2026-10-20T15:36:18.992Z` | Default `NOW` = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`; **no CHECK on shape** | `NOW`, `nowIso()` `sql.ts:4`, `:26` | Current; unchecked (GAP-SC-06) |
 | Boolean | `INTEGER` 0/1 | `CHECK (c IN (0, 1))` | `boolCheck()` `sql.ts:12` | Current on every yes/no column |
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
@@ -141,7 +141,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | auth | 0100–0199 | `0100_auth/` | `0101_people` | — | `users` (+`idle_minutes`); indexes on `sign_in_events`, `invites` |
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
 | backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
-| clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411) |
+| clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index`, `0412_tax_year_rule` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411); `payroll_scheme_years` (+2 triggers on `tax_year`) and `sa_registrations` (+4 triggers on `first_year_on_file` and `last_year_on_file`) in 0412 |
 | compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0503_deadline_historic` (0502 reserved for P1.39, folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+`historic`, 1 partial index) |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
@@ -170,7 +170,7 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 
 | # | Rule | Enforced by | Status |
 |---|---|---|---|
-| 1 | One file per migration in your domain's folder, exporting `{ id: 'NNNN_name', up(db, log) }` (most ignore `log`, the logger `migrate()` was given, and write `up(db)`; one that leaves rows a new rule would refuse logs how many, as `1002_plan_date_check` does), added to that folder's `index.ts` array in id order | `migrate.test.ts:73` | Current |
+| 1 | One file per migration in your domain's folder, exporting `{ id: 'NNNN_name', up(db, log) }` (most ignore `log`, the logger `migrate()` was given, and write `up(db)`; one that leaves rows a new rule would refuse logs how many, as `1002_plan_date_check` and `0412_tax_year_rule` do), added to that folder's `index.ts` array in id order | `migrate.test.ts:73` | Current |
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
@@ -808,7 +808,7 @@ Indexes:
 |---|---|
 | Purpose | Who files Self Assessment, how, and for which years. One per client (`client_id` UNIQUE). |
 | Grain | One row per Self Assessment registration. |
-| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`); triggers `0412_tax_year_rule` (`0412_tax_year_rule.ts`) |
 | Owning domain | clients |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -826,8 +826,8 @@ Columns:
 | `registered_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
 | `business_description` | TEXT |  |  |  |  |
 | `filing_routes` | TEXT | yes | `'[]'` | valid JSON array | A JSON list of filing routes: ["own_agent", "client_account"]. |
-| `first_year_on_file` | TEXT |  |  | tax year `YYYY-YY` (or null) |  |
-| `last_year_on_file` | TEXT |  |  | tax year `YYYY-YY` (or null) |  |
+| `first_year_on_file` | TEXT |  |  | tax year `YYYY-YY` (or null); on new writes, the second year follows the first (triggers below) | New writes are checked by `0412_tax_year_rule`'s triggers; rows written before it are checked for shape only (GAP-SC-06) |
+| `last_year_on_file` | TEXT |  |  | tax year `YYYY-YY` (or null); on new writes, the second year follows the first (triggers below) | As `first_year_on_file` |
 | `notes` | TEXT |  |  |  |  |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
@@ -837,6 +837,17 @@ Columns:
 Table constraints:
 
 - The last year on file is not before the first. `CHECK (first_year_on_file IS NULL OR last_year_on_file IS NULL OR last_year_on_file >= first_year_on_file)`
+
+Triggers (`0412_tax_year_rule`, GAP-SC-06):
+
+| Trigger | When | Rule |
+|---|---|---|
+| `sa_registrations_first_year_on_file_insert` | BEFORE INSERT | `RAISE(ABORT, 'A tax year must run from one year to the next, written YYYY-YY, like 2025-26.')` unless `NEW.first_year_on_file` is NULL, or matches `'[0-9][0-9][0-9][0-9]-[0-9][0-9]'` with its last two digits the first year plus one, mod 100 (`2025-26` and `2099-00` pass; `2026-99`, `2025-27` and `2025/26` are refused). A BEFORE trigger runs before the column's CHECK, so a value of the wrong shape gets this message too. |
+| `sa_registrations_first_year_on_file_update` | BEFORE UPDATE OF `first_year_on_file` | The same rule, whenever `first_year_on_file` is written, even unchanged. |
+| `sa_registrations_last_year_on_file_insert` | BEFORE INSERT | The same rule on `NEW.last_year_on_file`. |
+| `sa_registrations_last_year_on_file_update` | BEFORE UPDATE OF `last_year_on_file` | The same rule, whenever `last_year_on_file` is written, even unchanged. |
+
+Each year has its own update trigger, so an update is checked only on the years it writes: a change to the notes, or to the other year, is not held up by a year written before 0412 that fails the rule. Rows already in the table are left as they are: 0412 rebuilds nothing, so no user data is at risk (`tests/main/schema.test.ts`, *a tax year on the client's registers*). The client file's registers and the import already write these years through `normaliseTaxYear()` (`src/shared/contracts/clients.ts`), which applies the same rule; an import undo that would write back a year written before 0412 that fails the rule is refused. Before it finishes, 0412 counts, per column, the rows whose tax year fails the rule and logs `Migration 0412_tax_year_rule: N existing tax year(s) whose second year doesn’t follow the first (payroll_scheme_years.tax_year A, sa_registrations.first_year_on_file B, sa_registrations.last_year_on_file C), left as they are; new tax years are checked.`, a warning when N is above 0.
 
 Foreign keys:
 
@@ -1007,7 +1018,7 @@ Indexes:
 |---|---|
 | Purpose | Employees, CIS subcontractors and the RTI position for each scheme and tax year. |
 | Grain | One row per PAYE scheme per tax year. |
-| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`) |
+| Created by | `0410_client_registers` (`src/main/db/migrations/0400_clients/0410_client_registers.ts`); triggers `0412_tax_year_rule` (`0412_tax_year_rule.ts`) |
 | Owning domain | clients |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -1020,7 +1031,7 @@ Columns:
 |---|---|---|---|---|---|
 | `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
 | `scheme_id` | INTEGER | yes |  | → `payroll_schemes.id` ON DELETE CASCADE |  |
-| `tax_year` | TEXT | yes |  | tax year `YYYY-YY` (or null) |  |
+| `tax_year` | TEXT | yes |  | tax year `YYYY-YY`; on new writes, the second year follows the first (triggers below) | New writes are checked by `0412_tax_year_rule`'s triggers; rows written before it are checked for shape only (GAP-SC-06) |
 | `employees` | INTEGER |  |  | ≥ 0 (or null) |  |
 | `cis_subcontractors` | INTEGER |  |  | ≥ 0 (or null) |  |
 | `rti_status` | TEXT |  |  | one of `submitting`, `nil_eps`, `not_started`, `dormant`, `ceased` (or null) |  |
@@ -1034,6 +1045,15 @@ Columns:
 Table constraints:
 
 - `UNIQUE (scheme_id, tax_year)`
+
+Triggers (`0412_tax_year_rule`, GAP-SC-06):
+
+| Trigger | When | Rule |
+|---|---|---|
+| `payroll_scheme_years_tax_year_insert` | BEFORE INSERT | `RAISE(ABORT, 'A tax year must run from one year to the next, written YYYY-YY, like 2025-26.')` unless `NEW.tax_year` matches `'[0-9][0-9][0-9][0-9]-[0-9][0-9]'` with its last two digits the first year plus one, mod 100 (as §6.3.2's triggers). A NULL tax year passes the trigger and is refused by NOT NULL. |
+| `payroll_scheme_years_tax_year_update` | BEFORE UPDATE OF `tax_year` | The same rule, whenever `tax_year` is written, even unchanged. An update of other columns (employees, RTI status, notes) is not checked. |
+
+Rows already in the table are left as they are, and 0412 logs how many fail the rule (§6.3.2).
 
 Foreign keys:
 
@@ -3190,7 +3210,7 @@ The import engine seals and opens with the same contexts (`src/main/import/core/
 | GAP-SC-03 | Indexes | Two foreign keys that a client deletion walks had no index: `notifications.client_id` (CASCADE; indexed since P1.33 by `1102_notification_client`) and `assistant_conversations.client_id` (SET NULL; indexed since P1.34 by `1203_conversation_client`); a client delete now finds both by index. Several person-link counts scan unindexed columns (`tasks.done_by`, `communications.follow_up_done_by`, `credential_consents.recorded_by`/`withdrawn_by`, `backups.made_by`/`tested_by`, `recovery_sheets.user_id`, `licence_keys.entered_by`) — rare (person removal only); so does SQLite's own ON DELETE handling of the 68 unindexed `*_by` columns on `users` when a person is removed. `payroll_schemes.payroll_contact_id`, which every contact delete walks, has been indexed since P1.35 by `0411_payroll_contact_index`; `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version`, `agent_authorisations.code_key_version` are still unindexed (small tables or bulk paths). | Indexes on `notifications(client_id)` and `assistant_conversations(client_id)`; keep the rest under review with `EXPLAIN QUERY PLAN` at the 5,000-client scale used in `tests/main/clients/list.test.ts`. | Low |
 | GAP-SC-04 | Indexes | Closed by P1.36: `tests/main/schema-fk-index.test.ts` lists every foreign key in a freshly migrated database with no index led by its columns and fails on one missing from its allow-list, each entry with its reason (74 today, the keys GAP-SC-03 names), or on an entry that has since been indexed or is gone (§6). | A schema test listing foreign keys without a leading index, against an allow-list with reasons (done, P1.36). A new unindexed key gets an index in its domain's next migration, or an allow-list entry with its reason. | Low |
 | GAP-SC-05 | Orphans | `ch_company_state` (keyed by company number, no foreign key) keeps a row after the client is deleted or its number changes; polymorphic references (`audit_log`, `data_issues`, `import_links`, `import_changes`) have no referential check by design. | A documented clean-up for `ch_company_state` rows no client references, or a statement that they are kept on purpose. | Low |
-| GAP-SC-06 | Value checks | Instants (`*_at`) have no shape CHECK; `import_batches.plan_date` has no column CHECK, but since P1.37 two triggers (`1002_plan_date_check`) refuse a new plan date that is not a real calendar day, leaving rows written before alone; tax years check shape only (`2026-99` passes). | `CHECK` on instants (`GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z'`), `dateCheck('plan_date')`, and a tax-year rule that the second part is the first plus one, in a new migration (table rebuild with `foreignKeys: 'off'`). | Low |
+| GAP-SC-06 | Value checks | Instants (`*_at`) have no shape CHECK; `import_batches.plan_date` has no column CHECK, but since P1.37 two triggers (`1002_plan_date_check`) refuse a new plan date that is not a real calendar day, leaving rows written before alone; tax years check shape only in the schema (`2026-99` passes the CHECK), but since P1.38 triggers (`0412_tax_year_rule`) refuse a new tax year on the clients columns (`payroll_scheme_years.tax_year`, `sa_registrations.first_year_on_file`, `last_year_on_file`) whose second year does not follow the first, leaving rows written before alone; the compliance columns (`deadlines.tax_year`, `hmrc_submission_log.tax_year`) still check shape only (P1.39). | `CHECK` on instants (`GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z'`), `dateCheck('plan_date')`, and a tax-year rule that the second part is the first plus one, in a new migration (table rebuild with `foreignKeys: 'off'`). | Low |
 | GAP-SC-07 | Value checks | Some money columns carry no sign rule where one is meant: `client_members.capital_pence`. (`hmrc_submission_log.amount_pence` and `receipts.amount_pence` may be negative on purpose.) | Decide and state the sign rule for `capital_pence`; add the CHECK if non-negative. | Low |
 | GAP-SC-08 | Migrations | "Never edit a released migration" and "never drop user data" (no schema change outside a migration) are rules in `CLAUDE.md` (*Schema changes only through migrations*, since `acd6f22`), and "reference lower-numbered domains only" is a convention (§4.3 rules 3, 4 and 6). Since P1.26, `tests/main/migration-rules.test.ts` covers two of them: every foreign key in a freshly migrated database, traced migration by migration, points at a table created by the same or an earlier migration (rule 6); and each released migration's file matches the SHA-256 it shipped with in `tests/fixtures/released-migrations.json`, still holds its id and is still in `MIGRATIONS`, so editing, moving or renaming one fails CI (rule 3, and rule 4 for released migrations). Still untested: a new migration that drops data, DDL run from a script or a handler, and a change to what a released migration imports (the `sql.ts` helpers; 0801's seed has its own test, GAP-SC-02). | Each release adds the migrations it ships to the checksum list (§4.3). A new migration that drops data stays a review check. | Medium |
 | GAP-SC-09 | Access | Row access is enforced by each handler calling `policy.ts`; tests cover each domain's own rules, but no test walks every channel as partner, manager and staff (the read-only gate has such a test; roles and client scope do not). | A contract-level access test: for every channel that takes a client or record id, a staff user not assigned to that client is refused `forbidden` or gets nothing. | Medium |
