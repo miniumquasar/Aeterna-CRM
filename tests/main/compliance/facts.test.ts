@@ -210,16 +210,16 @@ describe('the last made-up-to date: the later of Companies House’s and the lat
     p.setNow(new Date('2026-11-01T10:00:00Z'))
     await p.ok('partner', 'deadlines.markFiled', { id, doneOn: '2026-11-01' })
     regenerateDeadlines(p.db, birch, { actor: partner, now: new Date('2026-11-01T10:00:00Z') })
-    // No second statement for the year on the old anniversary. (The next one, due 15 Nov 2027, isn't due within the year ahead yet: P7.28's rule (c) adds it at once.)
-    expect(statements(birch)).toEqual([[id, '2026-11-01', '2027-03-29', 'filed']])
-    // A fortnight later, the practice's check puts it on the list: made up to 1 Nov 2027, due 15 Nov 2027.
-    regenerateAllDeadlines(p.db, { actor: partner, now: new Date('2026-11-15T10:00:00Z') })
+    // No second statement for the year on the old anniversary, and the next one is on the list at once, though due more than a year ahead (P7.28's rule (c)): made up to 1 Nov 2027, due 15 Nov 2027.
     const [filed, next] = statements(birch)
     expect(filed).toEqual([id, '2026-11-01', '2027-03-29', 'filed'])
     expect(next.slice(1)).toEqual(['2027-11-01', '2027-11-15', 'open'])
     expect(p.db.prepare('SELECT basis FROM deadlines WHERE id = ?').get(next[0])).toEqual({
       basis: 'Confirmation statement made up to 1 Nov 2027, a year after the last one, made up to 1 Nov 2026: within 14 days (Companies House)'
     })
+    // A fortnight later, the practice's check has nothing to add.
+    regenerateAllDeadlines(p.db, { actor: partner, now: new Date('2026-11-15T10:00:00Z') })
+    expect(statements(birch)).toEqual([filed, next])
   })
 
   it('moves an open statement already on the old anniversary onto the new cycle, on the same row, never a second one', async () => {

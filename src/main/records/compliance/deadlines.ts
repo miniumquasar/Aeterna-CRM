@@ -4,23 +4,37 @@
  * Deadlines screen and the client file. Owned by the compliance domain.
  *
  *   working out  regenerateDeadlines(db, clientId, ctx) brings a client's
- *                deadlines in line with its facts: new ones are added from a
- *                month back to a year ahead (so a new client starts with its
- *                current cycle, not years of history); open accounts, CT and
- *                confirmation statement rows move in place onto the period
- *                that replaces theirs; other open ones whose basis has gone
- *                are deleted, or retired (kept as not needed, and brought
- *                back on the same id if the rules give them again) when a
- *                person has worked on them or they are overdue; open ones
- *                whose due date or basis changed are updated; and filed or
- *                not-needed ones are never touched. A change of the rules'
- *                version alone is one line for the whole run, not a "moved"
- *                on every client. Clients the practice no longer acts for
- *                are left alone. It runs on every change to a client
- *                (listeners.ts), and once every few hours for the whole
- *                practice. What changes is planned by planDeadlineChanges()
- *                (src/shared/domain/deadline-plan.ts); applyFacts here is
- *                the one writer, and only carries the plan out.
+ *                deadlines in line with its facts. A deadline the rules give
+ *                is added (once: its key is stored in no origin or status)
+ *                when it is due no more than a month ago and (a) is due
+ *                within a year, (b) its period has started (the year in
+ *                progress: next year's accounts, CT and Self Assessment are
+ *                stored from the day their period starts), or (c) it is the
+ *                next of its kind after the latest one filed or not needed;
+ *                VAT, CIS and MTD come only under (a). Each is added open,
+ *                with the client's person and nothing else (no task,
+ *                reminder or notification), and the audit entry names the
+ *                rule. Run straight after a person or HMRC closed a row
+ *                (`closed`), the next one is added however long ago it was
+ *                due, and put back on the worklist if it was kept as
+ *                history. The rules are asked for periods ending from two
+ *                years back to 42 months ahead, or wider to take in every
+ *                open row, so none goes only because time passes. Open
+ *                accounts, CT and confirmation statement rows move in place
+ *                onto the period that replaces theirs; other open ones whose
+ *                basis has gone are deleted, or retired (kept as not needed,
+ *                and brought back on the same id if the rules give them
+ *                again) when a person has worked on them or they are
+ *                overdue; open ones whose due date or basis changed are
+ *                updated; and filed or not-needed ones are never touched. A
+ *                change of the rules' version alone is one line for the
+ *                whole run, not a "moved" on every client. Clients the
+ *                practice no longer acts for are left alone. It runs on every
+ *                change to a client (listeners.ts), and once every few hours
+ *                for the whole practice. What changes is planned by
+ *                planDeadlineChanges() (src/shared/domain/deadline-plan.ts);
+ *                applyFacts here is the one writer, and only carries the
+ *                plan out.
  *   one list     openDeadlines(db, actor, { withinDays, assignee,
  *                includeOverdue }) is the one open-deadline list: Home,
  *                notifications, the forecast and reports all use it (or
@@ -69,7 +83,7 @@ import {
 } from '@shared/contracts/compliance'
 import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
 import { MONTHS_SHORT, addDays, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { RETIRED_RULE_PREFIX, planDeadlineChanges, type DeadlinePlanCounts, type StoredDeadline } from '@shared/domain/deadline-plan'
+import { RETIRED_RULE_PREFIX, planDeadlineChanges, type DeadlinePlanCounts, type JustClosed, type StoredDeadline } from '@shared/domain/deadline-plan'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, deadlinePeriod, deadlinePlanProblems, deadlineUrgency, doneWord, earlyFiling, type DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
@@ -81,7 +95,7 @@ import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, clientFactsRow, deadlineFacts, loadFacts, type ClientFacts, type ClientFactsRow } from './facts'
 
-/** New deadlines are added when due from CREATE_LOOKBACK_DAYS ago to CREATE_HORIZON_DAYS ahead (the plan's rule). */
+/** New deadlines are added when due no more than CREATE_LOOKBACK_DAYS ago; under rule (a), when due within CREATE_HORIZON_DAYS ahead (the plan's rules). */
 export { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'
 
 export const LIMITS = { reference: 100, note: 2000, reason: 500 } as const
@@ -544,12 +558,12 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
 
 /**
  * What a client's deadlines worked out again changed: added (of which
- * revived), removed (of which retired), updated (of which moved),
- * reversioned and closed by a register (see DeadlinePlanCounts).
+ * revived and reinstated), removed (of which retired), updated (of which
+ * moved), reversioned and closed by a register (see DeadlinePlanCounts).
  */
 export type RegenerateResult = DeadlinePlanCounts
 
-const NOTHING: RegenerateResult = { added: 0, revived: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 }
+const NOTHING: RegenerateResult = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 }
 
 /** The SQL condition for a row the rules retired: kept as not needed, and brought back if they give it again. */
 const RETIRED_SQL = `status = 'not_needed' AND origin = 'generated' AND substr(rule, 1, ${RETIRED_RULE_PREFIX.length}) = '${RETIRED_RULE_PREFIX}'`
@@ -560,23 +574,26 @@ const RETIRED_SQL = `status = 'not_needed' AND origin = 'generated' AND substr(r
  * Runs inside the caller's transaction. Every decision is
  * planDeadlineChanges()'s (src/shared/domain/deadline-plan.ts); this only
  * carries out the plan's steps, in order, and records its audit entry.
+ * `closed` is the row a person or HMRC has just closed, when this runs
+ * straight after it.
  */
-function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateResult {
+function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: JustClosed | null = null): RegenerateResult {
   const client = facts.client
   const stored = (
     db
       .prepare(
         `SELECT d.id, d.kind, d.period_end AS periodEnd, d.period_start AS periodStart, d.tax_year AS taxYear, d.source, d.due_date AS dueDate, d.basis, d.rule,
-           d.origin, d.status, d.assignee_id AS assigneeId, d.note, EXISTS (SELECT 1 FROM hmrc_submission_log s WHERE s.deadline_id = d.id) AS hmrc
+           d.origin, d.status, d.assignee_id AS assigneeId, d.note, d.historic, EXISTS (SELECT 1 FROM hmrc_submission_log s WHERE s.deadline_id = d.id) AS hmrc
          FROM deadlines d WHERE d.client_id = ?`
       )
-      .all(client.id) as Array<Omit<StoredDeadline, 'linkedBy'> & { hmrc: number }>
-  ).map(({ hmrc, ...s }): StoredDeadline => ({ ...s, linkedBy: hmrc ? ['an HMRC submission'] : [] }))
+      .all(client.id) as Array<Omit<StoredDeadline, 'linkedBy' | 'historic'> & { historic: 0 | 1; hmrc: number }>
+  ).map(({ hmrc, historic, ...s }): StoredDeadline => ({ ...s, historic: historic === 1, linkedBy: hmrc ? ['an HMRC submission'] : [] }))
   const plan = planDeadlineChanges({
     client: { status: client.status, companyStatus: client.company_status, assignedTo: client.assigned_to },
     facts: deadlineFacts(facts),
     stored,
-    today: todayInLondon(ctx.now)
+    today: todayInLondon(ctx.now),
+    closed
   })
   if (plan.steps.length === 0) return { ...plan.counts }
   const at = ctx.now.toISOString()
@@ -593,6 +610,7 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateR
        due_date = ?, basis = ?, rule = ?, period_start = ?, tax_year = ?, updated_at = ?, updated_by = ? WHERE id = ? AND ${RETIRED_SQL}`
   )
   const close = db.prepare("UPDATE deadlines SET status = 'filed', done_on = ?, done_at = ?, done_by = NULL, note = coalesce(note, ?), updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'")
+  const reinstate = db.prepare("UPDATE deadlines SET historic = 0, updated_at = ?, updated_by = ? WHERE id = ? AND historic = 1 AND status = 'open'")
   const insert = db.prepare(
     `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, due_date, basis, rule, origin, status, assignee_id,
        done_on, done_at, note, created_at, updated_at, created_by, updated_by)
@@ -621,6 +639,9 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext): RegenerateR
       case 'close':
         close.run(step.doneOn, at, step.note, at, by, step.id)
         completeSubject(db, deadlineSubjectKey(step.id), ctx.now)
+        break
+      case 'reinstate':
+        reinstate.run(at, by, step.id)
         break
       case 'insert':
         insert.run({
@@ -690,13 +711,15 @@ function recordReversioned(db: Db, ctx: ChangeContext, rows: number, clients: nu
 /**
  * Brings a client's deadlines in line with its services, dates and
  * registers (see the top of this file). Safe to call at any time and as
- * often as wanted: with nothing changed, it changes nothing.
+ * often as wanted: with nothing changed, it changes nothing. Given the row
+ * a person or HMRC has just closed (`closed`, in the same transaction as
+ * the close), the next one of its kind is added whatever its due date.
  */
-export function regenerateDeadlines(db: Db, clientId: number, ctx: ChangeContext): RegenerateResult {
+export function regenerateDeadlines(db: Db, clientId: number, ctx: ChangeContext, closed: JustClosed | null = null): RegenerateResult {
   const run = (): RegenerateResult => {
     const row = clientFactsRow(db, clientId)
     if (!row) return { ...NOTHING }
-    const r = applyFacts(db, loadFacts(db, [row], ctx.now).get(clientId)!, ctx)
+    const r = applyFacts(db, loadFacts(db, [row], ctx.now).get(clientId)!, ctx, closed)
     recordReversioned(db, ctx, r.reversioned, 1)
     return r
   }

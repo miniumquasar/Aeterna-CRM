@@ -25,7 +25,7 @@ describe('deadlines worked out from a client’s facts', () => {
     alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'ct600', 'vat', 'confirmation_statement'])
   })
 
-  it('adds the current cycle from the services and dates, each with its basis and the client’s assignee', () => {
+  it('adds the current cycle and the year in progress from the services and dates, each with its basis and the client’s assignee', () => {
     const rows = p.deadlines(alder)
     expect(rows.map((r) => [r.kind, r.period_end, r.due_date])).toEqual([
       ['vat_return', '2026-09-30', '2026-11-07'],
@@ -35,37 +35,64 @@ describe('deadlines worked out from a client’s facts', () => {
       ['ct600', '2026-03-31', '2027-03-31'],
       ['vat_return', '2027-03-31', '2027-05-07'],
       ['confirmation_statement', '2027-06-02', '2027-06-16'],
-      ['vat_return', '2027-06-30', '2027-08-07']
+      ['vat_return', '2027-06-30', '2027-08-07'],
+      // The year in progress (P7.28): the year to 31 Mar 2027 has started, so it is stored though due more than a year ahead.
+      ['accounts', '2027-03-31', '2027-12-31'],
+      ['ct_payment', '2027-03-31', '2028-01-01'],
+      ['ct600', '2027-03-31', '2028-03-31']
     ])
     expect(rows.every((r) => r.status === 'open' && r.assignee_id === staff.id)).toBe(true)
     expect(rows.find((r) => r.kind === 'accounts')?.basis).toBe('Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)')
-    // Each change that added some is in the audit log, named for the person who made it.
+    // Each change that added some is in the audit log, named for the person who made it, with the rule each row came under.
     expect(p.audit('deadlines.regenerate').length).toBeGreaterThan(0)
     expect(p.audit('deadlines.regenerate').every((a) => a.actor_name === partner.name && a.client_id === alder)).toBe(true)
+    const reasons = p.audit('deadlines.regenerate').flatMap((a) => (a.after as { added: Array<{ deadline: string; reason: string }> }).added)
+    expect(reasons.filter((r) => r.reason === 'period_started').map((r) => r.deadline)).toEqual([
+      'Annual accounts · Year ending 31 Mar 2027 · due 31 Dec 2027',
+      'Corporation Tax payment · Year ending 31 Mar 2027 · due 1 Jan 2028',
+      'Corporation Tax return · Year ending 31 Mar 2027 · due 31 Mar 2028'
+    ])
+    expect(reasons.filter((r) => r.reason !== 'period_started').every((r) => r.reason === 'due_within_year')).toBe(true)
+    // Only the rows: no task, and nothing announced (a notice comes only within the alert window).
+    expect(p.db.prepare('SELECT count(*) AS n FROM tasks').get()).toEqual({ n: 0 })
+    expect(p.db.prepare('SELECT count(*) AS n FROM notification_seen').get()).toEqual({ n: 0 })
   })
 
   it('moves to a new year end: the open CT rows move to it in place, closed ones stay, new ones come', async () => {
     const before = p.deadlines(alder)
-    const accounts = before.find((r) => r.kind === 'accounts')!
-    const ct600 = before.find((r) => r.kind === 'ct600')!
-    const payment = before.find((r) => r.kind === 'ct_payment')!
+    const [accounts, yearInProgress] = before.filter((r) => r.kind === 'accounts')
+    const ct600 = before.filter((r) => r.kind === 'ct600')
+    const payment = before.filter((r) => r.kind === 'ct_payment')
+    expect([accounts, yearInProgress, ...ct600, ...payment].map((r) => r.period_end)).toEqual(['2026-03-31', '2027-03-31', '2026-03-31', '2027-03-31', '2026-03-31', '2027-03-31'])
     await p.ok('partner', 'deadlines.markFiled', { id: accounts.id, doneOn: '2026-10-20', reference: 'CH barcode X1Y2Z3' })
     await p.ok('partner', 'clients.update', { id: alder, values: { yearEnd: { month: 6, day: 30 } } })
     const rows = p.deadlines(alder)
+    // The year in progress moves too, onto the year to 30 Jun 2027, which it shares most with.
     expect(rows.filter((r) => r.kind === 'accounts').map((r) => [r.period_end, r.status])).toEqual([
       ['2026-03-31', 'filed'],
-      ['2026-06-30', 'open']
+      ['2026-06-30', 'open'],
+      ['2027-06-30', 'open']
     ])
-    // The same rows, on the new period, still with the client's person.
-    expect(rows.filter((r) => r.kind === 'ct600').map((r) => [r.id, r.period_end, r.due_date, r.assignee_id])).toEqual([[ct600.id, '2026-06-30', '2027-06-30', staff.id]])
-    expect(rows.filter((r) => r.kind === 'ct_payment').map((r) => [r.id, r.period_end, r.due_date, r.assignee_id])).toEqual([[payment.id, '2026-06-30', '2027-04-01', staff.id]])
+    expect(rows.find((r) => r.kind === 'accounts' && r.period_end === '2027-06-30')?.id).toBe(yearInProgress.id)
+    // The same rows, on the new periods, still with the client's person.
+    expect(rows.filter((r) => r.kind === 'ct600').map((r) => [r.id, r.period_end, r.due_date, r.assignee_id])).toEqual([
+      [ct600[0].id, '2026-06-30', '2027-06-30', staff.id],
+      [ct600[1].id, '2027-06-30', '2028-06-30', staff.id]
+    ])
+    expect(rows.filter((r) => r.kind === 'ct_payment').map((r) => [r.id, r.period_end, r.due_date, r.assignee_id])).toEqual([
+      [payment[0].id, '2026-06-30', '2027-04-01', staff.id],
+      [payment[1].id, '2027-06-30', '2028-04-01', staff.id]
+    ])
     const last = p.audit('deadlines.regenerate').at(-1)!
-    expect(last.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: added 1, moved 2')
+    expect(last.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: added 1, moved 5')
     const after = last.after as { removed: string[]; moved: Array<{ before: { period_end: string }; after: { period_end: string } }> }
     expect(after.removed).toEqual([])
-    expect(after.moved.map((m) => [m.before.period_end, m.after.period_end])).toEqual([
+    expect(after.moved.map((m) => [m.before.period_end, m.after.period_end]).sort()).toEqual([
       ['2026-03-31', '2026-06-30'],
-      ['2026-03-31', '2026-06-30']
+      ['2026-03-31', '2026-06-30'],
+      ['2027-03-31', '2027-06-30'],
+      ['2027-03-31', '2027-06-30'],
+      ['2027-03-31', '2027-06-30']
     ])
   })
 
@@ -116,7 +143,7 @@ describe('deadlines worked out from a client’s facts', () => {
     await p.ok('partner', 'clients.removeService', { id: services.find((s) => s.service === 'vat')!.id })
     expect(p.deadlines(alder).find((r) => r.id === overdue.id)?.status).toBe('not_needed')
     await p.ok('partner', 'clients.assign', { ids: [alder], userId: partner.id })
-    expect(p.audit('deadlines.followAssignment').at(-1)!.summary).toBe('4 open deadlines and 1 deadline kept as not needed went with the client to Pat Partner')
+    expect(p.audit('deadlines.followAssignment').at(-1)!.summary).toBe('7 open deadlines and 1 deadline kept as not needed went with the client to Pat Partner')
     await p.ok('partner', 'clients.saveService', { clientId: alder, values: { service: 'vat', frequency: 'quarterly' } })
     expect(p.deadlines(alder).find((r) => r.id === overdue.id)).toMatchObject({ status: 'open', assignee_id: partner.id })
   })
@@ -130,7 +157,7 @@ describe('deadlines worked out from a client’s facts', () => {
     expect(regenerateAllDeadlines(p.db, { actor: partner, now: NOW })).toEqual({ clients: 1, added: 0, removed: 0, updated: 0 })
     expect(p.audit('deadlines.regenerate')).toHaveLength(regenerated)
     const lines = p.audit('deadlines.reversion')
-    expect(lines.map((l) => [l.summary, l.client_id])).toEqual([[`Brought 7 open deadlines for 1 client up to the deadline rules ${DEADLINE_RULES_VERSION}: only the rule’s version changed, not a date or reason`, null]])
+    expect(lines.map((l) => [l.summary, l.client_id])).toEqual([[`Brought 10 open deadlines for 1 client up to the deadline rules ${DEADLINE_RULES_VERSION}: only the rule’s version changed, not a date or reason`, null]])
     const rules = p.db.prepare('SELECT status, rule FROM deadlines WHERE client_id = ? ORDER BY id').all(alder) as Array<{ status: string; rule: string }>
     // The filed one is history: it keeps the rule it was worked out under.
     expect(rules.filter((r) => r.status === 'open').every((r) => r.rule.endsWith(`@${DEADLINE_RULES_VERSION}`))).toBe(true)
@@ -142,7 +169,7 @@ describe('deadlines worked out from a client’s facts', () => {
 
   it('changes nothing, and writes nothing to the audit log, when nothing has changed', () => {
     const before = p.ipc.auditCount()
-    expect(regenerateDeadlines(p.db, alder, { actor: partner, now: NOW })).toEqual({ added: 0, revived: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 })
+    expect(regenerateDeadlines(p.db, alder, { actor: partner, now: NOW })).toEqual({ added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 })
     expect(regenerateAllDeadlines(p.db, { actor: partner, now: NOW })).toEqual({ clients: 1, added: 0, removed: 0, updated: 0 })
     expect(p.ipc.auditCount()).toBe(before)
   })
@@ -161,14 +188,14 @@ describe('deadlines worked out from a client’s facts', () => {
 
   it('leaves no-longer clients alone and brings their deadlines back when they return', async () => {
     const open = (): number => countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW })
-    expect(open()).toBe(8)
+    expect(open()).toBe(11)
     await p.ok('partner', 'clients.setStatus', { ids: [alder], status: 'former_client' })
     expect(open()).toBe(0)
-    expect(p.deadlines(alder)).toHaveLength(8)
+    expect(p.deadlines(alder)).toHaveLength(11)
     await p.ok('partner', 'clients.setStatus', { ids: [alder], status: 'active' })
-    expect(open()).toBe(8)
+    expect(open()).toBe(11)
     const forClient = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
-    expect(forClient.open).toHaveLength(8)
+    expect(forClient.open).toHaveLength(11)
     expect(forClient.cannotWorkOut).toEqual([])
   })
 
@@ -191,10 +218,49 @@ describe('deadlines worked out from a client’s facts', () => {
     const re = (): ReturnType<Practice['deadlines']> => p.deadlines(alder).filter((r) => r.kind === 'pension_redeclaration')
     expect(re().map((r) => [r.period_end, r.due_date, r.status, r.source])).toEqual([['2026-10-01', '2027-02-28', 'open', `pension:${pension.id}`]])
     await p.ok('partner', 'clients.savePension', { clientId: alder, id: pension.id, values: { declarationDate: '2026-10-15', declarationStatus: 'made' } })
-    expect(re().map((r) => r.status)).toEqual(['filed'])
+    // Made: closed, and the next one, three years on, is on the list at once (P7.28's rule (c)).
+    expect(re().map((r) => [r.period_end, r.due_date, r.status])).toEqual([
+      ['2026-10-01', '2027-02-28', 'filed'],
+      ['2029-10-01', '2030-02-28', 'open']
+    ])
     await p.ok('partner', 'clients.removePension', { id: pension.id })
-    // A closed deadline is history: it stays.
-    expect(re()).toHaveLength(1)
+    // A closed deadline is history: it stays. The next one, untouched, goes with the pension.
+    expect(re().map((r) => r.status)).toEqual(['filed'])
+  })
+
+  it('puts the late filer’s next accounts on the list at once, live and overdue, when the rules run straight after the filing', async () => {
+    // Accounts to 31 Mar 2024, in the workbook still open; those to 31 Mar 2025, due 31 Dec 2025, were too long overdue to be added with the client.
+    const elm = await p.client('Elm Bakers Ltd', { ...ALDER, companyNumber: '07222222', assignedToId: staff.id }, ['accounts'])
+    const old = Number(
+      p.db
+        .prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, assignee_id, created_at, updated_at) VALUES (?, 'accounts', '2024-03-31', '2024-12-31', 'From the workbook', 'imported', ?, ?, ?)")
+        .run(elm, staff.id, NOW.toISOString(), NOW.toISOString()).lastInsertRowid
+    )
+    const accounts = (): Array<[string, string, string]> => p.deadlines(elm).map((r) => [r.period_end, r.due_date, r.status])
+    expect(accounts()).toEqual([
+      ['2024-03-31', '2024-12-31', 'open'],
+      ['2026-03-31', '2026-12-31', 'open'],
+      ['2027-03-31', '2027-12-31', 'open']
+    ])
+    const filedOn = new Date('2026-10-31T10:00:00Z')
+    p.setNow(filedOn)
+    await p.ok('partner', 'deadlines.markFiled', { id: old, doneOn: '2026-10-31' })
+    // The background check keeps the 31-day lookback: nothing is added.
+    expect(regenerateDeadlines(p.db, elm, { actor: null, now: filedOn }).added).toBe(0)
+    // Straight after the filing (P7.29 runs this inside markFiled), the next one is added whatever its due date.
+    expect(regenerateDeadlines(p.db, elm, { actor: partner, now: filedOn }, { id: old, on: '2026-10-31' })).toMatchObject({ added: 1, reinstated: 0 })
+    expect(accounts()).toEqual([
+      ['2024-03-31', '2024-12-31', 'filed'],
+      ['2025-03-31', '2025-12-31', 'open'],
+      ['2026-03-31', '2026-12-31', 'open'],
+      ['2027-03-31', '2027-12-31', 'open']
+    ])
+    const next = openDeadlines(p.db, partner, { includeOverdue: true, clientId: elm, now: filedOn })[0]
+    expect([next.periodEnd, next.urgency, next.assignee?.id]).toEqual(['2025-03-31', 'overdue', staff.id])
+    expect(p.db.prepare('SELECT historic, origin FROM deadlines WHERE id = ?').get(next.id)).toEqual({ historic: 0, origin: 'generated' })
+    expect((p.audit('deadlines.regenerate').at(-1)!.after as { added: unknown }).added).toEqual([{ deadline: 'Annual accounts · Year ending 31 Mar 2025 · due 31 Dec 2025', reason: 'next_after_closed' }])
+    // A second run with the same facts writes nothing.
+    expect(regenerateDeadlines(p.db, elm, { actor: null, now: filedOn })).toMatchObject({ added: 0, removed: 0, updated: 0 })
   })
 
   it('moves open deadlines with the client when it is given to someone else, but not one given away by hand', async () => {
@@ -204,7 +270,7 @@ describe('deadlines worked out from a client’s facts', () => {
     const after = p.deadlines(alder)
     expect(after.find((r) => r.id === rows[0].id)?.assignee_id).toBe(manager.id)
     expect(after.filter((r) => r.id !== rows[0].id).every((r) => r.assignee_id === partner.id)).toBe(true)
-    expect(p.audit('deadlines.followAssignment').at(-1)!.summary).toBe('7 open deadlines went with the client to Pat Partner')
+    expect(p.audit('deadlines.followAssignment').at(-1)!.summary).toBe('10 open deadlines went with the client to Pat Partner')
   })
 })
 
@@ -265,8 +331,9 @@ describe('the one open-deadline list', () => {
 
   it('gives the Deadlines screen chips with counts, search, and the done view', async () => {
     const all = await p.ok('manager', 'deadlines.list', { due: 'all' })
+    // Alder's accounts to 31 Mar 2026 and its year in progress, to 31 Mar 2027 (P7.28); Cedar's to 31 Dec 2025 and 2026.
     expect(all.facets.kinds.map((k) => [k.kind, k.count])).toEqual([
-      ['accounts', 3],
+      ['accounts', 4],
       ['vat_return', all.rows.filter((r) => r.kind === 'vat_return').length]
     ])
     expect(all.facets.people.map((x) => x.name)).toEqual(['Morgan Manager', 'Sam Staff'])

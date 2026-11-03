@@ -7,15 +7,17 @@
  * deadlines and only executes the plan this returns. Owned by the compliance
  * domain.
  *
- *   planDeadlineChanges({ client, facts, stored, today })   the steps, in the order they run
+ *   planDeadlineChanges({ client, facts, stored, today, closed })   the steps, in the order they run
  *
  * The decisions (moved here from applyFacts, P7.22; a touched row retired,
- * not deleted, and period rows moved in place, P7.23):
+ * not deleted, and period rows moved in place, P7.23; the year in progress,
+ * P7.28):
  *   - a client the practice no longer acts for: nothing changes;
  *   - the rules are asked for every period ending from two years ago (or
- *     the oldest open or retired generated row's period end, if that is
- *     earlier) to a year ahead, so an open row is never removed only
- *     because time passed;
+ *     the oldest open or retired generated row's period end, or the period
+ *     end of a row just closed, if that is earlier) to 42 months ahead (or
+ *     the latest open or retired generated row's period end, if that is
+ *     later), so an open row is never removed only because time passed;
  *   - each open generated row, matched to the rules on its key (kind,
  *     period end and source): updated when its due date, basis, rule,
  *     period start or tax year changed (a change of rule alone is counted
@@ -34,23 +36,43 @@
  *   - a retired row on a key the rules give again is brought back, open, as
  *     an update of the same row, whatever its due date;
  *   - each deadline the rules give on a key nothing is stored on, in any
- *     origin or status, and that no row moved onto, is added when it is due
- *     from 31 days ago to a year ahead, as filed when a register shows it
- *     done;
+ *     origin or status, and that no row moved onto, is added (as filed when
+ *     a register shows it done, and with the client's person) when its
+ *     period opens on or before the day the business ceased (when that is
+ *     recorded), it is due no more than 31 days ago, and one of these holds,
+ *     named in the audit entry: (a) it is due within a year
+ *     (due_within_year); (b) its period has started (period_started); (c) it
+ *     is the first of its chain (kind and source) after the chain's latest
+ *     closed row, filed or not needed, retired rows not counting
+ *     (next_after_closed). VAT returns, CIS returns and MTD updates are
+ *     added under (a) alone;
+ *   - straight after a person or HMRC closed a row (`closed`, the chain's
+ *     latest closed row), its successor under (c) is added however long ago
+ *     it was due, live, and if it is stored as history it is put back on the
+ *     worklist ('reinstate');
  *   - filed and not-needed rows (other than retired ones brought back),
- *     imported and manual rows are never changed.
+ *     imported and manual rows are never changed, but for a historic
+ *     successor put back on the worklist.
  */
 import type { DeadlineStatus } from '../contracts/compliance'
 import { isNoLongerClient, type ClientStanding } from './client-status'
-import { addDays, addYears, compareDates, daysBetween, formatCivilDate, type CivilDate } from './dates'
-import { DEADLINE_KIND_INFO, deadlineOccurrences, deadlinePeriod, type DeadlineFacts, type DeadlineKind, type DeadlineOccurrence } from './deadlines'
+import { addDays, addMonths, addYears, compareDates, daysBetween, formatCivilDate, type CivilDate } from './dates'
+import { DEADLINE_KIND_INFO, deadlineOccurrences, deadlinePeriod, doneWord, type DeadlineFacts, type DeadlineKind, type DeadlineOccurrence } from './deadlines'
 
-/** New deadlines are added when due from this many days ago… */
+/** New deadlines are added when due no more than this many days ago (but a closed row's successor, straight after the close)… */
 export const CREATE_LOOKBACK_DAYS = 31
-/** …to this many days ahead. */
+/** …and, under rule (a), due within this many days ahead. */
 export const CREATE_HORIZON_DAYS = 365
-/** The rules are asked for periods ending from this many years ago, or from the oldest open or retired generated row's period end if that is earlier. */
+/** The rules are asked for periods ending from this many years ago, or from the oldest open or retired generated row's (or a row just closed's) period end if that is earlier… */
 const RANGE_LOOKBACK_YEARS = 2
+/** …to this many months ahead, or to the latest open or retired generated row's period end if that is later (an 18-month period's deadlines, and the successors of a CT payment and a re-declaration, are always in range). */
+const RANGE_AHEAD_MONTHS = 42
+
+/** The kinds added only when due within the year (rule (a)): each is due within a year of the one before anyway, and HMRC is their source. */
+export const WITHIN_YEAR_ONLY: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>(['vat_return', 'cis_return', 'mtd_update'])
+
+/** Why a deadline was added, as the client's audit entry names it: (a) due within the year, (b) its period has started, (c) the next after the latest closed one. */
+export type DeadlineInsertReason = 'due_within_year' | 'period_started' | 'next_after_closed'
 
 /** The note on a deadline a register shows as done. */
 export const REGISTER_DONE_NOTE = 'Recorded on the workplace pension register.'
@@ -81,15 +103,36 @@ export interface StoredDeadline {
   note: string | null
   /** What else links to it, in words ('an HMRC submission'); empty when nothing does. */
   linkedBy: readonly string[]
+  /** Kept as history: open with no known outcome, hidden from the open lists (0503_deadline_historic). Left out, a live row. */
+  historic?: boolean
+}
+
+/** A row a person or HMRC has just closed (filed, paid or marked not needed), and the day it was. */
+export interface JustClosed {
+  id: number
+  on: CivilDate
 }
 
 export interface DeadlinePlanInput {
-  /** Whether the practice still acts for the client, and who looks after it (a new deadline's assignee; a row given to anyone else was given away by hand). */
-  client: ClientStanding & { assignedTo: number | null }
+  /**
+   * Whether the practice still acts for the client, who looks after it (a
+   * new deadline's assignee; a row given to anyone else was given away by
+   * hand), and the day the business ceased to exist (clients.ceased_on, when
+   * it is recorded): nothing whose period opens after it is added.
+   */
+  client: ClientStanding & { assignedTo: number | null; ceasedOn?: CivilDate | null }
   facts: DeadlineFacts
   /** Every deadline stored for the client, in any origin or status, in the order they were read. */
   stored: readonly StoredDeadline[]
   today: CivilDate
+  /**
+   * The row a person or HMRC has just closed, when the rules run straight
+   * after it: if it is the latest closed row of its chain, the successor is
+   * added whatever its due date, and put back on the worklist if it is
+   * stored as history. Left out (the background check, the import, a change
+   * to the client), every new row is due no more than 31 days ago.
+   */
+  closed?: JustClosed | null
 }
 
 /** A deadline the plan adds. */
@@ -131,13 +174,18 @@ export type DeadlineStep =
   | ({ action: 'revive'; id: number } & RuleValues)
   /** An open generated row a register shows as done: filed on that date, with the note unless it has one, and its notifications marked done. */
   | { action: 'close'; id: number; doneOn: CivilDate; note: string }
-  | ({ action: 'insert' } & NewDeadline)
+  /** A historic open row, the successor of the row just closed: no longer historic, so it is back on the worklist. */
+  | { action: 'reinstate'; id: number }
+  /** A deadline added, and the rule it was added under. */
+  | ({ action: 'insert'; reason: DeadlineInsertReason } & NewDeadline)
 
 export interface DeadlinePlanCounts {
   /** Deadlines put on the open list: added, or brought back. */
   added: number
   /** Of those added, retired rows brought back. */
   revived: number
+  /** Of those added, historic rows put back on the worklist because the row before them was just closed. */
+  reinstated: number
   /** Open deadlines taken off the open list because the rules no longer give them: deleted, or retired. */
   removed: number
   /** Of those removed, the touched ones kept as not needed. */
@@ -161,7 +209,8 @@ interface AuditedDue {
 export interface DeadlinePlanAudit {
   /** What changed, for the summary after the client's name: 'added 3, removed 1 that no longer applied'. */
   summary: string
-  added: string[]
+  /** Rows added, each with the rule it was added under. */
+  added: Array<{ deadline: string; reason: DeadlineInsertReason }>
   removed: string[]
   changed: Array<{ deadline: string; before: AuditedDue; after: AuditedDue }>
   /** Rows moved onto a new period; left out when there are none. */
@@ -170,6 +219,8 @@ export interface DeadlinePlanAudit {
   retired?: string[]
   /** Retired rows brought back; left out when there are none. */
   revived?: string[]
+  /** Historic rows put back on the worklist; left out when there are none. */
+  reinstated?: string[]
 }
 
 export interface DeadlinePlan {
@@ -248,36 +299,128 @@ function matchMoves(rows: readonly StoredDeadline[], candidates: readonly Deadli
   return moves
 }
 
+/** A chain of deadlines: one kind from one source ('ct_payment|', 'pension_redeclaration|pension:3'). */
+const chainOf = (d: { kind: string; source: string }): string => `${d.kind}|${d.source}`
+
+/** A stored row that counts as closed for rule (c): filed or not needed, by anyone, but not retired by the rules. */
+const isClosed = (s: StoredDeadline): boolean => s.status !== 'open' && !isRetired(s)
+
+interface Additions {
+  /** The deadlines to add (or move a row onto), by key, with the rule each comes under. */
+  reasons: Map<string, DeadlineInsertReason>
+  /** Historic rows to put back on the worklist: the stored successor of the row just closed. */
+  reinstate: StoredDeadline[]
+}
+
+/**
+ * Which of the rules' deadlines are added, and under which rule (see the top
+ * of this file). `closing` is the open or retired rows a register closes in
+ * this plan, which count as closed already. Each chain is read in period
+ * order, so a deadline added already done (a re-declaration the register
+ * shows as made) is closed too, and the next one is its successor: the plan
+ * a second run makes with the same facts is empty.
+ */
+function additions(input: DeadlinePlanInput, occurrences: readonly DeadlineOccurrence[], closing: ReadonlySet<number>): Additions {
+  const { today, stored } = input
+  const earliest = addDays(today, -CREATE_LOOKBACK_DAYS)
+  const withinYear = addDays(today, CREATE_HORIZON_DAYS)
+  const ceasedOn = input.client.ceasedOn ?? null
+  const storedByKey = new Map<string, StoredDeadline>(stored.map((s) => [deadlineKey(s), s]))
+
+  // The latest closed row of each chain, by period end.
+  const latest = new Map<string, { periodEnd: CivilDate; id: number | null }>()
+  for (const s of stored) {
+    if (!isClosed(s) && !closing.has(s.id)) continue
+    const last = latest.get(chainOf(s))
+    if (!last || compareDates(s.periodEnd, last.periodEnd) > 0) latest.set(chainOf(s), { periodEnd: s.periodEnd, id: s.id })
+  }
+
+  const reasonFor = (o: DeadlineOccurrence, successor: boolean, afterClose: boolean): DeadlineInsertReason | null => {
+    if (ceasedOn && compareDates(o.opensOn, ceasedOn) > 0) return null
+    const recent = compareDates(o.dueDate, earliest) >= 0
+    if (recent && compareDates(o.dueDate, withinYear) <= 0) return 'due_within_year'
+    if (WITHIN_YEAR_ONLY.has(o.kind)) return null
+    if (recent && compareDates(o.opensOn, today) <= 0) return 'period_started'
+    if (successor && (recent || afterClose)) return 'next_after_closed'
+    return null
+  }
+
+  const chains = new Map<string, DeadlineOccurrence[]>()
+  for (const o of occurrences) {
+    const list = chains.get(chainOf(o))
+    if (list) list.push(o)
+    else chains.set(chainOf(o), [o])
+  }
+  const reasons = new Map<string, DeadlineInsertReason>()
+  const reinstate: StoredDeadline[] = []
+  for (const [chain, list] of chains) {
+    let last = latest.get(chain) ?? null
+    // Straight after a close, the successor of the row closed (the chain's latest) is added whatever its due date.
+    let afterClose = !!input.closed && last !== null && last.id === input.closed.id && !WITHIN_YEAR_ONLY.has(list[0].kind)
+    let looking = last !== null
+    for (const o of [...list].sort((a, b) => compareDates(a.periodEnd, b.periodEnd))) {
+      const successor = looking && compareDates(o.periodEnd, last!.periodEnd) > 0
+      if (successor) looking = false
+      const key = deadlineKey(o)
+      const kept = storedByKey.get(key)
+      if (kept) {
+        if (successor && afterClose && kept.status === 'open' && kept.historic) reinstate.push(kept)
+        continue
+      }
+      const reason = reasonFor(o, successor, successor && afterClose)
+      if (!reason) continue
+      reasons.set(key, reason)
+      // Added already done, it is the chain's latest closed row, and the next one is its successor.
+      if (o.doneOn && (last === null || compareDates(o.periodEnd, last.periodEnd) > 0)) {
+        last = { periodEnd: o.periodEnd, id: null }
+        looking = true
+        afterClose = false
+      }
+    }
+  }
+  return { reasons, reinstate }
+}
+
+/** 'filed on 31 Oct 2026', 'paid on 1 Jan 2027', 'marked not needed on 3 Nov 2026': how the row just closed was closed. */
+const closedWords = (row: StoredDeadline, on: CivilDate): string => `${row.status === 'filed' ? doneWord(row.kind) : 'marked not needed'} on ${formatCivilDate(on)}`
+
 /** The plan that brings one client's stored deadlines in line with its facts (see the top of this file). */
 export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   const steps: DeadlineStep[] = []
-  const counts: DeadlinePlanCounts = { added: 0, revived: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 }
+  const counts: DeadlinePlanCounts = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 }
   if (isNoLongerClient(input.client)) return { steps, counts, audit: null }
   const { today, stored } = input
 
   const openGenerated = stored.filter((s) => s.origin === 'generated' && s.status === 'open')
   const retired = stored.filter(isRetired)
+  const justClosed = input.closed ? stored.find((s) => s.id === input.closed!.id && isClosed(s)) : undefined
   let from = addYears(today, -RANGE_LOOKBACK_YEARS)
-  for (const s of [...openGenerated, ...retired]) if (compareDates(s.periodEnd, from) < 0) from = s.periodEnd
-  const occurrences = deadlineOccurrences(input.facts, { from, to: addDays(today, CREATE_HORIZON_DAYS) })
+  let to = addMonths(today, RANGE_AHEAD_MONTHS)
+  for (const s of [...openGenerated, ...retired]) {
+    if (compareDates(s.periodEnd, from) < 0) from = s.periodEnd
+    if (compareDates(s.periodEnd, to) > 0) to = s.periodEnd
+  }
+  if (justClosed && compareDates(justClosed.periodEnd, from) < 0) from = justClosed.periodEnd
+  const occurrences = deadlineOccurrences(input.facts, { from, to })
   const byKey = new Map<string, DeadlineOccurrence>(occurrences.map((o) => [deadlineKey(o), o]))
   const storedKeys = new Set(stored.map(deadlineKey))
 
   // What the rules would add, then which of the open rows they no longer give move onto it.
-  const earliest = addDays(today, -CREATE_LOOKBACK_DAYS)
-  const latest = addDays(today, CREATE_HORIZON_DAYS)
-  const toAdd = occurrences.filter((o) => !storedKeys.has(deadlineKey(o)) && compareDates(o.dueDate, earliest) >= 0 && compareDates(o.dueDate, latest) <= 0)
+  const closing = new Set([...openGenerated, ...retired].filter((s) => byKey.get(deadlineKey(s))?.doneOn).map((s) => s.id))
+  const { reasons, reinstate } = additions(input, occurrences, closing)
+  const toAdd = occurrences.filter((o) => !storedKeys.has(deadlineKey(o)) && reasons.has(deadlineKey(o)))
   const gone = openGenerated.filter((s) => !byKey.has(deadlineKey(s)))
   const moves = matchMoves(gone, toAdd)
   const movedTo = new Map<number, DeadlineOccurrence>([...moves].map(([i, o]) => [gone[i].id, o]))
   const movedOnto = new Set([...moves.values()].map(deadlineKey))
 
-  const added: string[] = []
+  const added: DeadlinePlanAudit['added'] = []
   const removed: string[] = []
   const changed: DeadlinePlanAudit['changed'] = []
   const moved: NonNullable<DeadlinePlanAudit['moved']> = []
   const retiredNow: string[] = []
   const revived: string[] = []
+  const reinstated: string[] = []
 
   const closeIfDone = (id: number, o: DeadlineOccurrence): void => {
     if (!o.doneOn) return
@@ -336,10 +479,19 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
     closeIfDone(s.id, o)
   }
 
+  for (const s of reinstate) {
+    steps.push({ action: 'reinstate', id: s.id })
+    reinstated.push(describe(s))
+    counts.added += 1
+    counts.reinstated += 1
+  }
+
   for (const o of toAdd) {
     if (movedOnto.has(deadlineKey(o))) continue
+    const reason = reasons.get(deadlineKey(o))!
     steps.push({
       action: 'insert',
+      reason,
       kind: o.kind,
       periodEnd: o.periodEnd,
       periodStart: o.periodStart ?? null,
@@ -353,14 +505,16 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
       doneOn: o.doneOn ?? null,
       note: o.doneOn ? REGISTER_DONE_NOTE : null
     })
-    added.push(describe(o))
+    added.push({ deadline: describe(o), reason })
     counts.added += 1
   }
 
   if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister)) return { steps, counts, audit: null }
+  const newlyAdded = counts.added - counts.revived - counts.reinstated
   const summary = [
-    counts.added - counts.revived ? `added ${counts.added - counts.revived}` : null,
+    newlyAdded ? `added ${newlyAdded}` : null,
     counts.revived ? `brought back ${counts.revived} that apply again` : null,
+    counts.reinstated && justClosed ? `brought ${counts.reinstated} back to the worklist: the previous period was ${closedWords(justClosed, input.closed!.on)}` : null,
     counts.removed - counts.retired ? `removed ${counts.removed - counts.retired} that no longer applied` : null,
     counts.retired ? `kept ${counts.retired} that no longer applied as not needed` : null,
     counts.updated ? `moved ${counts.updated}` : null,
@@ -378,7 +532,8 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
       changed,
       ...(moved.length ? { moved } : {}),
       ...(retiredNow.length ? { retired: retiredNow } : {}),
-      ...(revived.length ? { revived } : {})
+      ...(revived.length ? { revived } : {}),
+      ...(reinstated.length ? { reinstated } : {})
     }
   }
 }
