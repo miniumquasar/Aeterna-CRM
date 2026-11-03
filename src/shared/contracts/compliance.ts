@@ -11,7 +11,9 @@
  *
  * The deadline health check counts, without a name, whether those
  * deadlines are complete and right and, where they aren't, which known
- * cause is behind it (07 §23.4); managers and partners only.
+ * cause is behind it (07 §23.4), and whether every client has its latest
+ * and next period of each kind, or a stated reason (coverage, 07 §29.7);
+ * managers and partners only.
  *
  * Staff see only their own clients' deadlines, submissions and gaps;
  * managers and partners see everyone's. Only partners delete an HMRC
@@ -301,6 +303,71 @@ export interface DeadlineHealth {
   /** The London day the counts are for. */
   today: CivilDate
   checks: DeadlineHealthCheck[]
+  /** Each live client's latest and next period of every kind it gives, counted (deadlineCoverage(), 07 §29.7). */
+  coverage: DeadlineCoverageCounts
+}
+
+// ── Coverage: each client's latest and next period ──────────────────────────
+
+/** Where a client's latest or next period comes from (07 §29.7): HMRC's record, the rules, the workbook import, or a person. */
+export const COVERAGE_ORIGINS = ['hmrc', 'rule', 'import', 'manual'] as const
+export type CoverageOrigin = (typeof COVERAGE_ORIGINS)[number]
+
+export const COVERAGE_ORIGIN_LABELS: Record<CoverageOrigin, string> = { hmrc: 'HMRC', rule: 'Rule', import: 'Import', manual: 'Manual' }
+
+/** A stored deadline as coverage names it. */
+export interface CoveragePeriod {
+  deadlineId: number
+  periodEnd: CivilDate
+  dueDate: CivilDate
+  status: DeadlineStatus
+  from: CoverageOrigin
+}
+
+/** One live client's latest and next period of one kind its services and registers give. */
+export interface CoverageLine {
+  clientId: number
+  kind: DeadlineKind
+  /** The most recent period ending on or before today, in any status; rows kept as history, and rows the rules retired, left out. */
+  latest: CoveragePeriod | null
+  /** The first open period ending after today, as stored; rows kept as history left out. */
+  next: CoveragePeriod | null
+  /** Why one of them is missing, from the plan problems (what to put right); null when both are there, or nothing explains it. */
+  reason: string | null
+}
+
+/** Every live client's coverage, by client and then kind (main only: it names clients, so the health check carries its counts). */
+export interface DeadlineCoverage {
+  /** The London day it is for. */
+  today: CivilDate
+  /** Live clients whose services or registers give at least one kind of deadline. */
+  clients: number
+  lines: CoverageLine[]
+}
+
+/** How many lines of a kind have their latest (or next) period from each origin, and how many have none. */
+export type CoverageOriginCounts = Record<CoverageOrigin | 'none', number>
+
+export interface DeadlineCoverageKind {
+  kind: DeadlineKind
+  /** Live clients whose services or registers give this kind. */
+  clients: number
+  latest: CoverageOriginCounts
+  next: CoverageOriginCounts
+  /** Of those with neither a latest nor a next period: with a stated reason, and without one. */
+  neither: { explained: number; unexplained: number }
+}
+
+/** Coverage counted for the health check: never a client's name, code or id. */
+export interface DeadlineCoverageCounts {
+  /** Live clients whose services or registers give at least one kind of deadline. */
+  clients: number
+  /** Of them, those with a kind that has neither a latest nor a next period, nor a stated reason: the pass is 0. */
+  unexplained: number
+  /** By kind, in DEADLINE_KINDS order. */
+  kinds: DeadlineCoverageKind[]
+  /** The stated reasons for a missing period, each with how many clients it is given for, most first. */
+  reasons: Array<{ text: string; count: number }>
 }
 
 // ── HMRC submissions ────────────────────────────────────────────────────────
