@@ -30,7 +30,10 @@
  *   closing      Mark filed (date, reference, optionally logging the HMRC
  *                submission), Not needed (with a reason) and Reopen, each
  *                audited with the values before and after, and each marking
- *                the deadline's notifications done.
+ *                the deadline's notifications done. Accounts, CT600, VAT,
+ *                SA100, SA800, SA900 and P11D can't be marked filed, or
+ *                have a submission linked, on or before their period's end
+ *                (refuseEarlyFiling, the filing guard).
  *   who          a deadline's assignee starts as the client's, and follows
  *                the client when it is given to someone else (a retired one
  *                too, so it comes back with the right person).
@@ -62,7 +65,7 @@ import {
 import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
 import { addDays, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { RETIRED_RULE_PREFIX, planDeadlineChanges, type DeadlinePlanCounts, type StoredDeadline } from '@shared/domain/deadline-plan'
-import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, deadlinePeriod, deadlinePlanProblems, deadlineUrgency, doneWord, type DeadlineKind } from '@shared/domain/deadlines'
+import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, deadlinePeriod, deadlinePlanProblems, deadlineUrgency, doneWord, earlyFiling, type DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { completeSubject } from '../../access/notify'
@@ -683,6 +686,18 @@ function noFuture(date: CivilDate, today: CivilDate, field: string, label: strin
   if (compareDates(date, today) > 0) throw invalid(`${label} can’t be in the future.`, field)
 }
 
+/**
+ * The filing guard (DC-19): accounts, CT600, VAT, SA100, SA800, SA900 and
+ * P11D can't be filed on or before their period's last day. A period still
+ * running is refused outright (the deadline is the problem, so no field; the
+ * submission log names its deadline field); one that has ended but is given
+ * a filing date on or before its end names the date's field.
+ */
+export function refuseEarlyFiling(kind: DeadlineKind, periodEnd: CivilDate, filedOn: CivilDate, today: CivilDate, dateField: string, deadlineField?: string): void {
+  const early = earlyFiling(kind, periodEnd, filedOn, today)
+  if (early) throw early.running ? conflict(early.message, deadlineField) : invalid(early.message, dateField)
+}
+
 export function markFiled(db: Db, actor: Actor, req: MarkFiledInput | undefined, now: Date): DeadlineChangeResult {
   const body = record(req)
   const id = requiredId(body.id, 'id', 'The deadline')
@@ -694,6 +709,7 @@ export function markFiled(db: Db, actor: Actor, req: MarkFiledInput | undefined,
     const word = doneWord(before.kind)
     const doneOn = requiredDate(body.doneOn, 'doneOn', `The date it was ${word}`)
     noFuture(doneOn, today, 'doneOn', `The date it was ${word}`)
+    refuseEarlyFiling(before.kind, before.period_end, doneOn, today, 'doneOn')
     const reference = optionalText(body.reference, 'reference', 'The reference', { max: LIMITS.reference })
     const note = optionalText(body.note, 'note', 'The note', { max: LIMITS.note })
     const at = now.toISOString()

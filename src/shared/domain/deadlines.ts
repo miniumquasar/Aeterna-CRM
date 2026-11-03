@@ -23,6 +23,9 @@
  *   deadlineOccurrences(facts, range)           every deadline a client's services and registers give, with its basis
  *                                               and the day its period opens (opensOn, worked out, never stored)
  *   deadlinePlanProblems(facts)                 what's missing before a service's deadlines can be worked out
+ *   filingOpensOn(kind, periodEnd)              the first day it can be filed: the day after the period ends for accounts,
+ *                                               CT600, VAT, SA100, SA800, SA900 and P11D; null for kinds that can be done early
+ *   earlyFiling(kind, periodEnd, filedOn, today) why it can't be filed on that day yet, or null (the filing guard)
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
 import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, parseCivilDate, startOfMonth, type CivilDate } from './dates'
@@ -811,6 +814,48 @@ export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
     out.push({ service: 'pension', kind: 'pension_redeclaration', need: 'Add the workplace pension, with its duties start date, under Registers to work out the re-declaration deadlines.', fix: 'registers' })
   }
   return out
+}
+
+// ── When a deadline can be filed (the filing guard) ─────────────────────────
+
+/**
+ * Kinds whose return is about a period that must be over before it can be
+ * made: accounts, CT600, VAT returns, SA100, SA800, SA900 and P11D. The
+ * rest may be done early: a CT payment, the payroll year end (a final FPS
+ * sent before 6 April), a confirmation statement (made up to an earlier
+ * date), CIS, MTD updates, re-declarations and other deadlines.
+ */
+export const FILED_AFTER_PERIOD_END: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>(['accounts', 'ct600', 'vat_return', 'self_assessment', 'partnership_return', 'trust_return', 'p11d'])
+
+/**
+ * The first day a deadline can be marked filed, or have an HMRC submission
+ * linked to it: the day after its period ends for the kinds above, or null
+ * for a kind that can be done at any time. Marking filed and the submission
+ * log refuse a filing before it; the submission dialog shows a period still
+ * running as an option it can't take.
+ */
+export function filingOpensOn(kind: DeadlineKind, periodEnd: CivilDate): CivilDate | null {
+  return FILED_AFTER_PERIOD_END.has(kind) ? addDays(periodEnd, 1) : null
+}
+
+export interface EarlyFiling {
+  /** True while the period is still running, so it can't be filed at all; false when it has ended, but the date given is on or before its last day. */
+  running: boolean
+  message: string
+}
+
+/**
+ * Why a deadline can't be filed on `filedOn`, as things stand on `today`, or
+ * null when it can: "This period ends on 31 Mar 2027; it can’t be filed
+ * yet." while the period runs, and, once it has ended, a filing dated on or
+ * before its last day.
+ */
+export function earlyFiling(kind: DeadlineKind, periodEnd: CivilDate, filedOn: CivilDate, today: CivilDate): EarlyFiling | null {
+  const opens = filingOpensOn(kind, periodEnd)
+  if (!opens) return null
+  if (compareDates(today, opens) < 0) return { running: true, message: `This period ends on ${d(periodEnd)}; it can’t be filed yet.` }
+  if (compareDates(filedOn, opens) < 0) return { running: false, message: `This period ended on ${d(periodEnd)}, so it can only have been filed after that.` }
+  return null
 }
 
 // ── How a deadline reads ────────────────────────────────────────────────────
