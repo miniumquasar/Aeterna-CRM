@@ -165,14 +165,14 @@ const ALDER_CLIENT: DeadlinePlanInput['client'] = { status: 'active', companySta
 
 /** Alder's current cycle, as the rules add it on 27 Oct 2026. */
 const ALDER_ADDED: Added[] = givenTo(SAM, [
-  added('vat_return', '2026-09-30', '2026-11-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 30 Sep 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
-  added('accounts', '2026-03-31', '2026-12-31', 'accounts.private.9m@2026.10', 'Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)'),
-  added('ct_payment', '2026-03-31', '2027-01-01', 'ct_payment.9m1d@2026.10', 'Corporation Tax for the period ending 31 Mar 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)'),
-  added('vat_return', '2026-12-31', '2027-02-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
-  added('ct600', '2026-03-31', '2027-03-31', 'ct600.12m@2026.10', 'Corporation Tax return for the period ending 31 Mar 2026: 12 months after the period end'),
-  added('vat_return', '2027-03-31', '2027-05-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 31 Mar 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
-  added('confirmation_statement', '2027-06-02', '2027-06-16', 'confirmation_statement.14d@2026.10', 'Confirmation statement made up to 2 Jun 2027, the anniversary of incorporation: within 14 days (Companies House)'),
-  added('vat_return', '2027-06-30', '2027-08-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 30 Jun 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)')
+  added('vat_return', '2026-09-30', '2026-11-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 30 Sep 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
+  added('accounts', '2026-03-31', '2026-12-31', 'accounts.private.9m@2026.11', 'Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)'),
+  added('ct_payment', '2026-03-31', '2027-01-01', 'ct_payment.9m1d@2026.11', 'Corporation Tax for the period ending 31 Mar 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)'),
+  added('vat_return', '2026-12-31', '2027-02-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
+  added('ct600', '2026-03-31', '2027-03-31', 'ct600.12m@2026.11', 'Corporation Tax return for the period ending 31 Mar 2026: 12 months after the period end'),
+  added('vat_return', '2027-03-31', '2027-05-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 31 Mar 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
+  added('confirmation_statement', '2027-06-02', '2027-06-16', 'confirmation_statement.14d@2026.11', 'Confirmation statement made up to 2 Jun 2027, the anniversary of incorporation: within 14 days (Companies House)'),
+  added('vat_return', '2027-06-30', '2027-08-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 30 Jun 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)')
 ])
 
 /** Alder's rows as its details were saved one at a time (so the ids follow when each could first be worked out), read back by due date. */
@@ -192,9 +192,9 @@ const BIRCH_FACTS: DeadlineFacts = {
 }
 
 const BIRCH_ADDED: Added[] = [
-  added('payroll_year_end', '2027-04-05', '2027-04-19', 'payroll_year_end.19apr@2026.10', 'Payroll year end for 2026-27 (PAYE 123/AB45678): the final FPS, or an EPS, by 19 April; P60s to employees by 31 May', { taxYear: '2026-27', source: 'payroll:1' }),
-  added('payroll_year_end', '2027-04-05', '2027-04-19', 'payroll_year_end.19apr@2026.10', 'Payroll year end for 2026-27 (PAYE 475/CD12345): the final FPS, or an EPS, by 19 April; P60s to employees by 31 May', { taxYear: '2026-27', source: 'payroll:2' }),
-  added('p11d', '2027-04-05', '2027-07-06', 'p11d.6jul@2026.10', 'P11D and P11D(b) for 2026-27: by 6 July after the tax year', { taxYear: '2026-27' })
+  added('payroll_year_end', '2027-04-05', '2027-04-19', 'payroll_year_end.19apr@2026.11', 'Payroll year end for 2026-27 (PAYE 123/AB45678): the final FPS, or an EPS, by 19 April; P60s to employees by 31 May', { taxYear: '2026-27', source: 'payroll:1' }),
+  added('payroll_year_end', '2027-04-05', '2027-04-19', 'payroll_year_end.19apr@2026.11', 'Payroll year end for 2026-27 (PAYE 475/CD12345): the final FPS, or an EPS, by 19 April; P60s to employees by 31 May', { taxYear: '2026-27', source: 'payroll:2' }),
+  added('p11d', '2027-04-05', '2027-07-06', 'p11d.6jul@2026.11', 'P11D and P11D(b) for 2026-27: by 6 July after the tax year', { taxYear: '2026-27' })
 ]
 
 // ── The cases, with applyFacts's output before the change ───────────────────
@@ -268,11 +268,11 @@ const CASES: Case[] = [
       updated: [],
       closed: [],
       inserted: givenTo(SAM, [
-        added('accounts', '2026-06-30', '2027-03-31', 'accounts.private.9m@2026.10', 'Accounts for the year ending 30 Jun 2026: 9 months after the year end (private company, Companies House)')
+        added('accounts', '2026-06-30', '2027-03-31', 'accounts.private.9m@2026.11', 'Accounts for the year ending 30 Jun 2026: 9 months after the year end (private company, Companies House)')
       ]),
       moved: [
-        { id: 2, periodEnd: '2026-06-30', dueDate: '2027-04-01', basis: 'Corporation Tax for the period ending 30 Jun 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)', rule: 'ct_payment.9m1d@2026.10', periodStart: null, taxYear: null },
-        { id: 3, periodEnd: '2026-06-30', dueDate: '2027-06-30', basis: 'Corporation Tax return for the period ending 30 Jun 2026: 12 months after the period end', rule: 'ct600.12m@2026.10', periodStart: null, taxYear: null }
+        { id: 2, periodEnd: '2026-06-30', dueDate: '2027-04-01', basis: 'Corporation Tax for the period ending 30 Jun 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)', rule: 'ct_payment.9m1d@2026.11', periodStart: null, taxYear: null },
+        { id: 3, periodEnd: '2026-06-30', dueDate: '2027-06-30', basis: 'Corporation Tax return for the period ending 30 Jun 2026: 12 months after the period end', rule: 'ct600.12m@2026.11', periodStart: null, taxYear: null }
       ],
       audit: {
         summary: 'Worked out Alder Bakeries Ltd’s deadlines again: added 1, moved 2',
@@ -313,9 +313,9 @@ const CASES: Case[] = [
       updated: [],
       closed: [],
       inserted: givenTo(SAM, [
-        added('vat_return', '2027-09-30', '2027-11-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 30 Sep 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
-        added('accounts', '2027-03-31', '2027-12-31', 'accounts.private.9m@2026.10', 'Accounts for the year ending 31 Mar 2027: 9 months after the year end (private company, Companies House)'),
-        added('ct_payment', '2027-03-31', '2028-01-01', 'ct_payment.9m1d@2026.10', 'Corporation Tax for the period ending 31 Mar 2027: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)')
+        added('vat_return', '2027-09-30', '2027-11-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 30 Sep 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
+        added('accounts', '2027-03-31', '2027-12-31', 'accounts.private.9m@2026.11', 'Accounts for the year ending 31 Mar 2027: 9 months after the year end (private company, Companies House)'),
+        added('ct_payment', '2027-03-31', '2028-01-01', 'ct_payment.9m1d@2026.11', 'Corporation Tax for the period ending 31 Mar 2027: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)')
       ]),
       audit: {
         summary: 'Worked out Alder Bakeries Ltd’s deadlines again: added 3',
@@ -381,10 +381,10 @@ const CASES: Case[] = [
       result: counts({ updated: 3, reversioned: 1 }),
       removed: [],
       updated: [
-        { id: 1, dueDate: '2026-12-31', basis: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)', rule: 'accounts.private.9m@2026.10', periodStart: null, taxYear: null },
-        { id: 3, dueDate: '2027-03-31', basis: 'Corporation Tax return for the period ending 31 Mar 2026: 12 months after the period end', rule: 'ct600.12m@2026.10', periodStart: null, taxYear: null },
-        { id: 4, dueDate: '2026-11-07', basis: 'VAT return for the quarter ending 30 Sep 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)', rule: 'vat.1m7d@2026.10', periodStart: null, taxYear: null },
-        { id: 5, dueDate: '2027-02-07', basis: 'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)', rule: 'vat.1m7d@2026.10', periodStart: null, taxYear: null }
+        { id: 1, dueDate: '2026-12-31', basis: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)', rule: 'accounts.private.9m@2026.11', periodStart: null, taxYear: null },
+        { id: 3, dueDate: '2027-03-31', basis: 'Corporation Tax return for the period ending 31 Mar 2026: 12 months after the period end', rule: 'ct600.12m@2026.11', periodStart: null, taxYear: null },
+        { id: 4, dueDate: '2026-11-07', basis: 'VAT return for the quarter ending 30 Sep 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)', rule: 'vat.1m7d@2026.11', periodStart: null, taxYear: null },
+        { id: 5, dueDate: '2027-02-07', basis: 'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)', rule: 'vat.1m7d@2026.11', periodStart: null, taxYear: null }
       ],
       closed: [],
       inserted: [],
@@ -416,7 +416,7 @@ const CASES: Case[] = [
       },
       stored: [
         ...ALDER_ROWS.slice(0, 4),
-        row(9, 'pension_redeclaration', '2026-10-01', '2027-02-27', 'pension.redeclaration.5m@2026.10', 'Re-declaration of compliance (NEST): within 5 months of the re-enrolment date 1 Oct 2026, the 9th anniversary of the duties start date 1 Oct 2017 (assuming each re-enrolment used the anniversary)', { source: 'pension:1' }),
+        row(9, 'pension_redeclaration', '2026-10-01', '2027-02-27', 'pension.redeclaration.5m@2026.11', 'Re-declaration of compliance (NEST): within 5 months of the re-enrolment date 1 Oct 2026, the 9th anniversary of the duties start date 1 Oct 2017 (assuming each re-enrolment used the anniversary)', { source: 'pension:1' }),
         ...ALDER_ROWS.slice(4)
       ],
       today: '2026-10-27'
@@ -425,13 +425,13 @@ const CASES: Case[] = [
       result: counts({ added: 1, removed: 0, updated: 1, closedByRegister: 1 }),
       removed: [],
       updated: [
-        { id: 9, dueDate: '2027-02-28', basis: 'Re-declaration of compliance (NEST): within 5 months of the re-enrolment date 1 Oct 2026, the 9th anniversary of the duties start date 1 Oct 2017 (assuming each re-enrolment used the anniversary)', rule: 'pension.redeclaration.5m@2026.10', periodStart: null, taxYear: null }
+        { id: 9, dueDate: '2027-02-28', basis: 'Re-declaration of compliance (NEST): within 5 months of the re-enrolment date 1 Oct 2026, the 9th anniversary of the duties start date 1 Oct 2017 (assuming each re-enrolment used the anniversary)', rule: 'pension.redeclaration.5m@2026.11', periodStart: null, taxYear: null }
       ],
       closed: [
         { id: 9, status: 'filed', doneOn: '2026-10-15', note: 'Recorded on the workplace pension register.' }
       ],
       inserted: givenTo(SAM, [
-        added('pension_redeclaration', '2026-10-20', '2027-03-19', 'pension.redeclaration.5m@2026.10', 'Re-declaration of compliance (The People’s Pension, letter code B1C2): within 5 months of the re-enrolment date 20 Oct 2026, the 6th anniversary of the duties start date 20 Oct 2020 (assuming each re-enrolment used the anniversary)', { source: 'pension:2', status: 'filed', doneOn: '2026-10-25', note: 'Recorded on the workplace pension register.' })
+        added('pension_redeclaration', '2026-10-20', '2027-03-19', 'pension.redeclaration.5m@2026.11', 'Re-declaration of compliance (The People’s Pension, letter code B1C2): within 5 months of the re-enrolment date 20 Oct 2026, the 6th anniversary of the duties start date 20 Oct 2020 (assuming each re-enrolment used the anniversary)', { source: 'pension:2', status: 'filed', doneOn: '2026-10-25', note: 'Recorded on the workplace pension register.' })
       ]),
       audit: {
         summary: 'Worked out Alder Bakeries Ltd’s deadlines again: added 1, moved 1, closed 1 the pension register shows as done',
@@ -506,9 +506,9 @@ const CASES: Case[] = [
       updated: [],
       closed: [],
       inserted: givenTo(SAM, [
-        added('ct_payment', '2026-03-31', '2027-01-01', 'ct_payment.9m1d@2026.10', 'Corporation Tax for the period ending 31 Mar 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)'),
-        added('vat_return', '2027-03-31', '2027-05-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 31 Mar 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
-        added('vat_return', '2027-06-30', '2027-08-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 30 Jun 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)')
+        added('ct_payment', '2026-03-31', '2027-01-01', 'ct_payment.9m1d@2026.11', 'Corporation Tax for the period ending 31 Mar 2026: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)'),
+        added('vat_return', '2027-03-31', '2027-05-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 31 Mar 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
+        added('vat_return', '2027-06-30', '2027-08-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 30 Jun 2027: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)')
       ]),
       audit: {
         summary: 'Worked out Alder Bakeries Ltd’s deadlines again: added 3',
@@ -531,9 +531,9 @@ const CASES: Case[] = [
       client: ALDER_CLIENT,
       facts: ALDER_FACTS,
       stored: [
-        row(10, 'accounts', '2023-03-31', '2023-12-30', 'accounts.private.9m@2026.10', 'Accounts for the year ending 31 Mar 2023: 9 months after the year end (private company, Companies House)'),
+        row(10, 'accounts', '2023-03-31', '2023-12-30', 'accounts.private.9m@2026.11', 'Accounts for the year ending 31 Mar 2023: 9 months after the year end (private company, Companies House)'),
         row(11, 'vat_return', '2024-02-29', '2024-04-07', 'vat.1m7d@2026.01', 'Not a quarter end'),
-        row(9, 'vat_return', '2024-03-31', '2024-05-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 31 Mar 2024: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
+        row(9, 'vat_return', '2024-03-31', '2024-05-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 31 Mar 2024: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'),
         ...ALDER_ROWS
       ],
       today: '2026-10-27'
@@ -546,7 +546,7 @@ const CASES: Case[] = [
         { id: 11, status: 'not_needed', rule: 'retired:vat.1m7d@2026.01', reason: 'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it is overdue.' }
       ],
       updated: [
-        { id: 10, dueDate: '2023-12-31', basis: 'Accounts for the year ending 31 Mar 2023: 9 months after the year end (private company, Companies House)', rule: 'accounts.private.9m@2026.10', periodStart: null, taxYear: null }
+        { id: 10, dueDate: '2023-12-31', basis: 'Accounts for the year ending 31 Mar 2023: 9 months after the year end (private company, Companies House)', rule: 'accounts.private.9m@2026.11', periodStart: null, taxYear: null }
       ],
       closed: [],
       inserted: [],
@@ -590,13 +590,13 @@ const CASES: Case[] = [
       updated: [],
       closed: [],
       inserted: [
-        added('vat_return', '2026-08-31', '2026-10-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 31 Aug 2026: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
-        added('confirmation_statement', '2026-10-24', '2026-11-07', 'confirmation_statement.14d@2026.10', 'Confirmation statement made up to 24 Oct 2026, the anniversary of incorporation: within 14 days (Companies House)'),
-        added('vat_return', '2026-11-30', '2027-01-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 30 Nov 2026: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
-        added('vat_return', '2027-02-28', '2027-04-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 28 Feb 2027: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
-        added('vat_return', '2027-05-31', '2027-07-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 31 May 2027: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
-        added('vat_return', '2027-08-31', '2027-10-07', 'vat.1m7d@2026.10', 'VAT return for the quarter ending 31 Aug 2027: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
-        added('confirmation_statement', '2027-10-24', '2027-11-07', 'confirmation_statement.14d@2026.10', 'Confirmation statement made up to 24 Oct 2027, the anniversary of incorporation: within 14 days (Companies House)')
+        added('vat_return', '2026-08-31', '2026-10-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 31 Aug 2026: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
+        added('confirmation_statement', '2026-10-24', '2026-11-07', 'confirmation_statement.14d@2026.11', 'Confirmation statement made up to 24 Oct 2026, the anniversary of incorporation: within 14 days (Companies House)'),
+        added('vat_return', '2026-11-30', '2027-01-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 30 Nov 2026: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
+        added('vat_return', '2027-02-28', '2027-04-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 28 Feb 2027: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
+        added('vat_return', '2027-05-31', '2027-07-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 31 May 2027: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
+        added('vat_return', '2027-08-31', '2027-10-07', 'vat.1m7d@2026.11', 'VAT return for the quarter ending 31 Aug 2027: 1 month and 7 days after the quarter end (quarters ending May, Aug, Nov, Feb)'),
+        added('confirmation_statement', '2027-10-24', '2027-11-07', 'confirmation_statement.14d@2026.11', 'Confirmation statement made up to 24 Oct 2027, the anniversary of incorporation: within 14 days (Companies House)')
       ],
       audit: {
         summary: 'Worked out Elm Florists Ltd’s deadlines again: added 7',
@@ -697,11 +697,11 @@ const CASES: Case[] = [
       updated: [],
       closed: [],
       inserted: [
-        added('mtd_update', '2026-10-05', '2026-11-07', 'mtd.7th@2026.10', 'MTD for Income Tax quarterly update for 6 Jul 2026 to 5 Oct 2026 (2026-27): by 7 Nov 2026', { periodStart: '2026-07-06', taxYear: '2026-27' }),
-        added('self_assessment', '2026-04-05', '2027-01-31', 'sa.31jan@2026.10', 'Self Assessment return for 2025-26: online by 31 January after the tax year', { taxYear: '2025-26' }),
-        added('mtd_update', '2027-01-05', '2027-02-07', 'mtd.7th@2026.10', 'MTD for Income Tax quarterly update for 6 Oct 2026 to 5 Jan 2027 (2026-27): by 7 Feb 2027', { periodStart: '2026-10-06', taxYear: '2026-27' }),
-        added('mtd_update', '2027-04-05', '2027-05-07', 'mtd.7th@2026.10', 'MTD for Income Tax quarterly update for 6 Jan 2027 to 5 Apr 2027 (2026-27): by 7 May 2027', { periodStart: '2027-01-06', taxYear: '2026-27' }),
-        added('mtd_update', '2027-07-05', '2027-08-07', 'mtd.7th@2026.10', 'MTD for Income Tax quarterly update for 6 Apr 2027 to 5 Jul 2027 (2027-28): by 7 Aug 2027', { periodStart: '2027-04-06', taxYear: '2027-28' })
+        added('mtd_update', '2026-10-05', '2026-11-07', 'mtd.7th@2026.11', 'MTD for Income Tax quarterly update for 6 Jul 2026 to 5 Oct 2026 (2026-27): by 7 Nov 2026', { periodStart: '2026-07-06', taxYear: '2026-27' }),
+        added('self_assessment', '2026-04-05', '2027-01-31', 'sa.31jan@2026.11', 'Self Assessment return for 2025-26: online by 31 January after the tax year', { taxYear: '2025-26' }),
+        added('mtd_update', '2027-01-05', '2027-02-07', 'mtd.7th@2026.11', 'MTD for Income Tax quarterly update for 6 Oct 2026 to 5 Jan 2027 (2026-27): by 7 Feb 2027', { periodStart: '2026-10-06', taxYear: '2026-27' }),
+        added('mtd_update', '2027-04-05', '2027-05-07', 'mtd.7th@2026.11', 'MTD for Income Tax quarterly update for 6 Jan 2027 to 5 Apr 2027 (2026-27): by 7 May 2027', { periodStart: '2027-01-06', taxYear: '2026-27' }),
+        added('mtd_update', '2027-07-05', '2027-08-07', 'mtd.7th@2026.11', 'MTD for Income Tax quarterly update for 6 Apr 2027 to 5 Jul 2027 (2027-28): by 7 Aug 2027', { periodStart: '2027-04-06', taxYear: '2027-28' })
       ],
       audit: {
         summary: 'Worked out Ann Ash’s deadlines again: added 5',
@@ -744,7 +744,7 @@ const CASES: Case[] = [
       updated: [],
       closed: [],
       inserted: [
-        added('partnership_return', '2026-04-05', '2027-01-31', 'sa800.31jan@2026.10', 'Partnership return (SA800) for 2025-26: online by 31 January after the tax year', { taxYear: '2025-26' })
+        added('partnership_return', '2026-04-05', '2027-01-31', 'sa800.31jan@2026.11', 'Partnership return (SA800) for 2025-26: online by 31 January after the tax year', { taxYear: '2025-26' })
       ],
       audit: {
         summary: 'Worked out Cedar & Co’s deadlines again: added 1',
@@ -783,7 +783,7 @@ const CASES: Case[] = [
       updated: [],
       closed: [],
       inserted: [
-        added('trust_return', '2026-04-05', '2027-01-31', 'sa900.31jan@2026.10', 'Trust and estate return (SA900) for 2025-26: online by 31 January after the tax year', { taxYear: '2025-26' })
+        added('trust_return', '2026-04-05', '2027-01-31', 'sa900.31jan@2026.11', 'Trust and estate return (SA900) for 2025-26: online by 31 January after the tax year', { taxYear: '2025-26' })
       ],
       audit: {
         summary: 'Worked out Dunmore Family Trust’s deadlines again: added 1',
@@ -868,9 +868,9 @@ describe('planDeadlineChanges: a touched row is retired, not deleted (P7.23)', (
       today: '2026-11-10'
     })
     expect(plan.steps.map(brief)).toEqual([
-      ['retire', 4, 'retired:vat.1m7d@2026.10'],
-      ['retire', 5, 'retired:vat.1m7d@2026.10'],
-      ['retire', 6, 'retired:vat.1m7d@2026.10'],
+      ['retire', 4, 'retired:vat.1m7d@2026.11'],
+      ['retire', 5, 'retired:vat.1m7d@2026.11'],
+      ['retire', 6, 'retired:vat.1m7d@2026.11'],
       ['remove', 7]
     ])
     const reasons = plan.steps.flatMap((s) => (s.action === 'retire' ? [[s.id, s.reason]] : []))
@@ -890,18 +890,18 @@ describe('planDeadlineChanges: a touched row is retired, not deleted (P7.23)', (
   })
 
   it('brings a retired row back as the same row when the rules give its key again, however long ago it was due', () => {
-    const retired = { status: 'not_needed' as const, rule: 'retired:vat.1m7d@2026.10' }
+    const retired = { status: 'not_needed' as const, rule: 'retired:vat.1m7d@2026.11' }
     const rows = [
-      row(20, 'vat_return', '2026-06-30', '2026-08-07', 'vat.1m7d@2026.10', 'Filed', { status: 'filed', assigneeId: SAM }),
+      row(20, 'vat_return', '2026-06-30', '2026-08-07', 'vat.1m7d@2026.11', 'Filed', { status: 'filed', assigneeId: SAM }),
       ...changed(ALDER_ROWS.filter((r) => r.kind === 'vat_return' && r.id !== 7), { 4: retired, 5: retired }),
       // Marked not needed by a person: never brought back.
-      row(21, 'vat_return', '2027-06-30', '2027-08-07', 'vat.1m7d@2026.10', 'Dormant', { status: 'not_needed', assigneeId: SAM })
+      row(21, 'vat_return', '2027-06-30', '2027-08-07', 'vat.1m7d@2026.11', 'Dormant', { status: 'not_needed', assigneeId: SAM })
     ]
     // On 10 Jan 2027 row 4 was due 64 days ago, beyond the 31 days a new row may be: it comes back all the same.
     const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_VAT_ONLY, stored: rows, today: '2027-01-10' })
     expect(plan.steps.map(brief)).toEqual([
-      ['revive', 4, '2026-11-07', 'vat.1m7d@2026.10'],
-      ['revive', 5, '2027-02-07', 'vat.1m7d@2026.10'],
+      ['revive', 4, '2026-11-07', 'vat.1m7d@2026.11'],
+      ['revive', 5, '2027-02-07', 'vat.1m7d@2026.11'],
       ['insert', 'vat_return|2027-09-30|', '2027-11-07']
     ])
     expect(plan.counts).toEqual(counts({ added: 3, revived: 2 }))
@@ -913,9 +913,9 @@ describe('planDeadlineChanges: a touched row is retired, not deleted (P7.23)', (
   })
 
   it('reads a retired row’s period as part of the range, so an old one can still come back', () => {
-    const old = row(30, 'vat_return', '2024-06-30', '2024-08-07', 'retired:vat.1m7d@2026.10', 'Retired', { status: 'not_needed' })
+    const old = row(30, 'vat_return', '2024-06-30', '2024-08-07', 'retired:vat.1m7d@2026.11', 'Retired', { status: 'not_needed' })
     const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_VAT_ONLY, stored: [old, ...ALDER_ROWS.filter((r) => r.kind === 'vat_return')], today: '2026-10-27' })
-    expect(plan.steps.map(brief)).toEqual([['revive', 30, '2024-08-07', 'vat.1m7d@2026.10']])
+    expect(plan.steps.map(brief)).toEqual([['revive', 30, '2024-08-07', 'vat.1m7d@2026.11']])
   })
 })
 
@@ -946,7 +946,7 @@ describe('planDeadlineChanges: period rows move in place (P7.23)', () => {
 
   it('moves one to one, the largest overlap first, whatever order the rows were read in', () => {
     // A year end moved to 31 Dec leaves one CT600 to take: the period to 31 Dec 2025 shares 275 days with the year to 31 Mar 2026, and 90 with the year to 31 Mar 2025 (overdue, so kept).
-    const older = row(30, 'ct600', '2025-03-31', '2026-03-31', 'ct600.12m@2026.10', 'Corporation Tax return for the period ending 31 Mar 2025: 12 months after the period end', { assigneeId: SAM })
+    const older = row(30, 'ct600', '2025-03-31', '2026-03-31', 'ct600.12m@2026.11', 'Corporation Tax return for the period ending 31 Mar 2025: 12 months after the period end', { assigneeId: SAM })
     const newer = ALDER_ROWS.find((r) => r.id === 3)!
     const input = (stored: StoredDeadline[]): DeadlinePlanInput => ({ client: ALDER_CLIENT, facts: { ...ALDER_FACTS, yearEnd: { month: 12, day: 31 }, services: [service('ct600')] }, stored, today: '2026-10-27' })
     // (The CT600 service gives the CT payments too; none is stored, so they are added.)
@@ -954,8 +954,8 @@ describe('planDeadlineChanges: period rows move in place (P7.23)', () => {
       ['insert', 'ct_payment|2025-12-31|', '2026-10-01'],
       ['insert', 'ct_payment|2026-12-31|', '2027-10-01']
     ]
-    expect(planDeadlineChanges(input([older, newer])).steps.map(brief)).toEqual([['retire', 30, 'retired:ct600.12m@2026.10'], ['move', 3, '2025-12-31', '2026-12-31'], ...payments])
-    expect(planDeadlineChanges(input([newer, older])).steps.map(brief)).toEqual([['move', 3, '2025-12-31', '2026-12-31'], ['retire', 30, 'retired:ct600.12m@2026.10'], ...payments])
+    expect(planDeadlineChanges(input([older, newer])).steps.map(brief)).toEqual([['retire', 30, 'retired:ct600.12m@2026.11'], ['move', 3, '2025-12-31', '2026-12-31'], ...payments])
+    expect(planDeadlineChanges(input([newer, older])).steps.map(brief)).toEqual([['move', 3, '2025-12-31', '2026-12-31'], ['retire', 30, 'retired:ct600.12m@2026.11'], ...payments])
   })
 
   it('never moves a VAT row: a new stagger replaces the quarters', () => {
@@ -968,9 +968,9 @@ describe('planDeadlineChanges: period rows move in place (P7.23)', () => {
 
 describe('planDeadlineChanges: a new version of the rules (P7.23)', () => {
   it('writes the new rule, counts it as reversioned, and writes nothing to the client’s history', () => {
-    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_FACTS, stored: ALDER_ROWS.map((r) => ({ ...r, rule: r.rule.replace('@2026.10', '@2026.01') })), today: '2026-10-27' })
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_FACTS, stored: ALDER_ROWS.map((r) => ({ ...r, rule: r.rule.replace('@2026.11', '@2026.01') })), today: '2026-10-27' })
     expect(plan.steps.map((s) => s.action)).toEqual(Array(8).fill('update'))
-    expect(plan.steps.every((s) => s.action === 'update' && s.rule.endsWith('@2026.10'))).toBe(true)
+    expect(plan.steps.every((s) => s.action === 'update' && s.rule.endsWith('@2026.11'))).toBe(true)
     expect(plan.counts).toEqual(counts({ reversioned: 8 }))
     expect(plan.audit).toBeNull()
   })

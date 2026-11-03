@@ -3,6 +3,7 @@ import { personLinks } from '@main/auth/person-links'
 import { registeredJobs } from '@main/jobs'
 import { countOpenDeadlines, deadlineSummary, openDeadlines, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
 import { notify } from '@main/access/notify'
+import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
 import { NOW, TODAY, manager, partner, practice, staff, type Practice } from './helpers'
 
 const ALDER = {
@@ -90,14 +91,14 @@ describe('deadlines worked out from a client’s facts', () => {
     const services = await p.ok('partner', 'clients.services', { clientId: alder })
     await p.ok('partner', 'clients.removeService', { id: services.find((s) => s.service === 'vat')!.id })
     const kept = vatRows()
-    expect(kept.map((r) => [r.id, r.status, r.rule])).toEqual([overdue, noted, handed, linked].map((r) => [r.id, 'not_needed', 'retired:vat.1m7d@2026.10']))
+    expect(kept.map((r) => [r.id, r.status, r.rule])).toEqual([overdue, noted, handed, linked].map((r) => [r.id, 'not_needed', `retired:vat.1m7d@${DEADLINE_RULES_VERSION}`]))
     expect(kept.map((r) => r.not_needed_reason!.replace(/^.*because it /, ''))).toEqual(['is overdue.', 'has a note.', 'was given to someone by hand.', 'has an HMRC submission linked to it.'])
     expect(openDeadlines(p.db, partner, { includeOverdue: true, kind: 'vat_return', now: NOW })).toEqual([])
     expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: kept 4 that no longer applied as not needed')
 
     await p.ok('partner', 'clients.saveService', { clientId: alder, values: { service: 'vat', frequency: 'quarterly' } })
     const back = vatRows()
-    expect(back.map((r) => [r.id, r.status, r.rule, r.not_needed_reason])).toEqual([overdue, noted, handed, linked].map((r) => [r.id, 'open', 'vat.1m7d@2026.10', null]))
+    expect(back.map((r) => [r.id, r.status, r.rule, r.not_needed_reason])).toEqual([overdue, noted, handed, linked].map((r) => [r.id, 'open', `vat.1m7d@${DEADLINE_RULES_VERSION}`, null]))
     expect(back[1].note).toBe('Waiting for the bank statements')
     expect(back[2].assignee_id).toBe(manager.id)
     expect(p.deadlines(alder).find((r) => r.id === overdue.id)?.due_date).toBe('2026-11-07')
@@ -120,15 +121,15 @@ describe('deadlines worked out from a client’s facts', () => {
     const accounts = p.deadlines(alder).find((r) => r.kind === 'accounts')!
     await p.ok('partner', 'deadlines.markFiled', { id: accounts.id, doneOn: '2026-10-20' })
     // As if the rows had been worked out under the previous version.
-    p.db.prepare("UPDATE deadlines SET rule = replace(rule, '@2026.10', '@2026.01') WHERE client_id = ?").run(alder)
+    p.db.prepare("UPDATE deadlines SET rule = replace(rule, ?, '@2026.01') WHERE client_id = ?").run(`@${DEADLINE_RULES_VERSION}`, alder)
     const regenerated = p.audit('deadlines.regenerate').length
     expect(regenerateAllDeadlines(p.db, { actor: partner, now: NOW })).toEqual({ clients: 1, added: 0, removed: 0, updated: 0 })
     expect(p.audit('deadlines.regenerate')).toHaveLength(regenerated)
     const lines = p.audit('deadlines.reversion')
-    expect(lines.map((l) => [l.summary, l.client_id])).toEqual([['Brought 7 open deadlines for 1 client up to the deadline rules 2026.10: only the rule’s version changed, not a date or reason', null]])
+    expect(lines.map((l) => [l.summary, l.client_id])).toEqual([[`Brought 7 open deadlines for 1 client up to the deadline rules ${DEADLINE_RULES_VERSION}: only the rule’s version changed, not a date or reason`, null]])
     const rules = p.db.prepare('SELECT status, rule FROM deadlines WHERE client_id = ? ORDER BY id').all(alder) as Array<{ status: string; rule: string }>
     // The filed one is history: it keeps the rule it was worked out under.
-    expect(rules.filter((r) => r.status === 'open').every((r) => r.rule.endsWith('@2026.10'))).toBe(true)
+    expect(rules.filter((r) => r.status === 'open').every((r) => r.rule.endsWith(`@${DEADLINE_RULES_VERSION}`))).toBe(true)
     expect(rules.filter((r) => r.status === 'filed').map((r) => r.rule)).toEqual(['accounts.private.9m@2026.01'])
     // A second run has nothing to do.
     regenerateAllDeadlines(p.db, { actor: partner, now: NOW })

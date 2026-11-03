@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { planDeadlineChanges } from '@shared/domain/deadline-plan'
 import {
+  COMPANIES_HOUSE_FRESH_DAYS,
   DEADLINE_KINDS,
   DEADLINE_RULES_VERSION,
   FILED_AFTER_PERIOD_END,
   accountsDue,
   charityAccountsDue,
   cisReturnDue,
+  companiesHouseFresh,
+  confirmationMadeUpTo,
   confirmationStatementDue,
   ct600Due,
   ctPaymentDue,
@@ -18,6 +22,7 @@ import {
   filingOpensOn,
   isFirstPeriod,
   mtdUpdateDue,
+  nextConfirmationDate,
   p11dDue,
   payrollYearEndDue,
   redeclarationCycle,
@@ -181,6 +186,146 @@ describe('deadlines from a client’s facts', () => {
       ['2026-06-02', '2026-06-16'],
       ['2027-06-02', '2027-06-16']
     ])
+  })
+
+  it.each([
+    ['2026-11-01', '2027-11-01'],
+    ['2025-06-02', '2026-06-02'],
+    ['2026-12-31', '2027-12-31'],
+    ['2023-02-27', '2024-02-27'],
+    ['2027-02-28', '2028-02-29'],
+    ['2028-02-29', '2029-02-28'],
+    ['2028-02-28', '2029-02-28']
+  ])('makes the statement after one made up to %s up to %s, the end of the next review period (s853A)', (last, next) => {
+    expect(nextConfirmationDate(last)).toBe(next)
+  })
+
+  it('gives a company whose made-up-to date moved its statement on the new cycle, not the anniversary', () => {
+    // Incorporated 15 Mar 2014; the last statement was made up early, to 1 Nov 2025.
+    const moved = facts({ incorporationDate: '2014-03-15', csMadeUpTo: '2025-11-01', services: [service('confirmation_statement')] })
+    const list = deadlineOccurrences(moved, RANGE)
+    expect(list.map((o) => [o.periodEnd, o.opensOn, o.dueDate])).toEqual([
+      ['2026-11-01', '2025-11-02', '2026-11-15'],
+      ['2027-11-01', '2026-11-02', '2027-11-15']
+    ])
+    expect(list.some((o) => o.periodEnd.endsWith('-03-15'))).toBe(false)
+    expect(list[0].basis).toBe('Confirmation statement made up to 1 Nov 2026, a year after the last one, made up to 1 Nov 2025: within 14 days (Companies House)')
+    expect(list[1].basis).toBe('Confirmation statement made up to 1 Nov 2027, a year after the one before (the last one was made up to 1 Nov 2025): within 14 days (Companies House)')
+    expect(list.every((o) => o.rule === `confirmation_statement.made_up_to.14d@${DEADLINE_RULES_VERSION}`)).toBe(true)
+
+    // 07 §36.4's example: anniversary 15 Mar, made up to 1 Nov 2026. The statement made up to that day is not given again.
+    const early = deadlineOccurrences(facts({ incorporationDate: '2014-03-15', csMadeUpTo: '2026-11-01', services: [service('company_secretarial')] }), RANGE)
+    expect(early.map((o) => [o.periodEnd, o.dueDate])).toEqual([['2027-11-01', '2027-11-15']])
+
+    // A cycle kept up from an old date carries on from it, and the leap day comes back in a leap year.
+    const old = deadlineOccurrences(facts({ incorporationDate: '2010-02-01', csMadeUpTo: '2019-02-28', services: [service('confirmation_statement')] }), { from: '2027-01-01', to: '2029-12-31' })
+    expect(old.map((o) => [o.periodEnd, o.opensOn])).toEqual([
+      ['2027-02-28', '2026-03-01'],
+      ['2028-02-29', '2027-03-01'],
+      ['2029-02-28', '2028-03-01']
+    ])
+  })
+
+  it('uses the anniversary of incorporation as today when there is no usable made-up-to date', () => {
+    const anniversary = deadlineOccurrences(facts({ incorporationDate: '2014-06-02', services: [service('confirmation_statement')] }), RANGE)
+    expect(deadlineOccurrences(facts({ incorporationDate: '2014-06-02', csMadeUpTo: null, services: [service('confirmation_statement')] }), RANGE)).toEqual(anniversary)
+    // Before incorporation, or not a date: it can't be right, so the anniversaries stand.
+    expect(deadlineOccurrences(facts({ incorporationDate: '2014-06-02', csMadeUpTo: '2013-01-31', services: [service('confirmation_statement')] }), RANGE)).toEqual(anniversary)
+    expect(deadlineOccurrences(facts({ incorporationDate: '2014-06-02', csMadeUpTo: '2025-02-30', services: [service('confirmation_statement')] }), RANGE)).toEqual(anniversary)
+    expect(anniversary.every((o) => o.rule === `confirmation_statement.14d@${DEADLINE_RULES_VERSION}`)).toBe(true)
+    // Only companies and LLPs file them, whatever the date.
+    expect(deadlineOccurrences(facts({ type: 'sole_trader', csMadeUpTo: '2025-11-01', services: [service('confirmation_statement')] }), RANGE)).toEqual([])
+  })
+
+  it('works confirmation statements out from the made-up-to date alone, and asks for the incorporation date only without one', () => {
+    const noInc = facts({ csMadeUpTo: '2025-11-01', services: [service('confirmation_statement')] })
+    expect(deadlineOccurrences(noInc, RANGE).map((o) => o.periodEnd)).toEqual(['2026-11-01', '2027-11-01'])
+    expect(deadlinePlanProblems(noInc)).toEqual([])
+    expect(deadlinePlanProblems(facts({ services: [service('confirmation_statement')] })).map((p) => p.need)).toEqual([
+      'Add the incorporation date to the client’s record to work out the confirmation statement deadline.'
+    ])
+  })
+
+  it('moves an open statement on the old anniversary onto the new cycle, keeping the row', () => {
+    // Anniversary 15 Mar; the last statement was made up early, to 1 Dec 2025, so the one the rules made for 15 Mar 2027 is on the wrong date.
+    const plan = planDeadlineChanges({
+      client: { status: 'current', companyStatus: 'active', assignedTo: null },
+      facts: facts({ incorporationDate: '2014-03-15', csMadeUpTo: '2025-12-01', services: [service('confirmation_statement')] }),
+      stored: [
+        {
+          id: 7,
+          kind: 'confirmation_statement',
+          periodEnd: '2027-03-15',
+          periodStart: null,
+          taxYear: null,
+          source: '',
+          dueDate: '2027-03-29',
+          basis: 'Confirmation statement made up to 15 Mar 2027, the anniversary of incorporation: within 14 days (Companies House)',
+          rule: `confirmation_statement.14d@${DEADLINE_RULES_VERSION}`,
+          origin: 'generated',
+          status: 'open',
+          assigneeId: null,
+          note: null,
+          linkedBy: []
+        }
+      ],
+      today: '2026-11-03'
+    })
+    expect(plan.steps).toEqual([
+      {
+        action: 'move',
+        id: 7,
+        periodEnd: '2026-12-01',
+        dueDate: '2026-12-15',
+        basis: 'Confirmation statement made up to 1 Dec 2026, a year after the last one, made up to 1 Dec 2025: within 14 days (Companies House)',
+        rule: `confirmation_statement.made_up_to.14d@${DEADLINE_RULES_VERSION}`,
+        periodStart: null,
+        taxYear: null
+      }
+    ])
+    expect(plan.counts).toMatchObject({ added: 0, removed: 0, moved: 1 })
+  })
+
+  it('fills the made-up-to date from Companies House while fresh, then the workbook, then nothing (the anniversary)', () => {
+    const today = '2026-11-03'
+    const ch = (madeUpTo: string | null, checkedOn: string): { madeUpTo: string | null; checkedOn: string } => ({ madeUpTo, checkedOn })
+    expect(confirmationMadeUpTo({ companiesHouse: ch('2026-08-01', '2026-11-03'), workbook: '2025-08-01' }, today)).toBe('2026-08-01')
+    // Companies House wins while fresh, even over a later workbook date.
+    expect(confirmationMadeUpTo({ companiesHouse: ch('2025-08-01', '2026-10-20'), workbook: '2026-08-01' }, today)).toBe('2025-08-01')
+    // Checked 30 days ago or more: stale, so the workbook's date is used.
+    expect(confirmationMadeUpTo({ companiesHouse: ch('2026-08-01', '2026-10-04'), workbook: '2025-08-01' }, today)).toBe('2025-08-01')
+    expect(confirmationMadeUpTo({ companiesHouse: ch(null, '2026-11-03'), workbook: '2025-08-01' }, today)).toBe('2025-08-01')
+    expect(confirmationMadeUpTo({ workbook: '2025-08-01' }, today)).toBe('2025-08-01')
+    expect(confirmationMadeUpTo({ companiesHouse: ch('2026-08-01', '2026-09-01') }, today)).toBeNull()
+    expect(confirmationMadeUpTo({}, today)).toBeNull()
+    // A date after today, or one that isn't a date, can't be the last one.
+    expect(confirmationMadeUpTo({ companiesHouse: ch('2026-12-01', '2026-11-03'), workbook: '2027-01-01' }, today)).toBeNull()
+    expect(confirmationMadeUpTo({ companiesHouse: ch('2026-02-30', '2026-11-03'), workbook: 'last year' }, today)).toBeNull()
+    expect(confirmationMadeUpTo({ companiesHouse: ch('2026-08-01', 'yesterday'), workbook: '2025-08-01' }, today)).toBe('2025-08-01')
+
+    expect(COMPANIES_HOUSE_FRESH_DAYS).toBe(30)
+    expect(companiesHouseFresh('2026-10-05', today)).toBe(true)
+    expect(companiesHouseFresh('2026-10-04', today)).toBe(false)
+  })
+
+  it('cross-checks the accounts against Companies House’s next due date, and keeps the rules’ date', () => {
+    const company = (chAccountsNextDue: string | null): DeadlineFacts => facts({ yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', chAccountsNextDue, services: [service('accounts')] })
+    const plain = deadlineOccurrences(company(null), RANGE)
+    // Companies House agrees: nothing changes.
+    expect(deadlineOccurrences(company('2026-12-31'), RANGE)).toEqual(plain)
+    // Companies House has the accounts a month later (its year end is 30 Apr): the accounts it is about say so; their date stands.
+    const differs = deadlineOccurrences(company('2027-01-31'), RANGE)
+    expect(differs.map((o) => [o.periodEnd, o.dueDate])).toEqual(plain.map((o) => [o.periodEnd, o.dueDate]))
+    expect(differs[0].basis).toBe('Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House); Companies House has them due on 31 Jan 2027: check the year end on the record')
+    expect(differs[1].basis).toBe(plain[1].basis)
+    // The same period reads the same whatever range is asked for.
+    expect(deadlineOccurrences(company('2027-01-31'), { from: '2026-03-01', to: '2026-04-30' })).toEqual([differs[0]])
+    // A charity outside Companies House files with the Charity Commission: nothing to check.
+    const charity = facts({ type: 'charity', yearEnd: { month: 3, day: 31 }, chAccountsNextDue: '2027-03-31', services: [service('accounts')] })
+    expect(deadlineOccurrences(charity, RANGE).every((o) => !o.basis.includes('Companies House has them'))).toBe(true)
+    // Corporation Tax is not checked against it.
+    const ct = deadlineOccurrences(facts({ yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', chAccountsNextDue: '2027-01-31', services: [service('ct600')] }), RANGE)
+    expect(ct.every((o) => !o.basis.includes('Companies House has them'))).toBe(true)
   })
 
   it('gives VAT returns by stagger, monthly and annual', () => {
@@ -391,7 +536,7 @@ describe('deadlines from a client’s facts', () => {
     ])
   })
 
-  it('gives every occurrence of every kind an opening day on or before its period end, without a rules version bump', () => {
+  it('gives every occurrence of every kind an opening day on or before its period end, under the rules’ current version', () => {
     const everything = deadlineOccurrences(
       facts({
         yearEnd: { month: 3, day: 31 },
@@ -408,8 +553,9 @@ describe('deadlines from a client’s facts', () => {
       expect(o.opensOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(o.opensOn <= o.periodEnd).toBe(true)
     }
-    expect(DEADLINE_RULES_VERSION).toBe('2026.10')
-    expect(everything.every((o) => o.rule.endsWith('@2026.10'))).toBe(true)
+    // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c).
+    expect(DEADLINE_RULES_VERSION).toBe('2026.11')
+    expect(everything.every((o) => o.rule.endsWith('@2026.11'))).toBe(true)
   })
 
   it('says what’s missing before deadlines can be worked out', () => {

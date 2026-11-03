@@ -6,8 +6,11 @@
  * Registering also: sets up the Companies House watch (the daily check two
  * minutes after start, then hourly for companies not looked at in 20 hours,
  * and the optional stream) as a background job; hears every change to a
- * client, so a new or changed company number is watched from then on; and
- * registers Companies House red flags as a source of risk reasons.
+ * client, so a new or changed company number is watched from then on;
+ * registers Companies House red flags as a source of risk reasons; and
+ * registers the register's dates (the last made-up-to date, the accounts
+ * next due date, the accounting reference date) as facts for compliance's
+ * deadline rules (07 §24 items 7 and 8).
  */
 import { DEFAULT_MODEL, MODEL_NAME, companyNumber, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
@@ -23,6 +26,7 @@ import { generate, listModels, LocalAiError, MAX_CONTEXT, ollamaStatus, pullMode
 import { chosenModel, readSettings as readAssistantSettings, saveModel } from '../integrations/assistant/settings'
 import { CompaniesHouseClient, CompaniesHouseError, emptySection, NO_KEY_MESSAGE, requireCompanyNumber } from '../integrations/companies-house/client'
 import { setCompaniesHouseWatch, companiesHouseWatch } from '../integrations/companies-house'
+import { COMPANIES_HOUSE_FACT_SOURCE } from '../integrations/companies-house/facts'
 import { applyUpdate, clientForUpdate, previewUpdate } from '../integrations/companies-house/preview'
 import { CompaniesHouseWatch, type WatchDeps } from '../integrations/companies-house/service'
 import { cleanKey, readSettings as readChSettings, saveSettings as saveChSettings } from '../integrations/companies-house/settings'
@@ -32,6 +36,7 @@ import { runtimeInfo } from '../app/runtime'
 import { registerJob } from '../jobs'
 import { isReadOnly } from '../licence/gate'
 import { registerClientChangeListener } from '../records/clients'
+import { registerDeadlineFactSource } from '../records/compliance'
 import { UserFacingError } from './errors'
 import { record, requiredId } from './input'
 import { handle } from './registry'
@@ -165,6 +170,7 @@ export function registerIntegrationsHandlers(): void {
     }
   })
   registerRiskReasonSource(COMPANIES_HOUSE_RISK_SOURCE)
+  registerDeadlineFactSource(COMPANIES_HOUSE_FACT_SOURCE)
 
   // ── Companies House ───────────────────────────────────────────────────────
   handle('companiesHouse.settings', (_req, ctx) => readChSettings(ctx.db, ctx.requireActor()))
