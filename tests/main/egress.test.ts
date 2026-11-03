@@ -13,9 +13,11 @@
  * The code is read with TypeScript's parser, so a URL in a comment doesn't
  * count and one in any string or template does. Regular expressions that
  * check a URL (external-links.ts, the comms platform) are guards, not
- * destinations, and aren't read. The scanner is first shown made-up code,
- * so a scanner that found nothing couldn't pass. Nothing here touches the
- * network.
+ * destinations, and aren't read; nor is a URL handed to `resolveProxy`,
+ * which only asks Chromium which proxy the PC's settings give for it (SMTP's
+ * way to the practice's mail server, 04_TRD.md §10.6). The scanner is first
+ * shown made-up code, so a scanner that found nothing couldn't pass.
+ * Nothing here touches the network.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -126,6 +128,12 @@ function scan(file: string, text: string): { calls: Call[]; named: Named[] } {
           if (!keepsLocal) call(node, 'crashReporter.start (uploads crash reports)')
         }
       }
+      // A question to Chromium about the PC's proxy settings, not a call: its URL isn't a destination.
+      const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : ''
+      if (name === 'resolveProxy') {
+        visit(callee)
+        return
+      }
     }
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && NETWORK_CLASSES.has(node.expression.text)) call(node, `new ${node.expression.text}`)
     if (ts.isIdentifier(node) && node.text === 'autoUpdater') call(node, 'autoUpdater')
@@ -206,7 +214,9 @@ describe('the scanner', () => {
       'crashReporter.start({ uploadToServer: true })',
       'crashReporter.start({ uploadToServer: false })',
       'const guard = /^https:\\/\\/made-up\\.example\\.com\\//',
-      "const channel = 'clients.list'"
+      "const channel = 'clients.list'",
+      'const route = await session.defaultSession.resolveProxy(`https://${host}:${port}`)',
+      'const asked = await resolveProxy(`https://${server}:587`)'
     ].join('\n')
   )
 
@@ -220,7 +230,7 @@ describe('the scanner', () => {
     ])
   })
 
-  it('finds URLs and hosts in strings and templates, and not in comments, regular expressions or channel names', () => {
+  it('finds URLs and hosts in strings and templates, and not in comments, regular expressions, channel names or a question to resolveProxy', () => {
     expect(madeUp.named.map((n) => [n.line, n.scheme, n.host, n.port])).toEqual([
       [5, 'https', 'made-up.example.com', null],
       [6, 'https', 'made-up.example.com', 8443],

@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto'
 import { get } from 'node:http'
+import { connect, createServer, type Server, type Socket } from 'node:net'
+import { createServer as createTlsServer } from 'node:tls'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MicrosoftError, REQUEST_TIMEOUT_MS, authorizeUrl, explainSignInError, graphSendMail, refreshTokens, signIn, whoAmI, type FetchLike } from '@main/email/microsoft'
 import { MAILTO_LIMIT, checkEmail, mailtoLink, parseAddresses } from '@main/email/message'
 import { microsoftSignIn, microsoftSignOut, sendEmail, sendTestEmail, type EmailDeps } from '@main/email/service'
-import { SendError, sendByResend, sendBySmtp } from '@main/email/transports'
+import { SendError, proxyEntries, sendByResend, sendBySmtp } from '@main/email/transports'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { mailServer, type MailServer } from './mail-server'
 import { manager, partner, practice, response, staff, type Practice } from './helpers'
@@ -15,6 +17,84 @@ const EMAIL = { to: ['client@example.org'], cc: [], subject: 'Your accounts', bo
 const CREDENTIALS = { username: 'practice@example.org', password: 'app-password-1234' }
 
 const server = (offerTls = true): Promise<MailServer> => mailServer({ key: TLS.key, cert: TLS.cert, offerTls, ...CREDENTIALS })
+
+/** Chromium's proxy lookup (Electron's default session), played here: what SMTP asked it, and its answer (DIRECT unless a test says). */
+const chromium = vi.hoisted(() => ({ asked: [] as string[], answer: (_url: string): Promise<string> => Promise.resolve('DIRECT') }))
+vi.mock('electron', () => ({
+  session: {
+    defaultSession: {
+      resolveProxy: (url: string) => {
+        chromium.asked.push(url)
+        return chromium.answer(url)
+      }
+    }
+  }
+}))
+afterEach(() => {
+  chromium.asked = []
+  chromium.answer = () => Promise.resolve('DIRECT')
+})
+
+/** Closes a server and every connection it has open. */
+const closing = (server: Server, sockets: Set<Socket>): Promise<void> =>
+  new Promise((resolve) => {
+    for (const s of sockets) s.destroy()
+    server.close(() => resolve())
+  })
+
+interface StandInProxy {
+  port: number
+  /** What each CONNECT asked for (host:port). */
+  targets: string[]
+  close(): Promise<void>
+}
+
+/** A stand-in HTTP proxy on this PC: answers each CONNECT with `status` and, on 200, joins the tunnel to what it asked for. */
+async function standInProxy(status = 200): Promise<StandInProxy> {
+  const targets: string[] = []
+  const sockets = new Set<Socket>()
+  const keep = (s: Socket): void => {
+    sockets.add(s)
+    s.on('close', () => sockets.delete(s))
+    s.on('error', () => undefined)
+  }
+  const proxy = createServer((client) => {
+    keep(client)
+    let head = Buffer.alloc(0)
+    const onData = (chunk: Buffer): void => {
+      head = Buffer.concat([head, chunk])
+      const end = head.indexOf('\r\n\r\n')
+      if (end < 0) return
+      client.off('data', onData)
+      const target = /^CONNECT (\S+) HTTP\/1\.[01]\r\n/.exec(head.toString('latin1'))?.[1] ?? ''
+      targets.push(target)
+      if (status !== 200 || !target) {
+        client.end(`HTTP/1.1 ${status} Not here\r\nContent-Length: 0\r\n\r\n`)
+        return
+      }
+      const at = target.lastIndexOf(':')
+      const upstream = connect(Number(target.slice(at + 1)), target.slice(0, at), () => {
+        client.write('HTTP/1.1 200 Connection established\r\n\r\n')
+        client.pipe(upstream)
+        upstream.pipe(client)
+      })
+      keep(upstream)
+      upstream.on('close', () => client.destroy())
+    }
+    client.on('data', onData)
+  })
+  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', () => resolve()))
+  return { port: (proxy.address() as { port: number }).port, targets, close: () => closing(proxy, sockets) }
+}
+
+/** A port on this PC with nothing listening: a proxy that can't be reached. */
+async function deadPort(): Promise<number> {
+  const s = createServer()
+  await new Promise<void>((resolve) => s.listen(0, '127.0.0.1', () => resolve()))
+  const port = (s.address() as { port: number }).port
+  await new Promise<void>((resolve) => s.close(() => resolve()))
+  return port
+}
 
 /** Stands in for a service that never answers: each call waits until its signal gives it up. `signals` keeps what each call carried. */
 function silent(): { fetch: FetchLike; signals: Array<AbortSignal | undefined> } {
@@ -96,6 +176,128 @@ describe('sending by SMTP', () => {
     } finally {
       await s.close()
       await noTls.close()
+    }
+  })
+})
+
+describe('SMTP through the PC’s proxy (OD-16)', () => {
+  const FROM = { name: 'P', address: 'practice@example.org' }
+  const smtp = (port: number, security: 'starttls' | 'tls' = 'starttls') => ({ host: '127.0.0.1', port, security, ...CREDENTIALS, testCa: TLS.cert })
+
+  it('reads Chromium’s answer as entries in its order', () => {
+    expect(proxyEntries('DIRECT')).toEqual([{ kind: 'direct' }])
+    expect(proxyEntries('PROXY proxy.example:8080; HTTPS secure.example:443;DIRECT')).toEqual([
+      { kind: 'http', host: 'proxy.example', port: 8080, text: 'PROXY proxy.example:8080' },
+      { kind: 'https', host: 'secure.example', port: 443, text: 'HTTPS secure.example:443' },
+      { kind: 'direct' }
+    ])
+    expect(proxyEntries('PROXY [::1]:3128')).toEqual([{ kind: 'http', host: '::1', port: 3128, text: 'PROXY [::1]:3128' }])
+    expect(proxyEntries('SOCKS5 socks.example:1080; SOCKS socks.example:1080; QUIC quic.example:443; PROXY nonsense; PROXY proxy.example:0').map((e) => e.kind)).toEqual(['unusable', 'unusable', 'unusable', 'unusable', 'unusable'])
+    expect(proxyEntries('')).toEqual([])
+  })
+
+  it('asks Electron’s default session which way the PC’s settings send it, and tunnels through the proxy they name, STARTTLS end to end', async () => {
+    const s = await server()
+    const proxy = await standInProxy()
+    chromium.answer = async () => `PROXY 127.0.0.1:${proxy.port}; DIRECT`
+    try {
+      const r = await sendBySmtp(smtp(s.port), FROM, null, EMAIL)
+      expect(r.messageId).toMatch(/@/)
+      expect(chromium.asked).toEqual([`https://127.0.0.1:${s.port}`])
+      expect(proxy.targets).toEqual([`127.0.0.1:${s.port}`])
+      expect(s.received).toHaveLength(1)
+      expect(s.received[0]).toMatchObject({ to: ['client@example.org'], user: CREDENTIALS.username, secure: true })
+    } finally {
+      await proxy.close()
+      await s.close()
+    }
+  })
+
+  it('runs TLS from the start through the tunnel too', async () => {
+    const s = await server()
+    // A TLS front for the plain test server: TLS from the first byte, as on port 465.
+    const sockets = new Set<Socket>()
+    let handshakes = 0
+    const front = createTlsServer({ key: TLS.key, cert: TLS.cert }, (secure) => {
+      handshakes++
+      const inner = connect(s.port, '127.0.0.1')
+      for (const x of [secure, inner]) {
+        sockets.add(x)
+        x.on('error', () => undefined)
+      }
+      secure.pipe(inner).pipe(secure)
+    })
+    await new Promise<void>((resolve) => front.listen(0, '127.0.0.1', () => resolve()))
+    const frontPort = (front.address() as { port: number }).port
+    const proxy = await standInProxy()
+    chromium.answer = async () => `PROXY 127.0.0.1:${proxy.port}`
+    try {
+      await sendBySmtp(smtp(frontPort, 'tls'), FROM, null, EMAIL)
+      expect(proxy.targets).toEqual([`127.0.0.1:${frontPort}`])
+      expect(handshakes).toBe(1)
+      expect(s.received).toHaveLength(1)
+    } finally {
+      await proxy.close()
+      await closing(front, sockets)
+      await s.close()
+    }
+  })
+
+  it('goes directly only when the settings say so, passing over a proxy that can’t be reached or used', async () => {
+    const s = await server()
+    const proxy = await standInProxy()
+    const dead = await deadPort()
+    try {
+      chromium.answer = async () => `PROXY 127.0.0.1:${dead}; SOCKS5 127.0.0.1:${dead}; DIRECT`
+      await sendBySmtp(smtp(s.port), FROM, null, EMAIL)
+      expect(s.received).toHaveLength(1)
+      expect(proxy.targets).toEqual([])
+
+      chromium.answer = async () => `SOCKS5 127.0.0.1:${dead}; PROXY 127.0.0.1:${dead}; PROXY 127.0.0.1:${proxy.port}; DIRECT`
+      await sendBySmtp(smtp(s.port), FROM, null, EMAIL)
+      expect(s.received).toHaveLength(2)
+      expect(proxy.targets).toEqual([`127.0.0.1:${s.port}`])
+    } finally {
+      await proxy.close()
+      await s.close()
+    }
+  })
+
+  it('sends nothing, in plain words, when a proxy refuses or none can be reached, and never goes round it', async () => {
+    const s = await server()
+    const refusing = await standInProxy(403)
+    const signIn = await standInProxy(407)
+    const dead = await deadPort()
+    try {
+      chromium.answer = async () => `PROXY 127.0.0.1:${refusing.port}; DIRECT`
+      const refused = await sendBySmtp(smtp(s.port), FROM, null, EMAIL).catch((e: unknown) => e)
+      expect(refused).toBeInstanceOf(SendError)
+      expect((refused as Error).message).toBe(
+        `The PC’s proxy (PROXY 127.0.0.1:${refusing.port}) wouldn’t connect to the mail server (it answered 403), so nothing was sent. Ask whoever looks after the network to allow it, or choose Microsoft 365 or Resend in Settings → Email, which go through it as web traffic.`
+      )
+      expect(refusing.targets).toEqual([`127.0.0.1:${s.port}`])
+
+      chromium.answer = async () => `PROXY 127.0.0.1:${signIn.port}; DIRECT`
+      await expect(sendBySmtp(smtp(s.port), FROM, null, EMAIL)).rejects.toThrow(/asked for a sign-in before it would connect to the mail server, so nothing was sent/)
+
+      chromium.answer = async () => `PROXY 127.0.0.1:${dead}`
+      await expect(sendBySmtp(smtp(s.port), FROM, null, EMAIL)).rejects.toThrow(new RegExp(`^The mail server couldn’t be reached through the PC’s proxy settings \\(PROXY 127\\.0\\.0\\.1:${dead}: connect ECONNREFUSED [^)]*\\), so nothing was sent\\.`))
+
+      chromium.answer = async () => 'SOCKS5 127.0.0.1:1080'
+      await expect(sendBySmtp(smtp(s.port), FROM, null, EMAIL)).rejects.toThrow('(SOCKS5 127.0.0.1:1080 is a kind of proxy the app can’t use for SMTP)')
+
+      const unreadable = new Error('The default session isn’t ready')
+      chromium.answer = async () => {
+        throw unreadable
+      }
+      const unread = await sendBySmtp(smtp(s.port), FROM, null, EMAIL).catch((e: unknown) => e)
+      expect(unread).toMatchObject({ message: 'The PC’s proxy settings couldn’t be read, so nothing was sent. Try again; if it keeps happening, restart the app.', cause: unreadable })
+
+      expect(s.received).toHaveLength(0)
+    } finally {
+      await refusing.close()
+      await signIn.close()
+      await s.close()
     }
   })
 })
