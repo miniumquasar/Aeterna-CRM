@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `5364130`; the app's code is as at `2e80859` · **Last recorded pass:** 64, on `5364130` (the full check of `feat/deadline-coverage`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/phase5-recut`, from the integration branch at `cdaecb3`; the app's code is as at `2e80859` · **Last recorded pass:** 64, on `5364130` (the full check of `feat/deadline-coverage`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
@@ -34,15 +34,15 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 15 of 72 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 16 of 73 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 55 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 18 of 103 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **76 of 723 done** |
+| **All** | | **77 of 728 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -119,7 +119,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-49 | Shared VRNs and VAT groups: a VRN feeds at most one live client, chosen by a person; the others are flagged as group members; a client's feed starts only after a person confirms HMRC's business is this client | **Decided (owner, 31 Oct 2026): yes**, VAT group members flagged, never given duplicate returns | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P7.53, P8.56b, P8.59, P8.62, P8.62a) |
 | OD-50 | Service dates: open obligations before the VAT service's start are inserted with a flag; nothing is inserted for periods ending after the service ended; filed history before the start is (a) inserted, labelled "filed before the practice acted (HMRC's record)" and left out of the practice's figures, or (b) left out | **Decided (owner, 31 Oct 2026): (a)**, labelled as before the practice's time and kept out of its figures | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P7.53, P8.54) |
 | OD-51 | The client's approval before filing: a required "client approved on {date} by {method}" with an optional document, stored with the return, because the agent declaration says the client approved it | **Decided (owner, 31 Oct 2026): yes, required** | `07_Onboarding_Corrections.md` §32 | GAP-20 | P8.36, P8.41, P8.45; also cited in P7.53 |
-| OD-52 | Part A's sweep before HMRC is live: for VAT and MTD rows of clients with a VAT number, offer only *Treat as history* until Stage 6, so HMRC closes them with the real received date (§27.4 also corrects a sweep's guessed filing date) | **Decided (owner, 31 Oct 2026): yes**, *Treat as history* only | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P5.15, P5.15a, P5.28) |
+| OD-52 | Part A's sweep before HMRC is live: for VAT and MTD rows of clients with a VAT number, offer only *Treat as history* until Stage 6, so HMRC closes them with the real received date (§27.4 also corrects a sweep's guessed filing date) | **Decided (owner, 31 Oct 2026): yes**, *Treat as history* only | `07_Onboarding_Corrections.md` §32 | GAP-20 | — (cited in P5.15, P5.28) |
 | OD-53 | Who may use OD-46's actions: add a deadline (staff for their own clients, managers and partners for all); change a due date by hand, return it to the worked-out date, stop a client's deadlines and change the accounting period (managers and partners); a period over 18 months (partners only) | **Decided (owner, 2 Nov 2026): as §30.7** (OD-64 to OD-66 put them to work). Recommended: As §30.7 | `07_Onboarding_Corrections.md` §32 | GAP-19 | P8.101; also cited in P7.34, P7.35, P7.43, P7.49 |
 | OD-54 | Sign-off of the statutory readings the rules will use: CA 2006 s442(3) (a first period over 12 months, including one extended or shortened), s442(4) (a shortened period: 3 months from the notice), s390(3) (the 7-day rule), s391(5) (only the first period as set at incorporation) and s392 (shortening has no minimum; extensions capped at 18 months by s392(5) and once in 5 years by s392(3), both errors with their listed exceptions; no change to a previous period after its filing deadline, s392(4)), s853A (the next confirmation statement runs from the date actually used), FA 1998 Sch 18 para 14(1) (the CT600 date of a split period), CTA 2009 s10(1)(a) (CT periods of at most 12 months) and s10(1)(d) and s12 (a CT period ends when trading stops or winding up begins, never on dissolution) | Recommended: A qualified person at the practice signs them off before C15.7 and C15.26; each basis cites its section, and any date can be changed by hand | `07_Onboarding_Corrections.md` §32 | GAP-19 | P7.27, P7.46; also cited in P6.33, P7.25c, P7.51 |
 | OD-55 | Extend OD-29's early set with OD-46's fixes C15.1–C15.7 (except C15.5c and C15.6b) and C15.13 (data lost on a year-end edit, a reopen or a touched row; a period not ended marked filed; wording). DC-20, the missing next deadline after a filing, is not in this set: it comes with C15.8 and C15.9 in Stage 4 | **Decided (owner, 2 Nov 2026): (a)** (OD-64 to OD-66 put them to work). Recommended: (a) yes, as Phase 3 correction tasks under C14.7, because they stop data loss today | `07_Onboarding_Corrections.md` §32 | GAP-19 | P7.21–P7.27, P7.33, P8.107; also cited in P6.33 |
@@ -138,7 +138,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 
 ## Build order
 
-This is the order to take every task in, with the owner's actions and the checks between stages. It follows `07_Onboarding_Corrections.md` §34 (Stages 0 to 8) and extends it to Phases 1 to 4. Each of the 711 tasks appears once in *The order in full*, after everything its *Depends on* names. A script checks this each time the order changes: in passes 26, 28, 34, 40 and 46 (P1.16b's move of P1.2a, in `e3e62a6`, was first checked in pass 34), and, where a commit outside a pass files or moves tasks, in that commit, whose message gives the rerun (`7932a18`, `3d765b8`, `3e56e46`, `ae5eede`).
+This is the order to take every task in, with the owner's actions and the checks between stages. It follows `07_Onboarding_Corrections.md` §34 (Stages 0 to 8) and extends it to Phases 1 to 4. Each of the 728 tasks appears once in *The order in full*, after everything its *Depends on* names. A script checks this each time the order changes: in passes 26, 28, 34, 40 and 46 (P1.16b's move of P1.2a, in `e3e62a6`, was first checked in pass 34), and, where a commit outside a pass files or moves tasks, in that commit, whose message gives the rerun (`7932a18`, `3d765b8`, `3e56e46`, `ae5eede`).
 
 1. **Take tasks in the order listed.** A range such as `P7.28a–P7.31` means every task this plan lists from the first to the last, lettered tasks included, in the plan's order. The phase still says what a task is; this section says when it is done.
 2. **When the next task waits for a decision,** take the next task in the same stage that doesn't, and come back to it once the decision is recorded. If everything left before a release is waiting, the release may be cut without those tasks, which join the next one, and the next stage starts. **Nothing is merged ahead of a release:** a task listed after a release step stays on its branch until that release is cut (a task that needs it branches from it), so a release ships only what is listed before it. Stage 3 while OD-29 is open is the one exception (rule 6).
@@ -159,12 +159,12 @@ This is the order to take every task in, with the owner's actions and the checks
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (7 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 210 (38 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 211 (38 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 201 (1 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -177,14 +177,14 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 0.** The plan's adoption (done), the two corrections found by pass 28, of the rules mirror and of the documents (both done), which need nothing, and the document tasks, which need only decisions (the freeze exception is only for OD-29 (a)), with the document tasks pass 34 found (P1.16d needs the owner's wording, and P1.16f waits for OD-59 and OD-60): `P1.1, P8.106, P1.16a, P1.16b, P1.16c, P8.106a, P8.106b, P1.16e, P1.16d, P1.16f, P8.107, P8.101, P8.108, P8.102, P8.103, P8.104, P6.31, P6.32`.
 - **Stage 1.** No tasks; the owner's A9.
 - **Stage 2.** The import-report corrections (P3.94a, P1.2a, P3.94b, P3.94c, P3.94d, P3.94e, P3.94f, P3.94g, P3.94h, P3.94i, P3.94j, P3.94k, P3.94t, P3.94u, P3.94v, P3.94w, P3.94x and P3.94y are done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18. Then the fixes, each group under the pass that found it: pass 34's, the plan's rules after the merge (P3.94d) and the smoke script and the screens pass 33 looked at, on one branch (P3.94e to P3.94k, OD-58); then pass 43's six, which the owner asked for next, on a branch of their own (P3.94t to P3.94v, OD-62), with pass 46's after them on that branch (P3.94w to P3.94y); then HMRC and AML as two screens, which the owner also asked for next, on a branch of their own (P3.175 to P3.180a, OD-63): `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`. Then the shortest path to HMRC (OD-65, the next bullet), and after it the rest of this stage (*Stage 2, continued*): the rest of pass 34's fixes, the import's read (P3.94l) and two tests that depend on their order (P1.2b, P1.2c); then pass 40's, on a branch started once HMRC and AML's has merged (P3.94m's *Branch*): the plan's lists (P3.94m), four screen fixes (P3.94n to P3.94q, OD-58), the smoke run's description and the documents (P3.94r, P3.94s).
-- **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b). One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P1.25, P1.26, P1.28, P1.33–P1.40, P1.42–P1.47, P1.51–P1.55, P2.6–P2.8b, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.25d, P7.28, P7.20, P7.29, P6.1, P6.2, P8.20, P8.1, P8.1a, P8.2–P8.19, P8.21–P8.41, P8.46–P8.48, P8.42–P8.45a, P8.51–P8.59, P8.60a, P8.60, P8.61–P8.62c, P8.64, P8.63–P8.63d, P8.64a–P8.66, P6.11–P6.12a, P6.14–P6.16, P6.13, P6.17, P6.17a, P8.71–P8.83, P8.95–P8.95e, P8.105`.
+- **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b). One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P1.25, P1.26, P1.28, P1.33–P1.40, P1.42–P1.47a, P1.51–P1.55, P2.6–P2.8b, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.25d, P7.28, P7.20, P7.29, P6.1, P6.2, P8.20, P8.1, P8.1a, P8.2–P8.19, P8.21–P8.41, P8.46–P8.48, P8.42–P8.45a, P8.51–P8.59, P8.60a, P8.60, P8.61–P8.62c, P8.64, P8.63–P8.63d, P8.64a–P8.66, P6.11–P6.12a, P6.14–P6.16, P6.13, P6.17, P6.17a, P8.71–P8.83, P8.95–P8.95e, P8.105`.
 - **Stage 2, continued.** The import's read, the two tests and pass 40's fixes, as above: `P3.94l, P1.2b, P1.2c, P3.94m–P3.94s, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.23a–P7.24, P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4–P7.5, P7.8–P7.11, P7.14–P7.14b, P7.17, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12, P2.20–P2.40, P3.171, P2.41–P2.53`. Then S3.1.
 - **Stage 4.**
-  - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.5, P5.10–P5.15a, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
+  - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.5, P5.10–P5.15b, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
   - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42, P3.50, P3.51, P3.52, P3.60, P3.61, P3.65, P3.72, P3.73, P3.92, P3.94, P3.109, P3.113, P3.116, P3.123, P3.126, P3.129, P3.141, P3.153, P3.155`.
   - **4D.** OD-46, with S4.3 once P7.28 and P7.28a are in: `P7.26b, P7.28a, P7.28b, P7.29a–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.4.
-  - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37c, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
+  - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide: `P8.96`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
   - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
@@ -258,7 +258,7 @@ Only the code spans are the order; the words around them say what each group is.
 - **The foundation is released on its own.** S3.1 brings the Electron upgrade, the key wrapping (P1.20), the document encryption (P2.48, P2.49) and the pre-upgrade copy (P1.22) to the practice before 4B changes any data. A problem then points at one or the other, and every later upgrade makes its copy first.
 - **Three re-imports.** S2.3 brings Stage 2's corrections to the workbook's data. S4.2 follows as soon as P5.5, P7.13, P7.13a and P7.23 are in: old open rows stop showing as overdue (P7.13a lets a re-import change rows imported before the `historic` column existed), and the rollout check around P7.28 then measures the year in progress on its own. S4.6 comes after 4E, because held email addresses and orphan logins exist only once an import writes them, and P5.6–P5.9 can then leave rows out. 07 §34 has the second re-import later and no third.
 - **S2.4's VAT test is not 07 §34's wording.** 07 asks for every VAT client's next return in the 90-day view, which an annual client, or a quarterly one in the day or two after a due date, cannot meet with correct data. S2.4 uses 07 §29.2's query instead.
-- **Groundwork before new screens.** Phase 3's sections 3A to 3F come before the year-in-progress screens, the rest of Part A and Part B (4D, 4E), so those are built on them: the presenter rule, error boundaries and states, the design-system components, the chart kit and the UI stores. Each existing screen that a 4D, 4E or Stage 5 task changes is split first (4C). 4B's history screens (P5.11–P5.13a) and the health check panel (P7.18b) come earlier, because S4.1 and S4.2 need them; the splits P3.73, P3.113, P3.126 and P3.155 then carry their changes, as the splits do for Stage 2's tasks.
+- **Groundwork before new screens.** Phase 3's sections 3A to 3F come before the year-in-progress screens, the rest of Part A and Part B (4D, 4E), so those are built on them: the presenter rule, error boundaries and states, the design-system components, the chart kit and the UI stores. Each existing screen that a 4D, 4E or Stage 5 task changes is split first (4C). 4B's history screens (P5.11–P5.13b) and the health check panel (P7.18b) come earlier, because S4.1 and S4.2 need them; the splits P3.73, P3.113, P3.126 and P3.155 then carry their changes, as the splits do for Stage 2's tasks.
 - **Documents before code.** The Parts B and C entries in the PRD, app flow, UI spec, TRD and schema need only decisions, so Stage 0 writes them before the code they describe. 07 §34 writes the HMRC ones alongside Stage 5's tasks; here they come first, and Stage 5 waits for them. P8.104's new tables go into `05_Schema.md` as target entries, which P1.32's test skips. `CLAUDE.md`'s freeze covers application features, not documents. P6.33 is the exception: it records what P6.1–P6.11 built, so it closes Phase 6.
 - **The sandbox after Stage 4.** The sandbox work (Stage 5) does not need the release candidate, but it needs more than P2.53. It needs P8.101; P7.7a and P7.23 from Stage 2; and P5.2a, P6.2 (the lease), P7.20 (coverage) and P7.29 (roll-forward) from Stage 4, as 07 §33's own C10.6, C10.8, C10.10a and C10.14 do. So it starts once Stage 4 is done, not alongside Stage 4 as 07 §34's entry allows, and still before the rest of Phase 3 and Phase 4 (6A). Its screens are built on 3A to 3F.
 - **The release candidate before HMRC production.** Nothing touches live HMRC data until 6A is done: the coverage floors, the channel-test ratchet, the accessibility scan, Windows CI, the installer and the real-Windows checklist. The release candidate is what HMRC approves and what the practice files with.
@@ -523,7 +523,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `docs(plan): bring the migration tasks, 05 §4.3 and the pass kinds in line with CLAUDE.md`
   - Note: 05_Schema.md §4.3 rules 3 and 4 cite CLAUDE.md, untested until P1.26's checksum test, and a new rule 11 holds the same-task description rule (GAP-SC-08 agrees); P1.33-P1.35 and P1.37-P1.40 name the 05 sections they update; PASSES.md's Review kind covers the review by area, the gap analysis, the document reviews in lenses and the clean-slate alignment review. Documents only: git diff --name-only lists only docs/**, so the gates did not run.
 
-- [ ] P1.16f Re-cut P1.25 and Phase 5's migration and channel tasks to `CLAUDE.md`'s rules
+- [x] P1.16f Re-cut P1.25 and Phase 5's migration and channel tasks to `CLAUDE.md`'s rules — 11256ab
   - Why: pass 30's items, confirmed by pass 34. P1.25 calls its edit of migration 0801 "the one sanctioned edit to a released migration", which `CLAUDE.md` doesn't allow (OD-59). Phase 5 splits migrations from their dictionary entries (P5.1/P5.1a, P5.2/P5.2a, P5.37/P5.37a; only P5.1's new table also fails `tests/main/import/explorer.test.ts`), and declares channels that only P5.23 classifies, so the access-matrix test (P1.42, P1.47) fails from P5.13 and P5.15 in 4B, across S4.1 and S4.2, until P5.23 in 4E; `issues.applyValue` (P5.37b) is classified by none; 07 §33 names P5.22, which declares no channel
   - Files: `docs/06_Plan.md`, `docs/07_Onboarding_Corrections.md` — documentation only
   - Depends on: P1.16e, OD-59, OD-60
@@ -531,6 +531,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `git diff --name-only` shows only `docs/**`; the order script
   - Branch: `docs/phase5-recut`, from the integration branch
   - Commit: `docs(plan): re-cut P1.25 and Phase 5's migration and channel tasks to CLAUDE.md's rules`
+  - Note: P1.25 now leaves migration 0801 as released and pins its seed with a test against a literal copy (OD-59 (b)); Phase 5 is re-cut so each task passes the full npm test within three code files: P5.1 and P5.37 describe their table or column in the dictionary and 05 in the same task (OD-60), each channel is declared, handled and classified after its service (P5.13a, P5.15b, P5.16a, P5.17a, P5.18a, P5.19a, P5.37c, which classifies issues.applyValue), P5.17b and P5.23 carry the reveal's password rule and the read-only flags, and the dialogs move to P5.13b and P5.37d; P1.47a, filed after P1.47, lets a client-scoped channel's fixture classify it, since a class and a fixture with the contract and handler made four code files. 07's counts and §33's note name the right tasks, and 02's table of re-entered passwords and 05 §6.10.4 follow the re-cut tasks; the order script finds 728 tasks, each once, after its dependencies. Documents only: git diff --name-only lists only docs/**, so the gates did not run. Left for the next review: Phases 6 to 8 keep 07 §33's one-unit migration pairs (P7.45/P7.45a and the HMRC tables), which CLAUDE.md's same-task rule forbids, and their client-scoped channel tasks (P6.12a, P7.35, P8.27, P8.42 and others) name no fixture.
 
 - [ ] P1.17 Correct the trusted-keys comment
   - Why: GAP-TRD-27 (`src/main/licence/public-keys.ts:10-14` says no key is configured; key id 0 has been trusted since `17f12eb`)
@@ -608,14 +609,14 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/version-line`
   - Commit: `fix(backup): explain earlier-build backups without a wrong version`
 
-- [ ] P1.25 Write the email-template seed into migration 0801
-  - Why: GAP-SC-02 (`0801_comms.ts` seeds from `DEFAULT_TEMPLATES` in `@shared/contracts/comms`, so editing that constant changes a fresh install's migration)
-  - Files: `src/main/db/migrations/0800_comms/0801_comms.ts`, `tests/main/schema.test.ts`
+- [ ] P1.25 Pin migration 0801's template seed with a test against a literal copy
+  - Why: GAP-SC-02 (`0801_comms.ts` seeds from `DEFAULT_TEMPLATES` in `@shared/contracts/comms`, so editing that constant changes a fresh install's migration); OD-59 (b): 0801 is released, so it stays exactly as it shipped (`CLAUDE.md`, *Schema changes only through migrations*: "no edits to a released migration"), and a test pins what it seeds
+  - Files: `tests/main/schema.test.ts`, `tests/fixtures/email-templates-0801.json` (new, the literal copy); `docs/05_Schema.md` §3.4, §4.3 rule 7 and GAP-SC-02 — the document edits are not code files
   - Depends on: P1.1
-  - Acceptance: 0801 holds a literal copy of the templates equal to `DEFAULT_TEMPLATES` at this commit and imports nothing from `src/shared`; a fresh database's `email_templates` rows are identical before and after (the test compares them field by field). This is the one sanctioned edit to a released migration: its output does not change. Recorded in `05_Schema.md` §4.3 rule 7.
+  - Acceptance: `0801_comms.ts` is unchanged (`git diff --stat <base> HEAD -- src/main/db/migrations` prints nothing); the fixture holds, written out, the key, name, channel, subject and body of every template 0801 seeds at this commit, in seed order; the test migrates a fresh database and compares its `email_templates` rows with the fixture field by field (the count, the order by `id`, and `built_in = 1` on each), so a change to `DEFAULT_TEMPLATES` fails it, with a message saying that the constant feeds the released migration 0801 and that new wording is a new migration, never an edit of 0801; `05_Schema.md` §3.4, §4.3 rule 7 and GAP-SC-02 say 0801 still imports its seed, left as released under OD-59, and that this test pins it.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/comms`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `test/schema-rules`
-  - Commit: `refactor(comms): write the template seed into migration 0801`
+  - Commit: `test(db): pin migration 0801's template seed against a literal copy`
 
 - [ ] P1.26 Test that the migration rules hold
   - Why: GAP-SC-08 (never edit a released migration, a `CLAUDE.md` rule; reference lower-numbered domains only, a convention; neither has a test)
@@ -864,6 +865,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: as P1.43
   - Branch: `test/access-matrix`
   - Commit: `test(access): prove client scoping for every remaining channel`
+
+- [ ] P1.47a Let a client-scoped channel's fixture classify it
+  - Why: P1.16f. A task that declares a client-scoped channel must, in the same commit, classify it in the matrix's `ACCESS` list and prove it with a `proveClientScoping()` fixture, because the matrix fails on a channel it can't classify (`tests/main/access-matrix.test.ts:343-344`) and, once P1.47 has emptied the pending list, on a client-scoped one no fixture proves (`:353-359`). With the contract and the handler that is four code files, one over rule 2; Phase 5's client-scoped channel tasks (P5.13a, P5.18a, P5.37c) stay within three because of this task
+  - Files: `tests/main/access-matrix.test.ts`, `tests/helpers/access.ts` (its header comment)
+  - Depends on: P1.47
+  - Acceptance: a channel a `proveClientScoping()` table proves is classified *client-scoped* by that table, so a new client-scoped channel needs no `ACCESS` entry; the client-scoped entries P1.42 wrote stay, and an entry that calls a proved channel public or no client data still fails; a channel neither listed nor proved still fails, with a message naming both ways to classify it; public and no-client-data channels are listed in `ACCESS` as before; the matrix's own tests cover a stand-in channel proved but not listed; the headers of both files say a new client-scoped channel is declared, handled and proved in one task (the contract, `src/main/ipc/<domain>.ts` and its domain's file under `tests/main/access/`), and a new public or no-client-data channel is classified in `ACCESS`.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/main/access`, `npm run typecheck`, `npm run lint`
+  - Branch: `test/access-matrix`
+  - Commit: `test(access): let a channel's scoping fixture classify it`
 
 - [ ] P1.48 Re-check client access when an assistant conversation is carried on
   - Why: R-10 (`src/main/integrations/assistant/chat.ts:169-172` puts a stored conversation's client into the prompt without `assertClientAccess`; the check at line 151 covers only a `clientId` in the request)
@@ -3842,27 +3852,27 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 ## Phase 5 — Import corrections (after P2.53)
 
-The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`: held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import on purpose, the workbook's logins reachable at any time, and the data-issues workbench. **No task here may start before P2.53 is ticked** (`CLAUDE.md`), and none before the owner decision it names (OD-19 to OD-24) is recorded in `07_Onboarding_Corrections.md` §11. Read `07_Onboarding_Corrections.md` before any of them; its section numbers are cited as §n. Tasks come in pairs where a table or channel and its tests would make four code files: the lettered task carries the tests and must be ticked before the next pair starts. Row types come from `schema.generated.ts` (P1.28), regenerated in the same task as each migration.
+The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`: held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import on purpose, the workbook's logins reachable at any time, and the data-issues workbench. **No task here may start before P2.53 is ticked** (`CLAUDE.md`), and none before the owner decision it names (OD-19 to OD-24) is recorded in `07_Onboarding_Corrections.md` §11. Read `07_Onboarding_Corrections.md` before any of them; its section numbers are cited as §n. Every task leaves the full `npm test` passing within three code files (`CLAUDE.md`; re-cut by P1.16f). A migration task describes its table or column in the data dictionary (`src/shared/contracts/import-dictionary.ts`) and `05_Schema.md` in the same task, and regenerates `schema.generated.ts` (P1.28), which doesn't count towards the three (OD-60). A channel is declared in the contract, handled and classified in one task: a channel with no client data in the access-matrix list (`tests/main/access-matrix.test.ts`), a client-scoped one by its `proveClientScoping()` fixture in its domain's file under `tests/main/access/` (P1.47a). The service a channel calls therefore comes first, with its own tests; a channel allowed while read-only gets its flag, P1.55's pinned list and `01_PRD.md` §6.3 in a later task of their own (P5.23). Where tests would make a fourth file, a lettered task carries them and is ticked before the next task starts. P5.2 and P5.2a were built before this re-cut, as a pair on `feat/historic-periods`; a new column fails no test until it is described, so the full `npm test` passed after each (their notes).
 
 ### 5A. Schema
 
-- [ ] P5.1 Add the `import_held_rows` table (import migration 1003)
-  - Why: §3.2, §7.1; PRD GAP-15
-  - Files: `src/main/db/migrations/1000_import/1003_import_held_rows.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+- [ ] P5.1 Add the `import_held_rows` table (import migration 1003) and describe it
+  - Why: §3.2, §7.1; PRD GAP-15; `CLAUDE.md` (*Schema changes only through migrations*: described in `05_Schema.md` and the import data dictionary in the same task), which `tests/main/import/explorer.test.ts:14-19` enforces for a new table
+  - Files: `src/main/db/migrations/1000_import/1003_import_held_rows.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `src/shared/contracts/import-dictionary.ts`; `src/main/db/schema.generated.ts` (regenerated, not counted: OD-60); `docs/05_Schema.md` §4.1, §6.10.4, §7.3, §8.3 — the document edits are not code files
   - Depends on: P2.53, OD-20
-  - Acceptance: the table as §7.1 (STRICT; `kind` CHECK `email`/`login`; `status` CHECK `held`/`attributed`/`discarded`/`expired`; `payload_enc` with `encryptedCheck()`; `expires_on` with `dateCheck()`; the two table CHECKs tying `payload_enc` and `resolved_at` to `held`; UNIQUE `(source_system, external_key)`; `client_id` → `clients` ON DELETE CASCADE; `contact_id` → `client_contacts` ON DELETE SET NULL; `resolved_by`, `created_by`, `updated_by` → `users` SET NULL; indexes on `(status, expires_on)` and `(client_id) WHERE client_id IS NOT NULL`); `tests/main/migrate.test.ts` and `tests/main/schema.test.ts` pass; the generated types carry the new row.
-  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: the table as §7.1 (STRICT; `kind` CHECK `email`/`login`; `status` CHECK `held`/`attributed`/`discarded`/`expired`; `payload_enc` with `encryptedCheck()`; `expires_on` with `dateCheck()`; the two table CHECKs tying `payload_enc` and `resolved_at` to `held`; UNIQUE `(source_system, external_key)`; `client_id` → `clients` ON DELETE CASCADE; `contact_id` → `client_contacts` ON DELETE SET NULL; `resolved_by`, `created_by`, `updated_by` → `users` SET NULL; indexes on `(status, expires_on)` and `(client_id) WHERE client_id IS NOT NULL`); its dictionary entry: a `TableSpec` under domain `imports`, grain "row the import held back", `browse: 'managers'`, `orderBy: 'expires_on'`, labels for `payload_enc` ("Held value (sealed)"), `external_key`, `client_ref`, `match_words`; `05_Schema.md` gets the §6.10.4 entry in the per-table form, a §7.3 row, the `import_held_rows.payload` context in §8.3 and the import range's new migration in §4.1; `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` pass unchanged, with the 'never' list as it is; the generated types carry the new row.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-schema`
-  - Commit: `feat(import): add the import_held_rows table`
+  - Commit: `feat(import): add and describe the import_held_rows table`
 
-- [ ] P5.1a Describe `import_held_rows` in the data dictionary and the schema document
-  - Why: `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14`); §7.1
-  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6.10.4, §7.3, §8.3 — the document edits are not code files
+- [ ] P5.1a Pin the held-rows table's rules and how the explorer shows it
+  - Why: §7.1, §7.5; the lettered task carries P5.1's tests
+  - Files: `tests/main/schema.test.ts`, `tests/main/import/explorer.test.ts`
   - Depends on: P5.1
-  - Acceptance: a `TableSpec` under domain `imports`, grain "row the import held back", `browse: 'managers'`, `orderBy: 'expires_on'`, labels for `payload_enc` ("Held value (sealed)"), `external_key`, `client_ref`, `match_words`; the explorer shows the sealed column as "held" and never the value; `tests/main/import/explorer.test.ts` passes with the 'never' list unchanged; `05_Schema.md` gets the §6.10.4 entry in the per-table form, a §7.3 row and the `import_held_rows.payload` context in §8.3.
-  - Verify: `npm test -- tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
+  - Acceptance: schema tests: a `kind` or `status` outside its CHECK is refused; a held row without a sealed value, a resolved row with one, a held row with `resolved_at` and a resolved row without it are refused (the two table CHECKs); a second row with the same `(source_system, external_key)` is refused; deleting the client deletes its held rows; explorer tests: a manager browses the table and sees `payload_enc` as "held", never the value; staff can't browse it; the 'never' list is unchanged.
+  - Verify: `npm test -- tests/main/schema.test.ts tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-schema`
-  - Commit: `feat(import): describe import_held_rows in the data dictionary`
+  - Commit: `test(import): pin the import_held_rows table and how the explorer shows it`
 
 - [x] P5.2 Add `deadlines.historic` (compliance migration 0503) — d204ef5
   - Why: §3.3 (b), §6; PRD KL-19
@@ -3978,19 +3988,28 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Branch: `feat/historic-periods`
   - Commit: `feat(compliance): add the historic periods card to the client file`
 
-- [ ] P5.13 `deadlines.setHistoric`: treat a period as live work, or as history
+- [ ] P5.13 Treat a period as live work, or as history: the service
   - Why: §6 "Changing"
-  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `src/main/ipc/compliance.ts`
+  - Files: `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
   - Depends on: P5.10
-  - Acceptance: channel `deadlines.setHistoric: ChannelSpec<{ id: number; historic: boolean }, DeadlineRow>` (write); manager or above with client access; refused `conflict` on a row that is not open; audited `deadlines.setHistoric` with before/after `historic`; clearing the flag brings the row into the open lists at once (overdue if it is).
+  - Acceptance: `setHistoric(db, actor, { id, historic }, now)` returns the `DeadlineRow`; manager or above (`requireRole`) with client access (`assertClientAccess`); refused `conflict` on a row that is not open; audited `deadlines.setHistoric` with before/after `historic`; clearing the flag brings the row into the open lists at once (overdue if it is); tests cover each, and staff are refused `forbidden`.
   - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/historic-periods`
   - Commit: `feat(compliance): treat a period as live work or as history`
 
-- [ ] P5.13a The two actions in the deadline dialog
+- [ ] P5.13a `deadlines.setHistoric`: declare, handle and prove the channel
+  - Why: §6; the task that declares a channel classifies it, or the access matrix (P1.42, P1.47) fails (P1.16f)
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/ipc/compliance.ts`, `tests/main/access/compliance-aml.test.ts`
+  - Depends on: P5.13, P1.47a
+  - Acceptance: channel `deadlines.setHistoric: ChannelSpec<{ id: number; historic: boolean }, DeadlineRow>` (write; refused while read-only), handled with P5.13's service; classified *client-scoped* by its `proveClientScoping()` fixture (an open deadline of the client; `minRole: 'manager'`): the outsider is refused and the row unchanged; `tests/contract.test.ts` and the access matrix pass unchanged.
+  - Verify: `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/historic-periods`
+  - Commit: `feat(compliance): add the deadlines.setHistoric channel`
+
+- [ ] P5.13b The two actions in the deadline dialog
   - Why: §6
   - Files: `src/renderer/src/screens/compliance/DeadlineDialog.tsx` (or its presenter and hook after §3H), `tests/renderer/compliance/screens.test.tsx`
-  - Depends on: P5.13
+  - Depends on: P5.13a
   - Acceptance: a historic row's dialog offers **Treat as live work** beside Mark filed and Not needed; an open live row's dialog offers **Treat as history** (managers and partners); both confirm with `useConfirm` and call `deadlines.setHistoric`; `ReadOnlyNote` as the other actions.
   - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/historic-periods`
@@ -4005,97 +4024,115 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Branch: `feat/historic-periods`
   - Commit: `fix(compliance): clear the historic flag when a period is filed or not needed`
 
-- [ ] P5.15 `deadlines.sweep`: file, archive or leave the old open periods in bulk
+- [ ] P5.15 Sweep the old open periods in bulk: the service
   - Why: §6.4; 343 open imported periods already past due in the real preview; OD-52
-  - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/sweep.ts` (new), `src/main/ipc/compliance.ts`
+  - Files: `src/main/records/compliance/sweep.ts` (new), `src/shared/contracts/compliance.ts` (the request and result types; no channel yet), `tests/main/compliance/sweep.test.ts` (new)
   - Depends on: P5.14
-  - Acceptance: `deadlines.sweep: ChannelSpec<{ kind: DeadlineKind; olderThanDays: number; action: 'file_on_due_date' | 'historic'; preview?: true }, { matched: number; changed: number }>` (write; partner only); it selects open, non-historic rows of that kind with `origin = 'imported'` and `due_date` more than `olderThanDays` before today for live clients; `preview: true` only counts; `file_on_due_date` marks each filed with `done_on = due_date` and reference null; `historic` sets the flag; one audit entry per row (`deadlines.sweep`) plus one summary with counts; caps at 5,000 rows per call; for `vat_return` and `mtd_update` rows of clients with a VAT number, `file_on_due_date` leaves the row as it is and counts it as left open, so only `historic` applies to them (OD-52: HMRC closes them later with the real received date).
+  - Acceptance: `sweepDeadlines(db, actor, { kind, olderThanDays, action, preview? }, now)` returns `{ matched, changed }`, for a partner only; it selects open, non-historic rows of that kind with `origin = 'imported'` and `due_date` more than `olderThanDays` before today for live clients; `preview: true` only counts; `file_on_due_date` marks each filed with `done_on = due_date` and reference null; `historic` sets the flag; one audit entry per row (`deadlines.sweep`) plus one summary with counts; caps at 5,000 rows per call; for `vat_return` and `mtd_update` rows of clients with a VAT number, `file_on_due_date` leaves the row as it is and counts it as left open, so only `historic` applies to them (OD-52: HMRC closes them later with the real received date); tests cover the preview count, both actions, the live-client and origin filters, the cap, the audit entries, OD-52's rule and a manager refused.
   - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/deadline-sweep`
   - Commit: `feat(compliance): sweep old open imported periods in bulk`
 
-- [ ] P5.15a Sweep tests, and resolve the matching import issues
+- [ ] P5.15a Resolve the matching import issues after a sweep
   - Why: §6.4; the workbook's own "passed with no filing date" issues point at the same rows
-  - Files: `src/main/records/compliance/sweep.ts`, `tests/main/compliance/sweep.test.ts` (new)
+  - Files: `src/main/records/compliance/sweep.ts`, `tests/main/compliance/sweep.test.ts`
   - Depends on: P5.15
-  - Acceptance: after a sweep, every `data_issues` row with `source = 'import'`, `entity = 'deadline'` and the swept row's workbook id as `entity_id` is resolved through `resolveIssue` (`src/main/access/issues.ts:79`); tests cover the preview count, both actions, the live-client and origin filters, the cap, the audit entries, and OD-52's rule (a VAT return of a client with a VAT number is left open by `file_on_due_date`).
+  - Acceptance: after a sweep, every `data_issues` row with `source = 'import'`, `entity = 'deadline'` and the swept row's workbook id as `entity_id` is resolved through `resolveIssue` (`src/main/access/issues.ts:79`); a preview resolves nothing; a test sweeps a row with such an issue and finds it resolved.
   - Verify: `npm test -- tests/main/compliance/sweep.test.ts tests/main/aml/issues.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/deadline-sweep`
-  - Commit: `test(compliance): pin the sweep and its issue resolution`
+  - Commit: `feat(compliance): resolve the import issues a sweep settles`
+
+- [ ] P5.15b `deadlines.sweep`: declare, handle and classify the channel
+  - Why: §6.4; the task that declares a channel classifies it, or the access matrix fails (P1.16f)
+  - Files: `src/shared/contracts/compliance.ts`, `src/main/ipc/compliance.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P5.15a
+  - Acceptance: channel `deadlines.sweep: ChannelSpec<{ kind: DeadlineKind; olderThanDays: number; action: 'file_on_due_date' | 'historic'; preview?: true }, { matched: number; changed: number }>` (write; refused while read-only), handled with P5.15's service; classified *no client data* in the access-matrix list, the class P5.23 gave it before P1.16f (partner only; it answers counts across the practice); `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/deadline-sweep`
+  - Commit: `feat(compliance): add the deadlines.sweep channel`
 
 ### 5D. Held rows: service and channels
 
 - [ ] P5.16 The held-rows service: summary and masked list
   - Why: §7.3; §4.2 tiles
-  - Files: `src/main/import/held.ts` (new), `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
+  - Files: `src/main/import/held.ts` (new), `src/shared/contracts/import.ts` (the summary, query and row types; no channel yet), `tests/main/import/held.test.ts` (new)
   - Depends on: P5.4, OD-19, OD-23
-  - Acceptance: `import.heldSummary` (read) returns counts by kind and status, the next `expires_on`, and the last passwords preview's waiting counts when a selection holds one; `import.heldList` (read) takes `{ kind, status?, search? }` and returns rows with id, source ref ("Email_Directory row 212 (EM-0457)"), `clientRef`, `matchWords`, status, `expiresOn`, `resolvedAt`, `resolvedBy`, and `masked` computed in main from the sealed payload (`j•••@example.org`; `ab•••` for a user ID) — never the value; both require the role OD-19 records (`requireRole`); search matches the source ref, `clientRef` and the masked domain only.
-  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: `heldSummary(db, actor)` returns counts by kind and status, the next `expires_on`, and the last passwords preview's waiting counts when a selection holds one; `heldList(db, actor, { kind, status?, search? })` returns rows with id, source ref ("Email_Directory row 212 (EM-0457)"), `clientRef`, `matchWords`, status, `expiresOn`, `resolvedAt`, `resolvedBy`, and `masked` computed in main from the sealed payload (`j•••@example.org`; `ab•••` for a user ID) — never the value; both require the role OD-19 records (`requireRole`); search matches the source ref, `clientRef` and the masked domain only; tests: a held email lists masked and never in clear (the test searches the whole JSON reply for the fixture address); the summary's counts and next expiry; staff refused `forbidden`.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): list what the import held back, masked`
 
-- [ ] P5.16a Tests for the summary and list
-  - Why: §7.3
-  - Files: `tests/main/import/held.test.ts` (new), `tests/main/import/ipc.test.ts`
+- [ ] P5.16a `import.heldSummary` and `import.heldList`: declare, handle and classify the channels
+  - Why: §7.3; the task that declares a channel classifies it, or the access matrix fails (P1.16f)
+  - Files: `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P5.16
-  - Acceptance: a held email lists masked and never in clear (the test searches the whole JSON reply for the fixture address); the summary's counts and next expiry; the role refusal; staff refused `forbidden`.
+  - Acceptance: both channels `{ kind: 'read' }`, handled with P5.16's services; classified *no client data* in the access-matrix list, the class P5.23 gave them before P1.16f (a held row belongs to no client until it is attached); `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): add the held-rows summary and list channels`
+
+- [ ] P5.17 Reveal one held value, audited: the service
+  - Why: §4.4, §7.3, §7.5 (the value must never reach the audit log)
+  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts` (the revealed value's type), `tests/main/import/held.test.ts`
+  - Depends on: P5.16a, OD-23
+  - Acceptance: `revealHeld(db, actor, { id }, now)` requires the role P5.16's services require (a partner, if OD-23 says so); it decrypts with context `import_held_rows.payload` (a value that will not open → `unavailable`), writes `recordChange` action `import.revealHeld`, entity `import_held_row`, summary "Looked at the held email address from Email_Directory row 212 (EM-0457)", `after: { shown: 'email address' }`, and returns the payload; a row that is not `held` is refused `conflict`; tests: the audit row's `summary`, `before_json` and `after_json` contain neither the address nor the name on record; refused on a discarded row; a value that will not open.
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
-  - Commit: `test(import): pin the held-rows summary and list`
+  - Commit: `feat(import): reveal a held value, audited`
 
-- [ ] P5.17 `import.revealHeld`: show one held value after a recent password, audited
-  - Why: §4.4, §7.3, §7.5; `requireRecentReauth` (`src/main/auth/reauth.ts:71-75`)
-  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
-  - Depends on: P5.16
-  - Acceptance: channel `{ kind: 'write', allowWhenReadOnly: true }`; the handler runs actor → role → `requireRecentReauth(ctx, 'show a held email address')` (or "a held user ID") → service; without a proof it refuses `forbidden` with field `reauth`; the service decrypts with context `import_held_rows.payload` (a value that will not open → `unavailable`), writes `recordChange` action `import.revealHeld`, entity `import_held_row`, summary "Looked at the held email address from Email_Directory row 212 (EM-0457)", `after: { shown: 'email address' }`, and returns the payload; a row that is not `held` is refused `conflict`.
-  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
-  - Branch: `feat/held-rows-service`
-  - Commit: `feat(import): reveal a held value behind a recent password`
-
-- [ ] P5.17a Tests for the reveal
-  - Why: §7.5 (the value must never reach the audit log)
-  - Files: `tests/main/import/held.test.ts`, `tests/main/import/ipc.test.ts`
+- [ ] P5.17a `import.revealHeld`: declare, handle and classify the channel, behind a recent password
+  - Why: §4.4, §7.3; `requireRecentReauth` (`src/main/auth/reauth.ts:71-75`); the task that declares a channel classifies it, or the access matrix fails (P1.16f)
+  - Files: `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P5.17
-  - Acceptance: refused without a proof with the exact `{ code: 'forbidden', field: 'reauth' }` shape; allowed after `auth.reauth`; allowed while read-only; the audit row's `summary`, `before_json` and `after_json` contain neither the address nor the name on record; refused on a discarded row.
+  - Acceptance: channel `{ kind: 'write' }`, refused while read-only until P5.23 allows it; the handler runs actor → role → `requireRecentReauth(ctx, 'show a held email address')` (or "show a held user ID") → P5.17's service, so without a proof it refuses `forbidden` with field `reauth` before anything is decrypted or audited; classified *no client data* in the access-matrix list, the class P5.23 gave it before P1.16f; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): add the held-value reveal channel behind a recent password`
+
+- [ ] P5.17b Pin the reveal's recent-password rule
+  - Why: §4.4, §7.5; the lettered task carries P5.17a's handler tests
+  - Files: `tests/main/import/ipc.test.ts`
+  - Depends on: P5.17a
+  - Acceptance: through the channel, the reveal is refused without a proof with exactly `{ code: 'forbidden', field: 'reauth' }` and writes no audit entry; it is allowed after `auth.reauth`; staff are refused `forbidden` before the password is asked for.
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
-  - Commit: `test(import): pin the held-value reveal`
+  - Commit: `test(import): pin the held-value reveal's recent-password rule`
 
-- [ ] P5.18 `import.attributeHeld`: attach a held row to a client
+- [ ] P5.18 Attach a held row to a client: the service
   - Why: §7.3
-  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/records/clients/index.ts` (exports `saveContact` from `./contacts`)
-  - Depends on: P5.17
-  - Acceptance: `{ id, clientId, name?: string }`; `assertClientAccess` on the client; an email row creates the client's contact through `saveContact` (role `contact`, position "From the email directory", the address, name from the payload unless given) then sets `client_id`, `contact_id`, status `attributed`, payload NULL, `resolved_at/by`; a login row sets `client_id`, status `attributed`, payload NULL; a contact that already holds the address is reused, not duplicated; audited `import.attributeHeld` with `after: { status: 'attributed', client_id, contact_id }` and a summary naming the source ref; refused `conflict` unless `held`.
-  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Files: `src/main/import/held.ts`, `src/main/records/clients/index.ts` (exports `saveContact` from `./contacts`), `tests/main/import/held.test.ts`
+  - Depends on: P5.17b
+  - Acceptance: `attributeHeld(db, actor, { id, clientId, name? }, now)`; `assertClientAccess` on the client; an email row creates the client's contact through `saveContact` (role `contact`, position "From the email directory", the address, name from the payload unless given) then sets `client_id`, `contact_id`, status `attributed`, payload NULL, `resolved_at/by`; a login row sets `client_id`, status `attributed`, payload NULL; a contact that already holds the address is reused, not duplicated; audited `import.attributeHeld` with `after: { status: 'attributed', client_id, contact_id }` and a summary naming the source ref; refused `conflict` unless `held`; tests: the contact exists afterwards with the address and the held row holds no value; a second attribution of the same row is refused; a client the actor may not see → `forbidden`/`not_found` as `assertClientAccess` gives.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): attach a held row to a client`
 
-- [ ] P5.18a Handler and tests for attribution
-  - Why: §7.3
-  - Files: `src/main/ipc/import.ts`, `tests/main/import/held.test.ts`
-  - Depends on: P5.18
-  - Acceptance: the handler is registered (`wiringReport` clean); refused while read-only; the contact exists afterwards with the address and the held row holds no value; a second attribution of the same row is refused; a client the actor may not see → `forbidden`/`not_found` as `assertClientAccess` gives.
-  - Verify: `npm test -- tests/main/import tests/contract.test.ts`, `npm run typecheck`, `npm run lint`
+- [ ] P5.18a `import.attributeHeld`: declare, handle and prove the channel
+  - Why: §7.3; the task that declares a channel classifies it, or the access matrix fails (P1.16f)
+  - Files: `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`, `tests/main/access/other.test.ts`
+  - Depends on: P5.18, P1.47a
+  - Acceptance: channel `import.attributeHeld` `{ kind: 'write' }` taking `{ id, clientId, name? }`, refused while read-only, handled with P5.18's service (`wiringReport` clean); classified *client-scoped* by its `proveClientScoping()` fixture (a held row attached to the seeded client: the outsider is refused and the row stays held; the assigned member of staff, a manager and a partner are served as P5.18's rules allow); `tests/contract.test.ts` and the access matrix pass unchanged.
+  - Verify: `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
-  - Commit: `test(import): pin held-row attribution`
+  - Commit: `feat(import): add the held-row attribution channel`
 
-- [ ] P5.19 `import.discardHeld`: discard held rows, even while read-only
-  - Why: §7.3 (data minimisation must work with a lapsed licence, as `vault.withdrawConsent`, `src/shared/contracts/references.ts:594-595`)
-  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`
+- [ ] P5.19 Discard held rows: the service
+  - Why: §7.3
+  - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts` (the result type), `tests/main/import/held.test.ts`
   - Depends on: P5.18a
-  - Acceptance: `{ ids: number[] }` (1–5,000, de-duplicated); each held row becomes `discarded` with payload NULL and `resolved_at/by`; one `import.discardHeld` audit entry per row plus one summary with the count; rows not `held` are skipped and counted; channel `{ kind: 'write', allowWhenReadOnly: true }`.
-  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: `discardHeld(db, actor, { ids }, now)` takes 1–5,000 ids, de-duplicated; each held row becomes `discarded` with payload NULL and `resolved_at/by`; one `import.discardHeld` audit entry per row plus one summary with the count; rows not `held` are skipped and counted; tests: the value is gone from the row and absent from every audit entry; a re-import of the same workbook does not revive a discarded row (policy `insert_only`); the cap.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): discard held rows`
 
-- [ ] P5.19a Tests for discarding
-  - Why: §7.3
-  - Files: `tests/main/import/held.test.ts`, `tests/main/import/ipc.test.ts`
+- [ ] P5.19a `import.discardHeld`: declare, handle and classify the channel
+  - Why: §7.3; the task that declares a channel classifies it, or the access matrix fails (P1.16f)
+  - Files: `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P5.19
-  - Acceptance: works while read-only; the value is gone from the row and absent from every audit entry; a re-import of the same workbook does not revive a discarded row (policy `insert_only`); the cap.
-  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Acceptance: channel `import.discardHeld` `{ kind: 'write' }` taking `{ ids: number[] }`, refused while read-only until P5.23 allows it, handled with P5.19's service; classified *no client data* in the access-matrix list, the class P5.23 gave it before P1.16f; `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
-  - Commit: `test(import): pin held-row discarding`
+  - Commit: `feat(import): add the held-row discard channel`
 
 - [ ] P5.20 Delete held values automatically at the retention date
   - Why: §7.4; OD-20
@@ -4133,14 +4170,14 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): match an attached orphan login when loading passwords`
 
-- [ ] P5.23 Classify the new channels and record the read-only ones
-  - Why: P1.42/P1.47's access-matrix test; P1.55 pins `allowWhenReadOnly` against `01_PRD.md` §6.3
-  - Files: `tests/main/access-matrix.test.ts`; `docs/01_PRD.md` §6.3, §3.2 — the document edits are not code files
-  - Depends on: P5.22
-  - Acceptance: `import.heldSummary`, `import.heldList`, `import.revealHeld`, `import.discardHeld`, `deadlines.sweep` classified *no client data*; `import.attributeHeld`, `deadlines.setHistoric` *client-scoped* with fixtures; §6.3 lists `import.revealHeld` and `import.discardHeld` as allowed while read-only; §3.2 gains the rows of `07_Onboarding_Corrections.md` §10 marked current.
-  - Verify: `npm test -- tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`
+- [ ] P5.23 Let a held value be shown or discarded while read-only
+  - Why: §7.3 (data minimisation must work with a lapsed licence, as `vault.withdrawConsent`, `src/shared/contracts/references.ts:594-595`), §10; P1.55 pins the channels allowed while read-only against `01_PRD.md` §6.3, so the flags, the pinned list and §6.3 change in one task. Since P1.16f each Phase 5 channel is classified by the task that declares it
+  - Files: `src/shared/contracts/import.ts`, `tests/main/licence/handlers.test.ts`, `tests/main/import/ipc.test.ts`; `docs/01_PRD.md` §6.3, §3.2 — the document edits are not code files
+  - Depends on: P5.17b, P5.19a, P1.55
+  - Acceptance: `import.revealHeld` and `import.discardHeld` gain `allowWhenReadOnly: true`; P1.55's pinned list names both; `01_PRD.md` §6.3 lists them as allowed while read-only, current, with `import.attributeHeld`, `deadlines.setHistoric` and `deadlines.sweep` refused; §3.2 gains the rows of `07_Onboarding_Corrections.md` §10 marked current; tests: with the licence read-only, a reveal after `auth.reauth` and a discard succeed, and `import.attributeHeld` is refused `read_only`.
+  - Verify: `npm test -- tests/main/licence tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
-  - Commit: `test(access): classify the import corrections channels`
+  - Commit: `feat(import): let a held value be shown or discarded while read-only`
 
 ### 5E. The Import corrections screen
 
@@ -4176,7 +4213,7 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 - [ ] P5.27 The history tab
   - Why: §4.2, §6
   - Files: `src/renderer/src/screens/import/HistoryTab.tsx` (new), `src/renderer/src/screens/import/useHistoryTab.ts` (new), `tests/renderer/import/corrections.test.tsx`
-  - Depends on: P5.24, P5.13a
+  - Depends on: P5.24, P5.13b
   - Acceptance: historic rows grouped by client (a client search, `clients.list` or the summary channel's client list), each group a `DeadlineTable` whose row opens `DeadlineDialog` (Mark filed, Not needed, Treat as live work); a **Sweep…** button; the tab explains "These were listed in the workbook with no outcome. They are on each client's file as history and not on the worklist."
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
@@ -4185,7 +4222,7 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 - [ ] P5.28 The sweep dialog
   - Why: §6.4; OD-52
   - Files: `src/renderer/src/screens/import/SweepDialog.tsx` (new), `src/renderer/src/screens/import/useSweep.ts` (new), `tests/renderer/import/corrections.test.tsx`
-  - Depends on: P5.27, P5.15a
+  - Depends on: P5.27, P5.15b
   - Acceptance: per deadline kind a row with "older than" (days, default 365), the action (`RadioCards`: Mark filed on the due date · Treat as history · Leave open; for VAT returns and MTD updates only Treat as history · Leave open, with "HMRC fills in the real filing dates once it is connected", OD-52) and the live count from `deadlines.sweep { preview: true }`; **Apply** confirms with the totals ("Mark 97 accounts periods filed on their due date and treat 140 confirmation statements as history?") and calls the channel per kind; the result toast carries the counts.
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/corrections-screen`
@@ -4292,39 +4329,48 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): work through issues without closing the dialog`
 
-- [ ] P5.37 `data_issues.params_json` (aml migration 0703)
-  - Why: §9 row 5; the alternative value exists only in the text
-  - Files: `src/main/db/migrations/0700_aml/0703_issue_params.ts` (new, proposed id), `src/main/db/migrations/0700_aml/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+- [ ] P5.37 Add and describe `data_issues.params_json` (aml migration 0703)
+  - Why: §9 row 5; the alternative value exists only in the text; `CLAUDE.md` (*Schema changes only through migrations*: described in `05_Schema.md` and the import data dictionary in the same task)
+  - Files: `src/main/db/migrations/0700_aml/0703_issue_params.ts` (new, proposed id), `src/main/db/migrations/0700_aml/index.ts`, `src/shared/contracts/import-dictionary.ts`; `src/main/db/schema.generated.ts` (regenerated, not counted: OD-60); `docs/05_Schema.md` §4.1, §6.5.2 — the document edits are not code files
   - Depends on: P5.33
-  - Acceptance: `ALTER TABLE data_issues ADD COLUMN params_json TEXT CHECK (params_json IS NULL OR json_valid(params_json))`; migrate and schema tests pass; `05_Schema.md` §6 data_issues entry gains the column (document edit).
-  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`
+  - Acceptance: `ALTER TABLE data_issues ADD COLUMN params_json TEXT CHECK (params_json IS NULL OR json_valid(params_json))`; the dictionary lists `params_json` under `hidden`; `05_Schema.md` §6.5.2 gains the column and §4.1 the aml range's new migration; `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` pass unchanged; the generated types carry the column.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): add params_json to data_issues`
 
-- [ ] P5.37a Fill the params for the two choose-a-value kinds, and hide the column
+- [ ] P5.37a Fill the params for the two choose-a-value kinds
   - Why: §9 row 5
-  - Files: `src/main/import/core/project.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/import/workbook.test.ts`
+  - Files: `src/main/import/core/project.ts`, `tests/main/import/workbook.test.ts`
   - Depends on: P5.37
-  - Acceptance: `conflicting_value` findings carry `{ table, column, kept, other }` and `due_date_differs_from_rule` findings carry `{ workbook: CivilDate, rule: CivilDate }` in `params_json` (the import intent includes the column; the schema-drift guard passes); the dictionary lists `params_json` under `hidden`; a test reads both back.
+  - Acceptance: `conflicting_value` findings carry `{ table, column, kept, other }` and `due_date_differs_from_rule` findings carry `{ workbook: CivilDate, rule: CivilDate }` in `params_json` (the import intent includes the column; the schema-drift guard passes); a test reads both back.
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(import): carry both values on a choose-a-value finding`
 
-- [ ] P5.37b `issues.applyValue`: use the other value in one step
+- [ ] P5.37b Use the other value in one step: the service
   - Why: §9 row 5
-  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `src/main/ipc/aml.ts`
+  - Files: `src/shared/contracts/aml.ts` (the request type; no channel yet), `src/main/records/aml/issues.ts`, `tests/main/aml/issues.test.ts`
   - Depends on: P5.37a
-  - Acceptance: `issues.applyValue: ChannelSpec<{ id: number; choice: 'other' | 'rule' }, DataIssue>` (write); for `conflicting_value` it writes `other` to the named client column through the clients domain's save path (never raw SQL on another domain's table); for `due_date_differs_from_rule` it sets the deadline's `due_date` to the rule's date with a basis sentence through compliance; then resolves the issue; audited through the domain that wrote plus `issues.applyValue`; refused `conflict` when `params_json` is missing.
+  - Acceptance: `applyValue(db, actor, { id, choice: 'other' | 'rule' }, now)` returns the `DataIssue`; for `conflicting_value` it writes `other` to the named client column through the clients domain's save path (never raw SQL on another domain's table); for `due_date_differs_from_rule` it sets the deadline's `due_date` to the rule's date with a basis sentence through compliance; then resolves the issue; audited through the domain that wrote plus `issues.applyValue`; refused `conflict` when `params_json` is missing; tests cover both kinds, the audit entries and the refusal.
   - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): apply the other value of a choose-a-value issue`
 
-- [ ] P5.37c The one-click fixer in the dialog, with tests
+- [ ] P5.37c `issues.applyValue`: declare, handle and prove the channel
+  - Why: §9 row 5; no task classified this channel before P1.16f, so the access matrix would have failed on it
+  - Files: `src/shared/contracts/aml.ts`, `src/main/ipc/aml.ts`, `tests/main/access/compliance-aml.test.ts`
+  - Depends on: P5.37b, P1.47a
+  - Acceptance: channel `issues.applyValue: ChannelSpec<{ id: number; choice: 'other' | 'rule' }, DataIssue>` (write; refused while read-only), handled with P5.37b's service; classified *client-scoped* by its `proveClientScoping()` fixture (a choose-a-value finding on the seeded client: the outsider is refused and nothing is written); `tests/contract.test.ts` and the access matrix pass unchanged.
+  - Verify: `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): add the issues.applyValue channel`
+
+- [ ] P5.37d The one-click fixer in the dialog
   - Why: §9 row 5
-  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook), `tests/renderer/aml/screens.test.tsx`, `tests/main/aml/issues.test.ts`
-  - Depends on: P5.37b
-  - Acceptance: the dialog shows both values and **Use the workbook's value** / **Use the rule's date** (`WriteButton`, `useConfirm`); main tests cover both kinds, the audit entries and the refusal; the renderer test clicks one.
-  - Verify: `npm test -- tests/main/aml tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook), `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.37c
+  - Acceptance: the dialog shows both values and **Use the workbook's value** / **Use the rule's date** (`WriteButton`, `useConfirm`) calling `issues.applyValue`; the renderer test clicks one (P5.37b tests the service).
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): fix a choose-a-value issue in one click`
 
@@ -4333,7 +4379,7 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 - [ ] P5.38 Bring the documents to current
   - Why: `CLAUDE.md` (documents are read before every task); `07_Onboarding_Corrections.md` was written as target
   - Files: `docs/01_PRD.md` (§3.2, §4.11 US-IMP-04 to US-IMP-08 and their acceptance lines from target to current, §6.3, KL-19 retired, GAP-15 closed), `docs/02_AppFlow.md` (§6.4 table, §10 route row, §11.26, §13.6), `docs/03_UI_Spec.md` (the masked-value cell and any new component), `docs/05_Schema.md`, `docs/07_Onboarding_Corrections.md` (status line), `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/legal/PRIVACY-NOTICE.md` §2 (the retention sentence, marked for solicitor review) — documentation only
-  - Depends on: P5.32, P5.37c
+  - Depends on: P5.32, P5.37d
   - Acceptance: every *target* line that P5 made true reads *current* with its file and line; the guides say where the correction area is, that showing a held value asks for the password again, and how long held addresses are kept; `git diff --name-only` shows only `docs/**`.
   - Verify: `git diff --name-only`
   - Branch: `docs/import-corrections-current`
@@ -4820,7 +4866,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/deadline-gap-history`
   - Commit: `feat(compliance): let the sweep select historic generated rows`
-  - Note: 07 names P5.15; `tests/main/compliance/sweep.test.ts` is created by P5.15a, so it is named here.
+  - Note: 07 names P5.15, which creates `tests/main/compliance/sweep.test.ts` since P1.16f's re-cut; P5.15a, which also changes `sweep.ts`, is named so that both are in first.
 
 - [ ] P7.13 Import old open rows as history
   - Why: C6.13; 07 §24 item 12, §23.2, §23.4 H5; DC-6; extends P5.5
