@@ -9,11 +9,17 @@
  * domain registers (registerDeadlineFactSource), read in one batch with the
  * rest, so compliance never reads that domain's tables itself (07 §24 item
  * 7, §27.1; the precedent is registerOnboardingEvidence).
+ *
+ * The last made-up-to date the rules take (`csMadeUpTo`) is the later of
+ * Companies House's, as a source supplies it, and the period end of the
+ * client's latest confirmation statement marked filed, the date it was made
+ * up to (confirmationMadeUpTo(), C15.5c), so a statement filed early moves
+ * the next one at once, not when Companies House's data catches up.
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '@shared/contracts/clients'
 import type { ClientStatus } from '@shared/domain/client-status'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
-import type { DeadlineFacts } from '@shared/domain/deadlines'
+import { confirmationMadeUpTo, type DeadlineFacts } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 
 export interface ClientFactsRow {
@@ -80,6 +86,13 @@ export interface ClientFacts {
   sa: { utr: string | null; status: SaStatus; filingRoutes: FilingRoute[] } | null
   /** What the registered fact sources supply for it, merged (see registerDeadlineFactSource); empty when none do. */
   supplied: SuppliedDeadlineFacts
+  /**
+   * The last made-up-to date the rules take, in confirmationMadeUpTo()'s
+   * order: the later of what the sources supply (Companies House's, while
+   * fresh) and the latest confirmation statement marked filed, on or before
+   * the day; null for neither.
+   */
+  csMadeUpTo: CivilDate | null
 }
 
 // ── Facts from other domains ────────────────────────────────────────────────
@@ -228,6 +241,18 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
     ])
   )
   const supplied = suppliedFacts(db, ids, now)
+  const today = todayInLondon(now)
+  // Each client's latest confirmation statement marked filed: its period end is the date it was made up to (C15.5c).
+  const filedStatements = new Map(
+    (
+      db
+        .prepare(
+          `SELECT client_id, max(period_end) AS made_up_to FROM deadlines
+           WHERE kind = 'confirmation_statement' AND status = 'filed' AND period_end <= ? AND client_id IN (${IDS}) GROUP BY client_id`
+        )
+        .all(today, JSON.stringify(ids)) as Array<{ client_id: number; made_up_to: string }>
+    ).map((r) => [r.client_id, r.made_up_to])
+  )
 
   for (const client of clients) {
     const all = services.get(client.id) ?? []
@@ -241,6 +266,7 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
         routes = []
       }
     }
+    const theirs = supplied.get(client.id) ?? {}
     out.set(client.id, {
       client,
       services: all.filter((s) => s.active === 1).map((s) => ({ service: s.service, startsOn: s.starts_on, endsOn: s.ends_on })),
@@ -250,7 +276,12 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
       payrollSchemes: (schemes.get(client.id) ?? []).map((s) => ({ id: s.id, payeReference: s.paye_reference, status: s.status, cisContractor: s.cis_contractor === 1 })),
       pensions: (pensions.get(client.id) ?? []).map((p) => ({ id: p.id, provider: p.provider, letterCode: p.letter_code, dutiesStartDate: p.duties_start_date, declarationDate: p.declaration_date })),
       sa: saRow ? { utr: saRow.utr, status: saRow.status, filingRoutes: routes } : null,
-      supplied: supplied.get(client.id) ?? {}
+      supplied: theirs,
+      // A source supplies Companies House's date only while it is fresh (integrations/companies-house/facts.ts), so it is taken as read on the day.
+      csMadeUpTo: confirmationMadeUpTo(
+        { companiesHouse: theirs.csMadeUpTo ? { madeUpTo: theirs.csMadeUpTo, checkedOn: today } : null, filed: filedStatements.get(client.id) ?? null },
+        today
+      )
     })
   }
   return out
@@ -261,11 +292,17 @@ export function clientFactsRow(db: Db, clientId: number): ClientFactsRow | null 
   return (db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE c.id = ?`).get(clientId) as ClientFactsRow | undefined) ?? null
 }
 
-/** What deadlines are worked out from (the shared rules' shape): the client's own records, then what the fact sources supply. */
+/**
+ * What deadlines are worked out from (the shared rules' shape): the
+ * client's own records, then what the fact sources supply, with the last
+ * made-up-to date in confirmationMadeUpTo()'s order (left out for none).
+ */
 export function deadlineFacts(f: ClientFacts): DeadlineFacts {
   const c = f.client
+  const { csMadeUpTo: _supplied, ...supplied } = f.supplied
   return {
-    ...f.supplied,
+    ...supplied,
+    ...(f.csMadeUpTo ? { csMadeUpTo: f.csMadeUpTo } : {}),
     type: c.type,
     yearEnd: c.year_end_month !== null && c.year_end_day !== null ? { month: c.year_end_month, day: c.year_end_day } : null,
     incorporationDate: c.incorporation_date,

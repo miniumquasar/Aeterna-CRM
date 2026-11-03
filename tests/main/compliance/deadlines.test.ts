@@ -922,7 +922,63 @@ describe('closing deadlines', () => {
     const statement = rows.find((r) => r.kind === 'confirmation_statement' && r.period_end === '2026-11-20')!
     expect([payment.status, statement.status]).toEqual(['open', 'open'])
     expect((await p.ok('staff', 'deadlines.markFiled', { id: payment.id, doneOn: TODAY })).deadline.status).toBe('filed')
-    expect((await p.ok('staff', 'deadlines.markFiled', { id: statement.id, doneOn: TODAY, reference: 'CS01 made up to 20 Nov 2026' })).deadline.status).toBe('filed')
+    // Filed before its date, the statement is made up to the day it was filed (C15.5c).
+    const filed = await p.ok('staff', 'deadlines.markFiled', { id: statement.id, doneOn: TODAY, reference: 'CS01' })
+    expect(filed.deadline).toMatchObject({ status: 'filed', periodEnd: TODAY, period: 'Made up to 27 Oct 2026', dueDate: statement.due_date })
+  })
+
+  it('records the date a confirmation statement was made up to as its period end (CA 2006 s853A)', async () => {
+    const statements = (clientId: number): Array<{ id: number; period_end: string; due_date: string; status: string }> => p.deadlines(clientId).filter((r) => r.kind === 'confirmation_statement')
+    // Birch was incorporated on 15 March 2014 and taken on on 1 March 2026, with the statement made up to 15 Mar 2026 to come.
+    p.setNow(new Date('2026-03-01T10:00:00Z'))
+    const birch = await p.client('Birch Joinery Ltd', { incorporationDate: '2014-03-15', companyNumber: '07654321', assignedToId: staff.id }, ['confirmation_statement'])
+    const [last] = statements(birch)
+    expect([last.period_end, last.due_date]).toEqual(['2026-03-15', '2026-03-29'])
+    // Filed after its date, the statement keeps it: the default is the earlier of its date and the day it was filed.
+    p.setNow(new Date('2026-03-20T10:00:00Z'))
+    const late = await p.ok('staff', 'deadlines.markFiled', { id: last.id, doneOn: '2026-03-20' })
+    expect([late.deadline.periodEnd, late.note]).toEqual(['2026-03-15', null])
+    p.setNow(NOW)
+    regenerateDeadlines(p.db, birch, { actor: partner, now: NOW })
+    const next = statements(birch).find((r) => r.status === 'open')!
+    expect([next.period_end, next.due_date]).toEqual(['2027-03-15', '2027-03-29'])
+
+    // What it is checked against: not after the day it was filed, after the date the one before was made up to, a real date, and a key no other deadline is on.
+    const before = p.ipc.auditCount()
+    const refused = async (madeUpTo: string): Promise<{ code: string; message: string; field?: string }> => p.refused('staff', 'deadlines.markFiled', { id: next.id, doneOn: TODAY, madeUpTo })
+    expect(await refused('2026-10-28')).toEqual({ code: 'invalid', message: 'The date it was made up to can’t be after the day it was filed, 27 Oct 2026.', field: 'madeUpTo' })
+    for (const madeUpTo of ['2026-03-15', '2026-02-01']) {
+      expect(await refused(madeUpTo)).toEqual({ code: 'invalid', message: 'The date it was made up to must be after 15 Mar 2026, the date the one before it was made up to.', field: 'madeUpTo' })
+    }
+    expect(await refused('2026-02-30')).toEqual({ code: 'invalid', message: 'The date it was made up to isn’t a real date.', field: 'madeUpTo' })
+    // A statement already on that date (here one imported from the workbook) keeps its key.
+    p.db
+      .prepare(
+        "INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, created_at, updated_at) VALUES (?, 'confirmation_statement', '2026-09-01', '2026-09-15', 'From the workbook', 'imported', ?, ?)"
+      )
+      .run(birch, NOW.toISOString(), NOW.toISOString())
+    expect(await refused('2026-09-01')).toEqual({
+      code: 'conflict',
+      message: 'There’s already a confirmation statement made up to 1 Sep 2026 for Birch Joinery Ltd (open), so this one can’t be made up to that date too.',
+      field: 'madeUpTo'
+    })
+    // Only a confirmation statement has one.
+    const vat = await p.refused('staff', 'deadlines.markFiled', { id: vatId, doneOn: TODAY, madeUpTo: TODAY })
+    expect(vat).toEqual({ code: 'invalid', message: 'VAT return isn’t a confirmation statement, so it has no made-up-to date.', field: 'madeUpTo' })
+    // Nothing was changed or written to the audit log.
+    expect(statements(birch).find((r) => r.id === next.id)).toMatchObject({ period_end: '2027-03-15', status: 'open' })
+    expect(p.ipc.auditCount()).toBe(before)
+    // The HMRC submissions log can't file one at all: a confirmation statement goes to Companies House, so the log's save has no made-up-to date to take.
+    const logged = await p.refused('staff', 'hmrc.save', { values: { clientId: birch, kind: 'other', submittedOn: TODAY, deadlineId: next.id } })
+    expect([logged.code, logged.field]).toEqual(['invalid', 'deadlineId'])
+
+    // Filed early and made up to the date given: the same row, now on that date, its due date the one it was filed against.
+    const early = await p.ok('staff', 'deadlines.markFiled', { id: next.id, doneOn: TODAY, madeUpTo: '2026-10-01' })
+    expect(early.deadline).toMatchObject({ id: next.id, status: 'filed', doneOn: TODAY, periodEnd: '2026-10-01', period: 'Made up to 1 Oct 2026', dueDate: '2027-03-29' })
+    expect(early.note).toBe('It was made up to 1 Oct 2026, so the next review period starts the day after.')
+    const audit = p.audit('deadlines.markFiled').at(-1)!
+    expect(audit.summary).toBe('Marked the Confirmation statement (made up to 15 Mar 2027) for Birch Joinery Ltd filed on 27 Oct 2026: made up to 1 Oct 2026, not 15 Mar 2027')
+    expect(audit.after).toMatchObject({ period_end: '2026-10-01', status: 'filed', done_on: TODAY })
   })
 
   it('reopens (undo), keeping a logged submission in the log and saying so', async () => {

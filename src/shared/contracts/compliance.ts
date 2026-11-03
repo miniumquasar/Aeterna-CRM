@@ -211,6 +211,14 @@ export interface MarkFiledInput {
   note?: string | null
   /** Log an HMRC submission too (an HMRC return only). */
   submission?: SubmissionWithFiling | null
+  /**
+   * A confirmation statement only: the date it was made up to (its
+   * confirmation date), which becomes its period end, so the next review
+   * period runs from it (CA 2006 s853A). Left out, the earlier of its period
+   * end and the day it was filed; it must be after the date the one before
+   * it was made up to, and not after the day it was filed.
+   */
+  madeUpTo?: CivilDate | null
 }
 
 export interface MarkNotNeededInput {

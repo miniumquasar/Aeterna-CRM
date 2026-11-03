@@ -240,7 +240,11 @@ the foundation settled while it was being built.
   Companies House's `csMadeUpTo`, `chAccountsNextDue` and `chAccountingReferenceDate`), read once per source for every client `loadFacts`
   loads, with `today` the London day of the deadline read's or recheck's own `now`, the day the
   rules plan to (so a fact that holds only while fresh is judged on that day), and compliance never
-  reads the other domain's tables; `registerOnboardingEvidence({ id,
+  reads the other domain's tables; the last made-up-to date the rules take is the later of the
+  supplied `csMadeUpTo` and the period end of the client's latest confirmation statement marked
+  filed (`deadlines.markFiled`'s `madeUpTo`, C15.5c), then the workbook's, by
+  `confirmationMadeUpTo()`, while `supplied` keeps Companies House's own for the health check;
+  `registerOnboardingEvidence({ id,
   requirement, provided(db, clientIds) })` lets aml register `aml_check` and references
   `signed_64_8`, with `REQUIREMENTS` and `requirementLabel(key)`. The `deadlines.summary` channel
   (overdue, dueToday, dueThisWeek, dueIn30Days, mine, next) feeds Home's tiles. The deadlines route
