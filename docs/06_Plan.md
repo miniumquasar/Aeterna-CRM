@@ -2,6 +2,8 @@
 
 **Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `f503766`; the app's code is as at `ecd88d3` · **Last recorded pass:** 68, on `f503766` (the full check of `fix/value-rules`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
+> **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
+
 > **How this document relates to the others.** This is the sixth and last of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It turns the gaps in `docs/GAP_ANALYSIS.md` (R-nn red list, D-nn drift) and the GAP markers in 01–05 (`GAP-nn`, `GAP-AF-nn`, `GAP-UI-nn`, `GAP-TRD-nn`, `GAP-SC-nn`) into ordered tasks. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references.** Every task cites the gap it closes; nothing here is a new product feature.
 
 ---
@@ -68,7 +70,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 
 | Id | Decision | Options | Record in | Gap | Blocks |
 |---|---|---|---|---|---|
-| OD-1 | Version line | (a) this build continues the earlier build's line (`5.0.0` on GitHub `main`) at 5.1.0 or later; (b) 1.0.0 stays as a new product line | `01_PRD.md` §1.3 | R-04 | P1.23, P1.24 |
+| OD-1 | Version line | (a) this build continues the earlier build's line (`5.0.0`, kept as the branch `archive/earlier-build-5.0.0`) at 5.1.0 or later; (b) 1.0.0 stays as a new product line | `01_PRD.md` §1.3 | R-04 | P1.23, P1.24 |
 | OD-2 | What a presenter (`*View.tsx`) may hold | (a) strict: no hooks except visual ones (`useId`, focus, `useReducedMotion`); (b) ephemeral UI state (open/closed, hover, which tab) may stay as `useState` | `03_UI_Spec.md` §7.1 | GAP_ANALYSIS §2.1 | P3.1 onward |
 | OD-3 | Forecast, Reports and Security for staff | **Decided (owner, 2 Nov 2026): (a) manager-only: handlers refuse staff** (OD-64 to OD-66 put them to work). (a) manager-only: handlers refuse staff; (b) open to staff with their own-client scope: routes lowered to `staff` | `01_PRD.md` §3.2 | GAP-05, GAP-AF-08 | P1.51, P3.18 |
 | OD-4 | Import for managers | **Decided (owner, 2 Nov 2026): (b) partner-only: main refuses managers** (OD-64 to OD-66 put them to work). (a) managers may choose and preview: route `minRole` → `manager`; (b) partner-only: main refuses managers | `01_PRD.md` §3.2 | GAP-08, R-18, D-07 | P1.52 |
