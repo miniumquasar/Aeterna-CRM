@@ -786,9 +786,15 @@ export function MemberDialog({ clientId, kinds, member, onClose }: { clientId: n
           <span />
         )}
       </Pair>
+      {/* A capital account can't be below zero (OD-9); one saved below zero before is shown, and saved, as it is. */}
       {showsShare && (
-        <Field label="Capital account" optional hint="Can be below zero" error={capitalProblem ?? err('capitalPence')}>
-          <MoneyInput value={capital} onChange={setCapital} onValidityChange={setCapitalProblem} allowNegative label="The capital account" />
+        <Field
+          label="Capital account"
+          optional
+          hint={(member?.capitalPence ?? 0) < 0 ? 'Kept as saved. A new amount can’t be below zero.' : undefined}
+          error={capitalProblem ?? err('capitalPence')}
+        >
+          <MoneyInput value={capital} onChange={setCapital} onValidityChange={setCapitalProblem} label="The capital account" />
         </Field>
       )}
       <Pair>
