@@ -372,7 +372,7 @@ The renderer either asks first (`ensureRecentReauth`, which skips the question w
 | `vault.printSheet`, `vault.saveSheetPdf` | print the passphrase sheet | `src/main/ipc/references.ts` |
 | `vault.changePassphrase` | change the vault passphrase | `src/main/ipc/references.ts` |
 | `people.resetPassword` | set a temporary password | `src/main/ipc/auth.ts` |
-| `import.revealHeld` (**target**, Phase 5 P5.17) | show a held email address / show a held user ID | `src/main/ipc/import.ts` |
+| `import.revealHeld` (**target**, Phase 5 P5.17a) | show a held email address / show a held user ID | `src/main/ipc/import.ts` |
 
 `vault.unlock` is not re-auth protected: it requires the vault passphrase itself (§13.4).
 

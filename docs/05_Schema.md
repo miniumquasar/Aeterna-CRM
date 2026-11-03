@@ -2388,7 +2388,7 @@ Indexes:
 
 #### 6.10.4 `import_held_rows` — Rows the import held back (target, Phase 5)
 
-Not in the code. Import migration `1003_import_held_rows` (P5.1; 1002 stays reserved by P1.37): one row per email address or orphan login the import held back, sealed in `payload_enc` (context `import_held_rows.payload`), with the states held / attributed / discarded / expired, a retention date (OD-20) and no value once the row leaves *held*. Columns, rules and the dictionary entry: `docs/07_Onboarding_Corrections.md` §7.1; P5.1a writes the full entry here.
+Not in the code. Import migration `1003_import_held_rows` (P5.1; 1002 stays reserved by P1.37): one row per email address or orphan login the import held back, sealed in `payload_enc` (context `import_held_rows.payload`), with the states held / attributed / discarded / expired, a retention date (OD-20) and no value once the row leaves *held*. Columns, rules and the dictionary entry: `docs/07_Onboarding_Corrections.md` §7.1; P5.1 writes the full entry here, in the task that adds the migration and its dictionary entry (`CLAUDE.md`; P1.16f).
 
 ### 6.11 System
 
