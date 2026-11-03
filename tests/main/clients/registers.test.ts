@@ -6,8 +6,13 @@
  * that fail are kept and flagged. Made-up data only.
  */
 import { afterEach, describe, expect, it } from 'vitest'
+import { openMemoryDatabase } from '@main/db/connection'
+import { compareMigrationIds, migrate } from '@main/db/migrate'
+import { MIGRATIONS } from '@main/db/migrations'
 import { clearClientChangeListeners, registerClientChangeListener, type ClientChange } from '@main/records/clients'
-import { practice } from './helpers'
+import { addClient } from '../../helpers/db'
+import { createTestIpc } from '../../helpers/ipc'
+import { NOW, practice } from './helpers'
 
 afterEach(() => clearClientChangeListeners())
 
@@ -197,9 +202,9 @@ describe('partners, members and trustees', () => {
     const p = await oneClient('partnership')
     const jo = await p.ok('staff', 'clients.saveMember', {
       clientId: p.id,
-      values: { kind: 'partner', name: 'Jo Bloggs', utr: '1234567802', nino: 'AB123456C', sharePercent: 33.33, capitalPence: -50_025, appointedOn: '2020-04-06' }
+      values: { kind: 'partner', name: 'Jo Bloggs', utr: '1234567802', nino: 'AB123456C', sharePercent: 33.33, capitalPence: 50_025, appointedOn: '2020-04-06' }
     })
-    expect(jo).toMatchObject({ utr: '1234567802', nino: { set: true }, sharePercent: 33.33, capitalPence: -50_025, referenceNotes: {} })
+    expect(jo).toMatchObject({ utr: '1234567802', nino: { set: true }, sharePercent: 33.33, capitalPence: 50_025, referenceNotes: {} })
     expect(JSON.stringify(jo)).not.toContain('AB123456C')
     expect(await p.ok('staff', 'clients.reveal', { kind: 'member', id: jo.id, field: 'nino' })).toEqual({ value: 'AB123456C', display: 'AB 12 34 56 C' })
     expect(p.audit('clients.reveal')[0].summary).toBe('Looked at the National Insurance number of Jo Bloggs')
@@ -216,6 +221,42 @@ describe('partners, members and trustees', () => {
     expect((await p.ok('staff', 'clients.registers', { clientId: p.id })).members.map((m) => m.name)).toEqual(['Sam Bloggs'])
     // Members are found by search, as people at the client.
     expect((await p.ok('staff', 'clients.search', { query: 'sam bloggs' }))[0]).toMatchObject({ name: 'Alder Ltd', matchedOn: 'Partner: Sam Bloggs' })
+  })
+
+  it('refuses a new capital below zero, and keeps zero and a blank one', async () => {
+    const p = await oneClient('partnership')
+    const BELOW = { code: 'invalid', field: 'capitalPence', message: 'Their capital account can’t be below zero.' }
+    expect(await p.refused('staff', 'clients.saveMember', { clientId: p.id, values: { kind: 'partner', name: 'Max Bloggs', capitalPence: -1 } })).toMatchObject(BELOW)
+    expect((await p.ok('staff', 'clients.registers', { clientId: p.id })).members).toEqual([])
+    const max = await p.ok('staff', 'clients.saveMember', { clientId: p.id, values: { kind: 'partner', name: 'Max Bloggs', capitalPence: 0 } })
+    expect(max.capitalPence).toBe(0)
+    expect(await p.refused('staff', 'clients.saveMember', { clientId: p.id, id: max.id, values: { capitalPence: -120_000 } })).toMatchObject(BELOW)
+    expect((await p.ok('staff', 'clients.saveMember', { clientId: p.id, id: max.id, values: { capitalPence: null } })).capitalPence).toBeNull()
+    expect(await p.refused('staff', 'clients.saveMember', { clientId: p.id, id: max.id, values: { capitalPence: -120_000 } })).toMatchObject(BELOW)
+    expect(p.db.prepare('SELECT capital_pence FROM client_members WHERE id = ?').pluck().get(max.id)).toBeNull()
+  })
+
+  it('keeps a capital saved below zero before the rule, until it is changed', async () => {
+    // A practice already using the app: a partner's capital saved below zero
+    // when the client file still took one (every migration to 0412, the row,
+    // then the rest), as OD-9 found it.
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0412_tax_year_rule') <= 0))
+    db.prepare("INSERT INTO users (id, username, name, role) VALUES (1, 'pat.partner', 'Pat Partner', 'partner')").run()
+    const clientId = addClient(db, { name: 'Birch & Sons', type: 'partnership' })
+    const id = Number(db.prepare("INSERT INTO client_members (client_id, kind, name, capital_pence) VALUES (?, 'partner', 'Will Birch', -120000)").run(clientId).lastInsertRowid)
+    migrate(db, MIGRATIONS)
+    const ipc = createTestIpc(db, { now: () => NOW })
+    ipc.signInAs('partner')
+
+    // The dialog sends every value back, the capital unchanged with the rest.
+    const will = await ipc.ok('clients.saveMember', { clientId, id, values: { kind: 'partner', name: 'Will Birch', capitalPence: -120_000, notes: 'Drawings over the year' } })
+    expect(will).toMatchObject({ capitalPence: -120_000, notes: 'Drawings over the year' })
+    const changed = await ipc.call('clients.saveMember', { clientId, id, values: { capitalPence: -150_000 } })
+    expect(changed).toMatchObject({ ok: false, error: { code: 'invalid', field: 'capitalPence', message: 'Their capital account can’t be below zero.' } })
+    expect(db.prepare('SELECT capital_pence, notes FROM client_members WHERE id = ?').get(id)).toEqual({ capital_pence: -120_000, notes: 'Drawings over the year' })
+    // Putting it right is a change like any other.
+    expect((await ipc.ok('clients.saveMember', { clientId, id, values: { capitalPence: 0 } })).capitalPence).toBe(0)
   })
 })
 

@@ -927,7 +927,11 @@ export function saveMember(db: Db, actor: Actor, req: unknown, now: Date): Clien
         values.share_basis_points = Math.round(n * 100)
       }
     }
+    // A capital account can't be below zero (OD-9). One saved below zero before the rule is kept as it is, so the
+    // person's other details can still be saved, and it isn't written again (persist() writes only what changed);
+    // changing it to another amount below zero is refused.
     const capital = penceIf(v, 'capitalPence', 'Their capital account', true)
+    if (capital !== undefined && capital !== null && capital < 0 && capital !== before?.capital_pence) throw invalid('Their capital account can’t be below zero.', 'capitalPence')
     if (capital !== undefined) values.capital_pence = capital
     const appointed = has(v, 'appointedOn') ? optionalDate(v.appointedOn, 'appointedOn', 'The date appointed') : undefined
     if (appointed !== undefined) values.appointed_on = appointed
