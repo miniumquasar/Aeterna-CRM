@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createSession } from '@main/auth/service'
+import { bindSession } from '@main/ipc/context'
 import { clearDeadlineFactSources, regenerateAllDeadlines, regenerateDeadlines, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
 import { clientFactsRow, deadlineFacts, loadFacts, type ClientFactsRow } from '@main/records/compliance/facts'
+import { confirmationMadeUpTo } from '@shared/domain/deadlines'
 import { NOW, TODAY, partner, practice, type Practice } from './helpers'
 
 const ALDER = { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', companyNumber: '01234567' }
@@ -72,6 +75,49 @@ describe('facts other domains supply to the deadline rules', () => {
     // Nobody to read for, no call.
     expect(loadFacts(p.db, [], NOW).size).toBe(0)
     expect(one).toHaveLength(1)
+  })
+
+  it('gives every source the London day of the check, not the clock’s, however the check is run', async () => {
+    // Years from any day the tests run on, so the clock's day can't pass for it.
+    const far = new Date('2031-02-14T12:00:00Z')
+    const calls = source('integrations.test', { [alder]: { csMadeUpTo: '2030-08-01' } })
+    regenerateDeadlines(p.db, alder, { actor: partner, now: far })
+    expect(calls).toEqual([{ clientIds: [alder], today: '2031-02-14' }])
+    regenerateAllDeadlines(p.db, { actor: partner, now: far })
+    expect(calls.at(-1)).toEqual({ clientIds: [alder, birch], today: '2031-02-14' })
+    // The client file's deadlines, through the channel, on the day the app says it is (signed in that day, so the session is current).
+    p.setNow(far)
+    bindSession(p.ipc.senderId, createSession(p.db, partner.id, far))
+    await p.ipc.ok('deadlines.forClient', { clientId: alder })
+    expect(calls.at(-1)).toEqual({ clientIds: [alder], today: '2031-02-14' })
+    expect(calls).toHaveLength(3)
+  })
+
+  it('reads a source’s fresh-only fact as fresh or not on the check’s day', () => {
+    // Like Companies House's: checked on 1 February 2031, made up to 1 August 2030, used only while fresh and not after the day.
+    const calls: Call[] = []
+    registerDeadlineFactSource({
+      id: 'integrations.fresh',
+      supply(_db, clientIds, today) {
+        calls.push({ clientIds: [...clientIds], today })
+        return new Map([[alder, { csMadeUpTo: confirmationMadeUpTo({ companiesHouse: { madeUpTo: '2030-08-01', checkedOn: '2031-02-01' } }, today) }]])
+      }
+    })
+    const statements = (): Array<[string, string]> =>
+      p
+        .deadlines(alder)
+        .filter((r) => r.kind === 'confirmation_statement' && r.status === 'open')
+        .map((r) => [r.period_end, r.due_date])
+    // Thirteen days after the check, the made-up-to date holds, so the next statement follows it, not the anniversary of incorporation.
+    regenerateDeadlines(p.db, alder, { actor: partner, now: new Date('2031-02-14T12:00:00Z') })
+    expect(calls.at(-1)!.today).toBe('2031-02-14')
+    expect(statements()).toContainEqual(['2031-08-01', '2031-08-15'])
+    expect(statements()).not.toContainEqual(['2031-06-02', '2031-06-16'])
+    // Forty-two days after it, the data is stale and left out, so the anniversary is back.
+    regenerateDeadlines(p.db, alder, { actor: partner, now: new Date('2031-03-15T12:00:00Z') })
+    expect(calls.at(-1)!.today).toBe('2031-03-15')
+    expect(statements()).toContainEqual(['2031-06-02', '2031-06-16'])
+    expect(statements()).not.toContainEqual(['2031-08-01', '2031-08-15'])
   })
 
   it('takes each fact from the first source that knows it, never a fact the client’s records give', () => {
