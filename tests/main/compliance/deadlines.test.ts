@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { personLinks } from '@main/auth/person-links'
 import { registeredJobs } from '@main/jobs'
 import { countOpenDeadlines, deadlineSummary, openDeadlines, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
 import { notify } from '@main/access/notify'
 import { searchWords } from '@main/db/sql'
-import type { DeadlineAssigneeFilter, DeadlineFacets, DeadlineRow } from '@shared/contracts/compliance'
+import { DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
+import { addDays, daysBetween } from '@shared/domain/dates'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, type DeadlineKind } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
 import { NOW, TODAY, manager, partner, practice, staff, type Practice } from './helpers'
@@ -286,29 +287,30 @@ describe('the one open-deadline list', () => {
   })
 })
 
+/** The lists' old search in JavaScript: every query word inside the row's words, read in the order SQL reads them. */
+function searchedInJs(r: DeadlineRow, tradingNames: Map<number, string | null>, search: string): boolean {
+  const query = searchWords(search)
+  if (!query) return true
+  const hay = searchWords([r.client.name, tradingNames.get(r.client.id) ?? '', r.client.code, r.kindLabel, DEADLINE_KIND_INFO[r.kind].short, r.period, r.reference ?? ''].join(' '))
+  return query.split(' ').every((q) => hay.includes(q))
+}
+
+/** The old assignee filter in JavaScript. */
+function assignedInJs(r: DeadlineRow, actor: Actor, a: DeadlineAssigneeFilter | null): boolean {
+  if (a === null) return true
+  if (a === 'me') return r.assignee?.id === actor.id
+  if (a === 'unassigned') return r.assignee === null
+  return r.assignee?.id === a
+}
+
 /**
- * The done view as it was worked out in JavaScript before P2.18, from every
- * done deadline the person may see (newest first), kept here as the rule SQL
- * must agree with: the search over the client's name, trading name and code,
- * the deadline's name and short name, its period and reference; the kind
- * chips counted with the assignee filter, the person chips with the kind
- * filter; and the rows with both.
+ * A view's rows and chips as the old JavaScript worked them out from its
+ * deadlines before the kind and assignee filters: the kind chips counted with
+ * the assignee filter, the person chips with the kind filter, and the rows
+ * with both.
  */
-function doneInJs(all: DeadlineRow[], tradingNames: Map<number, string | null>, actor: Actor, o: DoneOptions): Omit<DeadlineFacets, 'due'> & { ids: number[] } {
-  const query = searchWords(o.search ?? '')
-  const searched = (r: DeadlineRow): boolean => {
-    if (!query) return true
-    const hay = searchWords([r.client.name, tradingNames.get(r.client.id) ?? '', r.client.code, r.kindLabel, DEADLINE_KIND_INFO[r.kind].short, r.period, r.reference ?? ''].join(' '))
-    return query.split(' ').every((q) => hay.includes(q))
-  }
-  const assigned = (r: DeadlineRow): boolean => {
-    const a = o.assignee ?? null
-    if (a === null) return true
-    if (a === 'me') return r.assignee?.id === actor.id
-    if (a === 'unassigned') return r.assignee === null
-    return r.assignee?.id === a
-  }
-  const base = all.filter(searched)
+function chipsInJs(base: DeadlineRow[], actor: Actor, o: DoneOptions): Omit<DeadlineFacets, 'due'> & { ids: number[] } {
+  const assigned = (r: DeadlineRow): boolean => assignedInJs(r, actor, o.assignee ?? null)
   const kinds = new Map<DeadlineKind, number>()
   for (const r of base) if (assigned(r)) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1)
   const people = new Map<number, { id: number; name: string; count: number }>()
@@ -332,10 +334,51 @@ function doneInJs(all: DeadlineRow[], tradingNames: Map<number, string | null>, 
   }
 }
 
+/**
+ * The done view as it was worked out in JavaScript before P2.18, from every
+ * done deadline the person may see (newest first), kept here as the rule SQL
+ * must agree with: the search over the client's name, trading name and code,
+ * the deadline's name and short name, its period and reference, then the
+ * chips and rows as chipsInJs() counts them.
+ */
+function doneInJs(all: DeadlineRow[], tradingNames: Map<number, string | null>, actor: Actor, o: DoneOptions): Omit<DeadlineFacets, 'due'> & { ids: number[] } {
+  return chipsInJs(
+    all.filter((r) => searchedInJs(r, tradingNames, o.search ?? '')),
+    actor,
+    o
+  )
+}
+
+/** The old due window in JavaScript, from a row's daysLeft: overdue is below 0, and every other window takes the overdue ones in. */
+function inWindowInJs(daysLeft: number, window: DueWindow): boolean {
+  if (window === 'overdue') return daysLeft < 0
+  if (daysLeft < 0) return true
+  const days = DUE_WINDOW_DAYS[window]
+  return days === null || daysLeft <= days
+}
+
+/**
+ * The open view as it was worked out in JavaScript before P2.19, from every
+ * open deadline the person may see (openDeadlines(), soonest first), kept
+ * here as the rule SQL must agree with: the same search as the done view;
+ * each due window's count with the kind and assignee filters; then the
+ * chosen window's chips and rows as chipsInJs() counts them.
+ */
+function openInJs(all: DeadlineRow[], tradingNames: Map<number, string | null>, actor: Actor, o: OpenOptions): DeadlineFacets & { ids: number[] } {
+  const searched = all.filter((r) => searchedInJs(r, tradingNames, o.search ?? ''))
+  const filtered = searched.filter((r) => (!o.kind || r.kind === o.kind) && assignedInJs(r, actor, o.assignee ?? null))
+  const due = Object.fromEntries(DUE_WINDOWS.map((w) => [w, filtered.filter((r) => inWindowInJs(r.daysLeft, w)).length])) as Record<DueWindow, number>
+  return { due, ...chipsInJs(searched.filter((r) => inWindowInJs(r.daysLeft, o.due ?? 'month')), actor, o) }
+}
+
 interface DoneOptions {
   search?: string
   kind?: DeadlineKind
   assignee?: DeadlineAssigneeFilter
+}
+
+interface OpenOptions extends DoneOptions {
+  due?: DueWindow
 }
 
 describe('the done view, searched, counted and paged in SQL', () => {
@@ -553,6 +596,255 @@ describe('the done view, searched, counted and paged in SQL', () => {
     expect(second.total).toBe(all.total)
     expect(second.rows.map((r) => r.id)).toEqual(all.rows.slice(2, 4).map((r) => r.id))
     expect(second.facets).toEqual(all.facets)
+  })
+})
+
+describe('the open view, searched, counted and paged in SQL', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  let elan: number
+  let gone: number
+  let n: number
+  const insert = (values: {
+    clientId: number
+    kind: DeadlineKind
+    dueDate: string
+    periodEnd?: string
+    periodStart?: string | null
+    taxYear?: string | null
+    title?: string | null
+    assigneeId?: number | null
+    reference?: string | null
+  }): number => {
+    n += 1
+    return Number(
+      p.db
+        .prepare(
+          `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, title, due_date, basis, origin, status, assignee_id, reference)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Added for the test', 'manual', 'open', ?, ?)`
+        )
+        .run(
+          values.clientId,
+          values.kind,
+          values.periodEnd ?? values.dueDate,
+          values.periodStart ?? null,
+          values.taxYear ?? null,
+          `test:${n}`,
+          values.title ?? null,
+          values.dueDate,
+          values.assigneeId ?? null,
+          values.reference ?? null
+        ).lastInsertRowid
+    )
+  }
+  const tradingNames = (): Map<number, string | null> =>
+    new Map((p.db.prepare('SELECT id, trading_name FROM clients').all() as Array<{ id: number; trading_name: string | null }>).map((c) => [c.id, c.trading_name]))
+
+  beforeEach(async () => {
+    p = practice()
+    n = 0
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id, tradingName: 'The Crusty Loaf' }, ['accounts', 'vat'])
+    cedar = await p.client('Cedar Consulting Ltd', { yearEnd: { month: 12, day: 31 }, vatStagger: '2', assignedToId: manager.id }, ['accounts', 'vat'])
+    elan = await p.client('Café Élan & Co (No. 2)', { assignedToId: staff.id, tradingName: 'Élan – Studio' }, [], 'individual')
+    gone = await p.client('Former Friends Ltd', { assignedToId: staff.id }, [])
+  })
+
+  /** The days from today each window's edge is on either side of. */
+  const EDGES = [-400, -31, -1, 0, 1, 7, 8, 30, 31, 90, 91, 400]
+
+  /**
+   * Open deadlines of every kind for three clients, with and without a period
+   * start, tax year, title and reference, for every kind of assignee and due
+   * on either side of every window's edge; and two for a client the practice
+   * no longer acts for, which the open view leaves out.
+   */
+  function openSome(): void {
+    const assignees = [staff.id, manager.id, null, partner.id]
+    let i = 0
+    for (const kind of DEADLINE_KINDS) {
+      for (const [c, clientId] of [alder, cedar, elan].entries()) {
+        i += 1
+        insert({
+          clientId,
+          kind,
+          dueDate: addDays(TODAY, EDGES[i % EDGES.length]),
+          periodEnd: ['2026-03-31', '2025-09-30', '2026-04-05'][c],
+          periodStart: c === 0 ? '2025-04-01' : null,
+          taxYear: c === 2 ? '2025-26' : null,
+          title: kind === 'other' ? ['Charity Commission return (annual)', null, 'Gift Aid claim'][c] : c === 1 ? 'A title only an other deadline shows' : null,
+          assigneeId: assignees[Math.floor(i / 3) % assignees.length],
+          reference: i % 3 === 0 ? `REF-${i} (No. ${i % 7})` : null
+        })
+      }
+    }
+    for (const [j, days] of EDGES.entries()) {
+      insert({ clientId: [alder, cedar, elan][j % 3], kind: 'other', dueDate: addDays(TODAY, days), title: `Window edge ${days}`, assigneeId: j % 2 ? manager.id : null })
+    }
+    insert({ clientId: gone, kind: 'vat_return', dueDate: addDays(TODAY, 3), periodEnd: '2026-09-30', assigneeId: staff.id })
+    insert({ clientId: gone, kind: 'other', dueDate: addDays(TODAY, -5), title: 'Former friends filing' })
+    p.db.prepare("UPDATE clients SET status = 'former_client' WHERE id = ?").run(gone)
+  }
+
+  it('searches, filters and counts as the old JavaScript did, in every due window', async () => {
+    openSome()
+    const names = tradingNames()
+    const actors = { partner, manager, staff }
+    const everything = openDeadlines(p.db, partner, { includeOverdue: true, now: NOW })
+    expect(everything.length).toBeGreaterThan(DEADLINE_KINDS.length * 3 + EDGES.length)
+    expect(everything.some((r) => r.client.id === gone)).toBe(false)
+    // The whole open list, row for row, as the one open-deadline list gives it.
+    expect((await p.ok('partner', 'deadlines.list', { due: 'all', limit: 2000 })).rows).toEqual(everything)
+
+    const codes = [...new Set(everything.map((r) => r.client.code))]
+    const searches = [
+      '', '  –  ', 'alder', 'crusty loaf', 'café', 'cafe', 'élan studio', 'no 2', 'cedar ltd', 'ltd', 'former friends',
+      'accounts', 'ct600', 'vat return', 'self assessment', 'other deadline', 'year ending', '1 apr 2025 to 31 mar 2026', 'period ending 30 sep 2025',
+      'tax year 2025 26', 'tax month to', 'due', 'charity', 'window edge', 'edge 30', 'ref 3', 'no 3', 'zzz', ...codes
+    ]
+    // Every window and filter for the partner; some windows, the scope and their own chip for the others. The partner also searches each row's own period, name and short name.
+    const own = [...new Set(everything.flatMap((r) => [r.period, r.kindLabel, DEADLINE_KIND_INFO[r.kind].short]))]
+    const runs: Array<{ role: 'partner' | 'manager' | 'staff'; dues: readonly DueWindow[]; options: DoneOptions[]; searches: string[] }> = [
+      { role: 'partner', dues: DUE_WINDOWS, options: [{}, { kind: 'vat_return', assignee: manager.id }], searches },
+      { role: 'partner', dues: ['overdue', 'quarter'], options: [{ kind: 'other' }, { assignee: 'unassigned' }], searches },
+      { role: 'partner', dues: ['all'], options: [{}], searches: own },
+      { role: 'manager', dues: ['month', 'all'], options: [{}, { assignee: 'me' }], searches },
+      { role: 'staff', dues: ['week'], options: [{}, { assignee: 'me' }], searches }
+    ]
+    let found = 0
+    for (const run of runs) {
+      const all = openDeadlines(p.db, actors[run.role], { includeOverdue: true, now: NOW })
+      for (const due of run.dues) {
+        for (const o of run.options) {
+          for (const search of run.searches) {
+            const got = await p.ok(run.role, 'deadlines.list', { due, ...o, search })
+            const want = openInJs(all, names, actors[run.role], { due, ...o, search })
+            const label = JSON.stringify({ role: run.role, due, ...o, search })
+            expect(got.rows.map((r) => r.id), label).toEqual(want.ids)
+            expect(got.total, label).toBe(want.ids.length)
+            expect(got.facets, label).toEqual({ due: want.due, kinds: want.kinds, people: want.people, mine: want.mine, unassigned: want.unassigned })
+            found += got.total
+          }
+        }
+      }
+    }
+    expect(found).toBeGreaterThan(1000)
+    // The done view shows the same due-window counts.
+    const partners = openDeadlines(p.db, partner, { includeOverdue: true, now: NOW })
+    for (const o of [...runs[0].options, ...runs[1].options]) {
+      for (const search of searches) {
+        const done = await p.ok('partner', 'deadlines.list', { view: 'done', ...o, search })
+        expect(done.facets.due, JSON.stringify({ view: 'done', ...o, search })).toEqual(openInJs(partners, names, partner, { ...o, search }).due)
+      }
+    }
+
+    // Not vacuous: each window takes in the edges on its side, overdue ones included, and leaves out the former client's.
+    expect((await p.ok('partner', 'deadlines.list', { due: 'all', search: 'window edge' })).facets.due).toEqual({ overdue: 3, week: 6, month: 8, quarter: 10, all: 12 })
+    expect((await p.ok('partner', 'deadlines.list', { due: 'month', search: 'window edge' })).rows.map((r) => r.daysLeft)).toEqual([-400, -31, -1, 0, 1, 7, 8, 30])
+    expect(await p.ok('partner', 'deadlines.list', { due: 'all', search: 'former friends' })).toMatchObject({ rows: [], total: 0, facets: { due: { all: 0 } } })
+  })
+
+  it('works out the due windows against today in the UK, handed to SQL', async () => {
+    const days = ['2026-10-24', '2026-10-25', '2026-11-01', '2026-11-02', '2026-11-24', '2026-11-25', '2027-01-23', '2027-01-24']
+    const ids = days.map((dueDate) => insert({ clientId: cedar, kind: 'other', dueDate, title: `London day ${dueDate}` }))
+    const names = tradingNames()
+    // 23:30 UTC on Saturday 24 October 2026 is already Sunday the 25th in London (BST); 23:30 UTC on the 25th is still the 25th (GMT again); midnight UTC on the 26th is the 26th.
+    const at = [
+      { now: '2026-10-24T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 3, month: 5, quarter: 7, all: 8 } },
+      { now: '2026-10-25T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 3, month: 5, quarter: 7, all: 8 } },
+      { now: '2026-10-26T00:00:00Z', today: '2026-10-26', due: { overdue: 2, week: 4, month: 6, quarter: 8, all: 8 } }
+    ]
+    for (const t of at) {
+      const now = new Date(t.now)
+      p.setNow(now)
+      const all = openDeadlines(p.db, partner, { includeOverdue: true, now })
+      for (const due of DUE_WINDOWS) {
+        const got = await p.ok('partner', 'deadlines.list', { due, search: 'london day' })
+        expect(got.today, t.now).toBe(t.today)
+        expect(got.facets.due, t.now).toEqual(t.due)
+        const want = openInJs(all, names, partner, { due, search: 'london day' })
+        expect(got.rows.map((r) => r.id), JSON.stringify({ now: t.now, due })).toEqual(want.ids)
+        expect(got.facets.due).toEqual(want.due)
+      }
+    }
+    p.setNow(new Date(at[0].now))
+    expect((await p.ok('partner', 'deadlines.list', { due: 'week', search: 'london day' })).rows.map((r) => [r.id, r.daysLeft])).toEqual([
+      [ids[0], -1],
+      [ids[1], 0],
+      [ids[2], 7]
+    ])
+    expect((await p.ok('partner', 'deadlines.list', { due: 'overdue', search: 'london day' })).rows.map((r) => r.id)).toEqual([ids[0]])
+  })
+
+  it('counts and pages in SQL: 20,050 matching open deadlines total 20,050, page 2 starts where page 1 ends, and only a page is read', async () => {
+    // Deadline i: an 'other' deadline for Cedar (a manager's client), due from 100 days ago to 399 days ahead, a third of them the manager's.
+    p.db
+      .prepare(
+        `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+         INSERT INTO deadlines (client_id, kind, period_end, source, title, due_date, basis, origin, status, assignee_id, reference)
+         SELECT ?, 'other', date(?, '-100 days', '+' || (i % 500) || ' days'), 'bulk:' || i, 'Bulk return ' || i, date(?, '-100 days', '+' || (i % 500) || ' days'),
+           'Added for the test', 'manual', 'open', CASE WHEN i % 3 = 0 THEN ? END, 'REF ' || i
+         FROM n`
+      )
+      .run(20_050, cedar, TODAY, TODAY, manager.id)
+    type Stored = { id: number; dueDate: string; assigneeId: number | null }
+    const stored = p.db.prepare("SELECT id, due_date AS dueDate, assignee_id AS assigneeId FROM deadlines WHERE source LIKE 'bulk:%'").all() as Stored[]
+    expect(stored).toHaveLength(20_050)
+    const soonest = [...stored].sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.id - b.id))
+    const page = (rows: Stored[], offset: number, limit: number): number[] => rows.slice(offset, offset + limit).map((r) => r.id)
+    const within = (rows: Stored[], window: DueWindow): Stored[] => rows.filter((r) => inWindowInJs(daysBetween(TODAY, r.dueDate), window))
+    const dueOf = (rows: Stored[]): Record<DueWindow, number> => Object.fromEntries(DUE_WINDOWS.map((w) => [w, within(rows, w).length])) as Record<DueWindow, number>
+    const managers = soonest.filter((r) => r.assigneeId === manager.id)
+    expect(dueOf(stored)).toMatchObject({ all: 20_050 })
+    expect(dueOf(stored).overdue).toBeGreaterThan(0)
+
+    const first = await p.ok('manager', 'deadlines.list', { due: 'all', search: 'bulk return', limit: 2000 })
+    expect(first.total).toBe(20_050)
+    expect(first.rows.map((r) => r.id)).toEqual(page(soonest, 0, 2000))
+    expect(first.facets).toEqual({
+      due: dueOf(stored),
+      kinds: [{ kind: 'other', label: 'Other deadline', count: 20_050 }],
+      people: [{ id: manager.id, name: manager.name, count: managers.length }],
+      mine: managers.length,
+      unassigned: 20_050 - managers.length
+    })
+    const second = await p.ok('manager', 'deadlines.list', { due: 'all', search: 'bulk return', limit: 2000, offset: 2000 })
+    expect(second.total).toBe(20_050)
+    expect(second.rows.map((r) => r.id)).toEqual(page(soonest, 2000, 2000))
+    expect(new Set([...first.rows, ...second.rows].map((r) => r.id)).size).toBe(4000)
+    const last = await p.ok('manager', 'deadlines.list', { due: 'all', search: 'bulk return', limit: 2000, offset: 20_000 })
+    expect(last.rows.map((r) => r.id)).toEqual(page(soonest, 20_000, 2000))
+    expect(last.rows).toHaveLength(50)
+    expect(await p.ok('manager', 'deadlines.list', { due: 'all', search: 'bulk return', offset: 20_050 })).toMatchObject({ rows: [], total: 20_050 })
+
+    // A due window, a person's chip and the default page of 500 are counted and paged in SQL too.
+    const month = within(managers, 'month')
+    const mine = await p.ok('manager', 'deadlines.list', { due: 'month', search: 'bulk', assignee: 'me', offset: 1000 })
+    expect(mine.total).toBe(month.length)
+    expect(mine.rows.map((r) => r.id)).toEqual(page(month, 1000, 500))
+    expect(mine.facets.due).toEqual(dueOf(managers))
+    const overdue = within(soonest, 'overdue').filter((r) => r.assigneeId === null)
+    const unassigned = await p.ok('partner', 'deadlines.list', { due: 'overdue', kind: 'other', assignee: 'unassigned', search: 'bulk', limit: 100, offset: 100 })
+    expect(unassigned.total).toBe(overdue.length)
+    expect(unassigned.rows.map((r) => r.id)).toEqual(page(overdue, 100, 100))
+    expect(unassigned.rows.every((r) => r.daysLeft < 0 && r.urgency === 'overdue')).toBe(true)
+
+    // The scope still holds, and the done view counts the same open deadlines for its due windows.
+    expect((await p.ok('staff', 'deadlines.list', { due: 'all', search: 'bulk' })).total).toBe(0)
+    expect((await p.ok('manager', 'deadlines.list', { view: 'done', search: 'bulk return' })).facets.due).toEqual(dueOf(stored))
+
+    // Only a page of rows is read: every statement that reads deadlines' rows asks for a page, and the rest only count.
+    const prepare = vi.spyOn(p.db, 'prepare')
+    try {
+      for (const req of [{ due: 'all' as const }, { due: 'overdue' as const, search: 'bulk' }, { view: 'done' as const }]) await p.ok('manager', 'deadlines.list', req)
+      const read = prepare.mock.calls.map(([sql]) => String(sql)).filter((sql) => sql.includes('FROM deadlines d'))
+      const rows = read.filter((sql) => sql.includes('SELECT d.*'))
+      expect(rows).toHaveLength(3)
+      for (const sql of rows) expect(sql).toMatch(/LIMIT \? OFFSET \?$/)
+      for (const sql of read.filter((s) => !rows.includes(s))) expect(sql).toMatch(/count\(/)
+    } finally {
+      prepare.mockRestore()
+    }
   })
 })
 
