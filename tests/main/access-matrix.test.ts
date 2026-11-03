@@ -324,13 +324,6 @@ const ACCESS = {
 
 /** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
 const PENDING: readonly Channel[] = [
-  // P1.46: comms and references
-  'comms.conversations', 'comms.timeline', 'comms.get', 'comms.summary', 'comms.log', 'comms.update', 'comms.setFollowUp', 'comms.completeFollowUp',
-  'comms.delete', 'email.send', 'whatsapp.open', 'templates.merge', 'templates.suggest', 'documents.list', 'documents.add', 'documents.open',
-  'documents.showInFolder', 'documents.openFolder', 'documents.update', 'documents.delete', 'practice.overview', 'references.forClient',
-  'references.saveIdentifier', 'references.removeIdentifier', 'references.saveAuthorisation', 'references.removeAuthorisation',
-  'references.setAuthorisationCode', 'references.revealAuthorisationCode', 'references.lookup', 'vault.recordConsent', 'vault.recordConsents',
-  'vault.withdrawConsent', 'vault.saveLogin', 'vault.removeLogin', 'vault.removeSecret', 'vault.reveal',
   // P1.47: import, insights, analytics and integrations
   'import.preview', 'import.commit', 'import.undo', 'import.saveReport', 'import.previewPasswords', 'import.loadPasswords', 'data.catalogue',
   'data.rows', 'home.summary', 'activity.day', 'activity.health', 'notifications.list', 'notifications.count', 'notifications.refresh',
@@ -341,7 +334,7 @@ const PENDING: readonly Channel[] = [
 ]
 
 /** PENDING's length. Lower it in the commit that shortens the list; never raise it. */
-const PENDING_BASELINE = 70
+const PENDING_BASELINE = 34
 
 const access: Partial<Record<string, ChannelAccess>> = ACCESS
 const channels = Object.keys(CHANNELS) as Channel[]
