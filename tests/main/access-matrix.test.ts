@@ -365,6 +365,12 @@ const ACCESS = {
   'hmrcConnection.testConnection': 'no client data', // Hello World, tied to no client
   'hmrcConnection.testHeaders': 'no client data',
   'hmrcConnection.diagnostics': 'no client data', // totals and deprecations across the practice
+  // HMRC's sandbox tools (P8.18a): dummy test users, sandbox requests and a scenario, never a client's record
+  'hmrcSandbox.services': 'no client data',
+  'hmrcSandbox.createTestUser': 'no client data',
+  'hmrcSandbox.answerInvitation': 'no client data',
+  'hmrcSandbox.scenario': 'no client data',
+  'hmrcSandbox.setScenario': 'no client data',
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
 /**
