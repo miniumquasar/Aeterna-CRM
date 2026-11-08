@@ -1,12 +1,13 @@
 /**
  * The HMRC sandbox tool clients built on HmrcClient: Create Test User 1.0
- * (P8.18). A fake HTTP layer replays HMRC's answers (the fixtures below,
- * in the shapes of HMRC's Create Test User 1.0 response schemas, with
- * made-up values), the fraud headers come from a fake header set and the
+ * (P8.18) and Agent Authorisation Test Support 1.0 (P8.18e). A fake HTTP
+ * layer replays HMRC's answers (the fixtures below, in the shapes of
+ * HMRC's response schemas for the two APIs, with made-up values), the fraud headers come from a fake header set and the
  * tokens from fakes. Nothing reaches HMRC.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../../../src/main/db/connection'
+import { INVITATION_PATH, acceptInvitation, answerInvitation, rejectInvitation } from '../../../../src/main/integrations/hmrc/apis/agent-test-support'
 import {
   DEFAULT_SERVICES,
   SERVICES_PATH,
@@ -271,5 +272,98 @@ describe('Create Test User', () => {
   it('an individual named by first name only, and an organisation with no details, still read', () => {
     expect(readTestUser('individual', ['mtd-income-tax'], { userId: '1', password: 'p', individualDetails: { firstName: 'Ida' } }).name).toBe('Ida')
     expect(readTestUser('organisation', ['mtd-vat'], { userId: '1', password: 'p', organisationDetails: [] })).toMatchObject({ name: null, userFullName: null, emailAddress: null })
+  })
+})
+
+/** HMRC's Agent Authorisation Test Support answers (1.0): 204 with no body, and its 404, 409 and 403 with none either. */
+const SUPPORT = {
+  done: { status: 204 },
+  notFound: { status: 404 },
+  notFoundCoded: { status: 404, body: { code: 'NOT_FOUND', message: 'Invitation not found' } },
+  conflict: { status: 409 },
+  refused: { status: 403 },
+  notSubscribed: { status: 403, body: { code: 'RESOURCE_FORBIDDEN', message: 'The application is not subscribed to this API' } },
+  badAccept: { status: 406, body: { code: 'ACCEPT_HEADER_INVALID', message: 'The accept header is missing or invalid' } }
+} as const
+
+const ID = 'CS5AK7O8FPC43'
+
+describe('Agent Authorisation Test Support', () => {
+  it('accepts with an open PUT: no token, an empty body, version 1.0 pinned', async () => {
+    replies.push(SUPPORT.done)
+    const a = await acceptInvitation(client(), ID, { userId: 1 })
+    expect(a).toEqual({ action: 'accept', invitationId: ID, result: 'done', detail: 'HMRC accepted the authorisation request in the sandbox.' })
+    const [s] = sent
+    expect(s.url).toBe(`https://test-api.service.hmrc.gov.uk/agent-authorisation-test-support/invitations/${ID}`)
+    expect(s.init.method).toBe('PUT')
+    expect(s.init.body).toBe('')
+    expect(s.init.headers).toMatchObject({ Accept: 'application/vnd.hmrc.1.0+json', 'Gov-Client-Connection-Method': 'DESKTOP_APP_DIRECT' })
+    expect(s.init.headers).not.toHaveProperty('Authorization')
+    expect(s.init.headers).not.toHaveProperty('Content-Type')
+    expect(userTokenCalls + appTokenCalls).toBe(0)
+  })
+
+  it('rejects with an open DELETE and no body', async () => {
+    replies.push(SUPPORT.done)
+    const a = await rejectInvitation(client(), ID)
+    expect(a).toMatchObject({ action: 'reject', result: 'done', detail: 'HMRC rejected the authorisation request in the sandbox.' })
+    expect(sent[0].init.method).toBe('DELETE')
+    expect(sent[0].init.body).toBeUndefined()
+    expect(sent[0].init.headers).not.toHaveProperty('Authorization')
+  })
+
+  it("logs the path template, never the request's id", async () => {
+    replies.push(SUPPORT.done, SUPPORT.done)
+    await acceptInvitation(client(), ID, { userId: 1 })
+    await rejectInvitation(client(), ID, { userId: 1 })
+    expect(logRows().map((r) => [r.api, r.api_version, r.method, r.path_template, r.status, r.connection_id])).toEqual([
+      ['agent-authorisation-test-support', '1.0', 'PUT', INVITATION_PATH, 204, null],
+      ['agent-authorisation-test-support', '1.0', 'DELETE', INVITATION_PATH, 204, null]
+    ])
+    expect(JSON.stringify(logRows())).not.toContain(ID)
+  })
+
+  it("tells HMRC's 404, 409 and 403 apart, each with a sentence for the person", async () => {
+    replies.push(SUPPORT.notFound, SUPPORT.notFoundCoded, SUPPORT.conflict, SUPPORT.refused, SUPPORT.conflict, SUPPORT.refused)
+    expect(await acceptInvitation(client(), ID)).toMatchObject({ result: 'not-found', detail: 'HMRC has no authorisation request with that id.' })
+    expect(await acceptInvitation(client(), ID)).toMatchObject({ result: 'not-found' })
+    expect((await acceptInvitation(client(), ID)).result).toBe('conflict')
+    expect((await acceptInvitation(client(), ID)).result).toBe('refused')
+    expect(await rejectInvitation(client(), ID)).toMatchObject({ result: 'conflict', detail: expect.stringContaining('already accepted') })
+    expect(await rejectInvitation(client(), ID)).toMatchObject({ result: 'refused', detail: 'HMRC would not reject the authorisation request in its current state.' })
+    expect(sent).toHaveLength(6)
+  })
+
+  it('an application not subscribed to the API is thrown as a configuration problem, not read as the request refused', async () => {
+    replies.push(SUPPORT.notSubscribed)
+    await expect(acceptInvitation(client(), ID)).rejects.toMatchObject({ name: 'HmrcCallError', outcome: 'configuration' })
+  })
+
+  it('any other failure is thrown as the pipeline reports it, and a write is never retried', async () => {
+    replies.push(SUPPORT.badAccept)
+    await expect(acceptInvitation(client(), ID)).rejects.toMatchObject({ outcome: 'failed', hmrc: { code: 'ACCEPT_HEADER_INVALID' } })
+    replies.push({ status: 500 })
+    await expect(rejectInvitation(client(), ID)).rejects.toMatchObject({ outcome: 'outcome-unknown' })
+    expect(sent).toHaveLength(2)
+  })
+
+  it('a batch call goes as BATCH_PROCESS_DIRECT', async () => {
+    replies.push(SUPPORT.done)
+    await answerInvitation(client(), 'accept', ID, { kind: 'batch' })
+    expect(sent[0].init.headers).toMatchObject({ 'Gov-Client-Connection-Method': 'BATCH_PROCESS_DIRECT' })
+  })
+
+  it('trims the id, and refuses one that is not letters and digits before anything is sent', async () => {
+    replies.push(SUPPORT.done)
+    expect((await acceptInvitation(client(), `  ${ID} `)).invitationId).toBe(ID)
+    for (const bad of ['', '   ', 'CS5/../x', 'a b', 'x'.repeat(65)]) await expect(acceptInvitation(client(), bad)).rejects.toThrow('letters and digits only')
+    expect(sent).toHaveLength(1)
+  })
+
+  it('is the sandbox only: in production nothing is sent', async () => {
+    await expect(acceptInvitation(client('production'), ID)).rejects.toThrow('sandbox only')
+    await expect(rejectInvitation(client('production'), ID)).rejects.toThrow('sandbox only')
+    expect(sent).toHaveLength(0)
+    expect(logRows()).toHaveLength(0)
   })
 })
