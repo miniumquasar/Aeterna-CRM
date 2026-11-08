@@ -1,16 +1,18 @@
 /**
  * Client scoping for the import, insights, analytics and integrations
- * channels (GAP-SC-09, P1.47): the client-scoped import.*, data.*,
+ * channels (GAP-SC-09, P1.47, P1.47d): the client-scoped import.*, data.*,
  * activity.day, calendar.range, risk.*, forecast.get, reports.*,
- * companiesHouse.* and assistant.* channels, called as a member of staff
+ * companiesHouse.*, assistant.* and notifications.* channels, home.summary
+ * and activity.health, called as a member of staff
  * the client isn't assigned to, as the one it is, as a manager and as a
  * partner (proveClientScoping(), tests/helpers/access.ts). Forecast and
  * Reports are for managers and partners (OD-3 (a)), so both members of staff
  * are refused them. What a call
  * needs is arranged on the client through the channels, signed in as a
- * partner, except a deadline whose dates a test chooses and a change
- * Companies House noticed, written to their tables as the rules and the
- * watch write them.
+ * partner, except a deadline whose dates a test chooses, a change
+ * Companies House noticed and a done notice an earlier version of the app
+ * could leave on the outsider's bell, written to their tables as the rules,
+ * the watch and the checks write them.
  *
  * The workbook import is the made-up master workbook (tests/fixtures), on
  * its own day, for partners only (OD-4 (b)), so both members of staff and
@@ -24,8 +26,10 @@
  * company number only to someone who may see it (P1.47b, pinned below), and
  * a notice about a client leaves the bell of the member of staff it moved
  * from, so the notifications channels and the counts on Home and Activity
- * no longer show it to them (P1.47c, pinned below); both stay pending in the
- * access matrix until P1.47d proves them. Made-up data only.
+ * no longer show it to them (P1.47c, pinned below). P1.47d proves both here,
+ * the bell's channels with a second route in which the client has moved from
+ * the outsider to Sam Staff, which empties the access matrix's pending list.
+ * Made-up data only.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
@@ -212,6 +216,66 @@ const noticed = (k: ScopeKit): void => {
 /** A conversation Sam Staff had with the assistant about the client. */
 const conversation = async (k: ScopeKit): Promise<number> => (await seed(k, 'assistant.chat', { message: 'Made-up: what is due for this client?', clientId: k.clientId }, 'staff')).conversationId
 
+// ── The bell, Home and Activity ──
+
+/** The checks the app runs on a timer: deadlines and tasks, AML reviews, authorisations. */
+const checks = (k: ScopeKit): void => {
+  refreshNotifications(k.db, k.now())
+  reviewNotices(k.db, k.now())
+  authorisationNotices(k.db, k.now())
+}
+
+/** The ids of the notices about the client, on anyone’s bell, open or done. */
+const noticesAbout = (k: ScopeKit): number[] => (k.db.prepare('SELECT id FROM notifications WHERE client_id = ? ORDER BY id').all(k.clientId) as Array<{ id: number }>).map((r) => r.id)
+
+/**
+ * Something about the client for the bell: a deadline due on 10 Nov 2026,
+ * Sam Staff’s as the client is, and a task on it due today that no one is
+ * given, the managers’ and partners’. With `moved`, the client was the
+ * outsider’s when the checks first ran, so his bell told him of the
+ * deadline, and has since been given to Sam; the task comes after. With
+ * `checked`, the checks run (again) at the end; without it the call is to
+ * raise the notices.
+ */
+async function onTheBell(k: ScopeKit, { moved = false, checked = true }: { moved?: boolean; checked?: boolean } = {}): Promise<void> {
+  if (moved) await seed(k, 'clients.assign', { ids: [k.clientId], userId: OUTSIDER.id })
+  k.db.prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin) VALUES (?, 'other', '2026-08-31', '2026-11-10', 'Made up for a test.', 'manual')").run(k.clientId)
+  if (moved) {
+    checks(k)
+    if (!(await seed(k, 'notifications.list', { view: 'open' }, 'outsider')).some((n) => n.client?.id === k.clientId)) throw new Error('The outsider’s bell held no notice about the client before it moved, so the route proves nothing.')
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: actorFor('staff').id })
+  }
+  await seed(k, 'tasks.save', { values: { title: 'Made-up: chase the bank statements', clientId: k.clientId, dueDate: '2026-11-02' } })
+  if (checked) checks(k)
+}
+
+/**
+ * A done notice about the client on the caller’s own bell, for
+ * notifications.reopen: one they marked done themselves, or, for the
+ * outsider, the one retired when the client moved from him, else one
+ * written to the table as an earlier version of the app could leave it.
+ */
+async function doneNotice(k: ScopeKit, who: Caller, moved: boolean): Promise<number> {
+  await onTheBell(k, { moved })
+  if (who === 'outsider') {
+    const left = (await seed(k, 'notifications.list', { view: 'done' }, who)).find((n) => n.client?.id === k.clientId)
+    if (left) return left.id
+    if (moved) throw new Error('The notice retired when the client moved isn’t on the outsider’s done list.')
+    const at = k.now().toISOString()
+    return Number(
+      k.db
+        .prepare("INSERT INTO notifications (recipient_id, kind, severity, title, client_id, done_at, done_reason, created_at, updated_at) VALUES (?, 'deadlines.due', 'warning', 'Made-up: Other deadline due', ?, ?, 'dismissed', ?, ?)")
+        .run(OUTSIDER.id, k.clientId, at, at, at).lastInsertRowid
+    )
+  }
+  const mine = (await seed(k, 'notifications.list', { view: 'open' }, who)).find((n) => n.client?.id === k.clientId)
+  if (!mine) throw new Error(`The ${who}’s bell held no notice about the client to mark done.`)
+  await seed(k, 'notifications.markDone', { ids: [mine.id] }, who)
+  return mine.id
+}
+
+const aboutTheClient = (list: ReadonlyArray<{ client: { id: number } | null }>, k: ScopeKit): boolean => list.some((n) => n.client?.id === k.clientId)
+
 proveClientScoping({
   // ── The workbook import ──
   'import.preview': { arrange: async (k) => ({ token: await chosen(k) }), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
@@ -344,7 +408,40 @@ proveClientScoping({
   },
   'assistant.conversation': { arrange: async (k) => ({ id: await conversation(k) }), shows: 'refused' },
   'assistant.deleteConversation': { arrange: async (k) => ({ id: await conversation(k) }), shows: 'refused' },
-  'assistant.briefing': { arrange: (k) => ({ kind: 'client', clientId: k.clientId }), shows: 'refused' }
+  'assistant.briefing': { arrange: (k) => ({ kind: 'client', clientId: k.clientId }), shows: 'refused' },
+
+  // ── Companies House's look-ups: the client holding the number named only to someone who may see it ──
+  'companiesHouse.search': {
+    arrange: async (k) => {
+      await onTheRegister(k)
+      return { query: 'alpha' }
+    },
+    shows: (rows, k) => rows.some((r) => r.client?.id === k.clientId)
+  },
+  'companiesHouse.company': {
+    arrange: async (k) => {
+      await onTheRegister(k)
+      return { companyNumber: '01234567' }
+    },
+    shows: (company, k) => company.client?.id === k.clientId
+  },
+
+  // ── The bell, and its counts on Home and Activity: each person's own notices, none about a client they may not see ──
+  'notifications.list': { arrange: async (k) => (await onTheBell(k), { view: 'open' }), shows: aboutTheClient },
+  'notifications.count': { arrange: (k) => onTheBell(k), shows: (counts) => counts.open > 0 },
+  'notifications.refresh': { arrange: (k) => onTheBell(k, { checked: false }), shows: (r, k) => aboutTheClient(r.created, k) },
+  'notifications.markRead': { arrange: (k) => onTheBell(k), shows: (counts) => counts.open > 0 },
+  // The ids of every notice about the client, whoever's bell it is on: a person marks done only their own.
+  'notifications.markDone': {
+    arrange: async (k) => {
+      await onTheBell(k)
+      return { ids: noticesAbout(k) }
+    },
+    shows: (r) => r.done > 0
+  },
+  'notifications.reopen': { arrange: async (k, who) => ({ id: await doneNotice(k, who, false) }), shows: 'refused' },
+  'home.summary': { arrange: (k) => onTheBell(k), shows: (summary) => summary.notifications.open > 0 },
+  'activity.health': { arrange: (k) => onTheBell(k), shows: (health) => health.notifications.open > 0 }
 })
 
 describe('client scoping, by a second route', () => {
@@ -400,6 +497,25 @@ describe('client scoping, by a second route', () => {
       },
       shows: (briefing, k) => briefing.context.includes(nameOf(k))
     }))
+
+  // The client was the outsider's when the checks ran, and has since been given to Sam Staff (P1.47c).
+  it('the bell, Home and Activity keep a member of staff to the clients assigned to them once a client has moved from them', async () => {
+    const moved = { moved: true }
+    await checkClientScoping('notifications.list', { arrange: async (k) => (await onTheBell(k, moved), { view: 'open' }), shows: aboutTheClient })
+    await checkClientScoping('notifications.count', { arrange: (k) => onTheBell(k, moved), shows: (counts) => counts.open > 0 })
+    await checkClientScoping('notifications.refresh', { arrange: (k) => onTheBell(k, { ...moved, checked: false }), shows: (r, k) => aboutTheClient(r.created, k) })
+    await checkClientScoping('notifications.markRead', { arrange: (k) => onTheBell(k, moved), shows: (counts) => counts.open > 0 })
+    await checkClientScoping('notifications.markDone', {
+      arrange: async (k) => {
+        await onTheBell(k, moved)
+        return { ids: noticesAbout(k) }
+      },
+      shows: (r) => r.done > 0
+    })
+    await checkClientScoping('notifications.reopen', { arrange: async (k, who) => ({ id: await doneNotice(k, who, true) }), shows: 'refused' })
+    await checkClientScoping('home.summary', { arrange: (k) => onTheBell(k, moved), shows: (summary) => summary.notifications.open > 0 })
+    await checkClientScoping('activity.health', { arrange: (k) => onTheBell(k, moved), shows: (health) => health.notifications.open > 0 })
+  })
 })
 
 // A look-up on the register names the client already holding the number only to someone who may see it (P1.47b).
@@ -426,12 +542,6 @@ describe('Companies House’s look-ups', () => {
 
 // A notice about a client leaves the bell of the member of staff it moved from (P1.47c).
 describe('the bell, once a client has moved', () => {
-  /** The checks the app runs on a timer: deadlines and tasks, AML reviews, authorisations. */
-  const checks = (k: ScopeKit): void => {
-    refreshNotifications(k.db, k.now())
-    reviewNotices(k.db, k.now())
-    authorisationNotices(k.db, k.now())
-  }
   const about = async (k: ScopeKit, who: Caller, view: 'open' | 'done' = 'open') =>
     (await seed(k, 'notifications.list', { view }, who)).filter((n) => n.client?.id === k.clientId).map((n) => ({ id: n.id, title: n.title, doneReason: n.doneReason }))
   const counts = async (k: ScopeKit, who: Caller) => ({

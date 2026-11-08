@@ -362,8 +362,8 @@ transparency; the choice is saved for the user on this PC.
 - `tests/main/access-matrix.test.ts`: every channel classified for client access (public, no
   client data, client-scoped), a public or no-client-data one by its entry in `ACCESS`, a
   client-scoped one by the `proveClientScoping()` fixture that proves it (`tests/helpers/access.ts`,
-  `tests/main/access/`); the client-scoped channels no fixture proves yet held in a pending list
-  that may only shrink.
+  `tests/main/access/`); the pending list of client-scoped channels no fixture proves is empty
+  since P1.47d (baseline 0), so a client-scoped channel without a fixture fails.
 - `tests/renderer/slots.test.tsx`: every route's screen, settings section, client-file tab and
   setup step loads and draws.
 - `e2e/`: Playwright `_electron` smoke over every route in Day and Night, then every client-file

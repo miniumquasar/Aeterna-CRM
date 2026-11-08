@@ -17,11 +17,11 @@
  * The client-scoped entries ACCESS already holds stay (P1.42), and an entry
  * that calls a proved channel public or no client data fails. A channel with
  * neither an entry nor a fixture fails. A task that retires a channel takes
- * out its entry or its fixture. The client-scoped channels no fixture proves
- * yet keep their entries and wait in PENDING (P1.43 to P1.47d): proving one
- * takes it out of PENDING and lowers PENDING_BASELINE in the same commit, and
- * nothing may raise the baseline (docs/06_Plan.md, rule 8), so a new
- * client-scoped channel comes with its fixture.
+ * out its entry or its fixture. The client-scoped channels P1.42 found
+ * unproved waited in PENDING until P1.43 to P1.47d proved them; it has been
+ * empty since P1.47d, its baseline 0, and nothing may raise the baseline
+ * (docs/06_Plan.md, rule 8), so a client-scoped channel no fixture proves
+ * fails, and a new one comes with its fixture.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
@@ -348,17 +348,15 @@ const ACCESS = {
   'hmrcConnection.diagnostics': 'no client data', // totals and deprecations across the practice
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
-/** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
-const PENDING: readonly Channel[] = [
-  // P1.47d: Companies House's search and company page, once they name another client only to someone who may see it (P1.47b)
-  'companiesHouse.search', 'companiesHouse.company',
-  // P1.47d: the bell, Home and Activity, once a notice about a client leaves the bell of the person it moved from (P1.47c)
-  'notifications.list', 'notifications.count', 'notifications.refresh', 'notifications.markRead', 'notifications.markDone', 'notifications.reopen',
-  'home.summary', 'activity.health',
-]
+/**
+ * The client-scoped channels no fixture proves yet, by the task that is to
+ * prove them. Empty since P1.47d: every client-scoped channel is proved, so a
+ * new one comes with its fixture. It may only shrink.
+ */
+const PENDING: readonly Channel[] = []
 
 /** PENDING's length. Lower it in the commit that shortens the list; never raise it. */
-const PENDING_BASELINE = 10
+const PENDING_BASELINE = 0
 
 /** What the matrix checks: the contract's channels, the entries in ACCESS, what the fixtures prove, and the pending list. */
 interface Matrix {

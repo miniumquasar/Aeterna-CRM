@@ -86,8 +86,13 @@ export interface ScopeKit {
 }
 
 export interface ScopeFixture<C extends Channel> {
-  /** Seeds what the call needs on `kit.clientId` and gives the request. Runs signed out; sign in to arrange through channels. */
-  arrange(kit: ScopeKit): Req<C> | Promise<Req<C>>
+  /**
+   * Seeds what the call needs on `kit.clientId` and gives the request. Runs
+   * signed out; sign in to arrange through channels. `who` is the caller the
+   * request is for, so it can name a record of their own (a done notice on
+   * their own bell, for notifications.reopen).
+   */
+  arrange(kit: ScopeKit, who: Caller): Req<C> | Promise<Req<C>>
   /**
    * 'refused' for a single record or a change: the outsider is refused
    * forbidden or not_found. Otherwise whether an answer shows the client's
@@ -147,7 +152,7 @@ export async function checkClientScoping<C extends Channel>(channel: C, fixture:
   for (const who of CALLERS) {
     register()
     const kit = scopeKit(fixture.at)
-    const req = await fixture.arrange(kit)
+    const req = await fixture.arrange(kit, who)
     kit.signInAs(who)
     const audited = kit.ipc.auditCount()
     const r = await kit.ipc.call(channel, req)
