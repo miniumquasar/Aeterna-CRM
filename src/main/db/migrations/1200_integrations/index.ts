@@ -8,5 +8,6 @@ import { migration1201CompaniesHouse } from './1201_companies_house'
 import { migration1202Assistant } from './1202_assistant'
 import { migration1203ConversationClient } from './1203_conversation_client'
 import { migration1210HmrcConnections } from './1210_hmrc_connections'
+import { migration1211HmrcApiLog } from './1211_hmrc_api_log'
 
-export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections]
+export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog]
