@@ -2,10 +2,14 @@
  * The licence channels through the real registry: who may do what (and that
  * People's role words say the same), the
  * read-only gate refusing every write channel centrally (and letting
- * licence entry through, which is how read-only ends), the audit entries,
+ * licence entry through, which is how read-only ends), the pinned list of
+ * what stays open while read-only and 01_PRD.md §6.3's table read beside
+ * it (OD-6 (b)), the audit entries,
  * the event that makes every screen re-read, the wizard's step, the Paste
  * key button, the person-link check and the title bar's licence holder.
  */
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ROLE_DESCRIPTIONS } from '@shared/contracts/auth'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
@@ -13,6 +17,7 @@ import type { Role } from '@shared/domain/roles'
 import { personLinks, resetPersonLinkChecks } from '@main/auth/person-links'
 import { createSession } from '@main/auth/service'
 import { bindSession } from '@main/ipc/context'
+import { clearHandlers, handle } from '@main/ipc/registry'
 import { clearSetupProbes } from '@main/auth/setup-state'
 import { isReadOnly } from '@main/licence/gate'
 import { setClipboardReader, setLicenceService } from '@main/licence/runtime'
@@ -164,6 +169,157 @@ describe('read-only', () => {
     c.days(61)
     signIn('partner')
     expect(await ipc.call('licence.chooseTrial', undefined)).toMatchObject({ ok: false, error: { code: 'conflict', message: expect.stringContaining('ended on 30 Nov 2026') } })
+  })
+})
+
+/**
+ * Every channel flagged allowWhenReadOnly, by the row of 01_PRD.md §6.3's
+ * table that names it (OD-6 (b): the policy lists exactly what stays open;
+ * GAP-11). A flag added or taken away fails here until this list and that
+ * table follow it; the same task changes the src/shared/contracts/licence.ts
+ * header, and tools/licence-generator/README.md and docs/ADMIN-GUIDE.md §5,
+ * which put it in the firm's words.
+ */
+const OPEN_WHEN_READ_ONLY: ReadonlyArray<{ row: string; channels: readonly Channel[] }> = [
+  {
+    row: 'Sign-in, sign-out, invitations, password changes, setup',
+    channels: [
+      'auth.signIn',
+      'auth.completePasswordChange',
+      'auth.signOut',
+      'auth.activity',
+      'auth.reauth',
+      'auth.acceptInvite',
+      'account.changePassword',
+      'account.setIdle',
+      'setup.saveFirm',
+      'setup.createFirstPartner',
+      'setup.progress',
+      'setup.finish'
+    ]
+  },
+  {
+    row: 'People management',
+    channels: [
+      'people.invite',
+      'people.renewInvite',
+      'people.cancelInvite',
+      'people.update',
+      'people.setRole',
+      'people.setAccess',
+      'people.unlock',
+      'people.resetPassword',
+      'people.remove',
+      'people.setIdlePolicy'
+    ]
+  },
+  { row: 'Firm details', channels: ['firm.update'] },
+  {
+    row: 'Backups and restore, recovery sheet, the start-up unlock window',
+    channels: [
+      'backup.create',
+      'backup.test',
+      'backup.delete',
+      'backup.saveSettings',
+      'backup.chooseFolder',
+      'backup.restore',
+      'backup.restoreFile',
+      'backup.cancelRestore',
+      'backup.restartToRestore',
+      'recovery.savePdf',
+      'recovery.print',
+      'unlock.submit',
+      'unlock.quit'
+    ]
+  },
+  { row: 'Licence entry and trial', channels: ['licence.activate', 'licence.chooseTrial'] },
+  {
+    row: 'Appearance, notifications and notification settings',
+    channels: ['appearance.set', 'notifications.refresh', 'notifications.markRead', 'notifications.markDone', 'notifications.reopen', 'notifications.saveSettings']
+  },
+  {
+    row: 'Exports and prints',
+    channels: ['audit.exportCsv', 'risk.exportCsv', 'reports.exportPdf', 'invoices.print', 'invoices.savePdf', 'import.saveReport']
+  },
+  {
+    row: 'Reveals; vault unlock, passphrase change, permission withdrawal',
+    channels: ['clients.reveal', 'aml.reveal', 'vault.reveal', 'references.revealAuthorisationCode', 'vault.unlock', 'vault.changePassphrase', 'vault.withdrawConsent']
+  }
+]
+
+const ROOT = resolve(__dirname, '../../..')
+/** A channel (`area.name`) or a channel family (`area.*`), as the policy table writes them in code spans. */
+const CHANNEL_NAME = /^[a-z][a-zA-Z0-9]*\.(?:\*|[a-z][a-zA-Z0-9]*)$/
+
+/** 01_PRD.md §6.3's table, row by row: the channels and families each column names in code spans. */
+function policyRows(): Array<{ open: string[]; refused: string[] }> {
+  const doc = readFileSync(join(ROOT, 'docs/01_PRD.md'), 'utf8')
+  const start = doc.indexOf('\n### 6.3 ')
+  const end = doc.indexOf('\n### ', start + 1)
+  if (start < 0 || end < 0) throw new Error('01_PRD.md has no §6.3 to read the read-only policy from.')
+  const names = (cell = ''): string[] => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((span) => CHANNEL_NAME.test(span))
+  return doc
+    .slice(start, end)
+    .split('\n')
+    .filter((line) => line.startsWith('|'))
+    .slice(2)
+    .map((row) => {
+      const [, open, refused] = row.split('|')
+      return { open: names(open), refused: names(refused) }
+    })
+}
+
+/** The write channels a name in the policy stands for: the channel itself, or every write of its area. */
+function writesNamed(name: string): Channel[] {
+  return name.endsWith('.*') ? writeChannels.filter((c) => c.startsWith(name.slice(0, -1))) : writeChannels.filter((c) => c === name)
+}
+
+const sorted = (channels: readonly string[]): string[] => [...channels].sort()
+
+describe('what stays open while read-only (OD-6 (b); 01_PRD.md §6.3)', () => {
+  const pinned = OPEN_WHEN_READ_ONLY.flatMap((r) => r.channels)
+  const change = 'change 01_PRD.md §6.3, this list and the licence.ts header together (OD-6 (b))'
+
+  it('is the pinned list: every channel flagged allowWhenReadOnly, and no other', () => {
+    expect(new Set(pinned).size, 'a channel is pinned twice').toBe(pinned.length)
+    const flagged = (Object.keys(CHANNELS) as Channel[]).filter((c) => CHANNELS[c].allowWhenReadOnly)
+    expect(sorted(flagged), `the flags and the pinned list differ: ${change}`).toEqual(sorted(pinned))
+  })
+
+  it('is what 01_PRD.md §6.3 lists as still allowed, row by row', () => {
+    const rows = policyRows()
+    expect(rows.length, 'the table’s rows and the pinned list’s rows differ').toBe(OPEN_WHEN_READ_ONLY.length)
+    rows.forEach((row, i) => {
+      const { row: words, channels } = OPEN_WHEN_READ_ONLY[i]
+      for (const name of row.open) expect(writesNamed(name), `§6.3 names ${name}, which is no write channel`).not.toEqual([])
+      expect(sorted(row.open.flatMap(writesNamed)), `§6.3's row “${words}”: ${change}`).toEqual(sorted(channels))
+    })
+  })
+
+  it('leaves refused what 01_PRD.md §6.3 lists as refused', () => {
+    const named = policyRows().flatMap((r) => r.refused)
+    // Email, Companies House, the assistant, billing numbering, practice identifiers, the vault's set-up and the import.
+    expect(named.length).toBeGreaterThanOrEqual(7)
+    for (const name of named) {
+      const writes = writesNamed(name)
+      expect(writes, `§6.3 names ${name} as refused, which is no write channel`).not.toEqual([])
+      expect(writes.filter((c) => CHANNELS[c].allowWhenReadOnly), `§6.3 names ${name} as refused, but it is flagged allowWhenReadOnly`).toEqual([])
+    }
+  })
+
+  it('is what the gate lets past after the trial, and every other write is refused', async () => {
+    const { ipc, clock: c, signIn } = practice()
+    c.days(61)
+    signIn('partner')
+    expect(isReadOnly()).toBe(true)
+    // A stand-in behind every write, so only the gate decides and nothing real runs (a restart, a sign-out).
+    clearHandlers()
+    for (const channel of writeChannels) handle(channel, () => ({ reached: true }) as never)
+    const open = new Set<string>(pinned)
+    for (const channel of writeChannels) {
+      const r = await ipc.call(channel, {} as never)
+      expect(r.ok ? 'reached' : r.error.code, channel).toBe(open.has(channel) ? 'reached' : 'read_only')
+    }
   })
 })
 

@@ -582,19 +582,21 @@ Every write channel is refused centrally with `read_only` unless flagged `allowW
 | Sign-in, sign-out, invitations, password changes, setup (`auth.*`, `account.*`, `setup.*`) | Every client, deadline, HMRC, AML, task, WIP, invoice, receipt, communication, document and template change |
 | People management (`people.*`) | Email settings, test email, Microsoft 365 sign-in (`email.*`) |
 | Firm details (`firm.update`) | Companies House settings and checks (`companiesHouse.*`) |
-| Backups and restore (`backup.*`), recovery sheet (`recovery.*`) | Assistant chat, settings and model download (`assistant.*`) |
+| Backups and restore (`backup.*`), recovery sheet (`recovery.*`), the start-up unlock window (`unlock.*`) | Assistant chat, settings and model download (`assistant.*`) |
 | Licence entry and trial (`licence.activate`, `licence.chooseTrial`) | Billing numbering (`billing.saveSettings`) |
-| Appearance, notifications and notification settings | Practice identifiers (`practice.*`) |
-| Exports and prints: audit CSV, risk CSV, practice report PDF, invoice print/PDF, import report | Vault set-up, storing logins, printing the passphrase sheet |
-| Reveals: `clients.reveal`, `aml.reveal`, `vault.reveal`, `references.revealAuthorisationCode`; vault unlock, passphrase change, permission withdrawal | Import commit and undo |
+| Appearance (`appearance.set`), notifications and notification settings (`notifications.*`) | Practice identifiers (`practice.*`) |
+| Exports and prints: audit CSV (`audit.exportCsv`), risk CSV (`risk.exportCsv`), practice report PDF (`reports.exportPdf`), invoice print/PDF (`invoices.print`, `invoices.savePdf`), import report (`import.saveReport`) | Vault set-up, its government sign-in switch, storing logins, printing the passphrase sheet (`vault.setUp`, `vault.setGovernmentSignIn`, `vault.saveLogin`, `vault.printSheet`, `vault.saveSheetPdf`) |
+| Reveals: `clients.reveal`, `aml.reveal`, `vault.reveal`, `references.revealAuthorisationCode`; vault unlock, passphrase change, permission withdrawal (`vault.unlock`, `vault.changePassphrase`, `vault.withdrawConsent`) | Import commit and undo (`import.commit`, `import.undo`) |
+
+**Pinned (P1.55).** `tests/main/licence/handlers.test.ts` reads this table. The channels and families (`area.*`: every write channel of the area) named in code in the left column are exactly the channels flagged `allowWhenReadOnly`, row by row as the test's pinned list groups them, and read-only lets each of them past the gate and refuses every other write. Nothing named in the right column is flagged, and each name there is a write channel the code has. A flag added or taken away changes this table, the pinned list and the `licence.ts` header in the same task; a target below joins the table when its task flags the channel.
 
 **Target (Phase 5, P5.23).** `import.revealHeld` (a look) and `import.discardHeld` (deleting held personal data) join the allowed-while-read-only list; `import.attributeHeld`, `deadlines.setHistoric` and `deadlines.sweep` are refused (`docs/07_Onboarding_Corrections.md` §10).
 
 **Target (OD-37; P8.14a, P8.16c).** Two HMRC channels join the allowed-while-read-only list, and P1.55's pinned list in `tests/main/licence/handlers.test.ts`: **`hmrcConnection.disconnect`** (forgetting the practice's HMRC tokens on this PC) and **`hmrcApiLog.export`** (the HMRC API log, an export like the audit CSV). Every other HMRC write is refused: connect and reconnect, the settings and environment, syncing and refreshing, the feed setting, sign-off and held changes, requesting, cancelling or withdrawing an authorisation, preparing or filing a VAT return, and Pay now. No HMRC sync starts while read-only; a look already running finishes the call in flight, saves a refresh token HMRC has already rotated, and stops. The new deadline writes (`deadlines.add`, `.edit`, `.revertToRules`, `.remove`, `.stop`, `.undoStop`) and `accountingPeriods.save` and `.remove` are refused too (§4.6). On the trial, HMRC connects to the sandbox only; a production connection needs an entered licence.
 
-**GAP-11 (policy versus code).** The policy says "sign-in, backups, settings and licence entry keep working" (`src/shared/contracts/licence.ts` header; `tools/licence-generator/README.md`; `docs/ADMIN-GUIDE.md` §5). In code, several settings are refused: email, Companies House, assistant, billing numbering, practice identifiers and vault set-up. **Required:** either flag those settings `allowWhenReadOnly` or change the policy text to list exactly what stays open.
+**GAP-11 (policy versus code).** The policy said "sign-in, backups, settings and licence entry keep working" (`src/shared/contracts/licence.ts` header; `tools/licence-generator/README.md`; `docs/ADMIN-GUIDE.md` §5, before P1.54). In code, several settings are refused: email, Companies House, assistant, billing numbering, practice identifiers and vault set-up. **Required:** either flag those settings `allowWhenReadOnly` or change the policy text to list exactly what stays open.
 
-**Owner decision OD-6 (2 Nov 2026, `06_Plan.md`): (b).** The policy text lists exactly what stays open while read-only (GAP-11); the settings the code refuses stay refused.
+**Owner decision OD-6 (2 Nov 2026, `06_Plan.md`): (b).** The policy text lists exactly what stays open while read-only (GAP-11); the settings the code refuses stay refused. **Done (P1.54): the words follow the code.** The `licence.ts` header lists what stays open, as the table above does, with each channel or channel family, and names the settings that are refused (email with its test email and Microsoft 365 sign-in, Companies House, the assistant, billing numbering and defaults, practice identifiers, and the vault's set-up, government sign-in switch and passphrase sheet); `tools/licence-generator/README.md` and `docs/ADMIN-GUIDE.md` §5 say the same in the firm's words, and `src/main/licence/gate.ts` points to the header. **Done (P1.55):** the test above pins the flagged channels against this table. `docs/legal/EULA.md` §2.4 still says settings keep working: it is a draft left for the solicitor's review (GAP-01).
 
 ### 6.4 Keys and loophole defences
 
@@ -745,7 +747,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-08 | Import route partner-only; preview manager-allowed | One rule: done, main refuses managers (OD-4 (b); P1.52) |
 | GAP-09 | No cross-installation view of crashes or problems | Opt-in support bundle |
 | GAP-10 | Refund policy not set | Decide and publish |
-| GAP-11 | Read-only refuses several settings the policy says stay open | Align flags or policy text |
+| GAP-11 | Read-only refused several settings the policy said stay open | Align flags or policy text: done, the policy text lists what stays open (OD-6 (b); P1.54), and a test pins the flagged channels against §6.3 (P1.55) |
 | GAP-12 | CI never run; real-Windows install checks not done; unsigned | Run CI; Windows 10/11 checks; signing when a certificate exists |
 | GAP-13 | Level 6 pilot, performance and drills not recorded | Run and record before public release |
 | GAP-14 | Database key protected only by Windows account access | Evaluate DPAPI / OS keychain wrapping |

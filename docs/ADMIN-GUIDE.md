@@ -35,7 +35,15 @@ The vault holds clients' government sign-ins and codes (HMRC, Companies House an
 Everyone sees the licence; a partner or a manager enters the key or chooses the free trial. Every new installation has a 60-day free trial with every feature. A licence is one per firm, on any number of the firm's PCs, for £175 a year; the key names the firm and the days it covers, and is checked on the PC with no internet connection.
 
 - Enter the key on every PC (the same key). The licensed firm's name shows in the title bar, on reports and on exports.
-- From 30 days before the end a banner and a daily notification remind you. After the end there are 3 days of grace, then the app is read-only: everything can still be viewed, printed, exported and backed up, and settings, people and the licence can still be changed, but nothing else can be added or changed until a key is entered.
+- From 30 days before the end a banner and a daily notification remind you. After the end there are 3 days of grace, then the app is read-only until a key is entered: everything can still be viewed, and only these keep working:
+  - signing in and out, accepting an invitation, and Settings → Your sign-in (your password and when you are signed out);
+  - Settings → People (invitations included), Firm details, Appearance and Notifications, and working through your notifications;
+  - Settings → Backups: backing up, restoring and the recovery sheet;
+  - Settings → Licence: entering a key or choosing the trial;
+  - the exports and prints: the audit log CSV, the risk CSV, the practice report, an invoice's print and PDF, and the import report;
+  - showing an NI number, a Companies House authentication code, an ID document number, an agent authorisation code or a stored login; opening the vault, changing its passphrase, and withdrawing a client's permission.
+
+  Everything else is refused, the other settings with it: Settings → Email (with the test email and the Microsoft 365 sign-in), Companies House and Assistant; Billing's invoice numbering and defaults; the practice's identifiers on Practice details; and, in Settings → Vault, setting the vault up, the government sign-in switch and the passphrase sheet. Storing a login and recording a client's permission are refused too.
 - A renewal starts when the current licence ends, so renewing early never loses time; a renewal after a lapse still gives a full year.
 - Setting the clock back doesn't help: the latest time the app has seen is remembered. Deleting the app's data doesn't restart the trial.
 

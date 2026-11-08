@@ -116,8 +116,10 @@ schema and these contracts.
   days covered (every field signed); renewal stacks — a key starts at the later of the current
   expiry and its issue date, so paying early never loses time and paying after a lapse still
   gives a full year; reminder banner and one desktop notification a day from 30 days; 3 days'
-  grace after expiry with a banner, then read-only (everything viewable and exportable, backups,
-  settings and licence entry still open; every write channel refused centrally); the latest time
+  grace after expiry with a banner, then read-only (everything viewable; only the list in
+  `01_PRD.md` §6.3 and the `licence.ts` header still open: sign-in, people and the firm's
+  details, backups, licence entry, appearance and notifications, exports and prints, reveals;
+  the other settings and every other write channel refused centrally); the latest time
   ever seen sealed, so winding the clock back adds nothing; trial state sealed in three places
   plus a marker outside the data folder (Windows registry, macOS Library), so deleting app data
   doesn't restart the trial; revocation list shipped with each release; the licensed firm's name
