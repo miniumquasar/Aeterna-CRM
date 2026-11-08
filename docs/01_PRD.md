@@ -66,7 +66,7 @@ There is no web server, no HTTP API and no multi-tenant database. The equivalent
 | Client SDK surface | One bridge, `window.aeterna` (`invoke`, `on`, `info`), via `contextBridge.exposeInMainWorld` (`src/preload/index.ts:53`); `contextIsolation`, `sandbox`, no Node in the page, `webSecurity` on (`src/main/app/window.ts:125-129`) | Current |
 | Outbound link policy | `isAllowedExternalUrl()` (`src/main/app/external-links.ts`): `mailto:`, `https://wa.me/`, and HTTPS to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains; no credentials or ports in the URL | Current |
 | Egress allow-list for server calls | Each integration hard-codes its own host (Companies House, Microsoft Graph, Resend, Ollama); SMTP goes to the host the firm enters. One register, `src/main/app/egress.ts`, lists every destination, and a test fails on a network call or host it doesn't list (P2.7) | Current (by construction and test); see `04_TRD` §10.1 |
-| Route guards | Each route and settings section has a `minRole` (`src/renderer/src/navigation/routes.ts`, `screens/settings/sections.ts`). These are **presentation only**; the main process is authoritative and, for Forecast, Reports and Security, serves a member of staff a view scoped to their own clients rather than refusing (`src/main/records/analytics/forecast.ts:99`, `practice-report.ts:37`, `security.ts:220`) | Current (see GAP-05) |
+| Route guards | Each route and settings section has a `minRole` (`src/renderer/src/navigation/routes.ts`, `screens/settings/sections.ts`). These are **presentation only**; the main process is authoritative and, for Forecast and Reports, serves a member of staff a view scoped to their own clients rather than refusing (`src/main/records/analytics/forecast.ts:99`, `practice-report.ts:37`; P1.51a makes them refuse); Security refuses staff in the main process, as its route does (`src/main/ipc/analytics.ts`, OD-3 (a), P1.51) | Current (see GAP-05) |
 
 ---
 
@@ -128,6 +128,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Commit or undo an import | — | — | Yes | `import/service.ts:108`, `:124` |
 | Practice notification settings | — | Yes | Yes | `insights/notifications.ts:224` |
 | Open the data folder; read crash reports | — | Yes | Yes | `src/main/ipc/system.ts:93`, `:102` |
+| See Security: its overview and the sign-in history (OD-3 (a)) | — | Yes | Yes | `src/main/ipc/analytics.ts` (`security.overview`, `security.signIns`) |
 | Finish setup | — | — | Yes | `src/main/auth/service.ts:276` |
 
 Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contracts/auth.ts:463`) is required to restore a backup, print the recovery sheet, change the vault passphrase, print the passphrase sheet and set a temporary password (`src/main/ipc/backup.ts:289,431`, `references.ts:120,127`, `auth.ts:170`).
@@ -158,7 +159,7 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 
 **GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` says the partner owns "the licence" (`src/shared/contracts/auth.ts:475`) and `docs/ADMIN-GUIDE.md` §1 and §4 present the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above), while Settings → Vault itself is `minRole: 'partner'` (`src/renderer/src/screens/settings/sections.ts:51`). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same.
 
-**GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested.
+**GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested. **Decided (OD-3 (a)): the handlers refuse staff.** Security's do (P1.51, pinned by `tests/main/analytics/security.test.ts`); Forecast's and Reports' follow in P1.51a.
 
 ---
 

@@ -2,7 +2,9 @@
  * Security (records/analytics/security.ts): the overview's tiles and the
  * sentence that says what needs a look first; who can sign in; the sign-in
  * history read from the sign-in events and sessions, scoped to the person
- * for staff; the vault tile until a source is registered. Made-up people only.
+ * for staff; the vault tile until a source is registered. Through the
+ * registry both are for managers and partners, as the Security route is, and
+ * a member of staff is refused (OD-3 (a), GAP-05). Made-up people only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { needsALook, registerVaultStatusSource, securityOverview, signInHistory } from '@main/records/analytics'
@@ -106,11 +108,12 @@ describe('the overview', () => {
     expect(needsALook([{ name: 'a', tone: 'attention' }, { name: 'b', tone: 'attention' }])).toEqual({ text: '2 things need a look: a and b.', worst: 'attention' })
   })
 
-  it('answers through the registry', async () => {
+  it('answers managers and partners through the registry, and refuses staff, as the Security route does', async () => {
     const o = await p.ok('manager', 'security.overview', undefined)
     expect(o.people).not.toBeNull()
-    const mine = await p.ok('staff', 'security.overview', undefined)
-    expect(mine.people).toBeNull()
+    expect(o.backups).not.toBeNull()
+    expect((await p.ok('partner', 'security.overview', undefined)).people).not.toBeNull()
+    expect(await p.refused('staff', 'security.overview', undefined)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can see the Security overview.' })
   })
 })
 
@@ -150,11 +153,17 @@ describe('the sign-in history', () => {
     expect(signInHistory(p.db, partner, { days: 7, failedOnly: true }, NOW).events).toEqual([])
   })
 
-  it('shows staff their own account’s events only, whatever they ask for', async () => {
+  it('shows staff their own account’s events only, whatever they ask for', () => {
     const mine = signInHistory(p.db, staff, undefined, NOW)
     expect(mine.events.map((e) => e.kind)).toEqual(['signed_out', 'signed_in'])
     expect(new Set(mine.events.map((e) => e.person?.name))).toEqual(new Set(['Sam Staff']))
     expect(signInHistory(p.db, staff, { userId: manager.id }, NOW).events).toEqual(mine.events)
-    expect((await p.ok('staff', 'security.signIns', { days: 30 })).events.map((e) => e.person?.name)).toEqual(['Sam Staff', 'Sam Staff'])
+  })
+
+  it('answers managers and partners through the registry, and refuses staff, as the Security route does', async () => {
+    const everyone = (await p.ok('manager', 'security.signIns', { days: 30 })).events.map((e) => e.person?.name ?? null)
+    expect(new Set(everyone)).toEqual(new Set(['Morgan Manager', 'Sam Staff', 'Pat Partner', null]))
+    expect((await p.ok('partner', 'security.signIns', { days: 30, userId: staff.id })).events.map((e) => e.person?.name)).toEqual(['Sam Staff', 'Sam Staff'])
+    expect(await p.refused('staff', 'security.signIns', { days: 30 })).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can see the sign-in history.' })
   })
 })

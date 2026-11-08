@@ -975,19 +975,28 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `test/access-matrix`
   - Commit: `test(access): cover every rule in the access policy`
 
-- [ ] P1.51 Make Forecast, Reports and Security agree between main and the routes
-  - Why: GAP-05 (routes `minRole: 'manager'`, `src/renderer/src/navigation/routes.ts:115,116,118`; handlers serve staff a scoped view, `forecast.ts:99`, `practice-report.ts:37`, `security.ts:220`)
-  - Files: OD-3 (a): `src/main/ipc/analytics.ts` (`requireRole(actor, 'manager')` on `forecast.get`, `reports.practice`, `reports.exportPdf`, `security.overview`, `security.signIns`), `tests/main/analytics/security.test.ts`; OD-3 (b): `src/renderer/src/navigation/routes.ts`, `tests/renderer/router.test.ts`
+- [ ] P1.51 Make Security agree between main and the route
+  - Why: GAP-05 (routes `minRole: 'manager'`, `src/renderer/src/navigation/routes.ts:115,116,118`; handlers serve staff a scoped view, `forecast.ts:99`, `practice-report.ts:37`, `security.ts:220`). Forecast and Reports moved to P1.51a (plan rule 2): refusing staff there also changes `tests/main/analytics/practice-report.test.ts:112`, which reads staff's own-scope report through the registry, and the scoping fixtures for `forecast.get`, `reports.practice` and `reports.exportPdf` in `tests/main/access/other.test.ts`, which expect staff served, four code files with this task's two
+  - Files: OD-3 (a): `src/main/ipc/analytics.ts` (`requireRole(actor, 'manager')` on `security.overview`, `security.signIns`), `tests/main/analytics/security.test.ts`; OD-3 (b): `src/renderer/src/navigation/routes.ts`, `tests/renderer/router.test.ts`
   - Depends on: OD-3, P1.47
-  - Acceptance: one rule in both places; a test pins it (staff refused in main, or staff routed and served their own scope); `01_PRD.md` §3.2 updated.
+  - Acceptance: one rule in both places for Security; a test pins it (staff refused in main, or staff routed and served their own scope); `01_PRD.md` §3.2 updated.
   - Verify: `npm test -- tests/main/analytics tests/renderer/router.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/role-rules`
-  - Commit: `fix(analytics): make the Forecast, Reports and Security role rule one rule`
+  - Commit: `fix(analytics): make the Security role rule one rule`
+
+- [ ] P1.51a Make Forecast and Reports agree between main and the routes
+  - Why: GAP-05, split from P1.51 (plan rule 2): `forecast.get`, `reports.practice` and `reports.exportPdf` serve a member of staff their own clients (`src/main/records/analytics/forecast.ts:99`, `practice-report.ts:37`) while both routes are `minRole: 'manager'` (`src/renderer/src/navigation/routes.ts:118,119`), and OD-3 (a) has the handlers refuse staff. `tests/main/analytics/practice-report.test.ts:112` reads staff's own-scope report through the registry, and the scoping fixtures for the three channels in `tests/main/access/other.test.ts`, with the second Forecast route (Sam's own work asked for by name), expect staff served
+  - Files: `src/main/ipc/analytics.ts` (`requireRole(actor, 'manager')` on `forecast.get`, `reports.practice`, `reports.exportPdf`), `tests/main/analytics/practice-report.test.ts`, `tests/main/access/other.test.ts`
+  - Depends on: OD-3, P1.51
+  - Acceptance: `forecast.get`, `reports.practice` and `reports.exportPdf` refuse a member of staff `forbidden` in a sentence and serve managers and partners as now; `tests/main/analytics/practice-report.test.ts` pins the refusal; the three fixtures and the second Forecast route in `tests/main/access/other.test.ts` carry `minRole: 'manager'`, so the scoping check fails if staff are served (the outsider and Sam Staff refused forbidden, a manager and a partner shown the client); `01_PRD.md` §2, §3.2 and GAP-05 and `05_Schema.md` §7.2 say Forecast, Reports and Security are for managers and partners, refused to staff in main.
+  - Verify: `npm test -- tests/main/analytics tests/main/access tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/role-rules`
+  - Commit: `fix(analytics): make the Forecast and Reports role rule one rule`
 
 - [ ] P1.52 Make the Import role rule one rule
   - Why: GAP-08; R-18; D-07 (route `partner`, `routes.ts:127`; main lets a manager choose and preview, `src/main/import/service.ts:81,96`)
   - Files: OD-4 (a): `src/renderer/src/navigation/routes.ts`, `tests/renderer/router.test.ts`; OD-4 (b): `src/main/import/service.ts`, `tests/main/import/ipc.test.ts`
-  - Depends on: OD-4, P1.51
+  - Depends on: OD-4, P1.51a
   - Acceptance: as P1.51 for Import.
   - Verify: `npm test -- tests/main/import tests/renderer/router.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/role-rules`

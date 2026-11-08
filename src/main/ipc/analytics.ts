@@ -6,8 +6,12 @@
  * here agrees with the screen it links to. Exports (the risk list as CSV,
  * the practice report as a PDF) stay open while the app is read-only and
  * are recorded in the audit log.
+ *
+ * Security is for managers and partners, as its route is (OD-3 (a), GAP-05):
+ * its overview and sign-in history refuse a member of staff here.
  */
 import { recordChange } from '../access/audit'
+import { requireRole } from '../access/policy'
 import { firmName } from '../auth'
 import { backupPlatform } from '../backup/platform'
 import { licensedFileName } from '../licence/gate'
@@ -37,6 +41,6 @@ export function registerAnalyticsHandlers(): void {
   handle('forecast.get', (req, ctx) => forecast(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('reports.practice', (_req, ctx) => practiceReport(ctx.db, ctx.requireActor(), ctx.now()))
   handle('reports.exportPdf', (_req, ctx) => exportPracticeReport(ctx.db, ctx.requireActor(), backupPlatform(), ctx.now()))
-  handle('security.overview', (_req, ctx) => securityOverview(ctx.db, ctx.requireActor(), ctx.now()))
-  handle('security.signIns', (req, ctx) => signInHistory(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('security.overview', (_req, ctx) => securityOverview(ctx.db, requireRole(ctx.actor, 'manager', 'see the Security overview'), ctx.now()))
+  handle('security.signIns', (req, ctx) => signInHistory(ctx.db, requireRole(ctx.actor, 'manager', 'see the sign-in history'), req, ctx.now()))
 }
