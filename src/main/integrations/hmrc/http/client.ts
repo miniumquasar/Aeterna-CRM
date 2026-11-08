@@ -45,7 +45,7 @@
 import type { Logger } from '../../../app/logger'
 import type { Db } from '../../../db/connection'
 import { writeApiLog } from '../api-log'
-import { acceptHeader, apiAvailableIn, HMRC_APIS, profileFor, type HmrcApi, type HmrcEnvironment, type HmrcProfile } from '../config'
+import { acceptHeader, apiAvailableIn, HMRC_APIS, profileFor, type HmrcApi, type HmrcApiSpec, type HmrcEnvironment, type HmrcProfile } from '../config'
 import { markNeedsReconnect } from '../connections'
 import type { ConnectionMethod } from '../fph/collect'
 import { buildHeaderSet, HEADERS_BLOCKED_MESSAGE, type HeaderSet, type HeaderSetInput } from '../fph/headers'
@@ -89,6 +89,13 @@ export interface HmrcCall {
   query?: Readonly<Record<string, string | undefined>>
   /** A JSON body, for a POST; sent, never logged. */
   body?: unknown
+  /**
+   * How this endpoint is authorised, when it differs from the API's own
+   * (HMRC_APIS): Hello World has an open `/hello/world`, an
+   * application-restricted `/hello/application` and a user-restricted
+   * `/hello/user` (07 §26.2 item 5).
+   */
+  access?: HmrcApiSpec['access']
   /** The connection whose token a user-restricted API is called with. */
   connectionId?: number
   /** `interactive` for a person's own action, `batch` for the background sync. */
@@ -208,6 +215,9 @@ const NOT_AUTHORISED = ['CLIENT_OR_AGENT_NOT_AUTHORISED', 'FORBIDDEN']
 const CONFIGURATION = ['RESOURCE_FORBIDDEN', 'INVALID_SCOPE']
 const SERVER = new Set([500, 502, 504])
 
+/** How the call is authorised: the endpoint's own access, else the API's. */
+const accessOf = (c: HmrcCall): HmrcApiSpec['access'] => c.access ?? HMRC_APIS[c.api].access
+
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** One attempt's answer, before the policy decides. */
@@ -259,7 +269,7 @@ export class HmrcClient {
           this.forgetToken(c)
           continue
         }
-        if (c.method === 'GET' && HMRC_APIS[c.api].access === 'user' && c.connectionId !== undefined) return this.probe(c, a.token, error)
+        if (c.method === 'GET' && accessOf(c) === 'user' && c.connectionId !== undefined) return this.probe(c, a.token, error)
         this.forgetToken(c)
         throw new HmrcCallError('failed', error.message, { hmrc: error })
       }
@@ -294,13 +304,13 @@ export class HmrcClient {
     if (!c.path.startsWith('/') || c.path.includes('?') || /\d{6}/.test(c.path)) throw new Error('An HMRC path is a template starting with /, with its identifiers as {placeholders}.')
     fillPath(c.path, c.params)
     if (c.testScenario !== undefined && this.o.environment !== 'sandbox') throw new Error('A test scenario is sent to the sandbox only.')
-    if (HMRC_APIS[c.api].access === 'user' && c.connectionId === undefined) throw new Error(`HMRC's ${c.api} API needs a connection.`)
+    if (accessOf(c) === 'user' && c.connectionId === undefined) throw new Error(`HMRC's ${c.api} API needs a connection.`)
   }
 
   /** The bearer token for the call: the connection's, the application's, or none for an open API. */
   private async token(c: HmrcCall): Promise<string | null> {
     try {
-      const access = HMRC_APIS[c.api].access
+      const access = accessOf(c)
       if (access === 'user') return await this.o.userTokens.accessToken(c.connectionId as number)
       if (access === 'application') return (await this.o.applicationTokens.get(this.o.environment)).accessToken
       return null
@@ -313,14 +323,14 @@ export class HmrcClient {
   }
 
   private forgetToken(c: HmrcCall): void {
-    const access = HMRC_APIS[c.api].access
+    const access = accessOf(c)
     if (access === 'user' && c.connectionId !== undefined) this.o.userTokens.forget(c.connectionId)
     else if (access === 'application') this.o.applicationTokens.forget(this.o.environment)
   }
 
   /** A second 401: probe the same token with `/hello/user`. 401 there is the connection's fault; a success is this client's. */
   private async probe(c: HmrcCall, token: string | null, first: HmrcError): Promise<never> {
-    const probe: HmrcCall = { api: PROBE.api, method: 'GET', path: PROBE.path, connectionId: c.connectionId, kind: c.kind, userId: c.userId, runId: c.runId, signal: c.signal }
+    const probe: HmrcCall = { api: PROBE.api, method: 'GET', path: PROBE.path, access: 'user', connectionId: c.connectionId, kind: c.kind, userId: c.userId, runId: c.runId, signal: c.signal }
     const a = await this.attempt(probe, async () => token, { attempt: 0, refreshed: true, throttled: 0, serverRetries: 0 })
     if (a.ok) throw new HmrcCallError('client-not-reachable', 'HMRC did not accept this connection for this client; the connection itself works.', { hmrc: first })
     const connectionId = c.connectionId as number
@@ -385,7 +395,7 @@ export class HmrcClient {
         environment: this.o.environment,
         requestedAt: started,
         runId: c.runId,
-        connectionId: HMRC_APIS[c.api].access === 'user' ? c.connectionId : null,
+        connectionId: accessOf(c) === 'user' ? c.connectionId : null,
         userId: c.kind === 'interactive' ? (c.userId ?? null) : null,
         clientId: c.clientId,
         api: c.api,

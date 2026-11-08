@@ -5992,14 +5992,23 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): notify partners of deprecated HMRC API versions`
   - Note: notices.ts raises hmrc.deprecation for partners once per API version (never again, even after it is dealt with) from the Deprecation or Sunset header HmrcClient captures on a 2xx or nothing-held 404; a failing notice never fails the call. Gates on a476452: typecheck, lint, npm test 2,404 of 2,404 and electron-vite build pass (no screen changed, so no smoke).
 
-- [ ] P8.12 Add the Hello World and Test Fraud Prevention Headers clients
+- [ ] P8.12 Add the Hello World client
   - Why: C7.12; 07 §26.2 item 5, §26.4 (Diagnostics), §30.1 (Diagnostics)
-  - Files: `src/main/integrations/hmrc/apis/hello.ts` (new, proposed name), `src/main/integrations/hmrc/apis/test-fph.ts` (new, proposed name), `tests/main/integrations/hmrc/apis.test.ts` (new, proposed name)
+  - Files: `src/main/integrations/hmrc/apis/hello.ts` (new), `src/main/integrations/hmrc/http/client.ts` (an endpoint's own `access`, since Hello World's three endpoints are authorised three ways), `tests/main/integrations/hmrc/apis.test.ts` (new). Split: the Test Fraud Prevention Headers client became P8.12a, because `client.ts` was a fourth file (plan rule 2).
   - Depends on: OD-30, P8.101, P8.11 (OD-64 lifts the Phase 2 gate)
-  - Acceptance: Hello World `/hello/world` (open), `/hello/application` (client-credentials token) and `/hello/user` (user token, scope `hello`); the Test Fraud Prevention Headers client calls `/validate` and `validation-feedback` for `vat-mtd` and each Income Tax API, in the sandbox only; versions pinned; tests replay fixtures.
+  - Acceptance: Hello World `/hello/world` (open), `/hello/application` (client-credentials token) and `/hello/user` (user token, scope `hello`); *Test connection* runs the three in order and reports each on its own; version pinned; tests replay fixtures.
   - Verify: `npm test -- tests/main/integrations/hmrc/apis.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-client`
-  - Commit: `feat(integrations): add the HMRC Hello World and fraud-header test clients`
+  - Commit: `feat(integrations): add the HMRC Hello World client`
+
+- [ ] P8.12a Add the Test Fraud Prevention Headers client
+  - Why: C7.12; 07 §26.4 (Diagnostics), §30.1 (Diagnostics); split from P8.12 (plan rule 2)
+  - Files: `src/main/integrations/hmrc/apis/test-fph.ts` (new, proposed name), `tests/main/integrations/hmrc/apis.test.ts`
+  - Depends on: OD-30, P8.101, P8.11, P8.12 (OD-64 lifts the Phase 2 gate)
+  - Acceptance: the Test Fraud Prevention Headers client calls `/validate` and `validation-feedback` for `vat-mtd` and each Income Tax API, with the client-credentials token, in the sandbox only (refused before anything is sent in production); each header's result is returned; version pinned; tests replay fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/apis.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-client`
+  - Commit: `feat(integrations): add the HMRC fraud-header test client`
 
 - [ ] P8.13 Add an empty `hmrcChannels` table to the integrations contract
   - Why: C7.13; 07 §26.1 (Contract)
@@ -6022,7 +6031,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 - [ ] P8.14 Add the `hmrcConnection.*` channels with their handlers and access classification
   - Why: C7.14; 07 §26.1, §26.2, §30.1, §30.7, OD-36, OD-37; §33 (channels)
   - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
-  - Depends on: OD-30, P8.101, P8.12, P8.13a, P1.42 (OD-64 lifts the Phase 2 gate)
+  - Depends on: OD-30, P8.101, P8.12, P8.12a, P8.13a, P1.42 (OD-64 lifts the Phase 2 gate)
   - Acceptance: `hmrcConnection.settings`, `hmrcConnection.saveSettings`, `hmrcConnection.status`, `hmrcConnection.connect`, `hmrcConnection.disconnect`, `hmrcConnection.testConnection`, `hmrcConnection.testHeaders` and `hmrcConnection.diagnostics` are declared, handled and classified in this task; inputs are checked with `src/main/ipc/input.ts`; role checks in main as §30.7: viewing Settings → HMRC is managers and partners, connect, reconnect, disconnect and the secret are partners with `requireRecentReauth` (`src/main/auth/reauth.ts:68-75`); no result carries a token, the secret (only its last four characters, in development builds) or a raw HMRC body; `tests/contract.test.ts` passes unchanged and the access-matrix test classifies every new channel. `hmrcConnection.connect` against production is refused while the licence is the trial (no entered licence; OD-37), and the sandbox stays open; changing the environment through `hmrcConnection.saveSettings` is partners only with `requireRecentReauth` (§26.5, §30.1).
   - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-contract`
@@ -7178,7 +7187,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 - [ ] P8.96 Run the weekly sandbox regression and fraud-header validation as a scheduled CI job
   - Why: C13.6; 07 §25.3 (sandbox application deleted after 6 months with no call, test users after 90 days), §29.9 (the weekly live sandbox regression), §31 item 15; OD-18, GAP-TRD-21
   - Files: `.github/workflows/hmrc-sandbox.yml` (new, proposed name)
-  - Depends on: P2.53, OD-30, P8.101, OD-18, P8.12, P8.18, P8.38
+  - Depends on: P2.53, OD-30, P8.101, OD-18, P8.12, P8.12a, P8.18, P8.38
   - Acceptance: a scheduled weekly CI job that never touches production connects to the sandbox as a test agent with an organisation test user, reads obligations, information and liabilities, validates the fraud headers (`/validate` and `validation-feedback` for `vat-mtd`) and expects `VALID_HEADERS` or only the agreed omissions; the sandbox secret is a CI secret, never in the repository; the job keeps the sandbox application and its test users alive.
   - Verify: `gh run list --workflow <the new workflow> --limit 5` shows a scheduled run `completed success`; recorded as a pass in `docs/PASSES.md`
   - Branch: `ci/hmrc-sandbox-regression`
