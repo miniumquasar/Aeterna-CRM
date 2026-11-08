@@ -27,8 +27,14 @@
  *
  * Version 1 keys (128 characters, no firm name, no start date) are
  * recognised only to say they need replacing.
+ *
+ * The HMRC block (OD-32 (a), C7.1a) travels with a licence key and carries
+ * the vendor's production HMRC client secret, sealed to that key; see its
+ * section at the end of this file. The key format itself is unchanged.
  */
+import { createCipheriv, createDecipheriv, hkdfSync, type KeyObject } from 'node:crypto'
 import { KEY_ALPHABET, OLDER_KEY_CHARS, groupKey, normaliseKeyText } from '../../shared/contracts/licence'
+import { verifyEd25519 } from './ed25519'
 
 export const FORMAT_VERSION = 2
 export const PRODUCT_CRM = 1
@@ -293,4 +299,219 @@ export function parseMachineCode(input: string): Uint8Array | null {
   const bytes = base32Decode(s.slice(0, 13), MACHINE_BYTES)
   if (!bytes) return null
   return formatMachineCode(bytes).replace(/-/g, '') === s ? bytes : null
+}
+
+// ── The HMRC block (OD-32 (a), C7.1a) ────────────────────────────────────────
+
+/**
+ * The vendor's production HMRC client secret, delivered with a licence key
+ * (07 §31 item 6). HMRC gives a vendor one production application, and its
+ * secret goes in every token request, so it ships to every firm.
+ *
+ * Design (P8.1a):
+ *   - The licence key format stays at version 2, so every key already
+ *     issued, the key box and the key lengths are unchanged. The secret is
+ *     a companion block, issued and pasted with the key it belongs to.
+ *   - Bound: the block names the licence's signing key id and serial, and is
+ *     signed with the same vendor key under its own domain, so it opens only
+ *     with that licence key and cannot be forged or moved to another key.
+ *   - Sealed: AES-256-GCM, its key made with HKDF-SHA256 from the licence
+ *     key's bytes, the header bound in as associated data. An email holding
+ *     the block alone reveals nothing; the app stores the opened secret
+ *     sealed again with field-crypto (the HMRC settings, settings.ts).
+ *   - Rotated by licence update: a generation number, raised by the vendor
+ *     each time the secret is changed at the Developer Hub. A block of a
+ *     higher generation replaces the stored secret, the same generation
+ *     leaves it (a renewal re-delivers it bound to the new key), a lower one
+ *     is stale and refused (`hmrcSecretChange`).
+ *
+ * The risk, recorded: the app must open the secret to use it, so anyone
+ * with a licensed copy and its key can recover it; sealing keeps it out of
+ * emails, backups and the database file, not out of a determined holder of
+ * a licence. HMRC says a desktop secret "may be discoverable" (KB §B3). If
+ * it leaks, the vendor rotates it at the Developer Hub and issues every firm
+ * a block of the next generation; OD-32 (b) (a vendor service holding the
+ * secret) replaces this before more than about 10 firms are live.
+ *
+ * Block (22 bytes + the sealed secret + 16-byte tag)
+ *   0      block version (high nibble, = 1) | signing-key id (low nibble)
+ *   1      product (high nibble, 1 = CRM)    | kind (low nibble, 10 = HMRC client secret)
+ *   2–4    the licence key's serial, 24-bit
+ *   5–6    generation, 1–65535 (big-endian)
+ *   7–8    issue date, days since 2024-01-01 (big-endian)
+ *   9–20   nonce, 12 bytes
+ *   21     length of the secret in bytes (8–200)
+ *   22…    the sealed secret, then the 16-byte GCM tag
+ * Signature (64 bytes): Ed25519 over "AETERNA-CRM/hmrc-secret/v1\0" ‖ block
+ * Written in Crockford base32 in groups of 8, like a key.
+ */
+export const HMRC_BLOCK_VERSION = 1
+export const HMRC_BLOCK_KIND = 10
+export const HMRC_BLOCK_FIXED = 22
+export const HMRC_NONCE_BYTES = 12
+export const HMRC_TAG_BYTES = 16
+export const HMRC_SECRET_MIN_BYTES = 8
+export const HMRC_SECRET_MAX_BYTES = 200
+export const HMRC_SIGNING_DOMAIN = 'AETERNA-CRM/hmrc-secret/v1\0'
+const HMRC_SEAL_SALT = utf8.encode('AETERNA-CRM/hmrc-secret/v1 seal')
+const HMRC_SEAL_INFO = utf8.encode('aes-256-gcm')
+/** The shape the HMRC settings accept for a client secret (settings.ts). */
+const HMRC_SECRET_SHAPE = /^[A-Za-z0-9_\-+/=.]+$/
+
+export interface HmrcBlockHeader {
+  signingKeyId: number
+  /** The serial of the licence key the block belongs to. */
+  serial: number
+  generation: number
+  /** YYYY-MM-DD. */
+  issuedOn: string
+}
+
+export interface HmrcSecretInput {
+  /** The licence key the block goes with, as issued or as typed. */
+  licenceKey: string
+  generation: number
+  issuedOn: string
+  secret: string
+  /** 12 fresh random bytes; the issuer makes them. */
+  nonce: Uint8Array
+}
+
+/** The licence key's bytes (payload ‖ signature), or null when it isn't a version 2 key. */
+function licenceBytes(licenceKey: string): { keyId: number; serial: number; bytes: Uint8Array } | null {
+  const parts = splitKey(licenceKey)
+  if (!parts || parts.payload[0] >> 4 !== FORMAT_VERSION) return null
+  const bytes = new Uint8Array(parts.payload.length + parts.signature.length)
+  bytes.set(parts.payload)
+  bytes.set(parts.signature, parts.payload.length)
+  const [keyId, serial] = keyIdOf(parts.payload).split(':').map(Number)
+  return { keyId, serial, bytes }
+}
+
+const sealKey = (licence: Uint8Array): Buffer => Buffer.from(hkdfSync('sha256', licence, HMRC_SEAL_SALT, HMRC_SEAL_INFO, 32))
+
+/** The block's bytes before the signature: the header and the secret sealed to the licence key. */
+export function sealHmrcSecret(o: HmrcSecretInput): Uint8Array {
+  const licence = licenceBytes(o.licenceKey)
+  if (!licence) throw new Error('An HMRC block goes with a version 2 licence key')
+  const secret = utf8.encode(o.secret)
+  if (!HMRC_SECRET_SHAPE.test(o.secret) || secret.length < HMRC_SECRET_MIN_BYTES || secret.length > HMRC_SECRET_MAX_BYTES)
+    throw new Error(`The client secret must be ${HMRC_SECRET_MIN_BYTES}–${HMRC_SECRET_MAX_BYTES} letters, digits or symbols, with no spaces`)
+  if (!Number.isInteger(o.generation) || o.generation < 1 || o.generation > 0xffff) throw new Error('Generation must be 1–65535')
+  if (o.nonce.length !== HMRC_NONCE_BYTES) throw new Error('The nonce must be 12 bytes')
+  const issued = dayNumber(o.issuedOn)
+  if (issued < 0 || issued > 0xffff) throw new Error('Date out of range')
+  const header = new Uint8Array(HMRC_BLOCK_FIXED)
+  header[0] = (HMRC_BLOCK_VERSION << 4) | licence.keyId
+  header[1] = (PRODUCT_CRM << 4) | HMRC_BLOCK_KIND
+  header[2] = (licence.serial >>> 16) & 255
+  header[3] = (licence.serial >>> 8) & 255
+  header[4] = licence.serial & 255
+  header[5] = (o.generation >>> 8) & 255
+  header[6] = o.generation & 255
+  header[7] = (issued >>> 8) & 255
+  header[8] = issued & 255
+  header.set(o.nonce, 9)
+  header[21] = secret.length
+  const cipher = createCipheriv('aes-256-gcm', sealKey(licence.bytes), o.nonce)
+  cipher.setAAD(header)
+  const sealed = Buffer.concat([cipher.update(secret), cipher.final(), cipher.getAuthTag()])
+  const out = new Uint8Array(HMRC_BLOCK_FIXED + sealed.length)
+  out.set(header)
+  out.set(sealed, HMRC_BLOCK_FIXED)
+  return out
+}
+
+export function hmrcSigningInput(body: Uint8Array): Uint8Array {
+  const domain = utf8.encode(HMRC_SIGNING_DOMAIN)
+  const out = new Uint8Array(domain.length + body.length)
+  out.set(domain)
+  out.set(body, domain.length)
+  return out
+}
+
+/** The block as delivered: grouped Crockford base32. */
+export function assembleHmrcBlock(body: Uint8Array, signature: Uint8Array): string {
+  if (body.length < HMRC_BLOCK_FIXED + HMRC_SECRET_MIN_BYTES + HMRC_TAG_BYTES || signature.length !== SIGNATURE_BYTES) throw new Error('Bad block parts')
+  const bytes = new Uint8Array(body.length + SIGNATURE_BYTES)
+  bytes.set(body)
+  bytes.set(signature, body.length)
+  return groupKey(base32Encode(bytes))
+}
+
+export interface HmrcBlockParts {
+  canonical: string
+  body: Uint8Array
+  signature: Uint8Array
+}
+
+/** Splits a typed or pasted block into its parts; null if it cannot be one. */
+export function splitHmrcBlock(input: string): HmrcBlockParts | null {
+  const canonical = normaliseCode(input)
+  const bytes = base32DecodeAny(canonical)
+  if (!bytes || bytes.length < HMRC_BLOCK_FIXED + SIGNATURE_BYTES) return null
+  const length = bytes[21]
+  if (bytes.length !== HMRC_BLOCK_FIXED + length + HMRC_TAG_BYTES + SIGNATURE_BYTES) return null
+  const body = bytes.slice(0, bytes.length - SIGNATURE_BYTES)
+  return { canonical, body, signature: bytes.slice(body.length) }
+}
+
+export type HmrcBlockProblem =
+  | 'not_a_block'
+  | 'unsupported_version'
+  | 'wrong_product'
+  | 'unknown_kind'
+  /** It belongs to another licence key, or the licence key isn't a version 2 key. */
+  | 'other_licence'
+  /** No trusted signing key made it, or it was changed after signing. */
+  | 'not_bitopi'
+  | 'will_not_open'
+
+export interface OpenedHmrcBlock extends HmrcBlockHeader {
+  secret: string
+}
+
+/**
+ * Checks and opens a block against the licence key it came with. `trusted`
+ * gives the public key for a signing key id, or null when it isn't trusted.
+ */
+export function openHmrcBlock(input: string, licenceKey: string, trusted: (signingKeyId: number) => KeyObject | null): { block: OpenedHmrcBlock } | { problem: HmrcBlockProblem } {
+  const parts = splitHmrcBlock(input)
+  if (!parts) return { problem: 'not_a_block' }
+  const b = parts.body
+  if (b[0] >> 4 !== HMRC_BLOCK_VERSION) return { problem: 'unsupported_version' }
+  if (b[1] >> 4 !== PRODUCT_CRM) return { problem: 'wrong_product' }
+  if ((b[1] & 15) !== HMRC_BLOCK_KIND) return { problem: 'unknown_kind' }
+  const header: HmrcBlockHeader = {
+    signingKeyId: b[0] & 15,
+    serial: (b[2] << 16) | (b[3] << 8) | b[4],
+    generation: (b[5] << 8) | b[6],
+    issuedOn: dateFromDayNumber((b[7] << 8) | b[8])
+  }
+  const licence = licenceBytes(licenceKey)
+  if (!licence || licence.keyId !== header.signingKeyId || licence.serial !== header.serial) return { problem: 'other_licence' }
+  const signer = trusted(header.signingKeyId)
+  if (!signer || !verifyEd25519(signer, hmrcSigningInput(b), parts.signature)) return { problem: 'not_bitopi' }
+  if (header.generation < 1 || b[21] < HMRC_SECRET_MIN_BYTES || b[21] > HMRC_SECRET_MAX_BYTES) return { problem: 'will_not_open' }
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', sealKey(licence.bytes), b.slice(9, 21))
+    decipher.setAAD(b.slice(0, HMRC_BLOCK_FIXED))
+    decipher.setAuthTag(b.slice(b.length - HMRC_TAG_BYTES))
+    const plain = Buffer.concat([decipher.update(b.slice(HMRC_BLOCK_FIXED, b.length - HMRC_TAG_BYTES)), decipher.final()])
+    const secret = strictUtf8.decode(plain)
+    if (!HMRC_SECRET_SHAPE.test(secret)) return { problem: 'will_not_open' }
+    return { block: { ...header, secret } }
+  } catch {
+    return { problem: 'will_not_open' }
+  }
+}
+
+/**
+ * What a newly entered block does to the secret already stored: a higher
+ * generation replaces it, the same generation leaves it, a lower one is
+ * stale (an old email re-entered) and is refused.
+ */
+export function hmrcSecretChange(stored: { generation: number } | null, incoming: { generation: number }): 'replace' | 'same' | 'stale' {
+  if (!stored || incoming.generation > stored.generation) return 'replace'
+  return incoming.generation === stored.generation ? 'same' : 'stale'
 }
