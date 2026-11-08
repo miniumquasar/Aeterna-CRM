@@ -6051,6 +6051,15 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `feat/hmrc-contract`
   - Commit: `feat(integrations): keep HMRC disconnect open while read-only, with handler tests`
 
+- [ ] P8.14b Name HMRC Disconnect in the `licence.ts` header's read-only list
+  - Why: C7.14a; `01_PRD.md` §6.3 (*Pinned (P1.55)*: a flag added changes the table, the pinned list and the `licence.ts` header in the same task), OD-6 (b), OD-37. Split from P8.14a, whose three code files are the handler tests, the flag and the pinned list.
+  - Files: `src/shared/contracts/licence.ts` (the header comment only)
+  - Depends on: P8.14a
+  - Acceptance: the header's list of what stays open while read-only names disconnecting from HMRC (`hmrcConnection.disconnect`), and its refused settings name HMRC's connect, settings and environment, as `01_PRD.md` §6.3, `tools/licence-generator/README.md` and `docs/ADMIN-GUIDE.md` §5 say after P8.14a; no code changes.
+  - Verify: `npm test -- tests/main/licence/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-contract`
+  - Commit: `docs(licence): name HMRC Disconnect in the read-only list`
+
 - [ ] P8.15 Add the HMRC events
   - Why: C7.15; 07 §26.1 (Events)
   - Files: `src/shared/ipc/events.ts`, its test

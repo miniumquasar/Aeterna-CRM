@@ -42,8 +42,9 @@ Everyone sees the licence; a partner or a manager enters the key or chooses the 
   - Settings → Licence: entering a key or choosing the trial;
   - the exports and prints: the audit log CSV, the risk CSV, the practice report, an invoice's print and PDF, and the import report;
   - showing an NI number, a Companies House authentication code, an ID document number, an agent authorisation code or a stored login; opening the vault, changing its passphrase, and withdrawing a client's permission.
+  - Settings → HMRC: disconnecting from HMRC, which forgets the practice's HMRC sign-in on this PC (a partner, with the password entered again).
 
-  Everything else is refused, the other settings with it: Settings → Email (with the test email and the Microsoft 365 sign-in), Companies House and Assistant; Billing's invoice numbering and defaults; the practice's identifiers on Practice details; and, in Settings → Vault, setting the vault up, the government sign-in switch and the passphrase sheet. Storing a login and recording a client's permission are refused too.
+  Everything else is refused, the other settings with it: Settings → Email (with the test email and the Microsoft 365 sign-in), Companies House and Assistant; Billing's invoice numbering and defaults; the practice's identifiers on Practice details; and, in Settings → Vault, setting the vault up, the government sign-in switch and the passphrase sheet. Storing a login and recording a client's permission are refused too, and so is everything else in HMRC: connecting or reconnecting, its settings and environment, and every change sent to HMRC.
 - A renewal starts when the current licence ends, so renewing early never loses time; a renewal after a lapse still gives a full year.
 - Setting the clock back doesn't help: the latest time the app has seen is remembered. Deleting the app's data doesn't restart the trial.
 

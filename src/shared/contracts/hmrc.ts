@@ -17,7 +17,9 @@
  * managers and partners; connecting, disconnecting, the credentials and the
  * environment are a partner's, with the password entered again in the last
  * few minutes. No result carries a token, the client secret (only, in a
- * development build, its last four characters) or a raw HMRC body.
+ * development build, its last four characters) or a raw HMRC body. While the
+ * practice is read-only, Disconnect alone stays open (P8.14a; OD-37,
+ * 01_PRD.md §6.3): every other HMRC write is refused.
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
@@ -221,7 +223,8 @@ export const hmrcChannels = {
   'hmrcConnection.saveSettings': { kind: 'write' },
   'hmrcConnection.status': { kind: 'read' },
   'hmrcConnection.connect': { kind: 'write' },
-  'hmrcConnection.disconnect': { kind: 'write' },
+  // Open while read-only: forgetting the practice's HMRC tokens on this PC (OD-37; 01_PRD.md §6.3).
+  'hmrcConnection.disconnect': { kind: 'write', allowWhenReadOnly: true },
   'hmrcConnection.testConnection': { kind: 'read' },
   'hmrcConnection.testHeaders': { kind: 'read' },
   'hmrcConnection.diagnostics': { kind: 'read' }
