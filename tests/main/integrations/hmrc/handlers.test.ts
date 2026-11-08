@@ -1,11 +1,14 @@
 /**
- * The `hmrcConnection.*` channels through the real registry (P8.14a; 07
- * §30.7, OD-36, OD-37): who may use each one, the password asked for again
- * before a partner connects, disconnects or changes the settings, a
- * production connect refused on the trial, and what stays open while the
- * practice is read-only (Disconnect alone; every other HMRC write is
- * refused). HMRC's sign-in and transport are fakes: nothing reaches HMRC.
+ * The `hmrcConnection.*` and `hmrcApiLog.*` channels through the real
+ * registry (P8.14a, P8.16c; 07 §30.7, OD-36, OD-37): who may use each one,
+ * the password asked for again before a partner connects, disconnects or
+ * changes the settings, a production connect refused on the trial, and what
+ * stays open while the practice is read-only (Disconnect and the API log's
+ * export; every other HMRC write is refused). HMRC's sign-in and transport
+ * and the save dialog are fakes: nothing reaches HMRC.
  */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
 import { hmrcChannels } from '@shared/contracts/hmrc'
@@ -15,6 +18,7 @@ import { clearAllReauth } from '@main/auth/reauth'
 import { createSession } from '@main/auth/service'
 import type { Db } from '@main/db/connection'
 import { saveConnection, getConnection } from '@main/integrations/hmrc/connections'
+import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
@@ -22,6 +26,7 @@ import { bindSession } from '@main/ipc/context'
 import { configureHmrcHandlers, PRODUCTION_NEEDS_LICENCE } from '@main/ipc/hmrc'
 import { isReadOnly } from '@main/licence/gate'
 import { setLicenceService } from '@main/licence/runtime'
+import { cleanUp, fakePlatform, scratch } from '../../backup/helpers'
 import { actorFor, createTestDb, TEST_PASSWORD } from '../../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
 import { clock, makeService, vendor, type Clock, type Vendor } from '../../licence/helpers'
@@ -104,9 +109,36 @@ afterEach(() => {
   setHmrcLimiter(null)
   setLicenceService(null)
   clearAllReauth()
+  cleanUp()
 })
 
 const HMRC_CONNECTION = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcConnection.')) as Channel[]
+const HMRC_API_LOG = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcApiLog.')) as Channel[]
+/** The HMRC writes that stay open while read-only (OD-37; 01_PRD.md §6.3). */
+const OPEN_WHEN_READ_ONLY: Channel[] = ['hmrcConnection.disconnect', 'hmrcApiLog.export']
+
+/** One attempt in the sandbox's log, as HmrcClient writes it for a background sync's call. */
+function logCall(k: Kit, at = new Date(k.clock.now.getTime() - 60_000)): number {
+  return writeApiLog(k.db, {
+    environment: 'sandbox',
+    requestedAt: at,
+    api: 'vat',
+    apiVersion: '1.0',
+    method: 'GET',
+    pathTemplate: '/organisations/vat/{vrn}/obligations',
+    status: 200,
+    durationMs: 120,
+    attempt: 1,
+    connectionMethod: 'BATCH_PROCESS_DIRECT'
+  })
+}
+
+/** The save dialog, answered with a file in a scratch folder. */
+function saveTo(name: string): string {
+  const path = join(scratch('aeterna-hmrc-log-'), name)
+  fakePlatform().savePath = path
+  return path
+}
 
 /** What each channel is sent in these tests: the smallest input it takes. */
 function inputFor(channel: Channel, k: Kit): never {
@@ -117,6 +149,9 @@ function inputFor(channel: Channel, k: Kit): never {
       return { arn: ARN } as never
     case 'hmrcConnection.disconnect':
       return { id: k.connected() } as never
+    case 'hmrcApiLog.export':
+      saveTo('export.csv')
+      return {} as never
     default:
       return undefined as never
   }
@@ -256,15 +291,103 @@ describe('while read-only (07 §30.7, OD-37; 01_PRD.md §6.3)', () => {
     expect(getConnection(k.db, id)).toMatchObject({ status: 'connected' })
   })
 
+  it('flags the API log’s export as allowed, an export like the audit CSV', () => {
+    const writes = HMRC_API_LOG.filter((c) => CHANNELS[c].kind === 'write')
+    expect(writes).toEqual(['hmrcApiLog.export'])
+    expect(CHANNELS['hmrcApiLog.export'].allowWhenReadOnly).toBe(true)
+    expect(CHANNELS['audit.exportCsv'].allowWhenReadOnly).toBe(true)
+  })
+
+  it('flags no other HMRC write as allowed', () => {
+    const flagged = (Object.keys(hmrcChannels) as Channel[]).filter((c) => CHANNELS[c].allowWhenReadOnly)
+    expect(flagged.sort()).toEqual([...OPEN_WHEN_READ_ONLY].sort())
+  })
+
+  it('still lets a manager list and export the API log, and the export is recorded', async () => {
+    const k = practice()
+    logCall(k)
+    logCall(k)
+    k.clock.days(61)
+    k.signIn('manager')
+    expect(isReadOnly()).toBe(true)
+    expect(await k.ipc.ok('hmrcApiLog.list', undefined)).toMatchObject({ environment: 'sandbox', total: 2 })
+    const path = saveTo('read-only.csv')
+    const before = k.ipc.auditCount()
+    expect(await k.ipc.ok('hmrcApiLog.export', {})).toEqual({ saved: true, path, entries: 2 })
+    expect(readFileSync(path, 'utf8')).toContain('/organisations/vat/{vrn}/obligations')
+    expect(k.ipc.auditCount()).toBe(before + 1)
+  })
+
+  it('keeps the export a manager’s or a partner’s: staff are refused', async () => {
+    const k = practice()
+    logCall(k)
+    k.clock.days(61)
+    k.signIn('staff')
+    expect(await answer(k, 'hmrcApiLog.export')).toBe('forbidden')
+  })
+
   it('refuses every other HMRC write, and the looks still answer', async () => {
     const k = practice()
     k.clock.days(61)
     k.signIn('partner')
     await k.reauth()
-    const hmrcWrites = (Object.keys(hmrcChannels) as Channel[]).filter((c) => CHANNELS[c].kind === 'write' && c !== 'hmrcConnection.disconnect')
+    const hmrcWrites = (Object.keys(hmrcChannels) as Channel[]).filter((c) => CHANNELS[c].kind === 'write' && !OPEN_WHEN_READ_ONLY.includes(c))
     expect(hmrcWrites.length).toBeGreaterThan(0)
     for (const channel of hmrcWrites) expect(await answer(k, channel), channel).toBe('read_only')
     expect(k.signIns).toBe(0)
-    for (const channel of HMRC_CONNECTION.filter((c) => CHANNELS[c].kind === 'read')) expect(await answer(k, channel), channel).toBe('served')
+    const looks = [...HMRC_CONNECTION, ...HMRC_API_LOG].filter((c) => CHANNELS[c].kind === 'read')
+    for (const channel of looks) expect(await answer(k, channel), channel).toBe('served')
+  })
+})
+
+describe('who may use the hmrcApiLog channels (07 §30.7)', () => {
+  it('covers both API log channels', () => {
+    expect([...HMRC_API_LOG].sort()).toEqual(['hmrcApiLog.export', 'hmrcApiLog.list'])
+  })
+
+  it('refuses staff the list and the export, and nothing is saved', async () => {
+    const k = practice()
+    logCall(k)
+    k.signIn('staff')
+    await k.reauth()
+    expect(await k.ipc.call('hmrcApiLog.list', undefined)).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    const platform = fakePlatform()
+    const before = k.ipc.auditCount()
+    expect(await k.ipc.call('hmrcApiLog.export', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    expect(platform.calls).toEqual([])
+    expect(k.ipc.auditCount()).toBe(before)
+  })
+
+  for (const role of ['manager', 'partner'] as const) {
+    it(`serves a ${role} both, without the password asked for again`, async () => {
+      const k = practice()
+      logCall(k)
+      k.signIn(role)
+      for (const channel of HMRC_API_LOG) expect(await answer(k, channel), channel).toBe('served')
+    })
+  }
+
+  it('lists a page newest first, and exports what the filters match', async () => {
+    const k = practice()
+    const older = logCall(k, new Date(k.clock.now.getTime() - 120_000))
+    const newer = logCall(k)
+    k.signIn('manager')
+    const page = await k.ipc.ok('hmrcApiLog.list', { limit: 1 })
+    expect(page.entries.map((e) => e.id)).toEqual([newer])
+    expect(page).toMatchObject({ total: 2, nextBeforeId: newer })
+    expect((await k.ipc.ok('hmrcApiLog.list', { beforeId: newer })).entries.map((e) => e.id)).toEqual([older])
+    expect(await k.ipc.ok('hmrcApiLog.list', { api: 'agent-authorisation' })).toMatchObject({ total: 0, entries: [] })
+    saveTo('filtered.csv')
+    expect(await k.ipc.ok('hmrcApiLog.export', { api: 'agent-authorisation' })).toMatchObject({ saved: true, entries: 0 })
+  })
+
+  it('saves nothing and records nothing when the save dialog is cancelled', async () => {
+    const k = practice()
+    logCall(k)
+    k.signIn('partner')
+    fakePlatform().savePath = null
+    const before = k.ipc.auditCount()
+    expect(await k.ipc.ok('hmrcApiLog.export', {})).toEqual({ saved: false, path: null, entries: 0 })
+    expect(k.ipc.auditCount()).toBe(before)
   })
 })

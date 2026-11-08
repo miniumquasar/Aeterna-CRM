@@ -6117,6 +6117,15 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `feat/hmrc-settings-screen`
   - Commit: `feat(integrations): keep the HMRC API log export open while read-only, with handler tests`
 
+- [ ] P8.16ca Name the HMRC API log export in the `licence.ts` header's read-only list
+  - Why: C7.16c; `01_PRD.md` §6.3 (*Pinned (P1.55)*: a flag added changes the table, the pinned list and the `licence.ts` header in the same task), OD-6 (b), OD-37. Split from P8.16c, whose three code files are the handler tests, the flag and the pinned list (as P8.14b was from P8.14a).
+  - Files: `src/shared/contracts/licence.ts` (the header comment only)
+  - Depends on: P8.16c
+  - Acceptance: the header's exports and prints in the list of what stays open while read-only name the HMRC API log (`hmrcApiLog.export`), as `01_PRD.md` §6.3, `tools/licence-generator/README.md` and `docs/ADMIN-GUIDE.md` §5 say after P8.16c; no code changes.
+  - Verify: `npm test -- tests/main/licence/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `docs(licence): name the HMRC API log export in the read-only list`
+
 - [ ] P8.17 Build the Diagnostics and API log views: hook and presenters
   - Why: C7.17; 07 §30.1 (Diagnostics, API log), §26.4 (Diagnostics)
   - Files: `src/renderer/src/screens/hmrc/settings/useHmrcDiagnostics.ts` (new), `src/renderer/src/screens/hmrc/settings/DiagnosticsView.tsx` (new), `src/renderer/src/screens/hmrc/settings/ApiLogView.tsx` (new)

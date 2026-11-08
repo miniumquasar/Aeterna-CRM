@@ -239,7 +239,7 @@ const OPEN_WHEN_READ_ONLY: ReadonlyArray<{ row: string; channels: readonly Chann
   },
   {
     row: 'Exports and prints',
-    channels: ['audit.exportCsv', 'risk.exportCsv', 'reports.exportPdf', 'invoices.print', 'invoices.savePdf', 'import.saveReport']
+    channels: ['audit.exportCsv', 'risk.exportCsv', 'reports.exportPdf', 'invoices.print', 'invoices.savePdf', 'import.saveReport', 'hmrcApiLog.export']
   },
   {
     row: 'Reveals; vault unlock, passphrase change, permission withdrawal',

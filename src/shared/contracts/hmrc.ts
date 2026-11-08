@@ -26,7 +26,8 @@
  * managers and partners. An entry carries what the log keeps (the path
  * template, never a filled-in path) and never a token, a body, a VRN or a
  * NINO. The export is a write, recorded in the audit log like
- * `audit.exportCsv`.
+ * `audit.exportCsv`, and like it stays open while the practice is read-only
+ * (P8.16c; OD-37, 01_PRD.md §6.3).
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
@@ -315,5 +316,6 @@ export const hmrcChannels = {
   'hmrcConnection.diagnostics': { kind: 'read' },
 
   'hmrcApiLog.list': { kind: 'read' },
-  'hmrcApiLog.export': { kind: 'write' }
+  // Open while read-only: an export like the audit CSV (OD-37; 01_PRD.md §6.3).
+  'hmrcApiLog.export': { kind: 'write', allowWhenReadOnly: true }
 } as const satisfies ChannelTable<HmrcContract>
