@@ -1,0 +1,392 @@
+/**
+ * Client scoping for the import, insights, analytics and integrations
+ * channels (GAP-SC-09, P1.47): the client-scoped import.*, data.*,
+ * activity.day, calendar.range, risk.*, forecast.get, reports.*,
+ * companiesHouse.* and assistant.* channels, called as a member of staff
+ * the client isn't assigned to, as the one it is, as a manager and as a
+ * partner (proveClientScoping(), tests/helpers/access.ts). What a call
+ * needs is arranged on the client through the channels, signed in as a
+ * partner, except a deadline whose dates a test chooses and a change
+ * Companies House noticed, written to their tables as the rules and the
+ * watch write them.
+ *
+ * The workbook import is the made-up master workbook (tests/fixtures), on
+ * its own day, for managers and partners only; the file dialog, the save
+ * dialog and the PDF printer are stand-ins; Companies House is a stand-in
+ * answering from hand-written fixtures; the assistant's model is a stand-in
+ * Ollama on this PC; and the vault's key is derived cheaply. Nothing here
+ * reaches the network.
+ *
+ * Still pending in the access matrix, because they show a member of staff a
+ * client not assigned to them: Companies House's search and company page
+ * name the client holding a company number to anyone (P1.47b), and the bell
+ * keeps a notice about a client on the bell of the person it moved from, so
+ * the notifications channels and the counts on Home and Activity show it
+ * (P1.47c); P1.47d proves them. Made-up data only.
+ */
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest'
+import type { Channel, Req, Res } from '@shared/ipc/contract'
+import { setBackupPlatform } from '@main/backup/platform'
+import { setImportPlatform } from '@main/import/platform'
+import { clearSelections } from '@main/import/selections'
+import { ollamaAddress, setOllamaAddress } from '@main/integrations/assistant/ollama'
+import { clearSessionBindings } from '@main/ipc/context'
+import { configureCompaniesHouseWatch } from '@main/ipc/integrations'
+import { clearHandlers } from '@main/ipc/registry'
+import { clearJobs } from '@main/jobs'
+import { resetVault, setVaultKdf } from '@main/references/vault'
+import { checkClientScoping, proveClientScoping, type Caller, type ScopeKit } from '../../helpers/access'
+import { actorFor } from '../../helpers/db'
+import { NOW as WORKBOOK_DAY, fixtureFile } from '../import/helpers'
+import { alphaRoutes, fakeCompaniesHouse } from '../integrations/helpers'
+
+/** Cheap scrypt for the vault's key while this file runs. */
+setVaultKdf({ N: 2 ** 12, r: 8, p: 1 })
+
+/** Where the exports go: one folder, removed at the end. */
+const exportsDir = mkdtempSync(join(tmpdir(), 'aeterna-access-'))
+let exported = 0
+
+/** The made-up master workbook, written once. */
+let workbook = ''
+
+/** A stand-in Companies House, answering for ALPHA TRADING LTD (01234567). */
+const companiesHouse = fakeCompaniesHouse(alphaRoutes())
+
+/**
+ * A stand-in Ollama: every answer is "Made-up answer." unless `lookUp`
+ * names a client, when the first answer asks the assistant's get_client
+ * look-up for it.
+ */
+let ollama: Server | null = null
+const originalOllama = ollamaAddress()
+let lookUp: number | null = null
+
+beforeAll(async () => {
+  workbook = (await fixtureFile()).path
+  ollama = createServer((req, res) => {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      if (req.url !== '/api/generate') {
+        res.statusCode = 404
+        res.end('{}')
+        return
+      }
+      const prompt = String((JSON.parse(body) as { prompt?: string }).prompt ?? '')
+      const ask = lookUp !== null && !prompt.includes('Tool result for')
+      res.end(JSON.stringify({ response: ask ? `{"tool": "get_client", "args": {"client": "${lookUp}"}}` : 'Made-up answer.' }))
+    })
+  })
+  await new Promise<void>((r) => ollama!.listen(0, '127.0.0.1', () => r()))
+  setOllamaAddress('127.0.0.1', (ollama.address() as AddressInfo).port)
+})
+
+beforeEach(() => {
+  setImportPlatform({ chooseWorkbook: async () => workbook })
+  configureCompaniesHouseWatch({ http: { http: companiesHouse.http }, paceMs: 0, backOffMs: 0 })
+})
+
+afterEach(() => {
+  clearHandlers()
+  clearJobs()
+  clearSessionBindings()
+  clearSelections()
+  setImportPlatform(null)
+  setBackupPlatform(null)
+  configureCompaniesHouseWatch({})
+  resetVault()
+  lookUp = null
+})
+
+afterAll(async () => {
+  setVaultKdf(null)
+  setOllamaAddress(originalOllama.host, originalOllama.port)
+  if (ollama) {
+    ollama.closeAllConnections()
+    await new Promise<void>((r) => ollama!.close(() => r()))
+  }
+  rmSync(exportsDir, { recursive: true, force: true })
+})
+
+/** Arranges a record through a channel, signed in as a partner unless someone else is named. */
+async function seed<C extends Channel>(k: ScopeKit, channel: C, req: Req<C>, who: Caller = 'partner'): Promise<Res<C>> {
+  k.signInAs(who)
+  return k.ipc.ok(channel, req)
+}
+
+const nameOf = (k: ScopeKit): string => (k.db.prepare('SELECT name FROM clients WHERE id = ?').get(k.clientId) as { name: string }).name
+
+/** A save dialog that answers with a fresh file in the exports folder, and a printer that "draws" the page as its own text. */
+function saveDialog(extension: string): string {
+  const path = join(exportsDir, `export-${++exported}.${extension}`)
+  setBackupPlatform({
+    chooseFolder: async () => null,
+    chooseBackupFile: async () => null,
+    chooseSavePath: async () => path,
+    openPath: async () => '',
+    renderPdf: async (html: string) => Buffer.from(html, 'utf8'),
+    printHtml: async () => true,
+    notify: () => undefined,
+    relaunch: () => undefined
+  })
+  return path
+}
+
+const savedHas = (r: { saved: boolean; path: string | null }, text: string): boolean => r.saved && r.path !== null && readFileSync(r.path, 'utf8').includes(text)
+
+// ── The workbook import: managers and partners ──
+
+/** The workbook chosen through the stand-in file dialog. */
+const chosen = async (k: ScopeKit): Promise<string> => {
+  const file = await seed(k, 'import.chooseFile', undefined)
+  if (!file) throw new Error('The file dialog gave no workbook.')
+  return file.token
+}
+
+/** The workbook chosen and previewed: its token and the plan's fingerprint. */
+async function previewed(k: ScopeKit): Promise<{ token: string; fingerprint: string }> {
+  const token = await chosen(k)
+  return { token, fingerprint: (await seed(k, 'import.preview', { token })).fingerprint }
+}
+
+/** The workbook imported, and the vault set up (so left unlocked) for its passwords. */
+async function imported(k: ScopeKit): Promise<{ token: string; batchId: number }> {
+  const plan = await previewed(k)
+  const { batchId } = await seed(k, 'import.commit', plan)
+  await seed(k, 'vault.setUp', { passphrase: 'made-up scoping passphrase', confirm: 'made-up scoping passphrase' })
+  return { token: plan.token, batchId }
+}
+
+const AT_THE_WORKBOOK = WORKBOOK_DAY.toISOString()
+
+// ── Deadlines, money and Companies House on the client ──
+
+/** The client's annual accounts for the year ended 31 Mar 2026 (open, due 31 Dec 2026), from its year end and the accounts service. */
+async function accounts(k: ScopeKit): Promise<number> {
+  await seed(k, 'clients.update', { id: k.clientId, values: { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02' } })
+  await seed(k, 'clients.saveService', { clientId: k.clientId, values: { service: 'accounts', frequency: 'annual' } })
+  const row = k.db.prepare("SELECT id FROM deadlines WHERE client_id = ? AND kind = 'accounts' AND status = 'open' ORDER BY due_date LIMIT 1").get(k.clientId) as { id: number } | undefined
+  if (!row) throw new Error('The accounts service gave the client no open accounts deadline.')
+  return row.id
+}
+
+/** A deadline added by hand that fell due on 20 Oct 2026, so it is overdue. */
+const overdue = (k: ScopeKit): void => {
+  k.db.prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin) VALUES (?, 'other', '2026-01-31', '2026-10-20', 'Made up for a test.', 'manual')").run(k.clientId)
+}
+
+/** An issued invoice of £1,200 that fell due on 20 Oct 2026, so the client owes it and it is overdue. */
+async function owing(k: ScopeKit): Promise<void> {
+  const draft = await seed(k, 'invoices.save', { values: { clientId: k.clientId, lines: [{ description: 'Made-up: year-end accounts', netPence: 120_000, vatRate: 'exempt' }] } })
+  await seed(k, 'invoices.issue', { id: draft.invoice.id, invoiceDate: '2026-09-20', dueDate: '2026-10-20' })
+}
+
+/** The firm's Companies House key saved, and the client given ALPHA TRADING LTD's company number. */
+async function onTheRegister(k: ScopeKit): Promise<void> {
+  await seed(k, 'companiesHouse.saveSettings', { apiKey: 'a-made-up-rest-key-0123456789' })
+  await seed(k, 'clients.update', { id: k.clientId, values: { companyNumber: '01234567' } })
+}
+
+/** A change the daily check noticed yesterday for the client's company. */
+const noticed = (k: ScopeKit): void => {
+  k.db
+    .prepare("INSERT INTO ch_changes (company_number, client_id, source, category, red_flag, summary, change_key, found_at) VALUES ('01234567', ?, 'check', 'officers', 0, 'Made-up: a director was appointed', ?, '2026-11-01T09:00:00.000Z')")
+    .run(k.clientId, `made-up:${k.clientId}`)
+}
+
+// ── The assistant ──
+
+/** A conversation Sam Staff had with the assistant about the client. */
+const conversation = async (k: ScopeKit): Promise<number> => (await seed(k, 'assistant.chat', { message: 'Made-up: what is due for this client?', clientId: k.clientId }, 'staff')).conversationId
+
+proveClientScoping({
+  // ── The workbook import ──
+  'import.preview': { arrange: async (k) => ({ token: await chosen(k) }), shows: 'refused', minRole: 'manager', at: AT_THE_WORKBOOK },
+  'import.commit': { arrange: (k) => previewed(k), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
+  'import.undo': { arrange: async (k) => ({ batchId: (await imported(k)).batchId }), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
+  'import.saveReport': {
+    arrange: async (k) => {
+      const { token } = await previewed(k)
+      saveDialog('md')
+      return { token }
+    },
+    shows: 'refused',
+    minRole: 'manager',
+    at: AT_THE_WORKBOOK
+  },
+  'import.previewPasswords': { arrange: async (k) => ({ token: (await imported(k)).token }), shows: 'refused', minRole: 'manager', at: AT_THE_WORKBOOK },
+  'import.loadPasswords': {
+    arrange: async (k) => {
+      const { token } = await imported(k)
+      return { token, fingerprint: (await seed(k, 'import.previewPasswords', { token })).preview.fingerprint }
+    },
+    shows: 'refused',
+    minRole: 'manager',
+    at: AT_THE_WORKBOOK
+  },
+
+  // ── The data explorer: staff count and read their own clients' rows ──
+  // The outsider's own client has no contacts.
+  'data.catalogue': {
+    arrange: async (k) => {
+      await seed(k, 'clients.saveContact', { clientId: k.clientId, values: { name: 'Ann Alder', role: 'director' } })
+    },
+    shows: (catalogue) => catalogue.domains.some((d) => d.tables.some((t) => t.table === 'client_contacts' && t.rows > 0))
+  },
+  'data.rows': {
+    arrange: () => ({ table: 'clients' }),
+    shows: (page, k) => page.rows.some((r) => r[page.columns.findIndex((c) => c.name === 'id')] === k.clientId)
+  },
+
+  // ── Activity and the calendar ──
+  'activity.day': {
+    arrange: async (k) => {
+      await seed(k, 'clients.update', { id: k.clientId, values: { notes: 'Made-up: year end to move' } })
+      return {}
+    },
+    shows: (day, k) => day.items.some((i) => i.client?.id === k.clientId)
+  },
+  // An unassigned task on the client: Sam sees it, as a task on one of her clients.
+  'calendar.range': {
+    arrange: async (k) => {
+      await accounts(k)
+      await seed(k, 'tasks.save', { values: { title: 'Made-up: chase the bank statements', clientId: k.clientId, dueDate: '2026-11-20' } })
+      return { from: '2026-11-01', to: '2026-12-31' }
+    },
+    shows: (range, k) => range.deadlines.some((d) => d.client.id === k.clientId) && range.tasks.some((t) => t.client?.id === k.clientId)
+  },
+
+  // ── Risk, Forecast and Reports: staff see their own clients ──
+  'risk.report': { arrange: () => undefined, shows: (report, k) => report.rows.some((r) => r.client.id === k.clientId) },
+  'risk.exportCsv': {
+    arrange: (k) => {
+      overdue(k)
+      saveDialog('csv')
+    },
+    shows: (r, k) => savedHas(r, nameOf(k))
+  },
+  // The outsider's own client has no deadlines.
+  'forecast.get': {
+    arrange: async (k) => {
+      await accounts(k)
+      return {}
+    },
+    shows: (forecast) => forecast.workload.byMonth.some((n) => n > 0)
+  },
+  'reports.practice': {
+    arrange: async (k) => {
+      await owing(k)
+    },
+    shows: (report, k) => report.money.topOwing.some((o) => o.client.id === k.clientId)
+  },
+  'reports.exportPdf': {
+    arrange: async (k) => {
+      await owing(k)
+      saveDialog('pdf')
+    },
+    shows: (r, k) => savedHas(r, nameOf(k))
+  },
+
+  // ── Companies House for a client ──
+  'companiesHouse.changes': {
+    arrange: (k) => {
+      noticed(k)
+      return { days: 14 }
+    },
+    shows: (changes, k) => changes.some((c) => c.client?.id === k.clientId)
+  },
+  'companiesHouse.forClient': {
+    arrange: async (k) => {
+      await onTheRegister(k)
+      noticed(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  'companiesHouse.preview': {
+    arrange: async (k) => {
+      await onTheRegister(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  'companiesHouse.applyToClient': {
+    arrange: async (k) => {
+      await onTheRegister(k)
+      return { clientId: k.clientId, fields: ['incorporationDate'] }
+    },
+    shows: 'refused'
+  },
+
+  // ── The assistant: each conversation is its owner's; managers and partners read every one ──
+  'assistant.chat': { arrange: (k) => ({ message: 'Made-up: what is due for this client?', clientId: k.clientId }), shows: 'refused' },
+  'assistant.conversations': {
+    arrange: async (k) => {
+      await conversation(k)
+    },
+    shows: (list, k) => list.some((c) => c.client?.id === k.clientId)
+  },
+  'assistant.conversation': { arrange: async (k) => ({ id: await conversation(k) }), shows: 'refused' },
+  'assistant.deleteConversation': { arrange: async (k) => ({ id: await conversation(k) }), shows: 'refused' },
+  'assistant.briefing': { arrange: (k) => ({ kind: 'client', clientId: k.clientId }), shows: 'refused' }
+})
+
+describe('client scoping, by a second route', () => {
+  it('data.rows keeps a member of staff to the clients assigned to them for one client, and through a parent table', async () => {
+    await checkClientScoping('data.rows', { arrange: (k) => ({ table: 'client_contacts', clientId: k.clientId }), shows: 'refused' })
+    await checkClientScoping('data.rows', {
+      arrange: async (k) => {
+        const scheme = await seed(k, 'clients.savePayrollScheme', { clientId: k.clientId, values: { payeReference: '475/ZZ12345' } })
+        await seed(k, 'clients.savePayrollYear', { schemeId: scheme.id, values: { taxYear: '2026-27', employees: 3 } })
+        return { table: 'payroll_scheme_years' }
+      },
+      shows: (page) => page.total > 0
+    })
+  })
+
+  it('activity.day keeps a member of staff to the clients assigned to them in a day past', () =>
+    checkClientScoping('activity.day', {
+      arrange: async (k) => {
+        await seed(k, 'clients.update', { id: k.clientId, values: { notes: 'Made-up: year end to move' } })
+        return { day: '2026-10-30' }
+      },
+      shows: (day, k) => day.items.some((i) => i.client?.id === k.clientId),
+      at: '2026-10-30T15:00:00Z'
+    }))
+
+  // Sam's own deadline, asked for by name: the outsider's Forecast is his own clients' whoever he asks about.
+  it('forecast.get keeps a member of staff to the clients assigned to them when asking for someone else’s work', () =>
+    checkClientScoping('forecast.get', {
+      arrange: async (k) => {
+        const id = await accounts(k)
+        await seed(k, 'deadlines.assign', { ids: [id], userId: actorFor('staff').id })
+        return { whose: `person:${actorFor('staff').id}` }
+      },
+      shows: (forecast) => forecast.workload.byMonth.some((n) => n > 0)
+    }))
+
+  it('assistant.chat looks the client up with the person’s own access', () =>
+    checkClientScoping('assistant.chat', {
+      arrange: (k) => {
+        lookUp = k.clientId
+        return { message: 'Made-up: tell me about client number one.' }
+      },
+      shows: (r, k) => JSON.stringify(r.reply.toolCalls ?? []).includes(nameOf(k))
+    }))
+
+  // The oldest overdue deadline is named in the forecast the assistant is given.
+  it('assistant.briefing keeps a member of staff to the clients assigned to them in the forecast’s briefing', () =>
+    checkClientScoping('assistant.briefing', {
+      arrange: (k) => {
+        overdue(k)
+        return { kind: 'forecast' }
+      },
+      shows: (briefing, k) => briefing.context.includes(nameOf(k))
+    }))
+})

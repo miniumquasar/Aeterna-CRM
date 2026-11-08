@@ -6,7 +6,7 @@
  *
  * A task that declares a channel classifies it here in the same commit, and
  * a task that retires one takes it out. A client-scoped channel is proved by
- * a proveClientScoping() table (tests/main/access/, P1.43 to P1.47): proving
+ * a proveClientScoping() table (tests/main/access/, P1.43 to P1.47d): proving
  * one takes it out of PENDING and lowers PENDING_BASELINE in the same commit.
  * A new client-scoped channel comes with its fixture, because nothing may
  * raise the baseline (docs/06_Plan.md, rule 8).
@@ -324,17 +324,15 @@ const ACCESS = {
 
 /** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
 const PENDING: readonly Channel[] = [
-  // P1.47: import, insights, analytics and integrations
-  'import.preview', 'import.commit', 'import.undo', 'import.saveReport', 'import.previewPasswords', 'import.loadPasswords', 'data.catalogue',
-  'data.rows', 'home.summary', 'activity.day', 'activity.health', 'notifications.list', 'notifications.count', 'notifications.refresh',
-  'notifications.markRead', 'notifications.markDone', 'notifications.reopen', 'calendar.range', 'risk.report', 'risk.exportCsv', 'forecast.get',
-  'reports.practice', 'reports.exportPdf', 'companiesHouse.search', 'companiesHouse.company', 'companiesHouse.changes', 'companiesHouse.forClient',
-  'companiesHouse.preview', 'companiesHouse.applyToClient', 'assistant.chat', 'assistant.conversations', 'assistant.conversation',
-  'assistant.deleteConversation', 'assistant.briefing',
+  // P1.47d: Companies House's search and company page, once they name another client only to someone who may see it (P1.47b)
+  'companiesHouse.search', 'companiesHouse.company',
+  // P1.47d: the bell, Home and Activity, once a notice about a client leaves the bell of the person it moved from (P1.47c)
+  'notifications.list', 'notifications.count', 'notifications.refresh', 'notifications.markRead', 'notifications.markDone', 'notifications.reopen',
+  'home.summary', 'activity.health',
 ]
 
 /** PENDING's length. Lower it in the commit that shortens the list; never raise it. */
-const PENDING_BASELINE = 34
+const PENDING_BASELINE = 10
 
 const access: Partial<Record<string, ChannelAccess>> = ACCESS
 const channels = Object.keys(CHANNELS) as Channel[]
