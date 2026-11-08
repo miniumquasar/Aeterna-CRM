@@ -18,6 +18,12 @@ import {
   percentEncode
 } from '@main/integrations/hmrc/fph/encode'
 import { collectHeader, collectHeaders, FRAUD_HEADERS, type Collected, type CollectContext } from '@main/integrations/hmrc/fph/collect'
+import {
+  buildHeaderSet,
+  HEADERS_BY_METHOD,
+  HMRC_AGREED_OMISSIONS,
+  type HeaderSetInput
+} from '@main/integrations/hmrc/fph/headers'
 import { DeviceIdUnavailable, type HmrcPlatform } from '@main/integrations/hmrc/platform'
 import { PRODUCT_NAME } from '@shared/product'
 
@@ -210,5 +216,122 @@ describe('collectors (07 §26.4)', () => {
   it('gives a reason when a value would not be US-ASCII', async () => {
     const platform = fakePlatform({ utcOffsetMinutes: () => Number.NaN })
     expect(await collectHeader('Gov-Client-Timezone', ctx({ platform }))).toMatchObject({ reason: expect.any(String) })
+  })
+})
+
+// ── Header sets by connection method (P8.9a; §26.4, OD-39) ──────────────────
+
+const setInput = (over: Partial<HeaderSetInput> = {}): HeaderSetInput => {
+  const { licenceHash, ...base } = ctx()
+  return { ...base, licenceHash, environment: 'sandbox', ...over }
+}
+
+/** A PC where everything but Multi-Factor can be read (Multi-Factor never can today). */
+const BATCH_LEFT_OUT = ['Gov-Client-Multi-Factor', 'Gov-Client-Screens', 'Gov-Client-Window-Size']
+
+describe('header sets (07 §26.4)', () => {
+  it('sends the 14 headers of KB §C3 for DESKTOP_APP_DIRECT and the batch 11 for BATCH_PROCESS_DIRECT', () => {
+    expect(HEADERS_BY_METHOD.DESKTOP_APP_DIRECT).toEqual(FRAUD_HEADERS)
+    expect(HEADERS_BY_METHOD.DESKTOP_APP_DIRECT).toHaveLength(14)
+    expect(HEADERS_BY_METHOD.BATCH_PROCESS_DIRECT).toHaveLength(11)
+    expect(HEADERS_BY_METHOD.BATCH_PROCESS_DIRECT).toEqual(FRAUD_HEADERS.filter((h) => !BATCH_LEFT_OUT.includes(h)))
+  })
+
+  it('agrees no omission until HMRC has agreed one in writing', () => {
+    expect(HMRC_AGREED_OMISSIONS).toEqual([])
+  })
+
+  it('builds the desktop set in the sandbox, leaving out Multi-Factor and reporting it', async () => {
+    const set = await buildHeaderSet(setInput())
+    expect(set.method).toBe('DESKTOP_APP_DIRECT')
+    expect(Object.keys(set.headers)).toEqual(FRAUD_HEADERS.filter((h) => h !== 'Gov-Client-Multi-Factor'))
+    expect(set.headers['Gov-Client-Connection-Method']).toBe('DESKTOP_APP_DIRECT')
+    expect(set.headers['Gov-Vendor-License-IDs']).toBe(`aeterna-crm=${'ab'.repeat(32)}`)
+    expect(set.headers['Gov-Client-User-IDs']).toBe('os=Jane%20Doe&aeterna-crm=user-7')
+    expect(set.omissions).toEqual([{ header: 'Gov-Client-Multi-Factor', reason: expect.stringContaining('password only'), sent: 'omitted', agreed: false }])
+    expect(set.blocked).toBe(false)
+  })
+
+  it('builds the batch set of 11, all collected, without Multi-Factor, Screens or Window-Size', async () => {
+    const set = await buildHeaderSet(setInput({ method: 'BATCH_PROCESS_DIRECT', environment: 'production' }))
+    expect(Object.keys(set.headers)).toEqual(HEADERS_BY_METHOD.BATCH_PROCESS_DIRECT)
+    expect(set.headers['Gov-Client-Connection-Method']).toBe('BATCH_PROCESS_DIRECT')
+    for (const h of BATCH_LEFT_OUT) expect(h in set.headers).toBe(false)
+    expect(set.omissions).toEqual([])
+    expect(set.blocked).toBe(false)
+  })
+
+  it('percent-encodes the licence hash in License-IDs', async () => {
+    const set = await buildHeaderSet(setInput({ licenceHash: () => 'a b' }))
+    expect(set.headers['Gov-Vendor-License-IDs']).toBe('aeterna-crm=a%20b')
+  })
+
+  it('blocks a production desktop call for an omission HMRC has not agreed', async () => {
+    const set = await buildHeaderSet(setInput({ environment: 'production' }))
+    expect(set.blocked).toBe(true)
+    expect(set.blockedBy).toEqual(['Gov-Client-Multi-Factor'])
+    expect(set.omissions).toEqual([expect.objectContaining({ header: 'Gov-Client-Multi-Factor', agreed: false })])
+  })
+
+  it('lets a production call go ahead with an agreed omission, left out or sent empty, and still reports it', async () => {
+    const left = await buildHeaderSet(setInput({ environment: 'production', agreedOmissions: [{ header: 'Gov-Client-Multi-Factor', send: 'omit' }] }))
+    expect(left.blocked).toBe(false)
+    expect('Gov-Client-Multi-Factor' in left.headers).toBe(false)
+    expect(left.omissions).toEqual([expect.objectContaining({ header: 'Gov-Client-Multi-Factor', sent: 'omitted', agreed: true })])
+
+    const empty = await buildHeaderSet(
+      setInput({
+        environment: 'production',
+        licenceHash: () => null,
+        agreedOmissions: [
+          { header: 'Gov-Client-Multi-Factor', send: 'omit' },
+          { header: 'Gov-Vendor-License-IDs', send: 'empty' }
+        ]
+      })
+    )
+    expect(empty.blocked).toBe(false)
+    expect(empty.headers['Gov-Vendor-License-IDs']).toBe('')
+    expect(empty.omissions.map((o) => [o.header, o.sent, o.agreed])).toEqual([
+      ['Gov-Client-Multi-Factor', 'omitted', true],
+      ['Gov-Vendor-License-IDs', 'empty', true]
+    ])
+  })
+
+  it('ignores the agreed list in the sandbox: the header is left out, not sent empty', async () => {
+    const set = await buildHeaderSet(setInput({ licenceHash: () => null, agreedOmissions: [{ header: 'Gov-Vendor-License-IDs', send: 'empty' }] }))
+    expect('Gov-Vendor-License-IDs' in set.headers).toBe(false)
+    expect(set.omissions.find((o) => o.header === 'Gov-Vendor-License-IDs')).toMatchObject({ sent: 'omitted', agreed: false })
+    expect(set.blocked).toBe(false)
+  })
+
+  const throwing = (): HmrcPlatform =>
+    fakePlatform({
+      networkInterfaces: () => {
+        throw new Error('interfaces unreadable')
+      }
+    })
+
+  it('leaves out the headers of a collector that throws in the sandbox, reports them, and goes ahead', async () => {
+    const set = await buildHeaderSet(setInput({ method: 'BATCH_PROCESS_DIRECT', platform: throwing() }))
+    expect(set.blocked).toBe(false)
+    const lost = ['Gov-Client-Local-IPs', 'Gov-Client-Local-IPs-Timestamp', 'Gov-Client-MAC-Addresses']
+    for (const h of lost) expect(h in set.headers).toBe(false)
+    expect(set.omissions.map((o) => o.header)).toEqual(lost)
+    expect(set.omissions[0]).toMatchObject({ reason: expect.stringContaining('interfaces unreadable'), agreed: false })
+    expect(set.headers['Gov-Client-Timezone']).toBe('UTC+01:00')
+  })
+
+  it('blocks the call when a collector throws in production, even with Multi-Factor agreed', async () => {
+    const set = await buildHeaderSet(
+      setInput({ environment: 'production', platform: throwing(), agreedOmissions: [{ header: 'Gov-Client-Multi-Factor', send: 'omit' }] })
+    )
+    expect(set.blocked).toBe(true)
+    expect(set.blockedBy).toEqual(['Gov-Client-Local-IPs', 'Gov-Client-Local-IPs-Timestamp', 'Gov-Client-MAC-Addresses'])
+    expect(set.omissions.map((o) => [o.header, o.agreed])).toEqual([
+      ['Gov-Client-Local-IPs', false],
+      ['Gov-Client-Local-IPs-Timestamp', false],
+      ['Gov-Client-MAC-Addresses', false],
+      ['Gov-Client-Multi-Factor', true]
+    ])
   })
 })
