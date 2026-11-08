@@ -863,6 +863,47 @@ export const SCHEMA: readonly TableDescription[] = [
     indexes: []
   },
   {
+    name: 'hmrc_api_log',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'requested_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'run_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'connection_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'user_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'api', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'api_version', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'method', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'path_template', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'error_code', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'correlation_id', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'duration_ms', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'attempt', type: 'INTEGER', notNull: true, default: '1', primaryKey: 0 },
+      { name: 'connection_method', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'omitted_headers', type: 'TEXT', notNull: true, default: "'[]'", primaryKey: 0 },
+      { name: 'deprecation', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'sunset', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'test_scenario', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['connection_id'], table: 'hmrc_connections', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['user_id'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'hmrc_api_log_client', unique: false, origin: 'index', columns: ['client_id'], partial: false, sql: 'CREATE INDEX hmrc_api_log_client ON hmrc_api_log(client_id)' },
+      { name: 'hmrc_api_log_connection', unique: false, origin: 'index', columns: ['connection_id'], partial: false, sql: 'CREATE INDEX hmrc_api_log_connection ON hmrc_api_log(connection_id)' },
+      { name: 'hmrc_api_log_requested', unique: false, origin: 'index', columns: ['environment', 'requested_at'], partial: false, sql: 'CREATE INDEX hmrc_api_log_requested ON hmrc_api_log(environment, requested_at)' },
+      { name: 'hmrc_api_log_run', unique: false, origin: 'index', columns: ['run_id'], partial: true, sql: 'CREATE INDEX hmrc_api_log_run ON hmrc_api_log(run_id) WHERE run_id IS NOT NULL' },
+      { name: 'hmrc_api_log_user', unique: false, origin: 'index', columns: ['user_id'], partial: false, sql: 'CREATE INDEX hmrc_api_log_user ON hmrc_api_log(user_id)' }
+    ]
+  },
+  {
     name: 'hmrc_connections',
     strict: true,
     withoutRowid: false,
@@ -2153,6 +2194,32 @@ export interface FirmRow {
   updated_by: number | null
 }
 
+/** A row of `hmrc_api_log`. */
+export interface HmrcApiLogRow {
+  id: number
+  environment: string
+  requested_at: string
+  run_id: number | null
+  connection_id: number | null
+  user_id: number | null
+  client_id: number | null
+  api: string
+  api_version: string
+  method: string
+  path_template: string
+  status: number | null
+  error_code: string | null
+  correlation_id: string | null
+  duration_ms: number
+  attempt: number
+  connection_method: string
+  omitted_headers: string
+  deprecation: string | null
+  sunset: string | null
+  test_scenario: string | null
+  created_at: string
+}
+
 /** A row of `hmrc_connections`. */
 export interface HmrcConnectionsRow {
   id: number
@@ -2619,6 +2686,7 @@ export interface Tables {
   documents: DocumentsRow
   email_templates: EmailTemplatesRow
   firm: FirmRow
+  hmrc_api_log: HmrcApiLogRow
   hmrc_connections: HmrcConnectionsRow
   hmrc_submission_log: HmrcSubmissionLogRow
   import_batches: ImportBatchesRow
