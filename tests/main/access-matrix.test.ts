@@ -22,18 +22,37 @@
  * empty since P1.47d, its baseline 0, and nothing may raise the baseline
  * (docs/06_Plan.md, rule 8), so a client-scoped channel no fixture proves
  * fails, and a new one comes with its fixture.
+ *
+ * The HMRC API log's two channels (P8.16b) are proved at the end of this
+ * file: each entry names the client the call was about, so both are
+ * client-scoped, for managers and partners only, and both members of staff
+ * are refused them. The log rows are written as HmrcClient writes them; the
+ * save dialog is a stand-in. Made-up data only; nothing reaches HMRC.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
+import { setBackupPlatform } from '@main/backup/platform'
+import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers, handle } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
-import { CHANNEL_ACCESS, checkClientScoping, provedChannels, provedInSource, type ChannelAccess, type ScopeFixture } from '../helpers/access'
+import { CHANNEL_ACCESS, checkClientScoping, proveClientScoping, provedChannels, provedInSource, type ChannelAccess, type ScopeFixture, type ScopeKit } from '../helpers/access'
+
+const exportsDir = mkdtempSync(join(tmpdir(), 'aeterna-access-matrix-'))
+let exported = 0
 
 afterEach(() => {
   clearHandlers()
   clearJobs()
   clearSessionBindings()
+  setBackupPlatform(null)
+})
+
+afterAll(() => {
+  rmSync(exportsDir, { recursive: true, force: true })
 })
 
 /**
@@ -556,4 +575,56 @@ describe('the scoping check', () => {
     expect(() => provedInSource('proveClientScoping(table)')).toThrow('inline')
     expect(() => provedInSource('proveClientScoping({ ...table })')).toThrow('quoted name')
   })
+})
+
+// ── The HMRC API log (P8.16b) ────────────────────────────────────────────────
+
+/** One attempt about the client under test, as HmrcClient logs a background sync's call. */
+function logCall(k: ScopeKit): void {
+  writeApiLog(k.db, {
+    environment: 'sandbox',
+    requestedAt: new Date(k.now().getTime() - 60_000),
+    clientId: k.clientId,
+    api: 'vat',
+    apiVersion: '1.0',
+    method: 'GET',
+    pathTemplate: '/organisations/vat/{vrn}/obligations',
+    status: 200,
+    durationMs: 120,
+    attempt: 1,
+    connectionMethod: 'BATCH_PROCESS_DIRECT'
+  })
+}
+
+const clientName = (k: ScopeKit): string => (k.db.prepare('SELECT name FROM clients WHERE id = ?').get(k.clientId) as { name: string }).name
+
+proveClientScoping({
+  'hmrcApiLog.list': {
+    arrange: (k) => {
+      logCall(k)
+      return {}
+    },
+    shows: (page, k) => page.entries.some((e) => e.client?.id === k.clientId),
+    minRole: 'manager'
+  },
+  // The answer says where the file went; the file shows the client's entries.
+  'hmrcApiLog.export': {
+    arrange: (k) => {
+      logCall(k)
+      const path = join(exportsDir, `hmrc-api-log-${++exported}.csv`)
+      setBackupPlatform({
+        chooseFolder: async () => null,
+        chooseBackupFile: async () => null,
+        chooseSavePath: async () => path,
+        openPath: async () => '',
+        renderPdf: async () => Buffer.alloc(0),
+        printHtml: async () => false,
+        notify: () => undefined,
+        relaunch: () => undefined
+      })
+      return {}
+    },
+    shows: (r, k) => r.saved && r.path !== null && readFileSync(r.path, 'utf8').includes(clientName(k)),
+    minRole: 'manager'
+  }
 })

@@ -20,6 +20,13 @@
  * development build, its last four characters) or a raw HMRC body. While the
  * practice is read-only, Disconnect alone stays open (P8.14a; OD-37,
  * 01_PRD.md §6.3): every other HMRC write is refused.
+ *
+ * `hmrcApiLog.*` (P8.16b; 07 §26.3, §30.1, §30.7): the API log, one row per
+ * HTTP attempt to HMRC, read a page at a time and exported as CSV, by
+ * managers and partners. An entry carries what the log keeps (the path
+ * template, never a filled-in path) and never a token, a body, a VRN or a
+ * NINO. The export is a write, recorded in the audit log like
+ * `audit.exportCsv`.
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
@@ -205,6 +212,79 @@ export interface HmrcDiagnostics {
   asAt: string
 }
 
+// ── API log ──────────────────────────────────────────────────────────────────
+
+/** The API log's filters (07 §30.1): left out or null is not filtered on. */
+export interface HmrcApiLogQuery {
+  /** The environment's log; the current environment when left out. */
+  environment?: HmrcEnvironmentName | null
+  /** Sent on or after this day, and on or before this day (London dates). */
+  from?: CivilDate | null
+  to?: CivilDate | null
+  /** The API, as the log names it (`vat`, `agent-authorisation`, …). */
+  api?: string | null
+  /** An HTTP status, or 'none' for an attempt no answer came back to (a network error or the timeout). */
+  status?: number | 'none' | null
+  /** HMRC's error code, such as `MESSAGE_THROTTLED_OUT`. */
+  errorCode?: string | null
+  clientId?: number | null
+  /** Entries before this id (the page after the last). */
+  beforeId?: number | null
+  /** Default 100, at most 500. */
+  limit?: number
+}
+
+/** One HTTP attempt, as the log keeps it: the path template, never a filled-in path. */
+export interface HmrcApiLogEntryInfo {
+  id: number
+  environment: HmrcEnvironmentName
+  requestedAt: string
+  api: string
+  apiVersion: string
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  pathTemplate: string
+  /** Null when no answer came. */
+  status: number | null
+  errorCode: string | null
+  correlationId: string | null
+  durationMs: number
+  /** 1 for the first try, then 2, 3, … for each retry of the same call. */
+  attempt: number
+  connectionMethod: string
+  omittedHeaders: string[]
+  deprecation: string | null
+  sunset: string | null
+  testScenario: string | null
+  runId: number | null
+  /** The agent services account the call went under, if it is still held. */
+  connection: { id: number; arn: string } | null
+  /** Who started it; null for a batch call (or a person since removed). */
+  person: PersonRef | null
+  client: { id: number; code: string; name: string } | null
+}
+
+export interface HmrcApiLogPage {
+  environment: HmrcEnvironmentName
+  /** Newest first. */
+  entries: HmrcApiLogEntryInfo[]
+  /** Everything the filters match, before paging. */
+  total: number
+  /** Pass as beforeId for the next page, or null at the end. */
+  nextBeforeId: number | null
+  /** The filters' choices, across the environment's whole log, with how often each appears. */
+  apis: Array<{ api: string; count: number }>
+  statuses: Array<{ status: number | null; count: number }>
+  errorCodes: Array<{ errorCode: string; count: number }>
+  clients: Array<{ id: number; code: string; name: string; count: number }>
+}
+
+export interface HmrcApiLogExportResult {
+  /** False when the person cancelled the save dialog. */
+  saved: boolean
+  path: string | null
+  entries: number
+}
+
 // ── The channels ─────────────────────────────────────────────────────────────
 
 export interface HmrcContract {
@@ -216,6 +296,11 @@ export interface HmrcContract {
   'hmrcConnection.testConnection': ChannelSpec<HmrcTestConnectionInput | void, HmrcConnectionTest>
   'hmrcConnection.testHeaders': ChannelSpec<void, HmrcHeadersTest>
   'hmrcConnection.diagnostics': ChannelSpec<void, HmrcDiagnostics>
+
+  /** A page of the API log, newest first, with the filters' choices. Managers and partners. */
+  'hmrcApiLog.list': ChannelSpec<HmrcApiLogQuery | void, HmrcApiLogPage>
+  /** Saves every matching entry as a CSV file where the person chooses; the export itself is recorded. */
+  'hmrcApiLog.export': ChannelSpec<HmrcApiLogQuery | void, HmrcApiLogExportResult>
 }
 
 export const hmrcChannels = {
@@ -227,5 +312,8 @@ export const hmrcChannels = {
   'hmrcConnection.disconnect': { kind: 'write', allowWhenReadOnly: true },
   'hmrcConnection.testConnection': { kind: 'read' },
   'hmrcConnection.testHeaders': { kind: 'read' },
-  'hmrcConnection.diagnostics': { kind: 'read' }
+  'hmrcConnection.diagnostics': { kind: 'read' },
+
+  'hmrcApiLog.list': { kind: 'read' },
+  'hmrcApiLog.export': { kind: 'write' }
 } as const satisfies ChannelTable<HmrcContract>
