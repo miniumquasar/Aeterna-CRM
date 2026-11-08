@@ -446,8 +446,10 @@ export const hmrcChannels = {
   'hmrcApiLog.export': { kind: 'write', allowWhenReadOnly: true },
 
   'hmrcSandbox.services': { kind: 'read' },
-  'hmrcSandbox.createTestUser': { kind: 'write' },
-  'hmrcSandbox.answerInvitation': { kind: 'write' },
+  // Not audited: they change nothing of the practice's; the one row each adds is its call in
+  // hmrc_api_log, written as every HMRC read's is (and the test user's sign-in is never stored).
+  'hmrcSandbox.createTestUser': { kind: 'write', audited: false },
+  'hmrcSandbox.answerInvitation': { kind: 'write', audited: false },
   'hmrcSandbox.scenario': { kind: 'read' },
   'hmrcSandbox.setScenario': { kind: 'write' }
 } as const satisfies ChannelTable<HmrcContract>
