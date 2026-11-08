@@ -9,14 +9,25 @@
  * No read returns a sealed value: `readSettings` says whether a secret is
  * saved and, in a development build only, its last four characters
  * (§26.6). The opened secret is for the main process's token calls only
- * (`clientSecret`). Under OD-32 (a) the production secret will arrive with
- * the licence (P8.1a); until then both are entered here by a partner.
+ * (`clientSecret`).
+ *
+ * Under OD-32 (a) the production secret arrives with the licence, as an HMRC
+ * block (`04_TRD.md` §9.13; src/main/licence/format.ts): a partner enters it
+ * (`enterLicenceSecret`), it is opened against the current licence key and
+ * the trusted signing keys, and its secret is sealed here with its
+ * generation, so a later block replaces it, the same one leaves it and an
+ * older one is refused. A partner types the production secret only in a
+ * development build; the sandbox's is always typed.
  */
+import type { KeyObject } from 'node:crypto'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { changedFields, recordChange } from '../../access/audit'
 import type { Db } from '../../db/connection'
 import { getSetting, setSetting } from '../../db/settings'
 import { invalid } from '../../ipc/errors'
+import { trustedKeysFor } from '../../licence/boot'
+import { fromBase64Url, publicKeyFromRaw } from '../../licence/ed25519'
+import { hmrcSecretChange, openHmrcBlock, type HmrcBlockProblem } from '../../licence/format'
 import { decryptField, encryptField } from '../../security/field-crypto'
 import { HMRC_ENVIRONMENTS, isHmrcEnvironment, type HmrcEnvironment } from './config'
 
@@ -33,7 +44,9 @@ export const KEYS = {
   sandboxClientId: 'sandbox_client_id',
   sandboxClientSecret: 'sandbox_client_secret_enc',
   productionClientId: 'production_client_id',
-  productionClientSecret: 'production_client_secret_enc'
+  productionClientSecret: 'production_client_secret_enc',
+  /** The generation of the HMRC block the production secret came in; null when it was typed (a development build) or none came. */
+  productionSecretGeneration: 'production_secret_generation'
 } as const
 
 const idKey = (env: HmrcEnvironment): string => (env === 'sandbox' ? KEYS.sandboxClientId : KEYS.productionClientId)
@@ -61,7 +74,11 @@ export interface HmrcSettingsInput {
 }
 
 export interface ReadOptions {
-  /** A development build shows a saved secret's last four characters; a packaged one never does. */
+  /**
+   * A development build shows a saved secret's last four characters, and
+   * takes a typed production secret; a packaged one does neither (the
+   * production secret comes with the licence, `enterLicenceSecret`).
+   */
   development?: boolean
 }
 
@@ -122,7 +139,8 @@ const FIELD_WORDS: Record<string, string> = {
   sandbox_client_id: 'the sandbox client ID',
   sandbox_client_secret_enc: 'the sandbox client secret',
   production_client_id: 'the production client ID',
-  production_client_secret_enc: 'the production client secret'
+  production_client_secret_enc: 'the production client secret',
+  production_secret_generation: 'the production secret’s generation'
 }
 
 function snapshot(db: Db): Record<string, unknown> {
@@ -131,14 +149,43 @@ function snapshot(db: Db): Record<string, unknown> {
     sandbox_client_id: text(db, KEYS.sandboxClientId),
     sandbox_client_secret_enc: text(db, KEYS.sandboxClientSecret),
     production_client_id: text(db, KEYS.productionClientId),
-    production_client_secret_enc: text(db, KEYS.productionClientSecret)
+    production_client_secret_enc: text(db, KEYS.productionClientSecret),
+    production_secret_generation: storedGeneration(db)
   }
+}
+
+/** The generation of the block the production secret came in, or null. */
+export function storedGeneration(db: Db): number | null {
+  const v = getSetting<unknown>(db, GROUP, KEYS.productionSecretGeneration)
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 ? v : null
+}
+
+function writeChange(db: Db, actor: Actor, before: Record<string, unknown>, after: Record<string, unknown>, action: string, summary: string, now: Date): void {
+  const changed = Object.keys(changedFields(before, after))
+  if (!changed.length) return
+  db.transaction(() => {
+    for (const k of changed) setSetting(db, GROUP, k, after[k], actor.id)
+    recordChange(
+      db,
+      actor,
+      {
+        action,
+        entity: 'settings',
+        entityId: GROUP,
+        summary: `${summary}: ${changed.map((k) => FIELD_WORDS[k] ?? k).join(', ')}`,
+        before: Object.fromEntries(changed.map((k) => [k, before[k]])),
+        after: Object.fromEntries(changed.map((k) => [k, after[k]]))
+      },
+      now
+    )
+  })()
 }
 
 /**
  * Saves what the screen sent (left out: kept; null or '' clears), recording
  * the change with the secrets only as fingerprints. Partners only; the
  * re-entered password for a switch of environment is the handler's (P8.6).
+ * A typed production secret is taken in a development build only.
  */
 export function saveSettings(db: Db, actor: Actor, input: HmrcSettingsInput | undefined, now: Date, options: ReadOptions = {}): HmrcSettings {
   if (!roleAtLeast(actor.role, 'partner')) throw invalid('Only a partner can change the HMRC settings.')
@@ -159,28 +206,89 @@ export function saveSettings(db: Db, actor: Actor, input: HmrcSettingsInput | un
     }
     if (secretField in body) {
       const v = body[secretField]
-      after[secretKey(env)] = v === null || v === '' ? null : encryptField(cleanValue(v, secretField, `${label} client secret`, SECRET_SHAPE), SEALED_CLIENT_SECRET[env])
+      if (v === null || v === '') after[secretKey(env)] = null
+      else {
+        if (env === 'production' && options.development !== true)
+          throw invalid('The production client secret comes with your licence: enter the HMRC block Bitopi sent with your licence key.', secretField)
+        after[secretKey(env)] = encryptField(cleanValue(v, secretField, `${label} client secret`, SECRET_SHAPE), SEALED_CLIENT_SECRET[env])
+        // A typed secret didn't come in a block, so any block replaces it.
+        if (env === 'production') after[KEYS.productionSecretGeneration] = null
+      }
     }
   }
-  const diff = changedFields(before, after)
-  const changed = Object.keys(diff)
-  if (changed.length) {
-    db.transaction(() => {
-      for (const k of changed) setSetting(db, GROUP, k, after[k], actor.id)
-      recordChange(
-        db,
-        actor,
-        {
-          action: 'hmrc.settings',
-          entity: 'settings',
-          entityId: GROUP,
-          summary: `Changed HMRC settings: ${changed.map((k) => FIELD_WORDS[k] ?? k).join(', ')}`,
-          before: Object.fromEntries(changed.map((k) => [k, before[k]])),
-          after: Object.fromEntries(changed.map((k) => [k, after[k]]))
-        },
-        now
-      )
-    })()
-  }
+  writeChange(db, actor, before, after, 'hmrc.settings', 'Changed HMRC settings', now)
   return readSettings(db, actor, options)
+}
+
+// ── The production secret delivered with the licence (OD-32 (a), C7.1a) ─────
+
+export interface LicenceContext {
+  /** The licence key that applies now, as the licence service holds it; null on the trial before a key is entered. */
+  licenceKey: string | null
+  /** An installed copy, which trusts only the published signing keys; a copy run from source trusts the development key too. */
+  packaged: boolean
+  /** The published signing keys (public-keys.ts); tests give their own. */
+  trustedKeys?: Readonly<Record<number, string>>
+}
+
+export interface LicenceSecretResult {
+  /** 'replaced': the block's secret is now the one saved; 'same': it already was, so nothing changed. */
+  outcome: 'replaced' | 'same'
+  generation: number
+  settings: HmrcSettings
+}
+
+const BLOCK_PROBLEMS: Record<HmrcBlockProblem, string> = {
+  not_a_block: 'That isn’t an HMRC block. Paste the whole block that came with your licence key, from its first group to its last.',
+  unsupported_version: 'That HMRC block is for a newer version of AETERNA CRM. Install the latest version, then enter it again.',
+  wrong_product: 'That block isn’t for AETERNA CRM. Paste the HMRC block that came with your licence key.',
+  unknown_kind: 'That block isn’t an HMRC block. Paste the HMRC block that came with your licence key.',
+  other_licence: 'That HMRC block goes with another licence key. Enter the block that came with the licence key this practice uses, or ask Bitopi to send it again.',
+  not_bitopi: 'That HMRC block wasn’t issued by Bitopi, or it has been changed since. Check it was copied exactly, or ask Bitopi to send it again.',
+  will_not_open: 'That HMRC block won’t open. Check it was copied exactly, or ask Bitopi to send it again.'
+}
+
+/** Signing-key id → public key, for the keys this copy trusts. */
+function trustedSigners(licence: LicenceContext): (id: number) => KeyObject | null {
+  const signers = new Map<number, KeyObject>()
+  for (const [id, key] of Object.entries(trustedKeysFor(licence.packaged, licence.trustedKeys))) {
+    try {
+      signers.set(Number(id), publicKeyFromRaw(fromBase64Url(key)))
+    } catch {
+      // Not a valid public key: it trusts nothing.
+    }
+  }
+  return (id) => signers.get(id) ?? null
+}
+
+/**
+ * Takes in the HMRC block a partner entered: opens it against the current
+ * licence key and the trusted signing keys, and, by its generation, replaces
+ * the saved production secret, leaves it (the same generation, as a renewal
+ * re-delivers it), or refuses a stale block with a plain sentence. The
+ * change is audited with the secret only as a fingerprint; nothing returned
+ * carries the secret or the block. The screen's box is Settings → HMRC's.
+ */
+export function enterLicenceSecret(db: Db, actor: Actor, block: unknown, licence: LicenceContext, now: Date, options: ReadOptions = {}): LicenceSecretResult {
+  if (!roleAtLeast(actor.role, 'partner')) throw invalid('Only a partner can change the HMRC settings.')
+  if (typeof block !== 'string' || !block.trim()) throw invalid('Paste the HMRC block that came with your licence key.', 'block')
+  if (!licence.licenceKey) throw invalid('Enter your licence key in Settings → Licence first, then the HMRC block that came with it.', 'block')
+  const opened = openHmrcBlock(block, licence.licenceKey, trustedSigners(licence))
+  if ('problem' in opened) throw invalid(BLOCK_PROBLEMS[opened.problem], 'block')
+  const { generation, secret } = opened.block
+  const stored = storedGeneration(db)
+  let change = hmrcSecretChange(stored === null ? null : { generation: stored }, { generation })
+  if (change === 'stale')
+    throw invalid(
+      `That HMRC block is an older one (generation ${generation}); this practice already has generation ${stored}. Enter the newest block Bitopi sent, or ask Bitopi to send it again.`,
+      'block'
+    )
+  // The same generation with no secret that opens here (cleared, or a restore from another PC) puts it back.
+  if (change === 'same' && clientSecret(db, 'production') === null) change = 'replace'
+  if (change === 'replace') {
+    const before = snapshot(db)
+    const after = { ...before, [KEYS.productionClientSecret]: encryptField(secret, SEALED_CLIENT_SECRET.production), [KEYS.productionSecretGeneration]: generation }
+    writeChange(db, actor, before, after, 'hmrc.licence_secret', `Took in the HMRC secret delivered with the licence (generation ${generation})`, now)
+  }
+  return { outcome: change === 'replace' ? 'replaced' : 'same', generation, settings: readSettings(db, actor, options) }
 }
