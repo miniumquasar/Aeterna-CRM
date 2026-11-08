@@ -4,7 +4,7 @@ The build stopped for the week on Tuesday 3 November 2026 and picks up again the
 
 ## The stopping point
 
-- **Branch:** `claude/aeterna-crm-build` in `miniumquasar/Aterna-CRM`, after the merge of `chore/week-handover`, the branch that added this file. Every feature branch is merged and nothing is half done.
+- **Branch:** `claude/aeterna-crm-build` in `miniumquasar/Aeterna-CRM` (then named `Aterna-CRM`), after the merge of `chore/week-handover`, the branch that added this file. Every feature branch is merged and nothing is half done.
 - **Last check of the app's code:** pass 68 on `f503766`, the merge of `fix/value-rules`.
   - `npm run build` passes: typecheck, lint, the full `npm test` (1,913 of 1,913) and the `electron-vite` build.
   - `npm run smoke` passes.
@@ -40,11 +40,11 @@ The build stopped for the week on Tuesday 3 November 2026 and picks up again the
 - **Value rules** (P1.37 to P1.40b): plan dates, tax years, and partners' capital that can't be below zero.
 - **Passes 47 to 68** are in `docs/PASSES.md`.
 
-## One repository: `miniumquasar/Aterna-CRM`
+## One repository: `miniumquasar/Aeterna-CRM`
 
-There were two repositories on GitHub. From now on the project uses one: **`miniumquasar/Aterna-CRM`**. GitHub renamed it from `aterna-crm`, and the old address still redirects to it.
+There were two repositories on GitHub. From 3 November the project uses one: **`miniumquasar/Aeterna-CRM`**. It was created as `aterna-crm`, renamed `Aterna-CRM`, and renamed `Aeterna-CRM` by the owner on 8 November 2026. GitHub redirects both old names for git.
 
-| | `miniumquasar/Aterna-CRM` (kept) | `miniumquasar/aeterna-crm` (to archive) |
+| | This repository (kept) | The other repository (deleted 8 Nov 2026) |
 |---|---|---|
 | The current build | `claude/aeterna-crm-build`, about 410 commits, passes 1 to 68 | An older copy of the same branch, stopped at pass 19 (`5571469`) and already contained in the kept repository |
 | Plan, documents, passes | All of them | Out of date |
@@ -53,11 +53,16 @@ There were two repositories on GitHub. From now on the project uses one: **`mini
 
 The kept repository holds all the work. The other one held nothing that isn't now in the kept one: its copy of the integration branch is already in this history. Its `main`, the earlier build 5.0.0 with its Windows and Mac installer set-up, was pushed here on 3 November as `archive/earlier-build-5.0.0`. That branch is for reference only, for example for OD-1 (the version line) or for comparing with the build the practice uses now. It must never be merged, because its history is unrelated. Its CI workflow runs on pushes to `main`, on `v*` tags and on pull requests, so the archive branch starts no CI runs unless someone opens a pull request from it. Don't.
 
-The repository is still spelled *Aterna*. It can be renamed to `Aeterna-CRM` at any time, and GitHub redirects the old name. That is the owner's choice, and nothing here depends on it.
+### What happened on 8 November 2026
+
+- **The other repository was deleted** by the owner, at about 16:54 UTC, after a check that this one holds all its git data: every one of its commits and branches is here, and its `main` is `archive/earlier-build-5.0.0` at `30a3178`.
+- **Its installers:** its two draft releases held the six installers of the earlier build 5.0.0. They were never copied to GitHub here; the owner keeps all six offline.
+- **Its CI run logs** (8 runs) went with it. Nothing in the plan depends on them; `docs/04_TRD.md` quotes what they showed.
+- **This repository was renamed** from `Aterna-CRM` to `Aeterna-CRM`. Use the new name in clones and in GitHub API calls: git follows the redirect, but some API calls under the old name fail.
 
 ## Starting next week
 
-1. Open the session on `miniumquasar/Aterna-CRM`, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean and `git log -1` shows the merge of `chore/week-handover`.
+1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean and `git log -1` shows the merge of `chore/week-handover`.
 2. Read `CLAUDE.md`, this file, and lines 1 to 31 of `docs/06_Plan.md`. Don't read the plan whole, because it is very large.
 3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []`.
 4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`.
@@ -106,7 +111,7 @@ None of the 162 tasks left on the path names an open decision, or a task outside
 
 **Before or early next week**
 
-1. **Archive `miniumquasar/aeterna-crm` on GitHub:** Settings → General → *Archive this repository*. Archive it rather than delete it, as a safety net. Then remove it from the Claude Code environment, so sessions see only `miniumquasar/Aterna-CRM`.
+1. **Done on 8 November 2026:** the other repository was deleted instead of archived, after its git data was checked here and its installers were saved offline. Sessions should select only `miniumquasar/Aeterna-CRM`.
 2. **S5.1: make a fresh HMRC sandbox secret and delete the old one** (07 §32, A8). The plan puts this before P8.20, which is in the first batch next week. The code doesn't need the secret, because every test uses fakes. But the old secret should not outlive the code that will read the new one. Keep the secret in a password manager, never in the repository, a document or a chat.
 
 **HMRC registration (07 §32; the plan's Owner actions A1 to A8)**
