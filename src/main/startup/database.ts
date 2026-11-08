@@ -4,7 +4,8 @@
  *
  *   1. applyPendingRestore: a restore staged by the last run is swapped in;
  *   2. the key file is read (or made, for a new installation);
- *   3. the database is opened (probe, integrity check, set-aside rules);
+ *   3. the database is opened (probe, integrity check, set-aside rules),
+ *      with WAL on a local folder and a DELETE journal on a network root;
  *
  * and, when the key file is missing or damaged or its key doesn't open the
  * database, recoverDatabaseKey may supply the key from the recovery sheet.
@@ -59,7 +60,10 @@ export async function openPracticeDatabase(paths: DataPaths, deps: DatabaseStart
     keySource = 'recovery_sheet'
   }
 
-  const open = (k: string): OpenedDatabase => openDatabase({ file: paths.database, key: k, log: deps.log.child('database'), now: deps.now })
+  // A network root has no WAL (07 §15.3 item 2): DELETE journal, synchronous FULL.
+  const journal = paths.kind === 'network' ? 'delete' : 'wal'
+  deps.line(`database journal: ${journal === 'wal' ? 'WAL (local folder)' : 'DELETE (network folder)'}`)
+  const open = (k: string): OpenedDatabase => openDatabase({ file: paths.database, key: k, log: deps.log.child('database'), now: deps.now, journal })
   try {
     return { ...open(key), key, keySource }
   } catch (err) {

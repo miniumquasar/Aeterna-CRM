@@ -62,12 +62,25 @@ export function applyKey(db: Db, keyHex: string): void {
 /** How long a connection waits for another's lock before giving up. */
 export const BUSY_TIMEOUT_MS = 5000
 
-/** The connection settings every handle uses. busy_timeout comes first, so switching to WAL waits for a lock rather than failing. */
-export function applyConnectionPragmas(db: Db, options: { wal?: boolean } = {}): void {
+/**
+ * How the database keeps its journal. `wal` on a local folder; `delete` on a
+ * network root, where WAL can't work (its -shm file is shared memory, which
+ * two machines can't share) and every commit is synced in full (07 §15.3).
+ */
+export type JournalChoice = 'wal' | 'delete'
+
+/**
+ * The connection settings every handle uses. busy_timeout comes first, so
+ * switching the journal mode waits for a lock rather than failing.
+ * `wal: false` leaves the journal mode as it is (the in-memory test
+ * database); `journal: 'delete'` sets DELETE and `synchronous = FULL`.
+ */
+export function applyConnectionPragmas(db: Db, options: { wal?: boolean; journal?: JournalChoice } = {}): void {
   db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`)
-  if (options.wal !== false) db.pragma('journal_mode = WAL')
+  if (options.journal === 'delete') db.pragma('journal_mode = DELETE')
+  else if (options.wal !== false) db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
-  db.pragma('synchronous = NORMAL')
+  db.pragma(options.journal === 'delete' ? 'synchronous = FULL' : 'synchronous = NORMAL')
 }
 
 /**
@@ -160,6 +173,8 @@ export interface OpenOptions {
   now?: () => Date
   /** For tests: replaces `PRAGMA quick_check`. */
   quickCheck?: (db: Db) => string
+  /** `wal` (the default) on a local folder; `delete` on a network root. */
+  journal?: JournalChoice
 }
 
 export interface OpenedDatabase {
@@ -275,7 +290,7 @@ export function openDatabase(o: OpenOptions): OpenedDatabase {
     throw new DatabaseOpenError('create_failed', `A new practice database couldn’t be created at ${o.file}.`, { cause })
   }
 
-  applyConnectionPragmas(db)
+  applyConnectionPragmas(db, { journal: o.journal ?? 'wal' })
   registerSqlFunctions(db)
   return { db, created: !existed || setAsideAt !== null, setAsideAt, notices }
 }

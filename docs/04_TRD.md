@@ -501,7 +501,7 @@ The detailed schema is `05_Schema`. Technical requirements:
 | Item | Current | Source |
 |---|---|---|
 | Data folder | `%APPDATA%\AETERNA CRM` (`app.getPath('appData')`), per Windows account; contains `aeterna.db` (with `-wal`, `-shm`), `database-key.json`, `documents/`, `backups/`, `logs/` (`startup.log`, `app.log`), `crash-reports/` | `src/main/app/paths.ts`, `src/main/system/crash-reports.ts` |
-| Connection pragmas | `busy_timeout = 5000`, `journal_mode = WAL`, `foreign_keys = ON`, `synchronous = NORMAL` | `src/main/db/connection.ts:60-68` |
+| Connection pragmas | `busy_timeout = 5000`, `journal_mode = WAL`, `foreign_keys = ON`, `synchronous = NORMAL` on a local data folder; on a network root (UNC path or mapped drive) `journal_mode = DELETE` and `synchronous = FULL` instead, since WAL can't work across machines (P6.2a, 07 §15.3) | `src/main/db/connection.ts` (`applyConnectionPragmas`), `src/main/startup/database.ts` |
 | SQL functions | `aeterna_words(…)`, the lists' word search, on every app connection; deterministic and direct-only, never in the schema (`05_Schema` §2.1) | `src/main/db/connection.ts` (`registerSqlFunctions`), `src/main/db/sql.ts` (`wordsMatchSql`) |
 | Never lose a database | Probe read-only; never rename, empty or replace a database that can't be opened; set aside only a file that opens but fails `quick_check`, with its `-wal` and `-shm` as a set; an orphaned `-wal` stops start-up | `src/main/db/connection.ts:1-21`, `:110-138` |
 | Migrations | 15 migration files in per-domain range folders, applied in id order, each in a transaction, recorded in `schema_migrations`; a database migrated by a newer version is refused | `src/main/db/migrate.ts`, `src/main/db/migrations/index.ts` |
