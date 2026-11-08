@@ -2,11 +2,15 @@
  * The licence service: the trial from the first run, the copies that keep
  * it (healed when one is deleted, ignored when one is edited), the latest
  * time seen, every reason a key is refused, renewals, grace, read-only and
- * its end, the key history, and the reminder once a day.
+ * its end, the key history, the reminder once a day, and the hash of the
+ * key that applies now (for HMRC's Gov-Vendor-License-IDs header).
  */
-import { describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
+import { afterEach, describe, expect, it } from 'vitest'
 import { DEVELOPMENT_KEY_ID } from '@main/licence/dev-key'
-import { base32Encode, formatMachineCode } from '@main/licence/format'
+import { base32Encode, formatMachineCode, splitKey } from '@main/licence/format'
+import { currentLicenceHash } from '@main/licence/gate'
+import { setLicenceService } from '@main/licence/runtime'
 import { TRIAL_FORFEITED, memorySink, open, seal, stateKey } from '@main/licence/store'
 import { actorFor, createTestDb } from '../../helpers/db'
 import { PC_1, PC_2, clock, codeOf, machineOf, makeService, messageOf, vendor } from './helpers'
@@ -353,5 +357,72 @@ describe('the sealed state', () => {
     expect(Object.keys(JSON.parse(sealed).data).sort()).toEqual(['highWater', 'keys', 'lastReminderOn', 'trialStartedOn'])
     expect(open(sealed, stateKey(PC_1.id), 'database')?.valid).toBe(true)
     expect(seal({ trialStartedOn: TRIAL_FORFEITED, highWater: null, keys: [], lastReminderOn: null }, stateKey(PC_1.id))).toContain(TRIAL_FORFEITED)
+  })
+})
+
+describe('the hash of the key that applies now (Gov-Vendor-License-IDs)', () => {
+  const sha256 = (key: string): string => createHash('sha256').update(splitKey(key)?.canonical ?? '', 'utf8').digest('hex')
+  afterEach(() => setLicenceService(null))
+
+  it('is nothing on the trial, before any key is entered, and nothing before the service starts', () => {
+    const { service } = makeService()
+    expect(service.activeKeyHash()).toBeNull()
+    expect(currentLicenceHash()).toBeNull()
+    setLicenceService(service)
+    expect(currentLicenceHash()).toBeNull()
+  })
+
+  it('is the SHA-256 hex of the canonical key, however it was pasted, and never the key itself', () => {
+    const v = vendor()
+    const { service } = makeService({ trusted: { 0: v.publicKey } })
+    const k = v.key({ serial: 31 })
+    service.activate(`  ${k.toLowerCase().replace(/-/g, ' ')}\n`, partner)
+    const hash = service.activeKeyHash()
+    expect(hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(hash).toBe(sha256(k))
+    const canonical = splitKey(k)?.canonical ?? ''
+    expect(hash).not.toContain(canonical)
+    setLicenceService(service)
+    expect(currentLicenceHash()).toBe(hash)
+  })
+
+  it('follows the key that applies: a renewal from its first day, the last key in grace and once read-only', () => {
+    const v = vendor()
+    const { service, clock: c } = makeService({ trusted: { 0: v.publicKey } })
+    const first = v.key({ serial: 41, issuedOn: '2026-10-02' })
+    service.activate(first, partner)
+    c.set('2027-09-10')
+    const renewal = v.key({ serial: 42, issuedOn: '2027-09-10', startsOn: '2027-10-02' })
+    service.activate(renewal, partner)
+    expect(service.activeKeyHash()).toBe(sha256(first))
+    c.set('2027-10-02')
+    expect(service.activeKeyHash()).toBe(sha256(renewal))
+    c.set('2028-10-02')
+    expect(service.status().state).toBe('grace')
+    expect(service.activeKeyHash()).toBe(sha256(renewal))
+    c.set('2028-11-01')
+    expect(service.status().state).toBe('expired')
+    expect(service.activeKeyHash()).toBe(sha256(renewal))
+  })
+
+  it('names a key bought during the trial before its first day, and a replacement key over the one it replaces', () => {
+    const v = vendor()
+    const { service, clock: c } = makeService({ trusted: { 0: v.publicKey } })
+    const bought = v.key({ serial: 51, issuedOn: '2026-10-02', startsOn: '2026-11-15' })
+    service.activate(bought, partner)
+    expect(service.status().state).toBe('trial')
+    expect(service.activeKeyHash()).toBe(sha256(bought))
+    c.set('2026-12-01')
+    const renamed = v.key({ serial: 52, issuedOn: '2026-12-01', startsOn: '2026-11-15', firm: 'Alder & Birch LLP' })
+    service.activate(renamed, partner)
+    expect(service.holder()).toBe('Alder & Birch LLP')
+    expect(service.activeKeyHash()).toBe(sha256(renamed))
+  })
+
+  it('leaves a clock reset key out: it is not a licence', () => {
+    const v = vendor()
+    const { service } = makeService({ trusted: { 0: v.publicKey } })
+    service.activate(v.key({ serial: 61, type: 'clock_reset', machine: machineOf(PC_1) }), partner)
+    expect(service.activeKeyHash()).toBeNull()
   })
 })
