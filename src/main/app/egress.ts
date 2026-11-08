@@ -53,6 +53,15 @@ const TRANSPORTS = 'src/main/email/transports.ts'
 /** The comms platform: net.fetch for Microsoft 365 and Resend; the mail app, WhatsApp and Microsoft's sign-in page handed to the OS. */
 const COMMS_PLATFORM = 'src/main/records/comms/platform.ts'
 const EXTERNAL_LINKS = 'src/main/app/external-links.ts'
+/**
+ * HMRC (Phase 8, still to write when P8.20 registered it): config.ts holds
+ * each environment's base and authorise URLs and the redirect URI (P8.1);
+ * HmrcPlatform makes the calls with net.fetch and opens the authorise page
+ * in the browser (P8.2); the loopback listener takes the redirect (P8.3).
+ */
+const HMRC = 'src/main/integrations/hmrc'
+const HMRC_CONFIG = `${HMRC}/config.ts`
+const HMRC_PLATFORM = `${HMRC}/platform.ts`
 
 export const EGRESS: readonly EgressDestination[] = [
   {
@@ -127,6 +136,33 @@ export const EGRESS: readonly EgressDestination[] = [
     hosts: ['localhost', '127.0.0.1', '::1'],
     ports: null,
     modules: [MICROSOFT_MODULE]
+  },
+  {
+    destination: 'https://test-api.service.hmrc.gov.uk (sandbox), https://api.service.hmrc.gov.uk (production)',
+    purpose: 'HMRC’s APIs: tokens, agent authorisation, VAT and the rest of Phase 8, each environment on its own host',
+    direction: 'outbound',
+    schemes: ['https'],
+    hosts: ['test-api.service.hmrc.gov.uk', 'api.service.hmrc.gov.uk'],
+    ports: [443],
+    modules: [HMRC_CONFIG, HMRC_PLATFORM]
+  },
+  {
+    destination: 'https://test-www.tax.service.gov.uk/oauth/authorize (sandbox), https://www.tax.service.gov.uk/oauth/authorize (production)',
+    purpose: 'HMRC’s sign-in and grant page, opened in the browser for the agent services account',
+    direction: 'os',
+    schemes: ['https'],
+    hosts: ['test-www.tax.service.gov.uk', 'www.tax.service.gov.uk'],
+    ports: [443],
+    modules: [HMRC_CONFIG, HMRC_PLATFORM]
+  },
+  {
+    destination: 'http://localhost:8095/hmrc-callback (ports 8095–8099), served on 127.0.0.1 and [::1] (inbound, loopback)',
+    purpose: 'HMRC sign-in’s redirect, during a sign-in only; 8096–8099 only if registered with HMRC',
+    direction: 'inbound',
+    schemes: ['http'],
+    hosts: ['localhost', '127.0.0.1', '::1'],
+    ports: [8095, 8096, 8097, 8098, 8099],
+    modules: [HMRC_CONFIG, `${HMRC}/oauth/loopback.ts`]
   },
   {
     destination: 'mailto: / https://wa.me/<number>?text=…',
