@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/data-folder`, from the integration branch at `68606f7`; the app's code is as at `a7f8983` · **Last recorded pass:** 73, on `9473dc2` (the full check of `feat/deadline-roll-forward`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `2c2139e`; the app's code is as at `a7f8983` · **Last recorded pass:** 74, on `2c2139e` (the full check of `feat/data-folder`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
