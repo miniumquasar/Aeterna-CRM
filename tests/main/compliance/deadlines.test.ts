@@ -3,6 +3,7 @@ import { personLinks } from '@main/auth/person-links'
 import { registeredJobs } from '@main/jobs'
 import { countOpenDeadlines, deadlineSummary, openDeadlines, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
 import { notify } from '@main/access/notify'
+import { afterDeadlineClosed } from '@main/records/compliance/deadlines'
 import { searchWords } from '@main/db/sql'
 import { DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import { addDays, daysBetween } from '@shared/domain/dates'
@@ -244,11 +245,11 @@ describe('deadlines worked out from a client’s facts', () => {
     ])
     const filedOn = new Date('2026-10-31T10:00:00Z')
     p.setNow(filedOn)
-    await p.ok('partner', 'deadlines.markFiled', { id: old, doneOn: '2026-10-31' })
     // The background check keeps the 31-day lookback: nothing is added.
     expect(regenerateDeadlines(p.db, elm, { actor: null, now: filedOn }).added).toBe(0)
-    // Straight after the filing (P7.29 runs this inside markFiled), the next one is added whatever its due date.
-    expect(regenerateDeadlines(p.db, elm, { actor: partner, now: filedOn }, { id: old, on: '2026-10-31' })).toMatchObject({ added: 1, reinstated: 0 })
+    // Marking it filed works the rules out again in the same transaction (afterDeadlineClosed, P7.29), so the next one is added whatever its due date, and the result says so.
+    const r = await p.ok('partner', 'deadlines.markFiled', { id: old, doneOn: '2026-10-31' })
+    expect(r.note).toBe('Next: Annual accounts for year ending 31 Mar 2025 was due on 31 Dec 2025; it is now on the list as overdue.')
     expect(accounts()).toEqual([
       ['2024-03-31', '2024-12-31', 'filed'],
       ['2025-03-31', '2025-12-31', 'open'],
@@ -932,7 +933,8 @@ describe('closing deadlines', () => {
     expect(r.deadline.status).toBe('filed')
     expect(r.deadline.doneBy?.name).toBe(staff.name)
     expect(r.deadline.submission?.reference).toBe('123456789012')
-    expect(r.note).toBe('It’s in the HMRC submissions log too.')
+    // The next quarter was on the list already, so working the rules out again changed nothing and wrote nothing.
+    expect(r.note).toBe('It’s in the HMRC submissions log too. Next: VAT return for period ending 31 Dec 2026, due 7 Feb 2027, is on the list.')
     expect(p.ipc.auditCount()).toBe(before + 2)
     const log = await p.ok('partner', 'hmrc.list', { clientId: alder })
     expect(log.rows.map((s) => [s.kind, s.periodEnd, s.submittedOn, s.amountPence, s.deadline?.id])).toEqual([['vat_return', '2026-09-30', '2026-10-26', 482_150, vatId]])
@@ -1004,7 +1006,8 @@ describe('closing deadlines', () => {
     // Filed after its date, the statement keeps it: the default is the earlier of its date and the day it was filed.
     p.setNow(new Date('2026-03-20T10:00:00Z'))
     const late = await p.ok('staff', 'deadlines.markFiled', { id: last.id, doneOn: '2026-03-20' })
-    expect([late.deadline.periodEnd, late.note]).toEqual(['2026-03-15', null])
+    // Its successor is due within the year, so it was on the list already.
+    expect([late.deadline.periodEnd, late.note]).toEqual(['2026-03-15', 'Next: Confirmation statement made up to 15 Mar 2027, due 29 Mar 2027, is on the list.'])
     p.setNow(NOW)
     regenerateDeadlines(p.db, birch, { actor: partner, now: NOW })
     const next = statements(birch).find((r) => r.status === 'open')!
@@ -1042,10 +1045,15 @@ describe('closing deadlines', () => {
     // Filed early and made up to the date given: the same row, now on that date, its due date the one it was filed against.
     const early = await p.ok('staff', 'deadlines.markFiled', { id: next.id, doneOn: TODAY, madeUpTo: '2026-10-01' })
     expect(early.deadline).toMatchObject({ id: next.id, status: 'filed', doneOn: TODAY, periodEnd: '2026-10-01', period: 'Made up to 1 Oct 2026', dueDate: '2027-03-29' })
-    expect(early.note).toBe('It was made up to 1 Oct 2026, so the next review period starts the day after.')
+    // The open successor on the old anniversary moved in place onto the new cycle, at once (afterDeadlineClosed).
+    expect(early.note).toBe('It was made up to 1 Oct 2026, so the next review period starts the day after. Next: Confirmation statement made up to 1 Oct 2027, due 15 Oct 2027, is on the list.')
     const audit = p.audit('deadlines.markFiled').at(-1)!
     expect(audit.summary).toBe('Marked the Confirmation statement (made up to 15 Mar 2027) for Birch Joinery Ltd filed on 27 Oct 2026: made up to 1 Oct 2026, not 15 Mar 2027')
     expect(audit.after).toMatchObject({ period_end: '2026-10-01', status: 'filed', done_on: TODAY })
+    expect(statements(birch).filter((r) => r.status === 'open').map((r) => [r.period_end, r.due_date])).toEqual([
+      ['2026-09-01', '2026-09-15'],
+      ['2027-10-01', '2027-10-15']
+    ])
   })
 
   it('reopens (undo), keeping a logged submission in the log and saying so', async () => {
@@ -1094,6 +1102,127 @@ describe('closing deadlines', () => {
     const readOnly = practice({ readOnly: true })
     expect((await readOnly.refused('partner', 'deadlines.markFiled', { id: deadline, doneOn: TODAY })).code).toBe('read_only')
     expect((await readOnly.ok('partner', 'deadlines.list', {})).rows).toEqual([])
+  })
+})
+
+describe('the next deadline on the list when one is closed (afterDeadlineClosed)', () => {
+  let p: Practice
+  beforeEach(() => {
+    p = practice()
+  })
+
+  /** A company whose accounts to 31 Mar 2024 are still open from the workbook: those to 31 Mar 2025, due 31 Dec 2025, were too long overdue to be added with it. */
+  async function lateFiler(name: string, number: string): Promise<{ client: number; old: number }> {
+    const client = await p.client(name, { ...ALDER, companyNumber: number, assignedToId: staff.id }, ['accounts'])
+    const old = Number(
+      p.db
+        .prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, assignee_id, created_at, updated_at) VALUES (?, 'accounts', '2024-03-31', '2024-12-31', 'From the workbook', 'imported', ?, ?, ?)")
+        .run(client, staff.id, NOW.toISOString(), NOW.toISOString()).lastInsertRowid
+    )
+    return { client, old }
+  }
+  const open = (clientId: number, kind = 'accounts'): string[] =>
+    p
+      .deadlines(clientId)
+      .filter((r) => r.kind === kind && r.status === 'open')
+      .map((r) => r.period_end)
+
+  it('says the next one is on the list when it already was, after a filing and after a not needed', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'vat'])
+    const accounts = p.deadlines(alder).find((r) => r.kind === 'accounts' && r.period_end === '2026-03-31')!
+    const before = p.ipc.auditCount()
+    const r = await p.ok('staff', 'deadlines.markNotNeeded', { id: accounts.id, reason: 'Filed by the previous accountant' })
+    expect(r.note).toBe('Next: Annual accounts for year ending 31 Mar 2027, due 31 Dec 2027, is on the list.')
+    // Nothing new to add: only the not needed is in the audit log.
+    expect(p.ipc.auditCount()).toBe(before + 1)
+    const vat = p.deadlines(alder).find((r) => r.kind === 'vat_return' && r.period_end === '2026-09-30')!
+    expect((await p.ok('staff', 'deadlines.markFiled', { id: vat.id, doneOn: TODAY })).note).toBe('Next: VAT return for period ending 31 Dec 2026, due 7 Feb 2027, is on the list.')
+  })
+
+  it('puts the late filer’s next one on the list at once when it is marked not needed, overdue, with the audit entry naming rule (c)', async () => {
+    const { client, old } = await lateFiler('Elm Bakers Ltd', '07222222')
+    expect(open(client)).toEqual(['2024-03-31', '2026-03-31', '2027-03-31'])
+    const r = await p.ok('manager', 'deadlines.markNotNeeded', { id: old, reason: 'Filed by the previous accountant' })
+    expect(r.note).toBe('Next: Annual accounts for year ending 31 Mar 2025 was due on 31 Dec 2025; it is now on the list as overdue.')
+    expect(open(client)).toEqual(['2025-03-31', '2026-03-31', '2027-03-31'])
+    const audit = p.audit('deadlines.regenerate').at(-1)!
+    expect(audit.actor_name).toBe(manager.name)
+    expect((audit.after as { added: unknown }).added).toEqual([{ deadline: 'Annual accounts · Year ending 31 Mar 2025 · due 31 Dec 2025', reason: 'next_after_closed' }])
+  })
+
+  it('brings a successor kept as history back to the worklist, with the audit line saying why', async () => {
+    const { client, old } = await lateFiler('Fir Joinery Ltd', '07333333')
+    const kept = Number(
+      p.db
+        .prepare(
+          "INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, historic, created_at, updated_at) VALUES (?, 'accounts', '2025-03-31', '2025-12-31', 'From the workbook', 'imported', 1, ?, ?)"
+        )
+        .run(client, NOW.toISOString(), NOW.toISOString()).lastInsertRowid
+    )
+    expect(p.db.prepare('SELECT historic FROM deadlines WHERE id = ?').get(kept)).toEqual({ historic: 1 })
+    const r = await p.ok('partner', 'deadlines.markFiled', { id: old, doneOn: TODAY })
+    expect(r.note).toBe('Next: Annual accounts for year ending 31 Mar 2025 was due on 31 Dec 2025; it is now on the list as overdue.')
+    expect(p.db.prepare('SELECT historic, status FROM deadlines WHERE id = ?').get(kept)).toEqual({ historic: 0, status: 'open' })
+    expect(openDeadlines(p.db, partner, { includeOverdue: true, clientId: client, now: NOW }).map((r) => r.id)[0]).toBe(kept)
+    expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Fir Joinery Ltd’s deadlines again: brought 1 back to the worklist: the previous period was filed on 27 Oct 2026')
+  })
+
+  it('is not stopped by Dormant, prospect or onboarding status, or by Companies House’s insolvency and strike-off statuses', async () => {
+    const standings: Array<{ status?: string; companyStatus?: string }> = [
+      { status: 'dormant' },
+      { status: 'prospect' },
+      { status: 'onboarding' },
+      { companyStatus: 'liquidation' },
+      { companyStatus: 'administration' },
+      { companyStatus: 'receivership' },
+      { companyStatus: 'voluntary-arrangement' },
+      { companyStatus: 'active-proposal-to-strike-off' }
+    ]
+    for (const [i, standing] of standings.entries()) {
+      const { client, old } = await lateFiler(`Standing ${i} Ltd`, `0744444${i}`)
+      p.db.prepare('UPDATE clients SET status = coalesce(?, status), company_status = ? WHERE id = ?').run(standing.status ?? null, standing.companyStatus ?? null, client)
+      const r = await p.ok('partner', 'deadlines.markFiled', { id: old, doneOn: TODAY })
+      expect([standing, r.note]).toEqual([standing, 'Next: Annual accounts for year ending 31 Mar 2025 was due on 31 Dec 2025; it is now on the list as overdue.'])
+      expect(open(client)).toEqual(['2025-03-31', '2026-03-31', '2027-03-31'])
+    }
+  })
+
+  it('says why there is no next one, and never that a row not written is on the list', async () => {
+    // The accounts service ended on 30 Jun 2026: the year to 31 Mar 2027 is not the practice's.
+    const ash = await p.client('Ash Interiors Ltd', { ...ALDER, companyNumber: '07555555', assignedToId: staff.id }, [])
+    await p.ok('partner', 'clients.saveService', { clientId: ash, values: { service: 'accounts', frequency: 'annual', endsOn: '2026-06-30' } })
+    expect(open(ash)).toEqual(['2026-03-31'])
+    const ended = await p.ok('staff', 'deadlines.markFiled', { id: p.deadlines(ash).find((r) => r.kind === 'accounts')!.id, doneOn: TODAY })
+    expect(ended.note).toBe('No next annual accounts: the service ended on 30 Jun 2026.')
+    expect(open(ash)).toEqual([])
+
+    // A deadline added by hand does not recur.
+    const other = Number(
+      p.db
+        .prepare("INSERT INTO deadlines (client_id, kind, period_end, title, due_date, basis, origin, created_at, updated_at) VALUES (?, 'other', '2026-09-30', 'Annual return to the regulator', '2026-10-20', 'Added by hand', 'manual', ?, ?)")
+        .run(ash, NOW.toISOString(), NOW.toISOString()).lastInsertRowid
+    )
+    expect((await p.ok('staff', 'deadlines.markFiled', { id: other, doneOn: TODAY })).note).toBe('No next annual return to the regulator: it does not recur.')
+
+    // A client the practice no longer acts for: nothing is added, and nothing is said.
+    const { client: gone, old } = await lateFiler('Gone Bakers Ltd', '07666666')
+    p.db.prepare("UPDATE clients SET status = 'former_client' WHERE id = ?").run(gone)
+    const rows = p.deadlines(gone).length
+    expect((await p.ok('partner', 'deadlines.markFiled', { id: old, doneOn: TODAY })).note).toBeNull()
+    expect(p.deadlines(gone)).toHaveLength(rows)
+  })
+
+  it('runs inside the transaction of the close: a refused close adds nothing', async () => {
+    const { client, old } = await lateFiler('Hazel Bakers Ltd', '07777777')
+    const rows = p.deadlines(client)
+    await p.refused('staff', 'deadlines.markFiled', { id: old, doneOn: '2027-01-01' })
+    expect(p.deadlines(client)).toEqual(rows)
+    // Called on its own, it opens its own transaction and gives the same answer.
+    p.db.prepare("UPDATE deadlines SET status = 'filed', done_on = ?, done_at = ? WHERE id = ?").run(TODAY, NOW.toISOString(), old)
+    expect(afterDeadlineClosed(p.db, client, { actor: partner, now: NOW, closed: { id: old, on: TODAY } })).toMatchObject({
+      counts: { added: 1, reinstated: 0 },
+      next: 'Next: Annual accounts for year ending 31 Mar 2025 was due on 31 Dec 2025; it is now on the list as overdue.'
+    })
   })
 })
 

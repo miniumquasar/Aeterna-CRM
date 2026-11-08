@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { TODAY, manager, practice, staff, type Practice } from './helpers'
+import { NOW, TODAY, manager, practice, staff, type Practice } from './helpers'
 
 describe('the HMRC submissions log', () => {
   let p: Practice
@@ -21,10 +21,38 @@ describe('the HMRC submissions log', () => {
     expect(r.submission.submittedBy?.name).toBe(staff.name)
     expect(r.submission.deadline).toMatchObject({ id: vat.id, status: 'filed' })
     expect(r.submission.can).toEqual({ edit: true, delete: false })
-    expect(r.note).toBe('The VAT return (period ending 30 Sep 2026) is marked filed.')
+    expect(r.note).toBe('The VAT return (period ending 30 Sep 2026) is marked filed. Next: VAT return for period ending 31 Dec 2026, due 7 Feb 2027, is on the list.')
     const after = p.deadlines(alder).find((d) => d.id === vat.id)!
     expect(after.status).toBe('filed')
     expect(p.audit('deadlines.markFiled')[0].summary).toContain('with its HMRC submission')
+  })
+
+  it('puts the next deadline on the list in the same save when a submission closes one, however long ago it was due', async () => {
+    // A late filer: the CT600 for the year to 31 Mar 2024 still open from the workbook, so the one to 31 Mar 2025 (due 31 Mar 2026) was too long overdue to be added.
+    const elm = await p.client('Elm Bakers Ltd', { yearEnd: { month: 3, day: 31 }, assignedToId: staff.id }, ['ct600'])
+    const at = NOW.toISOString()
+    const old = Number(
+      p.db
+        .prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, assignee_id, created_at, updated_at) VALUES (?, 'ct600', '2024-03-31', '2025-03-31', 'From the workbook', 'imported', ?, ?, ?)")
+        .run(elm, staff.id, at, at).lastInsertRowid
+    )
+    const ct600 = (): string[] =>
+      p
+        .deadlines(elm)
+        .filter((d) => d.kind === 'ct600' && d.status === 'open')
+        .map((d) => d.period_end)
+    expect(ct600()).toEqual(['2024-03-31', '2026-03-31', '2027-03-31'])
+    const r = await p.ok('staff', 'hmrc.save', { values: { clientId: elm, kind: 'ct600', periodEnd: '2024-03-31', submittedOn: TODAY, reference: 'CT-1', deadlineId: old } })
+    expect(r.note).toBe('The Corporation Tax return (year ending 31 Mar 2024) is marked filed. Next: Corporation Tax return for year ending 31 Mar 2025 was due on 31 Mar 2026; it is now on the list as overdue.')
+    expect(ct600()).toEqual(['2025-03-31', '2026-03-31', '2027-03-31'])
+    expect((p.audit('deadlines.regenerate').at(-1)!.after as { added: unknown }).added).toEqual([{ deadline: 'Corporation Tax return · Year ending 31 Mar 2025 · due 31 Mar 2026', reason: 'next_after_closed' }])
+
+    // Changing the submission afterwards, or logging one that files nothing, works nothing out again.
+    const regenerated = p.audit('deadlines.regenerate').length
+    const changed = await p.ok('staff', 'hmrc.save', { id: r.submission.id, values: { reference: 'CT-2' } })
+    expect(changed.note).toBeNull()
+    expect((await p.ok('staff', 'hmrc.save', { values: { clientId: elm, kind: 'other', submittedOn: TODAY } })).note).toBeNull()
+    expect(p.audit('deadlines.regenerate')).toHaveLength(regenerated)
   })
 
   it('checks the kind of return, its period or tax year, the date and the deadline', async () => {

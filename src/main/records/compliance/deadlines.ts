@@ -52,7 +52,11 @@
  *                (refuseEarlyFiling, the filing guard). A confirmation
  *                statement marked filed takes the date it was made up to as
  *                its period end, in the same transaction (madeUpToOf,
- *                C15.5c), so the next review period runs from it.
+ *                C15.5c), so the next review period runs from it. Each
+ *                close (and the submission log's, hmrc.ts) runs
+ *                afterDeadlineClosed() in its transaction: the rules again,
+ *                with the row just closed, so the next one of its kind is on
+ *                the list at once, and the result says which (or why none).
  *   who          a deadline's assignee starts as the client's, and follows
  *                the client when it is given to someone else (a retired one
  *                too, so it comes back with the right person).
@@ -82,9 +86,21 @@ import {
   type RecheckDeadlinesResult
 } from '@shared/contracts/compliance'
 import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
-import { MONTHS_SHORT, addDays, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { MONTHS_SHORT, addDays, addMonths, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { RETIRED_RULE_PREFIX, planDeadlineChanges, type DeadlinePlanCounts, type JustClosed, type StoredDeadline } from '@shared/domain/deadline-plan'
-import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, deadlinePeriod, deadlinePlanProblems, deadlineUrgency, doneWord, earlyFiling, type DeadlineKind } from '@shared/domain/deadlines'
+import {
+  DEADLINE_KINDS,
+  DEADLINE_KIND_INFO,
+  DEADLINE_RULES_VERSION,
+  deadlineOccurrences,
+  deadlinePeriod,
+  deadlinePlanProblems,
+  deadlineUrgency,
+  doneWord,
+  earlyFiling,
+  type DeadlineFacts,
+  type DeadlineKind
+} from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { completeSubject } from '../../access/notify'
@@ -726,6 +742,103 @@ export function regenerateDeadlines(db: Db, clientId: number, ctx: ChangeContext
   return db.inTransaction ? run() : db.transaction(run)()
 }
 
+// ── After a close: the next one on the list ─────────────────────────────────
+
+/** A change that has just closed a deadline (filed, paid or not needed), and the day it was closed. */
+export interface ClosedContext extends ChangeContext {
+  closed: JustClosed
+}
+
+export interface AfterClosed {
+  /** What working the client's deadlines out again changed. */
+  counts: RegenerateResult
+  /**
+   * What happens next, for the message after saving: "Next: {kind} for
+   * {period}, due {date}, is on the list.", the same "was due on {date};
+   * it is now on the list as overdue.", or "No next {kind}: {why}." Null
+   * when there is nothing true to say: the practice no longer acts for the
+   * client, or a later one of the chain is closed or kept as history already.
+   */
+  next: string | null
+}
+
+/** How far after the closed row's period end the rules are asked for its successor (a re-declaration's is three years on). */
+const SUCCESSOR_MONTHS = 48
+
+interface ChainRow {
+  kind: DeadlineKind
+  period_end: string
+  period_start: string | null
+  tax_year: string | null
+  source: string
+  title: string | null
+  due_date: string
+  status: DeadlineStatus
+  historic: 0 | 1
+}
+
+/**
+ * Why the rules give the closed row no successor: a service whose end date
+ * cuts it off ("the service ended on 30 Jun 2026"), or none at all ("it
+ * does not recur"); null when they do give one (it simply isn't stored).
+ * The other reasons 07 §36.4 names come with what they read: "deadlines
+ * stopped from {date}" with the stop (§36.5), and the partner's held
+ * changes with HMRC's breaker (§27.1).
+ */
+function noSuccessorBecause(f: DeadlineFacts, closed: ChainRow): string | null {
+  if (closed.kind === 'other') return 'it does not recur'
+  const range = { from: addDays(closed.period_end, 1), to: addMonths(closed.period_end, SUCCESSOR_MONTHS) }
+  const gives = (facts: DeadlineFacts): boolean => deadlineOccurrences(facts, range).some((o) => o.kind === closed.kind && o.source === closed.source)
+  if (gives(f)) return null
+  for (const s of f.services) {
+    if (s.endsOn && gives({ ...f, services: f.services.map((x) => (x === s ? { ...x, endsOn: null } : x)) })) return `the service ended on ${formatCivilDate(s.endsOn)}`
+  }
+  return 'it does not recur'
+}
+
+/** The sentence afterDeadlineClosed() returns (see AfterClosed.next), read from what is stored once the rules have run. */
+function nextAfterClosed(db: Db, clientId: number, ctx: ClosedContext): string | null {
+  const facts = clientFactsRow(db, clientId)
+  if (!facts || isNoLongerClient({ status: facts.status, companyStatus: facts.company_status })) return null
+  const columns = 'kind, period_end, period_start, tax_year, source, title, due_date, status, historic'
+  const closed = db.prepare(`SELECT ${columns} FROM deadlines WHERE id = ? AND client_id = ?`).get(ctx.closed.id, clientId) as ChainRow | undefined
+  if (!closed) return null
+  const name = closed.kind === 'other' && closed.title ? closed.title : DEADLINE_KIND_INFO[closed.kind].label
+  const later = db
+    .prepare(`SELECT ${columns} FROM deadlines WHERE client_id = ? AND kind = ? AND source = ? AND period_end > ? ORDER BY period_end, id`)
+    .all(clientId, closed.kind, closed.source, closed.period_end) as ChainRow[]
+  const next = later.find((r) => r.status === 'open' && r.historic === 0)
+  if (next) {
+    const period = lowerFirst(deadlinePeriod({ kind: next.kind, periodEnd: next.period_end, periodStart: next.period_start, taxYear: next.tax_year, title: next.title }))
+    const due = formatCivilDate(next.due_date)
+    // 'Confirmation statement made up to 1 Oct 2027', not 'for made up to'.
+    const which = `${name} ${period.startsWith('made up to ') ? period : `for ${period}`}`
+    return compareDates(next.due_date, todayInLondon(ctx.now)) < 0 ? `Next: ${which} was due on ${due}; it is now on the list as overdue.` : `Next: ${which}, due ${due}, is on the list.`
+  }
+  if (later.length) return null
+  const why = noSuccessorBecause(deadlineFacts(loadFacts(db, [facts], ctx.now).get(clientId)!), closed)
+  return why ? `No next ${lowerFirst(name)}: ${why}.` : null
+}
+
+/**
+ * Straight after a person or HMRC closed one of the client's deadlines
+ * (`ctx.closed`), inside the same transaction: the client's rules run again
+ * with it, so rule (c) puts its successor on the list whatever its due date
+ * (live, and back from history if it was kept as history), and the result
+ * says what is next (07 §36.4). Roll-forward needs only what working
+ * deadlines out needs: a client the practice acts for (Dormant, prospects,
+ * onboarding and Companies House's insolvency or strike-off statuses
+ * included), a service, register or scheme that gives the kind, the
+ * service's dates and, once recorded, the day the business ceased.
+ */
+export function afterDeadlineClosed(db: Db, clientId: number, ctx: ClosedContext): AfterClosed {
+  const run = (): AfterClosed => {
+    const counts = regenerateDeadlines(db, clientId, ctx, ctx.closed)
+    return { counts, next: nextAfterClosed(db, clientId, ctx) }
+  }
+  return db.inTransaction ? run() : db.transaction(run)()
+}
+
 /** Every current client's deadlines worked out again (the background check, and Recheck). */
 export function regenerateAllDeadlines(db: Db, ctx: ChangeContext, onlyFor?: (row: ClientFactsRow) => boolean): RecheckDeadlinesResult {
   return db.transaction((): RecheckDeadlinesResult => {
@@ -953,8 +1066,9 @@ export function markFiled(db: Db, actor: Actor, req: MarkFiledInput | undefined,
       now
     )
     completeSubject(db, deadlineSubjectKey(id), now)
+    const { next } = afterDeadlineClosed(db, before.client_id, { actor, now, closed: { id, on: doneOn } })
     const said = logged ? 'It’s in the HMRC submissions log too.' : moved ? `It was made up to ${formatCivilDate(madeUpTo)}, so the next review period starts the day after.` : null
-    return { deadline: toRow(after, actor, today), note: said }
+    return { deadline: toRow(deadlineDbRow(db, id)!, actor, today), note: [said, next].filter(Boolean).join(' ') || null }
   })()
 }
 
@@ -990,7 +1104,9 @@ export function markNotNeeded(db: Db, actor: Actor, req: MarkNotNeededInput | un
       now
     )
     completeSubject(db, deadlineSubjectKey(id), now)
-    return { deadline: toRow(after, actor, todayInLondon(now)), note: null }
+    const today = todayInLondon(now)
+    const { next } = afterDeadlineClosed(db, before.client_id, { actor, now, closed: { id, on: today } })
+    return { deadline: toRow(deadlineDbRow(db, id)!, actor, today), note: next }
   })()
 }
 

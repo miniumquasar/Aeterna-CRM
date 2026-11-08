@@ -4,7 +4,9 @@
  * keep: it stops the client being deleted, and only a partner deletes one.
  * Logging a submission against an open deadline marks that deadline filed;
  * a CT600, VAT return, SA100, SA800, SA900 or P11D deadline only once its
- * period has ended (the filing guard, refuseEarlyFiling). Staff see and
+ * period has ended (the filing guard, refuseEarlyFiling), and the client's
+ * rules run again in the same transaction (afterDeadlineClosed), so the
+ * next one of its kind is on the list at once. Staff see and
  * change only their own clients' submissions. Owned by the compliance
  * domain.
  */
@@ -31,7 +33,7 @@ import { assertClientAccess, clientScopeSql, requirePartnerToDelete } from '../.
 import type { Db } from '../../db/connection'
 import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId } from '../../ipc/input'
-import { LIMITS, deadlineClient, deadlineSubjectKey, refuseEarlyFiling } from './deadlines'
+import { LIMITS, afterDeadlineClosed, deadlineClient, deadlineSubjectKey, refuseEarlyFiling } from './deadlines'
 
 interface SubmissionDbRow {
   id: number
@@ -356,7 +358,8 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
         now
       )
       completeSubject(db, deadlineSubjectKey(deadline.id), now)
-      note = `The ${dLabel} (${period.charAt(0).toLowerCase()}${period.slice(1)}) is marked ${doneWord(deadline.kind)}.`
+      const { next } = afterDeadlineClosed(db, clientId, { actor, now, closed: { id: deadline.id, on: doneOn } })
+      note = [`The ${dLabel} (${period.charAt(0).toLowerCase()}${period.slice(1)}) is marked ${doneWord(deadline.kind)}.`, next].filter(Boolean).join(' ')
     }
     return { submission: toSubmission(submissionRow(db, rowId)!, actor), note }
   })()
