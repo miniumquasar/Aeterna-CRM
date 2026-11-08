@@ -1,11 +1,13 @@
 /**
- * The licence channels through the real registry: who may do what, the
+ * The licence channels through the real registry: who may do what (and that
+ * People's role words say the same), the
  * read-only gate refusing every write channel centrally (and letting
  * licence entry through, which is how read-only ends), the audit entries,
  * the event that makes every screen re-read, the wizard's step, the Paste
  * key button, the person-link check and the title bar's licence holder.
  */
 import { afterEach, describe, expect, it } from 'vitest'
+import { ROLE_DESCRIPTIONS } from '@shared/contracts/auth'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import type { Role } from '@shared/domain/roles'
 import { personLinks, resetPersonLinkChecks } from '@main/auth/person-links'
@@ -94,6 +96,36 @@ describe('keys', () => {
     expect(await ipc.call('licence.check', { key: vendor().key({ serial: 1 }) })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'key', message: expect.stringContaining('wasn’t issued by Bitopi') } })
     await ipc.ok('licence.activate', { key: v.key({ serial: 2 }) })
     expect(await ipc.call('licence.activate', { key: v.key({ serial: 2, firm: 'Other Ltd' }) })).toMatchObject({ ok: false, error: { code: 'conflict' } })
+  })
+})
+
+describe('who enters keys (OD-5 (a))', () => {
+  /** How each way of entering a key answers one role, on a fresh trial: 'served', or the refusal's code. */
+  async function answers(role: Role): Promise<Record<string, unknown>> {
+    const { ipc, v, signIn } = practice()
+    signIn(role)
+    setClipboardReader(() => 'a shopping list')
+    const outcome = (r: { ok: boolean; error?: { code: string } }): string => (r.ok ? 'served' : (r.error?.code ?? 'refused'))
+    const key = v.key({ serial: 1 })
+    return {
+      canEnterKeys: (await ipc.ok('licence.keys', undefined)).canEnterKeys,
+      chooseTrial: outcome(await ipc.call('licence.chooseTrial', undefined)),
+      clipboardKey: outcome(await ipc.call('licence.clipboardKey', undefined)),
+      check: outcome(await ipc.call('licence.check', { key })),
+      activate: outcome(await ipc.call('licence.activate', { key }))
+    }
+  }
+
+  it('is partners and managers, every way a key is entered, and the role words say the same', async () => {
+    expect(await answers('staff')).toEqual({ canEnterKeys: false, chooseTrial: 'forbidden', clipboardKey: 'forbidden', check: 'forbidden', activate: 'forbidden' })
+    for (const role of ['manager', 'partner'] as const) {
+      expect(await answers(role), role).toEqual({ canEnterKeys: true, chooseTrial: 'served', clipboardKey: 'served', check: 'served', activate: 'served' })
+    }
+    // People's dialogs show these: a manager's enters keys and uses the vault; a partner's claims neither as theirs alone.
+    expect(ROLE_DESCRIPTIONS.manager).toContain('enters licence keys and uses the vault')
+    expect(ROLE_DESCRIPTIONS.partner).not.toMatch(/licence/i)
+    expect(ROLE_DESCRIPTIONS.partner).toContain('setting up the vault')
+    expect(ROLE_DESCRIPTIONS.staff).not.toMatch(/licence|vault/i)
   })
 })
 

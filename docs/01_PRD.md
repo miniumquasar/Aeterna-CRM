@@ -114,13 +114,13 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Delete a document | — | — | Yes | `documents.ts:319` |
 | Email settings, test email, Microsoft 365 sign-in | — | Yes | Yes | `src/main/email/service.ts:134-450` |
 | Practice identifiers (firm references) | View | Change | Change | `src/main/references/practice.ts:118`, `:193` |
-| Vault: unlock, store and reveal logins, record or withdraw a client's permission | — | Yes | Yes | `src/main/references/vault.ts:341`, `:563`, `:636`, `:840-947` |
+| Vault: unlock, store and reveal logins, record or withdraw a client's permission (OD-5 (a)) | — | Yes | Yes | `src/main/references/vault.ts:341`, `:563`, `:636`, `:840-947` |
 | Vault: set up, switch government sign-ins on/off, change passphrase, print passphrase sheet, bulk permission | — | — | Yes | `vault.ts:292`, `:360`, `:399`, `:472`, `:592` |
 | People: invite, change role, access, unlock, reset password, remove, idle policy | — | — | Yes | `src/main/auth/people.ts:92`, `invites.ts:116-175` |
 | Firm details | View | Change | Change | `src/main/auth/firm.ts:127` |
 | Backups: see, make, test, change settings and folder | — | Yes | Yes | `src/main/ipc/backup.ts:212-276` |
 | Delete a backup; restore; save or print the recovery sheet | — | — | Yes (restore and sheet need the password re-entered within 5 minutes) | `backup.ts:244`, `:288-289`, `:430-431`; `REAUTH_MINUTES` |
-| Enter a licence key; choose the trial | — | Yes | Yes | `src/main/ipc/licence.ts:78-95` |
+| Enter a licence key; choose the trial; paste a key from the clipboard (OD-5 (a)) | — | Yes | Yes | `src/main/ipc/licence.ts:77-104` |
 | Companies House settings, key test, start a check | — | Yes | Yes | `src/main/ipc/integrations.ts:172-192` |
 | Assistant model choice and download | — | Yes | Yes | `integrations.ts:260-273` |
 | Read others' assistant conversations | — | Yes | Yes | `assistant/chat.ts:107` |
@@ -157,7 +157,7 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Change the accounting period | — | Yes | Yes; a period over 18 months, or a second extension within 5 years, partner only with the recorded exception | `accountingPeriods.*` (P7.49) |
 | Set or clear `ceased_on` and `trading_ceased_on` | — | Only through *Stop deadlines…* and its undo | Same | Refused by `clients.update` (P7.39) |
 
-**GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` says the partner owns "the licence" (`src/shared/contracts/auth.ts:475`) and `docs/ADMIN-GUIDE.md` §1 and §4 present the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above), while Settings → Vault itself is `minRole: 'partner'` (`src/renderer/src/screens/settings/sections.ts:51`). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same.
+**GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` said the partner owns "the licence" (`src/shared/contracts/auth.ts:475` before P1.53) and `docs/ADMIN-GUIDE.md` §1 and §4 presented the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above), while Settings → Vault itself is `minRole: 'partner'` (`src/renderer/src/screens/settings/sections.ts:51`). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same. **Decided (OD-5 (a)) and done (P1.53): the words follow the code.** Partners and managers enter licence keys, choose the trial and use the vault (unlock it, store, reveal and remove logins, record or withdraw a client's permission, on a client's References tab and Practice details); setting the vault up, its passphrase and sheet and the government sign-in switch are a partner's, and with where the vault stands they are what Settings → Vault holds, so its `minRole: 'partner'` stays; so is recording permission for several clients at once (Import's passwords panel). `ROLE_DESCRIPTIONS` gives a manager "enters licence keys and uses the vault" and a partner "setting up the vault" (`src/shared/contracts/auth.ts`), and the admin guide §1, §4 and §5 say the same. `tests/main/licence/handlers.test.ts` pins every way a key is entered by role, with the role words; `tests/main/references/vault.test.ts` pins the vault's split.
 
 **GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested. **Decided (OD-3 (a)) and done: the handlers refuse staff.** Security's do (P1.51, pinned by `tests/main/analytics/security.test.ts`), and so do Forecast's and Reports' (P1.51a, pinned by `tests/main/analytics/practice-report.test.ts` and the scoping fixtures in `tests/main/access/other.test.ts`, which refuse both members of staff). The records functions keep their own-scope branch for staff (`forecast.ts:99`, `practice-report.ts:37`, `security.ts:220`), unreachable through the registry.
 
@@ -371,6 +371,7 @@ Acceptance criteria:
 - Storing government sign-ins is a per-firm switch, off on a fresh install; a client's sign-in is stored only while their permission is recorded; withdrawing permission deletes that client's sign-ins at once, with no key needed and even while read-only (`vault.withdrawConsent`, `allowWhenReadOnly`).
 - Every reveal is audited, with a "client present" tick for a client's government sign-in; secret values never enter the log.
 - The passphrase sheet can be printed once, shortly after the passphrase is chosen; a lost passphrase means the stored secrets are gone (by design).
+- Roles (OD-5 (a), §3.2): partners and managers unlock the vault, store, reveal and remove logins and record or withdraw a client's permission; only a partner sets the vault up, changes its passphrase, prints its sheet and switches government sign-ins on or off (Settings → Vault, `minRole: 'partner'`), and records permission for several clients at once (Import's passwords panel); staff see no stored logins.
 
 ### 4.11 import — master workbook, data explorer
 
@@ -735,7 +736,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | ID | Gap | Required |
 |---|---|---|
 | GAP-01 | Vendor legal entity not recorded; EULA and privacy notice are drafts | Confirm entity; record it; solicitor review |
-| GAP-02 | Admin guide and `ROLE_DESCRIPTIONS` say licence and vault are partner matters; code allows managers | One rule in code and documents |
+| GAP-02 | Admin guide and `ROLE_DESCRIPTIONS` said licence and vault are partner matters; code allows managers | One rule in code and documents: done, the words follow the code (OD-5 (a); P1.53) |
 | GAP-03 | No automated accessibility check | WCAG 2.2 AA check in the smoke run |
 | GAP-04 | What's new says five colour themes; eight ship | Correct `guides.ts` |
 | GAP-05 | Forecast, Reports, Security: manager route, staff-scoped handlers | One rule, tested: done, the handlers refuse staff (OD-3 (a); P1.51, P1.51a) |
