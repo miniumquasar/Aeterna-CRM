@@ -863,6 +863,35 @@ export const SCHEMA: readonly TableDescription[] = [
     indexes: []
   },
   {
+    name: 'hmrc_connections',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'arn', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'scopes', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'refresh_token_enc', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'granted_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'grant_expires_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'last_refreshed_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: "'connected'", primaryKey: 0 },
+      { name: 'connected_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'refresh_lease_owner', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'refresh_lease_started_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['connected_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'hmrc_connections_connected_by', unique: false, origin: 'index', columns: ['connected_by'], partial: false, sql: 'CREATE INDEX hmrc_connections_connected_by ON hmrc_connections(connected_by)' },
+      { name: 'hmrc_connections_status', unique: false, origin: 'index', columns: ['environment', 'status'], partial: false, sql: 'CREATE INDEX hmrc_connections_status ON hmrc_connections(environment, status)' },
+      { name: 'sqlite_autoindex_hmrc_connections_1', unique: true, origin: 'unique', columns: ['environment', 'arn'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'hmrc_submission_log',
     strict: true,
     withoutRowid: false,
@@ -2124,6 +2153,24 @@ export interface FirmRow {
   updated_by: number | null
 }
 
+/** A row of `hmrc_connections`. */
+export interface HmrcConnectionsRow {
+  id: number
+  environment: string
+  arn: string
+  scopes: string
+  refresh_token_enc: string | null
+  granted_at: string
+  grant_expires_at: string
+  last_refreshed_at: string | null
+  status: string
+  connected_by: number | null
+  refresh_lease_owner: string | null
+  refresh_lease_started_at: string | null
+  created_at: string
+  updated_at: string
+}
+
 /** A row of `hmrc_submission_log`. */
 export interface HmrcSubmissionLogRow {
   id: number
@@ -2572,6 +2619,7 @@ export interface Tables {
   documents: DocumentsRow
   email_templates: EmailTemplatesRow
   firm: FirmRow
+  hmrc_connections: HmrcConnectionsRow
   hmrc_submission_log: HmrcSubmissionLogRow
   import_batches: ImportBatchesRow
   import_changes: ImportChangesRow
