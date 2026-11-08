@@ -11,7 +11,7 @@
  * given, or the latest time seen moving on by an hour. Working out the
  * status is pure and cheap, so the IPC gate can ask on every write.
  */
-import type { KeyObject } from 'node:crypto'
+import { createHash, type KeyObject } from 'node:crypto'
 import type { LicenceActivation, LicenceKeyPreview, LicenceKeyRecord, LicenceKeyStanding, LicenceStatus } from '@shared/contracts/licence'
 import { GRACE_DAYS, REMINDER_DAYS, TRIAL_DAYS } from '@shared/contracts/licence'
 import { addDays, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
@@ -25,7 +25,7 @@ import { getSetting, setSetting } from '../db/settings'
 import type { ErrorCode } from '@shared/ipc/result'
 import { UserFacingError } from '../ipc/errors'
 import { fromBase64Url, publicKeyFromRaw, verifyEd25519 } from './ed25519'
-import { computeStatus, endOf, type EngineStatus, type TermKey } from './engine'
+import { computeStatus, endOf, timeline, type EngineStatus, type Interval, type TermKey } from './engine'
 import {
   FORMAT_VERSION,
   decodePayload,
@@ -459,6 +459,45 @@ export class LicenceService {
   /** At least one key that counts here has been entered. */
   hasLicenceKey(): boolean {
     return this.termKeys().length > 0
+  }
+
+  /**
+   * The SHA-256 hex of the canonical licence key that applies now, for
+   * HMRC's Gov-Vendor-License-IDs header (07 §26.4, C7.9), or null on the
+   * trial before any key is entered. Only the hash leaves the service,
+   * never the key.
+   */
+  activeKeyHash(now: Date = this.now()): string | null {
+    const key = this.activeKey(now)
+    return key ? createHash('sha256').update(key.canonical, 'utf8').digest('hex') : null
+  }
+
+  /**
+   * The key the licence names now, chosen as the engine chooses the firm
+   * (licensedTo): the newest key covering today; otherwise, on the trial,
+   * the next key to start, or the last to end; otherwise the last to end,
+   * or the next to start.
+   */
+  private activeKey(now: Date): VerifiedKey | null {
+    const byId = new Map<string, VerifiedKey>()
+    for (const v of this.verified.values()) if (v.ok && v.key.payload.type === 'term') byId.set(v.key.id, v.key)
+    if (byId.size === 0) return null
+    const e = this.evaluate(now)
+    const today = e.today
+    const intervals = timeline(this.termKeys())
+    const newest = (list: Interval[]): VerifiedKey | null =>
+      list
+        .map((i) => byId.get(i.keyId))
+        .filter((k): k is VerifiedKey => !!k)
+        .sort((a, b) => b.payload.issuedOn.localeCompare(a.payload.issuedOn) || b.payload.signingKeyId - a.payload.signingKeyId || b.payload.serial - a.payload.serial)[0] ?? null
+    const covering = intervals.filter((i) => i.start <= today && today < i.end)
+    if (covering.length) return newest(covering)
+    const ended = intervals.filter((i) => i.end <= today)
+    const lastEnd = ended.map((i) => i.end).sort().at(-1)
+    const last = newest(ended.filter((i) => i.end === lastEnd))
+    const pending = intervals.filter((i) => i.start > today)
+    const next = newest(pending.filter((i) => i.start === pending[0]?.start))
+    return e.engine.state === 'trial' || e.engine.state === 'trial_expired' ? (next ?? last) : (last ?? next)
   }
 
   private trialChosenAt(): string | null {

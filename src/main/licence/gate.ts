@@ -4,7 +4,8 @@
  * one place, unless the channel is allowWhenReadOnly, the list the policy
  * in src/shared/contracts/licence.ts keeps open; the other settings are
  * refused); the title bar, About, reports and export file names use
- * licenceHolder() and licensedFileName().
+ * licenceHolder() and licensedFileName(); the HMRC fraud-prevention headers
+ * use currentLicenceHash().
  */
 import { licensedFileName as fileNameFor } from '@shared/contracts/licence'
 import { todayInLondon } from '@shared/domain/dates'
@@ -22,6 +23,16 @@ export function isReadOnly(): boolean {
 /** The firm the licence names (the key's own name), or null on the trial before any key is entered. */
 export function licenceHolder(): string | null {
   return licenceService()?.holder() ?? null
+}
+
+/**
+ * The SHA-256 hex of the licence key that applies now, for HMRC's
+ * Gov-Vendor-License-IDs header, or null on the trial before any key is
+ * entered (and before start-up step 5). The key itself never leaves the
+ * licence service.
+ */
+export function currentLicenceHash(): string | null {
+  return licenceService()?.activeKeyHash() ?? null
 }
 
 /**
