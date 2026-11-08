@@ -20,9 +20,10 @@
  *       appearance, notifications and their settings (appearance.set,
  *       notifications.*);
  *       the exports and prints: the audit CSV, the risk CSV, the practice
- *       report PDF, an invoice's print and PDF, the import report
- *       (audit.exportCsv, risk.exportCsv, reports.exportPdf,
- *       invoices.print, .savePdf, import.saveReport);
+ *       report PDF, an invoice's print and PDF, the import report, the
+ *       HMRC API log CSV (audit.exportCsv, risk.exportCsv,
+ *       reports.exportPdf, invoices.print, .savePdf, import.saveReport,
+ *       hmrcApiLog.export; OD-37);
  *       the reveals (clients.reveal, aml.reveal, vault.reveal,
  *       references.revealAuthorisationCode), opening the vault, changing
  *       its passphrase and withdrawing a client's permission
