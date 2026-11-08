@@ -20,9 +20,10 @@
  * Ollama on this PC; and the vault's key is derived cheaply. Nothing here
  * reaches the network.
  *
- * Still pending in the access matrix, because they show a member of staff a
- * client not assigned to them: Companies House's search and company page
- * name the client holding a company number to anyone (P1.47b), and the bell
+ * Companies House's search and company page name the client holding a
+ * company number only to someone who may see it (P1.47b, pinned below; still
+ * pending in the access matrix until P1.47d proves them). Still pending,
+ * because it shows a member of staff a client not assigned to them: the bell
  * keeps a notice about a client on the bell of the person it moved from, so
  * the notifications channels and the counts on Home and Activity show it
  * (P1.47c); P1.47d proves them. Made-up data only.
@@ -32,7 +33,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
 import { setBackupPlatform } from '@main/backup/platform'
 import { setImportPlatform } from '@main/import/platform'
@@ -43,8 +44,9 @@ import { configureCompaniesHouseWatch } from '@main/ipc/integrations'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { resetVault, setVaultKdf } from '@main/references/vault'
-import { checkClientScoping, proveClientScoping, type Caller, type ScopeKit } from '../../helpers/access'
+import { checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
+import { registerAllForTest } from '../../helpers/ipc'
 import { NOW as WORKBOOK_DAY, fixtureFile } from '../import/helpers'
 import { alphaRoutes, fakeCompaniesHouse } from '../integrations/helpers'
 
@@ -396,4 +398,26 @@ describe('client scoping, by a second route', () => {
       },
       shows: (briefing, k) => briefing.context.includes(nameOf(k))
     }))
+})
+
+// A look-up on the register names the client already holding the number only to someone who may see it (P1.47b).
+describe('Companies House’s look-ups', () => {
+  it('name the client holding a company number only to a manager, a partner or the member of staff it is assigned to', async () => {
+    const holders: Record<string, unknown> = {}
+    for (const who of ['outsider', 'staff', 'manager'] as const) {
+      registerAllForTest()
+      const k = scopeKit()
+      await onTheRegister(k)
+      k.signInAs(who)
+      const found = await k.ipc.ok('companiesHouse.search', { query: 'alpha' })
+      const company = await k.ipc.ok('companiesHouse.company', { companyNumber: '01234567' })
+      const expected = who === 'outsider' ? null : { id: k.clientId, code: expect.any(String), name: 'Alder Scoping Ltd' }
+      expect(found.find((r) => r.companyNumber === '01234567')?.client ?? null).toEqual(expected)
+      expect(company.client).toEqual(expected)
+      holders[who] = company.client?.name ?? null
+      clearHandlers()
+      clearSessionBindings()
+    }
+    expect(holders).toEqual({ outsider: null, staff: 'Alder Scoping Ltd', manager: 'Alder Scoping Ltd' })
+  })
 })
