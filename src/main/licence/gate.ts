@@ -1,9 +1,10 @@
 /**
  * The licence gate the rest of the app asks. The IPC registry calls
  * isReadOnly() for every write (so read-only refuses every write channel in
- * one place, unless the channel is allowWhenReadOnly: licence entry,
- * backups, settings, sign-in and exports); the title bar, About, reports and
- * export file names use licenceHolder() and licensedFileName().
+ * one place, unless the channel is allowWhenReadOnly, the list the policy
+ * in src/shared/contracts/licence.ts keeps open; the other settings are
+ * refused); the title bar, About, reports and export file names use
+ * licenceHolder() and licensedFileName().
  */
 import { licensedFileName as fileNameFor } from '@shared/contracts/licence'
 import { todayInLondon } from '@shared/domain/dates'

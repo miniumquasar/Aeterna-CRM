@@ -8,9 +8,30 @@
  *   - offline keys signed by Bitopi (Ed25519) naming the firm and the days
  *     they cover; changing one character breaks the signature;
  *   - a reminder from 30 days before the end, then 3 days' grace after a
- *     licence ends, then read-only: everything stays viewable and
- *     exportable, and sign-in, backups, settings and licence entry keep
- *     working; nothing can be added, changed or deleted.
+ *     licence ends, then read-only: everything stays viewable, and nothing
+ *     can be added, changed or deleted except what this list keeps open
+ *     (the channels flagged allowWhenReadOnly; 01_PRD.md §6.3):
+ *       signing in and out, invitations, password changes, sign-out time
+ *       and setup (auth.*, account.*, setup.*);
+ *       people (people.*) and the firm's details (firm.update);
+ *       backups, restores and the recovery sheet (backup.*, recovery.*,
+ *       unlock.*);
+ *       licence entry and the trial (licence.activate, .chooseTrial);
+ *       appearance, notifications and their settings (appearance.set,
+ *       notifications.*);
+ *       the exports and prints: the audit CSV, the risk CSV, the practice
+ *       report PDF, an invoice's print and PDF, the import report
+ *       (audit.exportCsv, risk.exportCsv, reports.exportPdf,
+ *       invoices.print, .savePdf, import.saveReport);
+ *       the reveals (clients.reveal, aml.reveal, vault.reveal,
+ *       references.revealAuthorisationCode), opening the vault, changing
+ *       its passphrase and withdrawing a client's permission
+ *       (vault.unlock, .changePassphrase, .withdrawConsent).
+ *     Every other setting is refused with the rest: email (its settings,
+ *     test email and Microsoft 365 sign-in), Companies House, the
+ *     assistant, billing numbering and defaults, practice identifiers, and
+ *     setting up the vault, its government sign-in switch, storing logins
+ *     and printing its passphrase sheet.
  *
  * The main process decides (src/main/licence/); the screens show what it
  * says. The pure helpers at the end (the shape of a key as it is typed, a
