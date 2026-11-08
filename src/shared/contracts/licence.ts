@@ -26,12 +26,16 @@
  *       the reveals (clients.reveal, aml.reveal, vault.reveal,
  *       references.revealAuthorisationCode), opening the vault, changing
  *       its passphrase and withdrawing a client's permission
- *       (vault.unlock, .changePassphrase, .withdrawConsent).
+ *       (vault.unlock, .changePassphrase, .withdrawConsent);
+ *       disconnecting from HMRC, which forgets the practice's HMRC tokens
+ *       on this PC (hmrcConnection.disconnect; OD-37).
  *     Every other setting is refused with the rest: email (its settings,
  *     test email and Microsoft 365 sign-in), Companies House, the
- *     assistant, billing numbering and defaults, practice identifiers, and
+ *     assistant, billing numbering and defaults, practice identifiers,
  *     setting up the vault, its government sign-in switch, storing logins
- *     and printing its passphrase sheet.
+ *     and printing its passphrase sheet, and HMRC's connect and reconnect,
+ *     its settings and environment (hmrcConnection.connect,
+ *     .saveSettings) with every other HMRC write.
  *
  * The main process decides (src/main/licence/); the screens show what it
  * says. The pure helpers at the end (the shape of a key as it is typed, a
