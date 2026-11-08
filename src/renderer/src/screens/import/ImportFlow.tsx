@@ -45,7 +45,7 @@ export function ImportFlow({ can, imported = false, compact = false, onImported 
   const refresh = useRefreshEverything()
 
   if (!can.preview) {
-    return <QuietEmpty icon={FileSpreadsheet} title="A partner imports the master workbook" body="Partners and managers can read the workbook and check its report; a partner presses Import. Ask one of them if the practice’s records need bringing in." />
+    return <QuietEmpty icon={FileSpreadsheet} title="A partner imports the master workbook" body="Only a partner can read the workbook, check its report and import it. Ask one if the practice’s records need bringing in." />
   }
 
   const check = async (f: ImportFileToken): Promise<void> => {

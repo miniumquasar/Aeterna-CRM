@@ -196,7 +196,7 @@ export interface ImportStatus {
   /** Clients on file now, and how many of them came from an import. */
   clients: { total: number; imported: number }
   can: {
-    /** Choose a file and see the report (managers and partners). */
+    /** Choose a file and see the report (partners; the main process refuses everyone else, OD-4 (b)). */
     preview: boolean
     /** Press Import and Undo (partners). */
     commit: boolean
