@@ -4,7 +4,8 @@
  * plain-language error window with the log's path, and nothing after it runs.
  *
  *   1. Single-instance lock and the Windows app ID.
- *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs).
+ *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
+ *      lease: one PC at a time on a shared folder (app/lease.ts).
  *   3. Database: a staged restore swapped in, key (or the recovery sheet),
  *      open, integrity check, migrations.
  *   4. One-time conversion of values sealed under an older scheme.
@@ -15,9 +16,10 @@
  *   9. Background jobs.
  */
 import { join } from 'node:path'
-import { app, ipcMain, nativeTheme, session } from 'electron'
+import { app, dialog, ipcMain, nativeTheme, session } from 'electron'
 import { APP_ID } from '@shared/product'
 import { createFileLogger, log, setAppLogger } from './app/logger'
+import { describeLease, holdLease, thisComputer, type HeldLease, type LeaseReading } from './app/lease'
 import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
@@ -45,6 +47,25 @@ import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 
 const runner = new StartupRunner(9)
+
+/** The data folder's lease while this app holds it; released at quit. */
+let heldLease: HeldLease | null = null
+
+/** Until the in-use window (#/in-use) exists, a stale lease is taken over through a plain question. */
+async function confirmLeaseTakeOver(reading: LeaseReading): Promise<boolean> {
+  const who = reading.lease ? `It was last open on ${describeLease(reading.lease)}, but that PC has not been heard from for over 3 minutes.` : 'Its lease file can’t be read.'
+  const answer = await dialog.showMessageBox({
+    type: 'warning',
+    title: 'AETERNA CRM',
+    message: 'Take over the data folder?',
+    detail: `${who} One PC at a time can use the data folder. Take it over only if AETERNA CRM is closed on that PC.`,
+    buttons: ['Take over', 'Quit'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true
+  })
+  return answer.response === 0
+}
 
 // The product is UK-only: dates as dd/mm/yyyy and en-GB number and date
 // defaults on any Windows locale (date boxes otherwise follow the system's).
@@ -77,7 +98,7 @@ async function start(): Promise<void> {
   await app.whenReady()
 
   // 2 ─ The data folder.
-  const paths: DataPaths = await runner.run(2, 'Data folder', () => {
+  const paths: DataPaths = await runner.run(2, 'Data folder', async () => {
     const appData = app.getPath('appData')
     const p = dataPathsFor(resolveDataRoot(appData))
     ensureDataFolders(p)
@@ -85,7 +106,14 @@ async function start(): Promise<void> {
     runner.attachLog(p.startupLog)
     setAppLogger(createFileLogger(p.appLog, { echo: !app.isPackaged }))
     setRuntimeInfo({ version: app.getVersion(), packaged: app.isPackaged, dataFolder: p.root })
-    runner.line(`data folder: ${p.root}`)
+    runner.line(`data folder: ${p.root} (${p.kind})`)
+    heldLease = await holdLease(p.root, {
+      self: thisComputer(),
+      now: () => new Date(),
+      confirmTakeOver: confirmLeaseTakeOver,
+      onProblem: (message, err) => log().warn(message, err)
+    })
+    runner.line(`data folder lease held by ${heldLease.lease.pc}`)
     startCrashReports({ paths: p, log: log().child('crash') })
     for (const legacy of findLegacyData(appData, p.root)) {
       // Earlier builds used another schema and cipher, so their data is not moved; the import domain reads it.
@@ -208,6 +236,8 @@ app.on('will-quit', () => {
   stopAssistantDownloads()
   stopJobs()
   closeDb()
+  heldLease?.release()
+  heldLease = null
 })
 
 start().catch((err: unknown) => {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -141,5 +141,52 @@ describe('start-up step 3: the key and the database', () => {
     existingPractice(p)
     rmSync(p.keyFile)
     await expect(openPracticeDatabase(p, deps({ recoverDatabaseKey: async () => 'not a key' }))).rejects.toThrow(/expected form/)
+  })
+})
+
+describe('start-up step 3: the journal mode by root kind', () => {
+  const network = (p: DataPaths): DataPaths => ({ ...p, kind: 'network' })
+  const modes = (db: { pragma: (s: string, o: { simple: true }) => unknown }): [unknown, unknown] => [
+    db.pragma('journal_mode', { simple: true }),
+    db.pragma('synchronous', { simple: true })
+  ]
+
+  it('keeps WAL and synchronous NORMAL on a local folder', async () => {
+    const p = folder()
+    expect(p.kind).toBe('local')
+    const d = deps()
+    const opened = await openPracticeDatabase(p, d)
+    expect(modes(opened.db)).toEqual(['wal', 1])
+    expect(d.calls).toContain('database journal: WAL (local folder)')
+    opened.db.close()
+  })
+
+  it('opens a new database on a network root with a DELETE journal and synchronous FULL', async () => {
+    const p = network(folder())
+    const d = deps()
+    const opened = await openPracticeDatabase(p, d)
+    expect(modes(opened.db)).toEqual(['delete', 2])
+    expect(d.calls).toContain('database journal: DELETE (network folder)')
+    opened.db.exec('CREATE TABLE t (x INTEGER); INSERT INTO t VALUES (1);')
+    expect(existsSync(`${p.database}-wal`)).toBe(false)
+    opened.db.close()
+  })
+
+  it('switches a database left in WAL by a local run to DELETE, keeping its rows', async () => {
+    const p = folder()
+    existingPractice(p)
+    const opened = await openPracticeDatabase(network(p), deps())
+    expect(modes(opened.db)).toEqual(['delete', 2])
+    expect(opened.db.prepare('SELECT x FROM kept').get()).toEqual({ x: 7 })
+    expect(existsSync(`${p.database}-wal`)).toBe(false)
+    opened.db.close()
+  })
+
+  it('still refuses a -wal file without its database on a network root', async () => {
+    const p = network(folder())
+    createDatabaseKey(p.keyFile)
+    writeFileSync(`${p.database}-wal`, 'left behind')
+    await expect(openPracticeDatabase(p, deps())).rejects.toMatchObject({ reason: 'orphaned_log' })
+    expect(existsSync(p.database)).toBe(false)
   })
 })
