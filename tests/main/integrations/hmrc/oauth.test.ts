@@ -21,6 +21,17 @@ import {
   type HmrcLoopback
 } from '../../../../src/main/integrations/hmrc/oauth/loopback'
 import { PKCE_METHOD, challengeFor, createPkce, createState, stateMatches } from '../../../../src/main/integrations/hmrc/oauth/pkce'
+import {
+  ACCESS_TOKEN_SECONDS,
+  HmrcTokenError,
+  authorizeUrl,
+  exchangeCode,
+  postToTokenEndpoint,
+  signInToHmrc,
+  type HmrcRequest
+} from '../../../../src/main/integrations/hmrc/oauth/authorize'
+import { EXPIRY_MARGIN_MS, HmrcApplicationTokens, requestApplicationToken } from '../../../../src/main/integrations/hmrc/oauth/client-credentials'
+import type { HmrcRequestInit } from '../../../../src/main/integrations/hmrc/platform'
 
 const B64URL = /^[A-Za-z0-9_-]+$/
 
@@ -305,5 +316,300 @@ describe('the loopback listener', () => {
   it('needs a state and at least one redirect URI', async () => {
     await expect(openHmrcLoopback({ state: '', redirectUris: [uri(await freePort())] })).rejects.toThrow(/state/)
     await expect(openHmrcLoopback({ state: createState(), redirectUris: [] })).rejects.toThrow(/redirect URI/)
+  })
+})
+
+// ── The authorise URL, the code exchange and the client-credentials token ──
+
+const SECRET = 'top-secret-client-secret-1234'
+const CLIENT = 'client-id-abcdefgh'
+
+interface Sent {
+  url: string
+  init: HmrcRequestInit
+  form: URLSearchParams
+}
+
+/** A fake HMRC token endpoint: records every request and answers from `reply`. */
+function fakeTokenEndpoint(reply: (form: URLSearchParams, n: number) => { status: number; body: unknown } | Promise<{ status: number; body: unknown }>): { request: HmrcRequest; sent: Sent[] } {
+  const sent: Sent[] = []
+  const request: HmrcRequest = async (url, init) => {
+    const form = new URLSearchParams(init.body ?? '')
+    sent.push({ url, init, form })
+    const r = await reply(form, sent.length)
+    const text = typeof r.body === 'string' ? r.body : JSON.stringify(r.body)
+    return { status: r.status, headers: { get: () => null }, text: async () => text }
+  }
+  return { request, sent }
+}
+
+const userTokenBody = (n = 1): unknown => ({ access_token: `access-${n}`, refresh_token: `refresh-${n}`, expires_in: 14400, scope: 'read:vat write:vat hello', token_type: 'bearer' })
+const appTokenBody = (n = 1): unknown => ({ access_token: `app-${n}`, expires_in: 14400, scope: '', token_type: 'bearer' })
+
+async function tokenFailure(p: Promise<unknown>): Promise<HmrcTokenError> {
+  const err = await p.then(
+    () => null,
+    (e: unknown) => e
+  )
+  expect(err).toBeInstanceOf(HmrcTokenError)
+  return err as HmrcTokenError
+}
+
+describe('the authorise URL', () => {
+  it('carries the PKCE challenge, state, every scope of §25.3 and the registered redirect URI, and never the secret', () => {
+    const profile = profileFor('production')
+    const pkce = createPkce()
+    const state = createState()
+    const url = new URL(authorizeUrl({ profile, clientId: CLIENT, redirectUri: REDIRECT_URI, challenge: pkce.challenge, state }))
+    expect(`${url.origin}${url.pathname}`).toBe('https://www.tax.service.gov.uk/oauth/authorize')
+    const q = url.searchParams
+    expect(q.get('response_type')).toBe('code')
+    expect(q.get('client_id')).toBe(CLIENT)
+    expect(q.get('code_challenge')).toBe(pkce.challenge)
+    expect(q.get('code_challenge_method')).toBe('S256')
+    expect(q.get('state')).toBe(state)
+    expect(q.get('redirect_uri')).toBe('http://localhost:8095/hmrc-callback')
+    expect(q.get('scope')?.split(' ')).toEqual([
+      'read:vat',
+      'write:vat',
+      'read:sent-invitations',
+      'write:sent-invitations',
+      'write:cancel-invitations',
+      'read:check-relationship',
+      'write:relationships',
+      'hello'
+    ])
+    expect(url.toString()).not.toContain(pkce.verifier)
+    expect([...q.keys()].sort()).toEqual(['client_id', 'code_challenge', 'code_challenge_method', 'redirect_uri', 'response_type', 'scope', 'state'])
+  })
+
+  it('asks for Income Tax as well in the sandbox', () => {
+    const url = new URL(authorizeUrl({ profile: profileFor('sandbox'), clientId: CLIENT, redirectUri: REDIRECT_URI, challenge: 'c', state: 's' }))
+    expect(url.origin).toBe('https://test-www.tax.service.gov.uk')
+    expect(url.searchParams.get('scope')?.split(' ')).toContain('read:self-assessment')
+  })
+
+  it('refuses a redirect URI the profile does not register, and a missing client id', () => {
+    expect(() => authorizeUrl({ profile: profileFor('production'), clientId: CLIENT, redirectUri: 'http://localhost:8096/hmrc-callback', challenge: 'c', state: 's' })).toThrow(/registered redirect URI/)
+    expect(() => authorizeUrl({ profile: profileFor('production'), clientId: '', redirectUri: REDIRECT_URI, challenge: 'c', state: 's' })).toThrow(HmrcTokenError)
+  })
+})
+
+describe('the code exchange', () => {
+  const now = (): Date => new Date('2026-11-08T10:00:00.000Z')
+
+  it('posts the code, verifier, secret and redirect URI as a form to the token endpoint, and returns the tokens', async () => {
+    const fake = fakeTokenEndpoint(() => ({ status: 200, body: userTokenBody() }))
+    const tokens = await exchangeCode({ profile: profileFor('sandbox'), clientId: CLIENT, clientSecret: SECRET, code: 'the-code', verifier: 'the-verifier', redirectUri: REDIRECT_URI, request: fake.request, now })
+    expect(fake.sent).toHaveLength(1)
+    const [s] = fake.sent
+    expect(s.url).toBe('https://test-api.service.hmrc.gov.uk/oauth/token')
+    expect(s.url).not.toContain(SECRET)
+    expect(s.init.method).toBe('POST')
+    expect(s.init.headers['Content-Type']).toBe('application/x-www-form-urlencoded')
+    expect(s.init.signal).toBeInstanceOf(AbortSignal)
+    expect(Object.fromEntries(s.form)).toEqual({
+      grant_type: 'authorization_code',
+      code: 'the-code',
+      redirect_uri: REDIRECT_URI,
+      client_id: CLIENT,
+      client_secret: SECRET,
+      code_verifier: 'the-verifier'
+    })
+    expect(tokens).toEqual({ accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: new Date('2026-11-08T14:00:00.000Z'), scopes: ['read:vat', 'write:vat', 'hello'] })
+  })
+
+  it('turns invalid_grant, a bad client and an outage into plain sentences', async () => {
+    const run = (status: number, body: unknown): Promise<HmrcTokenError> =>
+      tokenFailure(
+        exchangeCode({ profile: profileFor('sandbox'), clientId: CLIENT, clientSecret: SECRET, code: 'c', verifier: 'v', redirectUri: REDIRECT_URI, request: fakeTokenEndpoint(() => ({ status, body })).request })
+      )
+    const grant = await run(400, { error: 'invalid_grant', error_description: 'code expired' })
+    expect(grant.kind).toBe('invalid-grant')
+    expect(grant.code).toBe('invalid_grant')
+    expect(grant.description).toBe('code expired')
+    expect((await run(401, { error: 'invalid_client' })).kind).toBe('invalid-client')
+    const down = await run(503, '<html>maintenance</html>')
+    expect(down.kind).toBe('unavailable')
+    expect(down.message).toContain('HTTP 503')
+    expect(down.code).toBe('http_503')
+    const other = await run(400, { error: 'invalid_request', error_description: 'redirect_uri mismatch\nsecond line' })
+    expect(other.message).toBe('HMRC refused the token request: redirect_uri mismatch')
+    for (const e of [grant, down, other]) expect(e.message).not.toContain(SECRET)
+  })
+
+  it('refuses a reply with no access token or no refresh token', async () => {
+    const run = (body: unknown): Promise<HmrcTokenError> =>
+      tokenFailure(
+        exchangeCode({ profile: profileFor('sandbox'), clientId: CLIENT, clientSecret: SECRET, code: 'c', verifier: 'v', redirectUri: REDIRECT_URI, request: fakeTokenEndpoint(() => ({ status: 200, body })).request })
+      )
+    expect((await run({ refresh_token: 'r' })).kind).toBe('other')
+    expect((await run({ access_token: 'a', expires_in: 14400 })).code).toBe('no_refresh_token')
+    expect((await run({ access_token: 'a', refresh_token: 'r', token_type: 'mac' })).kind).toBe('other')
+  })
+
+  it('says HMRC could not be reached when the request fails, keeping the cause', async () => {
+    const boom = new Error('ECONNRESET')
+    const err = await tokenFailure(
+      exchangeCode({ profile: profileFor('sandbox'), clientId: CLIENT, clientSecret: SECRET, code: 'c', verifier: 'v', redirectUri: REDIRECT_URI, request: () => Promise.reject(boom) })
+    )
+    expect(err.kind).toBe('no-reply')
+    expect(err.cause).toBe(boom)
+  })
+
+  it('needs the client id and secret', async () => {
+    const fake = fakeTokenEndpoint(() => ({ status: 200, body: userTokenBody() }))
+    const err = await tokenFailure(exchangeCode({ profile: profileFor('sandbox'), clientId: CLIENT, clientSecret: '', code: 'c', verifier: 'v', redirectUri: REDIRECT_URI, request: fake.request }))
+    expect(err.kind).toBe('not-configured')
+    expect(fake.sent).toHaveLength(0)
+  })
+
+  it('takes 4 hours when HMRC leaves expires_in out, and the asked scopes when it leaves scope out', async () => {
+    const reply = await postToTokenEndpoint(fakeTokenEndpoint(() => ({ status: 200, body: { access_token: 'a' } })).request, 'https://test-api.service.hmrc.gov.uk/oauth/token', {}, { now, asked: ['hello'] })
+    expect(ACCESS_TOKEN_SECONDS).toBe(14400)
+    expect(reply.expiresAt).toEqual(new Date('2026-11-08T14:00:00.000Z'))
+    expect(reply.scopes).toEqual(['hello'])
+    expect(reply.refreshToken).toBeNull()
+  })
+})
+
+describe('the whole sign-in', () => {
+  it('opens the browser at the authorise URL, takes the code from the loopback and exchanges it at once with the verifier', async () => {
+    const port = await freePort()
+    const fake = fakeTokenEndpoint(() => ({ status: 200, body: userTokenBody(7) }))
+    const opened: string[] = []
+    const profile = { ...profileFor('sandbox'), redirectUris: [uri(port)] }
+    const tokens = await signInToHmrc({
+      environment: 'sandbox',
+      clientId: CLIENT,
+      clientSecret: SECRET,
+      profile,
+      request: fake.request,
+      openBrowser: async (url) => {
+        opened.push(url)
+        const q = new URL(url).searchParams
+        // The "browser": HMRC sends it back to the loopback with a code and the state.
+        await browse(port, `${CALLBACK_PATH}?code=granted&state=${encodeURIComponent(q.get('state') ?? '')}`)
+      }
+    })
+    expect(opened).toHaveLength(1)
+    expect(opened[0]).not.toContain(SECRET)
+    const q = new URL(opened[0]).searchParams
+    expect(q.get('redirect_uri')).toBe(uri(port))
+    expect(fake.sent).toHaveLength(1)
+    const form = fake.sent[0].form
+    expect(form.get('code')).toBe('granted')
+    expect(form.get('redirect_uri')).toBe(uri(port))
+    expect(form.get('client_secret')).toBe(SECRET)
+    expect(challengeFor(form.get('code_verifier') ?? '')).toBe(q.get('code_challenge'))
+    expect(tokens.accessToken).toBe('access-7')
+    expect(tokens.refreshToken).toBe('refresh-7')
+    expect(await released(port)).toBe(true)
+  })
+
+  it('does not reach the token endpoint when the sign-in is cancelled, and stops listening', async () => {
+    const port = await freePort()
+    const fake = fakeTokenEndpoint(() => ({ status: 200, body: userTokenBody() }))
+    const err = await failure(
+      signInToHmrc({
+        environment: 'sandbox',
+        clientId: CLIENT,
+        clientSecret: SECRET,
+        profile: { ...profileFor('sandbox'), redirectUris: [uri(port)] },
+        request: fake.request,
+        openBrowser: async (url) => {
+          await browse(port, `${CALLBACK_PATH}?error=access_denied&state=${encodeURIComponent(new URL(url).searchParams.get('state') ?? '')}`)
+        }
+      })
+    )
+    expect(err.kind).toBe('cancelled')
+    expect(fake.sent).toHaveLength(0)
+    expect(await released(port)).toBe(true)
+  })
+
+  it('stops listening when the browser cannot be opened', async () => {
+    const port = await freePort()
+    await expect(
+      signInToHmrc({
+        environment: 'sandbox',
+        clientId: CLIENT,
+        clientSecret: SECRET,
+        profile: { ...profileFor('sandbox'), redirectUris: [uri(port)] },
+        request: fakeTokenEndpoint(() => ({ status: 200, body: userTokenBody() })).request,
+        openBrowser: () => Promise.reject(new Error('no browser'))
+      })
+    ).rejects.toThrow('no browser')
+    expect(await released(port)).toBe(true)
+  })
+})
+
+describe('the client-credentials token', () => {
+  it('asks with the client id and secret alone and keeps no refresh token', async () => {
+    const fake = fakeTokenEndpoint(() => ({ status: 200, body: { ...(appTokenBody() as object), refresh_token: 'should-be-dropped' } }))
+    const token = await requestApplicationToken({ profile: profileFor('production'), clientId: CLIENT, clientSecret: SECRET, request: fake.request, now: () => new Date('2026-11-08T10:00:00Z') })
+    expect(fake.sent[0].url).toBe('https://api.service.hmrc.gov.uk/oauth/token')
+    expect(Object.fromEntries(fake.sent[0].form)).toEqual({ grant_type: 'client_credentials', client_id: CLIENT, client_secret: SECRET })
+    expect(token).toEqual({ accessToken: 'app-1', expiresAt: new Date('2026-11-08T14:00:00Z'), scopes: [] })
+    expect(token).not.toHaveProperty('refreshToken')
+  })
+
+  it('is kept in memory for its 4 hours, shared by callers at the same moment, then asked for again', async () => {
+    let clock = new Date('2026-11-08T10:00:00Z').getTime()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => (release = r))
+    const fake = fakeTokenEndpoint(async (_f, n) => {
+      if (n === 1) await gate
+      return { status: 200, body: appTokenBody(n) }
+    })
+    const tokens = new HmrcApplicationTokens({ credentials: () => ({ clientId: CLIENT, clientSecret: SECRET }), request: fake.request, now: () => new Date(clock) })
+    const together = Promise.all(Array.from({ length: 10 }, () => tokens.get('production')))
+    release()
+    const all = await together
+    expect(new Set(all.map((t) => t.accessToken))).toEqual(new Set(['app-1']))
+    expect(fake.sent).toHaveLength(1)
+
+    clock += 4 * 60 * 60_000 - EXPIRY_MARGIN_MS - 1
+    expect((await tokens.get('production')).accessToken).toBe('app-1')
+    expect(fake.sent).toHaveLength(1)
+
+    clock += 1
+    expect((await tokens.get('production')).accessToken).toBe('app-2')
+    expect(fake.sent).toHaveLength(2)
+  })
+
+  it('holds one token per environment, drops it for a changed client id or when forgotten, and retries after a failure', async () => {
+    let id = CLIENT
+    let fail = true
+    const fake = fakeTokenEndpoint((_f, n) => (fail && n === 1 ? { status: 503, body: '' } : { status: 200, body: appTokenBody(n) }))
+    const tokens = new HmrcApplicationTokens({ credentials: () => ({ clientId: id, clientSecret: SECRET }), request: fake.request })
+    expect((await tokenFailure(tokens.get('sandbox'))).kind).toBe('unavailable')
+    fail = false
+    expect((await tokens.get('sandbox')).accessToken).toBe('app-2')
+    expect(fake.sent[1].url).toBe('https://test-api.service.hmrc.gov.uk/oauth/token')
+    expect((await tokens.get('production')).accessToken).toBe('app-3')
+    expect((await tokens.get('sandbox')).accessToken).toBe('app-2')
+    tokens.forget('sandbox')
+    expect((await tokens.get('sandbox')).accessToken).toBe('app-4')
+    expect((await tokens.get('production')).accessToken).toBe('app-3')
+    id = 'another-client-id'
+    expect((await tokens.get('production')).accessToken).toBe('app-5')
+    expect(fake.sent[4].form.get('client_id')).toBe('another-client-id')
+  })
+
+  it('sends a scope only when one is asked for, and holds a token per scope set', async () => {
+    const fake = fakeTokenEndpoint((_f, n) => ({ status: 200, body: appTokenBody(n) }))
+    const tokens = new HmrcApplicationTokens({ credentials: () => ({ clientId: CLIENT, clientSecret: SECRET }), request: fake.request })
+    await tokens.get('sandbox')
+    await tokens.get('sandbox', ['write:test'])
+    expect(fake.sent[0].form.has('scope')).toBe(false)
+    expect(fake.sent[1].form.get('scope')).toBe('write:test')
+    expect(fake.sent).toHaveLength(2)
+  })
+
+  it('says to enter the credentials when none are saved, without calling HMRC', async () => {
+    const fake = fakeTokenEndpoint(() => ({ status: 200, body: appTokenBody() }))
+    const tokens = new HmrcApplicationTokens({ credentials: () => null, request: fake.request })
+    expect((await tokenFailure(tokens.get('production'))).kind).toBe('not-configured')
+    expect(fake.sent).toHaveLength(0)
   })
 })
