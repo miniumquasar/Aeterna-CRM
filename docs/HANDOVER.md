@@ -71,7 +71,7 @@ At the stopping point, `next_runs.py` gives these, one branch per line. A batch 
 | Branch | Tasks |
 |---|---|
 | `test/access-matrix` | P1.46a, P1.47, P1.47a |
-| `fix/role-rules` | P1.51, P1.51a, P1.52, P1.53 |
+| `fix/role-rules` | P1.51, P1.51a, P1.52, P1.52a, P1.53 |
 | `fix/read-only-policy` | P1.54, P1.55 |
 | `feat/deadline-roll-forward` | P7.29 |
 | `feat/data-folder` | P6.1, P6.2 |

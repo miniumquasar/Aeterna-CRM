@@ -13,7 +13,8 @@
  * watch write them.
  *
  * The workbook import is the made-up master workbook (tests/fixtures), on
- * its own day, for managers and partners only; the file dialog, the save
+ * its own day, for partners only (OD-4 (b)), so both members of staff and
+ * the manager are refused every import channel; the file dialog, the save
  * dialog and the PDF printer are stand-ins; Companies House is a stand-in
  * answering from hand-written fixtures; the assistant's model is a stand-in
  * Ollama on this PC; and the vault's key is derived cheaply. Nothing here
@@ -142,7 +143,7 @@ function saveDialog(extension: string): string {
 
 const savedHas = (r: { saved: boolean; path: string | null }, text: string): boolean => r.saved && r.path !== null && readFileSync(r.path, 'utf8').includes(text)
 
-// ── The workbook import: managers and partners ──
+// ── The workbook import: partners only (OD-4 (b)) ──
 
 /** The workbook chosen through the stand-in file dialog. */
 const chosen = async (k: ScopeKit): Promise<string> => {
@@ -209,7 +210,7 @@ const conversation = async (k: ScopeKit): Promise<number> => (await seed(k, 'ass
 
 proveClientScoping({
   // ── The workbook import ──
-  'import.preview': { arrange: async (k) => ({ token: await chosen(k) }), shows: 'refused', minRole: 'manager', at: AT_THE_WORKBOOK },
+  'import.preview': { arrange: async (k) => ({ token: await chosen(k) }), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
   'import.commit': { arrange: (k) => previewed(k), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
   'import.undo': { arrange: async (k) => ({ batchId: (await imported(k)).batchId }), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
   'import.saveReport': {
@@ -219,17 +220,17 @@ proveClientScoping({
       return { token }
     },
     shows: 'refused',
-    minRole: 'manager',
+    minRole: 'partner',
     at: AT_THE_WORKBOOK
   },
-  'import.previewPasswords': { arrange: async (k) => ({ token: (await imported(k)).token }), shows: 'refused', minRole: 'manager', at: AT_THE_WORKBOOK },
+  'import.previewPasswords': { arrange: async (k) => ({ token: (await imported(k)).token }), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
   'import.loadPasswords': {
     arrange: async (k) => {
       const { token } = await imported(k)
       return { token, fingerprint: (await seed(k, 'import.previewPasswords', { token })).preview.fingerprint }
     },
     shows: 'refused',
-    minRole: 'manager',
+    minRole: 'partner',
     at: AT_THE_WORKBOOK
   },
 

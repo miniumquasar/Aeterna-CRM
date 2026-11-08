@@ -254,7 +254,7 @@ Recorded in `docs/06_Plan.md` (OD-19 to OD-24) with the recommended default mark
 
 | Id | Decision | Recommended |
 |---|---|---|
-| OD-19 | Who opens Import corrections: partners only, or managers too (follows OD-4) | Partners; managers if OD-4 chooses (a) |
+| OD-19 | Who opens Import corrections: partners only, or managers too (follows OD-4) | Partners; managers if OD-4 chooses (a). OD-4 chose (b) (2 Nov 2026): Import is for partners and main refuses managers (P1.52) |
 | OD-20 | Retention for held email addresses | 90 days from the import; automatic deletion; no extension |
 | OD-21 | Historic periods: flag on `deadlines` (§3.3 b), separate table (c), or `not_needed` (a) | (b) |
 | OD-22 | Omission unit: per client and per optional sheet, or per row | Per client and per sheet |

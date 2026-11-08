@@ -1,11 +1,11 @@
 /**
  * The import domain through the real registry: who may choose, preview,
- * import and undo; the file held behind a token; the status the screens
+ * import and undo (partners only, OD-4 (b)); the file held behind a token; the status the screens
  * and the setup wizard read; the report saved; the passwords previewed and
  * loaded through the vault; the commit held to the file its report was made
  * from; the data explorer's channels.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setBackupPlatform } from '@main/backup/platform'
@@ -72,25 +72,52 @@ describe('import handlers', () => {
     expect((await ipc.ok('import.status', undefined)).latest).toBeNull()
   }, 60_000)
 
-  it('a manager previews but cannot import or undo; staff can do neither; a cancelled dialog gives null', async () => {
+  it('a manager or a member of staff can do nothing on Import: every channel refuses them before a dialog opens, and the status lists no imports (OD-4 (b))', async () => {
     const { ipc } = practice()
-    ipc.signInAs('manager')
-    workbookPath = null
-    expect(await ipc.ok('import.chooseFile', undefined)).toBeNull()
+    let dialogs = 0
+    setImportPlatform({
+      chooseWorkbook: async () => {
+        dialogs += 1
+        return workbookPath
+      }
+    })
+    ipc.signInAs('partner')
     workbookPath = (await fixtureFile()).path
     const chosen = await ipc.ok('import.chooseFile', undefined)
     const preview = await ipc.ok('import.preview', { token: chosen!.token })
-    expect(await ipc.call('import.commit', { token: chosen!.token, fingerprint: preview.fingerprint })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can import the workbook.' } })
-    expect(await ipc.call('import.undo', { batchId: 1 })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
-    expect((await ipc.ok('import.status', undefined)).can).toEqual({ preview: true, commit: false })
-    ipc.signInAs('staff')
-    expect(await ipc.call('import.chooseFile', undefined)).toMatchObject({ ok: false, error: { code: 'forbidden' } })
-    expect(await ipc.call('import.preview', { token: chosen!.token })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
-    expect((await ipc.ok('import.status', undefined)).can).toEqual({ preview: false, commit: false })
-    expect(await ipc.call('import.preview', { token: 'nope' })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
-    ipc.signInAs('manager')
-    expect(await ipc.call('import.preview', { token: 'nope' })).toMatchObject({ ok: false, error: { code: 'not_found', message: expect.stringContaining('expired') } })
+    const done = await ipc.ok('import.commit', { token: chosen!.token, fingerprint: preview.fingerprint })
+    const again = await ipc.ok('import.chooseFile', undefined)
+    const plan = await ipc.ok('import.preview', { token: again!.token })
+    expect(dialogs).toBe(2)
+    savedTo = join(tempDir(), 'refused.md')
+    const before = ipc.auditCount()
+    for (const role of ['manager', 'staff'] as const) {
+      ipc.signInAs(role)
+      expect(await ipc.ok('import.status', undefined)).toMatchObject({ imported: true, latest: null, batches: [], can: { preview: false, commit: false } })
+      expect(await ipc.call('import.chooseFile', undefined)).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can choose a workbook to import.' } })
+      expect(await ipc.call('import.preview', { token: again!.token })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can preview an import.' } })
+      expect(await ipc.call('import.saveReport', { token: again!.token })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can save the import report.' } })
+      expect(await ipc.call('import.previewPasswords', { token: again!.token })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can load the workbook’s passwords.' } })
+      expect(await ipc.call('import.loadPasswords', { token: again!.token, fingerprint: 'a'.repeat(64) })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can load the workbook’s passwords.' } })
+      expect(await ipc.call('import.commit', { token: again!.token, fingerprint: plan.fingerprint })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can import the workbook.' } })
+      expect(await ipc.call('import.undo', { batchId: done.batchId })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can undo an import.' } })
+      // A token that was never handed out is refused for the role, not looked up.
+      expect(await ipc.call('import.preview', { token: 'nope' })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    }
+    expect(dialogs).toBe(2)
+    expect(ipc.auditCount()).toBe(before)
+    expect(existsSync(savedTo)).toBe(false)
+    ipc.signInAs('partner')
+    expect(await ipc.ok('import.status', undefined)).toMatchObject({ latest: { id: done.batchId, canUndo: true }, can: { preview: true, commit: true } })
   }, 60_000)
+
+  it('a cancelled dialog gives null; a token that has lapsed is not found', async () => {
+    const { ipc } = practice()
+    ipc.signInAs('partner')
+    workbookPath = null
+    expect(await ipc.ok('import.chooseFile', undefined)).toBeNull()
+    expect(await ipc.call('import.preview', { token: 'nope' })).toMatchObject({ ok: false, error: { code: 'not_found', message: expect.stringContaining('expired') } })
+  })
 
   it('a file that is not the master workbook is recognised as such, with its sheets named', async () => {
     const { ipc } = practice()
@@ -108,7 +135,7 @@ describe('import handlers', () => {
 
   it('saves the report as Markdown through the save dialog, audited', async () => {
     const { ipc } = practice()
-    ipc.signInAs('manager')
+    ipc.signInAs('partner')
     workbookPath = (await fixtureFile()).path
     const chosen = await ipc.ok('import.chooseFile', undefined)
     expect(await ipc.call('import.saveReport', { token: chosen!.token })).toMatchObject({ ok: false, error: { code: 'conflict' } })

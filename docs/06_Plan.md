@@ -1004,6 +1004,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/role-rules`
   - Commit: `fix(import): make the Import role rule one rule`
 
+- [ ] P1.52a Say Import is for partners in the contract and on the screen
+  - Why: GAP-08, split from P1.52 (plan rule 2): since P1.52 the main process refuses a manager every import channel but `import.status`, which gives them `can: { preview: false, commit: false }`, yet `ImportStatus.can.preview`'s comment still says "managers and partners" (`src/shared/contracts/import.ts:199`), the Import flow's empty state for a person who can't preview still says "Partners and managers can read the workbook and check its report" (`src/renderer/src/screens/import/ImportFlow.tsx:48`), and the renderer test that "keeps a manager from importing" feeds the screen a status that can preview but not commit (`tests/renderer/import/screens.test.tsx:296`), which main no longer sends; four code files with P1.52's three
+  - Files: `src/shared/contracts/import.ts`, `src/renderer/src/screens/import/ImportFlow.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: OD-4, P1.52
+  - Acceptance: the contract's comment on `can.preview` says choosing a file and seeing the report is for partners (OD-4 (b)); the empty state says only a partner reads the workbook, checks its report and imports it; a renderer test pins those words, and that nothing can be chosen, for a status with `can: { preview: false, commit: false }`; the manager-shaped status leaves the screen tests, the not-the-workbook test keeping its checks on a status a partner gets.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `fix/role-rules`
+  - Commit: `fix(import): say Import is for partners in the contract and on the screen`
+
 - [ ] P1.53 Make the licence and vault role rule one rule
   - Why: GAP-02 (`ROLE_DESCRIPTIONS.partner`, `src/shared/contracts/auth.ts:474-475`, and `docs/ADMIN-GUIDE.md` §1, §4 say partner; code lets managers enter keys and use the vault)
   - Files: OD-5 (a): `src/shared/contracts/auth.ts`, `tests/main/licence/handlers.test.ts`, `docs/ADMIN-GUIDE.md`; OD-5 (b): `src/main/ipc/licence.ts`, `src/main/ipc/references.ts`, `tests/main/licence/handlers.test.ts`

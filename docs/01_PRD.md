@@ -66,7 +66,7 @@ There is no web server, no HTTP API and no multi-tenant database. The equivalent
 | Client SDK surface | One bridge, `window.aeterna` (`invoke`, `on`, `info`), via `contextBridge.exposeInMainWorld` (`src/preload/index.ts:53`); `contextIsolation`, `sandbox`, no Node in the page, `webSecurity` on (`src/main/app/window.ts:125-129`) | Current |
 | Outbound link policy | `isAllowedExternalUrl()` (`src/main/app/external-links.ts`): `mailto:`, `https://wa.me/`, and HTTPS to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains; no credentials or ports in the URL | Current |
 | Egress allow-list for server calls | Each integration hard-codes its own host (Companies House, Microsoft Graph, Resend, Ollama); SMTP goes to the host the firm enters. One register, `src/main/app/egress.ts`, lists every destination, and a test fails on a network call or host it doesn't list (P2.7) | Current (by construction and test); see `04_TRD` §10.1 |
-| Route guards | Each route and settings section has a `minRole` (`src/renderer/src/navigation/routes.ts`, `screens/settings/sections.ts`). These are **presentation only**; the main process is authoritative. Forecast, Reports and Security refuse a member of staff in the main process, as their routes do (`src/main/ipc/analytics.ts`, OD-3 (a), P1.51, P1.51a) | Current (GAP-05 closed) |
+| Route guards | Each route and settings section has a `minRole` (`src/renderer/src/navigation/routes.ts`, `screens/settings/sections.ts`). These are **presentation only**; the main process is authoritative. Forecast, Reports and Security refuse a member of staff in the main process, as their routes do (`src/main/ipc/analytics.ts`, OD-3 (a), P1.51, P1.51a); Import refuses a manager and a member of staff, as its route and Settings → Import do (`src/main/import/service.ts`, OD-4 (b), P1.52) | Current (GAP-05 and GAP-08 closed) |
 
 ---
 
@@ -124,8 +124,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Companies House settings, key test, start a check | — | Yes | Yes | `src/main/ipc/integrations.ts:172-192` |
 | Assistant model choice and download | — | Yes | Yes | `integrations.ts:260-273` |
 | Read others' assistant conversations | — | Yes | Yes | `assistant/chat.ts:107` |
-| Preview an import; save the report; load workbook passwords | — | Yes | Yes | `src/main/import/service.ts:81-161` |
-| Commit or undo an import | — | — | Yes | `import/service.ts:108`, `:124` |
+| Choose and preview an import, save its report, load the workbook's passwords; commit or undo an import (OD-4 (b)) | — | — | Yes | `src/main/import/service.ts` (every `import.*` channel but `import.status`, which tells a manager or staff they can do nothing and lists no imports) |
 | Practice notification settings | — | Yes | Yes | `insights/notifications.ts:224` |
 | Open the data folder; read crash reports | — | Yes | Yes | `src/main/ipc/system.ts:93`, `:102` |
 | See the Forecast; see the practice report and save it as a PDF (OD-3 (a)) | — | Yes | Yes | `src/main/ipc/analytics.ts` (`forecast.get`, `reports.practice`, `reports.exportPdf`) |
@@ -395,7 +394,7 @@ Acceptance criteria:
 - Data explorer: only tables in the data dictionary; hidden columns never leave the main process; sealed columns leave as "held" or null; masked columns leave as their last two characters and can't be searched or sorted; staff see their own clients' rows (`src/main/import/explorer.ts`).
 - **Target (Phase 5; `docs/07_Onboarding_Corrections.md`).** Held rows live in `import_held_rows`, sealed, with a retention date (OD-20) and the states held / attributed / discarded / expired; showing one needs a recent password re-entry and is audited without the value; discarding works while read-only. Historic periods are `deadlines` rows with `historic = 1`, hidden by `openWhere()`. An omission set (clients, optional sheets) is bound into the plan fingerprint and recorded on the batch. The workbook's logins can be loaded from any workbook, with no import preview (P5.29). Security model: `07_Onboarding_Corrections.md` §10.
 - **GAP-15.** Of what the import leaves out, two kinds (unattributed email addresses, historic open periods) are dropped with no way to recover them in the app, and two (passwords, login IDs) were reachable only in the render after a commit (since P3.94a, also under the report before Import once an import is in place) while the report says they are "never part of the import" (`src/main/import/adapters/master-workbook.ts:775-776`, `:808-819`; `src/main/import/core/project.ts:216-219`; `src/renderer/src/screens/import/ImportFlow.tsx:184-201`). **Required:** the correction area of `07_Onboarding_Corrections.md` (Phase 5) and the wording fixes P3.111a and P3.111b (the reachability fix, P3.94a, is done).
-- **GAP-08.** The Import route and Settings → Import are partner-only (`routes.ts`, `sections.ts`), while preview and report are allowed to managers in the main process (`import/service.ts:81-131`); managers cannot reach a capability the code grants them. **Required:** one rule.
+- **GAP-08.** The Import route and Settings → Import are partner-only (`routes.ts`, `sections.ts`), while preview and report were allowed to managers in the main process (`import/service.ts:81-131`); managers could not reach a capability the code granted them. **Required:** one rule. **Decided (OD-4 (b)) and done (P1.52):** Import is for partners. Choosing a workbook, its preview, saving the report and loading its passwords refuse a manager as commit and undo do, before any dialog opens, and `import.status` gives a manager no imports and nothing to do, as it does staff (pinned by `tests/main/import/ipc.test.ts` and the import fixtures in `tests/main/access/other.test.ts`). The references domain's own loader keeps its manager floor (`src/main/references/workbook.ts`), reached only through Import.
 
 ### 4.12 insights — Home, activity, notifications, calendar
 
@@ -709,7 +708,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-15 | Comms | SMTP, Microsoft 365 and Resend sending tested only against stand-ins | Reported |
 | KL-16 | Comms | No drag-and-drop for adding documents | Reported |
 | KL-17 | References | The vault's idle lock is checked lazily; the lock is recorded in the audit log only at the next touch | Reported |
-| KL-18 | Import | Import route is partner-only, so managers can't reach preview | Verified: `routes.ts` (GAP-08) |
+| KL-18 | Import | Import is for partners only: a manager can't preview the workbook or load its passwords (OD-4 (b)) | Verified: `routes.ts`, `import/service.ts` (GAP-08 closed, P1.52) |
 | KL-19 | Import | Historic periods without a filing date are left out; "filed" with no date is imported as filed on the due date | Reported; the first half is retired by P5.5 (`docs/07_Onboarding_Corrections.md` §6) |
 | KL-20 | Import | Data explorer shows client id, not name | Reported |
 | KL-21 | Import | Only the most recent import can be undone | Verified: `src/main/import/core/engine.ts:585` |
@@ -742,7 +741,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-05 | Forecast, Reports, Security: manager route, staff-scoped handlers | One rule, tested: done, the handlers refuse staff (OD-3 (a); P1.51, P1.51a) |
 | GAP-06 | No second factor | Optional TOTP sign-in (OD-33 (b); P8.95–P8.95d); with P8.95e it also closes GAP-21 |
 | GAP-07 | Client fee not settable through handlers | Add to `ClientInput` or drop the fallback |
-| GAP-08 | Import route partner-only; preview manager-allowed | One rule |
+| GAP-08 | Import route partner-only; preview manager-allowed | One rule: done, main refuses managers (OD-4 (b); P1.52) |
 | GAP-09 | No cross-installation view of crashes or problems | Opt-in support bundle |
 | GAP-10 | Refund policy not set | Decide and publish |
 | GAP-11 | Read-only refuses several settings the policy says stay open | Align flags or policy text |

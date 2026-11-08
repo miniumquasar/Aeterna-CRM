@@ -6,7 +6,7 @@ For the partner or manager who looks after the practice's installation: people a
 
 | Role | Sees | Changes | Also |
 |---|---|---|---|
-| Partner | Everything | Everything | Invites and removes people, unlocks accounts, deletes records the practice must keep (invoices, receipts, HMRC submissions, AML records, documents, WIP), the vault, the licence |
+| Partner | Everything | Everything | Invites and removes people, unlocks accounts, imports the master workbook (its preview, report and passwords too), deletes records the practice must keep (invoices, receipts, HMRC submissions, AML records, documents, WIP), the vault, the licence |
 | Manager | Every client | Every client and record | Assigns clients, email and Companies House settings, backups |
 | Staff | The clients assigned to them | Those clients' records | |
 

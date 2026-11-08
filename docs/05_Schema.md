@@ -35,7 +35,7 @@ This document specifies the practice database: every table, column, constraint, 
 
 | Persona | Where it comes from | What the schema holds for them |
 |---|---|---|
-| **Partner** | `src/shared/domain/roles.ts` (`ROLES`, rank 3) | Everything a manager can, plus deleting records the practice must keep, people management, the vault passphrase, restores, the recovery sheet, committing and undoing imports. |
+| **Partner** | `src/shared/domain/roles.ts` (`ROLES`, rank 3) | Everything a manager can, plus deleting records the practice must keep, people management, the vault passphrase, restores, the recovery sheet, and the workbook import: choosing and previewing it, its report and passwords, committing and undoing it (OD-4 (b)). |
 | **Manager** | `roles.ts` (rank 2) | Every client and every client record; practice settings, templates, backups, the audit log, licence keys, the vault (unlock, store, reveal). |
 | **Staff** | `roles.ts` (rank 1) | Only the clients assigned to them (`clients.assigned_to`) and those clients' records. |
 | **Vendor** — Bitopi Services Limited | `tools/licence-generator/` | Nothing in the practice database. Licence keys the vendor signs are recorded in `licence_keys` and the sealed `licence_state`; the vendor's signing key never touches the app (`src/main/licence/public-keys.ts` holds only public keys). |
@@ -3012,6 +3012,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `assistant_conversations`, `assistant_messages` | Their own conversations; managers and partners read anyone's | `src/main/integrations/assistant/chat.ts:107`, `:114` |
 | `credential_vault` | Their clients' login metadata (platform, user id, address) on the reference sheet; no practice logins; no secrets | `src/main/references/sheet.ts:111`; `vault.ts:746`, `:751` |
 | Forecast, Reports (and its PDF), Security (the overview, the sign-in history) | Refused, as their routes are (OD-3 (a)) | `src/main/ipc/analytics.ts`; `docs/01_PRD.md` GAP-05 |
+| The workbook import (every `import.*` channel but `import.status`) | Refused, as are managers, as the route and Settings → Import are (OD-4 (b)); `import.status` lists no imports for either | `src/main/import/service.ts`; `docs/01_PRD.md` GAP-08 |
 
 ### 7.3 Per-table access matrix
 
@@ -3055,7 +3056,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `invites` | never | Partner (listed with `people.list`) | Create, renew: partner | Cancel (kept, `cancelled_at` set): partner | `auth/invites.ts:116`, `:153`, `:175` |
 | `licence_keys` | managers | Any signed-in person (`licence.keys`, `ipc/licence.ts:71`) | Manager+ (enter key, choose trial) | Never | `ipc/licence.ts` |
 | `licence_state` | never | Main process only | Licence service only | Never | `licence/store.ts` |
-| `import_batches` | managers | Manager+ (explorer) | Commit, undo: **partner**. Preview: manager+ | Never | `import/service.ts` |
+| `import_batches` | managers | Manager+ (explorer); the Import screen's list: partner | Choose, preview, save the report, load the passwords, commit, undo: **partner** (OD-4 (b)) | Never | `import/service.ts` |
 | `import_links` | managers | Manager+ (explorer; snapshot hidden) | Import engine (partner commit) | Undo of the latest import | `import/service.ts`, `import/core/engine.ts` |
 | `import_changes` | managers | Manager+ (explorer; snapshots hidden) | Import engine | Never (journal) | `import/service.ts` |
 | `audit_log` | managers | Audit log screen, check and CSV export: manager+. Activity → Today: summaries, staff scoped to their own actions and their clients | `recordChange()` only (append-only triggers) | Never (trigger refuses) | `records/aml/audit-log.ts`, `records/insights/activity.ts:158` |
