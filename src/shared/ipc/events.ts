@@ -80,6 +80,12 @@ export interface ApiEvents {
   'companiesHouse.checkProgressed': { done: number; total: number } | null
   /** New Companies House changes were recorded, or the watch's status changed (a stream connected, a key saved): screens re-read. */
   'companiesHouse.changed': { at: string; changes: number }
+  /** An HMRC connection was made, refreshed, marked as needing reconnecting or disconnected, or the HMRC settings changed: Settings → HMRC re-reads (07 §26.1, §30.1). */
+  'hmrcConnection.changed': { at: string; environment: 'sandbox' | 'production' }
+  /** The HMRC sync moved on, as "Synced {done} of {total} clients" (null when the run ended): Settings → HMRC shows its progress (07 §29.8). */
+  'hmrcSync.progressed': { done: number; total: number } | null
+  /** HMRC data was recorded (obligations, liabilities, relationships) for this many clients: screens showing HMRC values re-read (07 §26.1). */
+  'hmrcData.changed': { at: string; clients: number }
   // ── end integrations ──────────────────────────────────────────────────────
 }
 
@@ -145,6 +151,9 @@ const EVENT_NAMES = {
   'assistant.pullProgressed': true,
   'companiesHouse.checkProgressed': true,
   'companiesHouse.changed': true,
+  'hmrcConnection.changed': true,
+  'hmrcSync.progressed': true,
+  'hmrcData.changed': true,
   // ── end integrations ──
 } as const satisfies Record<EventName, true>
 

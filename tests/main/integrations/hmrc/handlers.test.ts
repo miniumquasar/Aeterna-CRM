@@ -1,0 +1,270 @@
+/**
+ * The `hmrcConnection.*` channels through the real registry (P8.14a; 07
+ * §30.7, OD-36, OD-37): who may use each one, the password asked for again
+ * before a partner connects, disconnects or changes the settings, a
+ * production connect refused on the trial, and what stays open while the
+ * practice is read-only (Disconnect alone; every other HMRC write is
+ * refused). HMRC's sign-in and transport are fakes: nothing reaches HMRC.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { hmrcChannels } from '@shared/contracts/hmrc'
+import type { Role } from '@shared/domain/roles'
+import { CHANNELS, type Channel } from '@shared/ipc/contract'
+import { clearAllReauth } from '@main/auth/reauth'
+import { createSession } from '@main/auth/service'
+import type { Db } from '@main/db/connection'
+import { saveConnection, getConnection } from '@main/integrations/hmrc/connections'
+import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
+import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
+import { currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
+import { bindSession } from '@main/ipc/context'
+import { configureHmrcHandlers, PRODUCTION_NEEDS_LICENCE } from '@main/ipc/hmrc'
+import { isReadOnly } from '@main/licence/gate'
+import { setLicenceService } from '@main/licence/runtime'
+import { actorFor, createTestDb, TEST_PASSWORD } from '../../../helpers/db'
+import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
+import { clock, makeService, vendor, type Clock, type Vendor } from '../../licence/helpers'
+
+const ARN = 'XARN1234567'
+const SCOPES = ['read:vat', 'write:vat', 'hello']
+
+/** Made-up credentials for both environments, in HMRC's shapes. */
+const CREDENTIALS = {
+  sandboxClientId: 'madeUpSandboxClient01',
+  sandboxClientSecret: 'made-up-sandbox-secret-0123456789',
+  productionClientId: 'madeUpProductionClient01',
+  productionClientSecret: 'made-up-production-secret-9876543210'
+}
+
+/** A stand-in for HMRC that refuses every call (HMRC's 403 shape), so the checks fail at once, without retries, and nothing is sent anywhere. */
+const FORBIDDEN_BODY = JSON.stringify({ code: 'FORBIDDEN', message: 'Request not authorised' })
+const request: HmrcRequest = async () => ({ status: 403, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => FORBIDDEN_BODY })
+
+interface Kit {
+  ipc: TestIpc
+  db: Db
+  clock: Clock
+  v: Vendor
+  signIns: number
+  signIn(role: Role): void
+  reauth(): Promise<void>
+  /** A connection held in the environment, as a sign-in would leave it. */
+  connected(environment?: 'sandbox' | 'production'): number
+}
+
+/** A practice on the trial with the licence service running, the gate asked for real, and HMRC's sign-in and transport replaced. */
+function practice(): Kit {
+  const v = vendor()
+  const { db } = createTestDb()
+  const c = clock('2026-11-02')
+  setLicenceService(makeService({ db, trusted: { 0: v.publicKey }, clock: c }).service)
+  saveSettings(db, actorFor('partner'), CREDENTIALS, c.now)
+  const ipc = createTestIpc(db, { now: c })
+  ipc.deps.isReadOnly = isReadOnly
+  const kit: Kit = {
+    ipc,
+    db,
+    clock: c,
+    v,
+    signIns: 0,
+    signIn: (role) => bindSession(ipc.senderId, createSession(db, actorFor(role).id, c.now)),
+    reauth: async () => void (await ipc.ok('auth.reauth', { password: TEST_PASSWORD })),
+    connected: (environment = 'sandbox') =>
+      saveConnection(db, { environment, arn: ARN, scopes: SCOPES, refreshToken: 'made-up-refresh-token', grantedAt: c.now, connectedBy: actorFor('partner').id }).id
+  }
+  // HMRC's rate limit on a clock of its own that jumps ahead to each wait, so a check takes no real time.
+  let limiterMs = 0
+  setHmrcLimiter(
+    new HmrcRateLimiter({
+      now: () => limiterMs,
+      setTimer: (fn, ms) => {
+        limiterMs += ms
+        queueMicrotask(fn)
+        return null
+      },
+      clearTimer: () => undefined
+    })
+  )
+  configureHmrcHandlers({
+    request,
+    sleep: async () => undefined,
+    development: false,
+    signIn: async () => {
+      kit.signIns++
+      return { accessToken: 'made-up-access-token', refreshToken: 'made-up-refresh-token', expiresAt: new Date(c.now.getTime() + 4 * 3_600_000), scopes: SCOPES }
+    },
+    headerSet: async (i) => ({ method: i.method, environment: i.environment, headers: { 'Gov-Client-Connection-Method': i.method }, omissions: [], blocked: false, blockedBy: [] })
+  })
+  return kit
+}
+
+afterEach(() => {
+  configureHmrcHandlers({})
+  setHmrcLimiter(null)
+  setLicenceService(null)
+  clearAllReauth()
+})
+
+const HMRC_CONNECTION = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcConnection.')) as Channel[]
+
+/** What each channel is sent in these tests: the smallest input it takes. */
+function inputFor(channel: Channel, k: Kit): never {
+  switch (channel) {
+    case 'hmrcConnection.saveSettings':
+      return { environment: 'sandbox' } as never
+    case 'hmrcConnection.connect':
+      return { arn: ARN } as never
+    case 'hmrcConnection.disconnect':
+      return { id: k.connected() } as never
+    default:
+      return undefined as never
+  }
+}
+
+/** How a channel answers: 'served', or the refusal's code (and `reauth` when the password is asked for again). */
+async function answer(k: Kit, channel: Channel): Promise<string> {
+  const r = await k.ipc.call(channel, inputFor(channel, k))
+  if (r.ok) return 'served'
+  return r.error.field === REAUTH_REQUIRED_FIELD ? `${r.error.code}:reauth` : r.error.code
+}
+
+describe('who may use the hmrcConnection channels (07 §30.7)', () => {
+  const VIEWS: Channel[] = ['hmrcConnection.settings', 'hmrcConnection.status', 'hmrcConnection.testConnection', 'hmrcConnection.testHeaders', 'hmrcConnection.diagnostics']
+  const CHANGES: Channel[] = ['hmrcConnection.saveSettings', 'hmrcConnection.connect', 'hmrcConnection.disconnect']
+
+  it('covers every hmrcConnection channel, as a view or a partner’s change', () => {
+    expect([...VIEWS, ...CHANGES].sort()).toEqual([...HMRC_CONNECTION].sort())
+  })
+
+  it('refuses staff everything, even with the password just entered', async () => {
+    const k = practice()
+    k.signIn('staff')
+    await k.reauth()
+    for (const channel of HMRC_CONNECTION) expect(await answer(k, channel), channel).toBe('forbidden')
+  })
+
+  it('lets managers see Settings → HMRC, but not change it, even with the password just entered', async () => {
+    const k = practice()
+    k.signIn('manager')
+    await k.reauth()
+    for (const channel of VIEWS) expect(await answer(k, channel), channel).toBe('served')
+    for (const channel of CHANGES) expect(await answer(k, channel), channel).toBe('forbidden')
+    expect(k.signIns).toBe(0)
+  })
+
+  it('asks a partner for the password again before any change, and not to look', async () => {
+    const k = practice()
+    k.signIn('partner')
+    for (const channel of VIEWS) expect(await answer(k, channel), channel).toBe('served')
+    for (const channel of CHANGES) expect(await answer(k, channel), channel).toBe('forbidden:reauth')
+    expect(k.signIns).toBe(0)
+    await k.reauth()
+    for (const channel of CHANGES) expect(await answer(k, channel), channel).toBe('served')
+    expect(k.signIns).toBe(1)
+  })
+
+  it('asks again once the proof has run out', async () => {
+    const k = practice()
+    k.signIn('partner')
+    await k.reauth()
+    k.clock.set(new Date(k.clock.now.getTime() + (REAUTH_MINUTES + 1) * 60_000).toISOString())
+    expect(await answer(k, 'hmrcConnection.connect')).toBe('forbidden:reauth')
+    expect(k.signIns).toBe(0)
+  })
+
+  it('says who may connect and change the settings, for the screen', async () => {
+    const k = practice()
+    k.signIn('manager')
+    expect(await k.ipc.ok('hmrcConnection.status', undefined)).toMatchObject({ canConnect: false, configured: true, environment: 'sandbox' })
+    expect(await k.ipc.ok('hmrcConnection.settings', undefined)).toMatchObject({ canChange: false })
+    k.signIn('partner')
+    expect(await k.ipc.ok('hmrcConnection.status', undefined)).toMatchObject({ canConnect: true })
+    expect(await k.ipc.ok('hmrcConnection.settings', undefined)).toMatchObject({ canChange: true })
+  })
+})
+
+describe('the environment (07 §26.5, §30.1)', () => {
+  it('is a partner’s to change, with the password entered again; a manager’s change is refused', async () => {
+    const k = practice()
+    k.signIn('manager')
+    await k.reauth()
+    expect(await k.ipc.call('hmrcConnection.saveSettings', { environment: 'production' })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    expect(currentEnvironment(k.db)).toBe('sandbox')
+    k.signIn('partner')
+    expect(await k.ipc.call('hmrcConnection.saveSettings', { environment: 'production' })).toMatchObject({ ok: false, error: { code: 'forbidden', field: REAUTH_REQUIRED_FIELD } })
+    expect(currentEnvironment(k.db)).toBe('sandbox')
+    await k.reauth()
+    expect(await k.ipc.ok('hmrcConnection.saveSettings', { environment: 'production' })).toMatchObject({ environment: 'production' })
+    expect(currentEnvironment(k.db)).toBe('production')
+  })
+})
+
+describe('a production connect (OD-37)', () => {
+  it('is refused on the trial, before HMRC’s sign-in opens; the sandbox stays open', async () => {
+    const k = practice()
+    k.signIn('partner')
+    await k.reauth()
+    expect(await k.ipc.ok('hmrcConnection.connect', { arn: ARN })).toMatchObject({ environment: 'sandbox', arn: ARN, status: 'connected' })
+    expect(k.signIns).toBe(1)
+    await k.ipc.ok('hmrcConnection.saveSettings', { environment: 'production' })
+    expect(await k.ipc.ok('hmrcConnection.status', undefined)).toMatchObject({ environment: 'production', productionNeedsLicence: true })
+    expect(await k.ipc.call('hmrcConnection.connect', { arn: ARN })).toMatchObject({ ok: false, error: { code: 'forbidden', message: PRODUCTION_NEEDS_LICENCE } })
+    expect(k.signIns).toBe(1)
+  })
+
+  it('goes ahead once a licence key is entered', async () => {
+    const k = practice()
+    k.signIn('partner')
+    await k.reauth()
+    await k.ipc.ok('licence.activate', { key: k.v.key({ serial: 1 }) })
+    await k.ipc.ok('hmrcConnection.saveSettings', { environment: 'production' })
+    expect(await k.ipc.ok('hmrcConnection.status', undefined)).toMatchObject({ productionNeedsLicence: false })
+    expect(await k.ipc.ok('hmrcConnection.connect', { arn: ARN })).toMatchObject({ environment: 'production', arn: ARN, status: 'connected' })
+    expect(k.signIns).toBe(1)
+  })
+})
+
+describe('while read-only (07 §30.7, OD-37; 01_PRD.md §6.3)', () => {
+  it('flags Disconnect alone of the hmrcConnection writes as allowed', () => {
+    const writes = HMRC_CONNECTION.filter((c) => CHANNELS[c].kind === 'write')
+    expect(writes.filter((c) => CHANNELS[c].allowWhenReadOnly)).toEqual(['hmrcConnection.disconnect'])
+  })
+
+  it('still lets a partner disconnect, which forgets the connection here', async () => {
+    const k = practice()
+    const id = k.connected()
+    k.clock.days(61) // the trial has ended
+    k.signIn('partner')
+    expect(isReadOnly()).toBe(true)
+    await k.reauth()
+    const before = k.ipc.auditCount()
+    expect(await k.ipc.ok('hmrcConnection.disconnect', { id })).toMatchObject({ connections: [] })
+    expect(getConnection(k.db, id)).toMatchObject({ status: 'disconnected' })
+    expect(k.ipc.auditCount()).toBe(before + 1)
+  })
+
+  it('keeps Disconnect a partner’s, with the password entered again', async () => {
+    const k = practice()
+    const id = k.connected()
+    k.clock.days(61)
+    k.signIn('manager')
+    await k.reauth()
+    expect(await k.ipc.call('hmrcConnection.disconnect', { id })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    k.signIn('partner')
+    expect(await k.ipc.call('hmrcConnection.disconnect', { id })).toMatchObject({ ok: false, error: { code: 'forbidden', field: REAUTH_REQUIRED_FIELD } })
+    expect(getConnection(k.db, id)).toMatchObject({ status: 'connected' })
+  })
+
+  it('refuses every other HMRC write, and the looks still answer', async () => {
+    const k = practice()
+    k.clock.days(61)
+    k.signIn('partner')
+    await k.reauth()
+    const hmrcWrites = (Object.keys(hmrcChannels) as Channel[]).filter((c) => CHANNELS[c].kind === 'write' && c !== 'hmrcConnection.disconnect')
+    expect(hmrcWrites.length).toBeGreaterThan(0)
+    for (const channel of hmrcWrites) expect(await answer(k, channel), channel).toBe('read_only')
+    expect(k.signIns).toBe(0)
+    for (const channel of HMRC_CONNECTION.filter((c) => CHANNELS[c].kind === 'read')) expect(await answer(k, channel), channel).toBe('served')
+  })
+})

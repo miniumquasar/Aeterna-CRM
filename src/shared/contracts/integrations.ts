@@ -12,10 +12,14 @@
  * what to do on this computer if not), downloading the model from inside the
  * app, conversations with look-ups into the practice's records, and the
  * briefings on Forecast and the client file.
+ *
+ * HMRC: the integration's channels, declared in `./hmrc.ts` and spread in
+ * here (07 §26.1).
  */
 import type { ChannelTable, ChannelSpec } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
 import type { PersonRef } from './clients'
+import { hmrcChannels, type HmrcContract } from './hmrc'
 
 // ── Companies House: vocabulary ─────────────────────────────────────────────
 
@@ -614,7 +618,8 @@ export const ASSISTANT_SUGGESTIONS: readonly string[] = [
 
 // ── Channels ────────────────────────────────────────────────────────────────
 
-export interface IntegrationsContract {
+/** The HMRC integration's channels live in `./hmrc.ts` and are spread in here (07 §26.1). */
+export interface IntegrationsContract extends HmrcContract {
   'companiesHouse.settings': ChannelSpec<void, ChSettings>
   'companiesHouse.saveSettings': ChannelSpec<ChSettingsInput, ChSettings>
   'companiesHouse.testKey': ChannelSpec<ChKeyTestInput, ChKeyTest>
@@ -640,6 +645,8 @@ export interface IntegrationsContract {
 }
 
 export const integrationsChannels = {
+  ...hmrcChannels,
+
   'companiesHouse.settings': { kind: 'read' },
   'companiesHouse.saveSettings': { kind: 'write' },
   'companiesHouse.testKey': { kind: 'read' },

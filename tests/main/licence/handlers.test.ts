@@ -244,7 +244,8 @@ const OPEN_WHEN_READ_ONLY: ReadonlyArray<{ row: string; channels: readonly Chann
   {
     row: 'Reveals; vault unlock, passphrase change, permission withdrawal',
     channels: ['clients.reveal', 'aml.reveal', 'vault.reveal', 'references.revealAuthorisationCode', 'vault.unlock', 'vault.changePassphrase', 'vault.withdrawConsent']
-  }
+  },
+  { row: 'HMRC: disconnecting', channels: ['hmrcConnection.disconnect'] }
 ]
 
 const ROOT = resolve(__dirname, '../../..')
