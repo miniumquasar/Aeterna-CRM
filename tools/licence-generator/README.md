@@ -66,15 +66,34 @@ tie a key to an invoice. `help` lists every option.
 | Refund | `revoke --serial 12 --reason "refund"` | It stops working once the firm installs the next release. |
 | Key leaked or misused | `revoke --serial 12 --reason "leaked"`, then `issue --new-account --firm … --starts …` with the firm's dates | Release promptly. |
 | A PC's clock ran far ahead and has been corrected | `clock-reset --serial 12 --machine ABCDE-FGHJK-MNPQ` (the code is on the firm's Licence screen) | Send the printed key. It works on that PC only. |
-| Check a key | `verify <KEY>` | Shows the firm, the dates, and whether it was withdrawn. |
+| HMRC production secret (S6.2), or a renewal for a firm that has one | `hmrc-secret --serial 12 --generation 1` | Type the secret from the Developer Hub when asked (it isn't shown), or set `HMRC_PRODUCTION_SECRET`. Email the printed message: it holds the licence key and the HMRC block. See *The HMRC block* below. |
+| Check a key or an HMRC block | `verify <KEY>` or `verify <BLOCK>` | Shows the firm, the dates, and whether it was withdrawn; for a block, the licence and generation it carries, never the secret. |
 | See everything issued | `list` (or `list --firm "Firm"`) | The register's integrity is checked on every read. |
 
 **Before every release**, run `trust-file --write`, then build. That ships the
 current list of withdrawn keys.
 
+## The HMRC block
+
+The production HMRC client secret reaches each firm in an *HMRC block*
+(OD-32 (a); `docs/04_TRD.md` §9.13): sealed to one licence key, signed with
+that licence's signing key, and opened by the app only with that key.
+
+- **Generation.** Use 1 for the first secret. Raise it by one each time the
+  secret is changed at the Developer Hub, and give every firm a block of the
+  new generation. A renewal re-sends the current generation bound to the new
+  key. The tool refuses a generation lower than one already issued to the
+  firm, and a withdrawn licence; the app refuses an older block too.
+- **The secret is never kept.** The register records only the licence and
+  the generation. Each block is made from the secret typed then, so keep the
+  secret where the Developer Hub keeps it, not in this folder.
+- **If it leaks,** rotate it at the Developer Hub and issue every firm the
+  next generation.
+
 ## The register
 
-`register.jsonl` holds one line per key issued or withdrawn. Each line's hash
+`register.jsonl` holds one line per key issued or withdrawn, and per HMRC
+block issued (without its secret). Each line's hash
 covers the line before it, so a line edited, removed or moved is caught the
 next time the tool reads the register, and the tool then refuses to issue
 anything until the register is restored from a backup.

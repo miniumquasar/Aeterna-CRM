@@ -10,7 +10,8 @@
  *   revoke       --serial 12 --reason "refund"
  *   clock-reset  --machine CODE [--serial 12 | --firm "Firm Ltd"] [--reference …]
  *   show         --serial 12          (the key and the message again, for a firm that lost it)
- *   verify       <KEY> [--machine CODE]
+ *   hmrc-secret  --serial 12 --generation 1   (the HMRC block for licence 12, OD-32 (a))
+ *   verify       <KEY or HMRC BLOCK> [--machine CODE]
  *   list         [--firm text]
  *   trust-file   [--write [path]]     (default path: src/main/licence/public-keys.ts)
  *   public-key   [--key-id 0]
@@ -20,6 +21,12 @@
  * ~/.aeterna-licensing). The folder lives outside the repository so the
  * signing key and the register can never be committed. The passphrase is
  * asked for, or read from LICENCE_PASSPHRASE for scripted use.
+ *
+ * hmrc-secret asks for the production HMRC client secret without echoing it
+ * (or reads HMRC_PRODUCTION_SECRET for scripted use), seals it into a block
+ * bound to the licence key and signed with the licence's own signing key,
+ * and prints the block under the key. The register records only which
+ * licence and generation; the secret is never written anywhere.
  *
  * --dev signs with the DEVELOPMENT key committed in dev/ (no passphrase) and
  * keeps its own register in <home>/development/, for test keys that only
@@ -34,22 +41,41 @@ import { DEVELOPMENT_KEY_ID, DEVELOPMENT_PUBLIC_KEY } from '../../src/main/licen
 import { fromBase64Url, publicKeyFromRaw, rawPublicKey, toBase64Url, verifyEd25519 } from '../../src/main/licence/ed25519'
 import { endOf } from '../../src/main/licence/engine'
 import {
+  HMRC_BLOCK_KIND,
+  HMRC_BLOCK_VERSION,
   MAX_FIRM_BYTES,
   cleanFirmName,
   decodePayload,
   firmBytes,
   formatMachineCode,
+  hmrcSigningInput,
   isLegacyKey,
+  openHmrcBlock,
   parseMachineCode,
   serialLabel,
   signingInput,
+  splitHmrcBlock,
   splitKey,
   termLabel,
   type KeyType,
   type Term
 } from '../../src/main/licence/format'
-import { issueKey, parseTerm } from './issue'
-import { accountKeys, appendKey, appendRevocation, isKey, isLegacy, nextSerial, readRegister, revocations, type KeyRecord, type RegisterRecord } from './register'
+import { issueHmrcSecret, issueKey, parseTerm } from './issue'
+import {
+  accountKeys,
+  appendHmrcSecret,
+  appendKey,
+  appendRevocation,
+  hmrcGeneration,
+  isHmrcSecret,
+  isKey,
+  isLegacy,
+  nextSerial,
+  readRegister,
+  revocations,
+  type KeyRecord,
+  type RegisterRecord
+} from './register'
 import { MIN_PASSPHRASE_LENGTH, createVault, openVault, type VaultFile } from './vault'
 
 /** Where the tool reads and writes: the environment, its output, and (for the passphrase) a hidden prompt. */
@@ -57,7 +83,7 @@ export interface ToolIo {
   env: Readonly<Record<string, string | undefined>>
   /** One block of output for the person running the tool. */
   out: (text: string) => void
-  /** Asks without echoing (the passphrase). Absent: LICENCE_PASSPHRASE must be set. */
+  /** Asks without echoing (the passphrase, the HMRC secret). Absent: LICENCE_PASSPHRASE (and HMRC_PRODUCTION_SECRET) must be set. */
   ask?: (question: string) => Promise<string>
   now?: () => Date
   /** The repository: where `trust-file --write` writes by default, and where the development key is. */
@@ -88,6 +114,7 @@ const OPTIONS: Record<string, readonly string[]> = {
   revoke: [...COMMON, 'key-id', 'serial', 'reason'],
   'clock-reset': [...COMMON, 'key-id', 'serial', 'firm', 'machine', 'reference'],
   show: [...COMMON, 'key-id', 'serial'],
+  'hmrc-secret': [...COMMON, 'key-id', 'serial', 'generation'],
   verify: [...COMMON, 'machine'],
   list: [...COMMON, 'firm'],
   'trust-file': ['home', 'write'],
@@ -105,7 +132,8 @@ export const HELP = `AETERNA CRM licence tool (for Bitopi only)
   revoke       --serial N --reason "refund"       withdrawn at the next release
   clock-reset  --machine CODE [--serial N]        for a PC whose clock ran far ahead
   show         --serial N                         the key and its message again
-  verify       <KEY> [--machine CODE]
+  hmrc-secret  --serial N --generation G          the HMRC block for licence N (asks for the secret)
+  verify       <KEY or HMRC BLOCK> [--machine CODE]
   list         [--firm text]
   trust-file   [--write [path]]                   writes src/main/licence/public-keys.ts
   public-key   [--key-id N]
@@ -172,6 +200,24 @@ export function messageFor(r: KeyRecord): string {
           r.machineCode ? `This key works only on the computer with machine code ${r.machineCode}.` : 'Use the same key on every PC in your firm.'
         ]
   return [...lines, '', r.key, '--- end ---'].join('\n')
+}
+
+/** What to email the firm with an HMRC block: the licence key it goes with, then the block. */
+export function hmrcMessageFor(r: KeyRecord, generation: number, block: string): string {
+  return [
+    '--- message for the firm ---',
+    `This HMRC block lets AETERNA CRM for ${r.firm} connect to HMRC. It goes with your licence key below and works only with that key.`,
+    '',
+    'To enter it: open AETERNA CRM, go to Settings → HMRC, paste the whole block into the HMRC block box and choose “Enter block”. Enter the licence key in Settings → Licence first if you haven’t already.',
+    `It replaces any earlier block; this is generation ${generation}.`,
+    '',
+    'Licence key:',
+    r.key,
+    '',
+    'HMRC block:',
+    block,
+    '--- end ---'
+  ].join('\n')
 }
 
 const DEV_BANNER = 'DEVELOPMENT KEY: accepted only by copies of AETERNA CRM run from source (npm run dev, the smoke test), never by an installed app.'
@@ -330,6 +376,16 @@ class Tool {
       throw new ToolError(`${(err as Error).message}. Nothing was issued.`)
     }
     return { keyId, privateKey, publicKey: vault.publicKey, development: false }
+  }
+
+  /** The production client secret: asked for without echoing, or HMRC_PRODUCTION_SECRET. Never stored. */
+  async hmrcSecret(): Promise<string> {
+    const fromEnv = this.io.env.HMRC_PRODUCTION_SECRET
+    if (fromEnv) return fromEnv.trim()
+    if (!this.io.ask) throw new ToolError('There is no terminal to ask for the HMRC client secret. Set HMRC_PRODUCTION_SECRET.')
+    const first = (await this.io.ask('Production client secret, from the HMRC Developer Hub (not shown): ')).trim()
+    if ((await this.io.ask('The same secret again: ')).trim() !== first) throw new ToolError('The two secrets didn’t match. Nothing was issued.')
+    return first
   }
 
   // ── Options ──
@@ -660,9 +716,90 @@ export async function runLicenceTool(argv: readonly string[], io: ToolIo): Promi
       return 0
     }
 
+    case 'hmrc-secret': {
+      const records = tool.records()
+      const from = tool.findKey(records)
+      if (from.type !== 'term') throw new ToolError('That is a clock reset key. An HMRC block goes with one of the firm’s licences: give its serial.')
+      const withdrawn = revocations(records).get(`${from.keyId}:${from.serial}`)
+      if (withdrawn) throw new ToolError(`Licence ${serialLabel(from.keyId, from.serial)} has been withdrawn (${withdrawn}). Issue the block with the firm’s current licence.`)
+      const given = str(opt, 'generation')
+      const generation = Number(given)
+      if (given === undefined || !/^\d+$/.test(given) || generation < 1 || generation > 0xffff)
+        throw new ToolError('--generation is required: 1 for the first secret, one more each time the secret is changed at the Developer Hub (1–65535).')
+      const highest = hmrcGeneration(records, from.account)
+      if (generation < highest)
+        throw new ToolError(`${accountFirm(records, from.account)} already has an HMRC block of generation ${highest}. Use generation ${highest} (the same secret) or higher (a new one); the app refuses an older one.`)
+      const signer = await tool.signer(from.keyId)
+      const secret = await tool.hmrcSecret()
+      const issuedOn = tool.issuedOn()
+      let block: string
+      try {
+        block = issueHmrcSecret({ privateKey: signer.privateKey, licenceKey: from.key, generation, issuedOn, secret })
+      } catch (err) {
+        throw new ToolError(`${(err as Error).message}. Nothing was issued.`)
+      }
+      const verifier = publicKeyFromRaw(fromBase64Url(signer.publicKey))
+      const opened = openHmrcBlock(block, from.key, (id) => (id === from.keyId ? verifier : null))
+      if (!('block' in opened) || opened.block.secret !== secret || opened.block.generation !== generation || opened.block.serial !== from.serial) {
+        throw new ToolError('The new block failed its own check, so nothing was recorded. Check the signing key file against your backups.')
+      }
+      appendHmrcSecret(tool.registerPath(), { keyId: from.keyId, serial: from.serial, account: from.account, generation, issuedOn, createdAt: (io.now?.() ?? new Date()).toISOString() })
+      const notes =
+        generation === highest
+          ? [`Generation ${generation} again: the same secret, now bound to this licence key (for a renewal or a lost email).`]
+          : highest
+            ? [`Generation ${generation} replaces generation ${highest} in the firm’s app when the block is entered.`]
+            : []
+      io.out(
+        [
+          ...(signer.development ? [DEV_BANNER, ''] : []),
+          `HMRC block, generation ${generation}, for licence ${serialLabel(from.keyId, from.serial)} (${from.firm}) · issued ${issuedOn}`,
+          ...notes,
+          'The secret is not kept: the register records only the licence and the generation.',
+          '',
+          hmrcMessageFor(from, generation, block)
+        ].join('\n')
+      )
+      return 0
+    }
+
     case 'verify': {
       const input = positional.join('')
       if (!input) throw new ToolError('Give the key to check: verify <KEY>.')
+      const blockParts = splitHmrcBlock(input)
+      if (blockParts && blockParts.body[0] >> 4 === HMRC_BLOCK_VERSION && (blockParts.body[1] & 15) === HMRC_BLOCK_KIND) {
+        const b = blockParts.body
+        const keyId = b[0] & 15
+        const serial = (b[2] << 16) | (b[3] << 8) | b[4]
+        const generation = (b[5] << 8) | b[6]
+        const development = keyId === DEVELOPMENT_KEY_ID
+        const publicKey = development ? DEVELOPMENT_PUBLIC_KEY : existsSync(tool.vaultPath(keyId)) ? tool.loadVault(keyId).publicKey : null
+        if (!publicKey) throw new ToolError(`There is no signing key ${keyId} in ${tool.home} to check the block against.`)
+        const verifier = publicKeyFromRaw(fromBase64Url(publicKey))
+        const invalid = `INVALID: this HMRC block wasn’t issued with ${development ? 'the development key' : `signing key ${keyId}`}, or it has been altered.`
+        if (!verifyEd25519(verifier, hmrcSigningInput(b), blockParts.signature)) {
+          io.out(invalid)
+          return 2
+        }
+        const registerTool = development ? new Tool(io, { ...opt, dev: true }) : tool
+        const registered = registerTool.records()
+        const licence = registered.find((r): r is KeyRecord => isKey(r) && r.keyId === keyId && r.serial === serial)
+        const lines = [...(development ? [DEV_BANNER] : [])]
+        if (!licence) {
+          lines.push(`Signed HMRC block, generation ${generation}, for licence ${serialLabel(keyId, serial)}, which isn’t in the ${development ? 'development ' : ''}register, so it couldn’t be opened.`)
+        } else {
+          const opened = openHmrcBlock(input, licence.key, (id) => (id === keyId ? verifier : null))
+          if (!('block' in opened)) {
+            io.out(invalid)
+            return 2
+          }
+          lines.push(`Valid HMRC block, generation ${generation}, for licence ${serialLabel(keyId, serial)} (${licence.firm}) · issued ${opened.block.issuedOn}`)
+          const withdrawn = revocations(registered).get(`${keyId}:${serial}`)
+          if (withdrawn) lines.push(`Its licence is WITHDRAWN in the register: ${withdrawn}`)
+        }
+        io.out(lines.join('\n'))
+        return 0
+      }
       if (isLegacyKey(input)) throw new ToolError('That is an older-format key (format 1), which the app no longer accepts. Issue the firm a new key.')
       const parts = splitKey(input)
       if (!parts) throw new ToolError('That isn’t a whole licence key. Copy the whole key; dashes and spaces don’t matter.')
@@ -717,6 +854,10 @@ export async function runLicenceTool(argv: readonly string[], io: ToolIo): Promi
               .join('  ')
               .trimEnd()
           )
+        } else if (isHmrcSecret(r)) {
+          const firm = accountFirm(records, r.account)
+          if (filter && !firm.toLocaleLowerCase('en-GB').includes(filter)) continue
+          lines.push(`${serialLabel(r.keyId, r.serial).padEnd(9)}  HMRC block generation ${r.generation}, issued ${r.issuedOn}  ${firm}`)
         } else if (isLegacy(r)) {
           if (filter && !r.customer.toLocaleLowerCase('en-GB').includes(filter)) continue
           lines.push(`${serialLabel(r.keyId, r.serial).padEnd(9)}  issued ${r.issuedOn}  ${r.customer}  [older format: issue a new key]`)

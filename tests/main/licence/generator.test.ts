@@ -2,17 +2,19 @@
  * The vendor's licence tool: the signing key sealed with a passphrase, the
  * hash-chained issue register, and the whole round — init, issue, renew,
  * replace, revoke, show, list, trust-file — with the app accepting its keys
- * and honouring the withdrawals; and the development key, which only a copy
- * run from source accepts.
+ * and honouring the withdrawals; the HMRC block issued with a licence
+ * (OD-32 (a)), with a made-up secret; and the development key, which only a
+ * copy run from source accepts.
  */
 import { execFileSync } from 'node:child_process'
 import { createHash, createPrivateKey } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DEVELOPMENT_KEY_ID, DEVELOPMENT_PUBLIC_KEY } from '@main/licence/dev-key'
-import { rawPublicKey, toBase64Url } from '@main/licence/ed25519'
+import { fromBase64Url, publicKeyFromRaw, rawPublicKey, toBase64Url } from '@main/licence/ed25519'
+import { openHmrcBlock } from '@main/licence/format'
 import { REVOKED, TRUSTED_KEYS } from '@main/licence/public-keys'
 import { DEVELOPMENT_KEY_FILE, TRUST_FILE, ToolError, runLicenceTool, trustFileText } from '../../../tools/licence-generator/commands'
 import { appendKey, appendRevocation, nextSerial, readRegister, revocations } from '../../../tools/licence-generator/register'
@@ -44,6 +46,16 @@ function tool(env: Record<string, string> = {}) {
     throw new Error(`${argv.join(' ')} didn’t fail`)
   }
   return { home, run, fails, setToday: (iso: string) => void (today = new Date(`${iso}T10:00:00Z`)) }
+}
+
+const blockIn = (out: string): string => /\nHMRC block:\n(\S+)\n/.exec(out)?.[1] ?? ''
+
+/** Every file under a folder, as text: the tool's whole footprint. */
+function everything(dir: string): string {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile())
+    .map((e) => readFileSync(join(e.parentPath, e.name), 'utf8'))
+    .join('\n')
 }
 
 const keyIn = (out: string): string => /\n([0-9A-Z]{8}(?:-[0-9A-Z]{1,8})+)\n/.exec(out)?.[1] ?? ''
@@ -203,6 +215,99 @@ describe('the vendor round', () => {
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
     })
     expect(out).toMatch(/AETERNA CRM licence tool/)
+  }, 60_000)
+})
+
+describe('the HMRC block', () => {
+  const SECRET = 'made-up-client-secret_0123456789abcdef'
+  const asPublic = (raw: string) => publicKeyFromRaw(fromBase64Url(raw))
+
+  it('is issued for a licence with its own signing key, opens with that key only, and never leaves the secret behind', async () => {
+    const t = tool({ HMRC_PRODUCTION_SECRET: SECRET })
+    await t.run('init')
+    const k1 = keyIn(await t.run('issue', '--firm', 'Test Firm Ltd'))
+    const publicKey = /'([A-Za-z0-9_-]{43})'/.exec(await t.run('public-key'))?.[1] ?? ''
+    const trusted = (id: number) => (id === 0 ? asPublic(publicKey) : null)
+
+    const out = await t.run('hmrc-secret', '--serial', '1', '--generation', '1')
+    expect(out).toMatch(/^HMRC block, generation 1, for licence 000001 \(Test Firm Ltd\) · issued 2026-10-02/)
+    expect(out).toMatch(/Settings → HMRC/)
+    expect(out).toContain(`Licence key:\n${k1}\n`)
+    expect(out).not.toContain(SECRET)
+    const b1 = blockIn(out)
+    expect(openHmrcBlock(b1, k1, trusted)).toMatchObject({ block: { serial: 1, generation: 1, secret: SECRET } })
+
+    // verify names the licence and the generation, never the secret; an altered block fails.
+    const verified = await t.run('verify', b1)
+    expect(verified).toMatch(/Valid HMRC block, generation 1, for licence 000001 \(Test Firm Ltd\) · issued 2026-10-02/)
+    expect(verified).not.toContain(SECRET)
+    const at = b1.length - 3
+    const altered = b1.slice(0, at) + (b1[at] === '0' ? '1' : '0') + b1.slice(at + 1)
+    expect(await t.run('verify', altered)).toMatch(/^INVALID: this HMRC block/)
+
+    // A renewal carries the same generation, bound to the new key; a new secret raises it; an older one is refused.
+    t.setToday('2027-08-01')
+    const k2 = keyIn(await t.run('renew', '--serial', '1'))
+    const again = await t.run('hmrc-secret', '--serial', '2', '--generation', '1')
+    expect(again).toMatch(/Generation 1 again: the same secret/)
+    expect(openHmrcBlock(blockIn(again), k1, trusted)).toEqual({ problem: 'other_licence' })
+    expect(openHmrcBlock(blockIn(again), k2, trusted)).toMatchObject({ block: { serial: 2, generation: 1, secret: SECRET } })
+    const rotated = await t.run('hmrc-secret', '--serial', '2', '--generation', '2')
+    expect(rotated).toMatch(/Generation 2 replaces generation 1/)
+    expect(await t.fails('hmrc-secret', '--serial', '2', '--generation', '1')).toMatch(/already has an HMRC block of generation 2/)
+    expect(await t.fails('hmrc-secret', '--serial', '2')).toMatch(/--generation is required/)
+    expect(await t.fails('hmrc-secret', '--serial', '2', '--generation', '0')).toMatch(/--generation is required/)
+
+    // A withdrawn licence gets no block.
+    await t.run('revoke', '--serial', '1', '--reason', 'superseded')
+    expect(await t.fails('hmrc-secret', '--serial', '1', '--generation', '2')).toMatch(/has been withdrawn \(superseded\)/)
+    expect(await t.run('verify', b1)).toMatch(/Its licence is WITHDRAWN in the register: superseded/)
+
+    const list = await t.run('list')
+    expect(list).toMatch(/000002 {5}HMRC block generation 2, issued 2027-08-01 {2}Test Firm Ltd/)
+    expect(readRegister(join(t.home, 'register.jsonl')).filter((r) => (r as { kind?: string }).kind === 'hmrc-secret')).toHaveLength(3)
+    expect(nextSerial(readRegister(join(t.home, 'register.jsonl')), 0)).toBe(3)
+    // Nothing the tool wrote holds the secret.
+    expect(everything(t.home)).not.toContain(SECRET)
+  }, 120_000)
+
+  it('asks for the secret without echoing it, twice, and refuses what it can’t seal', async () => {
+    const t = tool()
+    await t.run('init')
+    await t.run('issue', '--firm', 'Asked Ltd')
+    expect(await t.fails('hmrc-secret', '--serial', '1', '--generation', '1')).toMatch(/no terminal to ask for the HMRC client secret/)
+    const home = t.home
+    const asked: string[] = []
+    const answers = [SECRET, SECRET]
+    const output: string[] = []
+    const io = (replies: string[]) => ({
+      env: { LICENCE_HOME: home, LICENCE_PASSPHRASE: 'integration test passphrase' },
+      out: (text: string) => void output.push(text),
+      ask: async (q: string) => {
+        asked.push(q)
+        return replies.shift() ?? ''
+      },
+      now: () => new Date('2026-10-02T10:00:00Z'),
+      repoRoot: ROOT
+    })
+    expect(await runLicenceTool(['hmrc-secret', '--serial', '1', '--generation', '1'], io(answers))).toBe(0)
+    expect(asked).toEqual(['Production client secret, from the HMRC Developer Hub (not shown): ', 'The same secret again: '])
+    expect(output.join('\n')).not.toContain(SECRET)
+    await expect(runLicenceTool(['hmrc-secret', '--serial', '1', '--generation', '1'], io([SECRET, 'something-else-entirely']))).rejects.toThrow(/didn’t match/)
+    await expect(runLicenceTool(['hmrc-secret', '--serial', '1', '--generation', '1'], io(['has spaces in it', 'has spaces in it']))).rejects.toThrow(/no spaces.*Nothing was issued/)
+    expect(await t.fails('hmrc-secret', '--serial', '9', '--generation', '1')).toMatch(/no licence 9/)
+  }, 120_000)
+
+  it('signs with the development key under --dev, which a copy run from source trusts', async () => {
+    const t = tool({ LICENCE_PASSPHRASE: '', HMRC_PRODUCTION_SECRET: SECRET })
+    const key = keyIn(await t.run('issue', '--dev', '--firm', 'Made Up Accountants Ltd'))
+    const out = await t.run('hmrc-secret', '--dev', '--serial', '1', '--generation', '1')
+    expect(out).toMatch(/^DEVELOPMENT KEY[\s\S]*HMRC block, generation 1, for licence 15\/000001 \(Made Up Accountants Ltd\)/)
+    const block = blockIn(out)
+    expect(openHmrcBlock(block, key, (id) => (id === DEVELOPMENT_KEY_ID ? asPublic(DEVELOPMENT_PUBLIC_KEY) : null))).toMatchObject({ block: { generation: 1, secret: SECRET } })
+    expect(await t.run('verify', block)).toMatch(/DEVELOPMENT KEY[\s\S]*Valid HMRC block, generation 1, for licence 15\/000001/)
+    expect(await t.fails('hmrc-secret', '--serial', '1', '--generation', '1')).toMatch(/no licence 1 in the register/)
+    expect(everything(t.home)).not.toContain(SECRET)
   }, 60_000)
 })
 
