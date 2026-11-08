@@ -313,7 +313,9 @@ the foundation settled while it was being built.
 - **comms:** built. From `src/main/records/comms/communications.ts`: `commsSummary(db, actor, now)`
   (open, due today and overdue follow-ups, mine, recent) and the `comms.summary` channel for Home;
   `followUpSubjectKey(id)` (`followup:<id>`), notification kinds `comms.followUpDue` /
-  `comms.followUpOverdue` with route `communications { clientId }`; `recordMessage` /
+  `comms.followUpOverdue` with route `communications { clientId }`, for whoever looks after the
+  client (P1.46a; core `handOverSubject()` in `src/main/access/notify.ts` marks done a notice
+  about a subject raised for anyone else); `recordMessage` /
   `settleMessage` to record a message another domain sends. `sendEmail(db, actor, input,
   { platform: commsPlatform() }, now)` and `emailStatus(db, actor)` in `src/main/email/service.ts`
   for any domain that emails (About's support form, invoices by email). Templates:

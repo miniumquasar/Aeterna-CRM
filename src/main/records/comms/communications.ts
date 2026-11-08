@@ -26,9 +26,9 @@ import {
   type TimelineContact
 } from '@shared/contracts/comms'
 import { daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { roleAtLeast, type Actor } from '@shared/domain/roles'
+import { roleAtLeast, type Actor, type Role } from '@shared/domain/roles'
 import { SYSTEM_ACTOR } from '../../access/audit'
-import { completeSubject, notify } from '../../access/notify'
+import { completeSubject, handOverSubject, notify, type NotificationRecipient } from '../../access/notify'
 import { assertClientAccess, clientScopeSql } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { UserFacingError, notFound } from '../../ipc/errors'
@@ -431,42 +431,72 @@ export function settleMessage(db: Db, actor: Actor, id: number, outcome: { statu
 
 // ── Follow-up reminders and the other domains' questions ────────────────────
 
+type FollowUpRow = Pick<CommRow, 'id' | 'client_id' | 'channel' | 'direction' | 'subject' | 'body' | 'follow_up_on' | 'happened_at' | 'author_id'> & {
+  client_name: string
+  assigned_to: number | null
+  author_active: number | null
+  author_role: Role | null
+  assignee_active: number | null
+}
+
 /**
- * Raises a notification for each open follow-up due today or overdue, to
- * the person who logged it (or managers when they can no longer sign in).
- * Returns how many were raised or refreshed.
+ * Who is reminded of a follow-up: the person who logged it while they can
+ * sign in and may still see the client (a manager, a partner, or the member
+ * of staff it is assigned to); otherwise the person the client is assigned
+ * to, while they can sign in; otherwise managers and partners.
+ */
+function followUpRecipient(r: FollowUpRow): NotificationRecipient {
+  if (r.author_id !== null && r.author_active === 1 && r.author_role !== null && (roleAtLeast(r.author_role, 'manager') || r.assigned_to === r.author_id)) {
+    return { recipientId: r.author_id }
+  }
+  if (r.assigned_to !== null && r.assignee_active === 1) return { recipientId: r.assigned_to }
+  return { audience: 'managers' }
+}
+
+/**
+ * Raises a notification for each open follow-up due today or overdue, for
+ * the person who looks after it (followUpRecipient()). A reminder raised
+ * earlier for someone else (the client has moved on from them) is marked
+ * done in the same step; one already on the right person's bell is left as
+ * it is. Returns how many were raised or refreshed.
  */
 export function followUpNotices(db: Db, now: Date): number {
   const today = todayInLondon(now)
   const rows = db
     .prepare(
-      `SELECT x.id, x.client_id, x.channel, x.direction, x.subject, x.body, x.follow_up_on, x.happened_at, x.author_id, c.name AS client_name,
-         (SELECT u.active FROM users u WHERE u.id = x.author_id) AS author_active
+      `SELECT x.id, x.client_id, x.channel, x.direction, x.subject, x.body, x.follow_up_on, x.happened_at, x.author_id, c.name AS client_name, c.assigned_to,
+         a.active AS author_active, a.role AS author_role, s.active AS assignee_active
        FROM communications x JOIN clients c ON c.id = x.client_id
+       LEFT JOIN users a ON a.id = x.author_id
+       LEFT JOIN users s ON s.id = c.assigned_to
        WHERE x.follow_up_on IS NOT NULL AND x.follow_up_done_at IS NULL AND x.follow_up_on <= ?
        ORDER BY x.follow_up_on, x.id`
     )
-    .all(today) as Array<Pick<CommRow, 'id' | 'client_id' | 'channel' | 'direction' | 'subject' | 'body' | 'follow_up_on' | 'happened_at' | 'author_id'> & { client_name: string; author_active: number | null }>
+    .all(today) as FollowUpRow[]
   let n = 0
   for (const r of rows) {
     const late = daysBetween(r.follow_up_on!, today)
     const when = late > 0 ? `${many(late, 'day', 'days')} overdue` : 'due today'
-    const who = r.author_id !== null && r.author_active === 1 ? { recipientId: r.author_id } : { audience: 'managers' as const }
-    notify(
-      db,
-      {
-        ...who,
-        kind: late > 0 ? 'comms.followUpOverdue' : 'comms.followUpDue',
-        severity: late > 0 ? 'warning' : 'info',
-        title: `Follow up ${r.client_name}`,
-        body: `${describe(r).replace(/^an? /, (m) => m.charAt(0).toUpperCase() + m.slice(1))} ${r.client_name} on ${formatCivilDate(r.happened_at.slice(0, 10))}${r.subject ? `: ${r.subject}` : ''} — follow-up ${when}.`,
-        subjectKey: followUpSubjectKey(r.id),
-        clientId: r.client_id,
-        route: 'communications',
-        routeParams: { clientId: r.client_id }
-      },
-      now
-    )
+    const who = followUpRecipient(r)
+    const subjectKey = followUpSubjectKey(r.id)
+    db.transaction(() => {
+      handOverSubject(db, subjectKey, who, now)
+      notify(
+        db,
+        {
+          ...who,
+          kind: late > 0 ? 'comms.followUpOverdue' : 'comms.followUpDue',
+          severity: late > 0 ? 'warning' : 'info',
+          title: `Follow up ${r.client_name}`,
+          body: `${describe(r).replace(/^an? /, (m) => m.charAt(0).toUpperCase() + m.slice(1))} ${r.client_name} on ${formatCivilDate(r.happened_at.slice(0, 10))}${r.subject ? `: ${r.subject}` : ''} — follow-up ${when}.`,
+          subjectKey,
+          clientId: r.client_id,
+          route: 'communications',
+          routeParams: { clientId: r.client_id }
+        },
+        now
+      )
+    })()
     n += 1
   }
   return n

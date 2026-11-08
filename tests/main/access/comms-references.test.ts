@@ -13,7 +13,8 @@
  * secret, and again for a client's government sign-in shown with the
  * client present. Stored logins and the client's permission are for
  * managers and partners only, so staff, assigned or not, are refused them.
- * Made-up data only.
+ * The follow-up check reminds whoever looks after the client, not an author
+ * it has moved from (P1.46a). Made-up data only.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,6 +25,7 @@ import { dataPathsFor, setDataPaths } from '@main/app/paths'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
+import { followUpNotices } from '@main/records/comms/communications'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { resetVault, setVaultKdf } from '@main/references/vault'
 import { OUTSIDER, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
@@ -389,5 +391,48 @@ describe('a member of staff turned away', () => {
     const mine = await k.ipc.ok('comms.conversations', { filter: 'mine' })
     const summary = await k.ipc.ok('comms.summary', undefined)
     expect({ mine: mine.rows.filter((r) => r.client.id === k.clientId), followUps: summary.followUps.mine.open, items: count(k, 'communications') }).toEqual({ mine: [], followUps: 0, items: 1 })
+  })
+
+  // P1.46a: the follow-up check reminds whoever looks after the client now, not the item's author once it has moved from him.
+  it('isn’t reminded of a follow-up they logged once the client is no longer theirs, and the person now looking after it is', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const reminders = async (who: Caller, view: 'open' | 'done' = 'open') =>
+      (await seed(k, 'notifications.list', { view, group: 'followUps' }, who)).filter((n) => n.client?.id === k.clientId).map((n) => ({ id: n.id, title: n.title, body: n.body, doneReason: n.doneReason }))
+    const counts = (who: Caller) => seed(k, 'notifications.count', undefined, who)
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: OUTSIDER.id })
+    await seed(k, 'comms.log', { clientId: k.clientId, channel: 'call', body: 'Made-up: asked for the payroll summary', followUpOn: '2026-11-02' }, 'outsider')
+    const reminder = { title: 'Follow up Alder Scoping Ltd', body: 'A call with Alder Scoping Ltd on 2 Nov 2026 — follow-up due today.', doneReason: null }
+    // While the client is his, he is reminded.
+    expect(followUpNotices(k.db, k.now())).toBe(1)
+    const his = await reminders('outsider')
+    expect(his).toMatchObject([reminder])
+    // The client moves to Sam Staff: the next check hands the reminder to her.
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: actorFor('staff').id })
+    expect(followUpNotices(k.db, k.now())).toBe(1)
+    expect({ list: await reminders('outsider'), count: await counts('outsider') }).toEqual({ list: [], count: { open: 0, unread: 0, urgent: 0 } })
+    expect(await reminders('outsider', 'done')).toEqual([{ ...his[0], doneReason: 'expired' }])
+    const sams = await reminders('staff')
+    expect({ list: sams, count: await counts('staff') }).toMatchObject({ list: [reminder], count: { open: 1, unread: 1, urgent: 0 } })
+    // Seen on her bell, it stays as it is when the check runs again.
+    await seed(k, 'notifications.markRead', undefined, 'staff')
+    expect(followUpNotices(k.db, k.now())).toBe(1)
+    expect({ list: await reminders('staff'), count: await counts('staff') }).toEqual({ list: sams, count: { open: 1, unread: 0, urgent: 0 } })
+    expect({ list: await reminders('outsider'), count: await counts('outsider') }).toEqual({ list: [], count: { open: 0, unread: 0, urgent: 0 } })
+  })
+
+  it('leaves a follow-up a manager logged on the manager’s bell when the client moves, and gives one whose author can’t sign in to the person looking after the client', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const bodies = async (who: Caller) => (await seed(k, 'notifications.list', { group: 'followUps' }, who)).filter((n) => n.client?.id === k.clientId).map((n) => n.body)
+    await seed(k, 'comms.log', { clientId: k.clientId, channel: 'meeting', body: 'Made-up: year-end planning', followUpOn: '2026-11-02' }, 'manager')
+    await seed(k, 'comms.log', { clientId: k.clientId, channel: 'call', body: 'Made-up: chased the statements', followUpOn: '2026-11-01' }, 'partner')
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: OUTSIDER.id })
+    // The partner who logged the call has since left, so can no longer sign in.
+    k.db.prepare('UPDATE users SET active = 0 WHERE id = ?').run(actorFor('partner').id)
+    expect(followUpNotices(k.db, k.now())).toBe(2)
+    expect(await bodies('manager')).toEqual(['A meeting with Alder Scoping Ltd on 2 Nov 2026 — follow-up due today.'])
+    expect(await bodies('outsider')).toEqual(['A call with Alder Scoping Ltd on 2 Nov 2026 — follow-up 1 day overdue.'])
+    expect(await bodies('staff')).toEqual([])
   })
 })

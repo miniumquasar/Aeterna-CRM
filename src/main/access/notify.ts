@@ -72,6 +72,27 @@ export function notify(db: Db, input: NotificationInput, now: Date = new Date())
   return Number(r.lastInsertRowid)
 }
 
+/** Who a notification is for: one person or an audience, exactly one of the two. */
+export type NotificationRecipient = Pick<NotificationInput, 'recipientId' | 'audience'>
+
+/**
+ * Marks done every open notification about `subjectKey` that is addressed to
+ * anyone but `keep`, because the subject is now `keep`'s to see to (a
+ * follow-up on a client given to someone else). The list shows each as
+ * replaced by a newer notice (`expired`); one already addressed to `keep` is
+ * left as it is. Returns how many were marked done.
+ */
+export function handOverSubject(db: Db, subjectKey: string, keep: NotificationRecipient, now: Date = new Date()): number {
+  if ((keep.recipientId === undefined) === (keep.audience === undefined)) {
+    throw new Error('A notification needs exactly one of recipientId or audience.')
+  }
+  const others = keep.recipientId !== undefined ? '(recipient_id IS NULL OR recipient_id <> ?)' : '(audience IS NULL OR audience <> ?)'
+  const at = now.toISOString()
+  return db
+    .prepare(`UPDATE notifications SET done_at = ?, done_reason = 'expired', updated_at = ? WHERE subject_key = ? AND done_at IS NULL AND ${others}`)
+    .run(at, at, subjectKey, keep.recipientId ?? keep.audience).changes
+}
+
 /** Marks every open notification about `subjectKey` done, because the subject was dealt with. Returns how many. */
 export function completeSubject(db: Db, subjectKey: string, now: Date = new Date()): number {
   const at = now.toISOString()

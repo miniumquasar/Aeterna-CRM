@@ -179,7 +179,7 @@ Registered by each domain with `registerJob()` (`src/main/jobs.ts`); never run i
 | `system.health` | 30 s / 60 s | Database health; `system.statusChanged` | `src/main/ipc/system.ts` |
 | `compliance.deadlines` (`DEADLINE_CHECK`) | 60 s / 6 h | Regenerates deadlines | `src/main/ipc/compliance.ts:44` |
 | `aml.reviews` (`REVIEW_CHECK`) | 120 s / 12 h | AML review notices | `src/main/ipc/aml.ts:30` |
-| `comms.followUps` (`FOLLOW_UP_CHECK`) | 90 s / 12 h | Follow-up notices | `src/main/ipc/comms.ts:36` |
+| `comms.followUps` (`FOLLOW_UP_CHECK`) | 90 s / 12 h | Follow-up notices, to the person who logged the item while they can sign in and may still see the client (a manager, a partner, or the member of staff it is assigned to), otherwise to the person the client is assigned to, otherwise to the `managers` audience; a notice raised earlier for someone else is marked done (`expired`, “Replaced by a newer notice”) as the new one is raised (P1.46a, `followUpNotices()` in `src/main/records/comms/communications.ts`) | `src/main/ipc/comms.ts:36` |
 | `comms.startup` | once, 5 s after start | Built-in templates added; documents from an earlier build's folder brought in | `src/main/ipc/comms.ts:72-90` |
 | `references.reminders` (`REFERENCES_REMINDERS`) | 180 s / 12 h | Renewal and authorisation notices | `src/main/ipc/references.ts:55` |
 | `integrations.companiesHouse` | watch start/stop | `companiesHouse.changed`, `companiesHouse.checkProgressed` | `src/main/ipc/integrations.ts` |
