@@ -21,12 +21,22 @@
  *   licence     a production connect is refused on the trial, before any key
  *               is entered (OD-37); the sandbox stays open.
  *
+ * `hmrcApiLog.*` (P8.16b; 07 §26.3, §30.1, §30.7): list (a page, newest
+ * first, filtered by date, API, status, error code and client) and export
+ * (every matching entry as CSV where the person chooses, recorded in the
+ * audit log): managers and partners.
+ *
  * Nothing returned carries a token, the client secret (a development build
  * shows its last four characters) or a raw HMRC body: the main-process
  * types are mapped field by field onto the contract's.
  */
 import {
   HMRC_ARN,
+  HMRC_ENVIRONMENT_NAMES,
+  type HmrcApiLogEntryInfo,
+  type HmrcApiLogExportResult,
+  type HmrcApiLogPage,
+  type HmrcApiLogQuery,
   type HmrcConnectionInfo,
   type HmrcConnectionStatus,
   type HmrcConnectionTest,
@@ -35,14 +45,18 @@ import {
   type HmrcHeadersTest,
   type HmrcHeaderVerdictInfo
 } from '@shared/contracts/hmrc'
-import { instantToLondonDate, todayInLondon } from '@shared/domain/dates'
+import { compareDates, formatInstant, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
 import { runtimeInfo } from '../app/runtime'
+import { firmName } from '../auth'
 import { requireRecentReauth } from '../auth/reauth'
+import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
-import { currentLicenceHash } from '../licence/gate'
+import { currentLicenceHash, licensedFileName } from '../licence/gate'
+import { CSV_BOM, csvLine, londonDayEnd, londonDayStart } from '../records/aml'
+import { writeFileAtomic } from '../system/atomic-write'
 import { allValidationFeedback, validateHeaders, type FphVerdict } from '../integrations/hmrc/apis/test-fph'
 import { testConnection } from '../integrations/hmrc/apis/hello'
 import type { HmrcEnvironment } from '../integrations/hmrc/config'
@@ -55,7 +69,7 @@ import { HmrcSignInError } from '../integrations/hmrc/oauth/loopback'
 import { HmrcConnectionTokens } from '../integrations/hmrc/oauth/refresh'
 import { clientId, clientSecret, currentEnvironment, readSettings, saveSettings } from '../integrations/hmrc/settings'
 import { UserFacingError } from './errors'
-import { optionalInteger, record, requiredId, requiredText } from './input'
+import { optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from './input'
 import { handle } from './registry'
 
 /** What a production connect on the trial is told (OD-37). */
@@ -202,6 +216,272 @@ function deprecations(db: Db, environment: HmrcEnvironment): HmrcDeprecationInfo
     )
     .all(environment) as HmrcDeprecationInfo[]
   return rows
+}
+
+// ── The API log ──────────────────────────────────────────────────────────────
+
+const LOG_VIEW = 'see the HMRC API log'
+const LOG_DEFAULT_LIMIT = 100
+const LOG_MAX_LIMIT = 500
+const LOG_EXPORT_BATCH = 2000
+
+interface ApiLogQuery {
+  environment: HmrcEnvironment
+  from: CivilDate | null
+  to: CivilDate | null
+  api: string | null
+  status: number | 'none' | null
+  errorCode: string | null
+  clientId: number | null
+  beforeId: number | null
+  limit: number
+}
+
+function apiLogQuery(db: Db, req: HmrcApiLogQuery | void | undefined | null): ApiLogQuery {
+  const body = req === undefined || req === null ? {} : record(req)
+  const from = optionalDate(body.from, 'from', 'The first day')
+  const to = optionalDate(body.to, 'to', 'The last day')
+  if (from && to && compareDates(from, to) > 0) throw new UserFacingError('invalid', 'The first day is after the last.', 'to')
+  const status = body.status === 'none' ? 'none' : optionalInteger(body.status === '' ? null : body.status, 'status', 'The HTTP status', { min: 100, max: 599 })
+  const limit = optionalInteger(body.limit, 'limit', 'The number of entries', { min: 1 })
+  return {
+    environment: optionalOneOf(body.environment, HMRC_ENVIRONMENT_NAMES, 'environment', 'The HMRC environment') ?? currentEnvironment(db),
+    from,
+    to,
+    api: optionalText(body.api, 'api', 'The API', { max: 100 }),
+    status,
+    errorCode: optionalText(body.errorCode, 'errorCode', 'The error code', { max: 100 }),
+    clientId: body.clientId === undefined || body.clientId === null || body.clientId === '' ? null : requiredId(body.clientId, 'clientId', 'The client'),
+    beforeId: body.beforeId === undefined || body.beforeId === null ? null : requiredId(body.beforeId, 'beforeId', 'The entry to page from'),
+    limit: Math.min(LOG_MAX_LIMIT, limit ?? LOG_DEFAULT_LIMIT)
+  }
+}
+
+/** The WHERE clause for a query's filters (paging left out), on `l`. */
+function apiLogWhere(q: ApiLogQuery): { sql: string; params: unknown[] } {
+  const parts = ['l.environment = ?']
+  const params: unknown[] = [q.environment]
+  if (q.from) {
+    parts.push('l.requested_at >= ?')
+    params.push(londonDayStart(q.from))
+  }
+  if (q.to) {
+    parts.push('l.requested_at < ?')
+    params.push(londonDayEnd(q.to))
+  }
+  if (q.api !== null) {
+    parts.push('l.api = ?')
+    params.push(q.api)
+  }
+  if (q.status === 'none') parts.push('l.status IS NULL')
+  else if (q.status !== null) {
+    parts.push('l.status = ?')
+    params.push(q.status)
+  }
+  if (q.errorCode !== null) {
+    parts.push('l.error_code = ?')
+    params.push(q.errorCode)
+  }
+  if (q.clientId !== null) {
+    parts.push('l.client_id = ?')
+    params.push(q.clientId)
+  }
+  return { sql: ` WHERE ${parts.join(' AND ')}`, params }
+}
+
+interface ApiLogDbRow {
+  id: number
+  environment: HmrcEnvironment
+  requested_at: string
+  run_id: number | null
+  api: string
+  api_version: string
+  method: HmrcApiLogEntryInfo['method']
+  path_template: string
+  status: number | null
+  error_code: string | null
+  correlation_id: string | null
+  duration_ms: number
+  attempt: number
+  connection_method: string
+  omitted_headers: string
+  deprecation: string | null
+  sunset: string | null
+  test_scenario: string | null
+  connection_id: number | null
+  connection_arn: string | null
+  user_id: number | null
+  user_name: string | null
+  client_id: number | null
+  client_code: string | null
+  client_name: string | null
+}
+
+const API_LOG_SELECT = `SELECT l.id, l.environment, l.requested_at, l.run_id, l.api, l.api_version, l.method, l.path_template, l.status, l.error_code,
+    l.correlation_id, l.duration_ms, l.attempt, l.connection_method, l.omitted_headers, l.deprecation, l.sunset, l.test_scenario,
+    hc.id AS connection_id, hc.arn AS connection_arn, u.id AS user_id, u.name AS user_name, c.id AS client_id, c.code AS client_code, c.name AS client_name
+  FROM hmrc_api_log l
+  LEFT JOIN hmrc_connections hc ON hc.id = l.connection_id
+  LEFT JOIN users u ON u.id = l.user_id
+  LEFT JOIN clients c ON c.id = l.client_id`
+
+function omitted(json: string): string[] {
+  try {
+    const v = JSON.parse(json) as unknown
+    return Array.isArray(v) ? v.filter((h): h is string => typeof h === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** A row, field by field: the stored path template, never a filled-in path. */
+const apiLogEntry = (r: ApiLogDbRow): HmrcApiLogEntryInfo => ({
+  id: r.id,
+  environment: r.environment,
+  requestedAt: r.requested_at,
+  api: r.api,
+  apiVersion: r.api_version,
+  method: r.method,
+  pathTemplate: r.path_template,
+  status: r.status,
+  errorCode: r.error_code,
+  correlationId: r.correlation_id,
+  durationMs: r.duration_ms,
+  attempt: r.attempt,
+  connectionMethod: r.connection_method,
+  omittedHeaders: omitted(r.omitted_headers),
+  deprecation: r.deprecation,
+  sunset: r.sunset,
+  testScenario: r.test_scenario,
+  runId: r.run_id,
+  connection: r.connection_id !== null && r.connection_arn !== null ? { id: r.connection_id, arn: r.connection_arn } : null,
+  person: r.user_id !== null && r.user_name !== null ? { id: r.user_id, name: r.user_name } : null,
+  client: r.client_id !== null && r.client_code !== null && r.client_name !== null ? { id: r.client_id, code: r.client_code, name: r.client_name } : null
+})
+
+function apiLogPage(db: Db, req: HmrcApiLogQuery | void | undefined | null): HmrcApiLogPage {
+  const q = apiLogQuery(db, req)
+  const w = apiLogWhere(q)
+  const total = (db.prepare(`SELECT count(*) AS n FROM hmrc_api_log l${w.sql}`).get(...w.params) as { n: number }).n
+  const paged = q.beforeId === null ? w : { sql: `${w.sql} AND l.id < ?`, params: [...w.params, q.beforeId] }
+  const rows = db.prepare(`${API_LOG_SELECT}${paged.sql} ORDER BY l.id DESC LIMIT ?`).all(...paged.params, q.limit + 1) as ApiLogDbRow[]
+  const more = rows.length > q.limit
+  const entries = rows.slice(0, q.limit).map(apiLogEntry)
+  const env = q.environment
+  return {
+    environment: env,
+    entries,
+    total,
+    nextBeforeId: more && entries.length ? entries[entries.length - 1].id : null,
+    apis: db.prepare('SELECT api, count(*) AS count FROM hmrc_api_log WHERE environment = ? GROUP BY api ORDER BY api').all(env) as HmrcApiLogPage['apis'],
+    statuses: db.prepare('SELECT status, count(*) AS count FROM hmrc_api_log WHERE environment = ? GROUP BY status ORDER BY status').all(env) as HmrcApiLogPage['statuses'],
+    errorCodes: db
+      .prepare('SELECT error_code AS errorCode, count(*) AS count FROM hmrc_api_log WHERE environment = ? AND error_code IS NOT NULL GROUP BY error_code ORDER BY error_code')
+      .all(env) as HmrcApiLogPage['errorCodes'],
+    clients: db
+      .prepare(
+        `SELECT c.id, c.code, c.name, count(*) AS count FROM hmrc_api_log l JOIN clients c ON c.id = l.client_id
+         WHERE l.environment = ? GROUP BY c.id ORDER BY c.name, c.id`
+      )
+      .all(env) as HmrcApiLogPage['clients']
+  }
+}
+
+export const API_LOG_CSV_HEADER = [
+  'Entry',
+  'Sent (UTC)',
+  'Sent (UK)',
+  'Environment',
+  'API',
+  'API version',
+  'Method',
+  'Path (template)',
+  'HTTP status',
+  'Error code',
+  'Correlation id',
+  'Duration (ms)',
+  'Attempt',
+  'Connection method',
+  'Headers omitted',
+  'Deprecation',
+  'Sunset',
+  'Test scenario',
+  'Sync run',
+  'Agent services account',
+  'Person',
+  'Client code',
+  'Client'
+] as const
+
+const apiLogCsvRow = (e: HmrcApiLogEntryInfo): unknown[] => [
+  e.id,
+  e.requestedAt,
+  formatInstant(e.requestedAt),
+  e.environment,
+  e.api,
+  e.apiVersion,
+  e.method,
+  e.pathTemplate,
+  e.status ?? 'no answer',
+  e.errorCode ?? '',
+  e.correlationId ?? '',
+  e.durationMs,
+  e.attempt,
+  e.connectionMethod,
+  e.omittedHeaders.join(', '),
+  e.deprecation ?? '',
+  e.sunset ?? '',
+  e.testScenario ?? '',
+  e.runId ?? '',
+  e.connection?.arn ?? '',
+  e.person?.name ?? (e.connectionMethod === 'BATCH_PROCESS_DIRECT' ? 'Background sync' : ''),
+  e.client?.code ?? '',
+  e.client?.name ?? ''
+]
+
+/**
+ * Every entry the filters match, newest first, as CSV where the person
+ * chooses; written in full and then put in place, so a failure never leaves
+ * half a file. The export is recorded in the audit log, as the audit log's is.
+ */
+async function exportApiLog(db: Db, actor: Actor, req: HmrcApiLogQuery | void | undefined | null, now: Date): Promise<HmrcApiLogExportResult> {
+  const q = apiLogQuery(db, req === undefined || req === null ? {} : { ...(record(req) as HmrcApiLogQuery), beforeId: null, limit: undefined })
+  const path = await backupPlatform().chooseSavePath({
+    title: 'Save the HMRC API log as CSV',
+    defaultPath: licensedFileName('HMRC API log', 'csv', firmName(db), now),
+    filters: [{ name: 'CSV (Excel)', extensions: ['csv'] }]
+  })
+  if (!path) return { saved: false, path: null, entries: 0 }
+  const w = apiLogWhere(q)
+  const page = db.prepare(`${API_LOG_SELECT}${w.sql} AND l.id < ? ORDER BY l.id DESC LIMIT ?`)
+  const lines: string[] = [csvLine(API_LOG_CSV_HEADER)]
+  let before = Number.MAX_SAFE_INTEGER
+  let entries = 0
+  for (;;) {
+    const rows = page.all(...w.params, before, LOG_EXPORT_BATCH) as ApiLogDbRow[]
+    if (!rows.length) break
+    for (const r of rows) lines.push(csvLine(apiLogCsvRow(apiLogEntry(r))))
+    entries += rows.length
+    before = rows[rows.length - 1].id
+    if (rows.length < LOG_EXPORT_BATCH) break
+  }
+  const target = path.toLowerCase().endsWith('.csv') ? path : `${path}.csv`
+  writeFileAtomic(target, `${CSV_BOM}${lines.join('\r\n')}\r\n`, { mode: 0o600 })
+  const filters = Object.fromEntries(
+    Object.entries({ environment: q.environment, from: q.from, to: q.to, api: q.api, status: q.status, errorCode: q.errorCode, clientId: q.clientId }).filter(([, v]) => v !== null)
+  )
+  recordChange(
+    db,
+    actor,
+    {
+      action: 'hmrcApiLog.export',
+      entity: 'hmrc_api_log',
+      summary: `Saved ${entries === 1 ? '1 entry' : `${entries.toLocaleString('en-GB')} entries`} of the HMRC API log (${q.environment}) as CSV`,
+      after: { path: target, entries, filters }
+    },
+    now
+  )
+  return { saved: true, path: target, entries }
 }
 
 // ── The handlers ─────────────────────────────────────────────────────────────
@@ -369,5 +649,15 @@ export function registerHmrcHandlers(): void {
       deprecations: deprecations(ctx.db, environment),
       asAt: now.toISOString()
     }
+  })
+
+  handle('hmrcApiLog.list', (req, ctx) => {
+    requireRole(ctx.actor, 'manager', LOG_VIEW)
+    return apiLogPage(ctx.db, req)
+  })
+
+  handle('hmrcApiLog.export', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'export the HMRC API log')
+    return exportApiLog(ctx.db, actor, req, ctx.now())
   })
 }

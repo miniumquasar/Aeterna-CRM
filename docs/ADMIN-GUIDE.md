@@ -40,7 +40,7 @@ Everyone sees the licence; a partner or a manager enters the key or chooses the 
   - Settings → People (invitations included), Firm details, Appearance and Notifications, and working through your notifications;
   - Settings → Backups: backing up, restoring and the recovery sheet;
   - Settings → Licence: entering a key or choosing the trial;
-  - the exports and prints: the audit log CSV, the risk CSV, the practice report, an invoice's print and PDF, and the import report;
+  - the exports and prints: the audit log CSV, the risk CSV, the practice report, an invoice's print and PDF, the import report, and Settings → HMRC's API log as CSV;
   - showing an NI number, a Companies House authentication code, an ID document number, an agent authorisation code or a stored login; opening the vault, changing its passphrase, and withdrawing a client's permission.
   - Settings → HMRC: disconnecting from HMRC, which forgets the practice's HMRC sign-in on this PC (a partner, with the password entered again).
 
