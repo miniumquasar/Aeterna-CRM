@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c281fe8`; the app's code is as at `de2c1ea` · **Last recorded pass:** 69, on `c281fe8` (the full check of `chore/week-handover`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/access-matrix`, from the integration branch at `bff15f3`; the app's code is as at `3e0ce4b` · **Last recorded pass:** 69, on `c281fe8` (the full check of `chore/week-handover`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 30 of 76 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 31 of 76 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -44,7 +44,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 0 of 25 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 18 of 103 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 3 of 160 done |
-| **All** | | **91 of 731 done** |
+| **All** | | **92 of 731 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -164,7 +164,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 214 (52 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 214 (53 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -891,7 +891,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `test(access): prove client scoping for comms and references`
   - Note: tests/main/access/comms-references.test.ts proves all 36 client-scoped comms and references channels with proveClientScoping() (the conversation and its follow-ups, email and WhatsApp through stand-ins for the mail app and WhatsApp, templates filled from the client's record, documents in a fresh data folder per call, the practice page's waiting authorisations, further references, authorisations and their posted codes, whose reference is this, and the vault's permission records and stored logins for managers and partners only), with reveals proved for a posted code and a stored secret and again for a client's government sign-in shown with the client present, plus second routes (searches, changes, a cleared code, a lookup by a further and a payroll reference, an item the outsider logged while the client was his) and a check that a member of staff turned away opens, copies and records nothing; no comms or references channel leaks, and the pending list falls from 70 to 34. Run against a scratch copy with client access switched off, every fixture a member of staff may use fails except comms.update’s and comms.delete’s, where Sam’s being the author also turns the outsider away; the outsider’s own item fails there, so it covers both. Found in passing: a follow-up reminder stays with the person who logged the item after the client moves, so their bell names a client no longer theirs, filed as P1.46a for P1.47's notifications channels. Gates on c10bfc4: typecheck, lint, npm test 1,796 of 1,796, electron-vite build pass; smoke not run (no screen changed).
 
-- [ ] P1.46a Remind the person who looks after the client of a follow-up, not someone it has moved from
+- [x] P1.46a Remind the person who looks after the client of a follow-up, not someone it has moved from — 3e0ce4b
   - Why: GAP-SC-09, found by P1.46: the follow-up check (`followUpNotices()`, `src/main/records/comms/communications.ts:439`, every twelve hours) reminds whoever logged the item (`:454`, `recipientId: r.author_id`) while they can sign in, whoever the client is assigned to now, and the bell shows a person what is addressed to them, not by client (`mineSql()`, `src/main/records/insights/notifications.ts:42`; `05_Schema.md` §7.2). So a member of staff who logged a call while they looked after a client is still told “Follow up Alder Scoping Ltd” (“A call with Alder Scoping Ltd on 2 Nov 2026 — follow-up due today.”) once the client has moved to someone else, and the person now looking after it isn’t told. Checked on a made-up practice: Olly Outsider logs a call with a follow-up while the client is his, the client moves to Sam Staff, and the reminder is on Olly’s `notifications.list`. A reminder raised before the move stays on the former assignee’s bell until the follow-up is done. The comms channels refuse him the item itself (P1.46); open tasks and deadlines already follow a reassigned client (`src/main/records/work/listeners.ts:12`, `src/main/records/compliance/listeners.ts`).
   - Files: `src/main/records/comms/communications.ts`, `src/main/access/notify.ts`, `tests/main/access/comms-references.test.ts`
   - Depends on: P1.46
@@ -899,6 +899,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/access tests/main/comms tests/main/insights tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `test/access-matrix`
   - Commit: `fix(access): remind the person who looks after the client of a follow-up`
+  - Note: The follow-up check now reminds the item's author only while they can sign in and may still see the client, otherwise the person the client is assigned to, otherwise managers; core handOverSubject() marks done (expired) a reminder raised earlier for anyone else, and one already on the right person's bell is left as it is. Gates on 3e0ce4b: typecheck, lint, npm test 1,915 of 1,915 and electron-vite build pass; the Verify run (access, comms, insights, access matrix) 256 of 256; no screen changed, so no smoke.
 
 - [ ] P1.47 Prove client scoping for the remaining channels and empty the pending list
   - Why: GAP-SC-09
