@@ -10,10 +10,11 @@
  *   notifications             insights     NotificationsSection.tsx
  *   vault                     references   VaultSection.tsx
  *   companiesHouse, assistant integrations CompaniesHouseSection.tsx, AssistantSection.tsx
+ *   hmrc                      integrations HmrcSection.tsx
  *   import                    import       ImportSection.tsx
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { Bell, Building, DatabaseBackup, FileSpreadsheet, KeyRound, Landmark, LockKeyhole, Mail, Palette, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { BadgePoundSterling, Bell, Building, DatabaseBackup, FileSpreadsheet, KeyRound, Landmark, LockKeyhole, Mail, Palette, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
 
 export type SettingsSectionId =
@@ -27,6 +28,7 @@ export type SettingsSectionId =
   | 'notifications'
   | 'vault'
   | 'companiesHouse'
+  | 'hmrc'
   | 'assistant'
   | 'import'
 
@@ -50,6 +52,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'notifications', title: 'Notifications', description: 'What you are told about, and how', icon: Bell, minRole: 'staff', component: lazy(() => import('./NotificationsSection')) },
   { id: 'vault', title: 'Vault', description: 'Government sign-ins, the passphrase and its sheet', icon: LockKeyhole, minRole: 'partner', component: lazy(() => import('./VaultSection')) },
   { id: 'companiesHouse', title: 'Companies House', description: 'The API key and the daily check', icon: Landmark, minRole: 'manager', component: lazy(() => import('./CompaniesHouseSection')) },
+  { id: 'hmrc', title: 'HMRC', description: 'The connection to HMRC and the agent services account', icon: BadgePoundSterling, minRole: 'manager', component: lazy(() => import('./HmrcSection')) },
   { id: 'assistant', title: 'Assistant', description: 'The local assistant on this PC', icon: Sparkles, minRole: 'manager', component: lazy(() => import('./AssistantSection')) },
   { id: 'import', title: 'Import', description: 'The master workbook', icon: FileSpreadsheet, minRole: 'partner', component: lazy(() => import('./ImportSection')) }
 ]
