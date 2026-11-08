@@ -2,9 +2,22 @@
  * Signing one key. Used by the vendor tool (cli.ts) and by tests, which sign
  * keys with throwaway signing keys.
  */
-import type { KeyObject } from 'node:crypto'
+import { randomBytes, type KeyObject } from 'node:crypto'
 import { signEd25519 } from '../../src/main/licence/ed25519'
-import { FORMAT_VERSION, PRODUCT_CRM, assembleKey, cleanFirmName, encodePayload, signingInput, type KeyType, type Term } from '../../src/main/licence/format'
+import {
+  FORMAT_VERSION,
+  HMRC_NONCE_BYTES,
+  PRODUCT_CRM,
+  assembleHmrcBlock,
+  assembleKey,
+  cleanFirmName,
+  encodePayload,
+  hmrcSigningInput,
+  sealHmrcSecret,
+  signingInput,
+  type KeyType,
+  type Term
+} from '../../src/main/licence/format'
 
 export interface IssueKeyInput {
   privateKey: KeyObject
@@ -34,6 +47,32 @@ export function issueKey(o: IssueKeyInput): string {
     firm: cleanFirmName(o.firm)
   })
   return assembleKey(payload, signEd25519(o.privateKey, signingInput(payload)))
+}
+
+export interface IssueHmrcSecretInput {
+  /** The same signing key the licence key was signed with. */
+  privateKey: KeyObject
+  /** The licence key the block goes with; it opens only with this key. */
+  licenceKey: string
+  /** Raised each time the secret is changed at the Developer Hub; the same for a renewal. */
+  generation: number
+  issuedOn: string
+  /** The production client secret, typed straight from the Developer Hub; never stored by this tool. */
+  secret: string
+  /** Tests only: a fixed nonce. */
+  nonce?: Uint8Array
+}
+
+/** The HMRC block (OD-32 (a)) that carries the production client secret with a licence key. */
+export function issueHmrcSecret(o: IssueHmrcSecretInput): string {
+  const body = sealHmrcSecret({
+    licenceKey: o.licenceKey,
+    generation: o.generation,
+    issuedOn: o.issuedOn,
+    secret: o.secret,
+    nonce: o.nonce ?? new Uint8Array(randomBytes(HMRC_NONCE_BYTES))
+  })
+  return assembleHmrcBlock(body, signEd25519(o.privateKey, hmrcSigningInput(body)))
 }
 
 /** "12m", "1y", "30d", "18 months" → Term (1–127 months or days). */
