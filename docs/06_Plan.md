@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-settings-screen`, from the integration branch at `17d1758`; the app's code is as at `de7851d` · **Last recorded pass:** 87, on `de409c0` (the full check of `feat/hmrc-licence-secret`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-settings-screen`, from the integration branch at `17d1758`; the app's code is as at `e1866f4` · **Last recorded pass:** 87, on `de409c0` (the full check of `feat/hmrc-licence-secret`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -6118,7 +6118,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): keep the HMRC API log export open while read-only, with handler tests`
   - Note: Flagged hmrcApiLog.export allowWhenReadOnly, pinned it in P1.55's list and 01_PRD.md §6.3's exports row (with ADMIN-GUIDE §5 and the licence README), and added handler tests for both hmrcApiLog channels' role checks, paging, filters, a cancelled save and the export served while read-only. Gates on de7851d: typecheck, lint, npm test 2,486 of 2,486 and electron-vite build pass; no screen changed, so no smoke. The licence.ts header's read-only list is split to P8.16ca (a fourth code file).
 
-- [ ] P8.16ca Name the HMRC API log export in the `licence.ts` header's read-only list
+- [x] P8.16ca Name the HMRC API log export in the `licence.ts` header's read-only list — e1866f4
   - Why: C7.16c; `01_PRD.md` §6.3 (*Pinned (P1.55)*: a flag added changes the table, the pinned list and the `licence.ts` header in the same task), OD-6 (b), OD-37. Split from P8.16c, whose three code files are the handler tests, the flag and the pinned list (as P8.14b was from P8.14a).
   - Files: `src/shared/contracts/licence.ts` (the header comment only)
   - Depends on: P8.16c
@@ -6126,6 +6126,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/licence/handlers.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-settings-screen`
   - Commit: `docs(licence): name the HMRC API log export in the read-only list`
+  - Note: Named the HMRC API log CSV (hmrcApiLog.export) in the licence.ts header's exports and prints kept open while read-only, matching 01_PRD.md §6.3; comment only. Gates on e1866f4: typecheck, lint, npm test 2,486 of 2,486 and electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P8.17 Build the Diagnostics and API log views: hook and presenters
   - Why: C7.17; 07 §30.1 (Diagnostics, API log), §26.4 (Diagnostics)
