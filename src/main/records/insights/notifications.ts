@@ -7,6 +7,13 @@
  *
  * Working through one's own list changes no practice record, so none of it
  * is audited and all of it works while the app is read-only.
+ *
+ * A notice about a client stays on a member of staff's bell only while they
+ * may see the client (it is assigned to them), or while it is about a task
+ * still given to them: once the client is given to someone else, the
+ * others are marked done as replaced (retireMovedNotices(), called by the
+ * insights domain's client listener) and can't be reopened (GAP-SC-09,
+ * P1.47c). Managers and partners see every client, so theirs stay.
  */
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
@@ -17,7 +24,7 @@ import {
   type NotificationGroup,
   type NotificationSettings
 } from '@shared/contracts/insights'
-import { roleAtLeast, type Actor } from '@shared/domain/roles'
+import { ROLES, roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import type { NotificationAudience } from '../../access/notify'
 import { requireRole } from '../../access/policy'
@@ -172,14 +179,49 @@ export function markDone(db: Db, actor: Actor, req: unknown, now: Date): number 
   return db.transaction(() => (ids as number[]).reduce((n, id) => n + done.run(at, at, at, id, ...mine.params).changes, 0))()
 }
 
-/** Puts a done notification back on the person's open list. */
+/** Roles that see only the clients assigned to them (access/policy seesAllClients()). */
+const SCOPED_ROLES = ROLES.filter((r) => !roleAtLeast(r, 'manager'))
+
+/** A notice about a task (alias `n`) given to `who` (an SQL expression), as the work domain keys it (`task:<id>`). */
+const taskGivenTo = (who: string): string => `(n.kind LIKE 'tasks.%' AND EXISTS (SELECT 1 FROM tasks t WHERE n.subject_key = 'task:' || t.id AND t.assignee_id = ${who}))`
+
+/** The condition (alias `n`) that a notice is about nothing the person may no longer see: no client, a client they may see, or a task given to them. */
+function stillTheirsSql(actor: Actor): { sql: string; params: unknown[] } {
+  if (roleAtLeast(actor.role, 'manager')) return { sql: '1 = 1', params: [] }
+  return { sql: `(n.client_id IS NULL OR EXISTS (SELECT 1 FROM clients c WHERE c.id = n.client_id AND c.assigned_to = ?) OR ${taskGivenTo('?')})`, params: [actor.id, actor.id] }
+}
+
+/**
+ * Once a client has been given to someone else (from `from`), marks done as
+ * replaced (`expired`) every open notice about it addressed to a member of
+ * staff it isn't assigned to, except one about a task still given to them.
+ * An open task that was with `from` follows the client (work's
+ * followAssignment()), so its notice goes too, whichever listener runs
+ * first. The next checks tell the person now looking after the client.
+ * Returns how many were marked done.
+ */
+export function retireMovedNotices(db: Db, clientId: number, from: number | null, now: Date): number {
+  const at = now.toISOString()
+  const keptTask = `(${taskGivenTo('n.recipient_id')} AND NOT (n.recipient_id IS ? AND EXISTS (SELECT 1 FROM tasks t WHERE n.subject_key = 'task:' || t.id AND t.status IN ('open', 'in_progress'))))`
+  return db
+    .prepare(
+      `UPDATE notifications SET done_at = ?, done_reason = 'expired', updated_at = ? WHERE id IN (
+         SELECT n.id FROM notifications n JOIN users u ON u.id = n.recipient_id JOIN clients c ON c.id = n.client_id
+         WHERE n.client_id = ? AND n.done_at IS NULL AND u.role IN (${SCOPED_ROLES.map(() => '?').join(', ')})
+           AND c.assigned_to IS NOT n.recipient_id AND NOT ${keptTask})`
+    )
+    .run(at, at, clientId, ...SCOPED_ROLES, from).changes
+}
+
+/** Puts a done notification back on the person's open list, unless it is about a client they may no longer see (P1.47c). */
 export function reopenNotification(db: Db, actor: Actor, req: unknown, now: Date): AppNotification {
   const id = record(req).id
   if (typeof id !== 'number' || !Number.isInteger(id) || id < 1) throw new UserFacingError('invalid', 'That isn’t a notification.', 'id')
   const mine = mineSql(actor)
+  const theirs = stillTheirsSql(actor)
   const r = db
-    .prepare(`UPDATE notifications SET done_at = NULL, done_reason = NULL, read_at = ?, updated_at = ? WHERE id = ? AND done_at IS NOT NULL AND id IN (SELECT n.id FROM notifications n WHERE ${mine.sql})`)
-    .run(now.toISOString(), now.toISOString(), id, ...mine.params)
+    .prepare(`UPDATE notifications SET done_at = NULL, done_reason = NULL, read_at = ?, updated_at = ? WHERE id = ? AND done_at IS NOT NULL AND id IN (SELECT n.id FROM notifications n WHERE ${mine.sql} AND ${theirs.sql})`)
+    .run(now.toISOString(), now.toISOString(), id, ...mine.params, ...theirs.params)
   if (!r.changes) throw new UserFacingError('not_found', 'That notification isn’t on your done list.')
   return getNotification(db, actor, id)
 }

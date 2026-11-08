@@ -45,15 +45,18 @@ describe('Settings → Companies House', () => {
 })
 
 describe('reading the register', () => {
-  it('searches and reads a company, naming the client that already holds the number, and needs the key', async () => {
+  it('searches and reads a company, naming the client that already holds the number only to someone who may see it, and needs the key', async () => {
     const p = practice()
     expect(await p.refused('staff', 'companiesHouse.search', { query: 'alpha' })).toMatchObject({ code: 'unavailable' })
     await withKey(p)
     const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567' })
-    const found = await p.ok('staff', 'companiesHouse.search', { query: 'alpha' })
+    const found = await p.ok('manager', 'companiesHouse.search', { query: 'alpha' })
     expect(found[0].client).toEqual({ id: alpha, code: expect.any(String), name: 'Alpha Trading Ltd' })
     expect(found[1].client).toBeNull()
-    const company = await p.ok('staff', 'companiesHouse.company', { companyNumber: '1234567' })
+    // The client isn't assigned to staff, so its name stays out of their answer.
+    expect((await p.ok('staff', 'companiesHouse.search', { query: 'alpha' })).map((r) => r.client)).toEqual([null, null])
+    expect((await p.ok('staff', 'companiesHouse.company', { companyNumber: '01234567' })).client).toBeNull()
+    const company = await p.ok('manager', 'companiesHouse.company', { companyNumber: '1234567' })
     expect(company.profile.name).toBe('ALPHA TRADING LTD')
     expect(company.officers.items).toHaveLength(3)
     expect(company.pscs.items).toHaveLength(2)

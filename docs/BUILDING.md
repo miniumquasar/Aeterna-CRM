@@ -24,7 +24,8 @@ the foundation settled while it was being built.
   file under `tests/main/access/`, and takes no entry in `tests/main/access-matrix.test.ts`: it is
   declared, handled and proved in one task (the contract, `src/main/ipc/<domain>.ts` and that
   test file). A public or no-client-data channel is listed in the matrix's `ACCESS`. The pending
-  list there may only shrink.
+  list there is empty since P1.47d and may only shrink, so a client-scoped channel without a
+  fixture fails.
 - In `src/main/ipc/<domain>.ts`, call `handle('area.verb', (req, ctx) => ...)`. `ctx` gives `db`,
   `actor`, `requireActor()`, `now()`, `emit(event, payload)`, `session` and `log`.
 - Validate requests with the helpers in `src/main/ipc/input.ts` (`record`, `requiredText`,

@@ -16,7 +16,7 @@
 import { DEFAULT_MODEL, MODEL_NAME, companyNumber, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
-import { assertClientAccess, requireRole } from '../access/policy'
+import { assertClientAccess, clientScopeSql, requireRole } from '../access/policy'
 import { log } from '../app/logger'
 import type { Db } from '../db/connection'
 import { getDb } from '../db/connection'
@@ -71,9 +71,17 @@ async function fromCompaniesHouse<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const clientHolding = (db: Db, number: string): CompanySearchResult['client'] => (db.prepare('SELECT id, code, name FROM clients WHERE company_number = ? COLLATE NOCASE').get(number) as { id: number; code: string; name: string } | undefined) ?? null
+/**
+ * The client already holding a company number, named only to someone who may
+ * see it (a manager, a partner, or the member of staff it is assigned to);
+ * anyone else gets null, as for a number no client holds (GAP-SC-09).
+ */
+function clientHolding(db: Db, actor: Actor, number: string): CompanySearchResult['client'] {
+  const scope = clientScopeSql(actor, 'c')
+  return (db.prepare(`SELECT c.id, c.code, c.name FROM clients c WHERE c.company_number = ? COLLATE NOCASE AND ${scope.sql}`).get(number, ...scope.params) as { id: number; code: string; name: string } | undefined) ?? null
+}
 
-async function readCompany(db: Db, number: string): Promise<CompanyDetail> {
+async function readCompany(db: Db, actor: Actor, number: string): Promise<CompanyDetail> {
   const client = restClient()
   let n: string
   try {
@@ -90,7 +98,7 @@ async function readCompany(db: Db, number: string): Promise<CompanyDetail> {
     pscs: pscs.status === 'fulfilled' ? pscs.value : emptySection(why(pscs)),
     filings: filings.status === 'fulfilled' ? filings.value : emptySection(why(filings)),
     fetchedAt: new Date().toISOString(),
-    client: clientHolding(db, n)
+    client: clientHolding(db, actor, n)
   }
 }
 
@@ -201,18 +209,18 @@ export function registerIntegrationsHandlers(): void {
     return using(ctx.db).checkNow()
   })
   handle('companiesHouse.search', async (req, ctx) => {
-    ctx.requireActor()
+    const actor = ctx.requireActor()
     const query = typeof record(req).query === 'string' ? (record(req).query as string).trim() : ''
     if (!query) return []
     if (query.length > 200) throw new UserFacingError('invalid', 'Keep the search under 200 characters.', 'query')
     using(ctx.db)
     const results = await fromCompaniesHouse(() => restClient().search(query))
-    return results.map((r) => ({ ...r, client: clientHolding(ctx.db, r.companyNumber) }))
+    return results.map((r) => ({ ...r, client: clientHolding(ctx.db, actor, r.companyNumber) }))
   })
   handle('companiesHouse.company', (req, ctx) => {
-    ctx.requireActor()
+    const actor = ctx.requireActor()
     using(ctx.db)
-    return readCompany(ctx.db, String(record(req).companyNumber ?? ''))
+    return readCompany(ctx.db, actor, String(record(req).companyNumber ?? ''))
   })
   handle('companiesHouse.changes', (req, ctx) => listChanges(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('companiesHouse.forClient', (req, ctx) => {
