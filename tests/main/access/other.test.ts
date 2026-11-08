@@ -21,12 +21,11 @@
  * reaches the network.
  *
  * Companies House's search and company page name the client holding a
- * company number only to someone who may see it (P1.47b, pinned below; still
- * pending in the access matrix until P1.47d proves them). Still pending,
- * because it shows a member of staff a client not assigned to them: the bell
- * keeps a notice about a client on the bell of the person it moved from, so
- * the notifications channels and the counts on Home and Activity show it
- * (P1.47c); P1.47d proves them. Made-up data only.
+ * company number only to someone who may see it (P1.47b, pinned below), and
+ * a notice about a client leaves the bell of the member of staff it moved
+ * from, so the notifications channels and the counts on Home and Activity
+ * no longer show it to them (P1.47c, pinned below); both stay pending in the
+ * access matrix until P1.47d proves them. Made-up data only.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
@@ -43,8 +42,11 @@ import { clearSessionBindings } from '@main/ipc/context'
 import { configureCompaniesHouseWatch } from '@main/ipc/integrations'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
+import { reviewNotices } from '@main/records/aml/checks'
+import { authorisationNotices } from '@main/references/authorisations'
 import { resetVault, setVaultKdf } from '@main/references/vault'
-import { checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
+import { refreshNotifications } from '@main/services/scheduler'
+import { OUTSIDER, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
 import { registerAllForTest } from '../../helpers/ipc'
 import { NOW as WORKBOOK_DAY, fixtureFile } from '../import/helpers'
@@ -419,5 +421,94 @@ describe('Companies House’s look-ups', () => {
       clearSessionBindings()
     }
     expect(holders).toEqual({ outsider: null, staff: 'Alder Scoping Ltd', manager: 'Alder Scoping Ltd' })
+  })
+})
+
+// A notice about a client leaves the bell of the member of staff it moved from (P1.47c).
+describe('the bell, once a client has moved', () => {
+  /** The checks the app runs on a timer: deadlines and tasks, AML reviews, authorisations. */
+  const checks = (k: ScopeKit): void => {
+    refreshNotifications(k.db, k.now())
+    reviewNotices(k.db, k.now())
+    authorisationNotices(k.db, k.now())
+  }
+  const about = async (k: ScopeKit, who: Caller, view: 'open' | 'done' = 'open') =>
+    (await seed(k, 'notifications.list', { view }, who)).filter((n) => n.client?.id === k.clientId).map((n) => ({ id: n.id, title: n.title, doneReason: n.doneReason }))
+  const counts = async (k: ScopeKit, who: Caller) => ({
+    bell: await seed(k, 'notifications.count', undefined, who),
+    home: (await seed(k, 'home.summary', undefined, who)).notifications,
+    activity: (await seed(k, 'activity.health', undefined, who)).notifications
+  })
+  const none = { open: 0, unread: 0, urgent: 0 }
+  const titles = [
+    'AML review due in 18 days: Alder Scoping Ltd',
+    'Alder Scoping Ltd: Corporation Tax authorisation request overdue',
+    'Other deadline due in 8 days: Alder Scoping Ltd',
+    'Task due today: Made-up: chase the bank statements'
+  ]
+
+  it('holds no notice about the client for the person it moved from, and the person now looking after it is told of all four', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: OUTSIDER.id })
+    k.db.prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin) VALUES (?, 'other', '2026-08-31', '2026-11-10', 'Made up for a test.', 'manual')").run(k.clientId)
+    await seed(k, 'tasks.save', { values: { title: 'Made-up: chase the bank statements', clientId: k.clientId, dueDate: '2026-11-02', assigneeId: OUTSIDER.id } })
+    await seed(k, 'aml.save', {
+      values: {
+        clientId: k.clientId,
+        kind: 'cdd',
+        checkedOn: '2025-11-20',
+        reviewDueOn: '2026-11-20',
+        riskLevel: 'low',
+        idType: 'passport',
+        idNumber: '533845612',
+        idExpiresOn: '2031-05-04',
+        verificationMethod: 'in_person',
+        pepOutcome: 'clear',
+        sanctionsOutcome: 'clear',
+        outcome: 'verified'
+      }
+    })
+    await seed(k, 'references.saveAuthorisation', { values: { clientId: k.clientId, service: 'corporation_tax', method: 'asa_request', status: 'requested', requestedOn: '2026-09-01' } })
+    checks(k)
+    const his = await about(k, 'outsider')
+    expect(his.map((n) => n.title).sort()).toEqual(titles)
+    expect((await counts(k, 'outsider')).bell.open).toBe(4)
+    // One of them done by hand while the client was his.
+    await seed(k, 'notifications.markDone', { ids: [his[0].id] }, 'outsider')
+
+    // The client moves to Sam Staff: the four leave his bell, and the next checks tell her.
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: actorFor('staff').id })
+    checks(k)
+    expect({ list: await about(k, 'outsider'), counts: await counts(k, 'outsider') }).toEqual({ list: [], counts: { bell: none, home: none, activity: none } })
+    expect((await about(k, 'outsider', 'done')).map((n) => n.doneReason).sort()).toEqual(['dismissed', 'expired', 'expired', 'expired'])
+    expect((await about(k, 'staff')).map((n) => n.title).sort()).toEqual(titles)
+    const sams = await counts(k, 'staff')
+    expect([sams.bell.open, sams.home.open, sams.activity.open]).toEqual([4, 4, 4])
+
+    // He can't put one back on his bell, whether it was replaced or done by hand.
+    k.signInAs('outsider')
+    for (const n of await about(k, 'outsider', 'done')) {
+      const r = await k.ipc.call('notifications.reopen', { id: n.id })
+      expect(r.ok ? 'served' : r.error.code).toBe('not_found')
+    }
+    expect(await about(k, 'outsider')).toEqual([])
+  })
+
+  it('leaves a notice about a task still given to them, which they can reopen', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    // Sam looks after the client; a task on it is with the outsider, written to the table as an earlier version of the app could leave one.
+    const task = await seed(k, 'tasks.save', { values: { title: 'Made-up: chase the bank statements', clientId: k.clientId, dueDate: '2026-11-02' } })
+    k.db.prepare('UPDATE tasks SET assignee_id = ? WHERE id = ?').run(OUTSIDER.id, task.id)
+    checks(k)
+    expect((await about(k, 'outsider')).map((n) => n.title)).toEqual(['Task due today: Made-up: chase the bank statements'])
+    // The client moves from Sam to the manager: the task stays the outsider's, and so does its notice.
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: actorFor('manager').id })
+    checks(k)
+    const his = await about(k, 'outsider')
+    expect(his.map((n) => [n.title, n.doneReason])).toEqual([['Task due today: Made-up: chase the bank statements', null]])
+    await seed(k, 'notifications.markDone', { ids: [his[0].id] }, 'outsider')
+    expect(await seed(k, 'notifications.reopen', { id: his[0].id }, 'outsider')).toMatchObject({ id: his[0].id, doneAt: null })
   })
 })
