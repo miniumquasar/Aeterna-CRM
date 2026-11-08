@@ -21,7 +21,7 @@ Paths are relative to the repository root. `src/main/…` is the Electron main p
 3. Conventions and type safety
 4. Migrations
 5. Relationships and delete behaviour
-6. Table reference (all 55 tables, by data-dictionary domain)
+6. Table reference (all 56 tables, by data-dictionary domain)
 7. Data-access permissions (the Row-Level Security equivalent)
 8. Encryption at rest
 9. The audit log and its hash chain
@@ -82,7 +82,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 ### 3.1 STRICT tables
 
-**All 55 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (493 columns), `INTEGER` (236) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+**All 56 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (519 columns), `INTEGER` (247) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
 
 ### 3.2 Column conventions
 
@@ -96,7 +96,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
 | Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
 | Vault sealed | `TEXT` `vault1:<base64>` | `CHECK (… GLOB 'vault[0-9]*:*')` | local `vaultSealed()` in 0901 | Current (2 columns) |
-| Row timestamps | `created_at` on 53 of 55 tables (not `notification_seen`, which has `seen_at`, or `schema_migrations`, which has `applied_at`); `updated_at` on 39 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
+| Row timestamps | `created_at` on 54 of 56 tables (not `notification_seen`, which has `seen_at`, or `schema_migrations`, which has `applied_at`); `updated_at` on 40 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
 | Who changed it | `created_by`, `updated_by` → `users(id) ON DELETE SET NULL` | FK | local `BY` constant per migration | Current |
 | Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; indexes `clients_name` and `sign_in_events_username` | — | Current |
 | Enumerations | `TEXT` | `CHECK (c IN (…))` with the list written out in the migration "so this migration never changes once released" (e.g. `0501_compliance.ts:21`–`:22`) | — | Current; drift risk (GAP-SC-02) |
@@ -150,7 +150,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | import | 1000–1099 | `1000_import/` | `1001_import`, `1002_plan_date_check` | `import_batches`, `import_links`, `import_changes` | `import_batches` (+2 triggers on `plan_date` in 1002) |
 | insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102) |
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
-| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
+| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
@@ -174,8 +174,8 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
-| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 55 tables |
-| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 132 keys. |
+| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 56 tables |
+| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 135 keys. |
 | 7 | Write enum lists out in the migration rather than importing them | comments in 0501, 0601, 0701, 0801, 0901; for 0801's template seed, `tests/main/schema.test.ts` (*migration 0801's template seed*) against `tests/fixtures/email-templates-0801.json` | Convention; broken once by 0801's template seed, which still imports `DEFAULT_TEMPLATES`: 0801 is left as released (OD-59 (b)) and the test pins what it seeds, so a change to the constant fails it (P1.25; GAP-SC-02) |
 | 8 | Changing a core table: in your own range, by `ALTER TABLE … ADD COLUMN` or an index (as 0410 and 0702 do) | `docs/DOMAINS.md` (shared files) | Current |
 | 9 | Describe every new table in the data dictionary (`src/shared/contracts/import-dictionary.ts`) with a `browse` level | `tests/main/import/explorer.test.ts:14` fails if a table is not described | Current |
@@ -193,7 +193,7 @@ There are no down-migrations. Recovery from a bad release is by restoring a back
 
 ### 5.1 The shape
 
-`clients.id` is the hub: 28 foreign keys point at it. `users.id` is the other: 89 foreign keys point at it — 68 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 18 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
+`clients.id` is the hub: 29 foreign keys point at it. `users.id` is the other: 90 foreign keys point at it — 69 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 18 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
 
 ```
 users ─┬─< sessions, notifications(recipient), assistant_conversations      (CASCADE: personal)
@@ -210,7 +210,7 @@ clients ─┬─< client_services, client_contacts, client_other_names, client_
          │   data_issues, notifications, ch_changes                          (CASCADE: belongs to the client)
          ├─< invoices ─< invoice_lines, receipts, wip_entries, hmrc_submission_log,
          │   aml_checks, documents, credential_consents                      (NO ACTION: kept records)
-         └─< assistant_conversations                                         (SET NULL)
+         └─< assistant_conversations, hmrc_api_log                           (SET NULL)
 ```
 
 Tables with no foreign keys at all: `app_meta`, `audit_log` (deliberately: entries outlive what they name), `backup_document_hashes`, `ch_company_state` (keyed by company number, joined to `clients.company_number`), `licence_state`, `notification_seen`, `schema_migrations`. Polymorphic references that are not foreign keys: `audit_log.entity`/`entity_id`/`client_id`, `data_issues.entity`/`entity_id`, `import_links.entity_table`/`entity_id`, `import_changes.entity_table`/`entity_id`. The import engine copes with a linked row deleted since (`src/main/import/core/engine.ts:374`, `:605`).
@@ -220,7 +220,7 @@ Tables with no foreign keys at all: `app_meta`, `audit_log` (deliberately: entri
 | ON DELETE | Count | Meaning | Examples |
 |---|---|---|---|
 | CASCADE | 27 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation; a person's sessions; an invoice's lines. |
-| SET NULL | 74 | The child stays; the link is cleared. | Who-did-it stamps; a task's deadline; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client. |
+| SET NULL | 78 | The child stays; the link is cleared. | Who-did-it stamps; a task's deadline; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client. |
 | NO ACTION | 30 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, AML checks, documents, consents); **attribution** of people on those records and on deadlines, tasks and communications; the import journal; vault key versions. |
 
 The code turns each NO ACTION refusal into a plain sentence *before* the database refuses: kept-record delete checks for clients (§7.4) and person-link checks for people (§7.5). The schema is the last line of defence (`tests/main/schema.test.ts:30`).
@@ -2015,7 +2015,7 @@ _None beyond the primary key._
 
 ### 6.9 The practice
 
-The firm itself, its references, the people who sign in, the licence and the HMRC connections. (7 tables: `firm`, `practice_identifiers`, `users`, `invites`, `licence_keys`, `licence_state`, `hmrc_connections`.)
+The firm itself, its references, the people who sign in, the licence, the HMRC connections and the HMRC API log. (8 tables: `firm`, `practice_identifiers`, `users`, `invites`, `licence_keys`, `licence_state`, `hmrc_connections`, `hmrc_api_log`.)
 
 #### 6.9.1 `firm` — The firm
 
@@ -2337,6 +2337,67 @@ Indexes:
 | `hmrc_connections_connected_by` | connected_by |  |  | Removing a person: the SET NULL finds their connections by index instead of scanning the table (R-11, `tests/main/schema-fk-index.test.ts`). |
 | `hmrc_connections_status` | environment, status |  |  | The current environment's connections by status (the refresh and the reconnect banner). |
 | `sqlite_autoindex_hmrc_connections_1` | environment, arn | yes (from UNIQUE) |  | Enforces one row per account per environment; also serves look-ups by its leading column(s). |
+
+#### 6.9.8 `hmrc_api_log` — HMRC API log
+
+| | |
+|---|---|
+| Purpose | Every HTTP attempt made to HMRC (07 §26.3, §27.2 row 1211): what was called, how it ended and how long it took, for Diagnostics, the reconciliation report and an answer to HMRC. Written by `HmrcClient` (P8.11) on every attempt, whatever the outcome. It never keeps a token, a body, a period key, a VRN or a NINO. |
+| Grain | One row per HTTP attempt; a retried call has one row per try (`attempt`). |
+| Created by | `1211_hmrc_api_log` (`src/main/db/migrations/1200_integrations/1211_hmrc_api_log.ts`, P8.10) |
+| Owning domain | integrations |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers |
+| Retention | 24 months (OD-44): rows older than that are deleted by age; rows are never changed. |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5. |
+| `requested_at` | TEXT | yes |  |  | instant, ISO 8601 UTC (not CHECKed); when the attempt was sent. |
+| `run_id` | INTEGER |  |  | none yet | The sync run that made the call, if any. No foreign key: `hmrc_sync_runs` (1221) does not exist yet. |
+| `connection_id` | INTEGER |  |  | → `hmrc_connections.id` ON DELETE SET NULL | The agent services account used; null for a call with no user token. |
+| `user_id` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who started it; always null for `BATCH_PROCESS_DIRECT`. |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE SET NULL | The client the call was about, if any. |
+| `api` | TEXT | yes |  | not empty | HMRC's API name (`vat`, `agent-authorisation`, …; `HmrcApi` in `integrations/hmrc/config.ts`). |
+| `api_version` | TEXT | yes |  | not empty | The version pinned in the `Accept` header. |
+| `method` | TEXT | yes |  | one of `GET`, `POST`, `PUT`, `DELETE` |  |
+| `path_template` | TEXT | yes |  | starts with `/`; no run of six or more digits | The path with identifiers as placeholders (`/organisations/vat/{vrn}/obligations`); the digit rule refuses a filled-in VRN or NINO. |
+| `status` | INTEGER |  |  | null or 100–599 | Null when no response came (network error or the 30 s timeout). |
+| `error_code` | TEXT |  |  | null or not empty | HMRC's error `code` (§25.3). |
+| `correlation_id` | TEXT |  |  | null or not empty | HMRC's `X-CorrelationId`, when sent. |
+| `duration_ms` | INTEGER | yes |  | ≥ 0 |  |
+| `attempt` | INTEGER | yes | `1` | ≥ 1 | 1 for the first try, then one more for each retry of the same call (§26.3). |
+| `connection_method` | TEXT | yes |  | one of `DESKTOP_APP_DIRECT`, `BATCH_PROCESS_DIRECT` | The fraud-prevention connection method (§26.4). |
+| `omitted_headers` | TEXT | yes | `'[]'` | a JSON array | The fraud-prevention header names left out or sent empty. |
+| `deprecation` | TEXT |  |  |  | HMRC's `Deprecation` header, as sent. |
+| `sunset` | TEXT |  |  |  | HMRC's `Sunset` header, as sent. |
+| `test_scenario` | TEXT |  |  | null or not empty; only in the sandbox | `Gov-Test-Scenario`. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table rules: a test scenario only in the sandbox; a batch call has no person.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `connection_id` | `hmrc_connections.id` | SET NULL | NO ACTION | The log outlives a removed connection. |
+| `user_id` | `users.id` | SET NULL | NO ACTION | The log outlives the person. |
+| `client_id` | `clients.id` | SET NULL | NO ACTION | Like the audit log, the record of calls made stays when a client is deleted; it holds no identifier of theirs. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `hmrc_api_log_client` | client_id |  |  | Deleting a client clears the link by index (R-11). |
+| `hmrc_api_log_connection` | connection_id |  |  | Removing a connection clears the link by index (R-11). |
+| `hmrc_api_log_requested` | environment, requested_at |  |  | Diagnostics' latest calls, and the 24-month pruning. |
+| `hmrc_api_log_run` | run_id |  | `run_id IS NOT NULL` | A run's calls, for the reconciliation report. |
+| `hmrc_api_log_user` | user_id |  |  | Removing a person clears the link by index (R-11). |
 
 ### 6.10 Imports
 
@@ -3105,6 +3166,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `licence_keys` | managers | Any signed-in person (`licence.keys`, `ipc/licence.ts:71`) | Manager+ (enter key, choose trial) | Never | `ipc/licence.ts` |
 | `licence_state` | never | Main process only | Licence service only | Never | `licence/store.ts` |
 | `hmrc_connections` | managers (the refresh token hidden) | Main process only today; the HMRC settings screen to come (P8.6 onwards) | The HMRC connect flow and the token refresh (P8.6), main process only; the refresh token never leaves it | Not yet: a disconnect keeps the row as `disconnected` | `db/migrations/1200_integrations/1210_hmrc_connections.ts` (schema only so far) |
+| `hmrc_api_log` | managers | Main process only today; Diagnostics to come (P8.11 onwards) | `HmrcClient` (P8.11), one row per attempt, main process only | Pruned after 24 months (OD-44); never changed | `db/migrations/1200_integrations/1211_hmrc_api_log.ts` (schema only so far) |
 | `import_batches` | managers | Manager+ (explorer); the Import screen's list: partner | Choose, preview, save the report, load the passwords, commit, undo: **partner** (OD-4 (b)) | Never | `import/service.ts` |
 | `import_links` | managers | Manager+ (explorer; snapshot hidden) | Import engine (partner commit) | Undo of the latest import | `import/service.ts`, `import/core/engine.ts` |
 | `import_changes` | managers | Manager+ (explorer; snapshots hidden) | Import engine | Never (journal) | `import/service.ts` |
