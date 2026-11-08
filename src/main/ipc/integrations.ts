@@ -10,7 +10,8 @@
  * registers Companies House red flags as a source of risk reasons; and
  * registers the register's dates (the last made-up-to date, the accounts
  * next due date, the accounting reference date) as facts for compliance's
- * deadline rules (07 §24 items 7 and 8).
+ * deadline rules (07 §24 items 7 and 8). The HMRC integration's handlers
+ * are registered from here too (./hmrc.ts, 07 §26.1).
  */
 import { DEFAULT_MODEL, MODEL_NAME, companyNumber, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
@@ -38,6 +39,7 @@ import { isReadOnly } from '../licence/gate'
 import { registerClientChangeListener } from '../records/clients'
 import { registerDeadlineFactSource } from '../records/compliance'
 import { UserFacingError } from './errors'
+import { registerHmrcHandlers } from './hmrc'
 import { record, requiredId } from './input'
 import { handle } from './registry'
 
@@ -309,4 +311,7 @@ export function registerIntegrationsHandlers(): void {
       throw err instanceof LocalAiError ? new UserFacingError('unavailable', err.message) : err
     }
   })
+
+  // ── HMRC ──────────────────────────────────────────────────────────────────
+  registerHmrcHandlers()
 }
