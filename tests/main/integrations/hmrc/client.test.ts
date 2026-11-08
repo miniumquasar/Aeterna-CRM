@@ -380,6 +380,69 @@ describe('the retry policy', () => {
   })
 })
 
+describe('PUT and DELETE', () => {
+  const INVITATION = '/agent-authorisation-test-support/invitations/{invitationId}'
+  const open = (method: HmrcCall['method']): HmrcCall => ({ api: 'agent-authorisation-test-support', method, path: INVITATION, params: { invitationId: 'CS5AK7O8FPC43' }, kind: 'interactive', userId: 3 })
+
+  it('a PUT with no body is sent with an empty one and no Content-Type; open, so no token', async () => {
+    replies.push({ status: 204 })
+    const r = await client().call(open('PUT'))
+    expect(r).toMatchObject({ status: 204, body: null, nothingHeld: false })
+    expect(sent[0].url).toBe('https://test-api.service.hmrc.gov.uk/agent-authorisation-test-support/invitations/CS5AK7O8FPC43')
+    expect(sent[0].init.method).toBe('PUT')
+    expect(sent[0].init.body).toBe('')
+    expect(sent[0].init.headers).not.toHaveProperty('Content-Type')
+    expect(sent[0].init.headers).not.toHaveProperty('Authorization')
+    expect(sent[0].init.headers.Accept).toBe('application/vnd.hmrc.1.0+json')
+    expect(tokenCalls).toBe(0)
+    expect(logRows()[0]).toMatchObject({ method: 'PUT', path_template: INVITATION, status: 204, connection_id: null })
+    expect(JSON.stringify(logRows())).not.toContain('CS5AK7O8FPC43')
+  })
+
+  it('a PUT with a body sends it as JSON', async () => {
+    replies.push({ status: 200, body: {} })
+    await client().call({ ...open('PUT'), body: { accept: true } })
+    expect(sent[0].init.body).toBe('{"accept":true}')
+    expect(sent[0].init.headers['Content-Type']).toBe('application/json')
+  })
+
+  it('a DELETE is sent with no body', async () => {
+    replies.push({ status: 204 })
+    await client().call(open('DELETE'))
+    expect(sent[0].init).toMatchObject({ method: 'DELETE' })
+    expect(sent[0].init.body).toBeUndefined()
+    expect(logRows()[0]).toMatchObject({ method: 'DELETE', status: 204 })
+  })
+
+  it.each(['PUT', 'DELETE'] as const)('a %s is a write: never retried after a 500, no answer, a 429 or a 401', async (method) => {
+    replies.push({ status: 500 })
+    expect((await failure(client().call(open(method)))).outcome).toBe('outcome-unknown')
+    replies.push({ throws: new TypeError('fetch failed') })
+    expect((await failure(client().call(open(method)))).outcome).toBe('outcome-unknown')
+    replies.push({ status: 429, body: { code: 'MESSAGE_THROTTLED_OUT', message: 'x' } })
+    expect((await failure(client().call(open(method)))).outcome).toBe('throttled')
+    replies.push({ status: 401, body: { code: 'INVALID_CREDENTIALS', message: 'x' } })
+    expect((await failure(client().call(open(method)))).outcome).toBe('failed')
+    expect(sent).toHaveLength(4)
+    expect(slept).toEqual([])
+  })
+
+  it("HMRC's 404 with no error code, a 409 and a 403 are failures with their status", async () => {
+    replies.push({ status: 404 }, { status: 409 }, { status: 403 })
+    for (const status of [404, 409, 403]) {
+      const e = await failure(client().call(open('PUT')))
+      expect(e.outcome).toBe('failed')
+      expect(e.hmrc?.status).toBe(status)
+    }
+  })
+
+  it('a blocked header set holds a write without stopping the run', async () => {
+    blocked = true
+    expect(await failure(client().call(open('DELETE')))).toMatchObject({ outcome: 'headers-blocked', stopsRun: false })
+    expect(sent).toHaveLength(0)
+  })
+})
+
 describe('backoffMs and fillPath', () => {
   it('draws from [0, min(cap, base · 2^retry))', () => {
     expect(backoffMs(0, () => 0)).toBe(0)

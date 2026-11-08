@@ -41,9 +41,12 @@ type ElectronModule = typeof ElectronApi
 
 // ── The transport ────────────────────────────────────────────────────────────
 
+/** The HTTP methods HMRC's APIs use: GET to read, POST to submit, and PUT and DELETE for Agent Authorisation Test Support (07 §26.2 item 5). */
+export type HmrcMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
 /** What one HMRC request may say; the method, headers, body and the caller's timeout signal. */
 export interface HmrcRequestInit {
-  method: 'GET' | 'POST'
+  method: HmrcMethod
   headers: Record<string, string>
   body?: string
   signal?: AbortSignal
