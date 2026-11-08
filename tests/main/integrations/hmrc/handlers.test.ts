@@ -59,7 +59,7 @@ function practice(): Kit {
   const { db } = createTestDb()
   const c = clock('2026-11-02')
   setLicenceService(makeService({ db, trusted: { 0: v.publicKey }, clock: c }).service)
-  saveSettings(db, actorFor('partner'), CREDENTIALS, c.now)
+  saveSettings(db, actorFor('partner'), CREDENTIALS, c.now, { development: true })
   const ipc = createTestIpc(db, { now: c })
   ipc.deps.isReadOnly = isReadOnly
   const kit: Kit = {
