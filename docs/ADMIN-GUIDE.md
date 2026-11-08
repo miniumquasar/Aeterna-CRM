@@ -6,8 +6,8 @@ For the partner or manager who looks after the practice's installation: people a
 
 | Role | Sees | Changes | Also |
 |---|---|---|---|
-| Partner | Everything | Everything | Invites and removes people, unlocks accounts, deletes records the practice must keep (invoices, receipts, HMRC submissions, AML records, documents, WIP), the vault, the licence |
-| Manager | Every client | Every client and record | Assigns clients, email and Companies House settings, backups |
+| Partner | Everything | Everything | Invites and removes people, unlocks accounts, imports the master workbook (its preview, report and passwords too), deletes records the practice must keep (invoices, receipts, HMRC submissions, AML records, documents, WIP), restores backups and prints the recovery sheet, sets up the vault (its passphrase, its sheet and whether government sign-ins are stored), and everything a manager does |
+| Manager | Every client | Every client and record | Assigns clients, email and Companies House settings, backups, enters licence keys, uses the vault (unlocks it, stores and reveals logins, records or withdraws a client's permission) |
 | Staff | The clients assigned to them | Those clients' records | |
 
 ## 2. People — Settings → People (partners)
@@ -26,13 +26,13 @@ A backup is a verified copy of the encrypted database and every stored document.
 - **Restoring:** Settings → Backups → *Restore…* on the same computer; on a new computer, *Restore from a backup* on the setup wizard's first screen, with the backup and the recovery sheet. A restore is staged and swapped in at the next start, so a backup made first always lets you go back. If the key file is missing or damaged, the app opens an unlock page where the key is typed from the sheet.
 - **A restore drill:** once the practice is set up, restore the newest backup on a spare PC from the backup folder and the sheet alone. If that works, you are protected.
 
-## 4. The vault — Settings → Vault (partners)
+## 4. The vault — Settings → Vault (partners); a client's References tab and Practice details (partners and managers)
 
-The vault holds clients' government sign-ins and codes (HMRC, Companies House and the rest), sealed with a passphrase the app never stores. Set it up once, with its one chance to print the passphrase sheet; seal that sheet apart from the recovery sheet. Opening the vault asks for the passphrase; changing it reseals every entry at once. A lost passphrase means the stored sign-ins are gone — the clients' own services issue new ones; nothing else in the practice is affected.
+The vault holds clients' government sign-ins and codes (HMRC, Companies House and the rest), sealed with a passphrase the app never stores. A partner sets it up once in Settings → Vault, with its one chance to print the passphrase sheet; seal that sheet apart from the recovery sheet. Only a partner changes the passphrase, prints its sheet, switches storing government sign-ins on or off, and records permission for several clients at once. Partners and managers open the vault with the passphrase, store, reveal and remove logins, and record or withdraw a client's permission, on the client's References tab (the practice's own logins on Practice details); staff don't see stored logins. Changing the passphrase reseals every entry at once. A lost passphrase means the stored sign-ins are gone — the clients' own services issue new ones; nothing else in the practice is affected.
 
-## 5. The licence — Settings → Licence
+## 5. The licence — Settings → Licence (partners and managers enter the key)
 
-Every new installation has a 60-day free trial with every feature. A licence is one per firm, on any number of the firm's PCs, for £175 a year; the key names the firm and the days it covers, and is checked on the PC with no internet connection.
+Everyone sees the licence; a partner or a manager enters the key or chooses the free trial. Every new installation has a 60-day free trial with every feature. A licence is one per firm, on any number of the firm's PCs, for £175 a year; the key names the firm and the days it covers, and is checked on the PC with no internet connection.
 
 - Enter the key on every PC (the same key). The licensed firm's name shows in the title bar, on reports and on exports.
 - From 30 days before the end a banner and a daily notification remind you. After the end there are 3 days of grace, then the app is read-only: everything can still be viewed, printed, exported and backed up, and settings, people and the licence can still be changed, but nothing else can be added or changed until a key is entered.

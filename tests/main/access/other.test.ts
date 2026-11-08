@@ -4,14 +4,17 @@
  * activity.day, calendar.range, risk.*, forecast.get, reports.*,
  * companiesHouse.* and assistant.* channels, called as a member of staff
  * the client isn't assigned to, as the one it is, as a manager and as a
- * partner (proveClientScoping(), tests/helpers/access.ts). What a call
+ * partner (proveClientScoping(), tests/helpers/access.ts). Forecast and
+ * Reports are for managers and partners (OD-3 (a)), so both members of staff
+ * are refused them. What a call
  * needs is arranged on the client through the channels, signed in as a
  * partner, except a deadline whose dates a test chooses and a change
  * Companies House noticed, written to their tables as the rules and the
  * watch write them.
  *
  * The workbook import is the made-up master workbook (tests/fixtures), on
- * its own day, for managers and partners only; the file dialog, the save
+ * its own day, for partners only (OD-4 (b)), so both members of staff and
+ * the manager are refused every import channel; the file dialog, the save
  * dialog and the PDF printer are stand-ins; Companies House is a stand-in
  * answering from hand-written fixtures; the assistant's model is a stand-in
  * Ollama on this PC; and the vault's key is derived cheaply. Nothing here
@@ -140,7 +143,7 @@ function saveDialog(extension: string): string {
 
 const savedHas = (r: { saved: boolean; path: string | null }, text: string): boolean => r.saved && r.path !== null && readFileSync(r.path, 'utf8').includes(text)
 
-// ── The workbook import: managers and partners ──
+// ── The workbook import: partners only (OD-4 (b)) ──
 
 /** The workbook chosen through the stand-in file dialog. */
 const chosen = async (k: ScopeKit): Promise<string> => {
@@ -207,7 +210,7 @@ const conversation = async (k: ScopeKit): Promise<number> => (await seed(k, 'ass
 
 proveClientScoping({
   // ── The workbook import ──
-  'import.preview': { arrange: async (k) => ({ token: await chosen(k) }), shows: 'refused', minRole: 'manager', at: AT_THE_WORKBOOK },
+  'import.preview': { arrange: async (k) => ({ token: await chosen(k) }), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
   'import.commit': { arrange: (k) => previewed(k), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
   'import.undo': { arrange: async (k) => ({ batchId: (await imported(k)).batchId }), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
   'import.saveReport': {
@@ -217,17 +220,17 @@ proveClientScoping({
       return { token }
     },
     shows: 'refused',
-    minRole: 'manager',
+    minRole: 'partner',
     at: AT_THE_WORKBOOK
   },
-  'import.previewPasswords': { arrange: async (k) => ({ token: (await imported(k)).token }), shows: 'refused', minRole: 'manager', at: AT_THE_WORKBOOK },
+  'import.previewPasswords': { arrange: async (k) => ({ token: (await imported(k)).token }), shows: 'refused', minRole: 'partner', at: AT_THE_WORKBOOK },
   'import.loadPasswords': {
     arrange: async (k) => {
       const { token } = await imported(k)
       return { token, fingerprint: (await seed(k, 'import.previewPasswords', { token })).preview.fingerprint }
     },
     shows: 'refused',
-    minRole: 'manager',
+    minRole: 'partner',
     at: AT_THE_WORKBOOK
   },
 
@@ -262,7 +265,7 @@ proveClientScoping({
     shows: (range, k) => range.deadlines.some((d) => d.client.id === k.clientId) && range.tasks.some((t) => t.client?.id === k.clientId)
   },
 
-  // ── Risk, Forecast and Reports: staff see their own clients ──
+  // ── Risk: staff see their own clients; Forecast and Reports: managers and partners (OD-3 (a)) ──
   'risk.report': { arrange: () => undefined, shows: (report, k) => report.rows.some((r) => r.client.id === k.clientId) },
   'risk.exportCsv': {
     arrange: (k) => {
@@ -277,20 +280,23 @@ proveClientScoping({
       await accounts(k)
       return {}
     },
-    shows: (forecast) => forecast.workload.byMonth.some((n) => n > 0)
+    shows: (forecast) => forecast.workload.byMonth.some((n) => n > 0),
+    minRole: 'manager'
   },
   'reports.practice': {
     arrange: async (k) => {
       await owing(k)
     },
-    shows: (report, k) => report.money.topOwing.some((o) => o.client.id === k.clientId)
+    shows: (report, k) => report.money.topOwing.some((o) => o.client.id === k.clientId),
+    minRole: 'manager'
   },
   'reports.exportPdf': {
     arrange: async (k) => {
       await owing(k)
       saveDialog('pdf')
     },
-    shows: (r, k) => savedHas(r, nameOf(k))
+    shows: (r, k) => savedHas(r, nameOf(k)),
+    minRole: 'manager'
   },
 
   // ── Companies House for a client ──
@@ -360,15 +366,16 @@ describe('client scoping, by a second route', () => {
       at: '2026-10-30T15:00:00Z'
     }))
 
-  // Sam's own deadline, asked for by name: the outsider's Forecast is his own clients' whoever he asks about.
-  it('forecast.get keeps a member of staff to the clients assigned to them when asking for someone else’s work', () =>
+  // Sam's own deadline, asked for by name: a member of staff is refused the Forecast whoever they ask about, and a manager or a partner sees Sam's work.
+  it('forecast.get refuses a member of staff even when asking for someone else’s work', () =>
     checkClientScoping('forecast.get', {
       arrange: async (k) => {
         const id = await accounts(k)
         await seed(k, 'deadlines.assign', { ids: [id], userId: actorFor('staff').id })
         return { whose: `person:${actorFor('staff').id}` }
       },
-      shows: (forecast) => forecast.workload.byMonth.some((n) => n > 0)
+      shows: (forecast) => forecast.workload.byMonth.some((n) => n > 0),
+      minRole: 'manager'
     }))
 
   it('assistant.chat looks the client up with the person’s own access', () =>

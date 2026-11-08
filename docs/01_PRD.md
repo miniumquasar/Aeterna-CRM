@@ -66,7 +66,7 @@ There is no web server, no HTTP API and no multi-tenant database. The equivalent
 | Client SDK surface | One bridge, `window.aeterna` (`invoke`, `on`, `info`), via `contextBridge.exposeInMainWorld` (`src/preload/index.ts:53`); `contextIsolation`, `sandbox`, no Node in the page, `webSecurity` on (`src/main/app/window.ts:125-129`) | Current |
 | Outbound link policy | `isAllowedExternalUrl()` (`src/main/app/external-links.ts`): `mailto:`, `https://wa.me/`, and HTTPS to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains; no credentials or ports in the URL | Current |
 | Egress allow-list for server calls | Each integration hard-codes its own host (Companies House, Microsoft Graph, Resend, Ollama); SMTP goes to the host the firm enters. One register, `src/main/app/egress.ts`, lists every destination, and a test fails on a network call or host it doesn't list (P2.7) | Current (by construction and test); see `04_TRD` §10.1 |
-| Route guards | Each route and settings section has a `minRole` (`src/renderer/src/navigation/routes.ts`, `screens/settings/sections.ts`). These are **presentation only**; the main process is authoritative and, for Forecast, Reports and Security, serves a member of staff a view scoped to their own clients rather than refusing (`src/main/records/analytics/forecast.ts:99`, `practice-report.ts:37`, `security.ts:220`) | Current (see GAP-05) |
+| Route guards | Each route and settings section has a `minRole` (`src/renderer/src/navigation/routes.ts`, `screens/settings/sections.ts`). These are **presentation only**; the main process is authoritative. Forecast, Reports and Security refuse a member of staff in the main process, as their routes do (`src/main/ipc/analytics.ts`, OD-3 (a), P1.51, P1.51a); Import refuses a manager and a member of staff, as its route and Settings → Import do (`src/main/import/service.ts`, OD-4 (b), P1.52) | Current (GAP-05 and GAP-08 closed) |
 
 ---
 
@@ -114,20 +114,21 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Delete a document | — | — | Yes | `documents.ts:319` |
 | Email settings, test email, Microsoft 365 sign-in | — | Yes | Yes | `src/main/email/service.ts:134-450` |
 | Practice identifiers (firm references) | View | Change | Change | `src/main/references/practice.ts:118`, `:193` |
-| Vault: unlock, store and reveal logins, record or withdraw a client's permission | — | Yes | Yes | `src/main/references/vault.ts:341`, `:563`, `:636`, `:840-947` |
+| Vault: unlock, store and reveal logins, record or withdraw a client's permission (OD-5 (a)) | — | Yes | Yes | `src/main/references/vault.ts:341`, `:563`, `:636`, `:840-947` |
 | Vault: set up, switch government sign-ins on/off, change passphrase, print passphrase sheet, bulk permission | — | — | Yes | `vault.ts:292`, `:360`, `:399`, `:472`, `:592` |
 | People: invite, change role, access, unlock, reset password, remove, idle policy | — | — | Yes | `src/main/auth/people.ts:92`, `invites.ts:116-175` |
 | Firm details | View | Change | Change | `src/main/auth/firm.ts:127` |
 | Backups: see, make, test, change settings and folder | — | Yes | Yes | `src/main/ipc/backup.ts:212-276` |
 | Delete a backup; restore; save or print the recovery sheet | — | — | Yes (restore and sheet need the password re-entered within 5 minutes) | `backup.ts:244`, `:288-289`, `:430-431`; `REAUTH_MINUTES` |
-| Enter a licence key; choose the trial | — | Yes | Yes | `src/main/ipc/licence.ts:78-95` |
+| Enter a licence key; choose the trial; paste a key from the clipboard (OD-5 (a)) | — | Yes | Yes | `src/main/ipc/licence.ts:77-104` |
 | Companies House settings, key test, start a check | — | Yes | Yes | `src/main/ipc/integrations.ts:172-192` |
 | Assistant model choice and download | — | Yes | Yes | `integrations.ts:260-273` |
 | Read others' assistant conversations | — | Yes | Yes | `assistant/chat.ts:107` |
-| Preview an import; save the report; load workbook passwords | — | Yes | Yes | `src/main/import/service.ts:81-161` |
-| Commit or undo an import | — | — | Yes | `import/service.ts:108`, `:124` |
+| Choose and preview an import, save its report, load the workbook's passwords; commit or undo an import (OD-4 (b)) | — | — | Yes | `src/main/import/service.ts` (every `import.*` channel but `import.status`, which tells a manager or staff they can do nothing and lists no imports) |
 | Practice notification settings | — | Yes | Yes | `insights/notifications.ts:224` |
 | Open the data folder; read crash reports | — | Yes | Yes | `src/main/ipc/system.ts:93`, `:102` |
+| See the Forecast; see the practice report and save it as a PDF (OD-3 (a)) | — | Yes | Yes | `src/main/ipc/analytics.ts` (`forecast.get`, `reports.practice`, `reports.exportPdf`) |
+| See Security: its overview and the sign-in history (OD-3 (a)) | — | Yes | Yes | `src/main/ipc/analytics.ts` (`security.overview`, `security.signIns`) |
 | Finish setup | — | — | Yes | `src/main/auth/service.ts:276` |
 
 Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contracts/auth.ts:463`) is required to restore a backup, print the recovery sheet, change the vault passphrase, print the passphrase sheet and set a temporary password (`src/main/ipc/backup.ts:289,431`, `references.ts:120,127`, `auth.ts:170`).
@@ -156,9 +157,9 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Change the accounting period | — | Yes | Yes; a period over 18 months, or a second extension within 5 years, partner only with the recorded exception | `accountingPeriods.*` (P7.49) |
 | Set or clear `ceased_on` and `trading_ceased_on` | — | Only through *Stop deadlines…* and its undo | Same | Refused by `clients.update` (P7.39) |
 
-**GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` says the partner owns "the licence" (`src/shared/contracts/auth.ts:475`) and `docs/ADMIN-GUIDE.md` §1 and §4 present the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above), while Settings → Vault itself is `minRole: 'partner'` (`src/renderer/src/screens/settings/sections.ts:51`). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same.
+**GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` said the partner owns "the licence" (`src/shared/contracts/auth.ts:475` before P1.53) and `docs/ADMIN-GUIDE.md` §1 and §4 presented the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above), while Settings → Vault itself is `minRole: 'partner'` (`src/renderer/src/screens/settings/sections.ts:51`). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same. **Decided (OD-5 (a)) and done (P1.53): the words follow the code.** Partners and managers enter licence keys, choose the trial and use the vault (unlock it, store, reveal and remove logins, record or withdraw a client's permission, on a client's References tab and Practice details); setting the vault up, its passphrase and sheet and the government sign-in switch are a partner's, and with where the vault stands they are what Settings → Vault holds, so its `minRole: 'partner'` stays; so is recording permission for several clients at once (Import's passwords panel). `ROLE_DESCRIPTIONS` gives a manager "enters licence keys and uses the vault" and a partner "setting up the vault" (`src/shared/contracts/auth.ts`), and the admin guide §1, §4 and §5 say the same. `tests/main/licence/handlers.test.ts` pins every way a key is entered by role, with the role words; `tests/main/references/vault.test.ts` pins the vault's split.
 
-**GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested.
+**GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested. **Decided (OD-3 (a)) and done: the handlers refuse staff.** Security's do (P1.51, pinned by `tests/main/analytics/security.test.ts`), and so do Forecast's and Reports' (P1.51a, pinned by `tests/main/analytics/practice-report.test.ts` and the scoping fixtures in `tests/main/access/other.test.ts`, which refuse both members of staff). The records functions keep their own-scope branch for staff (`forecast.ts:99`, `practice-report.ts:37`, `security.ts:220`), unreachable through the registry.
 
 ---
 
@@ -370,6 +371,7 @@ Acceptance criteria:
 - Storing government sign-ins is a per-firm switch, off on a fresh install; a client's sign-in is stored only while their permission is recorded; withdrawing permission deletes that client's sign-ins at once, with no key needed and even while read-only (`vault.withdrawConsent`, `allowWhenReadOnly`).
 - Every reveal is audited, with a "client present" tick for a client's government sign-in; secret values never enter the log.
 - The passphrase sheet can be printed once, shortly after the passphrase is chosen; a lost passphrase means the stored secrets are gone (by design).
+- Roles (OD-5 (a), §3.2): partners and managers unlock the vault, store, reveal and remove logins and record or withdraw a client's permission; only a partner sets the vault up, changes its passphrase, prints its sheet and switches government sign-ins on or off (Settings → Vault, `minRole: 'partner'`), and records permission for several clients at once (Import's passwords panel); staff see no stored logins.
 
 ### 4.11 import — master workbook, data explorer
 
@@ -393,7 +395,7 @@ Acceptance criteria:
 - Data explorer: only tables in the data dictionary; hidden columns never leave the main process; sealed columns leave as "held" or null; masked columns leave as their last two characters and can't be searched or sorted; staff see their own clients' rows (`src/main/import/explorer.ts`).
 - **Target (Phase 5; `docs/07_Onboarding_Corrections.md`).** Held rows live in `import_held_rows`, sealed, with a retention date (OD-20) and the states held / attributed / discarded / expired; showing one needs a recent password re-entry and is audited without the value; discarding works while read-only. Historic periods are `deadlines` rows with `historic = 1`, hidden by `openWhere()`. An omission set (clients, optional sheets) is bound into the plan fingerprint and recorded on the batch. The workbook's logins can be loaded from any workbook, with no import preview (P5.29). Security model: `07_Onboarding_Corrections.md` §10.
 - **GAP-15.** Of what the import leaves out, two kinds (unattributed email addresses, historic open periods) are dropped with no way to recover them in the app, and two (passwords, login IDs) were reachable only in the render after a commit (since P3.94a, also under the report before Import once an import is in place) while the report says they are "never part of the import" (`src/main/import/adapters/master-workbook.ts:775-776`, `:808-819`; `src/main/import/core/project.ts:216-219`; `src/renderer/src/screens/import/ImportFlow.tsx:184-201`). **Required:** the correction area of `07_Onboarding_Corrections.md` (Phase 5) and the wording fixes P3.111a and P3.111b (the reachability fix, P3.94a, is done).
-- **GAP-08.** The Import route and Settings → Import are partner-only (`routes.ts`, `sections.ts`), while preview and report are allowed to managers in the main process (`import/service.ts:81-131`); managers cannot reach a capability the code grants them. **Required:** one rule.
+- **GAP-08.** The Import route and Settings → Import are partner-only (`routes.ts`, `sections.ts`), while preview and report were allowed to managers in the main process (`import/service.ts:81-131`); managers could not reach a capability the code granted them. **Required:** one rule. **Decided (OD-4 (b)) and done (P1.52):** Import is for partners. Choosing a workbook, its preview, saving the report and loading its passwords refuse a manager as commit and undo do, before any dialog opens, and `import.status` gives a manager no imports and nothing to do, as it does staff (pinned by `tests/main/import/ipc.test.ts` and the import fixtures in `tests/main/access/other.test.ts`). The references domain's own loader keeps its manager floor (`src/main/references/workbook.ts`), reached only through Import. The contract's `can.preview` and the Import flow's words for anyone but a partner say the same (P1.52a).
 
 ### 4.12 insights — Home, activity, notifications, calendar
 
@@ -422,9 +424,9 @@ Acceptance criteria:
 
 Acceptance criteria:
 - Risk score out of 100 from fixed points (`RISK_POINTS`, `src/shared/contracts/analytics.ts:40-62`): overdue deadlines 15 + 5 each more (35 max) + 10 if the oldest is over 90 days; strike-off 35; non-active company status 30; Companies House accounts overdue 15, confirmation overdue 10; fees overdue 10 (+6 over 90 days); AML missing 8, incomplete 6, review overdue 6, high risk 8; no engagement letter 5; no 64-8 3; authorisation expired 6, expiring 3; issues 3 per error, 1 per warning (8 max). Bands: high ≥ 45, medium ≥ 25, low > 0, clear 0 (`RISK_THRESHOLDS`). Each reason links to where it is dealt with. CSV export, audited, open while read-only (`src/main/ipc/analytics.ts`).
-- Forecast over 3, 6 or 12 months (`FORECAST_MONTH_CHOICES`): deadlines by month, kind and person; tasks; unbilled WIP; expected fees from active services by frequency (spread so twelve months add up exactly); owed now, falling due, received (`forecast.ts`). Staff see their own clients.
-- Practice report from real records only; PDF names the licensed firm on every page (`practice-report.ts`); file name carries the holder (`licensedFileName`).
-- Security overview: database, licence, backups, recovery sheet, vault, audit chain (check cached ten minutes), your sign-in, people, sign-in history over 7, 30, 90 or 365 days (staff their own; partners and managers everyone's) (`security.ts`; `SIGN_IN_DAY_CHOICES`).
+- Forecast over 3, 6 or 12 months (`FORECAST_MONTH_CHOICES`): deadlines by month, kind and person; tasks; unbilled WIP; expected fees from active services by frequency (spread so twelve months add up exactly); owed now, falling due, received (`forecast.ts`). For managers and partners; staff are refused (OD-3 (a)).
+- Practice report from real records only; PDF names the licensed firm on every page (`practice-report.ts`); file name carries the holder (`licensedFileName`). For managers and partners; staff are refused (OD-3 (a)).
+- Security overview: database, licence, backups, recovery sheet, vault, audit chain (check cached ten minutes), your sign-in, people, sign-in history over 7, 30, 90 or 365 days, everyone's (`security.ts`; `SIGN_IN_DAY_CHOICES`). For managers and partners; staff are refused (OD-3 (a)).
 
 ### 4.14 integrations — Companies House, HMRC and the assistant
 
@@ -707,7 +709,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-15 | Comms | SMTP, Microsoft 365 and Resend sending tested only against stand-ins | Reported |
 | KL-16 | Comms | No drag-and-drop for adding documents | Reported |
 | KL-17 | References | The vault's idle lock is checked lazily; the lock is recorded in the audit log only at the next touch | Reported |
-| KL-18 | Import | Import route is partner-only, so managers can't reach preview | Verified: `routes.ts` (GAP-08) |
+| KL-18 | Import | Import is for partners only: a manager can't preview the workbook or load its passwords (OD-4 (b)) | Verified: `routes.ts`, `import/service.ts` (GAP-08 closed, P1.52) |
 | KL-19 | Import | Historic periods without a filing date are left out; "filed" with no date is imported as filed on the due date | Reported; the first half is retired by P5.5 (`docs/07_Onboarding_Corrections.md` §6) |
 | KL-20 | Import | Data explorer shows client id, not name | Reported |
 | KL-21 | Import | Only the most recent import can be undone | Verified: `src/main/import/core/engine.ts:585` |
@@ -734,13 +736,13 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | ID | Gap | Required |
 |---|---|---|
 | GAP-01 | Vendor legal entity not recorded; EULA and privacy notice are drafts | Confirm entity; record it; solicitor review |
-| GAP-02 | Admin guide and `ROLE_DESCRIPTIONS` say licence and vault are partner matters; code allows managers | One rule in code and documents |
+| GAP-02 | Admin guide and `ROLE_DESCRIPTIONS` said licence and vault are partner matters; code allows managers | One rule in code and documents: done, the words follow the code (OD-5 (a); P1.53) |
 | GAP-03 | No automated accessibility check | WCAG 2.2 AA check in the smoke run |
 | GAP-04 | What's new says five colour themes; eight ship | Correct `guides.ts` |
-| GAP-05 | Forecast, Reports, Security: manager route, staff-scoped handlers | One rule, tested |
+| GAP-05 | Forecast, Reports, Security: manager route, staff-scoped handlers | One rule, tested: done, the handlers refuse staff (OD-3 (a); P1.51, P1.51a) |
 | GAP-06 | No second factor | Optional TOTP sign-in (OD-33 (b); P8.95–P8.95d); with P8.95e it also closes GAP-21 |
 | GAP-07 | Client fee not settable through handlers | Add to `ClientInput` or drop the fallback |
-| GAP-08 | Import route partner-only; preview manager-allowed | One rule |
+| GAP-08 | Import route partner-only; preview manager-allowed | One rule: done, main refuses managers (OD-4 (b); P1.52) |
 | GAP-09 | No cross-installation view of crashes or problems | Opt-in support bundle |
 | GAP-10 | Refund policy not set | Decide and publish |
 | GAP-11 | Read-only refuses several settings the policy says stay open | Align flags or policy text |

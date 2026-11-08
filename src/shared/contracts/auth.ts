@@ -471,9 +471,16 @@ export const REAUTH_REQUIRED_FIELD = 'reauth'
 export const INVITE_EXPIRY_CHOICES = [1, 3, 7, 14, 30] as const
 export const DEFAULT_INVITE_DAYS = 7
 
+/**
+ * What each role may do, as People's invitation and person dialogs say it.
+ * The words follow the main process (OD-5 (a)): partners and managers both
+ * enter licence keys and use the vault (unlock it, store and reveal logins,
+ * record a client's permission); setting the vault up, its passphrase and its
+ * sheet are a partner's, as are people, the import and deleting kept records.
+ */
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  partner: 'Everything, including people, the vault, deleting kept records and the licence',
-  manager: 'Every client and the practice’s work; assigns clients and changes most settings',
+  partner: 'Everything, including people, importing the workbook, setting up the vault and deleting kept records',
+  manager: 'Every client and the practice’s work; assigns clients, changes most settings, enters licence keys and uses the vault',
   staff: 'The clients assigned to them, and those clients’ records'
 }
 

@@ -40,8 +40,8 @@ The screen-by-screen state machine of AETERNA CRM: how the process starts, how t
 
 | Persona | Who | Where in code | What they reach |
 |---|---|---|---|
-| Partner | A partner at a small UK accounting practice | `src/shared/domain/roles.ts` (`ROLES`, rank 3) | Everything. Only role that sees Import, Settings → People, Vault and Import sections, deletes kept records, restores backups, prints the recovery sheet. `ROLE_DESCRIPTIONS.partner` in `src/shared/contracts/auth.ts`: "Everything, including people, the vault, deleting kept records and the licence". |
-| Manager | A manager at the practice | `roles.ts` (rank 2) | Every client; Forecast, Reports, Security, Data explorer; most settings; enters licence keys. `ROLE_DESCRIPTIONS.manager`: "Every client and the practice’s work; assigns clients and changes most settings". |
+| Partner | A partner at a small UK accounting practice | `src/shared/domain/roles.ts` (`ROLES`, rank 3) | Everything. Only role that sees Import, Settings → People, Vault and Import sections, deletes kept records, restores backups, prints the recovery sheet. `ROLE_DESCRIPTIONS.partner` in `src/shared/contracts/auth.ts`: "Everything, including people, importing the workbook, setting up the vault and deleting kept records". |
+| Manager | A manager at the practice | `roles.ts` (rank 2) | Every client; Forecast, Reports, Security, Data explorer; most settings; enters licence keys and uses the vault on a client's References tab and Practice details (OD-5 (a)). `ROLE_DESCRIPTIONS.manager`: "Every client and the practice’s work; assigns clients, changes most settings, enters licence keys and uses the vault". |
 | Staff | A member of staff | `roles.ts` (rank 1) | The clients assigned to them and those clients’ records. `ROLE_DESCRIPTIONS.staff`. |
 | Vendor | Bitopi, who issues the yearly licence keys. The code names the vendor only as `Bitopi` (`src/shared/product.ts`); the legal entity (given in the brief as Bitopi Services Limited) is not recorded in the repository, so it is unverified here (`docs/01_PRD.md` GAP-01) | `tools/licence-generator/` (never shipped in the app: `electron-builder.yml` `files` lists only `out/**/*`, to which electron-builder adds `package.json` and the production `node_modules`) | Not a user of the app. Reaches the app only through a signed key typed or pasted on the Licence screen (§7). |
 
@@ -831,12 +831,12 @@ Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_f
 
 | Aspect | Detail | Status |
 |---|---|---|
-| Channels | `import.status`, `import.chooseFile`, `import.preview`, `import.commit`, `import.saveReport` (allowed read-only), `import.undo`; passwords panel `import.previewPasswords`, `import.loadPasswords`, `vault.recordConsents`, `vault.status`, `vault.unlock` | current |
+| Channels | `import.status`, `import.chooseFile`, `import.preview`, `import.commit`, `import.saveReport` (allowed read-only), `import.undo`; passwords panel `import.previewPasswords`, `import.loadPasswords`, `vault.recordConsents`, `vault.status`, `vault.unlock`. Every `import.*` channel but `import.status` refuses a manager and staff in the main process, as the route does (OD-4 (b), P1.52) | current |
 | Actions | **Data explorer**; **Choose the workbook…** / **Choose another file…**; **Import** (only after the report); **Save the report…**; **Try again**; undo the most recent batch (confirm) | current |
 | The workbook’s passwords | **Preview the passwords**, then **Load** (`PasswordsPanel`), for a recognised workbook: after the commit, below the done notice; or, once an import is in place (`import.status` `imported`), under the report before Import (not while Import runs), so the logins can be loaded without importing again (P3.94a). Before Import, a line counts the clients, if any, that the import adds or matches for the first time, whose logins may show as “No client matched” until the workbook is imported. A new file or a commit starts the panel afresh. While AETERNA CRM is read-only, a `ReadOnlyNote` at the top of the panel says the passwords can't be loaded or permission recorded, and leads to the Licence screen (`ImportFlow.tsx:192`); **Preview the passwords** still works, being a read. The setup step's flow shows it only after its own commit | current |
 | Transitions | `data`; `settings { section: 'vault' }` | current |
 | Loading | "Reading the import’s status…"; "Reading and checking the workbook… a large one takes a minute." | current |
-| Empty | Tiles say "None from the workbook yet" / "Nothing imported yet"; the batch list's own empty state | current |
+| Empty | Tiles say "None from the workbook yet" / "Nothing imported yet"; the batch list's own empty state. Anyone but a partner (`import.status` `can.preview` false, OD-4 (b)) gets `QuietEmpty` "A partner imports the master workbook" — "Only a partner can read the workbook, check its report and import it. …" — and nothing to choose (P1.52a) | current |
 | Error | `LoadProblem` "The import’s status couldn’t be read" with Try again; a failed read offers **Try again** in the flow | current |
 
 ### 11.19 `data` — Data explorer (managers)
@@ -1135,6 +1135,6 @@ stateDiagram-v2
 
 | Topic | Observation | Source |
 |---|---|---|
-| Forecast and Reports for staff | The services return `scope: 'own'` for a person who sees only their clients, and both screens word their subtitle for it, but both routes require `manager`. | `ForecastScreen.tsx`, `ReportsScreen.tsx`, `routes.ts` |
+| Forecast and Reports for staff | Settled by OD-3 (a): both routes require `manager` and the main process refuses staff (`src/main/ipc/analytics.ts`, P1.51a). The services still return `scope: 'own'` for a person who sees only their clients, and both screens word their subtitle for it, but no member of staff reaches either. | `ForecastScreen.tsx`, `ReportsScreen.tsx`, `routes.ts`, `src/main/ipc/analytics.ts` |
 | Signed-in non-partner during unfinished setup | Goes straight to the shell (the Gate sends only a partner to the wizard). Whether a manager or staff member should see a "setup not finished" notice is not specified. | `App.tsx` |
 | Unauthorised route message | "Ask a partner if you need it." offers no way back; Back (Alt ←) and the sidebar remain. | `AppShell.tsx` |

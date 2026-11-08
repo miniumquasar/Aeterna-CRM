@@ -6,8 +6,14 @@
  * here agrees with the screen it links to. Exports (the risk list as CSV,
  * the practice report as a PDF) stay open while the app is read-only and
  * are recorded in the audit log.
+ *
+ * Forecast, Reports and Security are for managers and partners, as their
+ * routes are (OD-3 (a), GAP-05): the forecast, the practice report and its
+ * PDF, the Security overview and the sign-in history refuse a member of
+ * staff here. Risk is open to staff, scoped to their own clients.
  */
 import { recordChange } from '../access/audit'
+import { requireRole } from '../access/policy'
 import { firmName } from '../auth'
 import { backupPlatform } from '../backup/platform'
 import { licensedFileName } from '../licence/gate'
@@ -34,9 +40,9 @@ export function registerAnalyticsHandlers(): void {
     recordChange(ctx.db, actor, { action: 'risk.exportCsv', entity: 'risk_report', summary: `Saved the risk list (${report.rows.length === 1 ? '1 client' : `${report.rows.length.toLocaleString('en-GB')} clients`}) as CSV`, after: { path: target, clients: report.rows.length } }, now)
     return { saved: true, path: target, clients: report.rows.length }
   })
-  handle('forecast.get', (req, ctx) => forecast(ctx.db, ctx.requireActor(), req, ctx.now()))
-  handle('reports.practice', (_req, ctx) => practiceReport(ctx.db, ctx.requireActor(), ctx.now()))
-  handle('reports.exportPdf', (_req, ctx) => exportPracticeReport(ctx.db, ctx.requireActor(), backupPlatform(), ctx.now()))
-  handle('security.overview', (_req, ctx) => securityOverview(ctx.db, ctx.requireActor(), ctx.now()))
-  handle('security.signIns', (req, ctx) => signInHistory(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('forecast.get', (req, ctx) => forecast(ctx.db, requireRole(ctx.actor, 'manager', 'see the Forecast'), req, ctx.now()))
+  handle('reports.practice', (_req, ctx) => practiceReport(ctx.db, requireRole(ctx.actor, 'manager', 'see the practice report'), ctx.now()))
+  handle('reports.exportPdf', (_req, ctx) => exportPracticeReport(ctx.db, requireRole(ctx.actor, 'manager', 'save the practice report as a PDF'), backupPlatform(), ctx.now()))
+  handle('security.overview', (_req, ctx) => securityOverview(ctx.db, requireRole(ctx.actor, 'manager', 'see the Security overview'), ctx.now()))
+  handle('security.signIns', (req, ctx) => signInHistory(ctx.db, requireRole(ctx.actor, 'manager', 'see the sign-in history'), req, ctx.now()))
 }

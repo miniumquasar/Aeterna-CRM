@@ -4,6 +4,10 @@
  * the dry run; the commit of exactly what was previewed; undo; saving the
  * report; and the workbook's passwords, handed to the vault's loader after
  * the clients' permission.
+ *
+ * Import is for partners (OD-4 (b)), as its route and Settings → Import are:
+ * every channel here but the status refuses a manager or a member of staff,
+ * and the status tells them they can do nothing and lists no imports.
  */
 import { writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
@@ -60,11 +64,10 @@ export function importDone(db: Db): boolean {
 }
 
 export function importStatus(db: Db, actor: Actor): ImportStatus {
-  const canPreview = roleAtLeast(actor.role, 'manager')
-  const canCommit = roleAtLeast(actor.role, 'partner')
-  const rows = canPreview ? listImportBatches(db) : []
+  const partner = roleAtLeast(actor.role, 'partner')
+  const rows = partner ? listImportBatches(db) : []
   const latestCommittedId = (db.prepare("SELECT MAX(id) AS id FROM import_batches WHERE status = 'committed'").get() as { id: number | null }).id
-  const batches = rows.map((r) => toBatch(r, latestCommittedId, canCommit))
+  const batches = rows.map((r) => toBatch(r, latestCommittedId, partner))
   const total = (db.prepare('SELECT COUNT(*) AS n FROM clients').get() as { n: number }).n
   const imported = (db.prepare("SELECT COUNT(DISTINCT entity_id) AS n FROM import_links WHERE entity_table = 'clients'").get() as { n: number }).n
   return {
@@ -72,13 +75,13 @@ export function importStatus(db: Db, actor: Actor): ImportStatus {
     latest: batches.find((b) => b.id === latestCommittedId) ?? null,
     batches,
     clients: { total, imported },
-    can: { preview: canPreview, commit: canCommit }
+    can: { preview: partner, commit: partner }
   }
 }
 
-/** Opens the file dialog and remembers the chosen file behind a token. Null when cancelled. */
+/** Opens the file dialog and remembers the chosen file behind a token. Null when cancelled. Partners only. */
 export async function chooseFile(actor: Actor, now: Date): Promise<ImportFileToken | null> {
-  requireRole(actor, 'manager', 'choose a workbook to import')
+  requireRole(actor, 'partner', 'choose a workbook to import')
   const path = await importPlatform().chooseWorkbook()
   if (!path) return null
   forgetWorkbook()
@@ -91,9 +94,9 @@ export async function chooseFile(actor: Actor, now: Date): Promise<ImportFileTok
 
 const tokenOf = (req: unknown): string => requiredText(record(req).token, 'token', 'The file')
 
-/** The dry run of the chosen file as it is on disk now. */
+/** The dry run of the chosen file as it is on disk now. Partners only. */
 export async function preview(db: Db, actor: Actor, req: unknown, now: Date): Promise<ImportPreview> {
-  requireRole(actor, 'manager', 'preview an import')
+  requireRole(actor, 'partner', 'preview an import')
   const s = selectionFor(tokenOf(req), now)
   const current = await describeFile(s.file.path)
   if (current.sha256 !== s.file.sha256) forgetWorkbook()
@@ -127,9 +130,9 @@ export function undo(db: Db, actor: Actor, req: unknown, now: Date): ImportUndoR
   return undoImport(db, actor, batchId, now)
 }
 
-/** Saves the last preview's report as a Markdown file the person chooses. */
+/** Saves the last preview's report as a Markdown file the person chooses. Partners only. */
 export async function saveReport(db: Db, actor: Actor, req: unknown, now: Date): Promise<ImportSaveReportResult> {
-  requireRole(actor, 'manager', 'save the import report')
+  requireRole(actor, 'partner', 'save the import report')
   const s = selectionFor(tokenOf(req), now)
   if (!s.preview) throw new UserFacingError('conflict', 'Preview the workbook first; the report is what gets saved.')
   const suggested = licensedFileName('Import preview', 'md', firmName(db), now)
@@ -144,9 +147,9 @@ export async function saveReport(db: Db, actor: Actor, req: unknown, now: Date):
   return { saved: true, path }
 }
 
-/** The Credentials sheet as the vault would load it: outcomes and counts, never a password. */
+/** The Credentials sheet as the vault would load it: outcomes and counts, never a password. Partners only. */
 export async function previewPasswords(db: Db, actor: Actor, req: unknown, now: Date): Promise<ImportPasswordsPreview> {
-  requireRole(actor, 'manager', 'load passwords')
+  requireRole(actor, 'partner', 'load the workbook’s passwords')
   const s = selectionFor(tokenOf(req), now)
   const current = await describeFile(s.file.path)
   if (current.sha256 !== s.file.sha256) forgetWorkbook()
@@ -158,9 +161,9 @@ export async function previewPasswords(db: Db, actor: Actor, req: unknown, now: 
   return { token: s.token, preview, vault: vaultStatus(db, actor, now), unmatchedClientIds: unmatched }
 }
 
-/** Loads exactly the previewed passwords into the vault, through the references domain. */
+/** Loads exactly the previewed passwords into the vault, through the references domain. Partners only. */
 export async function loadPasswords(db: Db, actor: Actor, req: unknown, now: Date): Promise<WorkbookLoginLoadResult> {
-  requireRole(actor, 'manager', 'load passwords')
+  requireRole(actor, 'partner', 'load the workbook’s passwords')
   const body = record(req)
   const s = selectionFor(body.token, now)
   const fingerprint = typeof body.fingerprint === 'string' ? body.fingerprint : ''

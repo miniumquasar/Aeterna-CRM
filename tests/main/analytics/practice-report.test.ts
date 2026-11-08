@@ -3,6 +3,8 @@
  * from the domains that own them, for the whole practice or a member of
  * staff's own clients, and the same figures as a PDF naming the licensed
  * firm, saved through the backup platform and recorded in the audit log.
+ * Through the registry the report and its PDF are for managers and partners,
+ * as the Reports route is, and a member of staff is refused (OD-3 (a)).
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -108,8 +110,10 @@ describe('the practice report', () => {
       expect(readFileSync(`${target}.pdf`, 'utf8')).toContain('Test Practice LLP — practice report')
       expect(fake.html[0]).toContain('Free trial copy — not yet licensed')
       expect(p.audit('reports.exportPdf')[0]).toMatchObject({ actor_name: 'Morgan Manager', summary: 'Saved the practice report as a PDF (the whole practice)' })
-      // Staff can't reach the Reports screen (it is a manager's), but the figures they would get are their own.
-      expect((await p.ok('staff', 'reports.practice', undefined)).scope).toBe('own')
+      // Reports is for managers and partners, as its route is (OD-3 (a)): staff are refused the report and its PDF.
+      expect(await p.refused('staff', 'reports.practice', undefined)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can see the practice report.' })
+      expect(await p.refused('staff', 'reports.exportPdf', undefined)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can save the practice report as a PDF.' })
+      expect(p.audit('reports.exportPdf')).toHaveLength(1)
       // Exporting stays open while the app is read-only.
       const ro = practice({ readOnly: true })
       fakePlatform(null)

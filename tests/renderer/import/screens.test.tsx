@@ -291,9 +291,9 @@ describe('the Import screen', () => {
     expect(screen.queryByTestId('passwords-preview')).toBeNull()
   })
 
-  it('says when the file isn’t the workbook, and keeps a manager from importing', async () => {
+  it('says when the file isn’t the workbook, naming its sheets, with nothing to import', async () => {
     installBridge({
-      'import.status': () => ok(status({ can: { preview: true, commit: false } })),
+      'import.status': () => ok(status()),
       'import.chooseFile': () => ok({ token: 'tok', fileName: 'other.xlsx', size: 1024, adapter: null, sheets: ['Sheet1', 'Sheet2'] })
     })
     const user = userEvent.setup()
@@ -303,6 +303,16 @@ describe('the Import screen', () => {
     await screen.findByText(/isn’t laid out like the master workbook/)
     expect(screen.getByText(/This file has: Sheet1, Sheet2/)).toBeTruthy()
     expect(screen.queryByTestId('import-commit')).toBeNull()
+  })
+
+  it('tells anyone but a partner that only a partner imports, with nothing to choose (OD-4 (b))', async () => {
+    const bridge = installBridge({ 'import.status': () => ok(status({ can: { preview: false, commit: false } })) })
+    renderWithApp(<ImportScreen />)
+    await screen.findByText('A partner imports the master workbook')
+    expect(screen.getByText('Only a partner can read the workbook, check its report and import it. Ask one if the practice’s records need bringing in.')).toBeTruthy()
+    expect(screen.queryByText(/managers/i)).toBeNull()
+    expect(screen.queryByTestId('import-choose')).toBeNull()
+    expect(callsTo(bridge, 'import.chooseFile')).toEqual([])
   })
 
   it('undoes the latest import after confirming, and shows the refusal when work was added since', async () => {
