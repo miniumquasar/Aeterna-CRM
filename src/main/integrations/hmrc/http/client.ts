@@ -31,6 +31,10 @@
  *   POST          never retried. A POST that got no answer, or a 5xx, is
  *                 `outcome-unknown` until obligations are read again (§28).
  *
+ * An answer carrying `Deprecation` or `Sunset` tells partners, once per API
+ * version (notices.ts, P8.11a); a notice that cannot be raised never fails
+ * the call.
+ *
  * Every HTTP attempt writes an `hmrc_api_log` row (api-log.ts), which never
  * holds a token, a body, a VRN or a NINO: the log gets the path template,
  * never the filled-in path. What a run does with an outcome (counting
@@ -47,6 +51,7 @@ import type { ConnectionMethod } from '../fph/collect'
 import { buildHeaderSet, HEADERS_BLOCKED_MESSAGE, type HeaderSet, type HeaderSetInput } from '../fph/headers'
 import { HmrcTokenError, type HmrcRequest } from '../oauth/authorize'
 import { needsReconnect } from '../oauth/refresh'
+import { notifyDeprecation, type DeprecationSeen } from '../notices'
 import { hmrcPlatform, type HmrcResponse } from '../platform'
 import { CORRELATION_HEADER, HmrcError, hmrcErrorFromFailure, hmrcErrorFromResponse, hmrcUnexpectedResponse } from './errors'
 import { hmrcLimiter, type HmrcCallKind, type HmrcRateLimiter } from './limiter'
@@ -177,6 +182,8 @@ export interface HmrcClientOptions {
   /** The timeout's signal; AbortSignal.timeout. */
   timeout?: (ms: number) => AbortSignal
   log?: Pick<Logger, 'warn'>
+  /** Tells partners an API version is deprecated, once per version; notices.ts's notifyDeprecation. */
+  deprecationNotice?: (seen: DeprecationSeen) => void
 }
 
 /** Full jitter: a wait drawn from [0, min(cap, base · 2^retry)), retry counted from 0. */
@@ -222,6 +229,7 @@ export class HmrcClient {
   private readonly sleep: (ms: number) => Promise<void>
   private readonly random: () => number
   private readonly timeout: (ms: number) => AbortSignal
+  private readonly deprecationNotice: (seen: DeprecationSeen) => void
 
   constructor(private readonly o: HmrcClientOptions) {
     this.limiter = o.limiter ?? hmrcLimiter()
@@ -232,6 +240,7 @@ export class HmrcClient {
     this.sleep = o.sleep ?? wait
     this.random = o.random ?? Math.random
     this.timeout = o.timeout ?? ((ms) => AbortSignal.timeout(ms))
+    this.deprecationNotice = o.deprecationNotice ?? ((seen) => void notifyDeprecation(o.db, seen, this.now()))
   }
 
   /** Makes the call under §26.3's policy. Resolves with HMRC's answer; rejects with an HmrcCallError (or the caller's abort reason). */
@@ -240,7 +249,7 @@ export class HmrcClient {
     const state: CallState = { attempt: 0, refreshed: false, throttled: 0, serverRetries: 0 }
     for (;;) {
       const a = await this.attempt(c, () => this.token(c), state)
-      if (a.ok) return this.parse<T>(a.res, a.text)
+      if (a.ok) return this.parse<T>(c, a.res, a.text)
       const { error } = a
       const status = error.status
 
@@ -254,7 +263,7 @@ export class HmrcClient {
         this.forgetToken(c)
         throw new HmrcCallError('failed', error.message, { hmrc: error })
       }
-      if (status === 404 && NOTHING_HELD.has(error.code)) return { ...this.captured(a.res, error.correlationId), status, body: null, nothingHeld: true }
+      if (status === 404 && NOTHING_HELD.has(error.code)) return { ...this.captured(c, a.res, error.correlationId), status, body: null, nothingHeld: true }
       if (status === 403 && NOT_AUTHORISED.some((code) => error.has(code))) throw new HmrcCallError('not-authorised', error.message, { hmrc: error })
       if (status === 403 && CONFIGURATION.some((code) => error.has(code))) throw new HmrcCallError('configuration', error.message, { hmrc: error })
       if (status === 503) throw new HmrcCallError('maintenance', error.message, { hmrc: error, retryInMs: MAINTENANCE_RETRY_MS })
@@ -400,16 +409,26 @@ export class HmrcClient {
     }
   }
 
-  private captured(res: HmrcResponse | null, correlationId: string | null): Omit<HmrcResult, 'status' | 'body' | 'nothingHeld'> {
-    return {
+  /** The headers a caller sees on an answer; a `Deprecation` or `Sunset` among them is passed on to partners. */
+  private captured(c: HmrcCall, res: HmrcResponse | null, correlationId: string | null): Omit<HmrcResult, 'status' | 'body' | 'nothingHeld'> {
+    const seen = {
       correlationId: res?.headers.get(CORRELATION_HEADER) ?? correlationId,
       deprecation: res?.headers.get('Deprecation') ?? null,
       sunset: res?.headers.get('Sunset') ?? null,
       link: res?.headers.get('Link') ?? null
     }
+    if (seen.deprecation !== null || seen.sunset !== null) {
+      try {
+        this.deprecationNotice({ api: c.api, environment: this.o.environment, deprecation: seen.deprecation, sunset: seen.sunset, link: seen.link })
+      } catch (err) {
+        // The answer stands whatever the notice does.
+        this.o.log?.warn('An HMRC deprecation notice could not be raised.', err)
+      }
+    }
+    return seen
   }
 
-  private parse<T>(res: HmrcResponse, text: string): HmrcResult<T> {
-    return { ...this.captured(res, null), status: res.status, body: text.trim() ? (JSON.parse(text) as T) : null, nothingHeld: false }
+  private parse<T>(c: HmrcCall, res: HmrcResponse, text: string): HmrcResult<T> {
+    return { ...this.captured(c, res, null), status: res.status, body: text.trim() ? (JSON.parse(text) as T) : null, nothingHeld: false }
   }
 }
