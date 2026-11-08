@@ -319,6 +319,13 @@ describe('egressFor', () => {
     expect(at('mailto:made.up@example.com')).toBe('mailto: / https://wa.me/<number>?text=…')
     expect(at('https://www.gov.uk/government/organisations/hm-revenue-customs')).toBe('https://gov.uk, https://ollama.com, https://bitopi.co.uk and their subdomains')
     expect(at('https://bitopi.co.uk/')).toBe('https://gov.uk, https://ollama.com, https://bitopi.co.uk and their subdomains')
+    const hmrcApi = 'https://test-api.service.hmrc.gov.uk (sandbox), https://api.service.hmrc.gov.uk (production)'
+    const hmrcAuthorise = 'https://test-www.tax.service.gov.uk/oauth/authorize (sandbox), https://www.tax.service.gov.uk/oauth/authorize (production)'
+    expect(at('https://test-api.service.hmrc.gov.uk/oauth/token')).toBe(hmrcApi)
+    expect(at('https://api.service.hmrc.gov.uk/organisations/vat/123456789/obligations')).toBe(hmrcApi)
+    // HMRC's sign-in page is its own destination, not one of gov.uk's links.
+    expect(at('https://test-www.tax.service.gov.uk/oauth/authorize?response_type=code')).toBe(hmrcAuthorise)
+    expect(at('https://www.tax.service.gov.uk/oauth/authorize?response_type=code')).toBe(hmrcAuthorise)
   })
 
   it('finds none for another host, scheme or port, the sign-in’s own loopback, or something that isn’t a URL', () => {
@@ -329,6 +336,9 @@ describe('egressFor', () => {
       'https://api.company-information.service.gov.uk:8443/company/01234567',
       'http://127.0.0.1:5000/',
       'http://localhost:51234/?code=made-up',
+      'http://localhost:8095/hmrc-callback?code=made-up',
+      'http://api.service.hmrc.gov.uk/hello/world',
+      'https://test-api.service.hmrc.gov.uk:8443/hello/world',
       'smtp://mail.made-up.example.com:587',
       'not a url'
     ]) {
