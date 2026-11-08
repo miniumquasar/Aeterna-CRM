@@ -1,5 +1,5 @@
 /**
- * Migrations for the integrations (Companies House and the assistant) domain: ids 1200 to 1299 ('1200_name'), oldest first.
+ * Migrations for the integrations (Companies House, the assistant and HMRC) domain: ids 1200 to 1299 ('1200_name'), oldest first.
  * Add each migration as its own file in this folder and list it here.
  * Tables may reference core tables and lower-numbered domains only.
  */
@@ -7,5 +7,6 @@ import type { Migration } from '../../migrate'
 import { migration1201CompaniesHouse } from './1201_companies_house'
 import { migration1202Assistant } from './1202_assistant'
 import { migration1203ConversationClient } from './1203_conversation_client'
+import { migration1210HmrcConnections } from './1210_hmrc_connections'
 
-export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient]
+export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections]
