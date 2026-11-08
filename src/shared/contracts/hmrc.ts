@@ -12,10 +12,217 @@
  * `src/main/ipc/hmrc.ts` and classified in the access matrix in one task
  * (07 §33).
  *
- * Empty for now: the channels arrive with the tasks that handle them.
+ * `hmrcConnection.*` (P8.14; 07 §26.2, §30.1, §30.7, OD-36, OD-37): Settings →
+ * HMRC's settings, its connections and its Diagnostics. Viewing is for
+ * managers and partners; connecting, disconnecting, the credentials and the
+ * environment are a partner's, with the password entered again in the last
+ * few minutes. No result carries a token, the client secret (only, in a
+ * development build, its last four characters) or a raw HMRC body.
  */
-import type { ChannelTable } from '../ipc/spec'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
+import type { CivilDate } from '../domain/dates'
+import type { PersonRef } from './clients'
 
-export interface HmrcContract {}
+// ── Vocabulary ───────────────────────────────────────────────────────────────
 
-export const hmrcChannels = {} as const satisfies ChannelTable<HmrcContract>
+/** HMRC's two environments, kept apart (07 §26.5). */
+export type HmrcEnvironmentName = 'sandbox' | 'production'
+export const HMRC_ENVIRONMENT_NAMES: readonly HmrcEnvironmentName[] = ['sandbox', 'production']
+
+/** A connection's state: *Connected*, *Needs reconnecting* or disconnected here (07 §30.1). */
+export type HmrcConnectionState = 'connected' | 'needs_reconnect' | 'disconnected'
+
+/** An agent reference number: a capital letter, `ARN` and seven digits (05_Schema.md, `hmrc_connections.arn`). */
+export const HMRC_ARN = /^[A-Z]ARN[0-9]{7}$/
+
+/** The connect screen's notice, above **Connect to HMRC** / **Reconnect** (07 §25.4, held verbatim). */
+export const HMRC_CONNECT_NOTICE =
+  'Sign in with your agent services account user ID, not an old Government Gateway agent ID. HMRC asks you to use your agent services account to authorise software.'
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+/** One environment's application credentials as a screen may see them: never the secret itself. */
+export interface HmrcCredentialsInfo {
+  clientId: string | null
+  /** Whether a secret is saved; `hint` is "…" and its last four characters, in a development build only. */
+  clientSecret: { set: boolean; hint: string | null }
+}
+
+export interface HmrcSettingsInfo {
+  environment: HmrcEnvironmentName
+  sandbox: HmrcCredentialsInfo
+  production: HmrcCredentialsInfo
+  /** A partner may change the settings (with the password entered again). */
+  canChange: boolean
+  /** An unpackaged build: the credentials can be replaced here and the secret's last four characters are shown. */
+  development: boolean
+}
+
+/** What a partner changes: left out is kept; null or '' clears a credential. */
+export interface HmrcSettingsInput {
+  environment?: HmrcEnvironmentName
+  sandboxClientId?: string | null
+  sandboxClientSecret?: string | null
+  productionClientId?: string | null
+  productionClientSecret?: string | null
+}
+
+// ── Connections ──────────────────────────────────────────────────────────────
+
+/** One agent services account's connection, as Settings → HMRC shows it: never its tokens. */
+export interface HmrcConnectionInfo {
+  id: number
+  environment: HmrcEnvironmentName
+  /** The agent reference number. */
+  arn: string
+  scopes: string[]
+  grantedAt: string
+  /** The 18-month grant's end, as an instant and as the London date "Authority ends on {date}" shows. */
+  grantExpiresAt: string
+  authorityEndsOn: CivilDate
+  lastRefreshedAt: string | null
+  status: HmrcConnectionState
+  connectedBy: PersonRef | null
+}
+
+export interface HmrcConnectionStatus {
+  environment: HmrcEnvironmentName
+  /** The environment's connections, by ARN; disconnected ones are left out. */
+  connections: HmrcConnectionInfo[]
+  /** The environment's client ID and secret are both saved. */
+  configured: boolean
+  /** The person may connect, reconnect and disconnect (a partner). */
+  canConnect: boolean
+  /** Production needs an entered licence: the trial uses the sandbox only (OD-37). */
+  productionNeedsLicence: boolean
+  /** A sign-in to HMRC is waiting in the browser now. */
+  connecting: boolean
+}
+
+export interface HmrcConnectInput {
+  /** The agent services account's agent reference number. */
+  arn: string
+}
+
+export interface HmrcDisconnectInput {
+  id: number
+}
+
+// ── Diagnostics ──────────────────────────────────────────────────────────────
+
+/** One Hello World endpoint's answer (07 §30.1, *Test connection*). */
+export interface HmrcHelloCheckInfo {
+  endpoint: 'world' | 'application' | 'user'
+  path: string
+  /** `not-run`: there was no connection to try `/hello/user` with. */
+  result: 'passed' | 'failed' | 'not-run'
+  message: string | null
+  /** For a failure: what it means (07 §26.3's outcomes). */
+  outcome: string | null
+  errorCode: string | null
+  detail: string | null
+}
+
+export interface HmrcTestConnectionInput {
+  /** The connection to try `/hello/user` with; the environment's first connected one when left out. */
+  connectionId?: number | null
+}
+
+export interface HmrcConnectionTest {
+  environment: HmrcEnvironmentName
+  connectionId: number | null
+  checks: HmrcHelloCheckInfo[]
+  testedAt: string
+}
+
+/** One fraud-prevention header in the local collector check: collected, or why not (never its value). */
+export interface HmrcHeaderCheckInfo {
+  header: string
+  collected: boolean
+  reason: string | null
+  /** For one not collected: on HMRC's agreed list in production. */
+  agreed: boolean
+}
+
+/** One header's result in HMRC's Test Fraud Prevention Headers API (the sandbox only). */
+export interface HmrcHeaderResultInfo {
+  header: string
+  result: 'valid' | 'warning' | 'error'
+  messages: string[]
+  sent: boolean
+}
+
+export interface HmrcHeaderVerdictInfo {
+  code: string | null
+  message: string | null
+  specVersion: string | null
+  headers: HmrcHeaderResultInfo[]
+}
+
+export interface HmrcHeaderFeedbackInfo {
+  api: string
+  nothingHeld: boolean
+  requests: (HmrcHeaderVerdictInfo & { path: string | null; method: string | null; requestTimestamp: string | null })[]
+}
+
+export interface HmrcHeadersTest {
+  environment: HmrcEnvironmentName
+  connectionMethod: string
+  local: { headers: HmrcHeaderCheckInfo[]; blocked: boolean; blockedBy: string[] }
+  /** HMRC's verdict on this request's headers; the sandbox only. */
+  validation: HmrcHeaderVerdictInfo | null
+  /** HMRC's feedback on recent sandbox requests, by API; the sandbox only. */
+  feedback: HmrcHeaderFeedbackInfo[]
+  /** Why HMRC's check couldn't be made, in plain words. */
+  problem: string | null
+  /**
+   * In production: show the link to the production application's *Fraud
+   * prevention* page on HMRC's Developer Hub (07 §26.4, C13.8). The link
+   * itself is the screen's (P8.16); links opened from main are in the egress
+   * register.
+   */
+  developerHubLink: boolean
+  testedAt: string
+}
+
+/** A deprecation HMRC announced in an answer's headers. */
+export interface HmrcDeprecationInfo {
+  api: string
+  version: string
+  deprecation: string | null
+  sunset: string | null
+  lastSeenAt: string
+}
+
+export interface HmrcDiagnostics {
+  environment: HmrcEnvironmentName
+  /** Calls to HMRC today (London), and how many HMRC answered 429. */
+  requestsToday: number
+  throttledToday: number
+  deprecations: HmrcDeprecationInfo[]
+  asAt: string
+}
+
+// ── The channels ─────────────────────────────────────────────────────────────
+
+export interface HmrcContract {
+  'hmrcConnection.settings': ChannelSpec<void, HmrcSettingsInfo>
+  'hmrcConnection.saveSettings': ChannelSpec<HmrcSettingsInput, HmrcSettingsInfo>
+  'hmrcConnection.status': ChannelSpec<void, HmrcConnectionStatus>
+  'hmrcConnection.connect': ChannelSpec<HmrcConnectInput, HmrcConnectionInfo>
+  'hmrcConnection.disconnect': ChannelSpec<HmrcDisconnectInput, HmrcConnectionStatus>
+  'hmrcConnection.testConnection': ChannelSpec<HmrcTestConnectionInput | void, HmrcConnectionTest>
+  'hmrcConnection.testHeaders': ChannelSpec<void, HmrcHeadersTest>
+  'hmrcConnection.diagnostics': ChannelSpec<void, HmrcDiagnostics>
+}
+
+export const hmrcChannels = {
+  'hmrcConnection.settings': { kind: 'read' },
+  'hmrcConnection.saveSettings': { kind: 'write' },
+  'hmrcConnection.status': { kind: 'read' },
+  'hmrcConnection.connect': { kind: 'write' },
+  'hmrcConnection.disconnect': { kind: 'write' },
+  'hmrcConnection.testConnection': { kind: 'read' },
+  'hmrcConnection.testHeaders': { kind: 'read' },
+  'hmrcConnection.diagnostics': { kind: 'read' }
+} as const satisfies ChannelTable<HmrcContract>

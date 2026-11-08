@@ -337,6 +337,15 @@ const ACCESS = {
   'assistant.conversation': 'client-scoped',
   'assistant.deleteConversation': 'client-scoped',
   'assistant.briefing': 'client-scoped',
+  // HMRC: the practice's own connection, settings and diagnostics (P8.14)
+  'hmrcConnection.settings': 'no client data',
+  'hmrcConnection.saveSettings': 'no client data',
+  'hmrcConnection.status': 'no client data',
+  'hmrcConnection.connect': 'no client data',
+  'hmrcConnection.disconnect': 'no client data',
+  'hmrcConnection.testConnection': 'no client data', // Hello World, tied to no client
+  'hmrcConnection.testHeaders': 'no client data',
+  'hmrcConnection.diagnostics': 'no client data', // totals and deprecations across the practice
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
 /** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
