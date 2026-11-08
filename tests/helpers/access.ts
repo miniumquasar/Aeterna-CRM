@@ -33,6 +33,14 @@
  * anyone below it is refused forbidden. The access matrix reads these tables
  * from the test files' source (provedChannels()), so a channel leaves its
  * pending list only when a fixture proves it.
+ *
+ * A table also classifies the channels it proves as client-scoped (P1.47a),
+ * so a new client-scoped channel takes no entry in the matrix's ACCESS list:
+ * it is declared, handled and proved in one task, in its contract
+ * (src/shared/contracts/<domain>.ts), its handler (src/main/ipc/<domain>.ts)
+ * and a fixture in its domain's file under tests/main/access/. A new public
+ * or no-client-data channel is classified in ACCESS instead, in the task
+ * that declares it.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

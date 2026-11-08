@@ -18,10 +18,13 @@ the foundation settled while it was being built.
 - Declare each channel in `src/shared/contracts/<domain>.ts` with `kind: 'read' | 'write'`, plus
   `auth: 'public'` or `allowWhenReadOnly: true` where they apply. The contract test fails until
   every declared channel has a handler.
-- Classify each new channel in `tests/main/access-matrix.test.ts` (*public*, *no client data* or
-  *client-scoped*, as `tests/helpers/access.ts` defines them) in the same commit. A client-scoped
-  channel comes with its fixture, in a `proveClientScoping({ … })` table written inline in a test
-  file: the pending list there may only shrink.
+- Classify each new channel for client access (*public*, *no client data* or *client-scoped*, as
+  `tests/helpers/access.ts` defines them) in the same commit. A client-scoped channel is
+  classified by its fixture, a `proveClientScoping({ … })` table written inline in its domain's
+  file under `tests/main/access/`, and takes no entry in `tests/main/access-matrix.test.ts`: it is
+  declared, handled and proved in one task (the contract, `src/main/ipc/<domain>.ts` and that
+  test file). A public or no-client-data channel is listed in the matrix's `ACCESS`. The pending
+  list there may only shrink.
 - In `src/main/ipc/<domain>.ts`, call `handle('area.verb', (req, ctx) => ...)`. `ctx` gives `db`,
   `actor`, `requireActor()`, `now()`, `emit(event, payload)`, `session` and `log`.
 - Validate requests with the helpers in `src/main/ipc/input.ts` (`record`, `requiredText`,
@@ -313,7 +316,9 @@ the foundation settled while it was being built.
 - **comms:** built. From `src/main/records/comms/communications.ts`: `commsSummary(db, actor, now)`
   (open, due today and overdue follow-ups, mine, recent) and the `comms.summary` channel for Home;
   `followUpSubjectKey(id)` (`followup:<id>`), notification kinds `comms.followUpDue` /
-  `comms.followUpOverdue` with route `communications { clientId }`; `recordMessage` /
+  `comms.followUpOverdue` with route `communications { clientId }`, for whoever looks after the
+  client (P1.46a; core `handOverSubject()` in `src/main/access/notify.ts` marks done a notice
+  about a subject raised for anyone else); `recordMessage` /
   `settleMessage` to record a message another domain sends. `sendEmail(db, actor, input,
   { platform: commsPlatform() }, now)` and `emailStatus(db, actor)` in `src/main/email/service.ts`
   for any domain that emails (About's support form, invoices by email). Templates:

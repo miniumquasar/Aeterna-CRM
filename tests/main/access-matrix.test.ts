@@ -4,15 +4,27 @@
  * are defined in tests/helpers/access.ts), and the client-scoped channels no
  * fixture proves yet held in a pending list that may only shrink.
  *
- * A task that declares a channel classifies it here in the same commit, and
- * a task that retires one takes it out. A client-scoped channel is proved by
- * a proveClientScoping() table (tests/main/access/, P1.43 to P1.47): proving
- * one takes it out of PENDING and lowers PENDING_BASELINE in the same commit.
- * A new client-scoped channel comes with its fixture, because nothing may
- * raise the baseline (docs/06_Plan.md, rule 8).
+ * A channel is classified in one of two ways (P1.47a):
+ *
+ *  - A new client-scoped channel is classified by the proveClientScoping()
+ *    table that proves it, with no entry in ACCESS. It is declared, handled
+ *    and proved in one task: its contract (src/shared/contracts/<domain>.ts),
+ *    its handler (src/main/ipc/<domain>.ts) and its fixture, in its domain's
+ *    file under tests/main/access/.
+ *  - A new public or no-client-data channel is classified in ACCESS, in the
+ *    task that declares it.
+ *
+ * The client-scoped entries ACCESS already holds stay (P1.42), and an entry
+ * that calls a proved channel public or no client data fails. A channel with
+ * neither an entry nor a fixture fails. A task that retires a channel takes
+ * out its entry or its fixture. The client-scoped channels no fixture proves
+ * yet keep their entries and wait in PENDING (P1.43 to P1.47d): proving one
+ * takes it out of PENDING and lowers PENDING_BASELINE in the same commit, and
+ * nothing may raise the baseline (docs/06_Plan.md, rule 8), so a new
+ * client-scoped channel comes with its fixture.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { CHANNELS, isChannel, type Channel } from '@shared/ipc/contract'
+import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers, handle } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
@@ -24,7 +36,12 @@ afterEach(() => {
   clearSessionBindings()
 })
 
-/** Every channel's class, domain by domain in the contract's order (src/shared/ipc/contract.ts). */
+/**
+ * The classes given by an entry, domain by domain in the contract's order
+ * (src/shared/ipc/contract.ts): every public and no-client-data channel, and
+ * the client-scoped channels classified before a fixture could classify them
+ * (P1.42). A new client-scoped channel is classified by its fixture instead.
+ */
 const ACCESS = {
   // system
   'system.ping': 'public',
@@ -324,46 +341,171 @@ const ACCESS = {
 
 /** The client-scoped channels no fixture proves yet, by the task that is to prove them. It may only shrink. */
 const PENDING: readonly Channel[] = [
-  // P1.47: import, insights, analytics and integrations
-  'import.preview', 'import.commit', 'import.undo', 'import.saveReport', 'import.previewPasswords', 'import.loadPasswords', 'data.catalogue',
-  'data.rows', 'home.summary', 'activity.day', 'activity.health', 'notifications.list', 'notifications.count', 'notifications.refresh',
-  'notifications.markRead', 'notifications.markDone', 'notifications.reopen', 'calendar.range', 'risk.report', 'risk.exportCsv', 'forecast.get',
-  'reports.practice', 'reports.exportPdf', 'companiesHouse.search', 'companiesHouse.company', 'companiesHouse.changes', 'companiesHouse.forClient',
-  'companiesHouse.preview', 'companiesHouse.applyToClient', 'assistant.chat', 'assistant.conversations', 'assistant.conversation',
-  'assistant.deleteConversation', 'assistant.briefing',
+  // P1.47d: Companies House's search and company page, once they name another client only to someone who may see it (P1.47b)
+  'companiesHouse.search', 'companiesHouse.company',
+  // P1.47d: the bell, Home and Activity, once a notice about a client leaves the bell of the person it moved from (P1.47c)
+  'notifications.list', 'notifications.count', 'notifications.refresh', 'notifications.markRead', 'notifications.markDone', 'notifications.reopen',
+  'home.summary', 'activity.health',
 ]
 
 /** PENDING's length. Lower it in the commit that shortens the list; never raise it. */
-const PENDING_BASELINE = 34
+const PENDING_BASELINE = 10
 
-const access: Partial<Record<string, ChannelAccess>> = ACCESS
-const channels = Object.keys(CHANNELS) as Channel[]
+/** What the matrix checks: the contract's channels, the entries in ACCESS, what the fixtures prove, and the pending list. */
+interface Matrix {
+  /** Every channel in the contract, with its flags (`auth: 'public'` when it works signed out). */
+  readonly contract: Readonly<Record<string, { readonly auth?: 'public' }>>
+  /** The classes given by an entry (ACCESS). */
+  readonly listed: Readonly<Partial<Record<string, ChannelAccess>>>
+  /** The channels a proveClientScoping() table proves, with the files that prove them (provedChannels()). */
+  readonly proved: ReadonlyMap<string, readonly string[]>
+  /** The client-scoped channels no fixture proves yet (PENDING). */
+  readonly pending: readonly string[]
+  /** PENDING's length (PENDING_BASELINE), lowered as it shrinks. */
+  readonly baseline: number
+}
+
+/** A channel's class: its entry in ACCESS, or client-scoped when a proveClientScoping() table proves it. */
+const classOf = (m: Matrix, channel: string): ChannelAccess | undefined => m.listed[channel] ?? (m.proved.has(channel) ? 'client-scoped' : undefined)
+
+const inContract = (m: Matrix, name: string): boolean => Object.prototype.hasOwnProperty.call(m.contract, name)
+
+/** What a channel with neither an entry nor a fixture is told. */
+const UNCLASSIFIED =
+  'classify these channels: prove a client-scoped one with a proveClientScoping() fixture in its domain’s file under tests/main/access/, or list a public or no-client-data one in ACCESS'
+
+/** Every channel in the contract has a class, from an entry or a fixture, and neither names a channel the contract doesn't hold. */
+function checkClassified(m: Matrix): void {
+  expect(Object.keys(m.contract).filter((c) => classOf(m, c) === undefined), UNCLASSIFIED).toEqual([])
+  expect(Object.keys(m.listed).filter((c) => !inContract(m, c)), 'these are no longer in the contract: take them out of ACCESS').toEqual([])
+  const gone = [...m.proved].filter(([c]) => !inContract(m, c)).map(([c, files]) => `${c} (${files.join(', ')})`)
+  expect(gone, 'these are proved but no longer in the contract: take their fixtures out').toEqual([])
+  for (const [channel, kind] of Object.entries(m.listed)) expect(CHANNEL_ACCESS, channel).toContain(kind)
+}
+
+/** A channel is public exactly when the contract says it works signed out. */
+function checkPublic(m: Matrix): void {
+  for (const [c, flags] of Object.entries(m.contract)) {
+    expect(classOf(m, c) === 'public', `${c} is ${flags.auth === 'public' ? '' : 'not '}public in the contract`).toBe(flags.auth === 'public')
+  }
+}
+
+/** A proved channel's entry, where it has one, calls it client-scoped. */
+function checkProvedScoped(m: Matrix): void {
+  for (const [channel, files] of m.proved) {
+    const kind = m.listed[channel]
+    if (kind === undefined) continue
+    expect(kind, `${channel} is proved in ${files.join(', ')}, so it is client-scoped: call it so in ACCESS, or take its entry out`).toBe('client-scoped')
+  }
+}
+
+/** Every client-scoped channel is proved by a fixture or waits in the pending list, which only shrinks. */
+function checkPending(m: Matrix): void {
+  const scoped = Object.keys(m.contract).filter((c) => classOf(m, c) === 'client-scoped')
+  expect(m.pending.filter((c, i) => m.pending.indexOf(c) !== i), 'listed in PENDING twice').toEqual([])
+  expect(m.pending.filter((c) => classOf(m, c) !== 'client-scoped'), 'in PENDING but not client-scoped').toEqual([])
+  expect(m.pending.filter((c) => m.proved.has(c)), 'proved now: take these out of PENDING').toEqual([])
+  expect(scoped.filter((c) => !m.pending.includes(c) && !m.proved.has(c)), 'client-scoped with no fixture: prove these with proveClientScoping()').toEqual([])
+  expect(m.pending.length, 'lower PENDING_BASELINE as PENDING shrinks; never raise it').toBe(m.baseline)
+}
+
+/** The app's matrix: the contract, ACCESS, the fixtures in the tests and PENDING. */
+const theMatrix = (): Matrix => ({ contract: CHANNELS, listed: ACCESS, proved: provedChannels(), pending: PENDING, baseline: PENDING_BASELINE })
 
 describe('the access matrix', () => {
-  it('classifies every channel in the contract, and nothing else', () => {
-    expect(channels.filter((c) => access[c] === undefined), 'classify these channels in ACCESS').toEqual([])
-    expect(Object.keys(access).filter((c) => !isChannel(c)), 'these are no longer in the contract: take them out of ACCESS').toEqual([])
-    for (const [channel, kind] of Object.entries(access)) expect(CHANNEL_ACCESS, channel).toContain(kind)
+  it('classifies every channel in the contract, by an entry in ACCESS or a fixture, and nothing else', () => {
+    checkClassified(theMatrix())
   })
 
   it('calls a channel public exactly when it works signed out', () => {
-    for (const c of channels) expect(access[c] === 'public', `${c} is ${CHANNELS[c].auth === 'public' ? '' : 'not '}public in the contract`).toBe(CHANNELS[c].auth === 'public')
+    checkPublic(theMatrix())
   })
 
   it('holds every client-scoped channel no fixture proves in a pending list that only shrinks', () => {
-    const proved = provedChannels()
-    const scoped = channels.filter((c) => access[c] === 'client-scoped')
-    expect(PENDING.filter((c, i) => PENDING.indexOf(c) !== i), 'listed in PENDING twice').toEqual([])
-    expect(PENDING.filter((c) => access[c] !== 'client-scoped'), 'in PENDING but not client-scoped').toEqual([])
-    expect(PENDING.filter((c) => proved.has(c)), 'proved now: take these out of PENDING').toEqual([])
-    expect(scoped.filter((c) => !PENDING.includes(c) && !proved.has(c)), 'client-scoped with no fixture: prove these with proveClientScoping()').toEqual([])
-    expect(PENDING.length, 'lower PENDING_BASELINE as PENDING shrinks; never raise it').toBe(PENDING_BASELINE)
+    checkPending(theMatrix())
   })
 
   it('proves only client-scoped channels', () => {
-    for (const [channel, files] of provedChannels()) {
-      expect(access[channel], `${channel} is proved in ${files.join(', ')}, so classify it client-scoped`).toBe('client-scoped')
+    checkProvedScoped(theMatrix())
+  })
+})
+
+describe('classifying a channel', () => {
+  const FILE = 'main/access/stand-ins.test.ts'
+  /**
+   * Stand-ins for the contract, ACCESS, the fixtures and PENDING, with
+   * channels the contract doesn't hold: a public one, a no-client-data one,
+   * a client-scoped one listed and proved, one proved but not listed, and
+   * one listed and waiting.
+   */
+  const standIns = (changes: Partial<Matrix> = {}): Matrix => ({
+    contract: { 'stand.ping': { auth: 'public' }, 'stand.settings': {}, 'stand.listed': {}, 'stand.proved': {}, 'stand.waiting': {} },
+    listed: { 'stand.ping': 'public', 'stand.settings': 'no client data', 'stand.listed': 'client-scoped', 'stand.waiting': 'client-scoped' },
+    proved: new Map([
+      ['stand.listed', [FILE]],
+      ['stand.proved', [FILE]]
+    ]),
+    pending: ['stand.waiting'],
+    baseline: 1,
+    ...changes
+  })
+  const checkAll = (m: Matrix): void => {
+    checkClassified(m)
+    checkPublic(m)
+    checkPending(m)
+    checkProvedScoped(m)
+  }
+  /** The assertion a check fails on: its message, and what it found (which the message shortens). */
+  const failure = (check: () => void): { message: string; actual: unknown } => {
+    try {
+      check()
+    } catch (error) {
+      const { message, actual } = error as { message: string; actual: unknown }
+      return { message, actual }
     }
+    throw new Error('the check passed')
+  }
+
+  it('classifies a channel its fixture proves as client-scoped, with no entry in ACCESS', () => {
+    const m = standIns()
+    expect(classOf(m, 'stand.proved')).toBe('client-scoped')
+    checkAll(m)
+  })
+
+  it('classifies the other channels by their entries, a client-scoped entry for a proved channel among them', () => {
+    const m = standIns()
+    expect(['stand.ping', 'stand.settings', 'stand.listed', 'stand.waiting'].map((c) => classOf(m, c))).toEqual(['public', 'no client data', 'client-scoped', 'client-scoped'])
+  })
+
+  it('fails a channel with neither an entry nor a fixture, naming both ways to classify it', () => {
+    const m = standIns({ proved: new Map([['stand.listed', [FILE]]]) })
+    expect(classOf(m, 'stand.proved')).toBeUndefined()
+    expect(failure(() => checkClassified(m))).toEqual({ message: expect.stringContaining(UNCLASSIFIED), actual: ['stand.proved'] })
+  })
+
+  it('fails an entry that calls a proved channel public or no client data', () => {
+    for (const kind of ['public', 'no client data'] as const) {
+      const m = standIns({ listed: { ...standIns().listed, 'stand.proved': kind } })
+      expect(() => checkProvedScoped(m), kind).toThrow(`stand.proved is proved in ${FILE}, so it is client-scoped`)
+    }
+  })
+
+  it('fails a proved channel the contract says works signed out', () => {
+    const m = standIns({ contract: { ...standIns().contract, 'stand.proved': { auth: 'public' } } })
+    expect(() => checkPublic(m)).toThrow('stand.proved is public in the contract')
+  })
+
+  it('fails a fixture for a channel the contract no longer holds', () => {
+    const m = standIns({ proved: new Map([...standIns().proved, ['stand.retired', [FILE]]]) })
+    expect(failure(() => checkClassified(m))).toEqual({
+      message: expect.stringContaining('proved but no longer in the contract: take their fixtures out'),
+      actual: [`stand.retired (${FILE})`]
+    })
+  })
+
+  it('still asks for a fixture for a client-scoped entry that isn’t pending', () => {
+    const m = standIns({ pending: [], baseline: 0 })
+    expect(failure(() => checkPending(m))).toEqual({ message: expect.stringContaining('client-scoped with no fixture: prove these'), actual: ['stand.waiting'] })
   })
 })
 
