@@ -1135,6 +1135,6 @@ stateDiagram-v2
 
 | Topic | Observation | Source |
 |---|---|---|
-| Forecast and Reports for staff | The services return `scope: 'own'` for a person who sees only their clients, and both screens word their subtitle for it, but both routes require `manager`. | `ForecastScreen.tsx`, `ReportsScreen.tsx`, `routes.ts` |
+| Forecast and Reports for staff | Settled by OD-3 (a): both routes require `manager` and the main process refuses staff (`src/main/ipc/analytics.ts`, P1.51a). The services still return `scope: 'own'` for a person who sees only their clients, and both screens word their subtitle for it, but no member of staff reaches either. | `ForecastScreen.tsx`, `ReportsScreen.tsx`, `routes.ts`, `src/main/ipc/analytics.ts` |
 | Signed-in non-partner during unfinished setup | Goes straight to the shell (the Gate sends only a partner to the wizard). Whether a manager or staff member should see a "setup not finished" notice is not specified. | `App.tsx` |
 | Unauthorised route message | "Ask a partner if you need it." offers no way back; Back (Alt ←) and the sidebar remain. | `AppShell.tsx` |

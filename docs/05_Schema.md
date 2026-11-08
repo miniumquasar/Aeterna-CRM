@@ -3011,8 +3011,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `audit_log` | Not the log itself (manager+). Activity → Today shows summaries of their own actions and their clients' entries, without the before/after values | `src/main/records/aml/audit-log.ts`; `src/main/records/insights/activity.ts:158` |
 | `assistant_conversations`, `assistant_messages` | Their own conversations; managers and partners read anyone's | `src/main/integrations/assistant/chat.ts:107`, `:114` |
 | `credential_vault` | Their clients' login metadata (platform, user id, address) on the reference sheet; no practice logins; no secrets | `src/main/references/sheet.ts:111`; `vault.ts:746`, `:751` |
-| Forecast, Reports | A view scoped to their own clients rather than a refusal, until P1.51a refuses them (OD-3 (a)) | `docs/01_PRD.md` GAP-05 |
-| Security (the overview, the sign-in history) | Refused, as the route is (OD-3 (a)) | `src/main/ipc/analytics.ts`; `docs/01_PRD.md` GAP-05 |
+| Forecast, Reports (and its PDF), Security (the overview, the sign-in history) | Refused, as their routes are (OD-3 (a)) | `src/main/ipc/analytics.ts`; `docs/01_PRD.md` GAP-05 |
 
 ### 7.3 Per-table access matrix
 

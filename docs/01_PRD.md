@@ -66,7 +66,7 @@ There is no web server, no HTTP API and no multi-tenant database. The equivalent
 | Client SDK surface | One bridge, `window.aeterna` (`invoke`, `on`, `info`), via `contextBridge.exposeInMainWorld` (`src/preload/index.ts:53`); `contextIsolation`, `sandbox`, no Node in the page, `webSecurity` on (`src/main/app/window.ts:125-129`) | Current |
 | Outbound link policy | `isAllowedExternalUrl()` (`src/main/app/external-links.ts`): `mailto:`, `https://wa.me/`, and HTTPS to `gov.uk`, `ollama.com`, `bitopi.co.uk`, `login.microsoftonline.com` and their subdomains; no credentials or ports in the URL | Current |
 | Egress allow-list for server calls | Each integration hard-codes its own host (Companies House, Microsoft Graph, Resend, Ollama); SMTP goes to the host the firm enters. One register, `src/main/app/egress.ts`, lists every destination, and a test fails on a network call or host it doesn't list (P2.7) | Current (by construction and test); see `04_TRD` §10.1 |
-| Route guards | Each route and settings section has a `minRole` (`src/renderer/src/navigation/routes.ts`, `screens/settings/sections.ts`). These are **presentation only**; the main process is authoritative and, for Forecast and Reports, serves a member of staff a view scoped to their own clients rather than refusing (`src/main/records/analytics/forecast.ts:99`, `practice-report.ts:37`; P1.51a makes them refuse); Security refuses staff in the main process, as its route does (`src/main/ipc/analytics.ts`, OD-3 (a), P1.51) | Current (see GAP-05) |
+| Route guards | Each route and settings section has a `minRole` (`src/renderer/src/navigation/routes.ts`, `screens/settings/sections.ts`). These are **presentation only**; the main process is authoritative. Forecast, Reports and Security refuse a member of staff in the main process, as their routes do (`src/main/ipc/analytics.ts`, OD-3 (a), P1.51, P1.51a) | Current (GAP-05 closed) |
 
 ---
 
@@ -128,6 +128,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Commit or undo an import | — | — | Yes | `import/service.ts:108`, `:124` |
 | Practice notification settings | — | Yes | Yes | `insights/notifications.ts:224` |
 | Open the data folder; read crash reports | — | Yes | Yes | `src/main/ipc/system.ts:93`, `:102` |
+| See the Forecast; see the practice report and save it as a PDF (OD-3 (a)) | — | Yes | Yes | `src/main/ipc/analytics.ts` (`forecast.get`, `reports.practice`, `reports.exportPdf`) |
 | See Security: its overview and the sign-in history (OD-3 (a)) | — | Yes | Yes | `src/main/ipc/analytics.ts` (`security.overview`, `security.signIns`) |
 | Finish setup | — | — | Yes | `src/main/auth/service.ts:276` |
 
@@ -159,7 +160,7 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 
 **GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` says the partner owns "the licence" (`src/shared/contracts/auth.ts:475`) and `docs/ADMIN-GUIDE.md` §1 and §4 present the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above), while Settings → Vault itself is `minRole: 'partner'` (`src/renderer/src/screens/settings/sections.ts:51`). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same.
 
-**GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested. **Decided (OD-3 (a)): the handlers refuse staff.** Security's do (P1.51, pinned by `tests/main/analytics/security.test.ts`); Forecast's and Reports' follow in P1.51a.
+**GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested. **Decided (OD-3 (a)) and done: the handlers refuse staff.** Security's do (P1.51, pinned by `tests/main/analytics/security.test.ts`), and so do Forecast's and Reports' (P1.51a, pinned by `tests/main/analytics/practice-report.test.ts` and the scoping fixtures in `tests/main/access/other.test.ts`, which refuse both members of staff). The records functions keep their own-scope branch for staff (`forecast.ts:99`, `practice-report.ts:37`, `security.ts:220`), unreachable through the registry.
 
 ---
 
@@ -423,9 +424,9 @@ Acceptance criteria:
 
 Acceptance criteria:
 - Risk score out of 100 from fixed points (`RISK_POINTS`, `src/shared/contracts/analytics.ts:40-62`): overdue deadlines 15 + 5 each more (35 max) + 10 if the oldest is over 90 days; strike-off 35; non-active company status 30; Companies House accounts overdue 15, confirmation overdue 10; fees overdue 10 (+6 over 90 days); AML missing 8, incomplete 6, review overdue 6, high risk 8; no engagement letter 5; no 64-8 3; authorisation expired 6, expiring 3; issues 3 per error, 1 per warning (8 max). Bands: high ≥ 45, medium ≥ 25, low > 0, clear 0 (`RISK_THRESHOLDS`). Each reason links to where it is dealt with. CSV export, audited, open while read-only (`src/main/ipc/analytics.ts`).
-- Forecast over 3, 6 or 12 months (`FORECAST_MONTH_CHOICES`): deadlines by month, kind and person; tasks; unbilled WIP; expected fees from active services by frequency (spread so twelve months add up exactly); owed now, falling due, received (`forecast.ts`). Staff see their own clients.
-- Practice report from real records only; PDF names the licensed firm on every page (`practice-report.ts`); file name carries the holder (`licensedFileName`).
-- Security overview: database, licence, backups, recovery sheet, vault, audit chain (check cached ten minutes), your sign-in, people, sign-in history over 7, 30, 90 or 365 days (staff their own; partners and managers everyone's) (`security.ts`; `SIGN_IN_DAY_CHOICES`).
+- Forecast over 3, 6 or 12 months (`FORECAST_MONTH_CHOICES`): deadlines by month, kind and person; tasks; unbilled WIP; expected fees from active services by frequency (spread so twelve months add up exactly); owed now, falling due, received (`forecast.ts`). For managers and partners; staff are refused (OD-3 (a)).
+- Practice report from real records only; PDF names the licensed firm on every page (`practice-report.ts`); file name carries the holder (`licensedFileName`). For managers and partners; staff are refused (OD-3 (a)).
+- Security overview: database, licence, backups, recovery sheet, vault, audit chain (check cached ten minutes), your sign-in, people, sign-in history over 7, 30, 90 or 365 days, everyone's (`security.ts`; `SIGN_IN_DAY_CHOICES`). For managers and partners; staff are refused (OD-3 (a)).
 
 ### 4.14 integrations — Companies House, HMRC and the assistant
 
@@ -738,7 +739,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-02 | Admin guide and `ROLE_DESCRIPTIONS` say licence and vault are partner matters; code allows managers | One rule in code and documents |
 | GAP-03 | No automated accessibility check | WCAG 2.2 AA check in the smoke run |
 | GAP-04 | What's new says five colour themes; eight ship | Correct `guides.ts` |
-| GAP-05 | Forecast, Reports, Security: manager route, staff-scoped handlers | One rule, tested |
+| GAP-05 | Forecast, Reports, Security: manager route, staff-scoped handlers | One rule, tested: done, the handlers refuse staff (OD-3 (a); P1.51, P1.51a) |
 | GAP-06 | No second factor | Optional TOTP sign-in (OD-33 (b); P8.95–P8.95d); with P8.95e it also closes GAP-21 |
 | GAP-07 | Client fee not settable through handlers | Add to `ClientInput` or drop the fallback |
 | GAP-08 | Import route partner-only; preview manager-allowed | One rule |
