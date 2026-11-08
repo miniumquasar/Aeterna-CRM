@@ -57,7 +57,7 @@ If a task goes wrong, discard it on its own branch with `git stash` or `git chec
 This file repeats the rules in `CLAUDE.md` for Cursor. `CLAUDE.md` is the source of truth: when a rule changes, change it there first, then copy it here.
 
 ### Secrets and client data
-The project uses one GitHub repository, `miniumquasar/Aterna-CRM` (from 3 November 2026; `docs/HANDOVER.md` says why). It is private, but treat it as if public: never commit the master workbook, `database-key.json`, a licence signing key from `~/.aeterna-licensing`, its passphrase, a printed recovery sheet or real client data. The one deliberate exception is the development signing key in `tools/licence-generator/dev/`, which only unpackaged builds trust.
+The project uses one GitHub repository, `miniumquasar/Aeterna-CRM` (from 3 November 2026, named `Aterna-CRM` until 8 November 2026; `docs/HANDOVER.md` says why). It is private, but treat it as if public: never commit the master workbook, `database-key.json`, a licence signing key from `~/.aeterna-licensing`, its passphrase, a printed recovery sheet or real client data. The one deliberate exception is the development signing key in `tools/licence-generator/dev/`, which only unpackaged builds trust.
 
 ### Licence signing key
 The vendor's production key (id 0, public key `ROXwuGuMM11822uu5DUkAHPhJ5jqHUsM_NpiBmSwQ-8`) was made with `npm run licence -- init` on 27 October 2026. Only its public key is in the repository (`src/main/licence/public-keys.ts`). The sealed private key and its passphrase are kept offline by the owner and must never be committed or pushed.
