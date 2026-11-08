@@ -18,10 +18,13 @@ the foundation settled while it was being built.
 - Declare each channel in `src/shared/contracts/<domain>.ts` with `kind: 'read' | 'write'`, plus
   `auth: 'public'` or `allowWhenReadOnly: true` where they apply. The contract test fails until
   every declared channel has a handler.
-- Classify each new channel in `tests/main/access-matrix.test.ts` (*public*, *no client data* or
-  *client-scoped*, as `tests/helpers/access.ts` defines them) in the same commit. A client-scoped
-  channel comes with its fixture, in a `proveClientScoping({ … })` table written inline in a test
-  file: the pending list there may only shrink.
+- Classify each new channel for client access (*public*, *no client data* or *client-scoped*, as
+  `tests/helpers/access.ts` defines them) in the same commit. A client-scoped channel is
+  classified by its fixture, a `proveClientScoping({ … })` table written inline in its domain's
+  file under `tests/main/access/`, and takes no entry in `tests/main/access-matrix.test.ts`: it is
+  declared, handled and proved in one task (the contract, `src/main/ipc/<domain>.ts` and that
+  test file). A public or no-client-data channel is listed in the matrix's `ACCESS`. The pending
+  list there may only shrink.
 - In `src/main/ipc/<domain>.ts`, call `handle('area.verb', (req, ctx) => ...)`. `ctx` gives `db`,
   `actor`, `requireActor()`, `now()`, `emit(event, payload)`, `session` and `log`.
 - Validate requests with the helpers in `src/main/ipc/input.ts` (`record`, `requiredText`,

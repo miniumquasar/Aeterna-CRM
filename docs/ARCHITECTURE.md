@@ -360,8 +360,10 @@ transparency; the choice is saved for the user on this PC.
   channel, flags are valid. That every write audits is checked on each call through
   `createTestIpc` (above), so a domain's own handler tests catch a missing `recordChange()`.
 - `tests/main/access-matrix.test.ts`: every channel classified for client access (public, no
-  client data, client-scoped); client-scoped channels proved by `proveClientScoping()` fixtures
-  (`tests/helpers/access.ts`), the rest held in a pending list that may only shrink.
+  client data, client-scoped), a public or no-client-data one by its entry in `ACCESS`, a
+  client-scoped one by the `proveClientScoping()` fixture that proves it (`tests/helpers/access.ts`,
+  `tests/main/access/`); the client-scoped channels no fixture proves yet held in a pending list
+  that may only shrink.
 - `tests/renderer/slots.test.tsx`: every route's screen, settings section, client-file tab and
   setup step loads and draws.
 - `e2e/`: Playwright `_electron` smoke over every route in Day and Night, then every client-file
