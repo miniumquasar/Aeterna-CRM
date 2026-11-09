@@ -438,7 +438,7 @@ Acceptance criteria:
 
 Acceptance criteria:
 - REST look-ups with the firm's own key, stored sealed; *Check and save* tests the key (`companies-house/client.ts`, `settings.ts`; `docs/ADMIN-GUIDE.md` §7).
-- Daily check: first run two minutes after start; about one company a second; each company again once its last check is 20 hours old; resumes after closing (`companies-house/service.ts`).
+- The check (OD-66): first look two minutes after start, taking every company last checked over an hour ago; then a look every hour, taking each company last checked over four hours ago; about one company a second, so 2,000 companies take about 37 minutes, inside Companies House's limit; resumes after closing (`companies-house/service.ts`, `watch.ts` `DUE_AT_START_HOURS`, `DUE_HOURS`).
 - Optional streaming key: events about the practice's clients kept; the last timepoint saved so it resumes after sleep or restart (`stream.ts`).
 - Red flags (strike-off proposal, insolvency, non-active status, accounts or confirmation overdue) feed Risk and notifications; the client's company status follows the register automatically, audited as the system; other fields (name, number, status, incorporation date, year end, address) are applied only through the update dialog (`watch.ts`; `CH_UPDATE_FIELDS`).
 - Nothing is written while read-only; the stream's place stays put so events are caught up later (`service.ts`).

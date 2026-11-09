@@ -180,7 +180,7 @@ function KeyPanel({ settings }: { settings: ChSettings }): JSX.Element {
               </WriteButton>
             )}
           </div>
-          <Toggle checked={settings.dailyCheck} onChange={(v) => save.mutate({ dailyCheck: v })} label="Check every live client company once a day" description="Two minutes after the app opens, then each company again once its last check is 20 hours old. Changes are recorded, red flags raise notifications, and the company status on each client record follows the register." disabled={save.isPending} />
+          <Toggle checked={settings.dailyCheck} onChange={(v) => save.mutate({ dailyCheck: v })} label="Check every live client company at each start and every four hours" description="Two minutes after the app opens, each company last checked over an hour ago; then, while the app is open, each company again once its last check is over four hours old. Changes are recorded, red flags raise notifications, and the company status on each client record follows the register." disabled={save.isPending} />
         </>
       ) : (
         <p className="text-[13px] text-fg-muted">A partner or manager enters the key and turns the daily check on or off. {settings.dailyCheck ? 'The daily check is on.' : 'The daily check is off.'}</p>
