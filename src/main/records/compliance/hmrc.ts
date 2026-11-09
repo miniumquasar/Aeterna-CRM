@@ -245,8 +245,11 @@ interface DeadlineForFiling {
   title: string | null
 }
 
+/** How a submission reached the log: typed in by a person, or filed through HMRC's API from the CRM. */
+type SubmissionVia = 'person' | 'api'
+
 /** Creates a submission, or changes one. A new one can file an open deadline, which is then marked filed. */
-export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | undefined, now: Date): SubmissionSaveResult {
+export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | undefined, now: Date, via: SubmissionVia = 'person'): SubmissionSaveResult {
   const body = record(req)
   const id = body.id === undefined || body.id === null ? null : requiredId(body.id, 'id', 'The submission')
   const v = record(body.values)
@@ -322,7 +325,9 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
         entity: 'hmrc_submission',
         entityId: rowId,
         clientId,
-        summary: before ? `Changed the HMRC submission of the ${label} for ${after.client_name} (${Object.keys(changes).map((k) => FIELD_WORDS[k] ?? k).join(', ')})` : `Logged the ${label} for ${after.client_name}`,
+        summary: before
+          ? `Changed the HMRC submission of the ${label} for ${after.client_name} (${Object.keys(changes).map((k) => FIELD_WORDS[k] ?? k).join(', ')})`
+          : `Logged the ${label} for ${after.client_name}${via === 'api' ? ', filed through the HMRC API' : ''}`,
         before: auditable(before),
         after: auditable(after)
       },
@@ -351,7 +356,7 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
           entity: 'deadline',
           entityId: deadline.id,
           clientId,
-          summary: `Marked the ${dLabel} (${period}) for ${after.client_name} ${doneWord(deadline.kind)} on ${formatCivilDate(doneOn)}, with its HMRC submission`,
+          summary: `Marked the ${dLabel} (${period}) for ${after.client_name} ${doneWord(deadline.kind)} on ${formatCivilDate(doneOn)}, with its HMRC submission${via === 'api' ? ' through the API' : ''}`,
           before: { status: 'open' },
           after: { status: 'filed', done_on: doneOn, reference: after.reference, submission_id: rowId }
         },
@@ -362,6 +367,82 @@ export function saveSubmission(db: Db, actor: Actor, req: SaveSubmissionInput | 
       note = [`The ${dLabel} (${period.charAt(0).toLowerCase()}${period.slice(1)}) is marked ${doneWord(deadline.kind)}.`, next].filter(Boolean).join(' ')
     }
     return { submission: toSubmission(submissionRow(db, rowId)!, actor), note }
+  })()
+}
+
+// ── Returns filed through HMRC's API ────────────────────────────────────────
+
+/** A return HMRC accepted through its API, as the integration hands it over. */
+export interface ApiSubmission {
+  clientId: number
+  kind: HmrcSubmissionKind
+  /** The end of the period the return is for (a VAT return's obligation end). */
+  periodEnd: CivilDate | null
+  taxYear?: string | null
+  /** HMRC's processing date, an instant; the log keeps the London date it falls on. */
+  processedAt: string
+  /** HMRC's form bundle number, the log's reference; null when HMRC didn't return one (DUPLICATE_SUBMISSION read as already filed). */
+  formBundleNumber: string | null
+  /** Tax due on the return, below zero for a repayment. */
+  amountPence?: number | null
+  /** The deadline the return files, when the caller has matched it; otherwise the client's open deadline of that kind for the period. */
+  deadlineId?: number | null
+}
+
+const NO_FORM_BUNDLE = 'Filed through the HMRC API. The form bundle number was not returned by HMRC.'
+
+/**
+ * Logs a return filed through HMRC's API in the submission log, with the
+ * form bundle number as its reference, and marks the deadline it files
+ * filed, in the caller's transaction when there is one. The deadline is the
+ * one given, or the client's open deadline for the return's kind and period;
+ * one already closed (marked filed by hand first) is left as it is and the
+ * submission is logged without it. Called by the integrations domain, which
+ * compliance never imports (07 §26.1).
+ */
+export function recordApiSubmission(db: Db, actor: Actor, submission: ApiSubmission, now: Date): SubmissionSaveResult {
+  const processed = new Date(submission.processedAt)
+  if (Number.isNaN(processed.getTime())) throw invalid('HMRC’s processing date isn’t a date.', 'processedAt')
+  const today = todayInLondon(now)
+  const onDay = todayInLondon(processed)
+  // HMRC's clock may run a moment ahead of this PC's around midnight; the log never holds a date after today.
+  const submittedOn = compareDates(onDay, today) > 0 ? today : onDay
+  return db.transaction((): SubmissionSaveResult => {
+    let deadlineId: number | null = null
+    const kinds = Object.entries(DEADLINE_KIND_INFO)
+      .filter(([, info]) => info.submission === submission.kind)
+      .map(([kind]) => kind)
+    if (submission.deadlineId !== undefined && submission.deadlineId !== null) {
+      const row = db.prepare('SELECT status FROM deadlines WHERE id = ? AND client_id = ?').get(submission.deadlineId, submission.clientId) as { status: DeadlineStatus } | undefined
+      if (!row) throw invalid('That deadline isn’t one of this client’s.', 'deadlineId')
+      if (row.status === 'open') deadlineId = submission.deadlineId
+    } else if (submission.periodEnd && kinds.length > 0) {
+      const row = db
+        .prepare(`SELECT id FROM deadlines WHERE client_id = ? AND status = 'open' AND period_end = ? AND kind IN (${kinds.map(() => '?').join(', ')}) ORDER BY due_date, id LIMIT 1`)
+        .get(submission.clientId, submission.periodEnd, ...kinds) as { id: number } | undefined
+      deadlineId = row?.id ?? null
+    }
+    return saveSubmission(
+      db,
+      actor,
+      {
+        values: {
+          clientId: submission.clientId,
+          kind: submission.kind,
+          periodEnd: submission.periodEnd,
+          taxYear: submission.taxYear ?? null,
+          submittedOn,
+          reference: submission.formBundleNumber,
+          outcome: 'accepted',
+          amountPence: submission.amountPence ?? null,
+          notes: submission.formBundleNumber === null ? NO_FORM_BUNDLE : 'Filed through the HMRC API.',
+          submittedById: actor.id,
+          deadlineId
+        }
+      },
+      now,
+      'api'
+    )
   })()
 }
 
