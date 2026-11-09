@@ -375,7 +375,10 @@ export function notifyVatPrompts(db: Db, environment: HmrcEnvironment, clientId:
 //                      or an interruption, danger when the look stopped or
 //                      held changes (the §16.3 pattern).
 //   hmrc.changesHeld   partners, when the breaker holds a look's changes, or
-//                      one client's (its `hmrc:<clientId>:held:` issues).
+//                      one client's (its `hmrc:<clientId>:held:` issues), and
+//                      when it holds a plan another trigger ran (a client
+//                      edit, an import...; notifyHeldPlan, P8.61b), on the
+//                      same client subject.
 //   hmrc.stale         managers, at the §29.8 thresholds (schedule.ts's
 //                      staleness()), at most once a London day.
 //   hmrc.stillOpen     the client's assignee (managers when nobody looks
@@ -713,6 +716,67 @@ export function notifySyncRun(db: Db, runId: number, now: Date = new Date()): Sy
     for (const c of clients) if (c.clientId === null || !clientHolds(db, c.clientId)) out.closed += completeSubject(db, c.s, now)
   })()
   return out
+}
+
+// ── hmrc.changesHeld for a plan another trigger ran (§27.1, P8.61b) ─────────
+
+/** What ran the rules when the breaker held a plan that is not the sync's, as a notice says it. */
+export const HELD_TRIGGER_WORDS: Readonly<Record<string, string>> = {
+  six_hourly_check: 'The six-hourly deadline check',
+  client_change: 'A client edit',
+  import: 'An import',
+  feed_setting: 'A change to the HMRC feed setting',
+  environment_switch: 'A switch of HMRC environment',
+  parser_upgrade: 'An update to how HMRC’s answers are read',
+  rules_bump: 'An update to the deadline rules'
+}
+
+/**
+ * The notice of a plan the breaker held for a trigger that is not the sync
+ * (recorded by the ledger's recordHeldPlan): `hmrc.changesHeld` to partners
+ * on the client's held subject (the one notifySyncRun uses, so the next look
+ * that finds nothing of the client's held completes it), once per run, with
+ * the trigger in words and the client's deadlines as its target. Never
+ * `hmrc.syncFinished`, which is a look's. A run of the sync's own, one not
+ * held, or one not in the ledger raises nothing. Returns whether it raised.
+ */
+export function notifyHeldPlan(db: Db, runId: number, now: Date = new Date()): boolean {
+  const r = db.prepare('SELECT environment, trigger_kind AS trigger, outcome FROM hmrc_sync_runs WHERE id = ?').get(runId) as
+    | { environment: HmrcEnvironment; trigger: string; outcome: string }
+    | undefined
+  if (r === undefined || r.outcome !== 'held') return false
+  const trigger = HELD_TRIGGER_WORDS[r.trigger]
+  if (trigger === undefined) return false
+  const results = db.prepare('SELECT client_id AS clientId, held FROM hmrc_sync_client_results WHERE run_id = ? AND held > 0 ORDER BY client_id').all(runId) as Array<{
+    clientId: number
+    held: number
+  }>
+  let raisedAny = false
+  for (const c of results) {
+    const subject = clientHeldSubject(r.environment, c.clientId)
+    const key = `${subject}:run:${runId}`
+    if (raised(db, key)) continue
+    const client = db.prepare('SELECT name FROM clients WHERE id = ?').get(c.clientId) as { name: string } | undefined
+    if (client === undefined) continue
+    notify(
+      db,
+      {
+        audience: 'partners',
+        kind: CHANGES_HELD_KIND,
+        severity: 'warning',
+        title: `${client.name}: deadline changes held for a partner`,
+        body: `${trigger} would make ${plural(c.held, 'change')} to ${client.name}’s deadlines that the breaker holds for a partner. Accept or reject them on the client’s deadlines.`,
+        subjectKey: subject,
+        dedupeKey: key,
+        clientId: c.clientId,
+        route: 'clientFile',
+        routeParams: { clientId: c.clientId, tab: 'deadlines' }
+      },
+      now
+    )
+    raisedAny = true
+  }
+  return raisedAny
 }
 
 // ── hmrc.stale ──────────────────────────────────────────────────────────────

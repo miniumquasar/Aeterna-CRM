@@ -22,8 +22,13 @@
  *               obligations seen, the counts and the diff (kind, period
  *               end, change, due and status before and after; never a
  *               period key).
+ *   held plan   recordHeldPlan() writes a plan the circuit breaker held for a
+ *               trigger that is not the sync (§27.1: "recorded in the ledger
+ *               with its trigger"; P8.61b): one run, already `held` and
+ *               finished, and its one client result, the steps in words.
  *   reading     lastGoodSync() is a client's last look with a usable answer
- *               (applied, unchanged, held or shadow), callsToday() the batch
+ *               (applied, unchanged, held or shadow; a held plan of another
+ *               trigger is not a look), callsToday() the batch
  *               calls made for a client today in London (the first
  *               connection's history, `backfill`, is not counted), and
  *               lastCompletedRun() the catch-up at start's question.
@@ -33,6 +38,7 @@
 import { instantToLondonDate, todayInLondon } from '@shared/domain/dates'
 import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
 import type { Db } from '../../../db/connection'
+import type { HeldDeadlinePlan } from '../../../records/compliance'
 import type { HmrcEnvironment } from '../config'
 import { PARSER_VERSION, type HmrcService } from './store'
 
@@ -43,6 +49,11 @@ export const STALE_HEARTBEAT_MS = 3 * HEARTBEAT_MS
 
 /** What started a look (the ledger's trigger_kind values for the sync). */
 export type SyncTrigger = 'startup' | 'daily' | 'manual_all' | 'manual_client' | 'after_filing' | 'reconnect' | 'backfill'
+/** Every trigger of the sync's own looks (the ledger's other triggers are held plans'). */
+export const SYNC_TRIGGERS: readonly SyncTrigger[] = ['startup', 'daily', 'manual_all', 'manual_client', 'after_filing', 'reconnect', 'backfill']
+/** What else ran the deadline rules when the breaker held a plan (§27.1); such a run is always `held`. */
+export type HeldPlanTrigger = HeldDeadlinePlan['trigger']
+const SYNC_TRIGGER_SQL = SYNC_TRIGGERS.map((t) => `'${t}'`).join(', ')
 export type RunOutcome = 'completed' | 'stopped' | 'interrupted' | 'held' | 'shadow'
 export type StopReason = 'read_only' | 'lease_lost' | 'resumed' | 'call_limit' | 'time_limit' | 'needs_reconnect' | 'health_gate' | 'error'
 export type ClientOutcome = 'unchanged' | 'applied' | 'held' | 'shadow' | 'failed' | 'stopped'
@@ -184,7 +195,8 @@ export interface ClientResultInput {
   calls: number
   obligationsSeen: number
   counts?: StepCounts
-  diff?: readonly DiffEntry[]
+  /** The steps; a held plan of another trigger gives them in words (HeldStepEntry). */
+  diff?: readonly (DiffEntry | HeldStepEntry)[]
 }
 
 /** Writes (or replaces) one client's result row for a look. */
@@ -219,12 +231,64 @@ export function writeClientResult(db: Db, r: ClientResultInput): void {
   )
 }
 
+// ── A plan held by another trigger (§27.1) ──────────────────────────────────
+
+/** One held step of a plan another trigger ran, in the words compliance gives it (never a period key). */
+export interface HeldStepEntry {
+  change: 'held'
+  step: string
+}
+
+export interface HeldPlanInput {
+  environment: HmrcEnvironment
+  plan: HeldDeadlinePlan
+  pcName: string
+  appVersion: string
+}
+
+/**
+ * Records a plan the circuit breaker held for a trigger that is not the
+ * sync (07 §27.1, §27.2 row 1221; P8.61b): one `hmrc_sync_runs` row with the
+ * plan's trigger, `held`, started and finished at `now`, one client due and
+ * done, `held` the plan's count and every other count 0, with the current
+ * rules, parser and app versions; and its one `hmrc_sync_client_results` row
+ * (`MTD-VAT`, `held`, no calls, the steps in words as its diff). Called inside
+ * compliance's transaction; writes nothing else. Returns the run's id.
+ */
+export function recordHeldPlan(db: Db, i: HeldPlanInput, now: Date): number {
+  const held = Math.max(0, Math.trunc(i.plan.held))
+  const at = now.toISOString()
+  return db.transaction(() => {
+    const r = db
+      .prepare(
+        `INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, finished_at, outcome, clients_due, clients_done, held,
+           rules_version, parser_version, app_version)
+         VALUES (?, ?, ?, ?, ?, ?, 'held', 1, 1, ?, ?, ?, ?)`
+      )
+      .run(i.environment, i.plan.trigger, i.pcName.slice(0, 255) || 'this PC', at, at, at, held, DEADLINE_RULES_VERSION, PARSER_VERSION, i.appVersion || '0.0.0')
+    const runId = Number(r.lastInsertRowid)
+    const diff: HeldStepEntry[] = i.plan.steps.map((step) => ({ change: 'held', step }))
+    writeClientResult(db, {
+      runId,
+      environment: i.environment,
+      clientId: i.plan.clientId,
+      service: 'MTD-VAT',
+      outcome: 'held',
+      calls: 0,
+      obligationsSeen: 0,
+      counts: { ...noSteps(), held },
+      diff
+    })
+    return runId
+  })()
+}
+
 /** When each of these clients last had a look with a usable answer (applied, unchanged, held or shadow), or no entry when never. */
 export function lastGoodSyncs(db: Db, environment: HmrcEnvironment, service: HmrcService): Map<number, string> {
   const rows = db
     .prepare(
       `SELECT r.client_id AS clientId, max(s.started_at) AS at FROM hmrc_sync_client_results r JOIN hmrc_sync_runs s ON s.id = r.run_id
-       WHERE r.environment = ? AND r.service = ? AND r.outcome IN ('applied', 'unchanged', 'held', 'shadow') GROUP BY r.client_id`
+       WHERE r.environment = ? AND r.service = ? AND r.outcome IN ('applied', 'unchanged', 'held', 'shadow') AND s.trigger_kind IN (${SYNC_TRIGGER_SQL}) GROUP BY r.client_id`
     )
     .all(environment, service) as Array<{ clientId: number; at: string }>
   return new Map(rows.map((r) => [r.clientId, r.at]))
@@ -235,7 +299,7 @@ export function lastGoodSync(db: Db, environment: HmrcEnvironment, clientId: num
   const r = db
     .prepare(
       `SELECT max(s.started_at) AS at FROM hmrc_sync_client_results r JOIN hmrc_sync_runs s ON s.id = r.run_id
-       WHERE r.environment = ? AND r.client_id = ? AND r.service = ? AND r.outcome IN ('applied', 'unchanged', 'held', 'shadow')`
+       WHERE r.environment = ? AND r.client_id = ? AND r.service = ? AND r.outcome IN ('applied', 'unchanged', 'held', 'shadow') AND s.trigger_kind IN (${SYNC_TRIGGER_SQL})`
     )
     .get(environment, clientId, service) as { at: string | null }
   return r.at
