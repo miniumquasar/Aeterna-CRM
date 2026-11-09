@@ -1441,7 +1441,8 @@ const findingInfo = (ref: (id: number) => HmrcClientRef, f: InvariantFinding): H
 
 export function registerHmrcHandlers(): void {
   // HMRC's obligations reach the deadline rules only through compliance's fact source registry (07 §27.1, P8.59); a packaged build never takes the sandbox's.
-  registerHmrcDeadlineFacts({ packaged: () => !isDevelopment() })
+  // A plan the breaker holds for another trigger goes to the ledger with this PC's name and the app's version, as a look's run does (P8.61c).
+  registerHmrcDeadlineFacts({ packaged: () => !isDevelopment(), pcName: () => thisComputer().pc, appVersion: () => runtimeInfo().version })
   // The sync's schedule (07 §27.5, OD-66, P8.60): the hourly job, and compliance's filed listener waking it for the after-filing check.
   registerJob({
     name: HMRC_SYNC_JOB,

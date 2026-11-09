@@ -8,15 +8,20 @@
  * client's completes. The plans are written by the test as compliance hands
  * them over (`HeldDeadlinePlan`); nothing reaches HMRC.
  */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
+import { setSetting } from '@main/db/settings'
+import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
+import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
+import { clearDeadlineFactSources, clearHeldPlanRecorders, regenerateDeadlines } from '@main/records/compliance'
 import { raiseIssue, resolveIssue } from '../../../../src/main/access/issues'
 import type { Db } from '../../../../src/main/db/connection'
-import { CHANGES_HELD_KIND, SYNC_FINISHED_KIND, notifyHeldPlan, notifySyncRun } from '../../../../src/main/integrations/hmrc/notices'
+import { CHANGES_HELD_KIND, SYNC_FINISHED_KIND, clientHeldSubject, notifyHeldPlan, notifySyncRun } from '../../../../src/main/integrations/hmrc/notices'
 import { closeRun, getRun, lastGoodSync, noSteps, noTotals, openRun, recordHeldPlan, writeClientResult, type HeldPlanTrigger } from '../../../../src/main/integrations/hmrc/sync/ledger'
 import { PARSER_VERSION } from '../../../../src/main/integrations/hmrc/sync/store'
 import type { HeldDeadlinePlan } from '../../../../src/main/records/compliance'
 import { addClient, createTestDb } from '../../../helpers/db'
+import { NOW, partner, practice, staff, type Practice } from '../../compliance/helpers'
 
 const TRIGGERS: Array<[HeldPlanTrigger, string]> = [
   ['six_hourly_check', 'The six-hourly deadline check'],
@@ -208,5 +213,119 @@ describe('notifyHeldPlan', () => {
     notifySyncRun(db, look(now.getTime() + 7_200_000), new Date(now.getTime() + 7_300_000))
     expect(notices(CHANGES_HELD_KIND).map((n) => n.done_reason)).not.toEqual([null])
     expect(db.prepare('SELECT done_at FROM notifications WHERE kind = ?').get(CHANGES_HELD_KIND)).not.toEqual({ done_at: null })
+  })
+})
+
+/**
+ * The recorder registered at start-up (P8.61c): compliance's applyFacts,
+ * run by regenerateDeadlines through HMRC's real fact source, hands a plan
+ * the breaker held for a client edit to the ledger and the partners' notice.
+ * HMRC's answers are written into the tables as the store would leave them,
+ * every number made up.
+ */
+describe('the held-plan recorder registered with HMRC’s fact source', () => {
+  const ALDER_VRN = '100000001'
+  const COMPANY = { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', vatStagger: '1', assignedToId: staff.id }
+  /** HMRC's 2026 for a stagger-1 client whose VAT ends with the quarter to 30 Sep 2026 (9999): the rules' three later rows would go. */
+  const FINAL = [
+    { key: '26A2', start: '2026-04-01', end: '2026-06-30', due: '2026-08-07', received: '2026-08-05' },
+    { key: '9999', start: '2026-07-01', end: '2026-09-30', due: '2026-11-07', received: null }
+  ]
+  /** The same year with nothing ending: no step the breaker holds. */
+  const ONGOING = [
+    { key: '26A2', start: '2026-04-01', end: '2026-06-30', due: '2026-08-07', received: '2026-08-05' },
+    { key: '26A3', start: '2026-07-01', end: '2026-09-30', due: '2026-11-07', received: null },
+    { key: '26A4', start: '2026-10-01', end: '2026-12-31', due: '2027-02-07', received: null }
+  ]
+  let p: Practice
+  const at = NOW.toISOString()
+
+  const accepted = (id: number, list: typeof FINAL): void => {
+    const insert = p.db.prepare(
+      `INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, received_on, period_key, first_seen_at, last_seen_at) VALUES ('production', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    for (const o of list) insert.run(id, o.start, o.end, o.due, o.received ? 'fulfilled' : 'open', o.received, o.key, at, at)
+    const snap = p.db.prepare(
+      `INSERT INTO hmrc_snapshots (environment, client_id, service, endpoint, request_key, window_from, window_to, body, content_hash, parser_version, state, fetched_at, decided_at)
+       VALUES ('production', ?, 'MTD-VAT', ?, ?, ?, ?, '{}', ?, 'vat-1.0/1', 'accepted', ?, ?)`
+    )
+    snap.run(id, OBLIGATIONS_PATH, 'status=O', null, null, 'a'.repeat(64), at, at)
+    snap.run(id, OBLIGATIONS_PATH, 'from=2026-01-01&status=F&to=2026-12-31', '2026-01-01', '2026-12-31', 'b'.repeat(64), at, at)
+  }
+  /** Authorised, its obligations accepted and its identity confirmed: fed, as every client is. */
+  const connect = (id: number, vrn: string, list: typeof FINAL): void => {
+    p.db
+      .prepare(
+        `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at)
+         VALUES ('production', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?, ?)`
+      )
+      .run(id, vatFingerprint(vrn), at, at, at)
+    accepted(id, list)
+    confirmHmrcIdentity(p.db, partner, { environment: 'production', clientId: id, now: NOW })
+  }
+  const edit = (id: number) => regenerateDeadlines(p.db, id, { actor: partner, now: NOW, trigger: 'client_change' })
+  const runs = () => p.db.prepare('SELECT id, environment, trigger_kind, pc_name, outcome, held, app_version FROM hmrc_sync_runs ORDER BY id').all() as Array<Record<string, unknown>>
+  const held = () =>
+    p.db.prepare(`SELECT kind, audience, client_id, subject_key FROM notifications WHERE kind = ? ORDER BY id`).all(CHANGES_HELD_KIND) as Array<{
+      kind: string
+      audience: string
+      client_id: number
+      subject_key: string
+    }>
+  const heldIssues = (id: number) => (p.db.prepare(`SELECT count(*) AS n FROM data_issues WHERE kind = 'hmrc_change_held' AND client_id = ? AND status = 'open'`).get(id) as { n: number }).n
+
+  beforeEach(() => {
+    p = practice()
+    registerHmrcDeadlineFacts({ packaged: true, pcName: () => 'OFFICE-PC', appVersion: () => '4.5.6' })
+    setSetting(p.db, 'hmrc', 'environment', 'production')
+    setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+  })
+  afterEach(() => {
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+    p.db.exec('DROP TRIGGER IF EXISTS temp.no_notices')
+  })
+
+  it('records a plan held under a client edit with its trigger, its client result and one notice to partners', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', { ...COMPANY, companyNumber: '01234567', vatNumber: `GB ${ALDER_VRN}` }, ['vat'])
+    connect(alder, ALDER_VRN, FINAL)
+    edit(alder)
+    expect(heldIssues(alder)).toBe(3)
+    const [run] = runs()
+    expect(runs()).toEqual([{ id: run!.id, environment: 'production', trigger_kind: 'client_change', pc_name: 'OFFICE-PC', outcome: 'held', held: 3, app_version: '4.5.6' }])
+    expect(p.db.prepare('SELECT client_id, service, outcome, calls, held FROM hmrc_sync_client_results WHERE run_id = ?').all(run!.id)).toEqual([
+      { client_id: alder, service: 'MTD-VAT', outcome: 'held', calls: 0, held: 3 }
+    ])
+    expect(held()).toEqual([{ kind: CHANGES_HELD_KIND, audience: 'partners', client_id: alder, subject_key: clientHeldSubject('production', alder) }])
+    const words = JSON.stringify(p.db.prepare('SELECT * FROM hmrc_sync_client_results').all()) + JSON.stringify(p.db.prepare('SELECT * FROM notifications').all())
+    expect(words).not.toMatch(/100000001|9999|26A/)
+  })
+
+  it('records nothing for a plan the breaker doesn’t hold, or for a client not connected', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', { ...COMPANY, companyNumber: '01234567', vatNumber: `GB ${ALDER_VRN}` }, ['vat'])
+    connect(alder, ALDER_VRN, ONGOING)
+    edit(alder)
+    expect(heldIssues(alder)).toBe(0)
+    const birch = await p.client('Birch Joinery Ltd', { ...COMPANY, companyNumber: '07654321', vatNumber: 'GB 200000002' }, ['vat'])
+    accepted(birch, FINAL)
+    edit(birch)
+    expect(heldIssues(birch)).toBe(0)
+    expect(runs()).toEqual([])
+    expect(held()).toEqual([])
+  })
+
+  it('logs a notice that fails and keeps the plan’s other steps and its ledger row', async () => {
+    const lines: string[] = []
+    registerHmrcDeadlineFacts({ packaged: true, pcName: () => 'OFFICE-PC', appVersion: () => '4.5.6', log: { warn: (m) => lines.push(m) } })
+    const alder = await p.client('Alder Bakeries Ltd', { ...COMPANY, companyNumber: '01234567', vatNumber: `GB ${ALDER_VRN}` }, ['vat'])
+    connect(alder, ALDER_VRN, FINAL)
+    p.db.exec(`CREATE TEMP TRIGGER no_notices BEFORE INSERT ON main.notifications BEGIN SELECT RAISE(ABORT, 'no notices'); END`)
+    edit(alder)
+    expect(lines).toEqual([expect.stringContaining('held for a partner couldn’t be sent')])
+    expect(heldIssues(alder)).toBe(3)
+    expect(runs()).toMatchObject([{ trigger_kind: 'client_change', outcome: 'held', held: 3 }])
+    expect(held()).toEqual([])
+    // The rest of the plan applied in the same run: HMRC's received quarter is on the client's deadlines.
+    expect(p.db.prepare(`SELECT status FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end = '2026-06-30'`).get(alder)).toEqual({ status: 'filed' })
   })
 })

@@ -13,15 +13,26 @@
  *                                reviews the identity issues (a VRN on more
  *                                than one live client, a changed VAT number)
  *                                when a client is added, its VAT number or
- *                                status changes, or it is deleted
+ *                                status changes, or it is deleted; and a
+ *                                held-plan recorder
+ *                                (registerHeldPlanRecorder,
+ *                                'integrations.hmrcHeldPlans', P8.61c) that
+ *                                writes a plan the breaker held for a trigger
+ *                                other than the sync to the ledger
+ *                                (recordHeldPlan) and tells partners
+ *                                (notifyHeldPlan)
  *   feedsDeadlines(), confirmHmrcIdentity(), nameVatFilingClient(),
  *   reviewHmrcIdentities()       the setting and the identity steps (sync/facts.ts)
  *
  * Called from registerHmrcHandlers() (src/main/ipc/hmrc.ts).
  */
+import { log, type Logger } from '../../app/logger'
 import { registerClientChangeListener } from '../../records/clients'
-import { registerDeadlineFactSource } from '../../records/compliance'
+import { registerDeadlineFactSource, registerHeldPlanRecorder } from '../../records/compliance'
+import { notifyHeldPlan } from './notices'
+import { currentEnvironment } from './settings'
 import { hmrcFactSource, reviewHmrcIdentities, type FactOptions } from './sync/facts'
+import { recordHeldPlan } from './sync/ledger'
 
 export { HMRC_ACTOR } from './sync/service'
 export {
@@ -42,10 +53,30 @@ export {
 } from './sync/facts'
 
 export const HMRC_IDENTITY_LISTENER_ID = 'integrations.hmrcIdentity'
+export const HMRC_HELD_PLANS_RECORDER_ID = 'integrations.hmrcHeldPlans'
 
-/** Registers HMRC's fact source and the identity review (see the header); registering again replaces both. */
-export function registerHmrcDeadlineFacts(o: FactOptions = {}): void {
+/** What the start-up registration takes: the facts' options, and what a held plan's ledger row records. */
+export interface HmrcDeadlineFactsOptions extends FactOptions {
+  /** This PC's name, read at each held plan (thisComputer().pc in the app). */
+  pcName?: () => string
+  /** The app's version, read at each held plan (runtimeInfo().version in the app). */
+  appVersion?: () => string
+  /** Where a notice that couldn't be sent is logged; the app's log unless the caller says. */
+  log?: Pick<Logger, 'warn'>
+}
+
+/** Registers HMRC's fact source, the identity review and the held-plan recorder (see the header); registering again replaces all three. */
+export function registerHmrcDeadlineFacts(o: HmrcDeadlineFactsOptions = {}): void {
   registerDeadlineFactSource(hmrcFactSource(o))
+  // Called inside compliance's transaction: the ledger row is part of the plan; the notice is not, so its failure is undone alone and logged.
+  registerHeldPlanRecorder(HMRC_HELD_PLANS_RECORDER_ID, (db, plan, now) => {
+    const runId = recordHeldPlan(db, { environment: currentEnvironment(db), plan, pcName: o.pcName?.() ?? 'this PC', appVersion: o.appVersion?.() ?? '0.0.0' }, now)
+    try {
+      db.transaction(() => notifyHeldPlan(db, runId, now))()
+    } catch (err) {
+      ;(o.log ?? log()).warn('The notice of deadline changes held for a partner couldn’t be sent; the held changes are still on the client’s deadlines.', err)
+    }
+  })
   registerClientChangeListener({
     id: HMRC_IDENTITY_LISTENER_ID,
     onChange: (db, change, ctx) => {
