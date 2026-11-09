@@ -9,11 +9,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { HmrcConnectionStatus, HmrcSandboxScenarioInfo, HmrcTestUserInfo, HmrcTestUserServiceInfo } from '@shared/contracts/hmrc'
+import type { HmrcConnectionStatus, HmrcSandboxScenarioInfo, HmrcSettingsInfo, HmrcTestUserInfo, HmrcTestUserServiceInfo } from '@shared/contracts/hmrc'
 import { HMRC_VAT_SCENARIOS } from '@shared/contracts/hmrc'
 import type { Role } from '@shared/domain/roles'
 import { SandboxToolsView } from '@renderer/screens/hmrc/sandbox/SandboxToolsView'
 import { useSandboxTools } from '@renderer/screens/hmrc/sandbox/useSandboxTools'
+import HmrcSection from '@renderer/screens/settings/HmrcSection'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 function Tools({ development }: { development?: boolean }): JSX.Element {
@@ -213,5 +214,75 @@ describe('answering an authorisation request', () => {
       { action: 'accept', invitationId: 'CS5AK7O8FPC43' },
       { action: 'reject', invitationId: 'CS5AK7O8FPC43' }
     ])
+  })
+})
+
+describe('the sandbox tools in Settings → HMRC', () => {
+  function settings(over: Partial<HmrcSettingsInfo> = {}): HmrcSettingsInfo {
+    return {
+      environment: 'sandbox',
+      sandbox: { clientId: 'sandbox-client-id', clientSecret: { set: true, hint: '…a1b2' } },
+      production: { clientId: null, clientSecret: { set: false, hint: null } },
+      canChange: true,
+      development: true,
+      ...over
+    }
+  }
+
+  /** The section with every HMRC channel it reads answered; the build kind and the environment come from the main process. */
+  function section(opts: { role?: Role; development?: boolean; environment?: 'sandbox' | 'production' } = {}): ReturnType<typeof installBridge> {
+    const environment = opts.environment ?? 'sandbox'
+    return bridge(
+      {
+        'hmrcConnection.settings': () => ok(settings({ environment, development: opts.development ?? true, canChange: (opts.role ?? 'partner') === 'partner' })),
+        'hmrcConnection.status': () => ok(status({ environment }))
+      },
+      opts.role ?? 'partner'
+    )
+  }
+
+  const sandboxCalls = (b: ReturnType<typeof installBridge>): string[] => HMRC_CHANNELS(b).filter((c) => c.startsWith('hmrcSandbox.'))
+
+  it('draws the tools last, after the API log, for a partner against the sandbox in a copy run from source', async () => {
+    const b = section()
+    renderWithApp(<HmrcSection />)
+    const tools = await screen.findByTestId('hmrc-sandbox-tools')
+    expect(await within(tools).findByTestId('hmrc-sandbox-scenario')).toBeTruthy()
+    const apiLog = await screen.findByTestId('hmrc-api-log')
+    // 07 §30.1's order: the API log, then the Sandbox tools, last.
+    expect(apiLog.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tools.parentElement?.lastElementChild).toBe(tools)
+    await waitFor(() => expect(sandboxCalls(b)).toEqual(expect.arrayContaining(['hmrcSandbox.scenario', 'hmrcSandbox.services'])))
+  })
+
+  it('doesn’t show the tools to a manager, and calls no sandbox channel', async () => {
+    const b = section({ role: 'manager' })
+    renderWithApp(<HmrcSection />)
+    expect(await screen.findByTestId('hmrc-api-log')).toBeTruthy()
+    expect(await screen.findByText('A partner uses the sandbox tools.')).toBeTruthy()
+    expect(screen.queryByTestId('hmrc-sandbox-scenario')).toBeNull()
+    expect(screen.queryByTestId('hmrc-sandbox-invitation-id')).toBeNull()
+    expect(sandboxCalls(b)).toEqual([])
+  })
+
+  it('doesn’t show the tools against HMRC’s live service, and calls no sandbox channel', async () => {
+    const b = section({ environment: 'production' })
+    renderWithApp(<HmrcSection />)
+    expect(await screen.findByText('On HMRC’s live service')).toBeTruthy()
+    expect(screen.queryByTestId('hmrc-sandbox-scenario')).toBeNull()
+    expect(screen.queryByTestId('hmrc-sandbox-invitation-id')).toBeNull()
+    expect(sandboxCalls(b)).toEqual([])
+  })
+
+  it('draws nothing of the tools in an installed copy, and makes no hmrcSandbox call', async () => {
+    const b = section({ development: false })
+    renderWithApp(<HmrcSection />)
+    expect(await screen.findByTestId('hmrc-api-log')).toBeTruthy()
+    expect(await screen.findByTestId('hmrc-settings')).toBeTruthy()
+    // Give any query the chance to start.
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('hmrc-sandbox-tools')).toBeNull()
+    expect(screen.queryByText('Sandbox tools')).toBeNull()
+    expect(sandboxCalls(b)).toEqual([])
   })
 })

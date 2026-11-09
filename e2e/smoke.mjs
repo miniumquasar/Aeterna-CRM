@@ -226,14 +226,16 @@ try {
     visited.push(`settings:${section.id}`)
   }
 
-  // ── Settings → HMRC shows its Diagnostics and API log ───────────────────
-  step('Settings → HMRC: Diagnostics and API log')
+  // ── Settings → HMRC shows its Diagnostics, API log and Sandbox tools ─────
+  // The smoke user is a partner on the sandbox in a copy run from source, so the tools are drawn (07 §26.5).
+  step('Settings → HMRC: Diagnostics, API log and Sandbox tools')
   await page.locator('[data-section="hmrc"]').click()
   await page.locator('main h2', { hasText: 'HMRC' }).first().waitFor()
   await settled('Settings → HMRC')
   for (const [testId, name] of [
     ['hmrc-diagnostics', 'settings-hmrc-diagnostics'],
-    ['hmrc-api-log', 'settings-hmrc-api-log']
+    ['hmrc-api-log', 'settings-hmrc-api-log'],
+    ['hmrc-sandbox-tools', 'settings-hmrc-sandbox-tools']
   ]) {
     const view = page.getByTestId(testId)
     try {
@@ -242,7 +244,8 @@ try {
       await view.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await shot(name)
     } catch {
-      problems.push(`Settings → HMRC didn’t draw its ${testId === 'hmrc-diagnostics' ? 'Diagnostics' : 'API log'}`)
+      const label = { 'hmrc-diagnostics': 'Diagnostics', 'hmrc-api-log': 'API log', 'hmrc-sandbox-tools': 'Sandbox tools' }[testId]
+      problems.push(`Settings → HMRC didn’t draw its ${label}`)
     }
   }
 
