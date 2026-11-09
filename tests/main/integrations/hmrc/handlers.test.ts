@@ -33,8 +33,16 @@
  * are refused the identity confirmation and the shared-VRN choice; inputs
  * are refused on their field; every write is refused while read-only; and
  * applying a preview writes and audits only the previewed change.
- * HMRC's sign-in and transport, the system browser and the save dialog are
- * fakes: nothing reaches HMRC.
+ * For the sync's own `hmrcSync.*` channels (P8.63c; 07 §30.7, §33, OD-36,
+ * OD-37, OD-42): Settings → HMRC's views are a manager's or a partner's;
+ * syncing every client is refused to staff and refreshing one client to staff
+ * on another person's; marking a difference explained, the sign-off, the
+ * feed setting, the pilot list and the held changes are a partner's with the
+ * password entered again, refused to a manager; inputs are refused on their
+ * field; every write is refused while read-only; and a refresh returns the
+ * client's diff and refuses a second one within 5 minutes.
+ * HMRC's sign-in and transport, the sync's look, the system browser and the
+ * save dialog are fakes: nothing reaches HMRC.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -51,9 +59,14 @@ import { VAT_AGENT_DECLARATION, VAT_AGENT_DECLARATION_VERSION } from '@main/inte
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { HMRC_ACTOR, confirmHmrcIdentity, sharedIssueKey, vatFingerprint } from '@main/integrations/hmrc'
 import { setSetting } from '@main/db/settings'
-import { regenerateDeadlines } from '@main/records/compliance'
+import { heldIssueKey, regenerateDeadlines } from '@main/records/compliance'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
+import { closeRun, noTotals, openRun, writeClientResult, type DiffEntry } from '@main/integrations/hmrc/sync/ledger'
+import { REFRESH_EVERY_MS, type ScheduleDeps } from '@main/integrations/hmrc/sync/schedule'
+import type { LookInput } from '@main/integrations/hmrc/sync/service'
+import { NOTE_MAX } from '@main/integrations/hmrc/sync/shadow'
+import { raiseIssue } from '@main/access/issues'
 import { clientSecret, currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
 import { configureHmrcHandlers, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
@@ -117,7 +130,7 @@ const BLOCK_SECRET = 'made-up-licence-block-secret-3e91c06d4a'
  * `licenceKey: null` gives them none, as on the trial, and `'gate'` leaves
  * the option out, so the licence service answers.
  */
-function practice(o: { development?: boolean; licenceKey?: null | 'gate' } = {}): Kit {
+function practice(o: { development?: boolean; licenceKey?: null | 'gate'; syncLook?: ScheduleDeps['look'] } = {}): Kit {
   const v = vendor()
   const licenceKey = v.key({ serial: 7201, issuedOn: '2026-11-02' })
   const { db } = createTestDb()
@@ -159,6 +172,7 @@ function practice(o: { development?: boolean; licenceKey?: null | 'gate' } = {})
     development: o.development ?? false,
     ...(o.licenceKey === 'gate' ? {} : { licenceKey: () => (o.licenceKey === null ? null : licenceKey) }),
     trustedKeys: { 0: v.publicKey },
+    ...(o.syncLook ? { syncLook: o.syncLook } : {}),
     // Pay now's page is recorded, never opened, and a filed return's receipt is kept with the return only.
     openBrowser: async (url) => void opened.push(url),
     documentsRoot: null,
@@ -1800,5 +1814,316 @@ describe('what the hmrcSync channels write (P8.62b; 07 §27.1, §27.3, OD-40, OD
     expect(clientRecord(k)).toEqual(before)
     expect(auditActions(k, mark)).toContain('hmrc.nameVatFiler')
     expect(k.db.prepare(`SELECT client_id FROM audit_log WHERE action = 'hmrc.nameVatFiler'`).all()).toEqual([{ client_id: k.clientId }])
+  })
+})
+
+// ── The sync's own hmrcSync channels (P8.63c) ────────────────────────────────
+
+/** The step a fake refresh found for its client: the latest quarter closed as received. */
+const REFRESH_DIFF: DiffEntry = { kind: 'vat_return', periodEnd: '2026-07-31', change: 'closed', dueBefore: '2026-09-07', dueAfter: '2026-09-07', statusBefore: 'open', statusAfter: 'filed' }
+/** The difference each of the shadow looks below found. */
+const SHADOW_DIFF: DiffEntry = { kind: 'vat_return', periodEnd: '2026-03-31', change: 'closed', dueBefore: '2026-05-07', dueAfter: '2026-05-07', statusBefore: 'open', statusAfter: 'filed' }
+
+interface OwnKit extends Kit {
+  clientId: number
+  /** What each look the handlers started was asked to do. */
+  looks: LookInput[]
+}
+
+/**
+ * A practice on the sandbox with one client (assigned as given), whose looks
+ * at HMRC are a fake: each writes a completed run at the clock's time, with
+ * the step REFRESH_DIFF applied for every client it was asked about. Nothing
+ * reaches HMRC.
+ */
+function ownPractice(assignedTo: Role | null): OwnKit {
+  const looks: LookInput[] = []
+  let at: () => Date = () => new Date()
+  const k = practice({
+    syncLook: async (db, environment, input) => {
+      looks.push(input)
+      const now = at()
+      const run = openRun(db, { environment, trigger: input.trigger, pcName: 'HANDLERS-PC', appVersion: '1.0.0', now })
+      if (!run) return { runId: null, outcome: 'refused', stopReason: null, message: 'A look is already running.', warning: null, totals: noTotals(), applied: [], held: [], putOff: [] }
+      const clients = [...(input.only ?? [])]
+      for (const clientId of clients)
+        writeClientResult(db, { runId: run.runId, environment, clientId, service: 'MTD-VAT', outcome: 'applied', calls: 2, obligationsSeen: 2, counts: { ...noTotals(), closed: 1 }, diff: [REFRESH_DIFF] })
+      const totals = { ...noTotals(), clientsDue: clients.length, clientsDone: clients.length, closed: clients.length, calls: 2 * clients.length }
+      closeRun(db, run.runId, { outcome: 'completed', totals }, now)
+      return { runId: run.runId, outcome: 'completed', stopReason: null, message: null, warning: null, totals, applied: clients, held: [], putOff: [] }
+    }
+  })
+  at = () => k.clock.now
+  const clientId = addClient(k.db, { name: 'Cedar Joinery Ltd', assignedTo: assignedTo === null ? null : actorFor(assignedTo).id })
+  return Object.assign(k, { clientId, looks })
+}
+
+/** `looks` shadow looks for the client, a day apart, the first 15 days ago, each with SHADOW_DIFF unless `clean`; returns the last one's result id. */
+function shadowLooksFor(k: OwnKit, clientId: number, o: { looks?: number; clean?: boolean } = {}): number {
+  let resultId = 0
+  for (let i = 0; i < (o.looks ?? 1); i++) {
+    const when = new Date(k.clock.now.getTime() - (15 - i) * 86_400_000)
+    const run = openRun(k.db, { environment: 'sandbox', trigger: 'daily', pcName: 'HANDLERS-PC', appVersion: '1.0.0', now: when })
+    if (!run) throw new Error('A look was already running.')
+    writeClientResult(k.db, { runId: run.runId, environment: 'sandbox', clientId, service: 'MTD-VAT', outcome: 'shadow', calls: 1, obligationsSeen: 1, diff: o.clean ? [] : [SHADOW_DIFF] })
+    closeRun(k.db, run.runId, { outcome: 'shadow', totals: { ...noTotals(), clientsDue: 1, clientsDone: 1 } }, when)
+    resultId = (k.db.prepare('SELECT id FROM hmrc_sync_client_results WHERE run_id = ? AND client_id = ?').get(run.runId, clientId) as { id: number }).id
+  }
+  return resultId
+}
+
+/** A change to one of the client's deadlines held for a partner, as the per-client breaker raises it. */
+function holdChange(k: OwnKit): void {
+  raiseIssue(
+    k.db,
+    {
+      dedupeKey: heldIssueKey(k.clientId, 1),
+      source: 'hmrc',
+      kind: 'hmrc_change_held',
+      title: 'A change to this deadline is held for a partner to accept or reject.',
+      detail: 'VAT return to 31 March 2026: closed as received. Held because it closes old periods.',
+      clientId: k.clientId,
+      entity: 'deadline',
+      entityId: 1
+    },
+    k.clock.now
+  )
+}
+
+/** The sync's channels a manager and a partner read (Settings → HMRC), and the six a partner's with the password entered again. */
+const SYNC_VIEWS: Channel[] = ['hmrcSync.status', 'hmrcSync.shadowDiff', 'hmrcSync.held', 'hmrcSync.report', 'hmrcSync.coverage']
+const SYNC_PARTNER: Channel[] = ['hmrcSync.markExplained', 'hmrcSync.signOff', 'hmrcSync.setFeed', 'hmrcSync.setPilot', 'hmrcSync.acceptHeld', 'hmrcSync.rejectHeld']
+
+/** What each of the sync's channels is sent: a working input, with what it needs arranged first. */
+function ownInput(channel: Channel, k: OwnKit): never {
+  switch (channel) {
+    case 'hmrcSync.status':
+    case 'hmrcSync.held':
+    case 'hmrcSync.coverage':
+    case 'hmrcSync.syncNow':
+      return undefined as never
+    case 'hmrcSync.shadowDiff':
+    case 'hmrcSync.report':
+      return {} as never
+    case 'hmrcSync.refreshClient':
+      return { clientId: k.clientId } as never
+    case 'hmrcSync.markExplained':
+      return { resultId: shadowLooksFor(k, k.clientId), note: 'Checked against the agent services account.' } as never
+    case 'hmrcSync.signOff': {
+      // A client of its own, with 10 clean shadow looks over 15 days.
+      const clientId = addClient(k.db, { name: 'Birch Sign-off Ltd' })
+      shadowLooksFor(k, clientId, { looks: 10, clean: true })
+      return { scope: 'pilot', clientIds: [clientId] } as never
+    }
+    case 'hmrcSync.setFeed':
+      return { mode: 'off' } as never
+    case 'hmrcSync.setPilot':
+      return { remove: [k.clientId] } as never
+    case 'hmrcSync.acceptHeld':
+      holdChange(k)
+      return { clientId: k.clientId } as never
+    case 'hmrcSync.rejectHeld':
+      holdChange(k)
+      return { clientId: k.clientId, note: 'HMRC’s answer was for another period.' } as never
+    default:
+      throw new Error(`no input for ${channel}`)
+  }
+}
+
+/** How one of the sync's channels answers a person, on a practice of its own: 'served', or the refusal's code (with `reauth`). A refusal records nothing, starts no look and sends nothing to HMRC. */
+async function ownAnswer(o: { role: Role; assignedTo?: Role | null; channel: Channel; reauth: boolean }): Promise<string> {
+  const k = ownPractice(o.assignedTo === undefined ? 'staff' : o.assignedTo)
+  k.signIn(o.role)
+  if (o.reauth) await k.reauth()
+  const input = ownInput(o.channel, k)
+  sentTo = []
+  const before = k.ipc.auditCount()
+  const r = await k.ipc.call(o.channel, input)
+  if (!r.ok) expect({ audit: k.ipc.auditCount(), looks: k.looks.length }, `${o.role} ${o.channel}`).toEqual({ audit: before, looks: 0 })
+  expect(sentTo, o.channel).toEqual([])
+  configureHmrcHandlers({})
+  setHmrcLimiter(null)
+  setLicenceService(null)
+  clearAllReauth()
+  return verdict(r)
+}
+
+describe('who may use the sync’s hmrcSync channels (P8.63c; 07 §30.7, OD-36, OD-42)', () => {
+  it('covers every one of the sync’s channels', () => {
+    expect([...SYNC_VIEWS, ...SYNC_PARTNER, 'hmrcSync.syncNow', 'hmrcSync.refreshClient'].sort()).toEqual([...SYNC_OWN].sort())
+  })
+
+  it('serves a manager and a partner Settings → HMRC’s views and Sync every client now, without the password asked for again', async () => {
+    for (const role of ['manager', 'partner'] as const) {
+      for (const channel of [...SYNC_VIEWS, 'hmrcSync.syncNow' as Channel]) expect(await ownAnswer({ role, channel, reauth: false }), `${role} ${channel}`).toBe('served')
+    }
+  })
+
+  it('refuses staff the views and Sync every client now', async () => {
+    for (const channel of [...SYNC_VIEWS, 'hmrcSync.syncNow' as Channel]) expect(await ownAnswer({ role: 'staff', channel, reauth: true }), channel).toBe('forbidden')
+  })
+
+  it('serves staff a refresh of their own client, and refuses one of another person’s client or no one’s', async () => {
+    expect(await ownAnswer({ role: 'staff', assignedTo: 'staff', channel: 'hmrcSync.refreshClient', reauth: false })).toBe('served')
+    for (const assignedTo of ['manager', null] as const) expect(await ownAnswer({ role: 'staff', assignedTo, channel: 'hmrcSync.refreshClient', reauth: false }), String(assignedTo)).toBe('forbidden')
+    for (const role of ['manager', 'partner'] as const) expect(await ownAnswer({ role, assignedTo: null, channel: 'hmrcSync.refreshClient', reauth: false }), role).toBe('served')
+  })
+
+  it('refuses a manager and staff the explanations, the sign-off, the feed setting, the pilot list and the held changes, even with the password entered', async () => {
+    for (const role of ['staff', 'manager'] as const) {
+      for (const channel of SYNC_PARTNER) expect(await ownAnswer({ role, channel, reauth: true }), `${role} ${channel}`).toBe('forbidden')
+    }
+  })
+
+  it('asks a partner for the password again before each of them, then serves them', async () => {
+    for (const channel of SYNC_PARTNER) {
+      expect(await ownAnswer({ role: 'partner', channel, reauth: false }), channel).toBe('forbidden:reauth')
+      expect(await ownAnswer({ role: 'partner', channel, reauth: true }), channel).toBe('served')
+    }
+  })
+
+  it('shows a manager the held changes read-only, and a partner that they may decide them', async () => {
+    for (const role of ['manager', 'partner'] as const) {
+      const k = ownPractice('staff')
+      holdChange(k)
+      k.signIn(role)
+      const held = await k.ipc.ok('hmrcSync.held', undefined)
+      expect(held.clients.map((c) => c.client.id), role).toEqual([k.clientId])
+      const diff = await k.ipc.ok('hmrcSync.shadowDiff', {})
+      expect(diff.canExplain, role).toBe(role === 'partner')
+    }
+  })
+})
+
+describe('inputs the sync’s hmrcSync channels refuse (P8.63c; 07 §33)', () => {
+  const cases: Array<[string, Channel, (k: OwnKit) => unknown, string, string | undefined]> = [
+    ['no client to refresh', 'hmrcSync.refreshClient', () => ({}), 'invalid', 'clientId'],
+    ['a client to refresh that isn’t a number', 'hmrcSync.refreshClient', () => ({ clientId: 'Cedar' }), 'invalid', 'clientId'],
+    ['a client that no longer exists', 'hmrcSync.refreshClient', () => ({ clientId: 9_999 }), 'not_found', undefined],
+    ['a shadow client that isn’t whole', 'hmrcSync.shadowDiff', () => ({ clientId: 1.5 }), 'invalid', 'clientId'],
+    ['an unexplained-only that isn’t yes or no', 'hmrcSync.shadowDiff', () => ({ unexplainedOnly: 'yes' }), 'invalid', 'unexplainedOnly'],
+    ['no shadow result', 'hmrcSync.markExplained', () => ({ note: 'Checked.' }), 'invalid', 'resultId'],
+    ['differences that aren’t a list', 'hmrcSync.markExplained', (k) => ({ resultId: shadowLooksFor(k, k.clientId), entries: 'all' }), 'invalid', 'entries'],
+    ['a difference below the first', 'hmrcSync.markExplained', (k) => ({ resultId: shadowLooksFor(k, k.clientId), entries: [-1] }), 'invalid', 'entries'],
+    ['a difference not in the result', 'hmrcSync.markExplained', (k) => ({ resultId: shadowLooksFor(k, k.clientId), entries: [5] }), 'invalid', 'entries'],
+    ['a note too long', 'hmrcSync.markExplained', (k) => ({ resultId: shadowLooksFor(k, k.clientId), note: 'n'.repeat(NOTE_MAX + 1) }), 'invalid', 'note'],
+    ['a shadow result that doesn’t exist', 'hmrcSync.markExplained', () => ({ resultId: 9_999 }), 'not_found', undefined],
+    ['a sign-off scope that isn’t one', 'hmrcSync.signOff', (k) => ({ scope: 'some', clientIds: [k.clientId] }), 'invalid', 'scope'],
+    ['sign-off clients that aren’t a list', 'hmrcSync.signOff', (k) => ({ scope: 'pilot', clientIds: k.clientId }), 'invalid', 'clientIds'],
+    ['no pilot clients to sign off', 'hmrcSync.signOff', () => ({ scope: 'pilot', clientIds: [] }), 'invalid', 'clientIds'],
+    ['a sign-off with a difference not explained', 'hmrcSync.signOff', (k) => (shadowLooksFor(k, k.clientId, { looks: 10 }), { scope: 'pilot', clientIds: [k.clientId] }), 'conflict', 'clientIds'],
+    ['a sign-off before 10 looks', 'hmrcSync.signOff', (k) => (shadowLooksFor(k, k.clientId, { looks: 9, clean: true }), { scope: 'pilot', clientIds: [k.clientId] }), 'conflict', 'clientIds'],
+    ['a feed setting that isn’t one', 'hmrcSync.setFeed', () => ({ mode: 'some' }), 'invalid', 'mode'],
+    ['the pilot fed with no pilot clients', 'hmrcSync.setFeed', () => ({ mode: 'pilot' }), 'invalid', 'mode'],
+    ['every client fed without a sign-off', 'hmrcSync.setFeed', () => ({ mode: 'all' }), 'conflict', 'mode'],
+    ['pilot clients that aren’t a list', 'hmrcSync.setPilot', () => ({ add: 'Cedar' }), 'invalid', 'add'],
+    ['a pilot client that isn’t whole', 'hmrcSync.setPilot', () => ({ remove: [1.5] }), 'invalid', 'remove'],
+    ['a client added to the pilot and removed at once', 'hmrcSync.setPilot', (k) => ({ add: [k.clientId], remove: [k.clientId] }), 'invalid', 'clientIds'],
+    ['no client to accept for', 'hmrcSync.acceptHeld', () => ({}), 'invalid', 'clientId'],
+    ['a client with nothing held, accepted', 'hmrcSync.acceptHeld', (k) => ({ clientId: k.clientId }), 'not_found', undefined],
+    ['a client with nothing held, rejected', 'hmrcSync.rejectHeld', (k) => ({ clientId: k.clientId }), 'not_found', undefined],
+    ['a rejection note too long', 'hmrcSync.rejectHeld', (k) => (holdChange(k), { clientId: k.clientId, note: 'n'.repeat(NOTE_MAX + 1) }), 'invalid', 'note'],
+    ['a look that isn’t a number', 'hmrcSync.report', () => ({ runId: 'latest' }), 'invalid', 'runId']
+  ]
+
+  it('refuses each on its field, starts no look, sends nothing and records nothing', async () => {
+    for (const [what, channel, input, code, field] of cases) {
+      const k = ownPractice('staff')
+      k.signIn('partner')
+      await k.reauth()
+      const body = input(k)
+      sentTo = []
+      const before = k.ipc.auditCount()
+      const r = await k.ipc.call(channel, body as never)
+      expect(r, what).toMatchObject({ ok: false, error: { code } })
+      if (!r.ok) expect(r.error.field, what).toBe(field)
+      expect({ audit: k.ipc.auditCount(), looks: k.looks.length, sent: sentTo.length }, what).toEqual({ audit: before, looks: 0, sent: 0 })
+      configureHmrcHandlers({})
+      setHmrcLimiter(null)
+      setLicenceService(null)
+      clearAllReauth()
+    }
+  })
+
+  it('leaves the explanation and the held change as they were after a refusal', async () => {
+    const k = ownPractice('staff')
+    k.signIn('partner')
+    await k.reauth()
+    const resultId = shadowLooksFor(k, k.clientId)
+    holdChange(k)
+    expect(await k.ipc.call('hmrcSync.markExplained', { resultId, entries: [3] })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'entries' } })
+    expect((await k.ipc.ok('hmrcSync.shadowDiff', { clientId: k.clientId })).results.flatMap((r) => r.diff.map((e) => e.explained))).toEqual([null])
+    expect(await k.ipc.call('hmrcSync.rejectHeld', { clientId: k.clientId, note: 'n'.repeat(NOTE_MAX + 1) })).toMatchObject({ ok: false, error: { field: 'note' } })
+    expect((await k.ipc.ok('hmrcSync.held', undefined)).clients.map((c) => c.client.id)).toEqual([k.clientId])
+  })
+})
+
+describe('the sync’s hmrcSync channels while read-only (P8.63c; 07 §30.7, OD-37)', () => {
+  const WRITES = SYNC_OWN.filter((c) => CHANNELS[c as Channel].kind === 'write') as Channel[]
+
+  it('flags none of the writes as allowed', () => {
+    expect([...WRITES].sort()).toEqual([...SYNC_PARTNER, 'hmrcSync.refreshClient', 'hmrcSync.syncNow'].sort())
+    expect(WRITES.filter((c) => CHANNELS[c].allowWhenReadOnly)).toEqual([])
+  })
+
+  it('refuses a partner every write, starts no look and records nothing; the views still show', async () => {
+    const k = ownPractice('staff')
+    const inputs = new Map(WRITES.map((c) => [c, ownInput(c, k)] as const))
+    k.clock.days(61) // the trial has ended
+    k.signIn('partner')
+    expect(isReadOnly()).toBe(true)
+    const state = () => ({
+      audit: k.ipc.auditCount(),
+      held: k.db.prepare(`SELECT count(*) AS n FROM data_issues WHERE status = 'open'`).get(),
+      pilot: k.db.prepare('SELECT count(*) AS n FROM hmrc_relationships WHERE feeds_deadlines = 1').get()
+    })
+    const before = state()
+    for (const channel of WRITES) expect(await k.ipc.call(channel, inputs.get(channel) as never), channel).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    expect(state()).toEqual(before)
+    expect(k.looks).toEqual([])
+    expect(sentTo).toEqual([])
+    for (const channel of SYNC_VIEWS) expect(await k.ipc.call(channel, ownInput(channel, k)), channel).toMatchObject({ ok: true })
+  })
+})
+
+describe('Refresh from HMRC and Sync every client now (P8.63c; 07 §29.4, §30.7)', () => {
+  it('returns the client’s diff, audited, and refuses a second refresh within 5 minutes', async () => {
+    const k = ownPractice('staff')
+    k.signIn('staff')
+    const first = await k.ipc.ok('hmrcSync.refreshClient', { clientId: k.clientId })
+    expect(k.looks).toEqual([{ trigger: 'manual_client', only: [k.clientId] }])
+    expect(first).toMatchObject({ clientId: k.clientId, outcome: 'completed', clientOutcome: 'applied', diff: [REFRESH_DIFF] })
+    expect(first.runId).not.toBeNull()
+    expect(first.nextRefreshAt).toBe(new Date(k.clock.now.getTime() + REFRESH_EVERY_MS).toISOString())
+    expect(k.db.prepare(`SELECT client_id FROM audit_log WHERE action = 'hmrcSync.refreshClient'`).all()).toEqual([{ client_id: k.clientId }])
+
+    // A minute short of 5 minutes later: refused on the client, with no look started and nothing recorded.
+    k.clock.set(new Date(k.clock.now.getTime() + REFRESH_EVERY_MS - 60_000).toISOString())
+    const audit = k.ipc.auditCount()
+    expect(await k.ipc.call('hmrcSync.refreshClient', { clientId: k.clientId })).toMatchObject({ ok: false, error: { code: 'conflict', field: 'clientId', message: expect.stringMatching(/less than 5 minutes ago/) } })
+    expect({ looks: k.looks.length, audit: k.ipc.auditCount() }).toEqual({ looks: 1, audit })
+
+    // Once the 5 minutes are up, it runs again.
+    k.clock.set(new Date(k.clock.now.getTime() + 60_000).toISOString())
+    expect(await k.ipc.ok('hmrcSync.refreshClient', { clientId: k.clientId })).toMatchObject({ clientOutcome: 'applied', diff: [REFRESH_DIFF] })
+    expect(k.looks).toHaveLength(2)
+  })
+
+  it('keeps each client’s 5 minutes to itself', async () => {
+    const k = ownPractice('staff')
+    const other = addClient(k.db, { name: 'Elm Glazing Ltd', assignedTo: actorFor('staff').id })
+    k.signIn('staff')
+    await k.ipc.ok('hmrcSync.refreshClient', { clientId: k.clientId })
+    expect(await k.ipc.ok('hmrcSync.refreshClient', { clientId: other })).toMatchObject({ clientId: other, clientOutcome: 'applied' })
+  })
+
+  it('syncs every client due for a manager, audited, and answers with the look and the Sync section', async () => {
+    const k = ownPractice('staff')
+    k.signIn('manager')
+    const r = await k.ipc.ok('hmrcSync.syncNow', undefined)
+    expect(k.looks.map((l) => l.trigger)).toEqual(['manual_all'])
+    expect(r).toMatchObject({ outcome: 'completed' })
+    expect(r.status).toBeDefined()
+    expect(k.db.prepare(`SELECT action FROM audit_log WHERE action = 'hmrcSync.syncNow'`).all()).toEqual([{ action: 'hmrcSync.syncNow' }])
   })
 })
