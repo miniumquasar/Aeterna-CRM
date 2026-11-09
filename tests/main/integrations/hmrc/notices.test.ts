@@ -5,28 +5,45 @@
  * rejected or runs out, and when an authorisation is lost. `hmrc.vatPrompt`
  * (P8.44a; §30.6, KB §E6): the assignee is told of a return due with points
  * at stake and of a payment 3, 15 and 30 days late, once per obligation (or
- * liability) and case, from rows the test writes. A fake HTTP layer
+ * liability) and case, from rows the test writes. The sync's own (P8.61;
+ * §30.6, §29.8, §27.4): `hmrc.reconnect`, `hmrc.syncFinished`,
+ * `hmrc.changesHeld`, `hmrc.stale` and `hmrc.stillOpen`, each with its
+ * recipients, its dedupe and how it completes itself, from ledger rows,
+ * connections, deadlines and data issues the test writes. A fake HTTP layer
  * plays HMRC's API host and the fraud headers come from a fake header set;
  * nothing reaches HMRC.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
+import { raiseIssue, resolveIssue } from '../../../../src/main/access/issues'
 import { completeSubject } from '../../../../src/main/access/notify'
 import type { Db } from '../../../../src/main/db/connection'
 import { HMRC_APIS } from '../../../../src/main/integrations/hmrc/config'
-import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
+import { markNeedsReconnect, saveConnection } from '../../../../src/main/integrations/hmrc/connections'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
 import { HmrcClient, type HmrcClientOptions } from '../../../../src/main/integrations/hmrc/http/client'
 import type { AgentClient } from '../../../../src/main/integrations/hmrc/apis/agent-authorisation'
 import {
   AUTHORISATION_CHANGED_KIND,
+  CHANGES_HELD_KIND,
   DEPRECATION_KIND,
+  RECONNECT_KIND,
+  STALE_KIND,
+  STILL_OPEN_KIND,
+  SYNC_FINISHED_KIND,
   VAT_PROMPT_KIND,
   HMRC_API_NAMES,
   deprecationKey,
   deprecationWords,
+  grantWarning,
   headerDate,
+  historicOpenDeadlines,
   notifyAuthorisationChanged,
   notifyDeprecation,
+  notifyLookEnded,
+  notifyReconnect,
+  notifyStale,
+  notifyStillOpen,
+  notifySyncRun,
   notifyVatPrompts,
   relationshipChange,
   requestChange
@@ -42,6 +59,8 @@ import {
   requestAuthorisation,
   type RelationshipDeps
 } from '../../../../src/main/integrations/hmrc/relationships'
+import { closeRun, noTotals, openRun, writeClientResult, type ClientOutcome, type RunOutcome, type RunTotals, type StopReason } from '../../../../src/main/integrations/hmrc/sync/ledger'
+import type { Staleness } from '../../../../src/main/integrations/hmrc/sync/schedule'
 import { addClient, createTestDb } from '../../../helpers/db'
 
 /** HMRC's answer to a read of a deprecated version: the fixture. */
@@ -544,5 +563,388 @@ describe('hmrc.vatPrompt', () => {
     expect(prompts()).toHaveLength(2)
     const text = JSON.stringify(db.prepare('SELECT * FROM notifications WHERE kind = ?').all(VAT_PROMPT_KIND))
     for (const secret of ['123456789', '#001']) expect(text).not.toContain(secret)
+  })
+})
+
+// ── The sync's notices (P8.61) ──────────────────────────────────────────────
+
+const rowsOf = (kind: string): Array<Record<string, unknown>> =>
+  db
+    .prepare('SELECT audience, recipient_id, severity, title, body, subject_key, dedupe_key, client_id, route, route_params, done_reason FROM notifications WHERE kind = ? ORDER BY id')
+    .all(kind) as Array<Record<string, unknown>>
+const openKeys = (kind: string): unknown[] => rowsOf(kind).filter((n) => n.done_reason === null).map((n) => n.dedupe_key)
+
+describe('hmrc.reconnect', () => {
+  const GRANTED = '2026-11-08T10:00:00.000Z'
+
+  it('a connection needing reconnecting tells partners and managers once per grant; the next good look after a reconnect completes it', () => {
+    markNeedsReconnect(db, connectionId, now())
+    expect(notifyReconnect(db, 'sandbox', now())).toEqual({ raised: 1, closed: 0 })
+    expect(rowsOf(RECONNECT_KIND)).toEqual([
+      {
+        audience: 'managers',
+        recipient_id: null,
+        severity: 'danger',
+        title: 'Reconnect to HMRC',
+        body: expect.stringContaining('agent services account AARN1234567 (in the sandbox): its authority ended or was withdrawn.'),
+        subject_key: `hmrc.reconnect:sandbox:${connectionId}`,
+        dedupe_key: `hmrc.reconnect:sandbox:${connectionId}:needs:${GRANTED}`,
+        client_id: null,
+        route: 'settings',
+        route_params: JSON.stringify({ section: 'hmrc' }),
+        done_reason: null
+      }
+    ])
+    // Again, and after a manager dealt with it: still once for this grant.
+    expect(notifyReconnect(db, 'sandbox', now())).toEqual({ raised: 0, closed: 0 })
+    completeSubject(db, `hmrc.reconnect:sandbox:${connectionId}`, now())
+    expect(notifyReconnect(db, 'sandbox', now())).toEqual({ raised: 0, closed: 0 })
+    expect(rowsOf(RECONNECT_KIND)).toHaveLength(1)
+
+    // Reconnected: the notice waits for a good look, then completes.
+    db.prepare("UPDATE notifications SET done_at = NULL, done_reason = NULL WHERE kind = ?").run(RECONNECT_KIND)
+    const later = new Date('2026-11-09T10:00:00.000Z')
+    saveConnection(db, { environment: 'sandbox', arn: 'AARN1234567', scopes: ['read:vat'], refreshToken: 'rt-1', grantedAt: later, connectedBy: 1 })
+    expect(notifyReconnect(db, 'sandbox', later)).toEqual({ raised: 0, closed: 0 })
+    expect(notifyReconnect(db, 'sandbox', later, { goodLook: true })).toEqual({ raised: 0, closed: 1 })
+    expect(openKeys(RECONNECT_KIND)).toEqual([])
+    // The new grant refused in its turn: a new notice.
+    markNeedsReconnect(db, connectionId, later)
+    expect(notifyReconnect(db, 'sandbox', later)).toEqual({ raised: 1, closed: 0 })
+    expect(openKeys(RECONNECT_KIND)).toEqual([`hmrc.reconnect:sandbox:${connectionId}:needs:2026-11-09T10:00:00.000Z`])
+  })
+
+  it('warns at 60, 30 and 7 days before the 18-month grant ends, each once, the later replacing the earlier, and stops when it is renewed', () => {
+    expect([90, 61, 60, 31, 30, 8, 7, 1, 0, -3].map(grantWarning)).toEqual([null, null, 60, 60, 30, 30, 7, 7, null, null])
+    const subject = `hmrc.reconnect:sandbox:${connectionId}:grant`
+    const key = (d: number): string => `${subject}:2028-05-08T10:00:00.000Z:${d}`
+    expect(notifyReconnect(db, 'sandbox', new Date('2028-03-01T10:00:00.000Z'))).toEqual({ raised: 0, closed: 0 })
+    expect(notifyReconnect(db, 'sandbox', new Date('2028-03-20T10:00:00.000Z'))).toEqual({ raised: 1, closed: 0 })
+    expect(rowsOf(RECONNECT_KIND)[0]).toMatchObject({
+      audience: 'managers',
+      severity: 'warning',
+      title: 'HMRC authority ends on 8 May 2028',
+      body: expect.stringContaining('ends on 8 May 2028, in 49 days. A partner should reconnect in Settings → HMRC before then'),
+      subject_key: subject,
+      dedupe_key: key(60)
+    })
+    expect(notifyReconnect(db, 'sandbox', new Date('2028-03-21T10:00:00.000Z'))).toEqual({ raised: 0, closed: 0 })
+    expect(notifyReconnect(db, 'sandbox', new Date('2028-04-10T10:00:00.000Z'))).toEqual({ raised: 1, closed: 1 })
+    expect(notifyReconnect(db, 'sandbox', new Date('2028-05-03T10:00:00.000Z'))).toEqual({ raised: 1, closed: 1 })
+    expect(rowsOf(RECONNECT_KIND).map((n) => [n.dedupe_key, n.severity, n.done_reason])).toEqual([
+      [key(60), 'warning', 'expired'],
+      [key(30), 'warning', 'expired'],
+      [key(7), 'danger', null]
+    ])
+    // A good look does not end a grant warning; a new grant does.
+    expect(notifyReconnect(db, 'sandbox', new Date('2028-05-04T10:00:00.000Z'), { goodLook: true })).toEqual({ raised: 0, closed: 0 })
+    const renewed = new Date('2028-05-04T11:00:00.000Z')
+    saveConnection(db, { environment: 'sandbox', arn: 'AARN1234567', scopes: ['read:vat'], refreshToken: 'rt-2', grantedAt: renewed, connectedBy: 1 })
+    expect(notifyReconnect(db, 'sandbox', renewed)).toEqual({ raised: 0, closed: 1 })
+    expect(openKeys(RECONNECT_KIND)).toEqual([])
+  })
+})
+
+describe('hmrc.syncFinished and hmrc.changesHeld', () => {
+  let clients: number[]
+  let clock: number
+
+  /** A look the ledger finished: its outcome, totals and per-client results. */
+  function look(outcome: RunOutcome, totals: Partial<RunTotals> = {}, results: Array<{ clientId: number; outcome: ClientOutcome; held?: number }> = [], stopReason: StopReason | null = null): number {
+    clock += 3_600_000
+    const opened = openRun(db, { environment: 'sandbox', trigger: 'daily', pcName: 'PC-1', appVersion: '1.0.0', now: new Date(clock) })!
+    for (const r of results) {
+      writeClientResult(db, {
+        runId: opened.runId,
+        environment: 'sandbox',
+        clientId: r.clientId,
+        service: 'MTD-VAT',
+        outcome: r.outcome,
+        calls: 3,
+        obligationsSeen: 2,
+        counts: { added: 0, closed: 0, moved: 0, reversioned: 0, superseded: 0, removed: 0, flagged: 0, held: r.held ?? 0 }
+      })
+    }
+    closeRun(db, opened.runId, { outcome, stopReason, totals: { ...noTotals(), clientsDue: 2, clientsDone: 2, ...totals } }, new Date(clock + 60_000))
+    return opened.runId
+  }
+  const at = (): Date => new Date(clock + 120_000)
+  const finishedAt = (): string => new Date(clock + 60_000).toISOString()
+
+  beforeEach(() => {
+    clock = Date.parse('2026-11-09T08:00:00.000Z')
+    clients = [addClient(db, { name: 'Acme Trading Ltd' }), addClient(db, { name: 'Beta Builders Ltd' })]
+  })
+
+  it('tells managers of each finished look once, on its finish time: info when nothing changed, the newer replacing the older', () => {
+    const run = look('completed', {}, [
+      { clientId: clients[0], outcome: 'unchanged' },
+      { clientId: clients[1], outcome: 'unchanged' }
+    ])
+    expect(notifySyncRun(db, run, at())).toEqual({ finished: true, held: 0, closed: 0 })
+    expect(rowsOf(SYNC_FINISHED_KIND)).toEqual([
+      {
+        audience: 'managers',
+        recipient_id: null,
+        severity: 'info',
+        title: 'HMRC sync done: 2 clients, 0 changes',
+        body: 'Synced 2 of 2 clients (in the sandbox); nothing changed.',
+        subject_key: 'hmrc.syncFinished:sandbox',
+        dedupe_key: `hmrc.syncFinished:sandbox:${finishedAt()}`,
+        client_id: null,
+        route: 'settings',
+        route_params: JSON.stringify({ section: 'hmrc' }),
+        done_reason: null
+      }
+    ])
+    expect(notifySyncRun(db, run, at())).toEqual({ finished: false, held: 0, closed: 0 })
+
+    // Changes and flags: a warning, and the earlier notice is replaced.
+    const next = look('completed', { added: 3, closed: 2, moved: 1, flagged: 1 })
+    expect(notifySyncRun(db, next, at())).toEqual({ finished: true, held: 0, closed: 1 })
+    const rows = rowsOf(SYNC_FINISHED_KIND)
+    expect(rows.map((n) => n.done_reason)).toEqual(['expired', null])
+    expect(rows[1]).toMatchObject({
+      severity: 'warning',
+      title: 'HMRC sync done: 2 clients, 6 changes, 1 to look at',
+      body: 'Synced 2 of 2 clients (in the sandbox); 3 added, 2 closed as received, 1 moved, 1 need a look.'
+    })
+    // Changes without flags are info; a client HMRC's answer failed for is a warning.
+    expect(notifySyncRun(db, look('completed', { added: 1 }), at())).toMatchObject({ finished: true })
+    expect(rowsOf(SYNC_FINISHED_KIND)[2].severity).toBe('info')
+    expect(notifySyncRun(db, look('completed', {}, [{ clientId: clients[0], outcome: 'failed' }]), at())).toMatchObject({ finished: true })
+    expect(rowsOf(SYNC_FINISHED_KIND)[3]).toMatchObject({ severity: 'warning', body: 'Synced 2 of 2 clients (in the sandbox); 1 client not read.' })
+  })
+
+  it('says nothing for a completed look with no client due, or a look still running', () => {
+    expect(notifySyncRun(db, look('completed', { clientsDue: 0, clientsDone: 0 }), at())).toEqual({ finished: false, held: 0, closed: 0 })
+    const running = openRun(db, { environment: 'sandbox', trigger: 'daily', pcName: 'PC-1', appVersion: '1.0.0', now: new Date(clock + 7_200_000) })!
+    expect(notifySyncRun(db, running.runId, at())).toEqual({ finished: false, held: 0, closed: 0 })
+    expect(notifySyncRun(db, 9999, at())).toEqual({ finished: false, held: 0, closed: 0 })
+    expect(rowsOf(SYNC_FINISHED_KIND)).toEqual([])
+  })
+
+  it('a look that stopped is danger, with why', () => {
+    notifySyncRun(db, look('stopped', { clientsDone: 1 }, [], 'call_limit'), at())
+    expect(rowsOf(SYNC_FINISHED_KIND)[0]).toMatchObject({
+      severity: 'danger',
+      title: 'The HMRC sync stopped',
+      body: 'The look at HMRC stopped because it reached its 600 calls. Synced 1 of 2 clients (in the sandbox); nothing changed. The clients not reached stay due for the next look.'
+    })
+  })
+
+  it('a held look tells partners and managers; the next good look completes the held notice', () => {
+    const held = look('held', { held: 130 }, [
+      { clientId: clients[0], outcome: 'held', held: 70 },
+      { clientId: clients[1], outcome: 'held', held: 60 }
+    ])
+    expect(notifySyncRun(db, held, at())).toEqual({ finished: true, held: 1, closed: 0 })
+    expect(rowsOf(SYNC_FINISHED_KIND)[0]).toMatchObject({ severity: 'danger', title: 'The HMRC sync held changes for a partner' })
+    expect(rowsOf(CHANGES_HELD_KIND)).toEqual([
+      {
+        audience: 'partners',
+        recipient_id: null,
+        severity: 'danger',
+        title: 'The HMRC sync held its changes for a partner',
+        body: expect.stringContaining('more deadlines than the breaker allows (over 100, or over a fifth of the open VAT returns) for 2 clients, so nothing changed for anyone.'),
+        subject_key: `hmrc.changesHeld:sandbox:run:${held}`,
+        dedupe_key: `hmrc.changesHeld:sandbox:run:${held}`,
+        client_id: null,
+        route: 'settings',
+        route_params: JSON.stringify({ section: 'hmrc' }),
+        done_reason: null
+      }
+    ])
+    expect(notifySyncRun(db, held, at())).toEqual({ finished: false, held: 0, closed: 0 })
+    // A stopped look is not a good one; a completed look is.
+    notifySyncRun(db, look('stopped', {}, [], 'time_limit'), at())
+    expect(openKeys(CHANGES_HELD_KIND)).toHaveLength(1)
+    expect(notifySyncRun(db, look('completed'), at()).closed).toBe(2)
+    expect(openKeys(CHANGES_HELD_KIND)).toEqual([])
+  })
+
+  it('a client the breaker held tells partners once per look, until nothing of it is held', () => {
+    const issue = `hmrc:${clients[0]}:held:41`
+    raiseIssue(db, { dedupeKey: issue, source: 'hmrc', kind: 'hmrc_change_held', severity: 'warning', title: 'Held.', clientId: clients[0], entity: 'deadline', entityId: 41 }, at())
+    const run = look('completed', { held: 2 }, [
+      { clientId: clients[0], outcome: 'applied', held: 2 },
+      { clientId: clients[1], outcome: 'applied' }
+    ])
+    expect(notifySyncRun(db, run, at())).toEqual({ finished: true, held: 1, closed: 0 })
+    expect(rowsOf(SYNC_FINISHED_KIND)[0].severity).toBe('danger')
+    expect(rowsOf(CHANGES_HELD_KIND)).toEqual([
+      {
+        audience: 'partners',
+        recipient_id: null,
+        severity: 'warning',
+        title: 'Acme Trading Ltd: HMRC changes held for a partner',
+        body: 'HMRC’s answers (in the sandbox) would make 2 changes to Acme Trading Ltd’s deadlines that the breaker holds for a partner. Accept or reject them on the client’s deadlines; nothing else of the client’s waits.',
+        subject_key: `hmrc.changesHeld:sandbox:client:${clients[0]}`,
+        dedupe_key: `hmrc.changesHeld:sandbox:client:${clients[0]}:run:${run}`,
+        client_id: clients[0],
+        route: 'clientFile',
+        route_params: JSON.stringify({ clientId: clients[0], tab: 'deadlines' }),
+        done_reason: null
+      }
+    ])
+    // Still held at the next look: the notice stays.
+    expect(notifySyncRun(db, look('completed'), at()).closed).toBe(1) // only the run-finished notice it replaces
+    expect(openKeys(CHANGES_HELD_KIND)).toHaveLength(1)
+    // A partner accepted it: the next look completes the notice.
+    resolveIssue(db, issue, 1, at())
+    notifySyncRun(db, look('completed'), at())
+    expect(openKeys(CHANGES_HELD_KIND)).toEqual([])
+  })
+})
+
+describe('hmrc.stale', () => {
+  const fresh: Staleness = { lastCompletedAt: '2026-11-05T09:00:00.000Z', runWorkingDays: 0, runStale: false, fed: 20, amber: [], manyAmber: false, needsReconnect: false, stale: false }
+  const behind: Staleness = { ...fresh, runWorkingDays: 2, runStale: true, amber: [1, 2, 3], manyAmber: true, stale: true }
+  const day = (d: string): Date => new Date(`${d}T12:00:00.000Z`)
+
+  it('tells managers at the §29.8 thresholds once a day; it completes itself after the next good look or when no longer stale', () => {
+    expect(notifyStale(db, 'production', fresh, day('2026-11-09'))).toBe(false)
+    expect(notifyStale(db, 'production', behind, day('2026-11-09'))).toBe(true)
+    expect(rowsOf(STALE_KIND)).toEqual([
+      {
+        audience: 'managers',
+        recipient_id: null,
+        severity: 'warning',
+        title: 'HMRC’s figures are out of date',
+        body: 'The HMRC sync is behind: the last completed look was 2 working days ago (at 09:00 on 5 Nov 2026); 3 of 20 VAT clients have not been synced for more than 2 working days. Deadlines from HMRC may be out of date until a look completes; Settings → HMRC shows why.',
+        subject_key: 'hmrc.stale:production',
+        dedupe_key: 'hmrc.stale:production:2026-11-09',
+        client_id: null,
+        route: 'settings',
+        route_params: JSON.stringify({ section: 'hmrc' }),
+        done_reason: null
+      }
+    ])
+    // The same day: nothing more, even after a good look completed the alarm.
+    expect(notifyStale(db, 'production', behind, day('2026-11-09'))).toBe(false)
+    expect(notifyStale(db, 'production', behind, day('2026-11-09'), { goodLook: true })).toBe(false)
+    expect(openKeys(STALE_KIND)).toEqual([])
+    // Still behind the next day: raised again.
+    expect(notifyStale(db, 'production', behind, day('2026-11-10'))).toBe(true)
+    expect(notifyStale(db, 'production', behind, day('2026-11-11'))).toBe(true)
+    expect(rowsOf(STALE_KIND).map((n) => n.done_reason)).toEqual(['dealt_with', 'expired', null])
+    // No longer stale: done.
+    expect(notifyStale(db, 'production', fresh, day('2026-11-11'))).toBe(false)
+    expect(openKeys(STALE_KIND)).toEqual([])
+  })
+
+  it('names a connection needing reconnecting, and a sync that never completed', () => {
+    notifyStale(db, 'sandbox', { ...fresh, lastCompletedAt: null, runWorkingDays: 3, runStale: true, needsReconnect: true, stale: true }, day('2026-11-09'))
+    expect(rowsOf(STALE_KIND)[0].body).toBe(
+      'The HMRC sync is behind (in the sandbox): no look has completed in 3 working days; the HMRC connection needs reconnecting. Deadlines from HMRC may be out of date until a look completes; Settings → HMRC shows why.'
+    )
+  })
+})
+
+describe('hmrc.stillOpen', () => {
+  const STAFF = 3
+  let clientId: number
+  const at = new Date('2026-11-09T09:05:00.000Z')
+
+  function deadline(d: { periodEnd: string; status?: 'open' | 'filed'; historic?: boolean; doneOn?: string }): number {
+    return Number(
+      db
+        .prepare(
+          `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, status, historic, done_on, done_at, assignee_id, created_at, updated_at)
+           VALUES (?, 'vat_return', ?, '2026-12-07', 'HMRC', ?, ?, ?, ?, ?, '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z')`
+        )
+        .run(clientId, d.periodEnd, d.status ?? 'open', d.historic ? 1 : 0, d.doneOn ?? null, d.status === 'filed' ? '2026-11-02T10:00:00.000Z' : null, STAFF).lastInsertRowid
+    )
+  }
+  const flag = (id: number): string => {
+    const key = `hmrc:${clientId}:hmrc_still_open:${id}`
+    raiseIssue(db, { dedupeKey: key, source: 'hmrc', kind: 'hmrc_still_open', severity: 'warning', title: 'Still open.', clientId, entity: 'deadline', entityId: id }, at)
+    return key
+  }
+
+  beforeEach(() => {
+    clientId = addClient(db, { name: 'Acme Trading Ltd', assignedTo: STAFF })
+  })
+
+  it('a row filed here that HMRC still shows open after the grace tells the assignee once; it completes when the flag resolves', () => {
+    const id = deadline({ periodEnd: '2026-08-31', status: 'filed', doneOn: '2026-10-02' })
+    expect(notifyStillOpen(db, 'production', clientId, new Set(), at)).toEqual({ raised: 0, closed: 0 })
+    const key = flag(id)
+    expect(notifyStillOpen(db, 'production', clientId, new Set(), at)).toEqual({ raised: 1, closed: 0 })
+    expect(rowsOf(STILL_OPEN_KIND)).toEqual([
+      {
+        audience: null,
+        recipient_id: STAFF,
+        severity: 'warning',
+        title: 'Acme Trading Ltd: HMRC still shows a return outstanding',
+        body: 'The VAT return for the period ending 31 Aug 2026 is marked filed here on 2 Oct 2026, but HMRC still shows it outstanding (as at 09:05 on 9 Nov 2026). Check the submission.',
+        subject_key: `hmrc.stillOpen:production:${clientId}:${id}`,
+        dedupe_key: `hmrc.stillOpen:production:${clientId}:${id}:filed`,
+        client_id: clientId,
+        route: 'clientFile',
+        route_params: JSON.stringify({ clientId, tab: 'deadlines' }),
+        done_reason: null
+      }
+    ])
+    // Once per deadline: again, and after it was dealt with, nothing new.
+    expect(notifyStillOpen(db, 'production', clientId, new Set(), at)).toEqual({ raised: 0, closed: 0 })
+    completeSubject(db, `hmrc.stillOpen:production:${clientId}:${id}`, at)
+    expect(notifyStillOpen(db, 'production', clientId, new Set(), at)).toEqual({ raised: 0, closed: 0 })
+    db.prepare('UPDATE notifications SET done_at = NULL, done_reason = NULL WHERE kind = ?').run(STILL_OPEN_KIND)
+    // HMRC shows it received: the flag resolves, and the notice completes.
+    resolveIssue(db, key, null, at)
+    expect(notifyStillOpen(db, 'production', clientId, new Set(), at)).toEqual({ raised: 0, closed: 1 })
+    expect(openKeys(STILL_OPEN_KIND)).toEqual([])
+  })
+
+  it('a row an adopt or rekey brought back from history tells the assignee once; it completes when the row is no longer open', () => {
+    const back = deadline({ periodEnd: '2026-07-31', historic: true })
+    const still = deadline({ periodEnd: '2026-04-30', historic: true })
+    deadline({ periodEnd: '2026-10-31' })
+    const before = historicOpenDeadlines(db, clientId)
+    expect([...before].sort()).toEqual([back, still].sort())
+    // The plan cleared one row's historic flag.
+    db.prepare('UPDATE deadlines SET historic = 0 WHERE id = ?').run(back)
+    expect(notifyStillOpen(db, 'production', clientId, before, at)).toEqual({ raised: 1, closed: 0 })
+    expect(rowsOf(STILL_OPEN_KIND)).toEqual([
+      expect.objectContaining({
+        recipient_id: STAFF,
+        title: 'Acme Trading Ltd: a return is back on the worklist',
+        body: 'HMRC shows the VAT return for the period ending 31 Jul 2026 outstanding (as at 09:05 on 9 Nov 2026), so it is back on the worklist from history.',
+        dedupe_key: `hmrc.stillOpen:production:${clientId}:${back}:back`
+      })
+    ])
+    expect(notifyStillOpen(db, 'production', clientId, before, at)).toEqual({ raised: 0, closed: 0 })
+    // Filed: the notice is done.
+    db.prepare("UPDATE deadlines SET status = 'filed', done_on = '2026-11-09', done_at = ? WHERE id = ?").run(at.toISOString(), back)
+    expect(notifyStillOpen(db, 'production', clientId, new Set(), at)).toEqual({ raised: 0, closed: 1 })
+  })
+
+  it('goes to managers when nobody looks after the client', () => {
+    db.prepare('UPDATE clients SET assigned_to = NULL WHERE id = ?').run(clientId)
+    flag(deadline({ periodEnd: '2026-08-31', status: 'filed', doneOn: '2026-10-02' }))
+    notifyStillOpen(db, 'sandbox', clientId, new Set(), at)
+    expect(rowsOf(STILL_OPEN_KIND)[0]).toMatchObject({ audience: 'managers', recipient_id: null, body: expect.stringContaining('(as at 09:05 on 9 Nov 2026, in the sandbox)') })
+  })
+})
+
+describe('notifyLookEnded', () => {
+  const stale: Staleness = { lastCompletedAt: null, runWorkingDays: 2, runStale: false, fed: 0, amber: [], manyAmber: false, needsReconnect: true, stale: true }
+
+  it('after a refused look tells of the reconnect and the staleness; a completed look then completes both and reports itself', () => {
+    markNeedsReconnect(db, connectionId, now())
+    notifyLookEnded(db, 'sandbox', null, stale, now())
+    expect(openKeys(RECONNECT_KIND)).toHaveLength(1)
+    expect(openKeys(STALE_KIND)).toHaveLength(1)
+    expect(rowsOf(SYNC_FINISHED_KIND)).toEqual([])
+
+    const later = new Date('2026-11-08T12:00:00.000Z')
+    saveConnection(db, { environment: 'sandbox', arn: 'AARN1234567', scopes: ['read:vat'], refreshToken: 'rt-1', grantedAt: later, connectedBy: 1 })
+    const run = openRun(db, { environment: 'sandbox', trigger: 'reconnect', pcName: 'PC-1', appVersion: '1.0.0', now: later })!.runId
+    closeRun(db, run, { outcome: 'completed', totals: { ...noTotals(), clientsDue: 4, clientsDone: 4 } }, later)
+    notifyLookEnded(db, 'sandbox', run, { ...stale, lastCompletedAt: later.toISOString(), runWorkingDays: 0, needsReconnect: false, stale: false }, later)
+    expect(openKeys(RECONNECT_KIND)).toEqual([])
+    expect(openKeys(STALE_KIND)).toEqual([])
+    expect(rowsOf(SYNC_FINISHED_KIND)).toEqual([expect.objectContaining({ title: 'HMRC sync done: 4 clients, 0 changes', severity: 'info' })])
   })
 })

@@ -36,7 +36,8 @@
  *   phase 2     per client not held, one short transaction: accept its
  *               snapshots, upsert the normalised rows,
  *               regenerateDeadlines(db, clientId, { actor: HMRC_ACTOR, now,
- *               trigger: 'sync' }), notifyVatPrompts(), write its result
+ *               trigger: 'sync' }), notifyVatPrompts(), notifyStillOpen()
+ *               (the rows HMRC still shows open, P8.61a), write its result
  *               row. No transaction is held across an `await`.
  *   ledger      the run row is written at the start, its heartbeat every
  *               30 s, and it is finished in `finally`; a stale run is marked
@@ -83,7 +84,7 @@ import { regenerateDeadlines } from '../../../records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH, type VatApiClient } from '../apis/vat'
 import type { HmrcEnvironment } from '../config'
 import { HmrcCallError } from '../http/client'
-import { notifyVatPrompts } from '../notices'
+import { historicOpenDeadlines, notifyStillOpen, notifyVatPrompts } from '../notices'
 import {
   HEARTBEAT_MS,
   beat,
@@ -530,13 +531,18 @@ function compare(before: Captured, after: Captured): Measure {
 /** Accepts one client's snapshots and works its deadlines out again; inside the caller's transaction. */
 function applyClient(db: Db, environment: HmrcEnvironment, clientId: number, results: readonly StageResult[], now: Date, notices: boolean): Measure {
   const before = capture(db, clientId)
+  // The rows still historic before the plan: one it brings back from history tells the assignee (hmrc.stillOpen, P8.61a).
+  const historic = notices ? historicOpenDeadlines(db, clientId) : new Set<number>()
   acceptClientSnapshots(db, { environment, clientId, results, now })
   regenerateDeadlines(db, clientId, {
     actor: HMRC_ACTOR,
     now,
     trigger: 'sync'
   })
-  if (notices) notifyVatPrompts(db, environment, clientId, now)
+  if (notices) {
+    notifyVatPrompts(db, environment, clientId, now)
+    notifyStillOpen(db, environment, clientId, historic, now)
+  }
   return compare(before, capture(db, clientId))
 }
 

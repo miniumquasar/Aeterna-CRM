@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `7e782df`; the app's code is as at `38cd56d` · **Last recorded pass:** 116, on `7e782df` (the full check of `fix/hmrc-batch9-followups`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-sync-notices`, from the integration branch at `9f1677e`; the app's code is as at `7111e0f` · **Last recorded pass:** 116, on `7e782df` (the full check of `fix/hmrc-batch9-followups`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 137 of 197 done |
-| **All** | | **246 of 778 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 139 of 198 done |
+| **All** | | **248 of 779 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -183,7 +183,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 261 (207 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 262 (209 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7237,7 +7237,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(compliance): tell registered listeners when a deadline is closed`
   - Note: registerDeadlineFiledListener() in compliance, exported from index.ts and called once from afterDeadlineClosed() inside the close's transaction with the closed row, so marking filed, marking not needed and recordApiSubmission() reach it; six tests. Gates on f586783: typecheck, lint, npm test 3,058 of 3,058 and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.61 Send the sync notifications and show the finish toast
+- [x] P8.61 Send the sync notifications and show the finish toast — 95cb850
   - Why: C10.11; 07 §30.6, §29.8, §27.4 (`hmrc.stillOpen`), §28 (crash after rotation, the 18-month grant expires)
   - Files: `src/main/integrations/hmrc/notices.ts`, `src/renderer/src/screens/hmrc/settings/useHmrcSettings.ts`, `tests/main/integrations/hmrc/notices.test.ts`
   - Depends on: OD-30, P8.101, P8.60, P8.26a (OD-64 lifts the Phase 2 gate)
@@ -7246,6 +7246,17 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/notices.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-sync-notices`
   - Commit: `feat(integrations): send the HMRC sync notifications`
+  - Note: notices.ts adds hmrc.reconnect (needs reconnecting once per grant; the grant's 60, 30 and 7-day warnings), hmrc.syncFinished (per finished look, deduped on its finish time; info, warning with flags, danger when stopped or held), hmrc.changesHeld (a held look, a held client), hmrc.stale (at most once a London day) and hmrc.stillOpen (the hmrc_still_open flag; a row an adopt or rekey brought back from history, from historicOpenDeadlines() read before the plan), each completing itself after the next good look or when its cause goes, with notifyLookEnded() to run them after a look; useHmrcSettings.ts toasts when hmrcSync.progressed ends (nothing emits that event yet: P8.63b's channels). Gates on 95cb850: typecheck, lint, npm test 3,112 of 3,112, electron-vite build and smoke pass. Calling the notices from the look needed service.ts and schedule.ts, a fourth and fifth code file, so it is split into P8.61a; a held plan from a trigger that is not the sync is not told yet (no held-plan recorder is registered).
+
+- [x] P8.61a Call the sync notifications from the look — 7111e0f
+  - Why: C10.11; 07 §30.6, §29.8, §27.4. Split from P8.61 (plan rule 2): P8.61 built the notices in `notices.ts` (`notifyLookEnded`, `notifyStillOpen`, `historicOpenDeadlines`) and their tests, which took its three code files; calling them from the look needs `service.ts` and `schedule.ts`, and a test of the two together.
+  - Files: `src/main/integrations/hmrc/sync/service.ts`, `src/main/integrations/hmrc/sync/schedule.ts`, `tests/main/integrations/hmrc/schedule.test.ts`
+  - Depends on: P8.61
+  - Acceptance: phase 2's `applyClient` reads the client's open historic deadlines (`historicOpenDeadlines`) before `regenerateDeadlines` and, when it sends notices (never in the breaker's rolled-back dry run), calls `notifyStillOpen(db, environment, clientId, historic, now)` after `notifyVatPrompts`; `HmrcSyncSchedule`'s `run()` calls `notifyLookEnded(db, environment, result.runId, staleness(db, environment, now), now)` after every look it starts, a refused one included (runId null), never while read-only and never when no look was started, and a failure there is logged and never fails the look; a test drives a look through the schedule over a fake HMRC (no network) and finds `hmrc.syncFinished` for managers, and a refused look with the connection needing reconnecting finds `hmrc.reconnect`.
+  - Verify: `npm test -- tests/main/integrations/hmrc/schedule.test.ts tests/main/integrations/hmrc/sync.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sync-notices`
+  - Commit: `feat(integrations): send the HMRC sync notifications after each look`
+  - Note: Phase 2's applyClient reads the client's open historic deadlines before its plan and calls notifyStillOpen() after notifyVatPrompts (never in the dry run); HmrcSyncSchedule's run() hands every look it starts, a refused one included, to notifyLookEnded() with staleness(), never while read-only, logging a failure without failing the look; schedule.test.ts drives real looks over a fake fetch for hmrc.syncFinished, hmrc.reconnect and hmrc.stale. Gates on 7111e0f: typecheck, lint, npm test 3,115 of 3,115 and electron-vite build pass (no screen changed, so no smoke).
 
 - [ ] P8.62 Preview record updates from HMRC, and the identity confirmation
   - Why: C10.12; 07 §27.3, §27.1 (identity); OD-40, OD-49; DC-1, DC-4

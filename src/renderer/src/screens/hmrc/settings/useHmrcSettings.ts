@@ -6,12 +6,14 @@
  * came with the licence key, switch the environment).
  * Each action asks for the password again when it wasn't confirmed in the
  * last few minutes (withReauth) and says how it went. HmrcSettingsView.tsx
- * draws what this returns; HmrcSection.tsx joins the two.
+ * draws what this returns; HmrcSection.tsx joins the two. When the sync's
+ * progress (`hmrcSync.progressed`) ends, a toast says how far it got (07
+ * §29.8; P8.61), and the status is read again.
  *
  *   const s = useHmrcSettings()
  *   if (s.state === 'ready') s.connect('XARN1234567')
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { HmrcConnectionInfo, HmrcConnectionStatus, HmrcEnvironmentName, HmrcSettingsInfo, HmrcSettingsInput } from '@shared/contracts/hmrc'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
@@ -81,6 +83,11 @@ export interface HmrcSettingsReady {
   switchingEnvironment: boolean
 }
 
+/** The finish toast's words: "Synced 312 of 318 clients." */
+export function syncFinishedDescription(last: { done: number; total: number }): string {
+  return `Synced ${last.done} of ${last.total} ${last.total === 1 ? 'client' : 'clients'}.`
+}
+
 export type HmrcSettingsState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | HmrcSettingsReady
 
 export function useHmrcSettings(): HmrcSettingsState {
@@ -88,6 +95,15 @@ export function useHmrcSettings(): HmrcSettingsState {
   const settings = useApiQuery('hmrcConnection.settings', undefined)
   const status = useApiQuery('hmrcConnection.status', undefined, { refetchInterval: (q) => (q.state.data?.connecting ? 2_000 : false) })
   useApiEvent('hmrcConnection.changed', () => {
+    for (const channel of HMRC_CONNECTION_QUERIES) void queryClient.invalidateQueries({ queryKey: [channel] })
+  })
+  // The last progress seen: when it turns to null the look ended (07 §29.8: a toast shows when progress ends).
+  const progress = useRef<{ done: number; total: number } | null>(null)
+  useApiEvent('hmrcSync.progressed', (p) => {
+    const last = progress.current
+    progress.current = p
+    if (p !== null || last === null) return
+    toast.success('The HMRC sync finished', { description: syncFinishedDescription(last) })
     for (const channel of HMRC_CONNECTION_QUERIES) void queryClient.invalidateQueries({ queryKey: [channel] })
   })
   const invalidates = HMRC_CONNECTION_QUERIES
