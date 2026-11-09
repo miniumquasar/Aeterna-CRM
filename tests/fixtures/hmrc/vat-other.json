@@ -1,0 +1,140 @@
+{
+  "_about": "HMRC VAT (MTD) 1.0 answers other than obligations for the scenario matrix (07 §29.9, P8.65): the published liability and payment examples, the published default (404) for the endpoints the matrix does not test, and HMRC’s published error bodies for the synthetic cases. Nothing here names a VRN, client or research-bundle identifier.",
+  "fixtures": {
+    "LIABILITIES": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "Retrieve VAT liabilities 200 example",
+        "scenario": "SINGLE_LIABILITY_2018_19",
+        "described": "Returns a single valid liability when used with dates from 2018-01-02 and to 2018-02-02.",
+        "note": "The published example body, as published (its charge type reads \"VAT ...\" there)."
+      },
+      "status": 200,
+      "body": {
+        "liabilities": [
+          {
+            "taxPeriod": {
+              "from": "2018-04-06",
+              "to": "2018-07-06"
+            },
+            "type": "VAT ...",
+            "originalAmount": 6000.3,
+            "outstandingAmount": 100.51,
+            "due": "2018-07-06"
+          }
+        ]
+      }
+    },
+    "PAYMENTS": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "Retrieve VAT payments 200 example",
+        "scenario": "SINGLE_PAYMENT_2018_19",
+        "described": "Returns a single valid payment when used with dates from 2018-01-02 and to 2018-02-02."
+      },
+      "status": 200,
+      "body": {
+        "payments": [
+          {
+            "amount": 100.05,
+            "received": "2018-04-06"
+          }
+        ]
+      }
+    },
+    "NOTHING_HELD": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "404 NOT_FOUND",
+        "scenario": null,
+        "described": "Simulates the scenario where the endpoint has indicated that no associated data could be found.",
+        "note": "Given for the penalties and customer information, which the matrix does not test."
+      },
+      "status": 404,
+      "body": {
+        "code": "NOT_FOUND",
+        "message": "The requested resource could not be found"
+      }
+    },
+    "UNAUTHORISED": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "401 invalidCredentials",
+        "scenario": null,
+        "described": "Invalid authentication information provided."
+      },
+      "status": 401,
+      "body": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid authentication information provided"
+      }
+    },
+    "NOT_AUTHORISED": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "403 clientNotSubscribedToMTD",
+        "scenario": null,
+        "described": "The client and/or agent is not authorised. This is normally because: the client is not subscribed to MTD, the agent is not subscribed to Agent Services, or the client has not authorised the agent to act on their behalf."
+      },
+      "status": 403,
+      "body": {
+        "code": "CLIENT_OR_AGENT_NOT_AUTHORISED",
+        "message": "The client and/or agent is not authorised"
+      }
+    },
+    "THROTTLED": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/reference-guide",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": null,
+        "described": "429 (Too Many Requests): The application has reached its maximum rate limit. MESSAGE_THROTTLED_OUT.",
+        "note": "The reference guide publishes the status, the scenario and the code; the body is built to HMRC’s error shape (code and message)."
+      },
+      "status": 429,
+      "body": {
+        "code": "MESSAGE_THROTTLED_OUT",
+        "message": "The application has reached its maximum rate limit"
+      }
+    },
+    "MAINTENANCE": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/reference-guide",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": null,
+        "described": "503 (Service Unavailable): Scheduled maintenance. SCHEDULED_MAINTENANCE.",
+        "note": "The reference guide publishes the status, the scenario and the code; the body is built to HMRC’s error shape (code and message)."
+      },
+      "status": 503,
+      "body": {
+        "code": "SCHEDULED_MAINTENANCE",
+        "message": "Scheduled maintenance"
+      }
+    }
+  }
+}

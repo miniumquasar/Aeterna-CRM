@@ -328,6 +328,43 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     expect(hmrcBasis(alder)).toEqual(after)
   })
 
+  it('counts the look in progress once it has accepted the client’s obligations, so the day’s second look names the same day (P8.65d)', () => {
+    fed(alder, VRN_A)
+    synced(alder, '2026-08-04T09:00:00.000Z')
+    // A look running on 5 August that has accepted the client's obligations; its result row comes only after the plan.
+    const run = Number(
+      p.db
+        .prepare(
+          `INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, outcome, rules_version, parser_version, app_version)
+           VALUES ('production', 'daily', 'PC-1', '2026-08-05T09:00:00.000Z', '2026-08-05T09:00:00.000Z', 'running', 'r1', 'p1', '0.0.0')`
+        )
+        .run().lastInsertRowid
+    )
+    const snapshot = Number(
+      p.db
+        .prepare(
+          `INSERT INTO hmrc_snapshots (environment, client_id, service, run_id, endpoint, request_key, window_from, window_to, body, content_hash, parser_version, state, fetched_at, decided_at)
+           VALUES ('production', ?, 'MTD-VAT', ?, ?, 'status=F', '2025-08-05', '2026-08-05', '{}', ?, 'vat-1.0/1', 'pending', '2026-08-05T09:00:01.000Z', NULL)`
+        )
+        .run(alder, run, OBLIGATIONS_PATH, 'c'.repeat(64)).lastInsertRowid
+    )
+    // Pending, it says nothing yet; another endpoint, or a look that has finished, never counts.
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.asAt).toBe('2026-08-04')
+    p.db.prepare(`UPDATE hmrc_snapshots SET state = 'accepted', decided_at = '2026-08-05T09:00:02.000Z' WHERE id = ?`).run(snapshot)
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.asAt).toBe('2026-08-05')
+    p.db.prepare(`UPDATE hmrc_snapshots SET endpoint = '/organisations/vat/{vrn}/liabilities' WHERE id = ?`).run(snapshot)
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.asAt).toBe('2026-08-04')
+    p.db.prepare(`UPDATE hmrc_snapshots SET endpoint = ? WHERE id = ?`).run(OBLIGATIONS_PATH, snapshot)
+    p.db.prepare(`UPDATE hmrc_sync_runs SET outcome = 'interrupted', finished_at = heartbeat_at WHERE id = ?`).run(run)
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.asAt).toBe('2026-08-04')
+    // Once its result is written, the look is the last good sync, and the day stays the same.
+    p.db.prepare(`UPDATE hmrc_sync_runs SET outcome = 'running', finished_at = NULL WHERE id = ?`).run(run)
+    const during = facts([alder]).get(alder)?.hmrc?.vat?.asAt
+    p.db.prepare(`INSERT INTO hmrc_sync_client_results (run_id, environment, client_id, service, outcome) VALUES (?, 'production', ?, 'MTD-VAT', 'applied')`).run(run, alder)
+    p.db.prepare(`UPDATE hmrc_sync_runs SET outcome = 'completed', finished_at = '2026-08-05T09:01:00.000Z' WHERE id = ?`).run(run)
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.asAt).toBe(during)
+  })
+
   it('leaves out a client it never fed, and reads every client in one go', async () => {
     const birch = await p.client('Birch Joinery Ltd', { ...COMPANY, companyNumber: '07654321', vatNumber: VRN_B }, ['vat'])
     fed(alder, VRN_A)

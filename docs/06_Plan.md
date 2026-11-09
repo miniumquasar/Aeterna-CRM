@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `b320616`; the app's code is as at `0da78c7` · **Last recorded pass:** 128, on `b320616` (the full check of `fix/hmrc-batch10-followups`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/hmrc-sync-verification`, from the integration branch at `95fc0f0`; the app's code is as at `9d6c635` · **Last recorded pass:** 128, on `b320616` (the full check of `fix/hmrc-batch10-followups`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 17 of 33 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 161 of 208 done |
-| **All** | | **284 of 796 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 165 of 209 done |
+| **All** | | **288 of 797 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -188,7 +188,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 278 (245 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 279 (249 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7539,7 +7539,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): place HMRC shadow mode and the report in Settings`
   - Note: Settings → HMRC now draws ShadowView (Sync) and ReportView (Coverage) between the connection and the Diagnostics, in 07 §30.1's order, with the section test covering a partner's sign-off, feed and held-change controls and a manager's read-only view, and two new smoke shots (settings-hmrc-shadow, settings-hmrc-report). Gates on 31e52d0: typecheck, lint, npm test 3,334 of 3,334, electron-vite build and smoke pass.
 
-- [ ] P8.65 Replay HMRC's published VAT examples through the sync: the scenario matrix
+- [x] P8.65 Replay HMRC's published VAT examples through the sync: the scenario matrix — 0689f52
   - Why: C10.15; 07 §29.9 (scenario matrix and synthetic cases). Re-cut on 9 November 2026 by the owner's default: the build agent stopped because recording the fixtures from the sandbox needs the sandbox credentials of S5.2, which isn't done, so the fixtures are built from HMRC's published examples now, and P8.65c records them from the sandbox once S5.2 is done.
   - Files: `tests/fixtures/hmrc/*.json` (new, proposed names), `tests/main/integrations/hmrc/matrix.test.ts` (new, proposed name)
   - Depends on: OD-30, P8.101, P8.59 (OD-64 lifts the Phase 2 gate)
@@ -7548,8 +7548,19 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/matrix.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `test/hmrc-sync-verification`
   - Commit: `test(integrations): replay the HMRC VAT scenario matrix from HMRC's published examples`
+  - Note: Fixtures tests/fixtures/hmrc/vat-obligations.json and vat-other.json from the VAT (MTD) 1.0 OpenAPI file and reference guide (read 9 Nov 2026): example-1, example-2 and the error and ledger examples as published, every other obligations Gov-Test-Scenario built to the schema from its description, each with a _source header; matrix.test.ts replays them through the real HTTP client and sync beside a book of 15 clients, half with the opposite cadence, each run twice, plus the synthetic cases. Gates on 0689f52: typecheck, lint, npm test 3,383 of 3,383 (1 todo), electron-vite build pass (no screen changed, so no smoke). Found and fixed in P8.65d: the day's second look rewrote a frozen row's as-at basis. Left as found, for follow-up tasks: INSOLVENT_TRADER and NOT_FOUND write nothing but raise no data issue (an it.todo); a 9999 final return ends the projection but no preview suggestion exists for it; an empty obligations list keeps every row and flags it hmrc_obligation_withdrawn rather than holding the look; and the sync reads a client through one connection, so 403-then-200 is tested as two clients under two connections.
 
-- [ ] P8.65a Inject every failure of §28
+- [x] P8.65d Keep a frozen row's "as at" day steady on the day's second look — 385d76b
+  - Why: C10.15; 07 §29.9 ("every scenario runs twice; the second run must be *unchanged*"), §27.1 *When the feed stops*; P8.59b ("a second supply the same day gives the same facts"). Split from P8.65 (a fourth file): its matrix found that with the feed switched off after a sync, the day's second look rewrote every open HMRC row's basis, from "(HMRC's record as at {yesterday}; …)" to "(… as at {today}; …)", with an audit row, because the look in progress writes its result row only after the plan, so `lastGoodSyncs()` doesn't yet count it and the first look of a day names the day before.
+  - Files: `src/main/integrations/hmrc/sync/facts.ts`, `tests/main/integrations/hmrc/facts.test.ts`
+  - Depends on: P8.59b (OD-64 lifts the Phase 2 gate)
+  - Acceptance: `hmrcDeadlineFacts()` gives `asAt` as the London day of the later of the client's last good sync and the start of a look still `running` that has accepted an obligations answer for the client (one more query for every client together, no N+1); a pending snapshot, another endpoint's, or a look no longer running doesn't count, and once the look's result is written the day stays the same. With the feed switched off after a sync, a second look the same day leaves every open HMRC row as the first left it (P8.65's matrix). P8.59b's tests pass unchanged.
+  - Verify: `npm test -- tests/main/integrations/hmrc/facts.test.ts tests/main/integrations/hmrc/matrix.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `test/hmrc-sync-verification`
+  - Commit: `fix(integrations): keep a frozen HMRC row's as-at day on the day's second look`
+  - Note: hmrcDeadlineFacts() now counts a look still running that has accepted the client's obligations when it works out asAt, so the day's second look names the same day and leaves a frozen row's basis alone; facts.test.ts covers it (pending, another endpoint and a finished look don't count). Gates on 0689f52 (with P8.65): typecheck, lint, npm test 3,383 of 3,383 (1 todo), electron-vite build pass.
+
+- [x] P8.65a Inject every failure of §28 — 86af62c
   - Why: C10.15a; 07 §28 (every row), §29.9 (fault injection)
   - Files: `tests/main/integrations/hmrc/faults.test.ts` (new, proposed name)
   - Depends on: OD-30, P8.101, P8.65, P8.58a, P8.58b (OD-64 lifts the Phase 2 gate)
@@ -7558,8 +7569,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/faults.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `test/hmrc-sync-verification`
   - Commit: `test(integrations): inject every HMRC sync failure`
+  - Note: Added tests/main/integrations/hmrc/faults.test.ts: a test per row of 07 §28 as its Test column asks (57 tests), over the real HmrcClient, token holder, sync service, fact source and rules with a fake HTTP layer, a fake single-use token endpoint and an injected clock, checking deadlines unchanged with the §29.6 checksum. Gates on 86af62c: typecheck, lint, npm test 3,440 of 3,440 (11 todo), electron-vite build pass; no screen changed, so no smoke. Left as it.todo: the OD-46 rows of tasks not built (P7.24, P7.26/P7.26a, P7.34, P7.38–P7.40, P7.41, P7.42, P7.53); hmrc_receipt_missing after a restore, one set of calls for a VRN two clients share, and the import undo naming HMRC, which no task builds yet. 30 of 40 empty lists is not held (no destructive step is planned): nothing is applied and each is flagged, as P8.65 recorded. Found: hmrcSyncFetch sends no userId, so Gov-Client-User-IDs has no value and every production background read would be held (headers-blocked).
 
-- [ ] P8.65b Prove a second run changes nothing, check the invariant and scan for leaks
+- [x] P8.65b Prove a second run changes nothing, check the invariant and scan for leaks — 9d6c635
   - Why: C10.15b; 07 §29.6, §29.5 (the invariant), §29.9 (no leaks)
   - Files: `tests/main/integrations/hmrc/verify.test.ts` (new, proposed name)
   - Depends on: OD-30, P8.101, P8.65 (OD-64 lifts the Phase 2 gate)
@@ -7568,6 +7580,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/verify.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `test/hmrc-sync-verification`
   - Commit: `test(integrations): prove HMRC sync idempotency and scan for leaks`
+  - Note: Added tests/main/integrations/hmrc/verify.test.ts: each published obligations scenario synced twice through the real HTTP client and sync beside a book of 15 clients (half with the opposite cadence), then Recheck all clients, proving every client unchanged with no new snapshot, 0 deadline writes, 0 new regenerate audit rows and the same §29.6 checksum, 0 invariant violations, no VRN or NINO in HMRC's own rows or the app log, no token or secret in the whole database, the data explorer export or the logs, and no known period key in the export or logs. Gates on 9d6c635: typecheck, lint, npm test 3,474 of 3,474 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P8.65c Record the scenario matrix's fixtures from the sandbox, replacing the published examples
   - Why: C10.15; 07 §29.9 ("fixtures recorded once from the sandbox"); the owner-gated half of P8.65's re-cut (9 November 2026): P8.65 builds its fixtures from HMRC's published examples because the sandbox credentials (S5.2) aren't stored yet; once they are, the same fixtures are recorded from the sandbox, as 07 asks, so that the matrix replays what HMRC's sandbox really answers.

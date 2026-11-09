@@ -1,0 +1,2037 @@
+{
+  "_about": "HMRC VAT (MTD) 1.0 Retrieve VAT obligations, one fixture per Gov-Test-Scenario (07 §29.9, P8.65). Each fixture says where it was read and whether its body is a published example or built to the published schema from the scenario’s published description; P8.65c records them from the sandbox. The period keys are the published examples’ or in their format; there is no VRN, client or research-bundle identifier here.",
+  "fixtures": {
+    "DEFAULT": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "example-1: Quarterly obligations; one fulfilled",
+        "scenario": null,
+        "described": "Simulates the scenario where the client has quarterly obligations and one is fulfilled."
+      },
+      "scenario": null,
+      "cadence": "quarterly",
+      "clock": "2017-07-10",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2017-05-06"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-06-30",
+            "due": "2017-08-07",
+            "status": "O",
+            "periodKey": "18A2"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_ONE_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "example-1: Quarterly obligations; one fulfilled",
+        "scenario": "QUARTERLY_ONE_MET",
+        "described": "Simulates the scenario where the client has quarterly obligations and one is fulfilled."
+      },
+      "scenario": "QUARTERLY_ONE_MET",
+      "cadence": "quarterly",
+      "clock": "2017-07-10",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2017-05-06"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-06-30",
+            "due": "2017-08-07",
+            "status": "O",
+            "periodKey": "18A2"
+          }
+        ]
+      }
+    },
+    "MONTHLY_ONE_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "example-2: Monthly obligations; one fulfilled",
+        "scenario": "MONTHLY_ONE_MET",
+        "described": "Simulates the scenario where the client has monthly obligations and one month is fulfilled."
+      },
+      "scenario": "MONTHLY_ONE_MET",
+      "cadence": "monthly",
+      "clock": "2017-03-20",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-01-31",
+            "due": "2017-03-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2017-03-06"
+          },
+          {
+            "start": "2017-02-01",
+            "end": "2017-02-28",
+            "due": "2017-04-07",
+            "status": "O",
+            "periodKey": "18AE"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_NONE_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_NONE_MET",
+        "described": "Simulates the scenario where the client has quarterly obligations and none are fulfilled.",
+        "note": "The four quarters of 2017, as the published example-1 begins them (18A1 for January to March 2017); received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_NONE_MET",
+      "cadence": "quarterly",
+      "clock": "2018-01-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "O",
+            "periodKey": "18A1"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-06-30",
+            "due": "2017-08-07",
+            "status": "O",
+            "periodKey": "18A2"
+          },
+          {
+            "start": "2017-07-01",
+            "end": "2017-09-30",
+            "due": "2017-11-07",
+            "status": "O",
+            "periodKey": "18A3"
+          },
+          {
+            "start": "2017-10-01",
+            "end": "2017-12-31",
+            "due": "2018-02-07",
+            "status": "O",
+            "periodKey": "18A4"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_TWO_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_TWO_MET",
+        "described": "Simulates the scenario where the client has quarterly obligations and two are fulfilled.",
+        "note": "The four quarters of 2017, as the published example-1 begins them (18A1 for January to March 2017); received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_TWO_MET",
+      "cadence": "quarterly",
+      "clock": "2018-01-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2017-04-20"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-06-30",
+            "due": "2017-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2017-07-20"
+          },
+          {
+            "start": "2017-07-01",
+            "end": "2017-09-30",
+            "due": "2017-11-07",
+            "status": "O",
+            "periodKey": "18A3"
+          },
+          {
+            "start": "2017-10-01",
+            "end": "2017-12-31",
+            "due": "2018-02-07",
+            "status": "O",
+            "periodKey": "18A4"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_THREE_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_THREE_MET",
+        "described": "Simulates the scenario where the client has quarterly obligations and three are fulfilled.",
+        "note": "The four quarters of 2017, as the published example-1 begins them (18A1 for January to March 2017); received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_THREE_MET",
+      "cadence": "quarterly",
+      "clock": "2018-01-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2017-04-20"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-06-30",
+            "due": "2017-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2017-07-20"
+          },
+          {
+            "start": "2017-07-01",
+            "end": "2017-09-30",
+            "due": "2017-11-07",
+            "status": "F",
+            "periodKey": "18A3",
+            "received": "2017-10-20"
+          },
+          {
+            "start": "2017-10-01",
+            "end": "2017-12-31",
+            "due": "2018-02-07",
+            "status": "O",
+            "periodKey": "18A4"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_FOUR_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_FOUR_MET",
+        "described": "Simulates the scenario where the client has quarterly obligations and four are fulfilled.",
+        "note": "The four quarters of 2017, as the published example-1 begins them (18A1 for January to March 2017); received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_FOUR_MET",
+      "cadence": "quarterly",
+      "clock": "2018-01-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2017-04-20"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-06-30",
+            "due": "2017-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2017-07-20"
+          },
+          {
+            "start": "2017-07-01",
+            "end": "2017-09-30",
+            "due": "2017-11-07",
+            "status": "F",
+            "periodKey": "18A3",
+            "received": "2017-10-20"
+          },
+          {
+            "start": "2017-10-01",
+            "end": "2017-12-31",
+            "due": "2018-02-07",
+            "status": "F",
+            "periodKey": "18A4",
+            "received": "2018-01-20"
+          }
+        ]
+      }
+    },
+    "MONTHLY_NONE_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_NONE_MET",
+        "described": "Simulates the scenario where the client has monthly obligations and none are fulfilled.",
+        "note": "January to April 2017, as the published example-2 begins them (18AD for January 2017); received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_NONE_MET",
+      "cadence": "monthly",
+      "clock": "2017-05-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-01-31",
+            "due": "2017-03-07",
+            "status": "O",
+            "periodKey": "18AD"
+          },
+          {
+            "start": "2017-02-01",
+            "end": "2017-02-28",
+            "due": "2017-04-07",
+            "status": "O",
+            "periodKey": "18AE"
+          },
+          {
+            "start": "2017-03-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "O",
+            "periodKey": "18AF"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-04-30",
+            "due": "2017-06-07",
+            "status": "O",
+            "periodKey": "18AG"
+          }
+        ]
+      }
+    },
+    "MONTHLY_TWO_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_TWO_MET",
+        "described": "Simulates the scenario where the client has monthly obligations and two months are fulfilled.",
+        "note": "January to April 2017, as the published example-2 begins them (18AD for January 2017); received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_TWO_MET",
+      "cadence": "monthly",
+      "clock": "2017-05-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-01-31",
+            "due": "2017-03-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2017-02-20"
+          },
+          {
+            "start": "2017-02-01",
+            "end": "2017-02-28",
+            "due": "2017-04-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2017-03-20"
+          },
+          {
+            "start": "2017-03-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "O",
+            "periodKey": "18AF"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-04-30",
+            "due": "2017-06-07",
+            "status": "O",
+            "periodKey": "18AG"
+          }
+        ]
+      }
+    },
+    "MONTHLY_THREE_MET": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_THREE_MET",
+        "described": "Simulates the scenario where the client has monthly obligations and three months are fulfilled.",
+        "note": "January to April 2017, as the published example-2 begins them (18AD for January 2017); received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_THREE_MET",
+      "cadence": "monthly",
+      "clock": "2017-05-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-01-01",
+            "end": "2017-01-31",
+            "due": "2017-03-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2017-02-20"
+          },
+          {
+            "start": "2017-02-01",
+            "end": "2017-02-28",
+            "due": "2017-04-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2017-03-20"
+          },
+          {
+            "start": "2017-03-01",
+            "end": "2017-03-31",
+            "due": "2017-05-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2017-04-20"
+          },
+          {
+            "start": "2017-04-01",
+            "end": "2017-04-30",
+            "due": "2017-06-07",
+            "status": "O",
+            "periodKey": "18AG"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_OBS_01_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_OBS_01_OPEN",
+        "described": "Simulates the scenario where the client has quarterly obligations for 2018 and the 01 quarter is open.  All previous obligations for same year will show as fulfilled. Accepts 01 to 04.",
+        "note": "The quarters of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_OBS_01_OPEN",
+      "cadence": "quarterly",
+      "clock": "2018-04-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "O",
+            "periodKey": "18A1"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_OBS_02_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_OBS_02_OPEN",
+        "described": "Simulates the scenario where the client has quarterly obligations for 2018 and the 02 quarter is open.  All previous obligations for same year will show as fulfilled. Accepts 01 to 04.",
+        "note": "The quarters of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_OBS_02_OPEN",
+      "cadence": "quarterly",
+      "clock": "2018-07-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "O",
+            "periodKey": "18A2"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_OBS_03_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_OBS_03_OPEN",
+        "described": "Simulates the scenario where the client has quarterly obligations for 2018 and the 03 quarter is open.  All previous obligations for same year will show as fulfilled. Accepts 01 to 04.",
+        "note": "The quarters of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_OBS_03_OPEN",
+      "cadence": "quarterly",
+      "clock": "2018-10-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "O",
+            "periodKey": "18A3"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_OBS_04_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_OBS_04_OPEN",
+        "described": "Simulates the scenario where the client has quarterly obligations for 2018 and the 04 quarter is open.  All previous obligations for same year will show as fulfilled. Accepts 01 to 04.",
+        "note": "The quarters of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_OBS_04_OPEN",
+      "cadence": "quarterly",
+      "clock": "2019-01-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "F",
+            "periodKey": "18A3",
+            "received": "2018-10-20"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-12-31",
+            "due": "2019-02-07",
+            "status": "O",
+            "periodKey": "18A4"
+          }
+        ]
+      }
+    },
+    "QUARTERLY_OBS_04_FULFILLED": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "QUARTERLY_OBS_04_FULFILLED",
+        "described": "Simulates the scenario where the client has quarterly obligations for 2018 and all obligations are fulfilled.",
+        "note": "The four quarters of 2018; received 20 days after each period end."
+      },
+      "scenario": "QUARTERLY_OBS_04_FULFILLED",
+      "cadence": "quarterly",
+      "clock": "2019-01-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "F",
+            "periodKey": "18A3",
+            "received": "2018-10-20"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-12-31",
+            "due": "2019-02-07",
+            "status": "F",
+            "periodKey": "18A4",
+            "received": "2019-01-20"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_01_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_01_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 01 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_01_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-02-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "O",
+            "periodKey": "18AA"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_02_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_02_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 02 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_02_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-03-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "O",
+            "periodKey": "18AB"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_03_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_03_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 03 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_03_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-04-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "O",
+            "periodKey": "18AC"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_04_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_04_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 04 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_04_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-05-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "O",
+            "periodKey": "18AD"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_05_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_05_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 05 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_05_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-06-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "O",
+            "periodKey": "18AE"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_06_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_06_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 06 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_06_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-07-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "O",
+            "periodKey": "18AF"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_07_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_07_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 07 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_07_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-08-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-07-31",
+            "due": "2018-09-07",
+            "status": "O",
+            "periodKey": "18AG"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_08_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_08_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 08 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_08_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-09-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-07-31",
+            "due": "2018-09-07",
+            "status": "F",
+            "periodKey": "18AG",
+            "received": "2018-08-20"
+          },
+          {
+            "start": "2018-08-01",
+            "end": "2018-08-31",
+            "due": "2018-10-07",
+            "status": "O",
+            "periodKey": "18AH"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_09_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_09_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 09 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_09_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-10-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-07-31",
+            "due": "2018-09-07",
+            "status": "F",
+            "periodKey": "18AG",
+            "received": "2018-08-20"
+          },
+          {
+            "start": "2018-08-01",
+            "end": "2018-08-31",
+            "due": "2018-10-07",
+            "status": "F",
+            "periodKey": "18AH",
+            "received": "2018-09-20"
+          },
+          {
+            "start": "2018-09-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "O",
+            "periodKey": "18AI"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_10_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_10_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 10 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_10_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-11-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-07-31",
+            "due": "2018-09-07",
+            "status": "F",
+            "periodKey": "18AG",
+            "received": "2018-08-20"
+          },
+          {
+            "start": "2018-08-01",
+            "end": "2018-08-31",
+            "due": "2018-10-07",
+            "status": "F",
+            "periodKey": "18AH",
+            "received": "2018-09-20"
+          },
+          {
+            "start": "2018-09-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "F",
+            "periodKey": "18AI",
+            "received": "2018-10-20"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-10-31",
+            "due": "2018-12-07",
+            "status": "O",
+            "periodKey": "18AJ"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_11_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_11_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 11 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_11_OPEN",
+      "cadence": "monthly",
+      "clock": "2018-12-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-07-31",
+            "due": "2018-09-07",
+            "status": "F",
+            "periodKey": "18AG",
+            "received": "2018-08-20"
+          },
+          {
+            "start": "2018-08-01",
+            "end": "2018-08-31",
+            "due": "2018-10-07",
+            "status": "F",
+            "periodKey": "18AH",
+            "received": "2018-09-20"
+          },
+          {
+            "start": "2018-09-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "F",
+            "periodKey": "18AI",
+            "received": "2018-10-20"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-10-31",
+            "due": "2018-12-07",
+            "status": "F",
+            "periodKey": "18AJ",
+            "received": "2018-11-20"
+          },
+          {
+            "start": "2018-11-01",
+            "end": "2018-11-30",
+            "due": "2019-01-07",
+            "status": "O",
+            "periodKey": "18AK"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_12_OPEN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_12_OPEN",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and the 12 month is open. All previous obligations for same year will show as fulfilled. Accepts 01 to 12.",
+        "note": "The months of 2018 up to the open one; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_12_OPEN",
+      "cadence": "monthly",
+      "clock": "2019-01-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-07-31",
+            "due": "2018-09-07",
+            "status": "F",
+            "periodKey": "18AG",
+            "received": "2018-08-20"
+          },
+          {
+            "start": "2018-08-01",
+            "end": "2018-08-31",
+            "due": "2018-10-07",
+            "status": "F",
+            "periodKey": "18AH",
+            "received": "2018-09-20"
+          },
+          {
+            "start": "2018-09-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "F",
+            "periodKey": "18AI",
+            "received": "2018-10-20"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-10-31",
+            "due": "2018-12-07",
+            "status": "F",
+            "periodKey": "18AJ",
+            "received": "2018-11-20"
+          },
+          {
+            "start": "2018-11-01",
+            "end": "2018-11-30",
+            "due": "2019-01-07",
+            "status": "F",
+            "periodKey": "18AK",
+            "received": "2018-12-20"
+          },
+          {
+            "start": "2018-12-01",
+            "end": "2018-12-31",
+            "due": "2019-02-07",
+            "status": "O",
+            "periodKey": "18AL"
+          }
+        ]
+      }
+    },
+    "MONTHLY_OBS_12_FULFILLED": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MONTHLY_OBS_12_FULFILLED",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and all obligations are fulfilled.",
+        "note": "The twelve months of 2018; received 20 days after each period end."
+      },
+      "scenario": "MONTHLY_OBS_12_FULFILLED",
+      "cadence": "monthly",
+      "clock": "2019-01-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-07-31",
+            "due": "2018-09-07",
+            "status": "F",
+            "periodKey": "18AG",
+            "received": "2018-08-20"
+          },
+          {
+            "start": "2018-08-01",
+            "end": "2018-08-31",
+            "due": "2018-10-07",
+            "status": "F",
+            "periodKey": "18AH",
+            "received": "2018-09-20"
+          },
+          {
+            "start": "2018-09-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "F",
+            "periodKey": "18AI",
+            "received": "2018-10-20"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-10-31",
+            "due": "2018-12-07",
+            "status": "F",
+            "periodKey": "18AJ",
+            "received": "2018-11-20"
+          },
+          {
+            "start": "2018-11-01",
+            "end": "2018-11-30",
+            "due": "2019-01-07",
+            "status": "F",
+            "periodKey": "18AK",
+            "received": "2018-12-20"
+          },
+          {
+            "start": "2018-12-01",
+            "end": "2018-12-31",
+            "due": "2019-02-07",
+            "status": "F",
+            "periodKey": "18AL",
+            "received": "2019-01-20"
+          }
+        ]
+      }
+    },
+    "MULTIPLE_OPEN_MONTHLY": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MULTIPLE_OPEN_MONTHLY",
+        "described": "Simulates the scenario where the client has monthly obligations for 2018 and two are open.",
+        "note": "January to October 2018 received 20 days after each period end; November and December open."
+      },
+      "scenario": "MULTIPLE_OPEN_MONTHLY",
+      "cadence": "monthly",
+      "clock": "2019-01-10",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-01-31",
+            "due": "2018-03-07",
+            "status": "F",
+            "periodKey": "18AA",
+            "received": "2018-02-20"
+          },
+          {
+            "start": "2018-02-01",
+            "end": "2018-02-28",
+            "due": "2018-04-07",
+            "status": "F",
+            "periodKey": "18AB",
+            "received": "2018-03-20"
+          },
+          {
+            "start": "2018-03-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18AC",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-04-30",
+            "due": "2018-06-07",
+            "status": "F",
+            "periodKey": "18AD",
+            "received": "2018-05-20"
+          },
+          {
+            "start": "2018-05-01",
+            "end": "2018-05-31",
+            "due": "2018-07-07",
+            "status": "F",
+            "periodKey": "18AE",
+            "received": "2018-06-20"
+          },
+          {
+            "start": "2018-06-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18AF",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-07-31",
+            "due": "2018-09-07",
+            "status": "F",
+            "periodKey": "18AG",
+            "received": "2018-08-20"
+          },
+          {
+            "start": "2018-08-01",
+            "end": "2018-08-31",
+            "due": "2018-10-07",
+            "status": "F",
+            "periodKey": "18AH",
+            "received": "2018-09-20"
+          },
+          {
+            "start": "2018-09-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "F",
+            "periodKey": "18AI",
+            "received": "2018-10-20"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-10-31",
+            "due": "2018-12-07",
+            "status": "F",
+            "periodKey": "18AJ",
+            "received": "2018-11-20"
+          },
+          {
+            "start": "2018-11-01",
+            "end": "2018-11-30",
+            "due": "2019-01-07",
+            "status": "O",
+            "periodKey": "18AK"
+          },
+          {
+            "start": "2018-12-01",
+            "end": "2018-12-31",
+            "due": "2019-02-07",
+            "status": "O",
+            "periodKey": "18AL"
+          }
+        ]
+      }
+    },
+    "MULTIPLE_OPEN_QUARTERLY": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "MULTIPLE_OPEN_QUARTERLY",
+        "described": "Simulates the scenario where the client has quarterly obligations for 2018 and two are open.",
+        "note": "The first two quarters of 2018 received 20 days after each period end; the last two open."
+      },
+      "scenario": "MULTIPLE_OPEN_QUARTERLY",
+      "cadence": "quarterly",
+      "clock": "2019-01-10",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "O",
+            "periodKey": "18A3"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-12-31",
+            "due": "2019-02-07",
+            "status": "O",
+            "periodKey": "18A4"
+          }
+        ]
+      }
+    },
+    "OBS_SPANS_MULTIPLE_YEARS": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "built to the published schema from the published scenario description (no example body is published)",
+        "scenario": "OBS_SPANS_MULTIPLE_YEARS",
+        "described": "Simulates the scenario where the client has an obligation that spans both calendar years 2018 and 2019.",
+        "note": "Two irregular periods of three months from the 15th: the first in 2018, received 20 days after its end; the second, open, from 15 November 2018 to 14 February 2019."
+      },
+      "scenario": "OBS_SPANS_MULTIPLE_YEARS",
+      "cadence": "irregular",
+      "clock": "2019-01-10",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-08-15",
+            "end": "2018-11-14",
+            "due": "2018-12-21",
+            "status": "F",
+            "periodKey": "18A4",
+            "received": "2018-12-04"
+          },
+          {
+            "start": "2018-11-15",
+            "end": "2019-02-14",
+            "due": "2019-03-21",
+            "status": "O",
+            "periodKey": "19A1"
+          }
+        ]
+      }
+    },
+    "INSOLVENT_TRADER": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "403 ruleInsolventTrader",
+        "scenario": "INSOLVENT_TRADER",
+        "described": "Simulates the scenario where the client is an insolvent trader."
+      },
+      "scenario": "INSOLVENT_TRADER",
+      "cadence": "quarterly",
+      "clock": "2018-06-01",
+      "status": 403,
+      "body": {
+        "code": "RULE_INSOLVENT_TRADER",
+        "message": "The remote endpoint has indicated that the Trader is insolvent"
+      }
+    },
+    "NOT_FOUND": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "published example",
+        "example": "404: The remote endpoint has indicated that no associated data is found",
+        "scenario": "NOT_FOUND",
+        "described": "Simulates the scenario where no data is found."
+      },
+      "scenario": "NOT_FOUND",
+      "cadence": "quarterly",
+      "clock": "2018-06-01",
+      "status": 404,
+      "body": {
+        "code": "NOT_FOUND",
+        "message": "The requested resource could not be found"
+      }
+    },
+    "SYNTHETIC_FINAL_RETURN": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "synthetic: built to the published schema for a synthetic case of 07 §29.9 (no Gov-Test-Scenario gives it)",
+        "scenario": null,
+        "described": "A 9999 final return: the business stops trading on 15 August 2018, after two quarters of 2018.",
+        "note": "HMRC gives a final return the period key 9999."
+      },
+      "scenario": null,
+      "cadence": "quarterly",
+      "clock": "2018-08-20",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-08-15",
+            "due": "2018-09-22",
+            "status": "O",
+            "periodKey": "9999"
+          }
+        ]
+      }
+    },
+    "SYNTHETIC_OUTSIDE_PERIOD": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "synthetic: built to the published schema for a synthetic case of 07 §29.9 (no Gov-Test-Scenario gives it)",
+        "scenario": null,
+        "described": "A 0000 obligation (transactions outside a VAT period) beside two quarters of 2018.",
+        "note": "HMRC gives an obligation outside a period the period key 0000."
+      },
+      "scenario": null,
+      "cadence": "quarterly",
+      "clock": "2018-07-25",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "O",
+            "periodKey": "18A2"
+          },
+          {
+            "start": "2018-01-01",
+            "end": "2018-12-31",
+            "due": "2019-02-07",
+            "status": "O",
+            "periodKey": "0000"
+          }
+        ]
+      }
+    },
+    "SYNTHETIC_EMPTY": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "synthetic: built to the published schema for a synthetic case of 07 §29.9 (no Gov-Test-Scenario gives it)",
+        "scenario": null,
+        "described": "An empty obligations list: the schema requires the list, and allows it empty."
+      },
+      "scenario": null,
+      "cadence": "quarterly",
+      "clock": "2018-07-25",
+      "status": 200,
+      "body": {
+        "obligations": []
+      }
+    },
+    "SYNTHETIC_STRADDLE": {
+      "_source": {
+        "api": "VAT (MTD)",
+        "version": "1.0",
+        "read": "https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0/oas/resolved",
+        "readOn": "2026-11-09",
+        "kind": "synthetic: built to the published schema for a synthetic case of 07 §29.9 (no Gov-Test-Scenario gives it)",
+        "scenario": null,
+        "described": "A fulfilled obligation that straddles the window’s from date: October to December 2017 received, read on 20 December 2018 (the window from 20 December 2017), then the four quarters of 2018, the last open.",
+        "note": "Received 20 days after each period end."
+      },
+      "scenario": null,
+      "cadence": "quarterly",
+      "clock": "2018-12-20",
+      "status": 200,
+      "body": {
+        "obligations": [
+          {
+            "start": "2017-10-01",
+            "end": "2017-12-31",
+            "due": "2018-02-07",
+            "status": "F",
+            "periodKey": "17A4",
+            "received": "2018-01-20"
+          },
+          {
+            "start": "2018-01-01",
+            "end": "2018-03-31",
+            "due": "2018-05-07",
+            "status": "F",
+            "periodKey": "18A1",
+            "received": "2018-04-20"
+          },
+          {
+            "start": "2018-04-01",
+            "end": "2018-06-30",
+            "due": "2018-08-07",
+            "status": "F",
+            "periodKey": "18A2",
+            "received": "2018-07-20"
+          },
+          {
+            "start": "2018-07-01",
+            "end": "2018-09-30",
+            "due": "2018-11-07",
+            "status": "F",
+            "periodKey": "18A3",
+            "received": "2018-10-20"
+          },
+          {
+            "start": "2018-10-01",
+            "end": "2018-12-31",
+            "due": "2019-02-07",
+            "status": "O",
+            "periodKey": "18A4"
+          }
+        ]
+      }
+    }
+  }
+}
