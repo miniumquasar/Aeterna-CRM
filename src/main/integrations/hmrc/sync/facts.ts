@@ -40,6 +40,12 @@
  *                       environment (lastGoodSyncs(), one query), or null
  *                       when there is none: a day, never a time, so a second
  *                       supply the same day gives the same facts (P8.59b).
+ *                       The look in progress counts as one once it has
+ *                       accepted an obligations answer for the client (its
+ *                       run still `running`, one query): its result row is
+ *                       written only after the plan, so without it the
+ *                       day's second look would name a later day than the
+ *                       first and rewrite a frozen row's basis (P8.65d).
  *       Period keys never leave: `9999` and `0000` become the markers
  *       `final` and `outside`.
  *
@@ -583,10 +589,22 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
   const confirmed = readMap<string>(db, FACT_KEYS.identities)
   const filers = readMap<number>(db, FACT_KEYS.vatFilers)
   const groups = liveByFingerprint(db)
-  // The day of each client's last good sync (07 §27.1, *When the feed stops*): one query for them all.
+  // The day of each client's last good sync (07 §27.1, *When the feed stops*): one query for them all,
+  // and one for the look in progress that has accepted the client's obligations, whose result row comes after the plan (P8.65d).
   const synced = lastGoodSyncs(db, environment, 'MTD-VAT')
+  const looking = new Map(
+    (
+      db
+        .prepare(
+          `SELECT n.client_id AS clientId, max(s.started_at) AS at FROM hmrc_snapshots n JOIN hmrc_sync_runs s ON s.id = n.run_id
+           WHERE n.environment = ? AND n.service = 'MTD-VAT' AND n.endpoint = ? AND n.state = 'accepted' AND s.outcome = 'running' AND n.client_id IN (${IDS})
+           GROUP BY n.client_id`
+        )
+        .all(environment, OBLIGATIONS_PATH, ids) as Array<{ clientId: number; at: string }>
+    ).map((r) => [r.clientId, r.at])
+  )
   const asAtOf = (clientId: number): CivilDate | null => {
-    const at = synced.get(clientId)
+    const at = [synced.get(clientId), looking.get(clientId)].filter((t): t is string => t !== undefined).sort((a, b) => Date.parse(b) - Date.parse(a))[0]
     return at === undefined ? null : instantToLondonDate(at)
   }
 
