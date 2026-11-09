@@ -26,6 +26,7 @@
 import type { ChCheckStart, ChLastRun, ChStreamEndpoint, ChWatchStatus } from '@shared/contracts/integrations'
 import type { ApiEvents } from '@shared/ipc/events'
 import type { Db } from '../../db/connection'
+import { notify, type NotificationInput, type NotificationSeverity } from '../../access/notify'
 import { CompaniesHouseClient, CompaniesHouseError, parseProfile, type ClientOptions } from './client'
 import { apiKey, chosenStreams, dailyCheckOn, readLastRun, readTimepoints, streamKey, streamingOn, writeLastRun, writeTimepoints, type Timepoints } from './settings'
 import { Streamer, type ChStreamEvent, type Connect } from './stream'
@@ -56,6 +57,34 @@ export const PACE_MS = 1_100
 export const GIVE_UP_AFTER = 5
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+const count = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`
+
+/**
+ * The notice to managers and partners when a check finishes (07 §16.3 item
+ * 1), so the nightly check leaves a line in the bell even when nobody was
+ * watching: `info` when nothing needs a look, `warning` when red flags were
+ * seen, `danger` when the check stopped. One per run, deduped on the finish
+ * time.
+ */
+export function checkFinishedNotice(run: ChLastRun, redFlags: number): NotificationInput {
+  const severity: NotificationSeverity = run.stoppedBecause ? 'danger' : redFlags ? 'warning' : 'info'
+  const counts = `${count(run.checked, 'company', 'companies')}, ${count(run.changes, 'change', 'changes')}, ${count(redFlags, 'red flag', 'red flags')}`
+  const updated = run.clientsUpdated
+    ? `Company statuses brought in line for ${count(run.clientsUpdated, 'client', 'clients')}`
+    : 'No client’s company status needed bringing in line'
+  const notFound = run.notFound ? `${count(run.notFound, 'company', 'companies')} not found` : 'every company found'
+  const body = `${updated}; ${notFound}.${run.stoppedBecause ? ` The check stopped: ${run.stoppedBecause}` : ''}`
+  return {
+    audience: 'managers',
+    kind: 'companiesHouse.checkFinished',
+    severity,
+    title: `Companies House check ${run.stoppedBecause ? 'stopped' : 'done'}: ${counts}`,
+    body,
+    dedupeKey: `companiesHouse.checkFinished:${run.finishedAt}`,
+    route: 'companiesHouseWatch'
+  }
+}
 
 export class CompaniesHouseWatch {
   private firstTimer: ReturnType<typeof setTimeout> | null = null
@@ -160,6 +189,8 @@ export class CompaniesHouseWatch {
     this.running = { done: 0, total: due.length }
     this.pushProgress()
     const run: ChLastRun = { finishedAt: '', checked: 0, changes: 0, problems: 0, clientsUpdated: 0, notFound: 0, stoppedBecause: null }
+    // Companies seen with a red flag at this run (a strike-off proposal, a status other than active, filings overdue): for the notice when it finishes.
+    let redFlags = 0
     let failuresInARow = 0
     // Closing the app part-way isn't a problem to report: the companies not reached are still due, so the next run carries on.
     let closed = false
@@ -192,6 +223,7 @@ export class CompaniesHouseWatch {
           run.checked += 1
           run.changes += r.changeIds.length
           if (r.clientUpdated) run.clientsUpdated += 1
+          if (profile.redFlags.length) redFlags += 1
           if (r.changeIds.length) this.deps.emit('companiesHouse.changed', { at: this.deps.now().toISOString(), changes: r.changeIds.length })
           failuresInARow = 0
         } catch (err) {
@@ -232,6 +264,11 @@ export class CompaniesHouseWatch {
           writeLastRun(db, run)
         } catch {
           /* the next run tries again */
+        }
+        try {
+          notify(db, checkFinishedNotice(run, redFlags), this.deps.now())
+        } catch (err) {
+          this.deps.log.warn('The Companies House check’s notice couldn’t be saved.', err)
         }
         this.deps.log.info(`Companies House: checked ${run.checked} of ${due.length} companies, ${run.changes} changes, ${run.problems} problems, ${run.clientsUpdated} client statuses updated, ${run.notFound} not found${run.stoppedBecause ? `; stopped: ${run.stoppedBecause}` : ''}.`)
       }

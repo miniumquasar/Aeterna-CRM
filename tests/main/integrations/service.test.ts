@@ -54,6 +54,10 @@ async function rig(options: { routes?: ReturnType<typeof alphaRoutes>; apiKey?: 
   return { p, watch, events, refusal, connections }
 }
 
+interface NoticeRow { audience: string; kind: string; severity: string; title: string; body: string; dedupe_key: string; route: string }
+const notices = (p: Practice): NoticeRow[] =>
+  p.db.prepare("SELECT audience, kind, severity, title, body, dedupe_key, route FROM notifications WHERE kind = 'companiesHouse.checkFinished' ORDER BY id").all() as NoticeRow[]
+
 const changes = (p: Practice): Array<{ client_id: number; summary: string; source: string }> => p.db.prepare('SELECT client_id, summary, source FROM ch_changes ORDER BY id').all() as Array<{ client_id: number; summary: string; source: string }>
 
 let current: CompaniesHouseWatch | null = null
@@ -154,6 +158,82 @@ describe('the daily check', () => {
     current = r.watch
     expect(r.watch.checkNow()).toMatchObject({ started: false, reason: 'Add the practice’s Companies House API key in Settings → Companies House first.' })
     expect(r.watch.status()).toMatchObject({ tone: 'off', apiKey: false, text: 'Not set up: add the practice’s Companies House API key.' })
+  })
+})
+
+describe('the notice when a check finishes', () => {
+  it('tells managers once, as a warning, when red flags were seen, with the counts and what was updated', async () => {
+    const r = await rig({ routes: { ...alphaRoutes({ company_status_detail: 'active-proposal-to-strike-off' }) } })
+    current = r.watch
+    r.watch.checkNow()
+    await r.watch.settled()
+    expect(notices(r.p)).toEqual([
+      {
+        audience: 'managers',
+        kind: 'companiesHouse.checkFinished',
+        severity: 'warning',
+        title: 'Companies House check done: 2 companies, 1 change, 1 red flag',
+        body: 'Company statuses brought in line for 1 client; 1 company not found.',
+        dedupe_key: `companiesHouse.checkFinished:${NOW.toISOString()}`,
+        route: 'companiesHouseWatch'
+      }
+    ])
+  })
+
+  it('is information only when nothing needs a look', async () => {
+    const r = await rig({ routes: { ...alphaRoutes(), '/company/07654321': json(profileFixture({ company_name: 'BETA LTD', company_number: '07654321' })) } })
+    current = r.watch
+    // Both clients' records already say what the register says, so the check brings nothing in line.
+    r.p.db.prepare("UPDATE clients SET company_status = 'active'").run()
+    r.watch.checkNow()
+    await r.watch.settled()
+    expect(readLastRun(r.p.db)).toMatchObject({ checked: 2, changes: 0, clientsUpdated: 0, notFound: 0, stoppedBecause: null })
+    expect(notices(r.p)).toEqual([
+      expect.objectContaining({
+        severity: 'info',
+        title: 'Companies House check done: 2 companies, 0 changes, 0 red flags',
+        body: 'No client’s company status needed bringing in line; every company found.'
+      })
+    ])
+  })
+
+  it('is a danger when the check stopped, and says why', async () => {
+    const r = await rig({ routes: { '/company/01234567': json({}, 401), '/company/07654321': json({}, 401) } })
+    current = r.watch
+    r.watch.checkNow()
+    await r.watch.settled()
+    expect(notices(r.p)).toEqual([
+      expect.objectContaining({
+        severity: 'danger',
+        title: 'Companies House check stopped: 0 companies, 0 changes, 0 red flags',
+        body: 'No client’s company status needed bringing in line; every company found. The check stopped: Companies House refused the API key. Check it in Settings → Companies House.'
+      })
+    ])
+  })
+
+  it('sends one notice a run, and none when the app closed part-way', async () => {
+    const r = await rig()
+    current = r.watch
+    r.watch.checkNow()
+    await r.watch.settled()
+    expect(notices(r.p)).toHaveLength(1)
+    // A second run finishing later is a second notice; the first stays as it was.
+    r.p.setNow(new Date(NOW.getTime() + 60_000))
+    const later = new CompaniesHouseWatch({ db: () => r.p.db, now: () => new Date(NOW.getTime() + 60_000), writeRefusal: () => null, emit: () => undefined, log: createMemoryLogger(), http: { http: r.p.ch.http }, paceMs: 0, backOffMs: 0 })
+    later.checkNow()
+    await later.settled()
+    later.stop()
+    expect(notices(r.p).map((n) => n.dedupe_key)).toEqual([`companiesHouse.checkFinished:${NOW.toISOString()}`, `companiesHouse.checkFinished:${new Date(NOW.getTime() + 60_000).toISOString()}`])
+
+    let answer: (v: { status: number; body: string }) => void = () => undefined
+    const closing = await rig({ routes: { '/company/01234567': () => new Promise((resolve) => (answer = resolve)) } })
+    current = closing.watch
+    closing.watch.checkNow()
+    await new Promise((resolve) => setImmediate(resolve))
+    closing.watch.stop()
+    answer(json(profileFixture()))
+    await closing.watch.settled()
+    expect(notices(closing.p)).toEqual([])
   })
 })
 
