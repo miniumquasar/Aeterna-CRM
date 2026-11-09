@@ -933,6 +933,35 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'hmrc_invitations',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'invitation_id', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'service', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'agent_type', type: 'TEXT', notNull: true, default: "'main'", primaryKey: 0 },
+      { name: 'connection_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: "'pending'", primaryKey: 0 },
+      { name: 'client_link', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'expires_on', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['connection_id'], table: 'hmrc_connections', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'hmrc_invitations_client', unique: false, origin: 'index', columns: ['client_id', 'created_at'], partial: false, sql: 'CREATE INDEX hmrc_invitations_client ON hmrc_invitations(client_id, created_at)' },
+      { name: 'hmrc_invitations_connection', unique: false, origin: 'index', columns: ['connection_id'], partial: false, sql: 'CREATE INDEX hmrc_invitations_connection ON hmrc_invitations(connection_id)' },
+      { name: 'hmrc_invitations_status', unique: false, origin: 'index', columns: ['environment', 'status', 'expires_on'], partial: false, sql: 'CREATE INDEX hmrc_invitations_status ON hmrc_invitations(environment, status, expires_on)' },
+      { name: 'sqlite_autoindex_hmrc_invitations_1', unique: true, origin: 'unique', columns: ['environment', 'invitation_id'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'hmrc_relationships',
     strict: true,
     withoutRowid: false,
@@ -2275,6 +2304,22 @@ export interface HmrcConnectionsRow {
   updated_at: string
 }
 
+/** A row of `hmrc_invitations`. */
+export interface HmrcInvitationsRow {
+  id: number
+  environment: string
+  invitation_id: string
+  client_id: number
+  service: string
+  agent_type: string
+  connection_id: number | null
+  status: string
+  client_link: string | null
+  expires_on: string
+  created_at: string
+  updated_at: string
+}
+
 /** A row of `hmrc_relationships`. */
 export interface HmrcRelationshipsRow {
   id: number
@@ -2748,6 +2793,7 @@ export interface Tables {
   firm: FirmRow
   hmrc_api_log: HmrcApiLogRow
   hmrc_connections: HmrcConnectionsRow
+  hmrc_invitations: HmrcInvitationsRow
   hmrc_relationships: HmrcRelationshipsRow
   hmrc_submission_log: HmrcSubmissionLogRow
   import_batches: ImportBatchesRow
