@@ -145,6 +145,13 @@ export const REQUIREMENTS: readonly RequirementRule[] = [
   // Services.
   { key: 'vat_number', label: 'VAT number', reason: 'Needed for VAT returns.', applies: (f) => uses(f, 'vat'), onRecord: (f) => has(f.client.vat_number) },
   { key: 'vat_stagger', label: 'VAT periods', reason: 'Gives the VAT return deadlines.', applies: (f) => uses(f, 'vat'), onRecord: (f) => has(f.client.vat_stagger) },
+  {
+    key: 'vat_registered_on',
+    label: 'VAT registration date',
+    reason: 'HMRC asks for it, with the VAT number, to authorise the practice as agent for VAT.',
+    applies: (f) => uses(f, 'vat'),
+    onRecord: (f) => has(f.client.vat_registered_on)
+  },
   { key: 'paye_ref', label: 'PAYE reference', reason: 'Needed for payroll submissions.', applies: (f) => uses(f, 'payroll'), onRecord: (f) => has(f.client.paye_ref) || f.payrollSchemes.length > 0 },
   {
     key: 'pension_duties',

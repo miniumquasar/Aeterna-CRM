@@ -39,6 +39,7 @@ export interface ClientFactsRow {
   nino_enc: string | null
   vat_number: string | null
   vat_stagger: VatStagger | null
+  vat_registered_on: string | null
   paye_ref: string | null
   ch_auth_code_enc: string | null
   charity_number: string | null
@@ -50,7 +51,7 @@ export interface ClientFactsRow {
 }
 
 export const CLIENT_FACT_COLUMNS = `c.id, c.code, c.name, c.trading_name, c.type, c.status, c.company_status, c.company_number, c.incorporation_date,
-  c.year_end_month, c.year_end_day, c.utr, c.ct_utr, c.nino_enc, c.vat_number, c.vat_stagger, c.paye_ref, c.ch_auth_code_enc,
+  c.year_end_month, c.year_end_day, c.utr, c.ct_utr, c.nino_enc, c.vat_number, c.vat_stagger, c.vat_registered_on, c.paye_ref, c.ch_auth_code_enc,
   c.charity_number, c.email, c.phone, c.engagement_letter_on, c.assigned_to, a.name AS assignee_name`
 
 export const CLIENT_FACT_FROM = 'FROM clients c LEFT JOIN users a ON a.id = c.assigned_to'

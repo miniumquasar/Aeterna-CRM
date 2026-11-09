@@ -45,6 +45,22 @@ describe('onboarding gaps by type of client and service', () => {
     expect(keys((await p.ok('partner', 'onboarding.forClient', { clientId: trust })).items)).toContain('trustees')
   })
 
+  it('asks for the VAT registration date only while the VAT service is on, and counts it once it is on the record', async () => {
+    const status = async (clientId: number): Promise<string | undefined> =>
+      (await p.ok('partner', 'onboarding.forClient', { clientId })).items.find((i) => i.key === 'vat_registered_on')?.status
+    const vat = await p.client('Hazel Wines Ltd', {}, ['vat'])
+    const gap = (await p.ok('partner', 'onboarding.forClient', { clientId: vat })).items.find((i) => i.key === 'vat_registered_on')
+    expect(gap).toMatchObject({ label: 'VAT registration date', status: 'missing' })
+    // The clients contract carries the field from P8.23c; the column is set directly until then.
+    p.db.prepare('UPDATE clients SET vat_registered_on = ? WHERE id = ?').run('2019-04-01', vat)
+    expect(await status(vat)).toBe('provided')
+    // Without the VAT service it isn't asked, whether or not the date is held.
+    const noVat = await p.client('Hazel Joinery Ltd', {}, ['accounts'])
+    expect(await status(noVat)).toBeUndefined()
+    p.db.prepare('UPDATE clients SET vat_registered_on = ? WHERE id = ?').run('2019-04-01', noVat)
+    expect(await status(noVat)).toBeUndefined()
+  })
+
   it('counts what is held on contact records and registers', async () => {
     const id = await p.client('Alder Bakeries Ltd', { companyNumber: '01234567', yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02' }, ['accounts'])
     await p.ok('partner', 'clients.saveContact', { clientId: id, values: { name: 'Ann Alder', role: 'director', email: 'ann@alder.example', mobile: '07700 900123' } })
