@@ -23,7 +23,11 @@
  *      and payment channels (`hmrcVat.*`, `hmrcPay.*`, P8.42; 07 §30.7)
  *      keep a member of staff to the clients assigned to them, and so do the
  *      client file's `hmrcSync.*` channels (the identity, the shared VAT
- *      number's filing client and HMRC's suggestions, P8.62a): their
+ *      number's filing client and HMRC's suggestions, P8.62a) and the
+ *      sync's own (`hmrcSync.status` to `hmrcSync.coverage`, P8.63b: each
+ *      names clients, so each is client-scoped; managers and partners for
+ *      the Settings → HMRC ones, partners with the password for the
+ *      decisions, staff for their own clients' refresh): their
  *      proveClientScoping() fixtures are at the end, and the access matrix
  *      (tests/main/access-matrix.test.ts) classifies them from there.
  *
@@ -47,6 +51,9 @@ import { confirmHmrcIdentity, vatFingerprint } from '@main/integrations/hmrc'
 import { previewHmrcUpdates } from '@main/integrations/hmrc/preview'
 import { VAT_AGENT_DECLARATION_VERSION } from '@main/integrations/hmrc/vat-return'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
+import { closeRun, noTotals, openRun, writeClientResult } from '@main/integrations/hmrc/sync/ledger'
+import { raiseIssue } from '@main/access/issues'
+import { heldIssueKey } from '@main/records/compliance'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { clientSecret, enterLicenceSecret, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
@@ -497,6 +504,57 @@ function suggestionShown(db: Db, clientId: number, at: Date): { clientId: number
   return { clientId, id: s.id, value: s.value }
 }
 
+const DAY_MS = 86_400_000
+
+/**
+ * Shadow looks for a client (P8.63b): `looks` of them, a day apart, the first
+ * 15 days ago, each with one difference unless `clean`. Returns the last
+ * look's result id.
+ */
+function shadowLooks(db: Db, clientId: number, at: Date, o: { looks?: number; clean?: boolean } = {}): number {
+  const looks = o.looks ?? 1
+  let resultId = 0
+  for (let i = 0; i < looks; i++) {
+    const when = new Date(at.getTime() - (15 - i) * DAY_MS)
+    const run = openRun(db, { environment: 'sandbox', trigger: 'daily', pcName: 'BOUNDARY-PC', appVersion: '1.0.0', now: when })
+    if (!run) throw new Error('A look was already running.')
+    writeClientResult(db, {
+      runId: run.runId,
+      environment: 'sandbox',
+      clientId,
+      service: 'MTD-VAT',
+      outcome: 'shadow',
+      calls: 1,
+      obligationsSeen: 1,
+      diff: o.clean
+        ? []
+        : [{ kind: 'vat_return', periodEnd: '2026-03-31', change: 'closed', dueBefore: '2026-05-07', dueAfter: '2026-05-07', statusBefore: 'open', statusAfter: 'filed' }]
+    })
+    closeRun(db, run.runId, { outcome: 'shadow', totals: { ...noTotals(), clientsDue: 1, clientsDone: 1 } }, when)
+    resultId = (db.prepare('SELECT id FROM hmrc_sync_client_results WHERE run_id = ? AND client_id = ?').get(run.runId, clientId) as { id: number }).id
+  }
+  return resultId
+}
+
+/** A change to one of the client's deadlines the per-client breaker held for a partner (P8.63b). */
+function heldChange(db: Db, clientId: number, at: Date): { clientId: number } {
+  raiseIssue(
+    db,
+    {
+      dedupeKey: heldIssueKey(clientId, 1),
+      source: 'hmrc',
+      kind: 'hmrc_change_held',
+      title: 'A change to this deadline is held for a partner to accept or reject.',
+      detail: 'VAT return to 31 March 2026: closed as received. Held because it closes old periods.',
+      clientId,
+      entity: 'deadline',
+      entityId: 1
+    },
+    at
+  )
+  return { clientId }
+}
+
 /** The writes that change the sandbox's connection, called last (Disconnect forgets the connection). */
 const LAST: Channel[] = ['hmrcConnection.saveSettings', 'hmrcConnection.connect', 'hmrcConnection.disconnect']
 
@@ -558,7 +616,25 @@ const INPUTS: Readonly<Record<string, (k: Kit, exportPath: string) => unknown>> 
     vatPeriod(k.db, k.clientId)
     return { clientId: k.clientId }
   },
-  'hmrcSync.applySuggestion': (k) => suggestionShown(k.db, k.clientId, new Date('2026-11-02T09:00:00Z'))
+  'hmrcSync.applySuggestion': (k) => suggestionShown(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')),
+  // The sync's own channels (P8.63b).
+  'hmrcSync.refreshClient': (k) => ({ clientId: k.clientId }),
+  'hmrcSync.shadowDiff': (k) => {
+    shadowLooks(k.db, k.clientId, new Date('2026-11-02T09:00:00Z'))
+    return {}
+  },
+  'hmrcSync.markExplained': (k) => ({ resultId: shadowLooks(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')), note: 'Checked against the agent services account.' }),
+  // A client of its own, with 10 clean shadow looks over 15 days, so nothing an earlier look found stands in the way.
+  'hmrcSync.signOff': (k) => {
+    const clientId = addClient(k.db, { name: 'Birch Sign-off Ltd' })
+    shadowLooks(k.db, clientId, new Date('2026-11-02T09:00:00Z'), { looks: 10, clean: true })
+    return { scope: 'pilot', clientIds: [clientId] }
+  },
+  'hmrcSync.setFeed': () => ({ mode: 'off' }),
+  'hmrcSync.setPilot': (k) => ({ remove: [k.clientId] }),
+  'hmrcSync.acceptHeld': (k) => heldChange(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')),
+  'hmrcSync.rejectHeld': (k) => ({ ...heldChange(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')), note: 'HMRC’s answer was for another period.' }),
+  'hmrcSync.report': () => ({})
 }
 
 const inputFor = (channel: string, k: Kit, exportPath: string): never => (Object.hasOwn(INPUTS, channel) ? INPUTS[channel](k, exportPath) : undefined) as never
@@ -812,6 +888,119 @@ describe('the client file’s hmrcSync channels and client access (P8.62a; 07 §
         return { clientId: s.clientId, id: s.id as 'mtdVat', value: s.value }
       },
       shows: 'refused'
+    }
+  })
+})
+
+const onLedger = (s: { ledger: Array<{ client: { id: number } }> }, k: ScopeKit): boolean => s.ledger.some((l) => l.client.id === k.clientId)
+
+describe('the sync’s hmrcSync channels and client access (P8.63b; 07 §29.4, §29.5, §29.7, §30.7, OD-36, OD-42)', () => {
+  proveClientScoping({
+    'hmrcSync.status': {
+      arrange: (k) => {
+        agentPractice(k)
+        shadowLooks(k.db, k.clientId, k.now())
+      },
+      shows: onLedger,
+      minRole: 'manager'
+    },
+    'hmrcSync.syncNow': {
+      arrange: (k) => {
+        agentPractice(k)
+        shadowLooks(k.db, k.clientId, k.now())
+      },
+      shows: (r, k) => onLedger(r.status, k),
+      minRole: 'manager'
+    },
+    'hmrcSync.refreshClient': {
+      arrange: (k) => {
+        agentPractice(k)
+        return { clientId: k.clientId }
+      },
+      shows: 'refused'
+    },
+    'hmrcSync.shadowDiff': {
+      arrange: (k) => {
+        shadowLooks(k.db, k.clientId, k.now())
+        return {}
+      },
+      shows: (d, k) => d.results.some((r) => r.client.id === k.clientId),
+      minRole: 'manager'
+    },
+    'hmrcSync.markExplained': {
+      arrange: (k) => {
+        withPasswordEntered(k)
+        return { resultId: shadowLooks(k.db, k.clientId, k.now()) }
+      },
+      shows: 'refused',
+      minRole: 'partner'
+    },
+    'hmrcSync.signOff': {
+      arrange: (k) => {
+        withPasswordEntered(k)
+        shadowLooks(k.db, k.clientId, k.now(), { looks: 10, clean: true })
+        return { scope: 'pilot', clientIds: [k.clientId] }
+      },
+      shows: (s, k) => s.clients.some((c) => c.id === k.clientId),
+      minRole: 'partner'
+    },
+    'hmrcSync.setFeed': {
+      arrange: (k) => {
+        withPasswordEntered(k)
+        shadowLooks(k.db, k.clientId, k.now())
+        return { mode: 'off' }
+      },
+      shows: (r, k) => onLedger(r.status, k),
+      minRole: 'partner'
+    },
+    'hmrcSync.setPilot': {
+      arrange: (k) => {
+        withPasswordEntered(k)
+        shadowLooks(k.db, k.clientId, k.now())
+        return { remove: [k.clientId] }
+      },
+      shows: (r, k) => onLedger(r.status, k),
+      minRole: 'partner'
+    },
+    'hmrcSync.held': {
+      arrange: (k) => {
+        heldChange(k.db, k.clientId, k.now())
+      },
+      shows: (h, k) => h.clients.some((c) => c.client.id === k.clientId),
+      minRole: 'manager'
+    },
+    'hmrcSync.acceptHeld': {
+      arrange: (k) => {
+        withPasswordEntered(k)
+        return heldChange(k.db, k.clientId, k.now())
+      },
+      shows: 'refused',
+      minRole: 'partner'
+    },
+    'hmrcSync.rejectHeld': {
+      arrange: (k) => {
+        withPasswordEntered(k)
+        return heldChange(k.db, k.clientId, k.now())
+      },
+      shows: 'refused',
+      minRole: 'partner'
+    },
+    'hmrcSync.report': {
+      arrange: (k) => {
+        shadowLooks(k.db, k.clientId, k.now())
+        return {}
+      },
+      shows: (r, k) => r.report?.clients.some((c) => c.client.id === k.clientId) ?? false,
+      minRole: 'manager'
+    },
+    // A VAT client with no VAT return stored yet: a line with neither period, and the plan problem's reason.
+    'hmrcSync.coverage': {
+      arrange: (k) => {
+        vatPeriod(k.db, k.clientId)
+        k.db.prepare(`INSERT INTO client_services (client_id, service, frequency) VALUES (?, 'vat', 'quarterly')`).run(k.clientId)
+      },
+      shows: (c, k) => c.lines.some((l) => l.client.id === k.clientId),
+      minRole: 'manager'
     }
   })
 })

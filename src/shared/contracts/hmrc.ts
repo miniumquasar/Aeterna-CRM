@@ -86,12 +86,29 @@
  * applies one previewed change, only once the identity is confirmed and only
  * for the value shown, as the person's own change. Staff see and apply for
  * the clients assigned to them. Every write is refused while the practice is
- * read-only. The sync's own channels (P8.63b) join this area.
+ * read-only.
+ *
+ * `hmrcSync.*`, the sync's own part (P8.63b; 07 §29.4, §29.5, §29.7, §30.1,
+ * §30.7, OD-36, OD-37, OD-42): Settings → HMRC's Sync and Coverage, and the
+ * client file's *Refresh from HMRC*. `status` (the status line, staleness,
+ * the feed setting with its pilot clients and the rows each move would
+ * freeze, the shadow ledger and the sign-offs that count), `shadowDiff`
+ * (*What HMRC would change*), `held`, `report` (a look's reconciliation
+ * report) and `coverage` are read by managers and partners; `syncNow` asks
+ * HMRC about every client due now, for managers and partners; `refreshClient`
+ * looks at one client now, at most once every 5 minutes, for staff on the
+ * clients assigned to them. Marking a difference explained, the sign-off, the
+ * feed setting, the pilot list and accepting or rejecting held changes are a
+ * partner's, with the password entered again in the last few minutes
+ * (managers see held changes read-only). Every write is refused while the
+ * practice is read-only. A difference names a period by its end date, never
+ * by a period key.
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
 import type { VatReturnBoxes } from '../domain/hmrc/vat-return'
 import type { PersonRef } from './clients'
+import type { CoverageOrigin, CoveragePeriod } from './compliance'
 
 // ── Vocabulary ───────────────────────────────────────────────────────────────
 
@@ -990,6 +1007,320 @@ export interface HmrcChooseVatFilerResult {
   message: string
 }
 
+// ── The sync: shadow mode, the feed, held changes, the report and coverage ──
+
+/** Who HMRC feeds the deadlines of: nobody (shadow mode), the pilot clients, or every client (07 §29.4, OD-47). */
+export type HmrcFeedMode = 'off' | 'pilot' | 'all'
+export const HMRC_FEED_MODES: readonly HmrcFeedMode[] = ['off', 'pilot', 'all']
+
+/** What a shadow sign-off covers: the chosen pilot clients, or every client HMRC would feed. */
+export type HmrcSignOffScope = 'pilot' | 'all'
+export const HMRC_SIGN_OFF_SCOPES: readonly HmrcSignOffScope[] = ['pilot', 'all']
+
+/** A client as the sync's screens name it. */
+export interface HmrcClientRef {
+  id: number
+  code: string
+  name: string
+}
+
+/** One step a look planned or took, by kind and period end; never a period key. */
+export interface HmrcSyncDiffEntry {
+  /** The deadline kind, such as `vat_return`. */
+  kind: string
+  periodEnd: CivilDate
+  change: 'added' | 'closed' | 'moved' | 'reversioned' | 'superseded' | 'removed' | 'held'
+  dueBefore: CivilDate | null
+  dueAfter: CivilDate | null
+  statusBefore: string | null
+  statusAfter: string | null
+}
+
+/** A shadow difference, with the partner's explanation once given. */
+export interface HmrcShadowDiffEntry extends HmrcSyncDiffEntry {
+  explained: { by: PersonRef; at: string; note: string | null } | null
+}
+
+/** A look's counts (07 §29.5). */
+export interface HmrcSyncCounts {
+  added: number
+  closed: number
+  moved: number
+  reversioned: number
+  superseded: number
+  removed: number
+  flagged: number
+  held: number
+}
+
+/** One client's line in the shadow ledger: how far it is towards the sign-off. */
+export interface HmrcShadowLedgerInfo {
+  client: HmrcClientRef
+  /** Shadow looks run with the rules and parser in use now. */
+  looks: number
+  since: string | null
+  days: number
+  differences: number
+  unexplained: number
+  ready: boolean
+  /** Why it is not ready, in words; null when it is. */
+  why: string | null
+}
+
+/** A recorded sign-off of shadow mode. */
+export interface HmrcSignOffInfo {
+  environment: HmrcEnvironmentName
+  scope: HmrcSignOffScope
+  clients: HmrcClientRef[]
+  /** The shadow looks it was given on. */
+  runIds: number[]
+  by: PersonRef
+  at: string
+}
+
+/** Settings → HMRC's Sync section (07 §29.4, §29.8, §30.1). */
+export interface HmrcSyncStatus {
+  environment: HmrcEnvironmentName
+  asAt: string
+  /** "Synced 312 of 318 clients at 07:42; …", from the latest finished look; null before the first. */
+  statusLine: string | null
+  lastCompletedAt: string | null
+  /** No completed look for more than a working day the app was open. */
+  runStale: boolean
+  /** Clients authorised for VAT under a connected account, with a usable VAT number. */
+  fed: number
+  /** Of them, those whose last good sync is more than 2 working days old. */
+  amber: HmrcClientRef[]
+  needsReconnect: boolean
+  stale: boolean
+  feed: {
+    mode: HmrcFeedMode
+    pilot: HmrcClientRef[]
+    /** When a change of environment, ARN, parser or rules last returned the setting to `off`. */
+    resetAt: string | null
+    /** How many rows HMRC made would be frozen if the setting moved to each mode now. */
+    frozenIf: Record<HmrcFeedMode, number>
+  }
+  /** The shadow ledger for the clients with shadow looks or on the pilot list. */
+  ledger: HmrcShadowLedgerInfo[]
+  /** At least this many days and looks, every difference explained, before a sign-off. */
+  needs: { days: number; looks: number }
+  /** The sign-offs that count now, oldest first. */
+  signOffs: HmrcSignOffInfo[]
+  /** The person may sync every client now (managers and partners). */
+  canSyncAll: boolean
+  /** The person may explain, sign off, move the setting and the pilot, and decide held changes (a partner, with the password). */
+  canDecide: boolean
+}
+
+/** What one look did (Sync every client now). */
+export interface HmrcSyncRunInfo {
+  runId: number | null
+  /** `refused`: the look didn't start, and `message` says why. */
+  outcome: 'completed' | 'stopped' | 'interrupted' | 'held' | 'shadow' | 'refused'
+  message: string | null
+  /** The clock warning, when HMRC's clock is more than 5 minutes from this computer's. */
+  warning: string | null
+  counts: HmrcSyncCounts
+  clientsDue: number
+  clientsDone: number
+  /** Clients due the look did not finish: they stay due. */
+  putOff: number
+  status: HmrcSyncStatus
+}
+
+export interface HmrcRefreshClientResult {
+  clientId: number
+  runId: number | null
+  outcome: HmrcSyncRunInfo['outcome']
+  message: string | null
+  warning: string | null
+  /** What the look did for this client (`applied`, `unchanged`, `shadow`, …), or null when it didn't reach it. */
+  clientOutcome: 'unchanged' | 'applied' | 'held' | 'shadow' | 'failed' | 'stopped' | null
+  /** The steps the look planned or took for the client. */
+  diff: HmrcSyncDiffEntry[]
+  /** When the next refresh may be asked for. */
+  nextRefreshAt: string
+}
+
+export interface HmrcShadowDiffQuery {
+  /** One client's results; every client's when left out. */
+  clientId?: number | null
+  /** Only results with a difference not yet explained. */
+  unexplainedOnly?: boolean
+}
+
+/** One client's shadow result of one look. */
+export interface HmrcShadowResultInfo {
+  resultId: number
+  runId: number
+  client: HmrcClientRef
+  startedAt: string
+  diff: HmrcShadowDiffEntry[]
+}
+
+/** *What HMRC would change*, newest look first. */
+export interface HmrcShadowDiff {
+  environment: HmrcEnvironmentName
+  results: HmrcShadowResultInfo[]
+  canExplain: boolean
+}
+
+export interface HmrcMarkExplainedInput {
+  resultId: number
+  /** The differences' places in the result's diff; every one when left out. */
+  entries?: number[] | null
+  note?: string | null
+}
+
+export interface HmrcMarkExplainedResult {
+  /** How many were marked now (those already explained keep their first explanation). */
+  explained: number
+  result: HmrcShadowResultInfo
+}
+
+export interface HmrcSignOffInput {
+  scope: HmrcSignOffScope
+  /** The pilot clients to sign off; left out for `all`. */
+  clientIds?: number[] | null
+}
+
+export interface HmrcSetFeedInput {
+  mode: HmrcFeedMode
+}
+
+export interface HmrcSetFeedResult {
+  mode: HmrcFeedMode
+  /** Rows HMRC made that the move froze. */
+  frozen: number
+  status: HmrcSyncStatus
+}
+
+export interface HmrcSetPilotInput {
+  add?: number[] | null
+  remove?: number[] | null
+}
+
+export interface HmrcSetPilotResult {
+  added: number
+  removed: number
+  frozen: number
+  status: HmrcSyncStatus
+}
+
+/** What the breaker holds for one client. */
+export interface HmrcHeldChangeInfo {
+  client: HmrcClientRef
+  /** HMRC's answers a held look left waiting. */
+  answers: number
+  runIds: number[]
+  /** The steps the held look would have taken. */
+  diff: HmrcSyncDiffEntry[]
+  /** Deadline changes the per-client breaker held, each in words. */
+  steps: Array<{ deadlineId: number; detail: string | null }>
+}
+
+export interface HmrcHeldChanges {
+  environment: HmrcEnvironmentName
+  clients: HmrcHeldChangeInfo[]
+  /** A partner may accept or reject (with the password); managers see them read-only. */
+  canDecide: boolean
+}
+
+export interface HmrcHeldDecisionInput {
+  clientId: number
+  /** Why, for a rejection. */
+  note?: string | null
+}
+
+export interface HmrcHeldDecisionResult {
+  answers: number
+  steps: number
+  held: HmrcHeldChanges
+}
+
+export interface HmrcSyncReportQuery {
+  /** The look; the latest finished one when left out. */
+  runId?: number | null
+}
+
+/** One obligation the invariant found wrong; never a period key. */
+export interface HmrcInvariantFindingInfo {
+  client: HmrcClientRef
+  periodStart: CivilDate
+  periodEnd: CivilDate
+  hmrcStatus: 'open' | 'fulfilled'
+  problem: 'missing' | 'duplicate' | 'status' | 'historic'
+  deadlineIds: number[]
+}
+
+export interface HmrcClientReportInfo {
+  client: HmrcClientRef
+  service: 'MTD-VAT' | 'MTD-IT'
+  outcome: NonNullable<HmrcRefreshClientResult['clientOutcome']>
+  errorCode: string | null
+  calls: number
+  obligationsSeen: number
+  counts: HmrcSyncCounts
+  diff: HmrcSyncDiffEntry[]
+}
+
+/** A look's reconciliation report (07 §29.5, §29.8). */
+export interface HmrcSyncReportInfo {
+  runId: number
+  environment: HmrcEnvironmentName
+  trigger: string
+  startedAt: string
+  finishedAt: string | null
+  outcome: string
+  stopReason: string | null
+  counts: HmrcSyncCounts
+  clients: HmrcClientReportInfo[]
+  clientsDue: number
+  clientsDone: number
+  stillDue: number
+  /** The counts whose run total differs from the sum of the client rows. */
+  mismatched: string[]
+  clientsAddUp: boolean
+  invariant: {
+    today: CivilDate
+    historyStart: CivilDate
+    clientsChecked: number
+    obligationsChecked: number
+    violations: HmrcInvariantFindingInfo[]
+    explained: Array<HmrcInvariantFindingInfo & { because: 'filing_grace' | 'data_issue' | 'plan_problem' }>
+  }
+  pass: boolean
+  statusLine: string
+}
+
+export interface HmrcSyncReport {
+  /** Null before the first finished look, or for a look that doesn't exist. */
+  report: HmrcSyncReportInfo | null
+}
+
+/** One client's latest and next period of one kind, or the reason one is missing (07 §29.7). */
+export interface HmrcCoverageLineInfo {
+  client: HmrcClientRef
+  kind: string
+  latest: CoveragePeriod | null
+  next: CoveragePeriod | null
+  reason: string | null
+}
+
+/** The coverage tile (07 §29.7, §30.1). */
+export interface HmrcSyncCoverage {
+  today: CivilDate
+  /** Live clients whose services or registers give at least one kind of deadline. */
+  clients: number
+  lines: HmrcCoverageLineInfo[]
+  /** Clients with neither a latest nor a next period of a kind, and no stated reason. */
+  unexplained: HmrcClientRef[]
+  /** Every fed VAT client: latest HMRC-confirmed, and next HMRC-confirmed or projected beyond HMRC's latest period. */
+  fedVat: Array<{ client: HmrcClientRef; latest: CoverageOrigin | null; next: CoverageOrigin | 'projected' | null; ok: boolean }>
+  pass: boolean
+}
+
 // ── The channels ─────────────────────────────────────────────────────────────
 
 export interface HmrcContract {
@@ -1057,6 +1388,33 @@ export interface HmrcContract {
   'hmrcSync.suggestions': ChannelSpec<HmrcClientQuery, HmrcClientSuggestions>
   /** Applies one previewed suggestion, once the identity is confirmed. Staff for their own clients. */
   'hmrcSync.applySuggestion': ChannelSpec<HmrcApplySuggestionInput, HmrcClientSuggestions>
+
+  /** Settings → HMRC's Sync section. Managers and partners. */
+  'hmrcSync.status': ChannelSpec<void, HmrcSyncStatus>
+  /** Sync every client now. Managers and partners. */
+  'hmrcSync.syncNow': ChannelSpec<void, HmrcSyncRunInfo>
+  /** Refresh one client from HMRC now, at most every 5 minutes. Staff for their own clients. */
+  'hmrcSync.refreshClient': ChannelSpec<HmrcClientQuery, HmrcRefreshClientResult>
+  /** What HMRC would change, client by client. Managers and partners. */
+  'hmrcSync.shadowDiff': ChannelSpec<HmrcShadowDiffQuery | void, HmrcShadowDiff>
+  /** Marks differences explained. Partners, with the password entered again. */
+  'hmrcSync.markExplained': ChannelSpec<HmrcMarkExplainedInput, HmrcMarkExplainedResult>
+  /** Signs off shadow mode, enforced here: 14 days and 10 looks, every difference explained. Partners, with the password. */
+  'hmrcSync.signOff': ChannelSpec<HmrcSignOffInput, HmrcSignOffInfo>
+  /** HMRC may update deadlines: off, pilot or all. Partners, with the password. */
+  'hmrcSync.setFeed': ChannelSpec<HmrcSetFeedInput, HmrcSetFeedResult>
+  /** Adds clients to the pilot list or removes them. Partners, with the password. */
+  'hmrcSync.setPilot': ChannelSpec<HmrcSetPilotInput, HmrcSetPilotResult>
+  /** The changes held for a partner. Managers (read only) and partners. */
+  'hmrcSync.held': ChannelSpec<void, HmrcHeldChanges>
+  /** Accepts a client's held changes. Partners, with the password. */
+  'hmrcSync.acceptHeld': ChannelSpec<HmrcHeldDecisionInput, HmrcHeldDecisionResult>
+  /** Rejects a client's held changes. Partners, with the password. */
+  'hmrcSync.rejectHeld': ChannelSpec<HmrcHeldDecisionInput, HmrcHeldDecisionResult>
+  /** A look's reconciliation report. Managers and partners. */
+  'hmrcSync.report': ChannelSpec<HmrcSyncReportQuery | void, HmrcSyncReport>
+  /** The coverage tile. Managers and partners. */
+  'hmrcSync.coverage': ChannelSpec<void, HmrcSyncCoverage>
 }
 
 export const hmrcChannels = {
@@ -1104,5 +1462,19 @@ export const hmrcChannels = {
   'hmrcSync.confirmIdentity': { kind: 'write' },
   'hmrcSync.chooseVatFiler': { kind: 'write' },
   'hmrcSync.suggestions': { kind: 'read' },
-  'hmrcSync.applySuggestion': { kind: 'write' }
+  'hmrcSync.applySuggestion': { kind: 'write' },
+
+  'hmrcSync.status': { kind: 'read' },
+  'hmrcSync.syncNow': { kind: 'write' },
+  'hmrcSync.refreshClient': { kind: 'write' },
+  'hmrcSync.shadowDiff': { kind: 'read' },
+  'hmrcSync.markExplained': { kind: 'write' },
+  'hmrcSync.signOff': { kind: 'write' },
+  'hmrcSync.setFeed': { kind: 'write' },
+  'hmrcSync.setPilot': { kind: 'write' },
+  'hmrcSync.held': { kind: 'read' },
+  'hmrcSync.acceptHeld': { kind: 'write' },
+  'hmrcSync.rejectHeld': { kind: 'write' },
+  'hmrcSync.report': { kind: 'read' },
+  'hmrcSync.coverage': { kind: 'read' }
 } as const satisfies ChannelTable<HmrcContract>
