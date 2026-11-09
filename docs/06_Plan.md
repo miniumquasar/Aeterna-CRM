@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-itsa-sync`, from the integration branch at `1b7ec30`; the app's code is as at `abc4afc` · **Last recorded pass:** 133, on `ebb07c9` (the full check of `feat/hmrc-itsa-apis`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-itsa-sync`, from the integration branch at `1b7ec30`; the app's code is as at `0f80b9d` · **Last recorded pass:** 133, on `ebb07c9` (the full check of `feat/hmrc-itsa-apis`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 34 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 181 of 209 done |
-| **All** | | **308 of 798 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 182 of 209 done |
+| **All** | | **309 of 798 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -188,7 +188,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 280 (269 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 280 (270 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7798,7 +7798,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(compliance): plan Income Tax quarterly updates and the tax return from HMRC`
   - Note: Pure rules for Income Tax from HMRC: one mtd_update per quarter slot combining the businesses (rule mtd.hmrc, projections on the standard quarters beyond HMRC's slots), the MTD years' tax return as self_assessment under sa.hmrc on sa.31jan's key, the supporting agent's SA wording, the not-signed-up plan problem, no projection while every business reports annually, and Income Tax's one-working-day filing grace in decideHmrc(), which now decides each synced kind on its own. Gates on abc4afc: typecheck, lint, npm test 3,546 of 3,546 (11 todo), electron-vite build pass; no screen changed, so no smoke. Left for P8.81 or a follow-up: the plan's hmrc.frozen is plan-wide, so while any one feed is stopped every existing hmrc: flag is kept and new ones other than hmrc_feed_stopped wait (a per-kind freeze needs applyFacts in src/main/records/compliance/deadlines.ts).
 
-- [ ] P8.81 Sync Income Tax, gated by agent type
+- [x] P8.81 Sync Income Tax, gated by agent type — 0f80b9d
   - Why: C11.11; 07 §27.1, §27.3 (agent type, Income Tax status), §27.4 (Income Tax rows; filing grace), §27.5 (Income Tax calls)
   - Files: `src/main/integrations/hmrc/sync/store.ts`, `src/main/integrations/hmrc/sync/service.ts`, `tests/main/integrations/hmrc/itsa-sync.test.ts` (new)
   - Depends on: OD-30, P8.101, P8.76a, P8.80 (OD-64 lifts the Phase 2 gate)
@@ -7806,6 +7806,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/itsa-sync.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-itsa-sync`
   - Commit: `feat(integrations): sync MTD Income Tax from HMRC`
+  - Note: The sync stores Income Tax status, businesses, obligations (gone_since inside the tax year fetched in full), calculations, the SA balance and payments and the penalties under MTD-IT, as units of their own in the same look (phases, breaker, pacing, 8 calls a day), on the §27.5 schedule; a supporting agent (or one HMRC hasn't confirmed) never calls Calculations or SA Accounts; CLIENT_NOT_MTD_ENROLLED sets not_enrolled and 404 NO_OBLIGATIONS_FOUND no_obligations; a second look changes nothing; Income Tax's one-working-day filing grace stays decideHmrc()'s (P8.80) and schedule.ts's, tested here through the after-filing check. Gates on 0f80b9d: typecheck, lint, npm test 3,558 of 3,558 (11 todo), electron-vite build pass; no screen changed, so no smoke. Left for a follow-up: hmrcDeadlineFacts() (sync/facts.ts) does not yet build the itsa feed from these tables, so Income Tax rows don't reach the deadlines until it does (with P8.80's per-kind freeze), and afterFilingDue() reads only vat_obligations for 'received'.
 
 - [ ] P8.82 Declare, handle and classify the `hmrcItsa.*` channels
   - Why: C11.12; 07 §26.1 (contract), §30.7, §33 "Channels"
