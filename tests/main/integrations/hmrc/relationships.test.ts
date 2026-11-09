@@ -6,6 +6,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../../../src/main/db/connection'
+import type { HmrcEnvironment } from '../../../../src/main/integrations/hmrc/config'
 import { AgentAuthorisationError, INVITATION_PATH, RELATIONSHIPS_PATH, type AgentClient } from '../../../../src/main/integrations/hmrc/apis/agent-authorisation'
 import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
@@ -17,6 +18,7 @@ import {
   checkAuthorisation,
   deauthorise,
   identifierFingerprint,
+  knownFactsIssueKey,
   listClientInvitations,
   listClientRelationships,
   refreshInvitation,
@@ -70,6 +72,7 @@ const FIX = {
   notAuthorised: err(403, 'CLIENT_OR_AGENT_NOT_AUTHORISED'),
   forbidden: err(403, 'FORBIDDEN'),
   vatRegDateNoMatch: err(403, 'VAT_REG_DATE_DOES_NOT_MATCH'),
+  postcodeNoMatch: err(403, 'POSTCODE_DOES_NOT_MATCH'),
   clientRegNotFound: err(403, 'CLIENT_REGISTRATION_NOT_FOUND'),
   noRelationship: err(403, 'NO_RELATIONSHIP'),
   serverError: err(500, 'SERVER_ERROR')
@@ -103,10 +106,10 @@ const headerSet = async (i: HeaderSetInput): Promise<HeaderSet> => ({
   blockedBy: []
 })
 
-function deps(): RelationshipDeps {
+function deps(environment: HmrcEnvironment = 'sandbox'): RelationshipDeps {
   const hmrc = new HmrcClient({
     db,
-    environment: 'sandbox',
+    environment,
     userTokens: { accessToken: async (id) => `user-${id}`, forget: () => undefined },
     applicationTokens: { get: async () => ({ accessToken: 'app' }), forget: () => undefined },
     limiter: { acquire: async () => undefined, pauseFor: () => undefined },
@@ -117,10 +120,10 @@ function deps(): RelationshipDeps {
     random: () => 0,
     deprecationNotice: () => undefined
   })
-  return { db, hmrc, environment: 'sandbox', now }
+  return { db, hmrc, environment, now }
 }
 
-const connect = (arn: string): number => saveConnection(db, { environment: 'sandbox', arn, scopes: ['read:sent-invitations'], refreshToken: `rt-${arn}`, grantedAt: now(), connectedBy: 1 }).id
+const connect = (arn: string, environment: HmrcEnvironment = 'sandbox'): number => saveConnection(db, { environment, arn, scopes: ['read:sent-invitations'], refreshToken: `rt-${arn}`, grantedAt: now(), connectedBy: 1 }).id
 const bodyOf = (s: Sent): Record<string, unknown> => JSON.parse(s.init.body ?? 'null') as Record<string, unknown>
 const rawRelationships = (): Array<Record<string, unknown>> => db.prepare('SELECT * FROM hmrc_relationships ORDER BY connection_id').all() as Array<Record<string, unknown>>
 const rawInvitations = (): Array<Record<string, unknown>> => db.prepare('SELECT * FROM hmrc_invitations ORDER BY id').all() as Array<Record<string, unknown>>
@@ -184,6 +187,85 @@ describe('requesting authorisation', () => {
     await expect(requestAuthorisation(deps(), { connectionId: prod, clientId, facts: VAT })).rejects.toThrow(/environment/)
     await expect(requestAuthorisation(deps(), { connectionId: connA, clientId: 9999, facts: VAT })).rejects.toThrow(/client/)
     expect(sent).toEqual([])
+  })
+})
+
+describe('a refusal on the client’s known facts', () => {
+  let prod: number
+  const issues = (): Array<Record<string, unknown>> => db.prepare('SELECT * FROM data_issues ORDER BY id').all() as Array<Record<string, unknown>>
+  const refused = (facts: AgentClient, environment: HmrcEnvironment = 'production'): Promise<unknown> =>
+    requestAuthorisation(deps(environment), { connectionId: environment === 'production' ? prod : connA, clientId, facts }).catch((x: unknown) => x)
+
+  beforeEach(() => {
+    prod = connect(ARN_B, 'production')
+  })
+
+  it.each([
+    ['VAT registration date', VAT, FIX.vatRegDateNoMatch, 'VAT_REG_DATE_DOES_NOT_MATCH', 'hmrc_vat_registration_date_mismatch', 'vat_registered_on', /VAT registration date/],
+    ['postcode', IT, FIX.postcodeNoMatch, 'POSTCODE_DOES_NOT_MATCH', 'hmrc_postcode_mismatch', 'postcode', /postcode/]
+  ] as const)('a %s HMRC does not hold raises one data issue on the client, and the refusal still reaches the caller', async (_what, facts, reply, code, kind, field, says) => {
+    replies.push(reply)
+    expect(await refused(facts)).toMatchObject({ code, concerns: 'known-fact' })
+    expect(issues()).toEqual([
+      expect.objectContaining({
+        dedupe_key: knownFactsIssueKey(clientId, facts.service),
+        source: 'hmrc',
+        kind,
+        field,
+        client_id: clientId,
+        status: 'open'
+      })
+    ])
+    expect(issues()[0].dedupe_key).toBe(`hmrc:${clientId}:known-facts:${facts.service}`)
+    expect(issues()[0].title).toMatch(says)
+  })
+
+  it('a second refusal updates the issue rather than adding another, and a request HMRC accepts resolves it', async () => {
+    replies.push(FIX.vatRegDateNoMatch)
+    await refused(VAT)
+    clock += 60_000
+    replies.push(FIX.vatRegDateNoMatch)
+    await refused(VAT)
+    expect(issues()).toHaveLength(1)
+    expect(issues()[0].last_seen_at).not.toBe(issues()[0].first_seen_at)
+    // An accepted request for another service leaves it open.
+    replies.push(FIX.created, FIX.pending)
+    await requestAuthorisation(deps('production'), { connectionId: prod, clientId, facts: IT })
+    expect(issues()[0].status).toBe('open')
+    replies.push(FIX.created, FIX.pending)
+    await requestAuthorisation(deps('production'), { connectionId: prod, clientId, facts: VAT })
+    expect(issues()).toEqual([expect.objectContaining({ dedupe_key: knownFactsIssueKey(clientId, 'MTD-VAT'), status: 'resolved' })])
+  })
+
+  it('a refusal that is not a known-facts mismatch raises none, and leaves an open one as it is', async () => {
+    replies.push(FIX.clientRegNotFound, FIX.serverError, FIX.serverError, FIX.serverError)
+    expect(await refused(VAT)).toMatchObject({ code: 'CLIENT_REGISTRATION_NOT_FOUND' })
+    expect(await refused(VAT)).toMatchObject({ name: 'HmrcCallError' })
+    expect(issues()).toEqual([])
+    replies = [FIX.vatRegDateNoMatch, FIX.notAuthorised]
+    await refused(VAT)
+    await refused(VAT)
+    expect(issues()).toEqual([expect.objectContaining({ status: 'open' })])
+  })
+
+  it('in the sandbox the refusal is shown only: nothing is raised or resolved', async () => {
+    replies.push(FIX.vatRegDateNoMatch, FIX.postcodeNoMatch)
+    expect(await refused(VAT, 'sandbox')).toMatchObject({ code: 'VAT_REG_DATE_DOES_NOT_MATCH' })
+    expect(await refused(IT, 'sandbox')).toMatchObject({ code: 'POSTCODE_DOES_NOT_MATCH' })
+    expect(issues()).toEqual([])
+    replies.push(FIX.vatRegDateNoMatch, FIX.created, FIX.pending)
+    await refused(VAT)
+    await requestAuthorisation(deps(), { connectionId: connA, clientId, facts: VAT })
+    expect(issues()).toEqual([expect.objectContaining({ status: 'open' })])
+  })
+
+  it('no VRN, NINO, postcode or registration date is in the issue', async () => {
+    replies.push(FIX.vatRegDateNoMatch, FIX.postcodeNoMatch)
+    await refused(VAT)
+    await refused(IT)
+    expect(issues()).toHaveLength(2)
+    const text = JSON.stringify(issues())
+    for (const secret of [VRN, NINO, POSTCODE, VAT_DATE, '101 7476 96', 'TS11PA']) expect(text).not.toContain(secret)
   })
 })
 

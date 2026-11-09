@@ -27,7 +27,8 @@ import {
   type HmrcConnectionState,
   type HmrcRequestAuthorisationInput
 } from '@shared/contracts/hmrc'
-import { formatCivilDate, type CivilDate } from '@shared/domain/dates'
+import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/contracts/comms'
+import type { CivilDate } from '@shared/domain/dates'
 import { checkNino, checkVatNumber } from '@shared/domain/references'
 import { toast } from '@renderer/components/ui'
 import { ApiCallError, call, useApiMutation, useApiQuery } from '@renderer/lib/api'
@@ -113,23 +114,6 @@ export interface RequestAuthorisationState {
 
 const FACT_FIELDS: readonly RequestField[] = ['vrn', 'vatRegistrationDate', 'nino', 'postcode']
 const isFactField = (f: string | undefined): f is RequestField => f !== undefined && (FACT_FIELDS as readonly string[]).includes(f)
-
-/** The message the client is sent with the link (in the person's own mail app). */
-export function authorisationEmail(clientName: string, choice: HmrcServiceChoice, link: string, expiresOn: string): { subject: string; body: string } {
-  const service = serviceOfChoice(choice) === 'MTD-VAT' ? 'VAT' : 'Income Tax'
-  return {
-    subject: `Please authorise us with HMRC for your ${service}`,
-    body: [
-      `Dear ${clientName},`,
-      '',
-      `So that we can deal with HMRC for your ${service} through our software, HMRC needs you to authorise us. Please open the link below and sign in with your HMRC (Government Gateway) user ID:`,
-      '',
-      link,
-      '',
-      `The link works until ${expiresOn}. If you have any questions, just reply to this email.`
-    ].join('\n')
-  }
-}
 
 export function useRequestAuthorisation({ clientId, target, connections, onClose }: UseRequestAuthorisationArgs): RequestAuthorisationState {
   const client = useApiQuery('clients.get', { id: clientId })
@@ -262,10 +246,23 @@ export function useRequestAuthorisation({ clientId, target, connections, onClose
     }
   }
 
-  const emailLink = (): void => {
+  /**
+   * Fills the practice's saved HMRC authorisation template (which the
+   * practice may have changed in Settings → Templates) with the client, the
+   * link and its expiry, and opens the person's mail app with it.
+   */
+  const emailLink = async (): Promise<void> => {
     if (!request?.clientLink || !record) return
-    const { subject, body } = authorisationEmail(record.name, choice, request.clientLink, formatCivilDate(request.expiresOn, 'long'))
-    window.open(`mailto:${encodeURIComponent(record.email ?? '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`)
+    try {
+      const merged = await call('templates.merge', {
+        clientId,
+        templateKey: HMRC_AUTHORISATION_TEMPLATE.key,
+        values: { hmrc_authorisation_link: request.clientLink, hmrc_authorisation_expires_on: request.expiresOn }
+      })
+      window.open(`mailto:${encodeURIComponent(record.email ?? '')}?subject=${encodeURIComponent(merged.subject)}&body=${encodeURIComponent(merged.body)}`)
+    } catch (err) {
+      toast.error('The email couldn’t be written', { description: err instanceof ApiCallError ? err.message : 'Copy the link and paste it into a message to the client instead.' })
+    }
   }
 
   const common = {
@@ -321,7 +318,7 @@ export function useRequestAuthorisation({ clientId, target, connections, onClose
     request,
     recovered,
     copyLink: () => void copyLink(),
-    emailLink,
+    emailLink: () => void emailLink(),
     refusal,
     refusalOnFact,
     close: onClose

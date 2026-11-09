@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `eed0c0c`; the app's code is as at `c782153` · **Last recorded pass:** 97, on `eed0c0c` (the full check of `feat/hmrc-settings-screen`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-client-tab`, from the integration branch at `03a526a`; the app's code is as at `81d4ea1` · **Last recorded pass:** 97, on `eed0c0c` (the full check of `feat/hmrc-settings-screen`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 67 of 178 done |
-| **All** | | **176 of 759 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 72 of 179 done |
+| **All** | | **181 of 760 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -173,7 +173,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 242 (137 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 243 (142 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -6542,7 +6542,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `test(integrations): cover the HMRC tab and the authorisation dialog`
   - Note: tests/renderer/integrations/hmrc/client.test.tsx renders the HMRC tab's loading, not connected (Settings button for managers, none for staff), not authorised and authorised/waiting states, and walks the Request authorisation dialog to the client's link (Copy, Email it, expiry), a recovered request, a refusal sentence on its fact, and the Income Tax postcode confirm. Gates on 238cc28: typecheck, lint, npm test 2,685 of 2,685, electron-vite build and smoke (12 client-file tabs, HMRC among them; e2e/smoke.mjs not edited) pass.
 
-- [ ] P8.29b Add the HMRC authorisation template's wording and its two merge fields
+- [x] P8.29b Add the HMRC authorisation template's wording and its two merge fields — 71c9980
   - Why: C8.9; 07 §30.4 (the result: the client's link, **Copy**, **Email it to the client**); a follow-up from P8.29 (batch 7): *Email it to the client* opens the person's mail app with a message written in the hook (`src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts`, a `mailto:` link as `InviteDialog` makes) instead of a saved template the practice can change, because a template needs a comms-domain migration. The templates' merge (`templates.merge`, `mergeTemplate`, `src/main/records/comms/templates.ts:286`) fills only the firm's, the person's and the client's fields, and has none for the link or its expiry.
   - Files: `src/shared/contracts/comms.ts`, `src/main/records/comms/templates.ts`, `tests/main/comms/templates.test.ts`
   - Depends on: P8.29a
@@ -6550,17 +6550,29 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/comms tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-client-tab`
   - Commit: `feat(comms): add the HMRC authorisation template's wording and merge fields`
+  - Note: The contract gains the built-in hmrc_authorisation_request template (kept apart from DEFAULT_TEMPLATES, so 0801's seed is unchanged; BUILT_IN_TEMPLATES feeds defaultTemplate and templates.reset), the {hmrc_authorisation_link} and {hmrc_authorisation_expires_on} merge fields (group hmrc), and MergeInput.values, taken for those two keys only and refused for any other. Gates on 71c9980: typecheck, lint, npm test 2,700 of 2,700, electron-vite build and smoke pass. The template reaches a database with P8.29c's migration.
 
-- [ ] P8.29c Seed the HMRC authorisation template (comms migration 0802)
+- [x] P8.29c Seed the HMRC authorisation template (comms migration 0802) — 26f5519
   - Why: C8.9; 07 §30.4; a follow-up from P8.29 (batch 7); the template P8.29b words exists in a database only once a migration seeds it (`CLAUDE.md`, *Schema changes only through migrations*).
-  - Files: `src/main/db/migrations/0800_comms/0802_hmrc_authorisation_template.ts` (new, proposed id), `src/main/db/migrations/0800_comms/index.ts`, `tests/main/schema.test.ts`; `docs/05_Schema.md` §4.1 (comms row) and the `email_templates` section — the document edit is not a code file
+  - Files: `src/main/db/migrations/0800_comms/0802_hmrc_authorisation_template.ts` (new, proposed id), `src/main/db/migrations/0800_comms/index.ts`, `tests/main/comms/templates.test.ts`; `docs/05_Schema.md` §4.1 (comms row) and the `email_templates` section — the document edit is not a code file. Split (plan rule 2): the seed makes two expectations in `tests/main/comms/templates.test.ts` stale (a fresh database's templates were 0801's alone, and the first reset of the new key restored a missing row), so that file changes here, and the `tests/main/schema.test.ts` pins move to P8.29f.
   - Depends on: P8.29b
-  - Acceptance: `0802_hmrc_authorisation_template` inserts the built-in template with its key, name, channel, subject and body written out in the migration, not imported (§4.3 rule 7), and leaves a database that already has a template with that key as it is. `tests/main/schema.test.ts` pins what 0802 seeds, as it pins 0801's, and holds that it matches P8.29b's wording on a fresh database. `05_Schema.md` §4.1's comms row lists the migration and the `email_templates` section names the seeded row; no dictionary change (no new table or column) and `schema.generated.ts` is unchanged.
+  - Acceptance: `0802_hmrc_authorisation_template` inserts the built-in template with its key, name, channel, subject and body written out in the migration, not imported (§4.3 rule 7), and leaves a database that already has a template with that key as it is (`ON CONFLICT(key) DO NOTHING`). `tests/main/comms/templates.test.ts` expects a fresh practice's templates to be `BUILT_IN_TEMPLATES`, every one built in, finds the seeded row with P8.29b's wording, and still covers `templates.reset` restoring the row once it is deleted. `05_Schema.md` §4.1's comms row lists the migration and the `email_templates` section names the seeded row; no dictionary change (no new table or column) and `schema.generated.ts` is unchanged.
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/migrate.test.ts tests/main/migration-rules.test.ts tests/main/comms`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-client-tab`
   - Commit: `feat(comms): seed the HMRC authorisation template`
+  - Note: Migration 0802_hmrc_authorisation_template seeds the built-in hmrc_authorisation_request template with its wording written out in the migration, leaving a database that already has the key as it is; the templates test now expects every built-in template on a fresh practice and still covers reset restoring a deleted row. Gates on 26f5519: typecheck, lint, npm test 2,700 of 2,700, electron-vite build and smoke pass. The schema test's pin of the seed needed a fourth code file, so it is split off as P8.29f.
 
-- [ ] P8.29d Email the client's link from the saved template
+- [x] P8.29f Pin migration 0802's template seed in the schema test — a06eaf3
+  - Why: split from P8.29c (plan rule 2: its seed needed `tests/main/comms/templates.test.ts` changed as well); `05_Schema.md` §4.3 rule 7 and *migration 0801's template seed* (`tests/main/schema.test.ts`): a built-in template's seed is pinned against a literal copy so a fresh install's wording can't change unnoticed.
+  - Files: `tests/main/schema.test.ts`; `docs/05_Schema.md` §4.3 rule 7 and the `email_templates` section — the document edit is not a code file
+  - Depends on: P8.29c
+  - Acceptance: a *migration 0802's template seed* block in `tests/main/schema.test.ts` migrates a fresh database up to 0801 (no HMRC template), then up to 0802, and pins the seeded row field by field against a literal copy written in the test (`built_in = 1`, one row more than 0801 leaves); holds that a fresh database's row equals `HMRC_AUTHORISATION_TEMPLATE` (P8.29b's wording, which `templates.reset` puts back); and holds that a template the practice already has under the key is left as it is. `05_Schema.md` §4.3 rule 7 and the `email_templates` section name the test.
+  - Verify: `npm test -- tests/main/schema.test.ts tests/main/migrate.test.ts tests/main/migration-rules.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-client-tab`
+  - Commit: `test(db): pin migration 0802's template seed`
+  - Note: The schema test pins migration 0802's seed against a literal copy (built in, one row more than 0801 leaves), holds it equal to HMRC_AUTHORISATION_TEMPLATE on a fresh database, and holds that an existing row under the key is left alone. Gates on a06eaf3: typecheck, lint, npm test 2,703 of 2,703 and electron-vite build pass; smoke not needed (no screen changed).
+
+- [x] P8.29d Email the client's link from the saved template — b866c8d
   - Why: C8.9; 07 §30.4; a follow-up from P8.29 (batch 7)
   - Files: `src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts`, `tests/renderer/integrations/hmrc/client.test.tsx`
   - Depends on: P8.29c
@@ -6568,8 +6580,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/renderer/integrations/hmrc/client.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-client-tab`
   - Commit: `feat(integrations): email the HMRC authorisation link from the saved template`
+  - Note: Email it to the client fills the saved hmrc_authorisation_request template through templates.merge with the client, the link and its expiry, and opens the mail app with the merged text addressed to the client; a failed merge shows its sentence as a toast and opens nothing, and the hook's own wording is gone. Gates on b866c8d: typecheck, lint, npm test 2,706 of 2,706, electron-vite build and smoke pass.
 
-- [ ] P8.29e Raise a data issue when HMRC refuses an authorisation request on the client's known facts
+- [x] P8.29e Raise a data issue when HMRC refuses an authorisation request on the client's known facts — 81d4ea1
   - Why: C8.9; 07 §30.4 (*Refused*: "a mismatch raises a data issue on the record"), §27.4 (HMRC's flags are data issues raised and resolved with the dedupe prefix `hmrc:<clientId>:`, `raiseIssue` and `resolveIssue`, `src/main/access/issues.ts:41`, `:79`), §29.9 (*No leaks*: no VRN or NINO in a data issue with the prefix `hmrc:`), §26.5 (sandbox data is never shown as real); a follow-up from P8.29 (batch 7), whose note leaves the data issue to the main process. Today a refusal such as `VAT_REG_DATE_DOES_NOT_MATCH` or `POSTCODE_DOES_NOT_MATCH` is shown as a sentence in the dialog (`fromAgentAuthorisation`, `src/main/ipc/hmrc.ts`) and nothing is recorded on the client.
   - Files: `src/main/integrations/hmrc/relationships.ts`, `tests/main/integrations/hmrc/relationships.test.ts`
   - Depends on: P8.29a
@@ -6577,6 +6590,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/relationships.test.ts tests/main/integrations/hmrc/boundary.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-client-tab`
   - Commit: `feat(integrations): raise a data issue when HMRC refuses a client's known facts`
+  - Note: requestAuthorisation raises one data issue per service on the client (source hmrc, key hmrc:<clientId>:known-facts:<service>, field vat_registered_on or postcode) when HMRC refuses VAT_REG_DATE_DOES_NOT_MATCH or POSTCODE_DOES_NOT_MATCH, updates it on a repeat, resolves it on an accepted request, raises none for other refusals or in the sandbox, and never puts an identifier in its text. Gates on 81d4ea1: typecheck, lint, npm test 2,712 of 2,712 and electron-vite build pass; no screen changed, so no smoke.
 
 ### 8C. VAT (MTD) (C9)
 

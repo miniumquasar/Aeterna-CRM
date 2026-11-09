@@ -39,6 +39,7 @@
  */
 import type { Actor } from '@shared/domain/roles'
 import type { SystemActor } from '../../access/audit'
+import { raiseIssue, resolveIssue } from '../../access/issues'
 import type { Db } from '../../db/connection'
 import { nowIso } from '../../db/sql'
 import { applyHmrcRelationship } from '../../references'
@@ -342,9 +343,64 @@ async function tryGet(d: RelationshipDeps, account: AgentAccount, invitationId: 
  * row is kept with no link and an expiry 21 days on. A request already
  * waiting (DUPLICATE_AUTHORISATION_REQUEST) is recovered: the one HMRC
  * names, or else the client's newest pending request under that connection
- * and service. Every other refusal is thrown as it came.
+ * and service. Every other refusal is thrown as it came; one that says a
+ * known fact doesn't match what HMRC holds also raises a data issue on the
+ * client (production only), which the next accepted request resolves.
  */
 export async function requestAuthorisation(d: RelationshipDeps, i: RequestAuthorisationInput, o: RelationshipCallOptions = {}): Promise<RequestAuthorisationResult> {
+  let result: RequestAuthorisationResult
+  try {
+    result = await sendRequest(d, i, o)
+  } catch (err) {
+    if (err instanceof AgentAuthorisationError) noteKnownFacts(d, i, err.code)
+    throw err
+  }
+  noteKnownFacts(d, i, null)
+  return result
+}
+
+/** The data issue each known-fact mismatch raises: which fact HMRC doesn't recognise, and what to check. Never the fact itself (§29.9). */
+const KNOWN_FACT_ISSUES: Partial<Record<AgentAuthorisationErrorCode, { kind: string; field: string; title: string; detail: string }>> = {
+  VAT_REG_DATE_DOES_NOT_MATCH: {
+    kind: 'hmrc_vat_registration_date_mismatch',
+    field: 'vat_registered_on',
+    title: 'HMRC doesn’t recognise the VAT registration date',
+    detail:
+      'HMRC refused the request for VAT authorisation because the VAT registration date doesn’t match the one HMRC holds for this VAT number. Check the date against the client’s VAT registration certificate, correct the record, then request authorisation again.'
+  },
+  POSTCODE_DOES_NOT_MATCH: {
+    kind: 'hmrc_postcode_mismatch',
+    field: 'postcode',
+    title: 'HMRC doesn’t recognise the postcode',
+    detail:
+      'HMRC refused the request for Income Tax authorisation because the postcode doesn’t match the one HMRC holds for this National Insurance number. Ask the client for the postcode HMRC has for them, which may differ from the address on the record, then request authorisation again.'
+  }
+}
+
+/** The dedupe key of a client's known-facts issue for one service (§27.4's prefix `hmrc:<clientId>:`). */
+export const knownFactsIssueKey = (clientId: number, service: AgentService): string => `hmrc:${clientId}:known-facts:${service}`
+
+/**
+ * Records what a request said about the client's known facts (07 §30.4):
+ * a mismatch raises (or refreshes) the service's data issue, a request HMRC
+ * accepted resolves it, and any other refusal leaves it as it is. In the
+ * sandbox nothing is recorded, so test data never appears as the client's
+ * own (§26.5).
+ */
+function noteKnownFacts(d: RelationshipDeps, i: RequestAuthorisationInput, code: AgentAuthorisationErrorCode | null): void {
+  if (d.environment !== 'production') return
+  const key = knownFactsIssueKey(i.clientId, i.facts.service)
+  const now = clock(d)
+  if (code === null) {
+    resolveIssue(d.db, key, null, now)
+    return
+  }
+  const issue = KNOWN_FACT_ISSUES[code]
+  if (issue === undefined) return
+  raiseIssue(d.db, { dedupeKey: key, source: 'hmrc', severity: 'warning', clientId: i.clientId, entity: 'client', entityId: i.clientId, ...issue }, now)
+}
+
+async function sendRequest(d: RelationshipDeps, i: RequestAuthorisationInput, o: RelationshipCallOptions): Promise<RequestAuthorisationResult> {
   assertClient(d.db, i.clientId)
   const account = accountOf(d, i.connectionId)
   let invitationId: string
