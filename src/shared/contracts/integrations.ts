@@ -374,6 +374,40 @@ export interface ClientCompaniesHouse {
   canChangeSettings: boolean
 }
 
+/** A watched company with a red flag as last seen, for the Companies House watch screen (07 §16.2). */
+export interface ChFlaggedCompany {
+  client: { id: number; code: string; name: string }
+  /** The client's status in the app ('active', 'dormant', …) and its label. */
+  clientStatus: string
+  clientStatusLabel: string
+  /** The company status the client record holds now, and its label. */
+  clientCompanyStatus: string | null
+  clientCompanyStatusLabel: string | null
+  companyNumber: string
+  companyName: string | null
+  /** The flags in words ('Proposal to strike off', 'Accounts overdue at Companies House', …). */
+  redFlags: string[]
+  /** When the first red-flag change still standing was found; null when none was recorded. */
+  since: string | null
+  checkedAt: string
+}
+
+export interface ChFlaggedQuery {
+  /** Default 300, at most 1,000. */
+  limit?: number
+}
+
+/** A client company the check couldn't find at Companies House. */
+export interface ChNotFoundCompany {
+  client: { id: number; code: string; name: string }
+  /** The company number as the client record holds it. */
+  numberAsHeld: string
+  /** The same number as it was looked up. */
+  companyNumber: string
+  problem: string
+  checkedAt: string
+}
+
 // ── Companies House: settings and the watch ─────────────────────────────────
 
 export interface ChSettings {
@@ -633,6 +667,8 @@ export interface IntegrationsContract extends HmrcContract {
   'companiesHouse.search': ChannelSpec<{ query: string }, CompanySearchResult[]>
   'companiesHouse.company': ChannelSpec<{ companyNumber: string }, CompanyDetail>
   'companiesHouse.changes': ChannelSpec<ChChangesQuery, ChChange[]>
+  'companiesHouse.flagged': ChannelSpec<ChFlaggedQuery, ChFlaggedCompany[]>
+  'companiesHouse.notFoundList': ChannelSpec<void, ChNotFoundCompany[]>
   'companiesHouse.forClient': ChannelSpec<{ clientId: number }, ClientCompaniesHouse>
   'companiesHouse.preview': ChannelSpec<{ clientId: number }, ChUpdatePreview>
   'companiesHouse.applyToClient': ChannelSpec<ChApplyInput, ChApplyResult>
@@ -660,6 +696,8 @@ export const integrationsChannels = {
   'companiesHouse.search': { kind: 'read' },
   'companiesHouse.company': { kind: 'read' },
   'companiesHouse.changes': { kind: 'read' },
+  'companiesHouse.flagged': { kind: 'read' },
+  'companiesHouse.notFoundList': { kind: 'read' },
   'companiesHouse.forClient': { kind: 'read' },
   'companiesHouse.preview': { kind: 'read' },
   'companiesHouse.applyToClient': { kind: 'write' },
