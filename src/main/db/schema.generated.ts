@@ -1029,6 +1029,38 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'hmrc_snapshots',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'service', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'run_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'endpoint', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'request_key', type: 'TEXT', notNull: true, default: "''", primaryKey: 0 },
+      { name: 'window_from', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'window_to', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'body', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'content_hash', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'parser_version', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'state', type: 'TEXT', notNull: true, default: "'pending'", primaryKey: 0 },
+      { name: 'reject_reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'fetched_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'decided_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['run_id'], table: 'hmrc_sync_runs', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'hmrc_snapshots_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'endpoint', 'request_key', 'state'], partial: false, sql: 'CREATE INDEX hmrc_snapshots_client ON hmrc_snapshots(client_id, environment, endpoint, request_key, state)' },
+      { name: 'hmrc_snapshots_one_accepted', unique: true, origin: 'index', columns: ['client_id', 'environment', 'endpoint', 'request_key'], partial: true, sql: "CREATE UNIQUE INDEX hmrc_snapshots_one_accepted ON hmrc_snapshots(client_id, environment, endpoint, request_key) WHERE state = 'accepted'" },
+      { name: 'hmrc_snapshots_run', unique: false, origin: 'index', columns: ['run_id'], partial: false, sql: 'CREATE INDEX hmrc_snapshots_run ON hmrc_snapshots(run_id)' }
+    ]
+  },
+  {
     name: 'hmrc_submission_log',
     strict: true,
     withoutRowid: false,
@@ -2632,6 +2664,26 @@ export interface HmrcRelationshipsRow {
   updated_at: string
 }
 
+/** A row of `hmrc_snapshots`. */
+export interface HmrcSnapshotsRow {
+  id: number
+  environment: string
+  client_id: number
+  service: string
+  run_id: number | null
+  endpoint: string
+  request_key: string
+  window_from: string | null
+  window_to: string | null
+  body: string
+  content_hash: string
+  parser_version: string
+  state: string
+  reject_reason: string | null
+  fetched_at: string
+  decided_at: string | null
+}
+
 /** A row of `hmrc_submission_log`. */
 export interface HmrcSubmissionLogRow {
   id: number
@@ -3240,6 +3292,7 @@ export interface Tables {
   hmrc_invitations: HmrcInvitationsRow
   hmrc_payment_journeys: HmrcPaymentJourneysRow
   hmrc_relationships: HmrcRelationshipsRow
+  hmrc_snapshots: HmrcSnapshotsRow
   hmrc_submission_log: HmrcSubmissionLogRow
   hmrc_sync_client_results: HmrcSyncClientResultsRow
   hmrc_sync_runs: HmrcSyncRunsRow
