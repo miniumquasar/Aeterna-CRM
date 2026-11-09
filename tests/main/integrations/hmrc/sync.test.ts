@@ -1,0 +1,522 @@
+/**
+ * The HMRC sync service and its run ledger (P8.58; 07 §27.1, §27.5, §28,
+ * §29.1; OD-42, OD-43, OD-44, OD-66). HMRC is a fake fetch answering with
+ * fixtures in the shape of VAT (MTD) 1.0's answers, every identifier made
+ * up; the clock, the pacing, the heartbeat, the lease and the licence gate
+ * are fakes. Nothing here reaches HMRC.
+ */
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { openDatabase, type Db } from '../../../../src/main/db/connection'
+import { migrate } from '../../../../src/main/db/migrate'
+import { MIGRATIONS } from '../../../../src/main/db/migrations'
+import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH } from '../../../../src/main/integrations/hmrc/apis/vat'
+import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
+import { HmrcCallError } from '../../../../src/main/integrations/hmrc/http/client'
+import { STALE_HEARTBEAT_MS, getRun, lastGoodSync } from '../../../../src/main/integrations/hmrc/sync/ledger'
+import {
+  BUSY_MESSAGE,
+  CLOCK_MESSAGE,
+  CLOCK_WARNING,
+  HEALTH_KIND,
+  LEASE_MESSAGE,
+  READ_ONLY_MESSAGE,
+  RECONNECT_MESSAGE,
+  databaseHealth,
+  dueClients,
+  dryRun,
+  plannedCalls,
+  runLook,
+  type SyncDeps,
+  type SyncRequest,
+  type SyncResponse
+} from '../../../../src/main/integrations/hmrc/sync/service'
+import { addClient, createTestDb, TEST_DB_KEY } from '../../../helpers/db'
+
+const START = Date.parse('2026-11-09T10:00:00Z')
+
+const OPEN = { periodKey: '26A4', start: '2026-08-01', end: '2026-10-31', due: '2026-12-07', status: 'O' }
+const FULFILLED = { periodKey: '26A3', start: '2026-05-01', end: '2026-07-31', due: '2026-09-07', status: 'F', received: '2026-09-01' }
+
+let db: Db
+let clock: number
+let connectionId: number
+let clients: number[]
+let calls: SyncRequest[]
+let serial: number
+
+const now = (): Date => new Date(clock)
+const sleep = async (ms: number): Promise<void> => {
+  clock += ms
+}
+const every = (): { stop: () => void } => ({ stop: () => undefined })
+
+/** HMRC's answer to one call, as a fixture. */
+function answer(r: SyncRequest): SyncResponse {
+  switch (r.endpoint) {
+    case OBLIGATIONS_PATH:
+      return { body: JSON.stringify({ obligations: r.query.status === 'O' ? [OPEN] : [FULFILLED] }) }
+    case LIABILITIES_PATH:
+      return { body: JSON.stringify({ liabilities: [] }) }
+    case PAYMENTS_PATH:
+      return { body: JSON.stringify({ payments: [] }) }
+    case PENALTIES_PATH:
+      return { body: '{}' }
+    case INFORMATION_PATH:
+      return { body: 'null' }
+  }
+}
+
+const fake =
+  (o: { failFrom?: number; date?: string; before?: (r: SyncRequest) => void | Promise<void> } = {}) =>
+  async (r: SyncRequest): Promise<SyncResponse> => {
+    calls.push(r)
+    await o.before?.(r)
+    if (o.failFrom !== undefined && r.clientId >= clients[o.failFrom - 1]) throw new TypeError('fetch failed')
+    clock += 200
+    return { ...answer(r), date: o.date ?? null }
+  }
+
+function deps(over: Partial<SyncDeps> = {}): SyncDeps {
+  return { db, environment: 'sandbox', fetch: fake(), now, sleep, every, pcName: 'PC-1', appVersion: '1.0.0', ...over }
+}
+
+/** Adds n connected VAT clients, each authorised under the one connection. */
+function addVatClients(n: number, on: Db = db): number[] {
+  const ids: number[] = []
+  for (let k = 0; k < n; k++) {
+    const i = ++serial
+    const id = addClient(on, { code: `V${String(i).padStart(3, '0')}` })
+    on.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(`GB${100000000 + i}`, id)
+    on.prepare(
+      `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since) VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, 'ok', ?)`
+    ).run(id, connectionId, 'a'.repeat(64), now().toISOString())
+    ids.push(id)
+  }
+  return ids
+}
+
+const obligationsOf = (id: number): number => (db.prepare('SELECT count(*) AS n FROM vat_obligations WHERE client_id = ?').get(id) as { n: number }).n
+const snapshotStates = (): Record<string, number> =>
+  Object.fromEntries((db.prepare('SELECT state, count(*) AS n FROM hmrc_snapshots GROUP BY state').all() as Array<{ state: string; n: number }>).map((r) => [r.state, r.n]))
+const clientsCalled = (): number[] => [...new Set(calls.map((c) => c.clientId))]
+
+beforeEach(() => {
+  clock = START
+  calls = []
+  serial = 0
+  db = createTestDb().db
+  connectionId = saveConnection(db, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: now(), connectedBy: 1 }).id
+})
+
+describe('the due list', () => {
+  it('takes never-synced clients, the soon-due first, and leaves a client synced under four hours alone', async () => {
+    clients = addVatClients(3)
+    const [a, b, c] = clients
+    db.prepare(
+      `INSERT INTO deadlines (client_id, kind, period_end, source, due_date, basis, rule, origin, status) VALUES (?, 'vat_return', '2026-10-31', '', '2026-11-16', 'b', 'vat@1', 'manual', 'open')`
+    ).run(c)
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.clientId)).toEqual([c, a, b])
+
+    await runLook(deps(), { trigger: 'startup', firstLook: true })
+    clock += 2 * 3_600_000
+    expect(dueClients(db, 'sandbox', now())).toEqual([])
+    // At the first look after start an hour is enough (OD-66), and a trigger makes a client due whatever.
+    expect(dueClients(db, 'sandbox', now(), { firstLook: true }).map((d) => d.clientId)).toEqual([c, a, b])
+    expect(dueClients(db, 'sandbox', now(), { due: [b] }).map((d) => d.clientId)).toEqual([b])
+    clock += 2 * 3_600_000 + 1
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.clientId)).toEqual([c, a, b])
+  })
+
+  it('orders a filed return HMRC still shows open before never-synced, and never-synced before the oldest sync', async () => {
+    clients = addVatClients(3)
+    const [a, b, c] = clients
+    await runLook(deps(), { trigger: 'startup', only: [a, b] })
+    clock += 5 * 3_600_000
+    db.prepare(
+      `INSERT INTO deadlines (client_id, kind, period_end, source, due_date, basis, rule, origin, status, done_on, done_at) VALUES (?, 'vat_return', '2026-10-31', '', '2026-12-07', 'b', 'vat@1', 'manual', 'filed', '2026-11-09', ?)`
+    ).run(b, now().toISOString())
+    expect(dueClients(db, 'sandbox', now()).map((d) => [d.clientId, d.rank])).toEqual([
+      [b, 1],
+      [c, 2],
+      [a, 3]
+    ])
+  })
+
+  it('reads the obligations pair every look, the ledger daily while a period fell due lately, and the weekly calls once a week', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    expect(plannedCalls(db, 'sandbox', a, now()).map((c) => c.endpoint)).toEqual([
+      OBLIGATIONS_PATH,
+      OBLIGATIONS_PATH,
+      LIABILITIES_PATH,
+      PAYMENTS_PATH,
+      PENALTIES_PATH,
+      INFORMATION_PATH
+    ])
+    await runLook(deps(), { trigger: 'startup' })
+    // FULFILLED fell due on 7 Sep, over 45 days ago, and nothing is outstanding: the ledger and the weekly calls wait.
+    expect(plannedCalls(db, 'sandbox', a, now()).map((c) => c.endpoint)).toEqual([OBLIGATIONS_PATH, OBLIGATIONS_PATH])
+    clock += 8 * 86_400_000
+    expect(plannedCalls(db, 'sandbox', a, now())).toHaveLength(6)
+  })
+})
+
+describe('a look', () => {
+  it('stores, accepts and applies every due client, paced 1.1 s apart, and writes the ledger', async () => {
+    clients = addVatClients(2)
+    const waits: number[] = []
+    const r = await runLook(
+      deps({
+        sleep: async (ms) => {
+          if (ms > 0) waits.push(ms)
+          clock += ms
+        }
+      }),
+      { trigger: 'startup', firstLook: true }
+    )
+    expect(r.outcome).toBe('completed')
+    expect(r.applied).toEqual(clients)
+    expect(calls).toHaveLength(12)
+    expect(waits).toHaveLength(11)
+    expect(waits.every((w) => w === 900)).toBe(true)
+    expect(obligationsOf(clients[0])).toBe(2)
+    expect(snapshotStates()).toEqual({ accepted: 12 })
+    const run = getRun(db, r.runId!)!
+    expect(run).toMatchObject({ outcome: 'completed', clientsDue: 2, clientsDone: 2, calls: 12, stopReason: null })
+    expect(run.finishedAt).not.toBeNull()
+    expect(lastGoodSync(db, 'sandbox', clients[0])).toBe(run.startedAt)
+    const res = db.prepare('SELECT outcome, calls, obligations_seen AS seen FROM hmrc_sync_client_results WHERE run_id = ? ORDER BY client_id').all(r.runId) as unknown[]
+    expect(res).toEqual([
+      { outcome: 'applied', calls: 6, seen: 2 },
+      { outcome: 'applied', calls: 6, seen: 2 }
+    ])
+  })
+
+  it('a second look the same hour changes nothing and records the client unchanged', async () => {
+    clients = addVatClients(1)
+    await runLook(deps(), { trigger: 'startup' })
+    const r = await runLook(deps(), { trigger: 'manual_client', only: clients })
+    expect(r.outcome).toBe('completed')
+    expect(calls).toHaveLength(8)
+    expect(db.prepare('SELECT outcome FROM hmrc_sync_client_results WHERE run_id = ?').get(r.runId)).toEqual({ outcome: 'unchanged' })
+    expect(snapshotStates()).toEqual({ accepted: 6 })
+  })
+
+  it('keeps to 8 calls per client a day: a third look puts the client off', async () => {
+    clients = addVatClients(1)
+    await runLook(deps(), { trigger: 'startup' })
+    await runLook(deps(), { trigger: 'manual_client', only: clients })
+    const r = await runLook(deps(), { trigger: 'manual_client', only: clients })
+    expect(calls).toHaveLength(8)
+    expect(r.putOff).toEqual(clients)
+  })
+
+  it('stops at 600 calls and leaves the rest due', async () => {
+    clients = addVatClients(101)
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(r.outcome).toBe('stopped')
+    expect(r.stopReason).toBe('call_limit')
+    expect(calls).toHaveLength(600)
+    expect(r.applied).toHaveLength(100)
+    expect(r.putOff).toEqual([clients[100]])
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.clientId)).toEqual([clients[100]])
+  })
+
+  it('stops after 60 minutes and leaves the rest due', async () => {
+    clients = addVatClients(3)
+    const r = await runLook(deps({ fetch: async (q) => ((clock += 15 * 60_000), answer(q)) }), { trigger: 'startup' })
+    expect(r.stopReason).toBe('time_limit')
+    expect(r.applied).toEqual([clients[0]])
+    expect(r.putOff).toEqual([clients[1], clients[2]])
+  })
+})
+
+describe('§28: what can go wrong', () => {
+  it('a fetch that throws at client 7 of 20: 1–6 applied, 7–20 due, and the next look resumes at 7', async () => {
+    clients = addVatClients(20)
+    const r = await runLook(deps({ fetch: fake({ failFrom: 7 }) }), { trigger: 'startup' })
+    expect(r.outcome).toBe('stopped')
+    expect(r.stopReason).toBe('error')
+    expect(r.applied).toEqual(clients.slice(0, 6))
+    for (const id of clients.slice(0, 6)) expect(obligationsOf(id)).toBe(2)
+    for (const id of clients.slice(6)) expect(obligationsOf(id)).toBe(0)
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.clientId)).toEqual(clients.slice(6))
+
+    calls = []
+    clock += 5 * 60_000
+    const again = await runLook(deps(), { trigger: 'daily' })
+    expect(again.outcome).toBe('completed')
+    expect(calls[0].clientId).toBe(clients[6])
+    expect(clientsCalled()).toEqual(clients.slice(6))
+    expect(dueClients(db, 'sandbox', now())).toEqual([])
+  })
+
+  it('a stop in phase 1 (the PC resumes mid-call): interrupted, the token dropped, nothing applied, and the next start resumes', async () => {
+    clients = addVatClients(3)
+    let resume: () => void = () => undefined
+    let forgot = 0
+    const r = await runLook(
+      deps({
+        tokens: { forget: () => void forgot++ },
+        onResume: (fn) => ((resume = fn), () => undefined),
+        fetch: fake({ before: (q) => (q.clientId === clients[1] ? resume() : undefined) })
+      }),
+      { trigger: 'startup' }
+    )
+    expect(r.outcome).toBe('interrupted')
+    expect(forgot).toBe(1)
+    expect(clientsCalled()).toEqual([clients[0], clients[1]])
+    for (const id of clients) expect(obligationsOf(id)).toBe(0)
+    expect(snapshotStates()).toEqual({})
+    expect(getRun(db, r.runId!)).toMatchObject({ outcome: 'interrupted', stopReason: null })
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.clientId)).toEqual(clients)
+  })
+
+  it('a stop in phase 2 (the lease taken over): the clients applied stay applied, the rest stay due, nothing half-written', async () => {
+    clients = addVatClients(3)
+    let checks = 0
+    // 18 calls each check the lease; then the first phase 2 transaction passes and the second finds it gone.
+    const r = await runLook(deps({ lease: () => ++checks <= 1 + 18 * 2 + 1 }), { trigger: 'startup' })
+    expect(r.outcome).toBe('interrupted')
+    expect(r.applied).toEqual([clients[0]])
+    expect(obligationsOf(clients[0])).toBe(2)
+    expect(obligationsOf(clients[1])).toBe(0)
+    expect(snapshotStates()).toEqual({ accepted: 6 })
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.clientId)).toEqual([clients[1], clients[2]])
+  })
+
+  it('a lease taken over mid-run: no more calls, no commit, and the token is dropped', async () => {
+    clients = addVatClients(2)
+    let checks = 0
+    let forgot = 0
+    const r = await runLook(deps({ lease: () => ++checks <= 4, tokens: { forget: () => void forgot++ } }), { trigger: 'startup' })
+    expect(r.outcome).toBe('interrupted')
+    expect(calls.length).toBeLessThan(3)
+    expect(forgot).toBe(1)
+    expect(snapshotStates()).toEqual({})
+    for (const id of clients) expect(obligationsOf(id)).toBe(0)
+  })
+
+  it('without the lease nothing starts', async () => {
+    clients = addVatClients(1)
+    const r = await runLook(deps({ lease: () => false }), { trigger: 'startup' })
+    expect(r).toMatchObject({ outcome: 'refused', runId: null, message: LEASE_MESSAGE })
+    expect(calls).toEqual([])
+  })
+
+  it('read-only before a look: no run and no call', async () => {
+    clients = addVatClients(1)
+    const r = await runLook(deps({ readOnly: () => true }), { trigger: 'startup' })
+    expect(r).toMatchObject({ outcome: 'refused', runId: null, message: READ_ONLY_MESSAGE })
+    expect(calls).toEqual([])
+    expect(db.prepare('SELECT count(*) AS n FROM hmrc_sync_runs').get()).toEqual({ n: 0 })
+  })
+
+  it('read-only during a look: the call in flight finishes, then it stops as stopped (read-only) with no snapshot or deadline change', async () => {
+    clients = addVatClients(2)
+    let readOnly = false
+    const r = await runLook(
+      deps({
+        readOnly: () => readOnly,
+        fetch: fake({
+          before: () => {
+            if (calls.length === 8) readOnly = true
+          }
+        })
+      }),
+      { trigger: 'startup' }
+    )
+    expect(r.outcome).toBe('stopped')
+    expect(r.stopReason).toBe('read_only')
+    expect(calls).toHaveLength(8)
+    expect(getRun(db, r.runId!)).toMatchObject({ outcome: 'stopped', stopReason: 'read_only', calls: 8 })
+    expect(snapshotStates()).toEqual({})
+    for (const id of clients) expect(obligationsOf(id)).toBe(0)
+    expect(db.prepare('SELECT count(*) AS n FROM deadlines').get()).toEqual({ n: 0 })
+  })
+
+  it('while the connection needs reconnecting nothing starts', async () => {
+    clients = addVatClients(1)
+    db.prepare(`UPDATE hmrc_connections SET status = 'needs_reconnect'`).run()
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(r).toMatchObject({ outcome: 'refused', message: RECONNECT_MESSAGE })
+    expect(calls).toEqual([])
+  })
+
+  it('HMRC saying reconnect mid-look stops it; the clients already fetched are applied', async () => {
+    clients = addVatClients(2)
+    const r = await runLook(
+      deps({
+        fetch: async (q) => {
+          calls.push(q)
+          if (q.clientId === clients[1]) throw new HmrcCallError('needs-reconnect', 'Reconnect to HMRC.')
+          return answer(q)
+        }
+      }),
+      { trigger: 'startup' }
+    )
+    expect(r).toMatchObject({ outcome: 'stopped', stopReason: 'needs_reconnect', applied: [clients[0]] })
+  })
+
+  it('the health gate: a failed check starts nothing and tells the partners', async () => {
+    clients = addVatClients(1)
+    const r = await runLook(deps({ health: () => 'quick_check reported “page 3 damaged”.' }), { trigger: 'startup' })
+    expect(r.outcome).toBe('refused')
+    expect(r.message).toBe('The database check failed: quick_check reported “page 3 damaged”.')
+    expect(calls).toEqual([])
+    expect(db.prepare('SELECT audience, kind, body FROM notifications WHERE kind = ?').get(HEALTH_KIND)).toEqual({ audience: 'partners', kind: HEALTH_KIND, body: r.message })
+    // The real gate passes on a sound database, and names a migration it does not ship.
+    expect(databaseHealth(db)).toBeNull()
+    expect(databaseHealth(db, { migrations: MIGRATIONS.slice(0, -1).map((m) => m.id) })).toMatch(/does not ship/)
+  })
+
+  it('HMRC’s clock 10 minutes away warns; 2 days away refuses and applies nothing', async () => {
+    clients = addVatClients(2)
+    const [a, b] = clients
+    const warned = await runLook(deps({ fetch: fake({ date: new Date(START + 10 * 60_000).toUTCString() }) }), { trigger: 'manual_client', only: [a] })
+    expect(warned).toMatchObject({ outcome: 'completed', warning: CLOCK_WARNING, applied: [a] })
+
+    const refused = await runLook(deps({ fetch: fake({ date: new Date(START - 2 * 86_400_000).toUTCString() }) }), { trigger: 'manual_client', only: [b] })
+    expect(refused).toMatchObject({ outcome: 'stopped', stopReason: 'error', message: CLOCK_MESSAGE, applied: [] })
+    expect(calls.filter((c) => c.clientId === b)).toHaveLength(1)
+    expect(obligationsOf(b)).toBe(0)
+  })
+
+  it('a stale heartbeat is marked interrupted at the next start, and its pending snapshots are discarded', async () => {
+    clients = addVatClients(1)
+    const old = new Date(START - STALE_HEARTBEAT_MS - 1000).toISOString()
+    const stale = Number(
+      db
+        .prepare(
+          `INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, outcome, rules_version, parser_version, app_version) VALUES ('sandbox', 'daily', 'PC-1', ?, ?, 'running', 'r', 'p', '1')`
+        )
+        .run(old, old).lastInsertRowid
+    )
+    db.prepare(
+      `INSERT INTO hmrc_snapshots (environment, client_id, service, run_id, endpoint, request_key, body, content_hash, parser_version, state, fetched_at) VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, 'status=O', '{}', ?, 'p', 'pending', ?)`
+    ).run(clients[0], stale, OBLIGATIONS_PATH, 'b'.repeat(64), old)
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(r.outcome).toBe('completed')
+    expect(getRun(db, stale)).toMatchObject({ outcome: 'interrupted', finishedAt: old })
+    expect(snapshotStates()).toEqual({ accepted: 6 })
+  })
+
+  it('the heartbeat moves on every 30 s while the look runs', async () => {
+    clients = addVatClients(1)
+    let tick: () => void = () => undefined
+    let period = 0
+    const r = await runLook(
+      deps({
+        every: (fn, ms) => ((tick = fn), (period = ms), { stop: () => undefined }),
+        fetch: fake({
+          before: () => {
+            clock += 30_000
+            tick()
+          }
+        })
+      }),
+      { trigger: 'startup' }
+    )
+    expect(period).toBe(30_000)
+    const run = getRun(db, r.runId!)!
+    expect(Date.parse(run.heartbeatAt)).toBeGreaterThan(START + 150_000)
+  })
+})
+
+describe('the breaker', () => {
+  it('holds the whole look over 100 destructive steps: snapshots held, nothing applied', async () => {
+    clients = addVatClients(3)
+    const r = await runLook(deps({ measure: () => ({ destructive: 34, openSynced: 1000 }) }), { trigger: 'startup' })
+    expect(r.outcome).toBe('held')
+    expect(r.held).toEqual(clients)
+    expect(r.applied).toEqual([])
+    expect(snapshotStates()).toEqual({ held: 18 })
+    for (const id of clients) expect(obligationsOf(id)).toBe(0)
+    expect(getRun(db, r.runId!)).toMatchObject({ outcome: 'held', held: 102 })
+  })
+
+  it('holds the look over 20% of the open rows of the synced kinds, and applies it under that', async () => {
+    clients = addVatClients(2)
+    const held = await runLook(deps({ measure: () => ({ destructive: 3, openSynced: 10 }) }), { trigger: 'startup' })
+    expect(held.outcome).toBe('held')
+    clock += 5 * 3_600_000
+    const applied = await runLook(deps({ measure: () => ({ destructive: 2, openSynced: 10 }) }), { trigger: 'daily' })
+    expect(applied.outcome).toBe('completed')
+    expect(applied.applied).toEqual(clients)
+  })
+
+  it('the dry run measures without writing anything', async () => {
+    clients = addVatClients(1)
+    const before = snapshotStates()
+    const m = dryRun(db, 'sandbox', clients[0], [], now())
+    expect(m).toMatchObject({ destructive: 0, openSynced: 0 })
+    expect(snapshotStates()).toEqual(before)
+  })
+})
+
+describe('two instances on one database file', () => {
+  let dir: string
+  let first: Db
+  let second: Db
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'aeterna-sync-'))
+    const file = join(dir, 'practice.db')
+    first = openDatabase({ file, key: TEST_DB_KEY }).db
+    migrate(first, MIGRATIONS)
+    second = openDatabase({ file, key: TEST_DB_KEY }).db
+    connectionId = saveConnection(first, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: now(), connectedBy: null }).id
+    clients = addVatClients(2, first)
+  })
+
+  afterEach(() => {
+    first.close()
+    second.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('the second refuses while the first runs, and the first finishes', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const a = runLook(deps({ db: first, fetch: fake({ before: () => (calls.length === 1 ? gate : undefined) }) }), { trigger: 'startup' })
+    await Promise.resolve()
+    const b = await runLook(deps({ db: second, pcName: 'PC-2' }), { trigger: 'startup' })
+    expect(b).toMatchObject({ outcome: 'refused', runId: null, message: BUSY_MESSAGE })
+    expect(calls).toHaveLength(1)
+    release()
+    const done = await a
+    expect(done.outcome).toBe('completed')
+    expect(calls).toHaveLength(12)
+    expect((second.prepare('SELECT count(*) AS n FROM hmrc_sync_runs').get() as { n: number }).n).toBe(1)
+  })
+
+  it('SQLITE_BUSY puts the client off, and the look carries on', async () => {
+    first.pragma('busy_timeout = 0')
+    let locked = false
+    const r = await runLook(
+      deps({
+        db: first,
+        fetch: fake({
+          before: (q) => {
+            // The second connection takes the write lock while the first client is fetched, and lets go at the second.
+            if (q.clientId === clients[0] && !locked) {
+              second.exec('BEGIN IMMEDIATE')
+              locked = true
+            }
+            if (q.clientId === clients[1] && locked) {
+              second.exec('COMMIT')
+              locked = false
+            }
+          }
+        })
+      }),
+      { trigger: 'startup' }
+    )
+    expect(r.outcome).toBe('completed')
+    expect(r.putOff).toEqual([clients[0]])
+    expect(r.applied).toEqual([clients[1]])
+  })
+})
