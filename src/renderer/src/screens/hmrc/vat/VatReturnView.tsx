@@ -3,15 +3,17 @@
  * dates (a period whose return may already be with HMRC is shown but can't
  * be chosen), the nine boxes with their live checks, the review, the
  * client's approval, the agent declaration verbatim with its tick, the
- * password question, "Sending the return to HMRC…", HMRC's answer, and the
- * amending explanation (VAT Notice 700/45). Visual only (CLAUDE.md, State
+ * password question, "Sending the return to HMRC…", HMRC's answer (drawn by
+ * ReceiptView.tsx: the receipt with Pay now, the refusal's code as a
+ * sentence, the unknown outcome), and the amending explanation (VAT Notice
+ * 700/45). Visual only (CLAUDE.md, State
  * Separation): everything it shows and does comes from useVatReturn();
  * VatReturnDialog.tsx joins the two. No period key is ever shown.
  */
 import { ArrowLeft, Info, RefreshCw, Send } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Amount, Checkbox, DateInput, Field, GlassBadge, GlassButton, GlassModal, GlassPanel, Loading, LoadProblem, MoneyInput, Select, TextInput } from '@renderer/components/ui'
-import { formatDate, formatDateTime } from '@renderer/lib/format'
+import { formatDate } from '@renderer/lib/format'
 import { VAT_BOXES, type VatBox } from '@shared/domain/hmrc/vat-return'
 import {
   VAT_AMENDING_TEXT,
@@ -20,13 +22,13 @@ import {
   VAT_DERIVED_BOXES,
   VAT_ENTERED_BOXES,
   VAT_PERIOD_BLOCKED_TEXT,
-  VAT_UNKNOWN_TEXT,
   vatBoxAllowsNegative,
   vatBoxName,
   type VatApprovalMethod,
   type VatReturnState,
   type VatReturnStep
 } from './useVatReturn'
+import { ReceiptView } from './ReceiptView'
 
 const STEP_DESCRIPTION: Partial<Record<VatReturnStep, string>> = {
   choose: 'Which VAT period the return is for. Only periods that have ended can be filed.',
@@ -104,7 +106,7 @@ function Body({ s }: { s: VatReturnState }): JSX.Element {
     case 'receipt':
     case 'refused':
     case 'unknown':
-      return <Outcome s={s} />
+      return <ReceiptView outcome={s.step} result={s.result} direction={s.resultDirection} refusal={s.refusal} payNow={s.payNow} />
     case 'amend':
       return <Amending />
   }
@@ -322,48 +324,6 @@ function Declaration({ s }: { s: VatReturnState }): JSX.Element {
   )
 }
 
-function Outcome({ s }: { s: VatReturnState }): JSX.Element {
-  const r = s.result
-  if (s.step === 'unknown') {
-    return (
-      <div className="flex flex-col gap-2" role="status" data-testid="hmrc-vat-outcome-unknown">
-        <p className="font-medium text-fg">{VAT_UNKNOWN_TEXT}</p>
-        <p className="text-[13px] text-fg-muted">Nothing is sent again by itself. Another return for this period can’t be sent until HMRC’s answer is known.</p>
-      </div>
-    )
-  }
-  if (!r) return <></>
-  if (s.step === 'refused') {
-    return (
-      <div className="flex flex-col gap-2" role="alert" data-testid="hmrc-vat-outcome-refused">
-        <p className="font-medium text-fg">HMRC refused the return</p>
-        <p>{r.message}</p>
-      </div>
-    )
-  }
-  const v = r.vatReturn
-  return (
-    <div className="flex flex-col gap-3" data-testid="hmrc-vat-outcome-receipt">
-      <p className="font-medium text-fg">{r.message}</p>
-      <GlassPanel padding="sm">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
-          <dt className="text-fg-muted">Processed by HMRC</dt>
-          <dd className="text-fg">{formatDateTime(v.processedAt)}</dd>
-          <dt className="text-fg-muted">Form bundle number</dt>
-          <dd className="ref-figures text-fg">{v.formBundleNumber ?? '—'}</dd>
-          {v.chargeRefNumber && (
-            <>
-              <dt className="text-fg-muted">Charge reference</dt>
-              <dd className="ref-figures text-fg">{v.chargeRefNumber}</dd>
-            </>
-          )}
-        </dl>
-      </GlassPanel>
-      {r.deadlineNote && <p className="text-[13px] text-fg-muted">{r.deadlineNote}</p>}
-    </div>
-  )
-}
-
 function Amending(): JSX.Element {
   return (
     <div className="flex flex-col gap-2" data-testid="hmrc-vat-amending">
@@ -444,12 +404,14 @@ function Footer({ s }: { s: VatReturnState }): JSX.Element {
     case 'refused':
       return (
         <>
-          <GlassButton variant="ghost" onClick={s.close}>
+          <GlassButton variant={s.refusal?.canCorrect === false ? 'primary' : 'ghost'} onClick={s.close}>
             Close
           </GlassButton>
-          <GlassButton variant="primary" icon={ArrowLeft} onClick={s.back}>
-            Change the figures
-          </GlassButton>
+          {s.refusal?.canCorrect !== false && (
+            <GlassButton variant="primary" icon={ArrowLeft} onClick={s.back}>
+              Change the figures
+            </GlassButton>
+          )}
         </>
       )
     case 'receipt':

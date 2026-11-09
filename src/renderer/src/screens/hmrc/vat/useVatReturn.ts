@@ -36,12 +36,19 @@
  *   "Sending the return to HMRC…" shows. HMRC's answer is accepted
  *   (receipt), refused (its code as a sentence) or unknown (no automatic
  *   resend; the period stays blocked until the check settles).
+ *   ReceiptView.tsx draws the answer. The refusal's code is explained with
+ *   the shared table (`explainHmrcError`), and whether the figures can be
+ *   corrected and sent again comes with it. **Pay now** on the receipt
+ *   (`hmrcPay.start`, 07 §25.1 Initiate payment, OD-38) is offered when box
+ *   5 is VAT to pay and HMRC didn't say Direct Debit: it opens HMRC's own
+ *   page for box 5 and follows HMRC's status on the schedule main gives.
  * - Amending a return already sent has no API: the dialog explains VAT
  *   Notice 700/45 instead (KB §E4).
  */
 import { useEffect, useRef, useState } from 'react'
-import type { HmrcConnectionRef, HmrcEnvironmentName, HmrcVatPeriodChoice, HmrcVatReturnForm, HmrcVatSubmitInput, HmrcVatSubmitResult } from '@shared/contracts/hmrc'
+import type { HmrcConnectionRef, HmrcEnvironmentName, HmrcPaymentStatus, HmrcVatPeriodChoice, HmrcVatReturnForm, HmrcVatSubmitInput, HmrcVatSubmitResult } from '@shared/contracts/hmrc'
 import { compareDates, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { explainHmrcError } from '@shared/domain/hmrc/errors'
 import { VAT_BOXES, VAT_BOX_LABELS, box3For, box5For, checkVatReturnBoxes, vatReturnDirection, type VatBox, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
 import { toast } from '@renderer/components/ui'
 import { ReauthCancelled, ensureRecentReauth, withReauth } from '@renderer/components/session/reauth'
@@ -99,6 +106,37 @@ export const VAT_PERIOD_BLOCKED_TEXT = 'A return for this period may already be 
 export const VAT_UNKNOWN_TEXT = 'We didn’t hear back from HMRC. We’re checking whether the return arrived.'
 
 export type VatApprovalField = 'approvedOn' | 'method' | 'methodOther' | 'documentId'
+
+/** HMRC's refusal code, explained: what happened and what to do. */
+export interface VatRefusalExplanation {
+  /** HMRC's code as received, e.g. `VAT_TOTAL_VALUE`; null when none was kept. */
+  code: string | null
+  sentence: string
+  next: string
+  /** The figures can be corrected and the return sent again (not a duplicate or an insolvent trader). */
+  canCorrect: boolean
+}
+
+/** Pay now from the receipt: offered when box 5 is VAT to pay and HMRC didn't say Direct Debit. */
+export interface VatReceiptPayNow {
+  /** "Open HMRC's payment page (you will be paying)". */
+  label: string
+  paying: boolean
+  onPay: () => void
+}
+
+/** Pay now's words until main's are read (`hmrcPay.journeys`). */
+const PAY_NOW_WORDS = 'Open HMRC’s payment page (you will be paying)'
+
+/** The refusal of a return explained, from the code kept on it (or HMRC's message when none was). */
+export function explainVatRefusal(result: HmrcVatSubmitResult): VatRefusalExplanation {
+  const code = result.vatReturn.refusalCode
+  if (!code) return { code: null, sentence: result.message, next: 'Check the figures and the client’s record, then send the return again.', canCorrect: true }
+  const e = explainHmrcError(code)
+  return { code: e.code, sentence: e.sentence, next: e.next, canCorrect: e.action === 'correct_submission' }
+}
+
+const PAYMENT_FINAL: ReadonlySet<HmrcPaymentStatus> = new Set(['Completed', 'Failed'])
 
 export interface UseVatReturnArgs {
   clientId: number
@@ -182,6 +220,12 @@ export interface VatReturnState {
 
   /** HMRC's answer (steps 'receipt', 'refused', 'unknown'). */
   result: HmrcVatSubmitResult | null
+  /** Box 5 as sent is VAT to pay, a repayment, or nothing (step 'receipt'). */
+  resultDirection: 'pay' | 'reclaim' | 'nil' | null
+  /** The refusal explained (step 'refused'). */
+  refusal: VatRefusalExplanation | null
+  /** Pay now on the receipt; null when it isn't offered. */
+  payNow: VatReceiptPayNow | null
   /** Asks HMRC again whether an unanswered return arrived. */
   checkOutcome: () => void
   checkingOutcome: boolean
@@ -228,6 +272,8 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
   const invalidates = [...CLIENT_VAT_QUERIES, 'hmrcVat.returnForm', 'deadlines.forClient'] as const
   const submitMutation = useApiMutation('hmrcVat.submit', { invalidates: [...invalidates] })
   const checkMutation = useApiMutation('hmrcVat.checkReturn', { invalidates: [...invalidates] })
+  const payStart = useApiMutation('hmrcPay.start', { invalidates: ['hmrcPay.journeys'] })
+  const payCheck = useApiMutation('hmrcPay.check', { invalidates: ['hmrcPay.journeys'] })
 
   const [step, setStep] = useState<Exclude<VatReturnStep, 'loading' | 'problem' | 'unavailable'>>('choose')
   const [obligationId, setObligationId] = useState<number | null>(startOn)
@@ -248,12 +294,17 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
   const [stepError, setStepError] = useState<string | null>(null)
   const [result, setResult] = useState<HmrcVatSubmitResult | null>(null)
   const [checkingOutcome, setCheckingOutcome] = useState(false)
+  const [paying, setPaying] = useState(false)
+  const payTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const mounted = useRef(true)
+  // Pay now's words and HMRC's status schedule, once there is a receipt to pay from.
+  const pay = useApiQuery('hmrcPay.journeys', { clientId }, { enabled: step === 'receipt' })
 
   useEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
+      if (payTimer.current) clearTimeout(payTimer.current)
     }
   }, [])
 
@@ -391,7 +442,7 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
     else if (step === 'approval') setStep('review')
     else if (step === 'declaration') setStep('approval')
     else if (step === 'amend') setStep('choose')
-    else if (step === 'refused') {
+    else if (step === 'refused' && (!result || explainVatRefusal(result).canCorrect)) {
       setTicked(false)
       setStep('enter')
     }
@@ -479,6 +530,52 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
     }
   }
 
+  /** Looks at HMRC's status of a Pay now journey on main's schedule until it is final, or the schedule runs out. */
+  const followPayment = (journeyId: number, schedule: readonly number[], at = 0): void => {
+    if (payTimer.current) clearTimeout(payTimer.current)
+    const wait = schedule[at]
+    if (wait === undefined) return
+    payTimer.current = setTimeout(() => {
+      void (async () => {
+        try {
+          const r = await payCheck.mutateAsync({ id: journeyId })
+          if (!mounted.current) return
+          if (!r.heldByHmrc || PAYMENT_FINAL.has(r.journey.status)) {
+            if (r.changed && r.journey.status === 'Completed') toast.success('Payment made at HMRC', { description: 'HMRC says the payment was completed.' })
+            else if (r.changed && r.journey.status === 'Failed') toast.error('The payment didn’t go through', { description: 'HMRC says the payment failed. Nothing was taken; Pay now can be tried again.' })
+            return
+          }
+        } catch {
+          if (!mounted.current) return
+        }
+        followPayment(journeyId, schedule, at + 1)
+      })()
+    }, wait)
+  }
+
+  const resultBoxes = result?.vatReturn.boxes ?? null
+  const resultDirection = step === 'receipt' && resultBoxes ? vatReturnDirection(resultBoxes.box3, resultBoxes.box4) : null
+  const payable = step === 'receipt' && resultDirection === 'pay' && resultBoxes !== null && resultBoxes.box5 > 0 && result?.vatReturn.paymentIndicator !== 'DD' && (f?.vatNumber.usable ?? false)
+
+  const startPayment = async (): Promise<void> => {
+    if (!payable || !resultBoxes || paying) return
+    setPaying(true)
+    try {
+      const r = await payStart.mutateAsync({ clientId, regime: 'Vat', amountPence: resultBoxes.box5 })
+      if (!mounted.current) return
+      if (r.opened) {
+        toast.success('HMRC’s payment page is open', { description: r.message })
+        followPayment(r.journey.id, pay.data?.pollScheduleMs ?? [])
+      } else {
+        toast.error('HMRC’s payment page wasn’t opened', { description: r.message })
+      }
+    } catch (err) {
+      toast.error('Pay now couldn’t be started', { description: errorMessage(err) })
+    } finally {
+      if (mounted.current) setPaying(false)
+    }
+  }
+
   const closable = step !== 'confirm' && step !== 'submitting'
 
   const common = {
@@ -555,6 +652,9 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
       setStep('amend')
     },
     result,
+    resultDirection,
+    refusal: step === 'refused' && result ? explainVatRefusal(result) : null,
+    payNow: payable ? { label: pay.data?.payNowLabel ?? PAY_NOW_WORDS, paying, onPay: () => void startPayment() } : null,
     checkOutcome: () => void checkOutcome(),
     checkingOutcome,
     closable,
