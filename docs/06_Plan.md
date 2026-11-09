@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `49b9091`; the app's code is as at `0491dd8` · **Last recorded pass:** 96, on `49b9091` (the full check of `feat/hmrc-licence-secret`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-settings-screen`, from the integration branch at `7562b77`; the app's code is as at `c782153` · **Last recorded pass:** 96, on `49b9091` (the full check of `feat/hmrc-licence-secret`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 65 of 178 done |
-| **All** | | **174 of 759 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 67 of 178 done |
+| **All** | | **176 of 759 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -173,7 +173,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 242 (135 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 242 (137 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -6225,14 +6225,26 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `test(integrations): cover the HMRC diagnostics and API log views`
   - Note: Added 21 renderer tests that draw DiagnosticsView and ApiLogView from their hooks over a fake bridge: today's figures, Test connection, the header check in its sandbox (Test API verdict and feedback) and production (Developer Hub link) forms, the deprecation dates in each form, and the API log's filters, states, paging and CSV export. Gates on cbba222: typecheck, lint, npm test 2,507 of 2,507 and electron-vite build pass; smoke not run, as only a test changed.
 
-- [ ] P8.17b Place the Diagnostics and API log views in Settings → HMRC
+- [x] P8.17b Place the Diagnostics and API log views in Settings → HMRC — aedd191
   - Why: C7.17; 07 §30.1 (*Diagnostics*, *API log*; section `hmrc`, managers and partners); a follow-up from P8.17 and P8.17a (batch 7): `DiagnosticsView` and `ApiLogView`, with `useHmrcDiagnostics()` and `useHmrcApiLog()` (`src/renderer/src/screens/hmrc/settings/`), are built and tested but drawn nowhere, because neither `HmrcSettingsView.tsx` nor `HmrcSection.tsx` was in P8.17's files.
-  - Files: `src/renderer/src/screens/settings/HmrcSection.tsx`, `tests/renderer/integrations/hmrc/diagnostics.test.tsx`, `e2e/smoke.mjs` (only if the views sit below its screenshot's fold)
+  - Files: `src/renderer/src/screens/settings/HmrcSection.tsx`, `tests/renderer/integrations/hmrc/diagnostics.test.tsx`, `tests/renderer/integrations/hmrc/settings.test.tsx` (the smoke shot is P8.17ba; see Split)
   - Depends on: P8.17a, P8.16a
-  - Acceptance: the thin `HmrcSection` draws `DiagnosticsView` from `useHmrcDiagnostics()` and `ApiLogView` from `useHmrcApiLog()` after `HmrcSettingsView`, in 07 §30.1's order, for managers and partners (the section's `minRole: 'manager'`, `src/renderer/src/screens/settings/sections.ts`); the container keeps no state of its own. The renderer test draws the section for a manager and for a partner and finds both views. `npm run smoke`, which visits every settings section (`e2e/smoke.mjs` step 4), reaches both views in Settings → HMRC and its screenshot shows them; if they are below the fold, the script scrolls to them (its third code file).
+  - Acceptance: the thin `HmrcSection` draws `DiagnosticsView` from `useHmrcDiagnostics()` and `ApiLogView` from `useHmrcApiLog()` after `HmrcSettingsView`, in 07 §30.1's order, for managers and partners (the section's `minRole: 'manager'`, `src/renderer/src/screens/settings/sections.ts`); the container keeps no state of its own. The renderer test draws the section for a manager and for a partner and finds both views. `npm run smoke`, which visits every settings section (`e2e/smoke.mjs` step 4), reaches Settings → HMRC with both views drawn and no console error; the screenshot that shows them is P8.17ba.
+  - Split: drawing the two views under the connection makes three alerts where `tests/renderer/integrations/hmrc/settings.test.tsx` found one when nothing answers their channels, so its retry test now picks the settings' own alert, and that file is this task's third; the smoke script's settings visit takes no screenshot of any section, so the shot of Settings → HMRC that shows both views is P8.17ba.
   - Verify: `npm test -- tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-settings-screen`
   - Commit: `feat(integrations): place the HMRC diagnostics and API log in Settings`
+  - Note: The Settings → HMRC container draws DiagnosticsView and ApiLogView from their hooks after HmrcSettingsView, in §30.1's order, keeping no state; tested for a manager and a partner, and the settings retry test now picks the settings' own alert. Gates on aedd191: typecheck, lint, npm test 2,695 of 2,695, electron-vite build and smoke pass. The smoke screenshot of the two views is split into P8.17ba.
+
+- [x] P8.17ba Show the HMRC diagnostics and API log in the smoke screenshots — 6fe7ae5
+  - Why: C7.17; 07 §30.1; split from P8.17b: `e2e/smoke.mjs` step 4 visits every settings section but screenshots none, so nothing shows that Settings → HMRC draws Diagnostics and the API log in the built app.
+  - Files: `e2e/smoke.mjs`
+  - Depends on: P8.17b
+  - Acceptance: after its visit of every settings section, `npm run smoke` opens Settings → HMRC, waits for `hmrc-diagnostics` and `hmrc-api-log` and for the section to settle, and saves a screenshot with each in view (scrolling the main panel to them when they are below the fold, for example `settings-hmrc-diagnostics.png` and `settings-hmrc-api-log.png` in `test-results/smoke/`); a view that never appears is a smoke problem, not a skipped shot.
+  - Verify: `npm run smoke`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `test(integrations): show the HMRC diagnostics and API log in the smoke screenshots`
+  - Note: The smoke run opens Settings → HMRC after its section visit, waits for Diagnostics and the API log, scrolls each into view and saves settings-hmrc-diagnostics.png and settings-hmrc-api-log.png. Gates on 6fe7ae5: typecheck, lint, npm test 2,695 of 2,695, electron-vite build and smoke pass.
 
 - [x] P8.18 Add the sandbox tool clients — 75f4476
   - Why: C7.18; 07 §26.2 item 5, §26.5
@@ -6296,14 +6308,15 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): add the HMRC sandbox tools`
   - Note: Added useSandboxTools() (the hmrcSandbox scenario picker, Create Test User and answering an authorisation request; hidden and calling nothing in a packaged build, a partner's only, sandbox only) and the visual-only SandboxToolsView, with tests of the development-only rule and each tool. Gates on 4e3d917: typecheck, lint, npm test 2,563 of 2,563, electron-vite build and smoke pass. The view has no mount point yet, as 07 names none.
 
-- [ ] P8.18f Place the sandbox tools in Settings → HMRC
+- [x] P8.18f Place the sandbox tools in Settings → HMRC — c782153
   - Why: C7.18c; 07 §26.5 (test tools in development builds only, against the sandbox), §30.1 (*Sandbox tools*, the place named when this task was filed), §30.7 (partners); a follow-up from P8.18c (batch 7): `SandboxToolsView` and `useSandboxTools()` (`src/renderer/src/screens/hmrc/sandbox/`) are built and tested but drawn nowhere, because 07 named no place for them.
-  - Files: `src/renderer/src/screens/settings/HmrcSection.tsx`, `tests/renderer/integrations/hmrc/sandbox.test.tsx`
+  - Files: `src/renderer/src/screens/settings/HmrcSection.tsx`, `tests/renderer/integrations/hmrc/sandbox.test.tsx`, `e2e/smoke.mjs` (added when built, so the smoke run shows it reaches the tools)
   - Depends on: P8.18c, P8.17b
   - Acceptance: `HmrcSection` draws `SandboxToolsView` from `useSandboxTools()` last, after the API log, as 07 §30.1's *Sandbox tools* row says. The hook already draws nothing and calls nothing in a copy installed from the installer, for anyone below partner, and against production, so the section adds no check of its own. The test draws the section in a copy run from source for a partner against the sandbox (tools shown), for a manager (not shown), against production (not shown) and in an installed copy (not shown, and no `hmrcSandbox.*` call made). `npm run smoke`, which runs from source, reaches them in Settings → HMRC when its user is a partner on the sandbox.
   - Verify: `npm test -- tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-settings-screen`
   - Commit: `feat(integrations): place the HMRC sandbox tools in Settings`
+  - Note: HmrcSection draws SandboxToolsView from useSandboxTools() last, after the API log; whether the copy runs from source is the settings' development flag (main's isPackaged, the same answer that opens the hmrcSandbox channels), so the built copy smoke runs shows the tools and an installed one draws and calls nothing; the partner and sandbox rules stay the hook's. A manager and production still see the card's one-line reason (the hook's not-partner and production states), with no tool and no hmrcSandbox call. Tested for a partner on the sandbox, a manager, production and an installed copy; smoke waits for the tools and saves settings-hmrc-sandbox-tools.png. Gates on c782153: typecheck, lint, npm test 2,699 of 2,699, electron-vite build and smoke pass.
 
 - [x] P8.19 Add the HMRC boundary tests — 75a64f4
   - Why: C7.19; 07 §26.1, §26.6, §31 item 4, OD-34

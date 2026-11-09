@@ -10,7 +10,8 @@
  *      Night (sidebar routes by clicking the sidebar, the rest by address,
  *      each waiting for the screen the router opens for it, so an old address
  *      it sends on is checked where it goes), plus Go to… (Ctrl+K);
- *   4. every client-file tab and every settings section;
+ *   4. every client-file tab and every settings section, with Settings → HMRC's
+ *      Diagnostics and API log each scrolled into view for a screenshot;
  *
  * failing on any console error or uncaught page error. Screenshots go to
  * test-results/smoke/. They show settled screens: Home is opened afresh
@@ -223,6 +224,29 @@ try {
     await page.locator('main h2', { hasText: section.title }).first().waitFor()
     await settled(`Settings → ${section.title}`)
     visited.push(`settings:${section.id}`)
+  }
+
+  // ── Settings → HMRC shows its Diagnostics, API log and Sandbox tools ─────
+  // The smoke user is a partner on the sandbox in a copy run from source, so the tools are drawn (07 §26.5).
+  step('Settings → HMRC: Diagnostics, API log and Sandbox tools')
+  await page.locator('[data-section="hmrc"]').click()
+  await page.locator('main h2', { hasText: 'HMRC' }).first().waitFor()
+  await settled('Settings → HMRC')
+  for (const [testId, name] of [
+    ['hmrc-diagnostics', 'settings-hmrc-diagnostics'],
+    ['hmrc-api-log', 'settings-hmrc-api-log'],
+    ['hmrc-sandbox-tools', 'settings-hmrc-sandbox-tools']
+  ]) {
+    const view = page.getByTestId(testId)
+    try {
+      await view.waitFor({ timeout: 8_000 })
+      // Below the fold, the main panel scrolls the view to its top before the shot.
+      await view.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      await shot(name)
+    } catch {
+      const label = { 'hmrc-diagnostics': 'Diagnostics', 'hmrc-api-log': 'API log', 'hmrc-sandbox-tools': 'Sandbox tools' }[testId]
+      problems.push(`Settings → HMRC didn’t draw its ${label}`)
+    }
   }
 
   // ── Settings → Appearance changes the theme ─────────────────────────────

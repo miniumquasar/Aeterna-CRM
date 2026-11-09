@@ -5,18 +5,22 @@
  * fraud-prevention header check in its sandbox form (HMRC's Test API) and its
  * production form (the Developer Hub link), the deprecation notices with their
  * dates, and the API log's filters, paging and CSV export. Each view is drawn
- * from its hook, as the HMRC section will draw it. Made-up data only, and
- * never a call to HMRC.
+ * from its hook, as the HMRC section draws it, and the section itself draws
+ * both after the connection, for a manager and for a partner. Made-up data
+ * only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { HmrcApiLogEntryInfo, HmrcApiLogPage, HmrcConnectionTest, HmrcDiagnostics, HmrcEnvironmentName, HmrcHeadersTest } from '@shared/contracts/hmrc'
+import type { HmrcApiLogEntryInfo, HmrcApiLogPage, HmrcConnectionStatus, HmrcConnectionTest, HmrcDiagnostics, HmrcEnvironmentName, HmrcHeadersTest, HmrcSettingsInfo } from '@shared/contracts/hmrc'
 import { Toaster, toast } from '@renderer/components/ui'
 import { DiagnosticsView } from '@renderer/screens/hmrc/settings/DiagnosticsView'
 import { ApiLogView } from '@renderer/screens/hmrc/settings/ApiLogView'
 import { HMRC_API_LOG_PAGE, HMRC_DEVELOPER_HUB_URL, useHmrcApiLog, useHmrcDiagnostics } from '@renderer/screens/hmrc/settings/useHmrcDiagnostics'
-import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
+import HmrcSection from '@renderer/screens/settings/HmrcSection'
+import { SETTINGS_SECTIONS } from '@renderer/screens/settings/sections'
+import { roleAtLeast } from '@shared/domain/roles'
+import { PARTNER, callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 function Diagnostics(): JSX.Element {
   return <DiagnosticsView {...useHmrcDiagnostics()} />
@@ -481,4 +485,40 @@ describe('the HMRC API log view', () => {
     expect(await screen.findByText('The HMRC API log couldn’t be saved')).toBeTruthy()
     expect(screen.getByText('The folder can’t be written to.')).toBeTruthy()
   })
+})
+
+describe('the HMRC section in Settings, with its Diagnostics and API log', () => {
+  const MANAGER = { id: 2, username: 'max.manager', name: 'Max Manager', role: 'manager' as const }
+  const sectionSettings: HmrcSettingsInfo = {
+    environment: 'sandbox',
+    sandbox: { clientId: 'sandbox-client-id', clientSecret: { set: true, hint: null } },
+    production: { clientId: null, clientSecret: { set: false, hint: null } },
+    canChange: false,
+    development: false
+  }
+  const sectionStatus: HmrcConnectionStatus = { environment: 'sandbox', connections: [], configured: true, canConnect: false, productionNeedsLicence: true, connecting: false }
+
+  for (const actor of [MANAGER, PARTNER]) {
+    it(`draws the connection, then Diagnostics, then the API log, for a ${actor.role}`, async () => {
+      expect(roleAtLeast(actor.role, SETTINGS_SECTIONS.find((s) => s.id === 'hmrc')?.minRole ?? 'partner')).toBe(true)
+      const fake = bridge({
+        'auth.status': () => ok({ setupNeeded: false, setupComplete: true, signedIn: true, actor, firmName: 'Alder & Birch LLP' }),
+        'hmrcConnection.settings': () => ok({ ...sectionSettings, canChange: actor.role === 'partner' }),
+        'hmrcConnection.status': () => ok({ ...sectionStatus, canConnect: actor.role === 'partner' }),
+        'hmrcConnection.diagnostics': () => ok(diagnostics({ requestsToday: 7 })),
+        'hmrcApiLog.list': () => ok(logPage([entry(1)]))
+      })
+      renderWithApp(<HmrcSection />)
+      const connection = await screen.findByTestId('hmrc-settings')
+      const diagnosticsView = await screen.findByTestId('hmrc-diagnostics')
+      const apiLog = await screen.findByTestId('hmrc-api-log')
+      expect(within(await screen.findByTestId('hmrc-today')).getByText('7')).toBeTruthy()
+      expect(await within(apiLog).findByTestId('hmrc-api-log-entries')).toBeTruthy()
+      // 07 §30.1's order: the connection, Diagnostics, then the API log.
+      expect(connection.compareDocumentPosition(diagnosticsView) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(diagnosticsView.compareDocumentPosition(apiLog) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(callsTo(fake, 'hmrcConnection.diagnostics').length).toBe(1)
+      expect(callsTo(fake, 'hmrcApiLog.list')).toEqual([UNFILTERED])
+    })
+  }
 })
