@@ -3,18 +3,23 @@
  * (sealed; tested before it is saved), the daily check of every live client
  * company, Check now, and the optional stream with its own key and the
  * streams to follow. Partners and managers change these; everyone sees
- * where things stand. Owned by the integrations domain.
+ * where things stand. Partners and managers also reach the Companies House
+ * watch screen from here: the Red flags and Not found tiles and See the red
+ * flags (07 §16.2, entry points). Owned by the integrations domain.
  */
 import { useState } from 'react'
-import { Check, KeyRound, Landmark, RefreshCw, Radio } from 'lucide-react'
+import { Check, KeyRound, Landmark, Radar, RefreshCw, Radio } from 'lucide-react'
 import { CH_STREAM_ENDPOINTS, CH_STREAM_LABELS, type ChStreamEndpoint, type ChSettings, type ChWatchStatus } from '@shared/contracts/integrations'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Banner } from '@renderer/components/system/Banner'
 import { Checkbox, GlassBadge, GlassButton, Loading, LoadProblem, Toggle, toast } from '@renderer/components/ui'
+import { roleAtLeast } from '@shared/domain/roles'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatDateTime, plural } from '@renderer/lib/format'
+import { navigate } from '@renderer/stores/router'
+import { useActor } from '@renderer/stores/session'
 
 export const CH_QUERIES = ['companiesHouse.settings', 'companiesHouse.status', 'companiesHouse.forClient', 'companiesHouse.changes'] as const
 
@@ -45,6 +50,9 @@ function StatusPanel({ s, canChange }: { s: ChWatchStatus; canChange: boolean })
     onError: (e) => toast.error('The check couldn’t start', { description: e.message })
   })
   const tone = s.tone === 'ok' ? 'success' : s.tone === 'attention' ? 'warning' : 'neutral'
+  // The watch screen is for managers and partners (routes.ts), so only they get the way there.
+  const actor = useActor()
+  const openWatch = roleAtLeast(actor?.role, 'manager') ? (): void => navigate('companiesHouseWatch') : undefined
   return (
     <section aria-labelledby="ch-status-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -60,13 +68,20 @@ function StatusPanel({ s, canChange }: { s: ChWatchStatus; canChange: boolean })
       </p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-4">
         <Stat label="Client companies" value={s.companies.toLocaleString('en-GB')} />
-        <Stat label="Red flags" value={s.redFlags.toLocaleString('en-GB')} tone={s.redFlags ? 'danger' : undefined} />
-        <Stat label="Not found" value={s.notFound.toLocaleString('en-GB')} tone={s.notFound ? 'warning' : undefined} />
+        <Stat label="Red flags" value={s.redFlags.toLocaleString('en-GB')} tone={s.redFlags ? 'danger' : undefined} onOpen={openWatch} testId="ch-tile-red-flags" />
+        <Stat label="Not found" value={s.notFound.toLocaleString('en-GB')} tone={s.notFound ? 'warning' : undefined} onOpen={openWatch} testId="ch-tile-not-found" />
         <Stat label="Last check" value={s.lastRun ? formatDateTime(s.lastRun.finishedAt) : 'Not yet'} />
       </dl>
       {s.running && (
         <div className="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-accent-soft" role="progressbar" aria-label="The check" aria-valuemin={0} aria-valuemax={s.running.total} aria-valuenow={s.running.done}>
           <div className="h-full rounded-full bg-accent-text" style={{ width: `${Math.max(2, (s.running.done / Math.max(1, s.running.total)) * 100)}%` }} />
+        </div>
+      )}
+      {openWatch && (
+        <div className="flex flex-wrap items-center gap-2" data-print="hide">
+          <GlassButton size="sm" variant="ghost" icon={Radar} onClick={openWatch} data-testid="ch-see-red-flags">
+            See the red flags
+          </GlassButton>
         </div>
       )}
       {canChange && (
@@ -81,11 +96,21 @@ function StatusPanel({ s, canChange }: { s: ChWatchStatus; canChange: boolean })
   )
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: 'danger' | 'warning' }): JSX.Element {
+/** One tile; with onOpen its figure is a button that opens the Companies House watch screen. */
+function Stat({ label, value, tone, onOpen, testId }: { label: string; value: string; tone?: 'danger' | 'warning'; onOpen?: () => void; testId?: string }): JSX.Element {
+  const colour = tone === 'danger' ? 'text-danger' : tone === 'warning' ? 'text-warning' : 'text-fg'
   return (
     <div>
       <dt className="text-fg-muted">{label}</dt>
-      <dd className={`tabular font-medium ${tone === 'danger' ? 'text-danger' : tone === 'warning' ? 'text-warning' : 'text-fg'}`}>{value}</dd>
+      <dd className={`tabular font-medium ${colour}`}>
+        {onOpen ? (
+          <button type="button" className="rounded-sm underline-offset-2 hover:underline focus-visible:underline" onClick={onOpen} aria-label={`${label}: ${value}. Open the Companies House watch`} data-testid={testId}>
+            {value}
+          </button>
+        ) : (
+          value
+        )}
+      </dd>
     </div>
   )
 }
