@@ -85,7 +85,34 @@
  *               history (`backfill`) is not a shadow look: the next look
  *               plans from every accepted obligation, history included. The
  *               ledger, the *explained* marks, the sign-off and the held
- *               changes are shadow.ts's.
+ *               changes are shadow.ts's. *
+ *   income tax  with an Income Tax fetch (`itsaFetch`) and Release 2 open
+ *               in the environment (incomeTaxAvailableIn, OD-31), a client
+ *               with an `MTD-IT` relationship (state ok, not enrolled or
+ *               no obligations) on a connected account is due by the same
+ *               four-hour rule, its last good Income Tax sync counted on its
+ *               own, and goes through the same phases, breaker and limits
+ *               as a unit of its own (07 §27.3, §27.5; P8.81). What is read
+ *               (plannedItsaCalls): this tax year's quarterly updates daily;
+ *               the tax return obligation weekly and daily through January
+ *               (last year's too until HMRC has it); the status for this
+ *               year and the years HMRC has set after it weekly, and daily
+ *               from 6 to 30 April; the businesses weekly, each listed one
+ *               read in full after the list. Only a main agent reads
+ *               Calculations and the Self Assessment account (the balance,
+ *               the payments, the penalties) weekly, the penalties daily
+ *               while points are above 0 or a late-payment penalty is
+ *               accruing; a supporting agent, or an agent type not yet
+ *               known, never calls them. `CLIENT_NOT_MTD_ENROLLED` sets the
+ *               relationship to `not_enrolled` and ends the client's calls;
+ *               404 `NO_OBLIGATIONS_FOUND` on the year's quarterly updates
+ *               sets it to `no_obligations` (every business reporting
+ *               annually), and an answer with obligations back to `ok`. The
+ *               breaker counts the Income Tax kinds (`mtd_update`,
+ *               `self_assessment`); Income Tax's filing grace, the end of the
+ *               next working day, is the planner's (decideHmrc, P8.80) and the
+ *               after-filing checks schedule.ts's. A second look with the
+ *               same answers changes nothing.
  */
 import type { SystemActor } from '../../../access/audit'
 import { raiseIssue, resolveIssue } from '../../../access/issues'
@@ -93,14 +120,22 @@ import { notify } from '../../../access/notify'
 import { isBusyError, type Db } from '../../../db/connection'
 import { appliedMigrations } from '../../../db/migrate'
 import { MIGRATIONS } from '../../../db/migrations'
-import { addDays, daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { addDays, compareDates, daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { readLease, LEASE_REFRESH_MS, type DataLease, type LeaseHolder } from '../../../app/lease'
 import { setSetting } from '../../../db/settings'
 import { regenerateDeadlines } from '../../../records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH, type VatApiClient } from '../apis/vat'
-import type { HmrcEnvironment } from '../config'
+import { BUSINESS_LIST_PATH, BUSINESS_PATH } from '../apis/itsa/business-details'
+import { CALCULATIONS_PATH, assertVersion8 } from '../apis/itsa/calculations'
+import { ITSA_STATUS_PATH, incomeTaxAvailableIn, isNotEnrolled, ninoOf, type ItsaApiClient } from '../apis/itsa/individual-details'
+import { QUARTERLY_OBLIGATIONS_PATH, TAX_RETURN_OBLIGATIONS_PATH, isNoObligations } from '../apis/itsa/obligations'
+import { BALANCE_PATH, PAYMENTS_PATH as SA_PAYMENTS_PATH, PENALTIES_PATH as SA_PENALTIES_PATH } from '../apis/itsa/sa-accounts'
+import type { HmrcApi, HmrcEnvironment } from '../config'
 import { HmrcCallError } from '../http/client'
+import { decryptField } from '../../../security/field-crypto'
+import { SEALED } from '../../../records/clients'
+import { MTD_INCOME_TAX_START, taxYearEnd, taxYearOf, taxYearStart } from '@shared/domain/deadlines'
 import { historicOpenDeadlines, notifyStillOpen, notifyVatPrompts } from '../notices'
 import { GROUP } from '../settings'
 import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts } from './facts'
@@ -121,7 +156,20 @@ import {
   type StopReason,
   type SyncTrigger
 } from './ledger'
-import { acceptClientSnapshots, discardUnfinished, holdSnapshots, parseBody, stageResponse, type StageResult, type StoredEndpoint } from './store'
+import {
+  acceptClientSnapshots,
+  businessKey,
+  discardUnfinished,
+  holdSnapshots,
+  parseBody,
+  requestKey,
+  stageResponse,
+  type HmrcService,
+  type ItsaEndpoint,
+  type StageResult,
+  type SnapshotEndpoint,
+  type VatEndpoint
+} from './store'
 
 /** Who the sync's changes are made by, in the audit log and on deadlines. */
 export const HMRC_ACTOR: SystemActor = Object.freeze({
@@ -188,7 +236,7 @@ export interface SyncRequest {
   vrn: string
   clientId: number
   runId: number
-  endpoint: StoredEndpoint
+  endpoint: VatEndpoint
   /** The query as sent. */
   query: Record<string, string | undefined>
   signal: AbortSignal
@@ -347,7 +395,7 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
 // ── What is read for a client (§27.5 "calls per client") ────────────────────
 
 export interface PlannedCall {
-  endpoint: StoredEndpoint
+  endpoint: VatEndpoint
   /** The query sent to HMRC. */
   send: Record<string, string | undefined>
   /** The query the snapshot is stored under (the dates are its window), so a day's move keeps one key. */
@@ -356,7 +404,7 @@ export interface PlannedCall {
 }
 
 /** When the endpoint last answered for the client: its newest snapshot, or its newest answered call in the API log. */
-function lastAnswered(db: Db, environment: HmrcEnvironment, clientId: number, endpoint: StoredEndpoint): number | null {
+function lastAnswered(db: Db, environment: HmrcEnvironment, clientId: number, endpoint: SnapshotEndpoint): number | null {
   const r = db
     .prepare(
       `SELECT max(at) AS at FROM (
@@ -389,7 +437,7 @@ export function plannedCalls(db: Db, environment: HmrcEnvironment, clientId: num
       window
     }
   ]
-  const weekly = (endpoint: StoredEndpoint): boolean => {
+  const weekly = (endpoint: SnapshotEndpoint): boolean => {
     const at = lastAnswered(db, environment, clientId, endpoint)
     return at === null || now.getTime() - at >= WEEK_MS
   }
@@ -432,6 +480,229 @@ export function historyCalls(now: Date): PlannedCall[] {
     to = addDays(from, -1)
   }
   return calls
+}
+
+// ── Income Tax (07 §27.3, §27.5; P8.81) ─────────────────────────────────────
+
+/** The kinds of deadline the Income Tax feed syncs (the breaker's "synced kinds" for an Income Tax client). */
+export const ITSA_SYNCED_KINDS: ReadonlySet<string> = new Set(['mtd_update', 'self_assessment'])
+
+/** The relationship states an Income Tax client is still read in: not signed up, or reporting annually, is checked again. */
+export const ITSA_READ_STATES = ['ok', 'not_enrolled', 'no_obligations'] as const
+export type ItsaReadState = (typeof ITSA_READ_STATES)[number]
+
+/** One Income Tax GET the sync makes. The NINO and `params` are path values only: never stored, never logged. */
+export interface ItsaSyncRequest {
+  environment: HmrcEnvironment
+  connectionId: number
+  nino: string
+  clientId: number
+  runId: number
+  endpoint: ItsaEndpoint
+  /** The path's other placeholders (`taxYear`, `businessId`). */
+  params: Record<string, string>
+  /** The query as sent. */
+  query: Record<string, string | undefined>
+  signal: AbortSignal
+}
+
+/**
+ * HMRC's answer to an Income Tax call: the body as text (`null` for
+ * "nothing held"), with `not_enrolled` for `CLIENT_NOT_MTD_ENROLLED` and
+ * `no_obligations` for 404 `NO_OBLIGATIONS_FOUND` (its body `null`).
+ */
+export interface ItsaSyncResponse extends SyncResponse {
+  outcome?: 'not_enrolled' | 'no_obligations' | null
+}
+
+export type ItsaSyncFetch = (r: ItsaSyncRequest) => Promise<ItsaSyncResponse>
+
+/** The API each Income Tax endpoint belongs to. */
+const ITSA_APIS: Readonly<Record<ItsaEndpoint, HmrcApi>> = {
+  [QUARTERLY_OBLIGATIONS_PATH]: 'obligations',
+  [TAX_RETURN_OBLIGATIONS_PATH]: 'obligations',
+  [ITSA_STATUS_PATH]: 'self-assessment-individual-details',
+  [BUSINESS_LIST_PATH]: 'business-details',
+  [BUSINESS_PATH]: 'business-details',
+  [CALCULATIONS_PATH]: 'individual-calculations',
+  [BALANCE_PATH]: 'self-assessment-accounts',
+  [SA_PAYMENTS_PATH]: 'self-assessment-accounts',
+  [SA_PENALTIES_PATH]: 'self-assessment-accounts'
+}
+
+/** The Income Tax sync's fetch through the HTTP client (a batch call, logged with the path template only); not signed up and no obligations are answers, not failures. */
+export function hmrcItsaSyncFetch(client: ItsaApiClient): ItsaSyncFetch {
+  return async (r) => {
+    if (r.endpoint === CALCULATIONS_PATH) assertVersion8()
+    try {
+      const res = await client.call({
+        api: ITSA_APIS[r.endpoint],
+        method: 'GET',
+        path: r.endpoint,
+        params: { nino: r.nino, ...r.params },
+        query: r.query,
+        connectionId: r.connectionId,
+        kind: 'batch',
+        userId: null,
+        clientId: r.clientId,
+        runId: r.runId,
+        signal: r.signal
+      })
+      return { body: res.nothingHeld || res.body === null ? 'null' : JSON.stringify(res.body), date: res.date ?? null }
+    } catch (err) {
+      if (isNotEnrolled(err)) return { body: 'null', outcome: 'not_enrolled' }
+      if (isNoObligations(err)) return { body: 'null', outcome: 'no_obligations' }
+      throw err
+    }
+  }
+}
+
+export interface DueItsaClient {
+  clientId: number
+  connectionId: number
+  /** The `MTD-IT` relationship whose state the look keeps. */
+  relationshipId: number
+  /** The NINO, opened for the request path only; never stored or logged. */
+  nino: string
+  /** Main or supporting; null until HMRC has confirmed it, which reads as supporting (nothing main-only is called). */
+  agentType: 'main' | 'supporting' | null
+  state: ItsaReadState
+  lastGood: string | null
+  /** 0: an Income Tax obligation due within 14 days or past due at HMRC; 2: never synced; 3: the rest. */
+  rank: 0 | 2 | 3
+}
+
+/** The Income Tax clients due in this look, in the order they are taken; none while Release 2 is shut in the environment (OD-31). */
+export function dueItsaClients(db: Db, environment: HmrcEnvironment, now: Date, o: DueOptions & { productionSubscribed?: boolean } = {}): DueItsaClient[] {
+  if (!incomeTaxAvailableIn(environment, o.productionSubscribed)) return []
+  const rows = db
+    .prepare(
+      `SELECT r.id AS relationshipId, r.client_id AS clientId, r.connection_id AS connectionId, r.agent_type AS agentType, r.state, c.nino_enc AS ninoEnc
+       FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
+       WHERE r.environment = ? AND r.service = 'MTD-IT' AND r.state IN (${ITSA_READ_STATES.map((x) => `'${x}'`).join(', ')}) AND k.status = 'connected' AND k.environment = r.environment
+       ORDER BY r.client_id, r.id`
+    )
+    .all(environment) as Array<{ relationshipId: number; clientId: number; connectionId: number; agentType: 'main' | 'supporting' | null; state: ItsaReadState; ninoEnc: string | null }>
+  const today = todayInLondon(now)
+  const soon = new Set(
+    (
+      db
+        .prepare(`SELECT DISTINCT client_id AS id FROM itsa_obligations WHERE environment = ? AND status = 'open' AND gone_since IS NULL AND due_date <= ?`)
+        .all(environment, addDays(today, SOON_DAYS)) as Array<{ id: number }>
+    ).map((r) => r.id)
+  )
+  const good = lastGoodSyncs(db, environment, 'MTD-IT')
+  const forced = new Set(o.due ?? [])
+  const only = o.only ? new Set(o.only) : null
+  const threshold = now.getTime() - (o.firstLook ? DUE_AFTER_START_MS : DUE_AFTER_MS)
+  const seen = new Set<number>()
+  const out: DueItsaClient[] = []
+  for (const r of rows) {
+    if (seen.has(r.clientId)) continue
+    seen.add(r.clientId)
+    if (only && !only.has(r.clientId)) continue
+    let nino: string
+    try {
+      nino = ninoOf({ connectionId: r.connectionId, nino: decryptField(r.ninoEnc, SEALED.clientNino) ?? '' })
+    } catch {
+      continue
+    }
+    const lastGood = good.get(r.clientId) ?? null
+    const due = forced.has(r.clientId) || (only?.has(r.clientId) ?? false) || lastGood === null || Date.parse(lastGood) <= threshold
+    if (!due) continue
+    out.push({
+      clientId: r.clientId,
+      connectionId: r.connectionId,
+      relationshipId: r.relationshipId,
+      nino,
+      agentType: r.agentType,
+      state: r.state,
+      lastGood,
+      rank: soon.has(r.clientId) ? 0 : lastGood === null ? 2 : 3
+    })
+  }
+  return out.sort((a, b) => a.rank - b.rank || (a.lastGood ?? '').localeCompare(b.lastGood ?? '') || a.clientId - b.clientId)
+}
+
+/** One Income Tax call a look makes. */
+export interface ItsaPlannedCall {
+  endpoint: ItsaEndpoint
+  /** The path's placeholders other than the NINO. */
+  params: Record<string, string>
+  /** The query sent to HMRC. */
+  send: Record<string, string | undefined>
+  /** The query the snapshot is stored under; `taxYear` names the year an answer is read for. */
+  key: Record<string, string | undefined>
+  window: { from: CivilDate; to: CivilDate } | null
+}
+
+/**
+ * The calls one look makes for one Income Tax client, in priority order
+ * (§27.5): this tax year's quarterly updates (daily; the year is a window
+ * fetched in full), the tax return obligation (weekly, daily through
+ * January; last year's too while it is an MTD year HMRC has not received),
+ * the status (weekly, daily from 6 to 30 April), the businesses list
+ * (weekly; each business's own read follows it, itsaBusinessCalls), then,
+ * for a main agent only, the penalties (weekly, daily while points are above
+ * 0 or a late-payment penalty is accruing), the balance and the payments
+ * (weekly) and the calculations (weekly). A supporting agent, or one whose
+ * type HMRC has not confirmed, reads none of the main-only four.
+ */
+export function plannedItsaCalls(db: Db, environment: HmrcEnvironment, clientId: number, agentType: 'main' | 'supporting' | null, now: Date): ItsaPlannedCall[] {
+  const today = todayInLondon(now)
+  const year = taxYearOf(today)
+  const from = taxYearStart(year)!
+  const to = taxYearEnd(year)!
+  const month = Number(today.slice(5, 7))
+  const day = Number(today.slice(8, 10))
+  const weekly = (endpoint: SnapshotEndpoint): boolean => {
+    const at = lastAnswered(db, environment, clientId, endpoint)
+    return at === null || now.getTime() - at >= WEEK_MS
+  }
+  const calls: ItsaPlannedCall[] = [{ endpoint: QUARTERLY_OBLIGATIONS_PATH, params: {}, send: { fromDate: from, toDate: to }, key: { taxYear: year }, window: { from, to } }]
+  if (month === 1 || weekly(TAX_RETURN_OBLIGATIONS_PATH)) {
+    const last = taxYearOf(addDays(from, -1))
+    const received = db
+      .prepare(`SELECT 1 FROM itsa_obligations WHERE client_id = ? AND environment = ? AND kind = 'tax_return' AND tax_year = ? AND status = 'fulfilled' AND gone_since IS NULL`)
+      .get(clientId, environment, last)
+    if (compareDates(taxYearEnd(last)!, MTD_INCOME_TAX_START) >= 0 && received === undefined) {
+      calls.push({ endpoint: TAX_RETURN_OBLIGATIONS_PATH, params: {}, send: { taxYear: last }, key: { taxYear: last }, window: null })
+    }
+    calls.push({ endpoint: TAX_RETURN_OBLIGATIONS_PATH, params: {}, send: { taxYear: year }, key: { taxYear: year }, window: null })
+  }
+  if ((month === 4 && day >= 6) || weekly(ITSA_STATUS_PATH)) {
+    calls.push({ endpoint: ITSA_STATUS_PATH, params: { taxYear: year }, send: { futureYears: 'true', history: 'false' }, key: { taxYear: year }, window: null })
+  }
+  if (weekly(BUSINESS_LIST_PATH)) calls.push({ endpoint: BUSINESS_LIST_PATH, params: {}, send: {}, key: {}, window: null })
+  if (agentType === 'main') {
+    const pen = db
+      .prepare('SELECT active_points AS points, lpp_estimated_pence AS accruing FROM sa_penalties WHERE client_id = ? AND environment = ?')
+      .get(clientId, environment) as { points: number; accruing: number } | undefined
+    if ((pen !== undefined && (pen.points > 0 || pen.accruing > 0)) || weekly(SA_PENALTIES_PATH)) calls.push({ endpoint: SA_PENALTIES_PATH, params: {}, send: {}, key: {}, window: null })
+    if (weekly(BALANCE_PATH)) calls.push({ endpoint: BALANCE_PATH, params: {}, send: { onlyOpenItems: 'true', calculateAccruedInterest: 'true' }, key: {}, window: null })
+    if (weekly(SA_PAYMENTS_PATH)) calls.push({ endpoint: SA_PAYMENTS_PATH, params: {}, send: {}, key: {}, window: null })
+    if (weekly(CALCULATIONS_PATH)) calls.push({ endpoint: CALCULATIONS_PATH, params: { taxYear: year }, send: {}, key: { taxYear: year }, window: null })
+  }
+  return calls
+}
+
+/** Each business a list answer names, read in full: stored under its digest, never its id (store.ts businessKey). */
+export function itsaBusinessCalls(listBody: string): ItsaPlannedCall[] {
+  try {
+    const p = parseBody(BUSINESS_LIST_PATH, listBody)
+    if (p.endpoint !== BUSINESS_LIST_PATH) return []
+    return p.businesses.map((b) => ({ endpoint: BUSINESS_PATH, params: { businessId: b.businessId }, send: {}, key: { business: businessKey(b.businessId) }, window: null }))
+  } catch {
+    // A list the parser refuses is stored rejected; nothing is read from it.
+    return []
+  }
+}
+
+/** Keeps the relationship's state as this look found it; true when it changed. Inside the caller's transaction. */
+function keepItsaState(db: Db, relationshipId: number, state: ItsaReadState | null, now: Date): boolean {
+  if (state === null) return false
+  const at = now.toISOString()
+  return db.prepare('UPDATE hmrc_relationships SET state = ?, state_since = ?, updated_at = ? WHERE id = ? AND state <> ?').run(state, at, at, relationshipId, state).changes > 0
 }
 
 // ── Measuring and applying a client's plan ──────────────────────────────────
@@ -479,7 +750,7 @@ export interface Measure {
   openSynced: number
 }
 
-function compare(before: Captured, after: Captured): Measure {
+function compare(before: Captured, after: Captured, kinds: ReadonlySet<string> = SYNCED_KINDS): Measure {
   const counts = noSteps()
   const diff: DiffEntry[] = []
   let destructive = 0
@@ -497,7 +768,7 @@ function compare(before: Captured, after: Captured): Measure {
     })
   }
   for (const [id, b] of before.rows) {
-    const synced = SYNCED_KINDS.has(b.kind)
+    const synced = kinds.has(b.kind)
     if (b.status === 'open' && synced) openSynced++
     const a = after.rows.get(id)
     if (a === undefined) {
@@ -547,32 +818,48 @@ function compare(before: Captured, after: Captured): Measure {
   return { counts, diff, destructive, openSynced }
 }
 
+/** How one client's plan is applied or measured: VAT's kinds and notices by default; an Income Tax unit names its kinds and the relationship state the look found. */
+export interface ApplyOptions {
+  kinds?: ReadonlySet<string>
+  itsa?: { relationshipId: number; state: ItsaReadState | null } | null
+}
+
 /** Accepts one client's snapshots and works its deadlines out again; inside the caller's transaction. */
-function applyClient(db: Db, environment: HmrcEnvironment, clientId: number, results: readonly StageResult[], now: Date, notices: boolean): Measure {
+function applyClient(
+  db: Db,
+  environment: HmrcEnvironment,
+  clientId: number,
+  results: readonly StageResult[],
+  now: Date,
+  notices: boolean,
+  o: ApplyOptions = {}
+): Measure & { stateChanged: boolean } {
   const before = capture(db, clientId)
+  const vat = !o.itsa
   // The rows still historic before the plan: one it brings back from history tells the assignee (hmrc.stillOpen, P8.61a).
-  const historic = notices ? historicOpenDeadlines(db, clientId) : new Set<number>()
+  const historic = notices && vat ? historicOpenDeadlines(db, clientId) : new Set<number>()
+  const stateChanged = o.itsa ? keepItsaState(db, o.itsa.relationshipId, o.itsa.state, now) : false
   acceptClientSnapshots(db, { environment, clientId, results, now })
   regenerateDeadlines(db, clientId, {
     actor: HMRC_ACTOR,
     now,
     trigger: 'sync'
   })
-  if (notices) {
+  if (notices && vat) {
     notifyVatPrompts(db, environment, clientId, now)
     notifyStillOpen(db, environment, clientId, historic, now)
   }
-  return compare(before, capture(db, clientId))
+  return { ...compare(before, capture(db, clientId), o.kinds ?? SYNCED_KINDS), stateChanged }
 }
 
 const ROLLBACK = new Error('dry run')
 
 /** The client's plan worked out and measured in a transaction that is rolled back: nothing is written. */
-export function dryRun(db: Db, environment: HmrcEnvironment, clientId: number, results: readonly StageResult[], now: Date): Measure {
+export function dryRun(db: Db, environment: HmrcEnvironment, clientId: number, results: readonly StageResult[], now: Date, o: ApplyOptions = {}): Measure {
   let out: Measure | null = null
   try {
     db.transaction(() => {
-      out = applyClient(db, environment, clientId, results, now, false)
+      out = applyClient(db, environment, clientId, results, now, false, o)
       throw ROLLBACK
     })()
   } catch (err) {
@@ -628,7 +915,14 @@ export interface SyncDeps {
   /** The health gate; databaseHealth with the shipped migrations. */
   health?: (db: Db) => string | null
   /** The breaker's measure of one client's plan; dryRun. */
-  measure?: (db: Db, environment: HmrcEnvironment, clientId: number, results: readonly StageResult[], now: Date) => Pick<Measure, 'destructive' | 'openSynced'> & Partial<Measure>
+  measure?: (db: Db, environment: HmrcEnvironment, clientId: number, results: readonly StageResult[], now: Date, o?: ApplyOptions) => Pick<Measure, 'destructive' | 'openSynced'> & Partial<Measure>
+  /**
+   * The Income Tax fetch (hmrcItsaSyncFetch); left out, the look reads VAT
+   * only. Income Tax is read only where Release 2 is open (OD-31).
+   */
+  itsaFetch?: ItsaSyncFetch
+  /** For tests: whether the production application is subscribed to Income Tax (config.ts by default). */
+  productionSubscribed?: boolean
   pcName?: string
   appVersion?: string
   /**
@@ -666,12 +960,34 @@ interface Stop {
   message: string | null
 }
 
+/** One client and service a look reads: a VAT client, or an Income Tax one (P8.81). */
+type Unit = ({ service: 'MTD-VAT' } & DueClient) | ({ service: 'MTD-IT' } & DueItsaClient)
+
+/** One call of a unit, whatever its service: what is stored, and how it is fetched. */
+interface Step {
+  endpoint: SnapshotEndpoint
+  key: Record<string, string | undefined>
+  window: { from: CivilDate; to: CivilDate } | null
+  /** For an Income Tax call, the call itself (its business reads follow a list). */
+  itsa: ItsaPlannedCall | null
+  /** For a VAT call, the query sent. */
+  send: Record<string, string | undefined>
+}
+
 interface Staged {
-  client: DueClient
+  unit: Unit
   results: StageResult[]
   calls: number
   obligationsSeen: number
+  /** The Income Tax relationship state the answers gave; null when none said (or a VAT unit). */
+  itsaState: ItsaReadState | null
 }
+
+const unitOptions = (u: Unit, state: ItsaReadState | null): ApplyOptions =>
+  u.service === 'MTD-IT' ? { kinds: ITSA_SYNCED_KINDS, itsa: { relationshipId: u.relationshipId, state } } : {}
+
+const vatStep = (c: PlannedCall): Step => ({ endpoint: c.endpoint, key: c.key, window: c.window, itsa: null, send: c.send })
+const itsaStep = (c: ItsaPlannedCall): Step => ({ endpoint: c.endpoint, key: c.key, window: c.window, itsa: c, send: c.send })
 
 const interval = (fn: () => void, ms: number): { stop: () => void } => {
   const timer = setInterval(fn, ms)
@@ -683,13 +999,14 @@ const add = (t: StepCounts, c: StepCounts): void => {
   for (const k of Object.keys(c) as Array<keyof StepCounts>) t[k] += c[k]
 }
 
-function obligationsSeen(bodies: ReadonlyArray<{ endpoint: StoredEndpoint; body: string }>): number {
+function obligationsSeen(bodies: ReadonlyArray<{ endpoint: SnapshotEndpoint; body: string; key?: string }>): number {
   const keys = new Set<string>()
   for (const b of bodies) {
-    if (b.endpoint !== OBLIGATIONS_PATH) continue
+    if (b.endpoint !== OBLIGATIONS_PATH && b.endpoint !== QUARTERLY_OBLIGATIONS_PATH && b.endpoint !== TAX_RETURN_OBLIGATIONS_PATH) continue
     try {
-      const p = parseBody(OBLIGATIONS_PATH, b.body)
+      const p = parseBody(b.endpoint, b.body, b.key ?? '')
       if (p.endpoint === OBLIGATIONS_PATH) for (const o of p.obligations) keys.add(o.periodKey)
+      if (p.endpoint === QUARTERLY_OBLIGATIONS_PATH || p.endpoint === TAX_RETURN_OBLIGATIONS_PATH) for (const o of p.obligations) keys.add(`itsa|${o.kind}|${o.businessId ?? o.taxYear}|${o.periodEnd}`)
     } catch {
       // A body the parser refuses is stored rejected; it sees nothing.
     }
@@ -701,24 +1018,33 @@ function obligationsSeen(bodies: ReadonlyArray<{ endpoint: StoredEndpoint; body:
 export const REJECTED_KIND = 'hmrc_response_rejected'
 
 /** What each stored endpoint is called, in a key and to a person. Never an identifier. */
-const ENDPOINT_NAMES: Record<StoredEndpoint, { key: string; label: string }> = {
+const ENDPOINT_NAMES: Record<SnapshotEndpoint, { key: string; label: string }> = {
   [OBLIGATIONS_PATH]: { key: 'obligations', label: 'VAT obligations' },
   [LIABILITIES_PATH]: { key: 'liabilities', label: 'liabilities' },
   [PAYMENTS_PATH]: { key: 'payments', label: 'payments' },
   [PENALTIES_PATH]: { key: 'penalties', label: 'penalties' },
-  [INFORMATION_PATH]: { key: 'information', label: 'customer information' }
+  [INFORMATION_PATH]: { key: 'information', label: 'customer information' },
+  [QUARTERLY_OBLIGATIONS_PATH]: { key: 'itsa-quarterly', label: 'Income Tax quarterly updates' },
+  [TAX_RETURN_OBLIGATIONS_PATH]: { key: 'itsa-tax-return', label: 'Income Tax tax return obligation' },
+  [ITSA_STATUS_PATH]: { key: 'itsa-status', label: 'Making Tax Digital for Income Tax status' },
+  [BUSINESS_LIST_PATH]: { key: 'itsa-businesses', label: 'Income Tax businesses' },
+  [BUSINESS_PATH]: { key: 'itsa-business', label: 'Income Tax business details' },
+  [CALCULATIONS_PATH]: { key: 'itsa-calculations', label: 'Income Tax calculations' },
+  [BALANCE_PATH]: { key: 'sa-balance', label: 'Self Assessment balance' },
+  [SA_PAYMENTS_PATH]: { key: 'sa-payments', label: 'Self Assessment payments' },
+  [SA_PENALTIES_PATH]: { key: 'sa-penalties', label: 'Income Tax penalties' }
 }
 
 /** The dedupe key of a client's unreadable-answer issue for one endpoint; outside the `hmrc:<clientId>:` prefix applyFacts resolves. */
-export const rejectedIssueKey = (clientId: number, endpoint: StoredEndpoint): string => `hmrc-sync:${clientId}:rejected:${ENDPOINT_NAMES[endpoint].key}`
+export const rejectedIssueKey = (clientId: number, endpoint: SnapshotEndpoint): string => `hmrc-sync:${clientId}:rejected:${ENDPOINT_NAMES[endpoint].key}`
 
 /** The issue's title: no VRN, period key, amount or body (07 §29.9). */
-export const rejectedIssueTitle = (endpoint: StoredEndpoint): string =>
+export const rejectedIssueTitle = (endpoint: SnapshotEndpoint): string =>
   `HMRC’s ${ENDPOINT_NAMES[endpoint].label} for this client couldn’t be read, so the last good answer is still used. It is tried again at the next look.`
 
 /** Raises one issue per endpoint whose answer this look stored rejected; inside the caller's transaction. */
 function raiseRejected(db: Db, clientId: number, results: readonly StageResult[], now: Date): void {
-  const seen = new Set<StoredEndpoint>()
+  const seen = new Set<SnapshotEndpoint>()
   for (const r of results) {
     if (r.outcome !== 'rejected' || seen.has(r.endpoint)) continue
     seen.add(r.endpoint)
@@ -748,7 +1074,7 @@ function raiseRejected(db: Db, clientId: number, results: readonly StageResult[]
 function resolveReadable(db: Db, clientId: number, results: readonly StageResult[], now: Date): void {
   const rejected = new Set(results.filter((r) => r.outcome === 'rejected').map((r) => r.endpoint))
   const state = db.prepare('SELECT state FROM hmrc_snapshots WHERE id = ?')
-  const done = new Set<StoredEndpoint>()
+  const done = new Set<SnapshotEndpoint>()
   for (const r of results) {
     if (r.outcome === 'rejected' || rejected.has(r.endpoint) || done.has(r.endpoint)) continue
     if ((state.get(r.snapshotId) as { state: string } | undefined)?.state !== 'accepted') continue
@@ -868,9 +1194,20 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
   const progressed = (): void => report({ done: totals.clientsDone, total: totals.clientsDue })
 
   const phases = async (): Promise<void> => {
-    const due = dueClients(db, environment, now(), input)
+    const at0 = now()
+    const units: Unit[] = dueClients(db, environment, at0, input).map((c) => ({ service: 'MTD-VAT' as const, ...c }))
+    // Income Tax (P8.81): its own units, after VAT's of the same rank; never in the first connection's history look.
+    if (deps.itsaFetch && input.trigger !== 'backfill') {
+      const itsa = dueItsaClients(db, environment, at0, { ...input, productionSubscribed: deps.productionSubscribed })
+      for (const c of itsa) units.push({ service: 'MTD-IT', ...c })
+      units.sort((a, b) => a.rank - b.rank || (a.lastGood ?? '').localeCompare(b.lastGood ?? '') || a.clientId - b.clientId || (a.service === b.service ? 0 : a.service === 'MTD-VAT' ? -1 : 1))
+    }
+    const due = units
     totals.clientsDue = due.length
     progressed()
+    const putOffOnce = (id: number): void => {
+      if (!putOff.includes(id)) putOff.push(id)
+    }
 
     // ── Phase 1: every due client's calls; its responses stored pending ──
     const startedAt = now().getTime()
@@ -891,40 +1228,59 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         stopWith('time_limit')
         break
       }
-      let calls = input.trigger === 'backfill' ? historyCalls(now()) : plannedCalls(db, environment, c.clientId, now())
-      if (input.trigger !== 'backfill') {
-        const room = CLIENT_DAY_CALLS - (spent.get(c.clientId) ?? 0)
-        calls = room >= 2 ? calls.slice(0, room) : []
-      }
-      if (calls.length === 0) {
-        putOff.push(c.clientId)
+      let steps: Step[] =
+        c.service === 'MTD-IT'
+          ? plannedItsaCalls(db, environment, c.clientId, c.agentType, now()).map(itsaStep)
+          : (input.trigger === 'backfill' ? historyCalls(now()) : plannedCalls(db, environment, c.clientId, now())).map(vatStep)
+      const room = input.trigger === 'backfill' ? Infinity : CLIENT_DAY_CALLS - (spent.get(c.clientId) ?? 0)
+      if (input.trigger !== 'backfill') steps = room >= (c.service === 'MTD-VAT' ? 2 : 1) ? steps.slice(0, room) : []
+      if (steps.length === 0) {
+        putOffOnce(c.clientId)
         continue
       }
-      if (totals.calls + calls.length > LOOK_MAX_CALLS) {
+      if (totals.calls + steps.length > LOOK_MAX_CALLS) {
         stopWith('call_limit')
         break
       }
-      const bodies: Array<{ call: PlannedCall; body: string }> = []
+      const bodies: Array<{ step: Step; body: string }> = []
       let made = 0
       let failure: { code: string; serverError: boolean } | null = null
-      for (const call of calls) {
+      let itsaState: ItsaReadState | null = null
+      let notEnrolled = false
+      for (let i = 0; i < steps.length; i++) {
+        const step = steps[i]
         if (halted() || !leaseHeld()) break
         const wait = lastCall + PACE_MS - now().getTime()
         if (wait > 0) await sleep(wait)
         if (halted() || !leaseHeld()) break
-        let res: SyncResponse
+        let res: ItsaSyncResponse
         lastCall = now().getTime()
         try {
-          res = await deps.fetch({
-            environment,
-            connectionId: c.connectionId,
-            vrn: c.vrn,
-            clientId: c.clientId,
-            runId,
-            endpoint: call.endpoint,
-            query: call.send,
-            signal: abort.signal
-          })
+          if (c.service === 'MTD-IT') {
+            const call = step.itsa!
+            res = await deps.itsaFetch!({
+              environment,
+              connectionId: c.connectionId,
+              nino: c.nino,
+              clientId: c.clientId,
+              runId,
+              endpoint: call.endpoint,
+              params: call.params,
+              query: call.send,
+              signal: abort.signal
+            })
+          } else {
+            res = await deps.fetch({
+              environment,
+              connectionId: c.connectionId,
+              vrn: c.vrn,
+              clientId: c.clientId,
+              runId,
+              endpoint: step.endpoint as VatEndpoint,
+              query: step.send,
+              signal: abort.signal
+            })
+          }
         } catch (err) {
           made++
           if (halted()) break
@@ -961,9 +1317,25 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
           }
           if (skew > SKEW_WARN_MS) warning = CLOCK_WARNING
         }
-        bodies.push({ call, body: res.body })
+        if (c.service === 'MTD-IT') {
+          // Not signed up: the relationship says so, and nothing more is read for the client (§27.3).
+          if (res.outcome === 'not_enrolled') {
+            itsaState = 'not_enrolled'
+            notEnrolled = true
+            break
+          }
+          if (step.endpoint === QUARTERLY_OBLIGATIONS_PATH) itsaState = res.outcome === 'no_obligations' ? 'no_obligations' : 'ok'
+          if (step.endpoint === BUSINESS_LIST_PATH) {
+            const reads = itsaBusinessCalls(res.body).map(itsaStep)
+            steps.splice(i + 1, 0, ...reads)
+            if (steps.length > room) steps = steps.slice(0, room)
+            if (totals.calls + steps.length > LOOK_MAX_CALLS) steps = steps.slice(0, Math.max(i + 1, LOOK_MAX_CALLS - totals.calls))
+          }
+        }
+        bodies.push({ step, body: res.body })
       }
       totals.calls += made
+      spent.set(c.clientId, (spent.get(c.clientId) ?? 0) + made)
       if (halted()) break
       if (current()?.reason === 'read_only' || clock) {
         if (made > 0)
@@ -971,19 +1343,19 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
             runId,
             environment,
             clientId: c.clientId,
-            service: 'MTD-VAT',
+            service: c.service,
             outcome: 'stopped',
             calls: made,
             obligationsSeen: 0
           })
         break
       }
-      if (failure !== null || bodies.length < calls.length) {
+      if (failure !== null || (!notEnrolled && bodies.length < steps.length)) {
         writeClientResult(db, {
           runId,
           environment,
           clientId: c.clientId,
-          service: 'MTD-VAT',
+          service: c.service,
           outcome: 'failed',
           errorCode: failure?.code ?? 'STOPPED',
           calls: made,
@@ -996,6 +1368,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       }
       try {
         const at = now()
+        const service: HmrcService = c.service
         const results = db.transaction(() => {
           const stored = bodies.map((b) =>
             stageResponse(
@@ -1003,11 +1376,11 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               {
                 environment,
                 clientId: c.clientId,
-                service: 'MTD-VAT',
+                service,
                 runId,
-                endpoint: b.call.endpoint,
-                query: b.call.key,
-                window: b.call.window,
+                endpoint: b.step.endpoint,
+                query: b.step.key,
+                window: b.step.window,
                 body: b.body
               },
               at
@@ -1017,44 +1390,45 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
           return stored
         })()
         staged.push({
-          client: c,
+          unit: c,
           results,
           calls: made,
-          obligationsSeen: obligationsSeen(bodies.map((b) => ({ endpoint: b.call.endpoint, body: b.body })))
+          obligationsSeen: obligationsSeen(bodies.map((b) => ({ endpoint: b.step.endpoint, body: b.body, key: requestKey(b.step.key) }))),
+          itsaState
         })
       } catch (err) {
         if (!isBusyError(err)) throw err
-        putOff.push(c.clientId)
+        putOffOnce(c.clientId)
       }
     }
-    for (; next < due.length; next++) if (!putOff.includes(due[next].clientId)) putOff.push(due[next].clientId)
+    for (; next < due.length; next++) putOffOnce(due[next].clientId)
 
     if (halted() || current()?.reason === 'read_only' || clock) {
-      for (const s of staged) putOff.push(s.client.clientId)
+      for (const s of staged) putOffOnce(s.unit.clientId)
       return
     }
 
     // ── The breaker: the look's destructive steps, before anything applies ──
     const measure = deps.measure ?? dryRun
-    const measured = new Map<number, ReturnType<NonNullable<SyncDeps['measure']>>>()
+    const measured = new Map<Staged, ReturnType<NonNullable<SyncDeps['measure']>>>()
     let destructive = 0
     let open = 0
     for (const s of [...staged]) {
       try {
-        const m = measure(db, environment, s.client.clientId, s.results, now())
-        measured.set(s.client.clientId, m)
+        const m = measure(db, environment, s.unit.clientId, s.results, now(), unitOptions(s.unit, s.itsaState))
+        measured.set(s, m)
         destructive += m.destructive
         open += m.openSynced
       } catch (err) {
         if (!isBusyError(err)) throw err
         staged.splice(staged.indexOf(s), 1)
-        putOff.push(s.client.clientId)
+        putOffOnce(s.unit.clientId)
       }
     }
     runHeld = destructive > RUN_MAX_STEPS || (destructive > 0 && destructive > RUN_MAX_SHARE * open)
     if (runHeld) {
       for (const s of staged) {
-        const m = measured.get(s.client.clientId)!
+        const m = measured.get(s)!
         const ids = s.results.filter((r) => r.outcome === 'pending').map((r) => r.snapshotId)
         db.transaction(() => {
           holdSnapshots(db, ids, now())
@@ -1062,8 +1436,8 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
           writeClientResult(db, {
             runId,
             environment,
-            clientId: s.client.clientId,
-            service: 'MTD-VAT',
+            clientId: s.unit.clientId,
+            service: s.unit.service,
             outcome: 'held',
             calls: s.calls,
             obligationsSeen: s.obligationsSeen,
@@ -1074,7 +1448,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         totals.held += m.destructive
         totals.clientsDone++
         progressed()
-        held.push(s.client.clientId)
+        if (!held.includes(s.unit.clientId)) held.push(s.unit.clientId)
       }
       return
     }
@@ -1085,30 +1459,30 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
     for (let i = 0; i < staged.length; i++) {
       const s = staged[i]
       if (halted()) {
-        for (const r of staged.slice(i)) putOff.push(r.client.clientId)
+        for (const r of staged.slice(i)) putOffOnce(r.unit.clientId)
         break
       }
       if (readOnly()) {
         stopWith('read_only', READ_ONLY_MESSAGE)
-        for (const r of staged.slice(i)) putOff.push(r.client.clientId)
+        for (const r of staged.slice(i)) putOffOnce(r.unit.clientId)
         break
       }
       if (!leaseHeld()) {
-        for (const r of staged.slice(i)) putOff.push(r.client.clientId)
+        for (const r of staged.slice(i)) putOffOnce(r.unit.clientId)
         break
       }
-      const id = s.client.clientId
+      const id = s.unit.clientId
       try {
         const m = db.transaction(() => {
-          const m = applyClient(db, environment, id, s.results, now(), true)
+          const m = applyClient(db, environment, id, s.results, now(), true, unitOptions(s.unit, s.itsaState))
           resolveReadable(db, id, s.results, now())
-          const unchanged = s.results.every((r) => r.outcome === 'unchanged') && m.diff.length === 0 && Object.values(m.counts).every((n) => n === 0)
-          const differences = shadow ? shadowPlan(db, environment, id, now()) : null
+          const unchanged = !m.stateChanged && s.results.every((r) => r.outcome === 'unchanged') && m.diff.length === 0 && Object.values(m.counts).every((n) => n === 0)
+          const differences = shadow && s.unit.service === 'MTD-VAT' ? shadowPlan(db, environment, id, now()) : null
           writeClientResult(db, {
             runId,
             environment,
             clientId: id,
-            service: 'MTD-VAT',
+            service: s.unit.service,
             outcome: differences !== null ? 'shadow' : unchanged ? 'unchanged' : 'applied',
             calls: s.calls,
             obligationsSeen: s.obligationsSeen,
@@ -1120,10 +1494,10 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         add(totals, m.counts)
         totals.clientsDone++
         progressed()
-        applied.push(id)
+        if (!applied.includes(id)) applied.push(id)
       } catch (err) {
         if (!isBusyError(err)) throw err
-        putOff.push(id)
+        putOffOnce(id)
       }
       // Between clients, so a resume or a lost lease is seen before the next transaction.
       await sleep(0)

@@ -43,8 +43,29 @@
  *               are deleted (OD-44). Pending snapshots are left to the start.
  *
  * Nothing here calls HMRC: the sync service (P8.58) makes the calls and
- * hands the bodies in. Only VAT (MTD) endpoints are read so far; Income Tax
- * joins with its own tables (1224 onwards).
+ * hands the bodies in.
+ *
+ *   income tax  the Income Tax (MTD) endpoints (07 §27.2 rows 1224 to 1229,
+ *               §27.3; P8.81) go through the same two phases, under
+ *               service `MTD-IT`, each read by its API client's own parser:
+ *               the status per tax year (`itsa_status`; a year HMRC leaves
+ *               out keeps its row), the businesses (`itsa_businesses`: the
+ *               list replaces the client's set, each business's own read
+ *               fills its row; a business read is stored under
+ *               `business=<letters>`, a keyed digest of HMRC's id, since a
+ *               request key never holds six digits in a row), the quarterly
+ *               updates for a tax year and the year's tax return
+ *               (`itsa_obligations`, never deleted: the tax year's quarterly
+ *               answer is a window fetched in full, so a quarter it no
+ *               longer lists gets `gone_since`, and so does a tax return its
+ *               year's answer no longer lists), the calculations listed
+ *               (`itsa_calculations`), the Self Assessment balance and
+ *               payments (`sa_account_snapshots`) and the penalties
+ *               (`sa_penalties`). A request key's `taxYear` is the year the
+ *               parser reads the answer for. HMRC's `NO_OBLIGATIONS_FOUND`
+ *               arrives as `null`, nothing held. Which client is read for
+ *               what (a supporting agent never reads Calculations or the SA
+ *               account) is the sync service's gate.
  */
 import { createHash } from 'node:crypto'
 import { isCivilDate, type CivilDate } from '@shared/domain/dates'
@@ -68,13 +89,69 @@ import {
   type VatPayment,
   type VatPenalties
 } from '../apis/vat'
+import {
+  BUSINESS_LIST_PATH,
+  BUSINESS_PATH,
+  readBusiness,
+  readSummary as readBusinessSummary,
+  type ItsaBusiness,
+  type ItsaBusinessSummary
+} from '../apis/itsa/business-details'
+import { CALCULATIONS_PATH, readCalculations, type ItsaCalculationListed } from '../apis/itsa/calculations'
+import { ITSA_STATUS_PATH, ItsaAnswerError, readStatuses, type ItsaYearStatusRead } from '../apis/itsa/individual-details'
+import { QUARTERLY_OBLIGATIONS_PATH, TAX_RETURN_OBLIGATIONS_PATH, readQuarterly, readTaxReturn, type ItsaObligationRead } from '../apis/itsa/obligations'
+import {
+  BALANCE_PATH,
+  PAYMENTS_PATH as SA_PAYMENTS_PATH,
+  PENALTIES_PATH as SA_PENALTIES_PATH,
+  readBalance,
+  readPayments as readSaPayments,
+  readPenalties as readSaPenalties,
+  type SaBalance,
+  type SaPayment,
+  type SaPaymentsSummary,
+  type SaPenalties,
+  type SaTransaction
+} from '../apis/itsa/sa-accounts'
 
 /** The version of the parsers below; a change to what any of them reads gets a new one, and the stored bodies are read again. */
 export const PARSER_VERSION = 'vat-1.0/1'
 
-/** The endpoints the store can read, by HMRC's path template. */
+/** The VAT (MTD) endpoints the store can read, by HMRC's path template. */
 export const STORED_ENDPOINTS = [OBLIGATIONS_PATH, LIABILITIES_PATH, PAYMENTS_PATH, PENALTIES_PATH, INFORMATION_PATH] as const
+/** The Income Tax (MTD) endpoints the store can read (P8.81). */
+export const ITSA_ENDPOINTS = [
+  QUARTERLY_OBLIGATIONS_PATH,
+  TAX_RETURN_OBLIGATIONS_PATH,
+  ITSA_STATUS_PATH,
+  BUSINESS_LIST_PATH,
+  BUSINESS_PATH,
+  CALCULATIONS_PATH,
+  BALANCE_PATH,
+  SA_PAYMENTS_PATH,
+  SA_PENALTIES_PATH
+] as const
+/** Every endpoint the store can read, VAT's and Income Tax's, by HMRC's path template. */
+export const SNAPSHOT_ENDPOINTS = [...STORED_ENDPOINTS, ...ITSA_ENDPOINTS] as const
+/** A VAT (MTD) endpoint. */
 export type StoredEndpoint = (typeof STORED_ENDPOINTS)[number]
+export type VatEndpoint = StoredEndpoint
+export type ItsaEndpoint = (typeof ITSA_ENDPOINTS)[number]
+/** Any endpoint the store reads. */
+export type SnapshotEndpoint = (typeof SNAPSHOT_ENDPOINTS)[number]
+
+export const isItsaEndpoint = (endpoint: string): endpoint is ItsaEndpoint => (ITSA_ENDPOINTS as readonly string[]).includes(endpoint)
+
+/**
+ * The request key's value for one business's read: a digest of HMRC's
+ * business id written in the letters a to p, so the key never holds the
+ * id's digits (hmrc_snapshots refuses six in a row) and stays the same for
+ * the same business.
+ */
+export function businessKey(businessId: string): string {
+  const hex = createHash('sha256').update(`itsa-business:${businessId}`, 'utf8').digest('hex').slice(0, 16)
+  return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('')
+}
 
 export type HmrcService = 'MTD-VAT' | 'MTD-IT'
 
@@ -85,6 +162,15 @@ export type Parsed =
   | { endpoint: typeof PAYMENTS_PATH; payments: VatPayment[] }
   | { endpoint: typeof PENALTIES_PATH; penalties: VatPenalties }
   | { endpoint: typeof INFORMATION_PATH; info: VatCustomerInfo | null }
+  | { endpoint: typeof ITSA_STATUS_PATH; statuses: ItsaYearStatusRead[] }
+  | { endpoint: typeof BUSINESS_LIST_PATH; businesses: ItsaBusinessSummary[] }
+  | { endpoint: typeof BUSINESS_PATH; business: ItsaBusiness | null }
+  | { endpoint: typeof QUARTERLY_OBLIGATIONS_PATH; obligations: ItsaObligationRead[] }
+  | { endpoint: typeof TAX_RETURN_OBLIGATIONS_PATH; taxYear: string | null; obligations: ItsaObligationRead[] }
+  | { endpoint: typeof CALCULATIONS_PATH; calculations: ItsaCalculationListed[] }
+  | { endpoint: typeof BALANCE_PATH; balance: { summary: SaBalance; details: SaTransaction[] } }
+  | { endpoint: typeof SA_PAYMENTS_PATH; payments: { summary: SaPaymentsSummary; details: SaPayment[] } }
+  | { endpoint: typeof SA_PENALTIES_PATH; penalties: SaPenalties }
 
 /** One response as the sync received it. */
 export interface FetchedResponse {
@@ -92,7 +178,7 @@ export interface FetchedResponse {
   clientId: number
   service: HmrcService
   runId: number | null
-  endpoint: StoredEndpoint
+  endpoint: SnapshotEndpoint
   /** The query as sent, without identifiers; undefined values are left out. */
   query?: Record<string, string | undefined>
   /** The date range asked for, when there is one. */
@@ -103,9 +189,9 @@ export interface FetchedResponse {
 
 /** What phase 1 made of one response. Never a period key. */
 export type StageResult =
-  | { outcome: 'pending'; snapshotId: number; endpoint: StoredEndpoint }
-  | { outcome: 'unchanged'; snapshotId: number; endpoint: StoredEndpoint }
-  | { outcome: 'rejected'; snapshotId: number; endpoint: StoredEndpoint; reason: string }
+  | { outcome: 'pending'; snapshotId: number; endpoint: SnapshotEndpoint }
+  | { outcome: 'unchanged'; snapshotId: number; endpoint: SnapshotEndpoint }
+  | { outcome: 'rejected'; snapshotId: number; endpoint: SnapshotEndpoint; reason: string }
 
 /** What phase 2 did for one client. Counts only: never a period key. */
 export interface AcceptResult {
@@ -118,7 +204,40 @@ export interface AcceptResult {
   info: boolean
   /** The obligations window fetched in full in this look, or null when the pair was not complete (nothing removed). */
   complete: { from: CivilDate; to: CivilDate } | null
+  /** What the Income Tax answers wrote (P8.81); all 0 for a VAT look. */
+  itsa: ItsaCounts
 }
+
+/** What phase 2 did with one client's Income Tax answers. Counts only: never a NINO or business id. */
+export interface ItsaCounts {
+  statuses: number
+  businesses: { upserted: number; removed: number }
+  obligations: { added: number; updated: number; gone: number; back: number }
+  calculations: number
+  account: number
+  penalties: boolean
+}
+
+const noItsaCounts = (): ItsaCounts => ({
+  statuses: 0,
+  businesses: { upserted: 0, removed: 0 },
+  obligations: { added: 0, updated: 0, gone: 0, back: 0 },
+  calculations: 0,
+  account: 0,
+  penalties: false
+})
+
+const noAcceptResult = (): AcceptResult => ({
+  accepted: 0,
+  superseded: 0,
+  obligations: { added: 0, updated: 0, gone: 0, back: 0 },
+  liabilities: { added: 0, updated: 0 },
+  payments: { added: 0, updated: 0 },
+  penalties: false,
+  info: false,
+  complete: null,
+  itsa: noItsaCounts()
+})
 
 export interface StoreOptions {
   /** The parser version to record; PARSER_VERSION unless a test plays an older one. */
@@ -142,7 +261,7 @@ interface SnapshotRow {
   fetched_at: string
 }
 
-const isStored = (endpoint: string): endpoint is StoredEndpoint => (STORED_ENDPOINTS as readonly string[]).includes(endpoint)
+const isStored = (endpoint: string): endpoint is SnapshotEndpoint => (SNAPSHOT_ENDPOINTS as readonly string[]).includes(endpoint)
 
 /** The query as stored: keys in order, `k=v` joined by `&`, undefined left out; '' when there is none. */
 export function requestKey(query: Record<string, string | undefined> = {}): string {
@@ -164,18 +283,71 @@ const listIn = (doc: unknown, key: string): unknown[] => {
   return v
 }
 
+/** One value of a stored request key ('taxYear=2026-27&x=y'), or null. */
+export function keyValue(key: string, name: string): string | null {
+  for (const part of key.split('&')) {
+    const at = part.indexOf('=')
+    if (at > 0 && part.slice(0, at) === name) return part.slice(at + 1)
+  }
+  return null
+}
+
+const ITSA_API: Readonly<Record<ItsaEndpoint, string>> = {
+  [QUARTERLY_OBLIGATIONS_PATH]: 'Obligations',
+  [TAX_RETURN_OBLIGATIONS_PATH]: 'Obligations',
+  [ITSA_STATUS_PATH]: 'Self Assessment Individual Details',
+  [BUSINESS_LIST_PATH]: 'Business Details',
+  [BUSINESS_PATH]: 'Business Details',
+  [CALCULATIONS_PATH]: 'Individual Calculations',
+  [BALANCE_PATH]: 'Self Assessment Accounts',
+  [SA_PAYMENTS_PATH]: 'Self Assessment Accounts',
+  [SA_PENALTIES_PATH]: 'Self Assessment Accounts'
+}
+
+/** The Income Tax parsers (P8.81): each API client's own, read in full or refused. */
+function parseItsa(endpoint: ItsaEndpoint, doc: unknown, key: string): Parsed {
+  if (doc !== null && (typeof doc !== 'object' || Array.isArray(doc))) throw new ItsaAnswerError(ITSA_API[endpoint], 'the answer is not an object')
+  const taxYear = keyValue(key, 'taxYear')
+  switch (endpoint) {
+    case QUARTERLY_OBLIGATIONS_PATH:
+      return { endpoint, obligations: readQuarterly(doc) }
+    case TAX_RETURN_OBLIGATIONS_PATH:
+      return { endpoint, taxYear, obligations: readTaxReturn(doc).map((o) => (taxYear === null ? o : { ...o, taxYear })) }
+    case ITSA_STATUS_PATH:
+      return { endpoint, statuses: readStatuses(doc, taxYear ?? '') }
+    case BUSINESS_LIST_PATH: {
+      const list = doc === null ? undefined : (doc as Record<string, unknown>).listOfBusinesses
+      if (list !== undefined && !Array.isArray(list)) throw new ItsaAnswerError(ITSA_API[endpoint], 'the businesses are not a list')
+      return { endpoint, businesses: (list ?? []).map(readBusinessSummary) }
+    }
+    case BUSINESS_PATH:
+      return { endpoint, business: doc === null ? null : readBusiness(doc) }
+    case CALCULATIONS_PATH:
+      return { endpoint, calculations: readCalculations(doc, taxYear ?? '') }
+    case BALANCE_PATH:
+      return { endpoint, balance: readBalance(doc) }
+    case SA_PAYMENTS_PATH:
+      return { endpoint, payments: readSaPayments(doc) }
+    case SA_PENALTIES_PATH:
+      return { endpoint, penalties: readSaPenalties(doc ?? {}) }
+  }
+}
+
 /**
- * The hand-written parser for one endpoint. Throws (a VatAnswerError, or
- * "not JSON") on anything it cannot read in full: half an obligation list
- * would let the sync think a period had gone.
+ * The hand-written parser for one endpoint. Throws (a VatAnswerError or an
+ * ItsaAnswerError, or "not JSON") on anything it cannot read in full: half
+ * an obligation list would let the sync think a period had gone. `key` is
+ * the stored request key, which names the tax year an Income Tax answer is
+ * for.
  */
-export function parseBody(endpoint: StoredEndpoint, body: string): Parsed {
+export function parseBody(endpoint: SnapshotEndpoint, body: string, key = ''): Parsed {
   let doc: unknown
   try {
     doc = JSON.parse(body)
   } catch {
     throw new VatAnswerError('the answer is not JSON')
   }
+  if (isItsaEndpoint(endpoint)) return parseItsa(endpoint, doc, key)
   switch (endpoint) {
     case OBLIGATIONS_PATH:
       return { endpoint, obligations: listIn(doc, 'obligations').map(readObligation) }
@@ -223,7 +395,7 @@ export function stageResponse(db: Db, r: FetchedResponse, now: Date, o: StoreOpt
 
   let reason: string | null = null
   try {
-    parseBody(r.endpoint, r.body)
+    parseBody(r.endpoint, r.body, key)
   } catch (err) {
     reason = reasonOf(err)
   }
@@ -283,16 +455,7 @@ export function acceptClientSnapshots(
   db: Db,
   input: { environment: HmrcEnvironment; clientId: number; results: readonly StageResult[]; now: Date }
 ): AcceptResult {
-  const out: AcceptResult = {
-    accepted: 0,
-    superseded: 0,
-    obligations: { added: 0, updated: 0, gone: 0, back: 0 },
-    liabilities: { added: 0, updated: 0 },
-    payments: { added: 0, updated: 0 },
-    penalties: false,
-    info: false,
-    complete: null
-  }
+  const out = noAcceptResult()
   const at = input.now.toISOString()
   db.transaction(() => {
     const fresh: Readable[] = []
@@ -305,7 +468,7 @@ export function acceptClientSnapshots(
       if (!want.includes(row.state)) continue
       let parsed: Parsed
       try {
-        parsed = parseBody(row.endpoint, row.body)
+        parsed = parseBody(row.endpoint, row.body, row.request_key)
       } catch (err) {
         if (row.state !== 'accepted') db.prepare(`UPDATE hmrc_snapshots SET state = 'rejected', reject_reason = ?, decided_at = ? WHERE id = ?`).run(reasonOf(err), at, row.id)
         continue
@@ -342,6 +505,9 @@ export function acceptClientSnapshots(
       for (const row of inside) if (!listed.has(row.period_key)) out.obligations.gone += gone.run(at, row.id).changes
     }
 
+    // Income Tax removals: a tax year's quarterly answer is fetched in full, and so is a year's tax return.
+    for (const f of fresh) itsaRemovals(db, f, at, out.itsa)
+
     for (const f of fresh) prune(db, { environment: f.row.environment, clientId: f.row.client_id, endpoint: f.row.endpoint, requestKey: f.row.request_key })
   })()
   return out
@@ -354,6 +520,17 @@ function upsert(db: Db, s: Readable, out: AcceptResult): void {
   const env = row.environment
   const client = row.client_id
   switch (parsed.endpoint) {
+    case ITSA_STATUS_PATH:
+    case BUSINESS_LIST_PATH:
+    case BUSINESS_PATH:
+    case QUARTERLY_OBLIGATIONS_PATH:
+    case TAX_RETURN_OBLIGATIONS_PATH:
+    case CALCULATIONS_PATH:
+    case BALANCE_PATH:
+    case SA_PAYMENTS_PATH:
+    case SA_PENALTIES_PATH:
+      upsertItsa(db, { env, client, seen, parsed }, out.itsa)
+      return
     case OBLIGATIONS_PATH: {
       const find = db.prepare('SELECT id, gone_since FROM vat_obligations WHERE client_id = ? AND environment = ? AND period_key = ?')
       const update = db.prepare(
@@ -447,6 +624,186 @@ function upsert(db: Db, s: Readable, out: AcceptResult): void {
   }
 }
 
+// ── Income Tax (P8.81) ──────────────────────────────────────────────────────
+
+/** The latency details as itsa_businesses keeps them: whole, the second year following the first, or none. */
+function latencyOf(b: ItsaBusiness): ItsaBusiness['latency'] {
+  const l = b.latency
+  if (l === null) return null
+  return Number(l.taxYear2.slice(0, 4)) === Number(l.taxYear1.slice(0, 4)) + 1 ? l : null
+}
+
+/** Upserts the normalised Income Tax rows one readable snapshot says, seen at its fetch time. */
+function upsertItsa(db: Db, s: { env: HmrcEnvironment; client: number; seen: string; parsed: Parsed }, out: ItsaCounts): void {
+  const { env, client, seen, parsed } = s
+  switch (parsed.endpoint) {
+    case ITSA_STATUS_PATH: {
+      // A year HMRC leaves out keeps its row: a missing year means HMRC has said nothing, never "No Status".
+      const put = db.prepare(
+        `INSERT INTO itsa_status (environment, client_id, tax_year, status, status_reason, submitted_on, qualifying_income_pence, first_seen_at, last_seen_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (client_id, environment, tax_year) DO UPDATE SET status = excluded.status, status_reason = excluded.status_reason, submitted_on = excluded.submitted_on,
+           qualifying_income_pence = excluded.qualifying_income_pence, last_seen_at = max(itsa_status.last_seen_at, excluded.last_seen_at)`
+      )
+      for (const y of parsed.statuses) {
+        put.run(env, client, y.taxYear, y.status, y.statusReason, y.submittedOn, y.qualifyingIncomePence, seen, seen)
+        out.statuses++
+      }
+      return
+    }
+    case BUSINESS_LIST_PATH: {
+      // The list replaces the client's set: a business HMRC no longer lists goes.
+      const listed = new Set(parsed.businesses.map((b) => b.businessId))
+      const held = db.prepare('SELECT id, business_id FROM itsa_businesses WHERE client_id = ? AND environment = ?').all(client, env) as Array<{ id: number; business_id: string }>
+      const del = db.prepare('DELETE FROM itsa_businesses WHERE id = ?')
+      for (const h of held) if (!listed.has(h.business_id)) out.businesses.removed += del.run(h.id).changes
+      const put = db.prepare(
+        `INSERT INTO itsa_businesses (environment, client_id, business_id, type_of_business, trading_name, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (client_id, environment, business_id) DO UPDATE SET type_of_business = excluded.type_of_business, trading_name = excluded.trading_name,
+           last_seen_at = max(itsa_businesses.last_seen_at, excluded.last_seen_at)`
+      )
+      for (const b of parsed.businesses) {
+        put.run(env, client, b.businessId, b.typeOfBusiness, b.tradingName, seen, seen)
+        out.businesses.upserted++
+      }
+      return
+    }
+    case BUSINESS_PATH: {
+      const b = parsed.business
+      if (b === null) return
+      const l = latencyOf(b)
+      db.prepare(
+        `INSERT INTO itsa_businesses (environment, client_id, business_id, type_of_business, trading_name, commencement_date, cessation_date, accounting_type,
+           quarterly_period_type, quarterly_type_tax_year, latency_end_date, latency_tax_year_1, latency_indicator_1, latency_tax_year_2, latency_indicator_2, first_seen_at, last_seen_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (client_id, environment, business_id) DO UPDATE SET type_of_business = excluded.type_of_business, trading_name = excluded.trading_name,
+           commencement_date = excluded.commencement_date, cessation_date = excluded.cessation_date, accounting_type = excluded.accounting_type,
+           quarterly_period_type = excluded.quarterly_period_type, quarterly_type_tax_year = excluded.quarterly_type_tax_year, latency_end_date = excluded.latency_end_date,
+           latency_tax_year_1 = excluded.latency_tax_year_1, latency_indicator_1 = excluded.latency_indicator_1, latency_tax_year_2 = excluded.latency_tax_year_2,
+           latency_indicator_2 = excluded.latency_indicator_2, last_seen_at = max(itsa_businesses.last_seen_at, excluded.last_seen_at)`
+      ).run(
+        env,
+        client,
+        b.businessId,
+        b.typeOfBusiness,
+        b.tradingName,
+        b.commencementDate,
+        b.cessationDate,
+        b.accountingType,
+        b.quarterlyPeriodType,
+        b.quarterlyPeriodType === null ? null : b.quarterlyTypeTaxYear,
+        l?.endDate ?? null,
+        l?.taxYear1 ?? null,
+        l?.indicator1 ?? null,
+        l?.taxYear2 ?? null,
+        l?.indicator2 ?? null,
+        seen,
+        seen
+      )
+      out.businesses.upserted++
+      return
+    }
+    case QUARTERLY_OBLIGATIONS_PATH:
+    case TAX_RETURN_OBLIGATIONS_PATH: {
+      const quarter = db.prepare(
+        `SELECT id, gone_since FROM itsa_obligations WHERE client_id = ? AND environment = ? AND kind = 'quarterly' AND business_id = ? AND period_end = ?`
+      )
+      const year = db.prepare(`SELECT id, gone_since FROM itsa_obligations WHERE client_id = ? AND environment = ? AND kind = 'tax_return' AND tax_year = ?`)
+      const update = db.prepare(
+        `UPDATE itsa_obligations SET tax_year = ?, type_of_business = ?, period_start = ?, period_end = ?, due_date = ?, status = ?, received_on = ?,
+           last_seen_at = max(last_seen_at, ?), gone_since = NULL WHERE id = ?`
+      )
+      const insert = db.prepare(
+        `INSERT INTO itsa_obligations (environment, client_id, kind, tax_year, business_id, type_of_business, period_start, period_end, due_date, status, received_on, first_seen_at, last_seen_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      for (const o of parsed.obligations) {
+        const received = o.status === 'fulfilled' ? o.receivedOn : null
+        const had = (o.kind === 'quarterly' ? quarter.get(client, env, o.businessId, o.periodEnd) : year.get(client, env, o.taxYear)) as { id: number; gone_since: string | null } | undefined
+        if (had === undefined) {
+          insert.run(env, client, o.kind, o.taxYear, o.businessId, o.typeOfBusiness, o.periodStart, o.periodEnd, o.dueDate, o.status, received, seen, seen)
+          out.obligations.added++
+        } else {
+          update.run(o.taxYear, o.typeOfBusiness, o.periodStart, o.periodEnd, o.dueDate, o.status, received, seen, had.id)
+          out.obligations.updated++
+          if (had.gone_since !== null) out.obligations.back++
+        }
+      }
+      return
+    }
+    case CALCULATIONS_PATH: {
+      const put = db.prepare(
+        `INSERT INTO itsa_calculations (environment, client_id, calculation_id, calculation_type, tax_year, requested_by, calculated_at, outcome, first_seen_at, last_seen_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (environment, calculation_id) DO UPDATE SET calculation_type = excluded.calculation_type, tax_year = excluded.tax_year,
+           requested_by = CASE WHEN itsa_calculations.triggered_by IS NULL THEN excluded.requested_by ELSE itsa_calculations.requested_by END,
+           calculated_at = excluded.calculated_at, outcome = excluded.outcome, last_seen_at = max(itsa_calculations.last_seen_at, excluded.last_seen_at)
+         WHERE itsa_calculations.client_id = excluded.client_id`
+      )
+      for (const c of parsed.calculations) {
+        if (c.taxYear === '') continue
+        out.calculations += put.run(env, client, c.calculationId, c.calculationType, c.taxYear, c.requestedBy, c.calculatedAt, c.outcome, seen, seen).changes
+      }
+      return
+    }
+    case BALANCE_PATH:
+    case SA_PAYMENTS_PATH: {
+      const part = parsed.endpoint === BALANCE_PATH ? 'balance_and_transactions' : 'payments_and_allocations'
+      const { summary, details } = parsed.endpoint === BALANCE_PATH ? parsed.balance : parsed.payments
+      out.account += db
+        .prepare(
+          `INSERT INTO sa_account_snapshots (environment, client_id, part, from_date, to_date, summary, details, retrieved_at, changed_at) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?)
+           ON CONFLICT (client_id, environment, part) DO UPDATE SET
+             changed_at = CASE WHEN sa_account_snapshots.summary = excluded.summary AND sa_account_snapshots.details = excluded.details THEN sa_account_snapshots.changed_at
+               ELSE min(excluded.changed_at, max(sa_account_snapshots.retrieved_at, excluded.retrieved_at)) END,
+             summary = excluded.summary, details = excluded.details, retrieved_at = max(sa_account_snapshots.retrieved_at, excluded.retrieved_at)`
+        )
+        .run(env, client, part, JSON.stringify(summary), JSON.stringify(details), seen, seen).changes
+      return
+    }
+    case SA_PENALTIES_PATH: {
+      const p = parsed.penalties
+      db.prepare(
+        `INSERT INTO sa_penalties (environment, client_id, active_points, inactive_points, threshold, charges_pence, lpp_posted_pence, lpp_estimated_pence, details, first_seen_at, last_seen_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (client_id, environment) DO UPDATE SET active_points = excluded.active_points, inactive_points = excluded.inactive_points, threshold = excluded.threshold,
+           charges_pence = excluded.charges_pence, lpp_posted_pence = excluded.lpp_posted_pence, lpp_estimated_pence = excluded.lpp_estimated_pence, details = excluded.details,
+           last_seen_at = max(sa_penalties.last_seen_at, excluded.last_seen_at)`
+      ).run(env, client, p.activePoints, p.inactivePoints, p.threshold, p.chargesPence, p.lppPostedPence, p.lppEstimatedPence, JSON.stringify(p.details), seen, seen)
+      out.penalties = true
+      return
+    }
+    default:
+      return
+  }
+}
+
+/**
+ * Income Tax removals, on a snapshot accepted in this look: rows are never
+ * deleted. A tax year's quarterly answer (its window, the year) is fetched in
+ * full, so a quarter ending in it that HMRC no longer lists gets
+ * `gone_since`; a year's tax return answer that no longer lists it does too.
+ */
+function itsaRemovals(db: Db, f: Readable, at: string, out: ItsaCounts): void {
+  const { row, parsed } = f
+  const gone = db.prepare('UPDATE itsa_obligations SET gone_since = max(last_seen_at, ?) WHERE id = ?')
+  if (parsed.endpoint === QUARTERLY_OBLIGATIONS_PATH && row.window_from !== null && row.window_to !== null) {
+    const listed = new Set(parsed.obligations.map((o) => `${o.businessId}|${o.periodEnd}`))
+    const inside = db
+      .prepare(
+        `SELECT id, business_id, period_end FROM itsa_obligations WHERE client_id = ? AND environment = ? AND kind = 'quarterly' AND gone_since IS NULL AND period_end >= ? AND period_end <= ?`
+      )
+      .all(row.client_id, row.environment, row.window_from, row.window_to) as Array<{ id: number; business_id: string; period_end: string }>
+    for (const r of inside) if (!listed.has(`${r.business_id}|${r.period_end}`)) out.obligations.gone += gone.run(at, r.id).changes
+  }
+  if (parsed.endpoint === TAX_RETURN_OBLIGATIONS_PATH && parsed.taxYear !== null && !parsed.obligations.some((o) => o.taxYear === parsed.taxYear)) {
+    const r = db
+      .prepare(`SELECT id FROM itsa_obligations WHERE client_id = ? AND environment = ? AND kind = 'tax_return' AND tax_year = ? AND gone_since IS NULL`)
+      .get(row.client_id, row.environment, parsed.taxYear) as { id: number } | undefined
+    if (r !== undefined) out.obligations.gone += gone.run(at, r.id).changes
+  }
+}
+
 /**
  * After a parser upgrade: the accepted and held snapshots read by another
  * parser version are parsed again from their stored bodies, without calling
@@ -456,16 +813,7 @@ function upsert(db: Db, s: Readable, out: AcceptResult): void {
 export function reparseStored(db: Db, environment: HmrcEnvironment, o: StoreOptions = {}): { reparsed: number; refused: number[] } {
   const version = o.parserVersion ?? PARSER_VERSION
   const result = { reparsed: 0, refused: [] as number[] }
-  const scratch: AcceptResult = {
-    accepted: 0,
-    superseded: 0,
-    obligations: { added: 0, updated: 0, gone: 0, back: 0 },
-    liabilities: { added: 0, updated: 0 },
-    payments: { added: 0, updated: 0 },
-    penalties: false,
-    info: false,
-    complete: null
-  }
+  const scratch = noAcceptResult()
   db.transaction(() => {
     const rows = db
       .prepare(`SELECT * FROM hmrc_snapshots WHERE environment = ? AND state IN ('accepted', 'held') AND parser_version <> ? ORDER BY id`)
@@ -475,7 +823,7 @@ export function reparseStored(db: Db, environment: HmrcEnvironment, o: StoreOpti
       if (!isStored(row.endpoint)) continue
       let parsed: Parsed
       try {
-        parsed = parseBody(row.endpoint, row.body)
+        parsed = parseBody(row.endpoint, row.body, row.request_key)
       } catch {
         result.refused.push(row.id)
         continue
