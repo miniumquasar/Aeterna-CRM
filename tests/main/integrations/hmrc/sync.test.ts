@@ -26,11 +26,14 @@ import {
   LEASE_MESSAGE,
   READ_ONLY_MESSAGE,
   RECONNECT_MESSAGE,
+  REJECTED_KIND,
   databaseHealth,
   dueClients,
   hmrcSyncFetch,
   dryRun,
   plannedCalls,
+  rejectedIssueKey,
+  rejectedIssueTitle,
   runLook,
   type SyncDeps,
   type SyncRequest,
@@ -501,6 +504,111 @@ describe('§28: what can go wrong', () => {
     expect(period).toBe(30_000)
     const run = getRun(db, r.runId!)!
     expect(Date.parse(run.heartbeatAt)).toBeGreaterThan(START + 150_000)
+  })
+})
+
+describe('§28: an answer that can’t be read (P8.58b)', () => {
+  const DAY = 86_400_000
+  const NO_DUE = { periodKey: OPEN.periodKey, start: OPEN.start, end: OPEN.end, status: OPEN.status }
+
+  /** HMRC's answers, with the open obligations, or the liabilities, replaced. */
+  const with_ =
+    (o: { open?: unknown; liabilities?: unknown }) =>
+    async (r: SyncRequest): Promise<SyncResponse> => {
+      calls.push(r)
+      clock += 200
+      if (r.endpoint === OBLIGATIONS_PATH && r.query.status === 'O' && o.open !== undefined) return { body: JSON.stringify({ obligations: [o.open] }) }
+      if (r.endpoint === LIABILITIES_PATH && o.liabilities !== undefined) return { body: JSON.stringify({ liabilities: [o.liabilities] }) }
+      return answer(r)
+    }
+
+  interface IssueRow {
+    dedupe_key: string
+    source: string
+    kind: string
+    severity: string
+    status: string
+    title: string
+    detail: string | null
+    client_id: number | null
+    entity: string | null
+    entity_id: string | null
+  }
+  const issues = (): IssueRow[] =>
+    db
+      .prepare('SELECT dedupe_key, source, kind, severity, status, title, detail, client_id, entity, entity_id FROM data_issues WHERE kind = ? ORDER BY id')
+      .all(REJECTED_KIND) as IssueRow[]
+  const deadlines = (id: number): unknown[] => db.prepare('SELECT id, kind, period_end, due_date, status FROM deadlines WHERE client_id = ? ORDER BY id').all(id)
+  const obligations = (id: number): unknown[] => db.prepare('SELECT period_key, due_date, status FROM vat_obligations WHERE client_id = ? ORDER BY period_key').all(id)
+
+  it('one obligation missing `due`: the snapshot is rejected, the deadlines unchanged and one issue raised, kept open, then resolved', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    await runLook(deps(), { trigger: 'startup' })
+    const deadlinesBefore = deadlines(a)
+    const obligationsBefore = obligations(a)
+    expect(issues()).toEqual([])
+
+    clock += DAY
+    const r = await runLook(deps({ fetch: with_({ open: NO_DUE }) }), { trigger: 'manual_client', only: [a] })
+    expect(r.outcome).toBe('completed')
+    expect(snapshotStates()).toMatchObject({ rejected: 1 })
+    expect(obligations(a)).toEqual(obligationsBefore)
+    expect(deadlines(a)).toEqual(deadlinesBefore)
+    const [issue] = issues()
+    expect(issues()).toHaveLength(1)
+    expect(issue).toEqual({
+      dedupe_key: `hmrc-sync:${a}:rejected:obligations`,
+      source: 'hmrc',
+      kind: 'hmrc_response_rejected',
+      severity: 'warning',
+      status: 'open',
+      title: rejectedIssueTitle(OBLIGATIONS_PATH),
+      detail: "HMRC's VAT answer could not be read: an obligation has no period key, dates or status.",
+      client_id: a,
+      entity: 'client',
+      entity_id: String(a)
+    })
+    expect(issue.dedupe_key).toBe(rejectedIssueKey(a, OBLIGATIONS_PATH))
+    expect(issue.title).toBe('HMRC’s VAT obligations for this client couldn’t be read, so the last good answer is still used. It is tried again at the next look.')
+    // No VRN, period key or body in the key, the title or the detail (07 §29.9).
+    const vrn = (db.prepare('SELECT vat_number FROM clients WHERE id = ?').get(a) as { vat_number: string }).vat_number
+    for (const text of [issue.dedupe_key, issue.title, issue.detail ?? '']) {
+      expect(text).not.toContain(vrn.slice(2))
+      expect(text).not.toContain(OPEN.periodKey)
+      expect(text).not.toContain('{')
+    }
+
+    // The same body at the next look keeps the one issue open.
+    clock += DAY
+    await runLook(deps({ fetch: with_({ open: NO_DUE }) }), { trigger: 'manual_client', only: [a] })
+    expect(issues()).toHaveLength(1)
+    expect(issues()[0].status).toBe('open')
+    expect(obligations(a)).toEqual(obligationsBefore)
+    expect(deadlines(a)).toEqual(deadlinesBefore)
+
+    // A good answer at the next look resolves it.
+    clock += DAY
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(issues()).toHaveLength(1)
+    expect(issues()[0].status).toBe('resolved')
+  })
+
+  it('a rejected liabilities answer raises its own issue and doesn’t block the obligations', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    const r = await runLook(deps({ fetch: with_({ liabilities: {} }) }), { trigger: 'startup' })
+    expect(r.applied).toEqual([a])
+    expect(obligationsOf(a)).toBe(2)
+    expect(snapshotStates()).toEqual({ accepted: 5, rejected: 1 })
+    expect(issues()).toEqual([
+      expect.objectContaining({
+        dedupe_key: rejectedIssueKey(a, LIABILITIES_PATH),
+        status: 'open',
+        title: rejectedIssueTitle(LIABILITIES_PATH),
+        detail: "HMRC's VAT answer could not be read: a liability has no type or amount."
+      })
+    ])
   })
 })
 
