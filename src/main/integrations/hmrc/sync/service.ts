@@ -174,7 +174,7 @@ export interface SyncResponse {
 
 export type SyncFetch = (r: SyncRequest) => Promise<SyncResponse>
 
-/** The sync's fetch through the HTTP client (a batch call, logged, paced by the shared bucket). The client does not surface `Date`, so no skew is read from it yet. */
+/** The sync's fetch through the HTTP client (a batch call, logged, paced by the shared bucket); HMRC's `Date` header is passed on for the look's clock check. */
 export function hmrcSyncFetch(client: VatApiClient): SyncFetch {
   return async (r) => {
     const res = await client.call({
@@ -192,7 +192,7 @@ export function hmrcSyncFetch(client: VatApiClient): SyncFetch {
     })
     return {
       body: res.nothingHeld || res.body === null ? 'null' : JSON.stringify(res.body),
-      date: null
+      date: res.date ?? null
     }
   }
 }

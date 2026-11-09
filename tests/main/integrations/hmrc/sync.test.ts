@@ -14,7 +14,9 @@ import { migrate } from '../../../../src/main/db/migrate'
 import { MIGRATIONS } from '../../../../src/main/db/migrations'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH } from '../../../../src/main/integrations/hmrc/apis/vat'
 import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
-import { HmrcCallError } from '../../../../src/main/integrations/hmrc/http/client'
+import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
+import { HmrcCallError, HmrcClient } from '../../../../src/main/integrations/hmrc/http/client'
+import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import { STALE_HEARTBEAT_MS, getRun, lastGoodSync } from '../../../../src/main/integrations/hmrc/sync/ledger'
 import {
   BUSY_MESSAGE,
@@ -26,6 +28,7 @@ import {
   RECONNECT_MESSAGE,
   databaseHealth,
   dueClients,
+  hmrcSyncFetch,
   dryRun,
   plannedCalls,
   runLook,
@@ -33,6 +36,7 @@ import {
   type SyncRequest,
   type SyncResponse
 } from '../../../../src/main/integrations/hmrc/sync/service'
+import type { StoredEndpoint } from '../../../../src/main/integrations/hmrc/sync/store'
 import { addClient, createTestDb, TEST_DB_KEY } from '../../../helpers/db'
 
 const START = Date.parse('2026-11-09T10:00:00Z')
@@ -383,6 +387,80 @@ describe('§28: what can go wrong', () => {
     expect(refused).toMatchObject({ outcome: 'stopped', stopReason: 'error', message: CLOCK_MESSAGE, applied: [] })
     expect(calls.filter((c) => c.clientId === b)).toHaveLength(1)
     expect(obligationsOf(b)).toBe(0)
+  })
+
+  describe('HMRC’s Date header through the real HTTP client (P8.58a)', () => {
+    const ENDPOINTS: readonly StoredEndpoint[] = [OBLIGATIONS_PATH, LIABILITIES_PATH, PAYMENTS_PATH, PENALTIES_PATH, INFORMATION_PATH]
+    const headerSet = async (i: HeaderSetInput): Promise<HeaderSet> => ({
+      method: i.method,
+      environment: i.environment,
+      headers: { 'Gov-Client-Connection-Method': i.method },
+      omissions: [],
+      blocked: false,
+      blockedBy: []
+    })
+
+    /** A real HmrcClient over a fake transport that answers with the fixtures and sends `date` as HMRC's `Date` header. */
+    function realFetch(date: () => string | undefined): SyncDeps['fetch'] {
+      const request: HmrcRequest = async (url) => {
+        const u = new URL(url)
+        const endpoint = ENDPOINTS.find((e) => u.pathname.endsWith(e.slice(e.lastIndexOf('/'))))!
+        const query = Object.fromEntries(u.searchParams)
+        const r: SyncRequest = { environment: 'sandbox', connectionId, vrn: '', clientId: 0, runId: 0, endpoint, query, signal: new AbortController().signal }
+        calls.push(r)
+        clock += 200
+        const { body } = answer(r)
+        const sent = date()
+        return { status: 200, headers: new Headers({ 'X-CorrelationId': 'corr', ...(sent === undefined ? {} : { Date: sent }) }), text: async () => (body === 'null' ? '' : body) }
+      }
+      const client = new HmrcClient({
+        db,
+        environment: 'sandbox',
+        userTokens: { accessToken: async () => 'at', forget: () => undefined },
+        applicationTokens: { get: async () => ({ accessToken: 'app' }), forget: () => undefined },
+        limiter: { acquire: async () => undefined, pauseFor: () => undefined },
+        headerSet,
+        request,
+        now,
+        sleep
+      })
+      return hmrcSyncFetch(client)
+    }
+
+    it('passes the header on as sent, and null when HMRC sends none', async () => {
+      clients = addVatClients(1)
+      const sent = 'Mon, 09 Nov 2026 10:00:00 GMT'
+      const req: SyncRequest = { environment: 'sandbox', connectionId, vrn: '100000001', clientId: clients[0], runId: 0, endpoint: OBLIGATIONS_PATH, query: { status: 'O' }, signal: new AbortController().signal }
+      expect(await realFetch(() => sent)(req)).toMatchObject({ date: sent })
+      expect(await realFetch(() => undefined)(req)).toMatchObject({ date: null })
+      // The API log rows are as before: one per call, nothing about the date.
+      expect(db.prepare('SELECT count(*) AS n FROM hmrc_api_log').get()).toEqual({ n: 2 })
+    })
+
+    it('a Date 6 minutes off warns, and the look applies', async () => {
+      clients = addVatClients(1)
+      const r = await runLook(deps({ fetch: realFetch(() => new Date(clock + 6 * 60_000).toUTCString()) }), { trigger: 'manual_client', only: clients })
+      expect(r).toMatchObject({ outcome: 'completed', warning: CLOCK_WARNING, applied: clients })
+    })
+
+    it('a Date 25 hours off stops the look with the clock message and applies nothing', async () => {
+      clients = addVatClients(1)
+      const r = await runLook(deps({ fetch: realFetch(() => new Date(clock - 25 * 3_600_000).toUTCString()) }), { trigger: 'manual_client', only: clients })
+      expect(r).toMatchObject({ outcome: 'stopped', stopReason: 'error', message: CLOCK_MESSAGE, applied: [] })
+      expect(calls).toHaveLength(1)
+      expect(obligationsOf(clients[0])).toBe(0)
+    })
+
+    it('an in-range Date, a missing one and an unreadable one run the look with no warning', async () => {
+      clients = addVatClients(3)
+      const dates: Array<() => string | undefined> = [() => new Date(clock + 60_000).toUTCString(), () => undefined, () => 'not a date']
+      for (const [k, date] of dates.entries()) {
+        const r = await runLook(deps({ fetch: realFetch(date) }), { trigger: 'manual_client', only: [clients[k]] })
+        expect(r).toMatchObject({ outcome: 'completed', applied: [clients[k]] })
+        expect(r.warning).toBeNull()
+        expect(obligationsOf(clients[k])).toBe(2)
+      }
+    })
   })
 
   it('a stale heartbeat is marked interrupted at the next start, and its pending snapshots are discarded', async () => {
