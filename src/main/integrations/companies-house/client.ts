@@ -14,6 +14,7 @@
 import { companyNumber as normaliseNumber, companyTypeLabel, humanise, isRedStatus, natureOfControlLabel, officerRoleLabel, pscKindLabel, STRIKE_OFF_DETAIL } from '@shared/contracts/integrations'
 import type { CompanyAccounts, CompanyAddressParts, CompanyConfirmationStatement, CompanyFiling, CompanyOfficer, CompanyProfile, CompanyPsc, CompanySearchResult, CompanySection } from '@shared/contracts/integrations'
 import { companyStatusLabel } from '@shared/domain/client-status'
+import { isCivilDate } from '@shared/domain/dates'
 import { HttpUnreachable, netHttpGet, type HttpGet } from './http'
 
 export const CH_API_BASE = 'https://api.company-information.service.gov.uk'
@@ -71,7 +72,16 @@ export interface ClientOptions {
 type Json = Record<string, unknown>
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
-const date = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
+/**
+ * A date Companies House gives (`2026-03-31`, or a date-time), as its first
+ * ten characters when they are a real calendar day, else null: what is read
+ * here is stored unread in columns whose CHECK, made by 1.0.0's migrations,
+ * passes a month or day out of range such as `2026-13-01` (GAP-SC-17, P1.40e).
+ */
+const date = (v: unknown): string | null => {
+  const d = typeof v === 'string' ? v.slice(0, 10) : null
+  return d !== null && isCivilDate(d) ? d : null
+}
 const flag = (v: unknown): boolean => v === true
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {})
 const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter((x): x is Json => !!x && typeof x === 'object') : [])
