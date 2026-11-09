@@ -621,7 +621,12 @@ export const hmrcIssuePrefix = (clientId: number): string => `hmrc:${clientId}:`
 /** The data issue that holds one deadline's change for a partner: open while it is held. */
 export const heldIssueKey = (clientId: number, deadlineId: number): string => `${hmrcIssuePrefix(clientId)}held:${deadlineId}`
 
-const flagIssueKey = (clientId: number, flag: HmrcFlag): string => `${hmrcIssuePrefix(clientId)}${flag.code}:${flag.deadlineId}`
+/**
+ * The data issue of one HMRC flag: on its stored row (`hmrc:12:hmrc_still_open:345`),
+ * or, for a period with no stored row, on the period (`hmrc:12:hmrc_after_service:vat_return:2026-12-31`).
+ */
+const flagIssueKey = (clientId: number, flag: Pick<HmrcFlag, 'code' | 'deadlineId' | 'kind' | 'periodEnd'>): string =>
+  flag.deadlineId === null ? `${hmrcIssuePrefix(clientId)}${flag.code}:${flag.kind}:${flag.periodEnd}` : `${hmrcIssuePrefix(clientId)}${flag.code}:${flag.deadlineId}`
 
 /** What a plan the breaker held tells the ledger: the client, the trigger, how many steps it held now, why, and each step in words. */
 export interface HeldDeadlinePlan {
@@ -676,6 +681,8 @@ function stepWords(step: DeadlineStep): string {
     case 'close':
     case 'file':
       return `close it as done on ${formatCivilDate(step.doneOn)}`
+    case 'refile':
+      return `take HMRC’s filing date, ${formatCivilDate(step.doneOn)}`
     case 'move':
     case 'rekey':
       return `move it onto the period ending ${formatCivilDate(step.periodEnd)}, due ${formatCivilDate(step.dueDate)}`
@@ -726,6 +733,7 @@ function uncount(counts: RegenerateResult, step: DeadlineStep, before: StoredDea
       counts.closedByRegister -= 1
       break
     case 'file':
+    case 'refile':
     case 'supersede':
     case 'insert':
       break
@@ -737,12 +745,16 @@ function uncount(counts: RegenerateResult, step: DeadlineStep, before: StoredDea
  * with the prefix `hmrc:<clientId>:`; a held change's issue stays open until
  * a partner accepts or rejects it. While the feed is frozen only
  * `hmrc_feed_stopped` is raised, and every existing flag is kept as it is
- * (07 §27.1, when the feed stops).
+ * (07 §27.1, when the feed stops). A flag on a period this plan inserted
+ * (`inserted`, the new rows' ids by kind and period end) is raised on the
+ * new row, as the next run raises it; one on a period with no row is keyed
+ * by the period, with no entity id.
  */
-function syncHmrcIssues(db: Db, clientId: number, hmrc: HmrcPlan, held: ReadonlySet<number>, now: Date): void {
+function syncHmrcIssues(db: Db, clientId: number, hmrc: HmrcPlan, held: ReadonlySet<number>, inserted: ReadonlyMap<string, number>, now: Date): void {
   const raised = new Set<string>()
-  for (const flag of hmrc.flags) {
-    if (hmrc.frozen && flag.code !== 'hmrc_feed_stopped') continue
+  for (const planned of hmrc.flags) {
+    if (hmrc.frozen && planned.code !== 'hmrc_feed_stopped') continue
+    const flag = planned.deadlineId === null ? { ...planned, deadlineId: inserted.get(`${planned.kind}|${planned.periodEnd}`) ?? null } : planned
     const dedupeKey = flagIssueKey(clientId, flag)
     raised.add(dedupeKey)
     raiseIssue(
@@ -797,11 +809,15 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
       .prepare(
         `SELECT d.id, d.kind, d.period_end AS periodEnd, d.period_start AS periodStart, d.tax_year AS taxYear, d.source, d.due_date AS dueDate, d.basis, d.rule,
            d.origin, d.status, d.assignee_id AS assigneeId, d.note, d.historic, d.done_on AS doneOn,
-           EXISTS (SELECT 1 FROM hmrc_submission_log s WHERE s.deadline_id = d.id) AS hmrc
+           EXISTS (SELECT 1 FROM hmrc_submission_log s WHERE s.deadline_id = d.id) AS hmrc,
+           (d.status = 'filed' AND d.done_on = d.due_date
+             AND EXISTS (SELECT 1 FROM audit_log a WHERE a.entity = 'deadline' AND a.entity_id = CAST(d.id AS TEXT) AND a.action = 'deadlines.sweep')) AS swept
          FROM deadlines d WHERE d.client_id = ?`
       )
-      .all(client.id) as Array<Omit<StoredDeadline, 'linkedBy' | 'historic'> & { historic: 0 | 1; hmrc: number }>
-  ).map(({ hmrc, historic, ...s }): StoredDeadline => ({ ...s, historic: historic === 1, linkedBy: hmrc ? ['an HMRC submission'] : [] }))
+      .all(client.id) as Array<Omit<StoredDeadline, 'linkedBy' | 'historic' | 'sweptFiled'> & { historic: 0 | 1; hmrc: number; swept: 0 | 1 }>
+  ).map(
+    ({ hmrc, historic, swept, ...s }): StoredDeadline => ({ ...s, historic: historic === 1, sweptFiled: swept === 1, linkedBy: hmrc ? ['an HMRC submission'] : [] })
+  )
   const plan = planDeadlineChanges({
     client: { status: client.status, companyStatus: client.company_status, assignedTo: client.assigned_to },
     facts: deadlineFacts(facts),
@@ -857,6 +873,11 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
     `UPDATE deadlines SET status = 'filed', done_on = ?, done_at = ?, done_by = NULL, note = coalesce(note, ?), historic = CASE WHEN ? THEN 0 ELSE historic END,
        updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'`
   )
+  // HMRC's received date over the sweep's: status, who filed it, assignee and reminders kept; the note added to any already there.
+  const refile = db.prepare(
+    `UPDATE deadlines SET done_on = ?, note = CASE WHEN note IS NULL OR trim(note) = '' THEN ? ELSE note || char(10) || ? END, updated_at = ?, updated_by = ?
+     WHERE id = ? AND status = 'filed'`
+  )
   const insert = db.prepare(
     `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, due_date, basis, rule, origin, status, assignee_id,
        done_on, done_at, note, created_at, updated_at, created_by, updated_by)
@@ -864,6 +885,8 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
        @done_on, @done_at, @note, @at, @at, @by, @by)`
   )
   const applied = new Set<number>()
+  /** The rows this plan inserted, by kind and period end: an HMRC flag on the period is raised on the new row. */
+  const inserted = new Map<string, number>()
   plan.steps.forEach((step, i) => {
     if (skipped.has(i)) return
     switch (step.action) {
@@ -905,8 +928,27 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
         file.run(step.doneOn, at, step.note, step.clearHistoric ? 1 : 0, at, by, step.id)
         completeSubject(db, deadlineSubjectKey(step.id), ctx.now)
         break
-      case 'insert':
-        insert.run({
+      case 'refile': {
+        const before = byId.get(step.id)
+        refile.run(step.doneOn, step.note, step.note, at, by, step.id)
+        recordChange(
+          db,
+          ctx.actor,
+          {
+            action: 'deadlines.hmrcFilingDate',
+            entity: 'deadline',
+            entityId: step.id,
+            clientId: client.id,
+            summary: `Filing date from HMRC: ${formatCivilDate(step.doneOn)}; it was ${before?.doneOn ? formatCivilDate(before.doneOn) : 'not recorded'}`,
+            before: { done_on: before?.doneOn ?? null },
+            after: { done_on: step.doneOn }
+          },
+          ctx.now
+        )
+        break
+      }
+      case 'insert': {
+        const r = insert.run({
           client_id: client.id,
           kind: step.kind,
           period_end: step.periodEnd,
@@ -924,7 +966,9 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
           at,
           by
         })
+        inserted.set(`${step.kind}|${step.periodEnd}`, Number(r.lastInsertRowid))
         return
+      }
     }
     applied.add(step.id)
   })
@@ -961,7 +1005,7 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
       const step = plan.steps[i]
       if (step.action !== 'insert') stillOpen.add(step.id)
     }
-    syncHmrcIssues(db, client.id, hmrc, stillOpen, ctx.now)
+    syncHmrcIssues(db, client.id, hmrc, stillOpen, inserted, ctx.now)
     const trigger = ctx.trigger ?? 'client_change'
     if (heldSteps.length && trigger !== 'sync') {
       for (const recordHeld of heldRecorders.values()) recordHeld(db, { clientId: client.id, trigger, held: heldSteps.length, why, steps: heldSteps }, ctx.now)
