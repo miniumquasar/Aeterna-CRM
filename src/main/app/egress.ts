@@ -57,7 +57,8 @@ const EXTERNAL_LINKS = 'src/main/app/external-links.ts'
  * HMRC (Phase 8, still to write when P8.20 registered it): config.ts holds
  * each environment's base and authorise URLs and the redirect URI (P8.1);
  * HmrcPlatform makes the calls with net.fetch and opens the authorise page
- * in the browser (P8.2); the loopback listener takes the redirect (P8.3).
+ * in the browser (P8.2), and HMRC's payment page too (P8.47b); the
+ * loopback listener takes the redirect (P8.3).
  */
 const HMRC = 'src/main/integrations/hmrc'
 const HMRC_CONFIG = `${HMRC}/config.ts`
@@ -154,6 +155,15 @@ export const EGRESS: readonly EgressDestination[] = [
     hosts: ['test-www.tax.service.gov.uk', 'www.tax.service.gov.uk'],
     ports: [443],
     modules: [HMRC_CONFIG, HMRC_PLATFORM]
+  },
+  {
+    destination: 'https://tax.gov.uk/payments/start/ (sandbox and production)',
+    purpose: 'HMRC’s payment page, the redirectURL an Initiate payment journey returns, opened in the browser by Pay now',
+    direction: 'os',
+    schemes: ['https'],
+    hosts: ['tax.gov.uk'],
+    ports: [443],
+    modules: [HMRC_PLATFORM]
   },
   {
     destination: 'http://localhost:8095/hmrc-callback (ports 8095–8099), served on 127.0.0.1 and [::1] (inbound, loopback)',
