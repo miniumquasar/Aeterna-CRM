@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `f7eb3bb`; the app's code is as at `81d4ea1` · **Last recorded pass:** 98, on `f7eb3bb` (the full check of `feat/hmrc-client-tab`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-vat-schema`, from the integration branch at `3811e59`; the app's code is as at `4a12313` · **Last recorded pass:** 98, on `f7eb3bb` (the full check of `feat/hmrc-client-tab`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 72 of 179 done |
-| **All** | | **181 of 760 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 84 of 179 done |
+| **All** | | **193 of 760 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -173,7 +173,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 243 (142 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 243 (154 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -6594,7 +6594,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 ### 8C. VAT (MTD) (C9)
 
-- [ ] P8.31 Add the `vat_obligations` table (integrations migration 1214)
+- [x] P8.31 Add the `vat_obligations` table (integrations migration 1214) — 964e909
   - Why: C9.1; 07 §27.2 row 1214, §27.3 (`periodKey`, `0000`, `9999`), §25.1 VAT (MTD) row, §25.3 (period keys never shown); GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1214_vat_obligations.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.22a (OD-64 lifts the Phase 2 gate)
@@ -6602,8 +6602,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): add the vat_obligations table`
+  - Note: Migration 1214 adds the STRICT vat_obligations table: one row per VAT obligation HMRC returns per client and environment (start, end, due, open or fulfilled, received on, the hidden 4-character period key with 0000 and 9999 storable, first seen, last seen, gone since); client CASCADE, indexed; never references deadlines; rows never deleted but with the client; schema.generated.ts regenerated. Built as one unit with P8.31a: gates on c321d1b: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass; smoke not run (no screen changed).
 
-- [ ] P8.31a Describe `vat_obligations` in the data dictionary and the schema document
+- [x] P8.31a Describe `vat_obligations` in the data dictionary and the schema document — c321d1b
   - Why: C9.1a; 07 §27.2; §25.3 (period keys hidden in the data explorer); `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14-19`)
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.31
@@ -6611,8 +6612,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): describe vat_obligations in the data dictionary`
+  - Note: The dictionary describes vat_obligations under Tax and compliance, browsed by managers, linked to the client, period_key hidden, gone_since treated as an instant; 05_Schema.md gains section 6.3.5, the range, hidden-column and access-matrix rows and the updated counts. Ticked with P8.31, the migration pair: gates on c321d1b: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass.
 
-- [ ] P8.32 Add the `vat_liabilities` table (integrations migration 1215)
+- [x] P8.32 Add the `vat_liabilities` table (integrations migration 1215) — 4a603e1
   - Why: C9.2; 07 §27.2 row 1215, §27.3 (liabilities never change a deadline's status); GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1215_vat_liabilities.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.31a (OD-64 lifts the Phase 2 gate)
@@ -6620,8 +6622,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): add the vat_liabilities table`
+  - Note: Migration 1215 adds the STRICT vat_liabilities table (environment CHECK, HMRC's tax period from and to, charge type, original and outstanding pence, due date, first and last seen; client_id CASCADE, indexed; no unique key, as HMRC gives liabilities no id; never references deadlines), schema.generated.ts regenerated; built as one unit with P8.32a. Gates on d28115f: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass.
 
-- [ ] P8.32a Describe `vat_liabilities` in the data dictionary and the schema document
+- [x] P8.32a Describe `vat_liabilities` in the data dictionary and the schema document — d28115f
   - Why: C9.2a; 07 §27.2; `05_Schema.md` §4.3 rule 9
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.32
@@ -6629,8 +6632,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): describe vat_liabilities in the data dictionary`
+  - Note: TableSpec for vat_liabilities (Tax and compliance, managers, ordered by period end) and the 05_Schema.md section 6.3.6 with the range, cascade, access-matrix rows and counts; ticked with P8.32. Gates on d28115f: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass.
 
-- [ ] P8.33 Add the `vat_payments` table (integrations migration 1216)
+- [x] P8.33 Add the `vat_payments` table (integrations migration 1216) — a61e72b
   - Why: C9.3; 07 §27.2 row 1216; GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1216_vat_payments.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.32a (OD-64 lifts the Phase 2 gate)
@@ -6638,8 +6642,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): add the vat_payments table`
+  - Note: Migration 1216 adds the STRICT vat_payments table (environment CHECK, amount in whole pence, HMRC's received date nullable, first and last seen; client_id CASCADE, indexed with environment and received_on; no link to vat_liabilities, as HMRC links none; no unique key; never references deadlines), schema.generated.ts regenerated; built as one unit with P8.33a. Gates on c76a7a0: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass; smoke not run (no screen changed).
 
-- [ ] P8.33a Describe `vat_payments` in the data dictionary and the schema document
+- [x] P8.33a Describe `vat_payments` in the data dictionary and the schema document — c76a7a0
   - Why: C9.3a; 07 §27.2; `05_Schema.md` §4.3 rule 9
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.33
@@ -6647,8 +6652,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): describe vat_payments in the data dictionary`
+  - Note: TableSpec for vat_payments (Tax and compliance, managers, ordered by date received) and the 05_Schema.md section 6.3.7, which says HMRC does not link payments to liabilities, with the range, cascade, access-matrix rows and counts; ticked with P8.33. Gates on c76a7a0: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass.
 
-- [ ] P8.34 Add the `vat_penalties` table (integrations migration 1217)
+- [x] P8.34 Add the `vat_penalties` table (integrations migration 1217) — 743b771
   - Why: C9.4; 07 §27.2 row 1217, §30.2 (penalty points and late-payment penalties); GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1217_vat_penalties.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.33a (OD-64 lifts the Phase 2 gate)
@@ -6656,8 +6662,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): add the vat_penalties table`
+  - Note: Migration 1217 adds the STRICT vat_penalties table: one row per client and environment, replaced by each sync (active and inactive points, threshold, late-submission charges, late-payment penalties posted and estimated in whole pence, HMRC's details as JSON, never a period key, first and last seen); client CASCADE, unique on client and environment, a partial index for points at stake; never references deadlines; schema.generated.ts regenerated. Built as one unit with P8.34a: gates on 86c87d4: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass; smoke not run (no screen changed).
 
-- [ ] P8.34a Describe `vat_penalties` in the data dictionary and the schema document
+- [x] P8.34a Describe `vat_penalties` in the data dictionary and the schema document — 86c87d4
   - Why: C9.4a; 07 §27.2; `05_Schema.md` §4.3 rule 9
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.34
@@ -6665,8 +6672,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): describe vat_penalties in the data dictionary`
+  - Note: TableSpec for vat_penalties (Tax and compliance, managers, ordered by last seen) and the 05_Schema.md section 6.3.8, which says it feeds the points at stake on open VAT rows and the risk reasons, with the range, cascade, access-matrix rows and counts (foreign-key total corrected to 144); ticked with P8.34. Gates on 86c87d4: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass.
 
-- [ ] P8.35 Add the `vat_customer_info` table (integrations migration 1218)
+- [x] P8.35 Add the `vat_customer_info` table (integrations migration 1218) — 9e0b899
   - Why: C9.5; 07 §27.2 row 1218, §27.3 (`/information` rows); GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1218_vat_customer_info.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.34a (OD-64 lifts the Phase 2 gate)
@@ -6674,8 +6682,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): add the vat_customer_info table`
+  - Note: Migration 1218 adds the STRICT vat_customer_info table (environment CHECK; effective registration date, Flat Rate Scheme category and start, HMRC's business name; client_id CASCADE served by the unique key on client and environment; never writes clients or references deadlines); schema.generated.ts regenerated. Built as one unit with P8.35a. Gates on a169286: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.35a Describe `vat_customer_info` in the data dictionary and the schema document
+- [x] P8.35a Describe `vat_customer_info` in the data dictionary and the schema document — a169286
   - Why: C9.5a; 07 §27.2, §27.3; `05_Schema.md` §4.3 rule 9
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.35
@@ -6683,8 +6692,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): describe vat_customer_info in the data dictionary`
+  - Note: The dictionary describes vat_customer_info (managers, Tax and compliance); 05_Schema.md gains 6.3.9, which says its values reach the client record only as previewed suggestions a person applies and the business name only as the identity confirmation, plus the updated counts. Built as one unit with P8.35. Gates on a169286: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass.
 
-- [ ] P8.36 Add the `vat_returns` table, with `state` and the client's approval (integrations migration 1219)
+- [x] P8.36 Add the `vat_returns` table, with `state` and the client's approval (integrations migration 1219) — 3d4d9b3
   - Why: C9.6; 07 §27.2 row 1219, §28 (a submission's outcome is unknown), §30.3 (client's approval), OD-51; GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1219_vat_returns.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.35a, OD-51 (OD-64 lifts the Phase 2 gate)
@@ -6692,8 +6702,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): add the vat_returns table`
+  - Note: Migration 1219 adds the STRICT vat_returns table: the obligation row, the nine boxes in whole pence (box 3 = 1 + 2, box 5 = |3 - 4|, boxes 6-9 whole pounds), payload SHA-256, declaration version, who confirmed and when, the client's approval (date, method, optional document; OD-51), state (sending, accepted, refused, unknown; default sending), HMRC's receipt (processed_at, form bundle number, payment indicator, charge reference) only on an accepted row, refusal code only on a refused one, one accepted return per obligation; client and obligation with no CASCADE, deadline and approval document ON DELETE SET NULL, every key indexed; schema.generated.ts regenerated. Built as one unit with P8.36a. Gates on 4a12313: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.36a Describe `vat_returns` in the data dictionary and the schema document
+- [x] P8.36a Describe `vat_returns` in the data dictionary and the schema document — 4a12313
   - Why: C9.6a; 07 §27.2, §28; `05_Schema.md` §4.3 rule 9
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.36
@@ -6701,6 +6712,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-vat-schema`
   - Commit: `feat(integrations): describe vat_returns in the data dictionary`
+  - Note: TableSpec for vat_returns (Tax and compliance, managers, ordered by confirmed at, payload hash hidden, boxes labelled) and the 05_Schema.md section 6.3.10, which says the row is written sending before the POST, a client with a receipt cannot be deleted and the receipt is also saved as a document on the client file, with the range, relationship, ON DELETE and access-matrix rows and counts (64 tables, 150 keys); ticked with P8.36. Gates on 4a12313: typecheck, lint, npm test 2,712 of 2,712, electron-vite build pass.
 
 - [ ] P8.37 Add the pure VAT rules: the 9-digit VRN and box arithmetic in pence
   - Why: C9.7; 07 §26.1 (pure rules), §27.3 (a VRN or NINO), §30.3 (Enter); GAP-20

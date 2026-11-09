@@ -21,7 +21,7 @@ Paths are relative to the repository root. `src/main/…` is the Electron main p
 3. Conventions and type safety
 4. Migrations
 5. Relationships and delete behaviour
-6. Table reference (all 58 tables, by data-dictionary domain)
+6. Table reference (all 64 tables, by data-dictionary domain)
 7. Data-access permissions (the Row-Level Security equivalent)
 8. Encryption at rest
 9. The audit log and its hash chain
@@ -82,7 +82,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 ### 3.1 STRICT tables
 
-**All 58 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (541 columns), `INTEGER` (256) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+**All 64 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (588 columns), `INTEGER` (290) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
 
 ### 3.2 Column conventions
 
@@ -96,7 +96,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
 | Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
 | Vault sealed | `TEXT` `vault1:<base64>` | `CHECK (… GLOB 'vault[0-9]*:*')` | local `vaultSealed()` in 0901 | Current (2 columns) |
-| Row timestamps | `created_at` on 56 of 58 tables (not `notification_seen`, which has `seen_at`, or `schema_migrations`, which has `applied_at`); `updated_at` on 42 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
+| Row timestamps | `created_at` on 57 of 64 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties` and `vat_customer_info`, which have `first_seen_at` and `last_seen_at`); `updated_at` on 43 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
 | Who changed it | `created_by`, `updated_by` → `users(id) ON DELETE SET NULL` | FK | local `BY` constant per migration | Current |
 | Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; indexes `clients_name` and `sign_in_events_username` | — | Current |
 | Enumerations | `TEXT` | `CHECK (c IN (…))` with the list written out in the migration "so this migration never changes once released" (e.g. `0501_compliance.ts:21`–`:22`) | — | Current; drift risk (GAP-SC-02) |
@@ -177,7 +177,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | import | 1000–1099 | `1000_import/` | `1001_import`, `1002_plan_date_check` | `import_batches`, `import_links`, `import_changes` | `import_batches` (+2 triggers on `plan_date` in 1002) |
 | insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102) |
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
-| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
+| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
@@ -201,8 +201,8 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
-| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 58 tables |
-| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 138 keys. |
+| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 64 tables |
+| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 150 keys. |
 | 7 | Write enum lists out in the migration rather than importing them | comments in 0501, 0601, 0701, 0801, 0802, 0901; for 0801's template seed, `tests/main/schema.test.ts` (*migration 0801's template seed*) against `tests/fixtures/email-templates-0801.json`; for 0802's, the same file (*migration 0802's template seed*) against a literal copy in the test | Convention; broken once by 0801's template seed, which still imports `DEFAULT_TEMPLATES`: 0801 is left as released (OD-59 (b)) and the test pins what it seeds, so a change to the constant fails it (P1.25; GAP-SC-02). `0802_hmrc_authorisation_template` writes its template out; the test pins it and holds it equal to `HMRC_AUTHORISATION_TEMPLATE`, the wording `templates.reset` puts back (P8.29f) |
 | 8 | Changing a core table: in your own range, by `ALTER TABLE … ADD COLUMN` or an index (as 0410 and 0702 do) | `docs/DOMAINS.md` (shared files) | Current |
 | 9 | Describe every new table in the data dictionary (`src/shared/contracts/import-dictionary.ts`) with a `browse` level | `tests/main/import/explorer.test.ts:14` fails if a table is not described | Current |
@@ -220,14 +220,14 @@ There are no down-migrations. Recovery from a bad release is by restoring a back
 
 ### 5.1 The shape
 
-`clients.id` is the hub: 31 foreign keys point at it. `users.id` is the other: 91 foreign keys point at it — 70 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 18 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
+`clients.id` is the hub: 37 foreign keys point at it. `users.id` is the other: 92 foreign keys point at it — 70 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 19 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
 
 ```
 users ─┬─< sessions, notifications(recipient), assistant_conversations      (CASCADE: personal)
        ├─< clients.assigned_to / partner_id, deadlines, tasks, wip_entries,
        │   invoices.issued_by, receipts.recorded_by, hmrc_submission_log,
        │   aml_checks.checked_by, communications, documents,
-       │   credential_consents, import_batches                              (NO ACTION: attributable)
+       │   credential_consents, import_batches, vat_returns.confirmed_by    (NO ACTION: attributable)
        └─< created_by / updated_by on most tables                           (SET NULL: stamp)
 
 clients ─┬─< client_services, client_contacts, client_other_names, client_links (both sides),
@@ -235,9 +235,10 @@ clients ─┬─< client_services, client_contacts, client_other_names, client_
          │   pension_schemes, deadlines, onboarding_marks, tasks, communications,
          │   client_identifiers, agent_authorisations, credential_vault ─< credential_secrets,
          │   data_issues, notifications, ch_changes, hmrc_relationships,
-         │   hmrc_invitations                                                (CASCADE: belongs to the client)
+         │   hmrc_invitations, vat_obligations, vat_liabilities, vat_payments,
+         │   vat_penalties, vat_customer_info                                (CASCADE: belongs to the client)
          ├─< invoices ─< invoice_lines, receipts, wip_entries, hmrc_submission_log,
-         │   aml_checks, documents, credential_consents                      (NO ACTION: kept records)
+         │   aml_checks, documents, credential_consents, vat_returns         (NO ACTION: kept records)
          └─< assistant_conversations, hmrc_api_log                           (SET NULL)
 ```
 
@@ -247,9 +248,9 @@ Tables with no foreign keys at all: `app_meta`, `audit_log` (deliberately: entri
 
 | ON DELETE | Count | Meaning | Examples |
 |---|---|---|---|
-| CASCADE | 29 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships and authorisation requests; a person's sessions; an invoice's lines. |
-| SET NULL | 81 | The child stays; the link is cleared. | Who-did-it stamps; a task's deadline; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection. |
-| NO ACTION | 30 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, AML checks, documents, consents); **attribution** of people on those records and on deadlines, tasks and communications; the import journal; vault key versions. |
+| CASCADE | 34 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties and VAT customer information; a person's sessions; an invoice's lines. |
+| SET NULL | 83 | The child stays; the link is cleared. | Who-did-it stamps; a task's deadline; a VAT return's deadline and client approval document; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection. |
+| NO ACTION | 33 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, VAT returns and their obligations, AML checks, documents, consents); **attribution** of people on those records and on deadlines, tasks and communications; the import journal; vault key versions. |
 
 The code turns each NO ACTION refusal into a plain sentence *before* the database refuses: kept-record delete checks for clients (§7.4) and person-link checks for people (§7.5). The schema is the last line of defence (`tests/main/schema.test.ts:30`).
 
@@ -765,7 +766,7 @@ Indexes:
 
 ### 6.3 Tax and compliance
 
-What is due when, Self Assessment registrations, submissions to HMRC and onboarding marks. (4 tables: `deadlines`, `sa_registrations`, `hmrc_submission_log`, `onboarding_marks`.)
+What is due when, Self Assessment registrations, submissions to HMRC, onboarding marks, the VAT obligations, liabilities, payments, penalties and customer information HMRC returns, and the VAT returns filed through the CRM. (10 tables: `deadlines`, `sa_registrations`, `hmrc_submission_log`, `onboarding_marks`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`.)
 
 #### 6.3.1 `deadlines` — Deadlines
 
@@ -1015,6 +1016,314 @@ Indexes:
 | Index | Columns | Unique | Partial (WHERE) | Serves |
 |---|---|---|---|---|
 | `sqlite_autoindex_onboarding_marks_1` | client_id, requirement | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.3.5 `vat_obligations` — VAT obligations from HMRC
+
+| | |
+|---|---|
+| Purpose | Every VAT obligation HMRC's VAT (MTD) API has returned for a client (07 §27.2 row 1214, §27.3, §25.1): HMRC's start, end and due dates, open or fulfilled, the date HMRC received the return, HMRC's period key, and when the CRM first and last saw it. The deadline planner reads it; a return is submitted or viewed by its period key. |
+| Grain | One row per obligation HMRC returned for a client, in one environment. |
+| Created by | `1214_vat_obligations` (`src/main/db/migrations/1200_integrations/1214_vat_obligations.ts`, P8.31) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers; hidden column: `period_key` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE | HMRC data is deleted with the client (07 §26.6). |
+| `period_start` | TEXT | yes |  | real calendar date `YYYY-MM-DD` (`dateCheck`) | HMRC's `start`, stored as given, never through `Date`. |
+| `period_end` | TEXT | yes |  | real calendar date (`dateCheck`); not before `period_start` | HMRC's `end`: the deadline's key (`deadlines.period_end`, §27.3). |
+| `due_date` | TEXT | yes |  | real calendar date (`dateCheck`) | HMRC's `due`; HMRC's date wins over the rule's (§27.3). |
+| `status` | TEXT | yes |  | one of `open`, `fulfilled` | HMRC's status `O` and `F`. |
+| `received_on` | TEXT |  |  | real calendar date (`dateCheck`); only when `fulfilled` | HMRC's `received`: "Received by HMRC {date}". |
+| `period_key` | TEXT | yes |  | four characters, letters, digits and `#`; UNIQUE with `client_id` and `environment` | HMRC's `periodKey`, stored as given (`#` is percent-encoded as `%23` only in a request path). **Hidden**: never shown to anyone, and never in a DTO, a basis, an audit entry, a notification or a log (§25.3, §27.2). `9999` (ceasing to trade) is a real final return; `0000` (transactions outside a period) is stored and never matched to a deadline. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return it. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw HMRC return it. |
+| `gone_since` | TEXT |  |  | not before `last_seen_at` | Since when HMRC has stopped returning it inside a window fetched in full; null while HMRC returns it, cleared if it comes back. |
+
+Table constraints:
+
+- `UNIQUE (client_id, environment, period_key)`: one row per obligation, so a later sync updates its row instead of adding one.
+- `CHECK (period_end >= period_start)`, `CHECK (status = 'fulfilled' OR received_on IS NULL)`, `CHECK (last_seen_at >= first_seen_at)` and `CHECK (gone_since IS NULL OR gone_since >= last_seen_at)`.
+- **Rows are never deleted.** An obligation HMRC no longer returns is marked `gone_since`, never removed; the one exception is the client's deletion (CASCADE). A rule for the code; the schema has no trigger, which would also stop the CASCADE.
+- The table never references `deadlines`: obligations are matched to deadline rows by slot (07 §27.1), so `applyFacts` deleting a deadline never touches it.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_vat_obligations_1` | client_id, environment, period_key | yes (from UNIQUE) |  | Enforces one row per obligation; also serves the CASCADE on client delete. |
+| `vat_obligations_client` | client_id, environment, period_end |  |  | A client's obligations in period order, for the timeline and the reconciliation. |
+| `vat_obligations_open` | environment, due_date | | `status = 'open'` | The open obligations across clients, by due date. |
+
+#### 6.3.6 `vat_liabilities` — VAT liabilities from HMRC
+
+| | |
+|---|---|
+| Purpose | Every VAT liability HMRC's VAT (MTD) API has returned for a client (07 §27.2 row 1215, §25.1): HMRC's tax period, the charge type, the original and outstanding amounts, the due date, and when the CRM first and last saw it. It **never changes a deadline's status** (07 §27.3): a return is filed or not whatever is owed. It feeds the KB §E6 prompts, the risk reasons and the *payment outstanding* badge. |
+| Grain | One row per liability HMRC returned for a client, in one environment. |
+| Created by | `1215_vat_liabilities` (`src/main/db/migrations/1200_integrations/1215_vat_liabilities.ts`, P8.32) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE | HMRC data is deleted with the client (07 §26.6). |
+| `period_start` | TEXT |  |  | real calendar date `YYYY-MM-DD` (`dateCheck`); null exactly when `period_end` is | HMRC's `taxPeriod.from`, stored as given, never through `Date`. HMRC omits the period for some charges. |
+| `period_end` | TEXT |  |  | real calendar date (`dateCheck`); not before `period_start` | HMRC's `taxPeriod.to`. |
+| `charge_type` | TEXT | yes |  | not blank | HMRC's `type`, as HMRC words it (for example *VAT Return Debit Charge*). |
+| `original_pence` | INTEGER | yes |  | `>= 0` | HMRC's `originalAmount`, in whole pence. |
+| `outstanding_pence` | INTEGER |  |  | null or `>= 0` | HMRC's `outstandingAmount`, in whole pence; null when HMRC omits it. Above 0: the *payment outstanding* badge. |
+| `due_date` | TEXT |  |  | real calendar date (`dateCheck`) | HMRC's `due`, when it gives one. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return it. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw HMRC return it. |
+
+Table constraints:
+
+- `CHECK ((period_start IS NULL) = (period_end IS NULL))`, `CHECK (period_end IS NULL OR period_end >= period_start)` and `CHECK (last_seen_at >= first_seen_at)`.
+- **No unique key.** HMRC gives a liability no id, and two charges of one type for one period can both be real, so the VAT sync matches rows itself; a unique key would refuse the second.
+- **It never changes a deadline.** The table never references `deadlines`, and nothing reads it to set a deadline's status (07 §27.3).
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `vat_liabilities_client` | client_id, environment, period_end |  |  | A client's liabilities in period order, for the HMRC tab and the sync's matching; also serves the CASCADE on client delete. |
+| `vat_liabilities_outstanding` | environment, due_date |  | `outstanding_pence > 0` | What is still owed across clients, by due date: the *payment outstanding* badge and the risk reasons. |
+
+#### 6.3.7 `vat_payments` — VAT payments from HMRC
+
+| | |
+|---|---|
+| Purpose | Every VAT payment HMRC's VAT (MTD) API has returned for a client (07 §27.2 row 1216, §25.1): the amount, the date HMRC received it, and when the CRM first and last saw it. **HMRC does not link payments to liabilities**, so the table has no link to `vat_liabilities`, and the CRM never guesses which charge a payment paid. Like a liability, a payment **never changes a deadline's status** (07 §27.3). |
+| Grain | One row per payment HMRC returned for a client, in one environment. |
+| Created by | `1216_vat_payments` (`src/main/db/migrations/1200_integrations/1216_vat_payments.ts`, P8.33) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE | HMRC data is deleted with the client (07 §26.6). |
+| `amount_pence` | INTEGER | yes |  | none on the sign | HMRC's `amount`, in whole pence; kept as HMRC reports it. |
+| `received_on` | TEXT |  |  | real calendar date `YYYY-MM-DD` (`dateCheck`) | HMRC's `received`, stored as given, never through `Date`; null when HMRC omits it. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return it. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw HMRC return it. |
+
+Table constraints:
+
+- `CHECK (last_seen_at >= first_seen_at)`.
+- **No unique key.** HMRC gives a payment no id, and two payments of the same amount on the same day can both be real, so the VAT sync matches rows itself; a unique key would refuse the second.
+- **No link to liabilities, and none to deadlines.** HMRC does not say which liability a payment paid, so there is no `vat_liabilities` column; the table never references `deadlines`, and nothing reads it to set a deadline's status (07 §27.3).
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `vat_payments_client` | client_id, environment, received_on |  |  | A client's payments by date received, for the HMRC tab and the sync's matching; also serves the CASCADE on client delete. |
+
+#### 6.3.8 `vat_penalties` — VAT penalties from HMRC
+
+| | |
+|---|---|
+| Purpose | What HMRC's VAT (MTD) penalties endpoint last returned for a client (07 §27.2 row 1217, §25.1, §30.2): the late-submission penalty points, active and inactive, HMRC's threshold, the late-submission penalty charges, the late-payment penalties posted and estimated, and HMRC's details. It **feeds the points at stake on open VAT rows** ("2 of 4 points; a £200 penalty at 4"), HMRC's prompts (KB §E6) **and the risk reasons** (points at or near the threshold, late-payment penalties accruing). Like a liability, a penalty **never changes a deadline's status** (07 §27.3). |
+| Grain | One row per client and environment: HMRC answers with one document per VAT number, and the VAT sync replaces the row with each answer. |
+| Created by | `1217_vat_penalties` (`src/main/db/migrations/1200_integrations/1217_vat_penalties.ts`, P8.34) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE; UNIQUE with `environment` | HMRC data is deleted with the client (07 §26.6). |
+| `active_points` | INTEGER | yes | 0 | `>= 0` | HMRC's `activePenaltyPoints` (late submission); 0 when HMRC returns none. |
+| `inactive_points` | INTEGER | yes | 0 | `>= 0` | HMRC's `inactivePenaltyPoints`. |
+| `threshold` | INTEGER |  |  | `> 0` when set | HMRC's `regimeThreshold`: the points at which a penalty is charged (4 for quarterly returns); null when HMRC returns no late-submission summary. |
+| `charges_pence` | INTEGER | yes | 0 | `>= 0` | HMRC's late-submission `penaltyChargeAmount`, in whole pence. |
+| `lpp_posted_pence` | INTEGER | yes | 0 | `>= 0` | HMRC's `LPPPostedTotal`: late-payment penalties charged, in whole pence. |
+| `lpp_estimated_pence` | INTEGER | yes | 0 | `>= 0` | HMRC's `LPPEstimatedTotal`: late-payment penalties still accruing, in whole pence. |
+| `details` | TEXT | yes | `'{}'` | `json_valid` | HMRC's late-submission and late-payment penalty details, as the sync parsed them. HMRC's details carry no period key, and the sync never adds one. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return it. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw HMRC return it. |
+
+Table constraints:
+
+- `CHECK (last_seen_at >= first_seen_at)`.
+- `UNIQUE (client_id, environment)`: one document per client and environment, which the sync replaces.
+- **No link to deadlines.** The table never references `deadlines`, and nothing reads it to set a deadline's status (07 §27.3); it is read for the points at stake, the prompts and the risk reasons only.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_vat_penalties_1` | client_id, environment | yes (from UNIQUE) |  | The unique key: a client's penalties in one environment, for the HMRC tab and the sync; also serves the CASCADE on client delete. |
+| `vat_penalties_at_stake` | environment, client_id |  | `active_points > 0 OR lpp_estimated_pence > 0` | The clients with points or late-payment penalties accruing, across clients: the points at stake and the risk reasons. |
+
+#### 6.3.9 `vat_customer_info` — VAT customer information from HMRC
+
+| | |
+|---|---|
+| Purpose | What HMRC's VAT customer information endpoint (`/information`) last returned for a client (07 §27.2 row 1218, §27.3): the effective registration date, the Flat Rate Scheme category and start date, and the business name HMRC holds. **Its values reach the client record only as previewed suggestions applied by a person**: the effective registration date as a suggested `clients.vat_registered_on` (if 0414, OD-35) and the VAT service's start, where a mismatch with a stored date is a warning; the Flat Rate Scheme as a suggested `vat_scheme = 'flat_rate'`, only when the scheme is blank or standard (otherwise flagged), with the first-year 1% discount reminder. **The business name is used only for the identity confirmation** (07 §27.1): it is shown, and **never written to the record**. No migration or sync writes a column of `clients` from this table. |
+| Grain | One row per client and environment: HMRC answers with one document per VAT number, and the VAT sync replaces the row with each answer. |
+| Created by | `1218_vat_customer_info` (`src/main/db/migrations/1200_integrations/1218_vat_customer_info.ts`, P8.35) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE; UNIQUE with `environment` | HMRC data is deleted with the client (07 §26.6). |
+| `effective_registration_date` | TEXT |  |  | a real calendar date when set | HMRC's effective registration date, as given (never through `Date`). A suggestion for `clients.vat_registered_on`, never written to it. |
+| `frs_category` | TEXT |  |  | not blank when set | HMRC's Flat Rate Scheme category, as given; null when the client is not on the scheme. |
+| `frs_start_date` | TEXT |  |  | a real calendar date when set; needs `frs_category` | HMRC's Flat Rate Scheme start date. |
+| `business_name` | TEXT |  |  | not blank when set | The business name HMRC holds: shown for the identity confirmation only, never written to the record. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return it. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw HMRC return it. |
+
+Table constraints:
+
+- `CHECK (frs_start_date IS NULL OR frs_category IS NOT NULL)`: a scheme start needs a category.
+- `CHECK (last_seen_at >= first_seen_at)`.
+- `UNIQUE (client_id, environment)`: one document per client and environment, which the sync replaces.
+- **No link to deadlines.** The table never references `deadlines`.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_vat_customer_info_1` | client_id, environment | yes (from UNIQUE) |  | The unique key: a client's customer information in one environment, for the HMRC tab, the suggestions and the identity confirmation; also serves the CASCADE on client delete. |
+
+#### 6.3.10 `vat_returns` — VAT returns filed through the CRM
+
+| | |
+|---|---|
+| Purpose | Each VAT return a person files for a client through HMRC's VAT (MTD) API from the CRM (07 §27.2 row 1219, §28, §30.3): the `vat_obligations` row it is for, the nine boxes in whole pence, the SHA-256 of the payload sent, the version of the agent declaration text ticked, who confirmed it (password re-entry) and when, **the client's approval** of the figures (date, method and an optional document; OD-51, required before the declaration because the declaration says the client approved the information), the **state**, and HMRC's receipt (processing date, form bundle number, payment indicator, charge reference). **The row is written with `state = 'sending'` before the POST** (07 §28): a 201 sets `accepted` and the receipt; HMRC's refusal sets `refused` with its code; a timeout, a 5xx or a crash leaves `unknown`, and a `sending` row found at start-up becomes `unknown`. Nothing is re-posted automatically, and while a row for the obligation is `sending` or `unknown` the dialog refuses a new submission until the check settles or a partner overrides. **A client with a receipt cannot be deleted**, as with `hmrc_submission_log`, and **the receipt is also saved as a document on the client file** (C9.11), so a restored backup that lacks the row still has it on file (`hmrc_receipt_missing`, 07 §28). The period key is never copied here; it stays on `vat_obligations`. |
+| Grain | One row per attempt to file a return for an obligation, in one environment; at most one accepted row per obligation. |
+| Created by | `1219_vat_returns` (`src/main/db/migrations/1200_integrations/1219_vat_returns.ts`, P8.36) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers (the payload hash hidden) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` (NO ACTION) | A client with a return can't be deleted. |
+| `obligation_id` | INTEGER | yes |  | → `vat_obligations.id` (NO ACTION) | The obligation the return is for; its period key is never copied here. |
+| `deadline_id` | INTEGER |  |  | → `deadlines.id` ON DELETE SET NULL | The deadline the return files, when matched. |
+| `box1_pence` … `box5_pence` | INTEGER | yes |  | box 3 = box 1 + box 2; box 5 = \|box 3 − box 4\| | Boxes 1 to 5 as sent, in pence. |
+| `box6_pence` … `box9_pence` | INTEGER | yes |  | whole pounds (`% 100 = 0`) | Boxes 6 to 9 as sent, in pence. HMRC's ranges are the pure rules' (P8.37). |
+| `payload_sha256` | TEXT | yes |  | 64 lower-case hex characters | The SHA-256 of the payload sent. Hidden in the data explorer. |
+| `declaration_version` | TEXT | yes |  | not blank | The version of the agent declaration text (07 §25.4) the person ticked. |
+| `confirmed_by` | INTEGER | yes |  | → `users.id` (NO ACTION) | Who confirmed it, with password re-entry. |
+| `confirmed_at` | TEXT | yes |  |  | When (ISO 8601 UTC). |
+| `client_approved_on` | TEXT | yes |  | a real calendar date | When the client approved the figures (OD-51). |
+| `client_approval_method` | TEXT | yes |  | not blank | How the client approved them. |
+| `client_approval_document_id` | INTEGER |  |  | → `documents.id` ON DELETE SET NULL | The optional document showing the approval; the date and method stay if it is deleted. |
+| `state` | TEXT | yes | `'sending'` | one of `sending`, `accepted`, `refused`, `unknown` | Written `sending` before the POST (07 §28). |
+| `processed_at` | TEXT |  |  | not blank when set; only when `accepted` | HMRC's processing date, an instant as given. |
+| `form_bundle_number` | TEXT |  |  | not blank when set; only when `accepted` | HMRC's form bundle number, the submission log's reference. Empty on a return read as already filed after `DUPLICATE_SUBMISSION` ("not returned by HMRC"). |
+| `payment_indicator` | TEXT |  |  | not blank when set; only when `accepted` | How to pay, as HMRC gives it (Direct Debit or bank). |
+| `charge_ref_number` | TEXT |  |  | not blank when set; only when `accepted` | HMRC's charge reference. |
+| `refusal_code` | TEXT |  |  | not blank when set; only when `refused` | HMRC's error code, which the dialog shows as a sentence. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the row was saved, before the POST. |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `created_at` | When the state last changed. |
+
+Table constraints:
+
+- `CHECK (box3_pence = box1_pence + box2_pence)` and `CHECK (box5_pence = abs(box3_pence - box4_pence))`.
+- `CHECK (box6_pence % 100 = 0 AND … box9_pence % 100 = 0)`: whole pounds.
+- `CHECK (state = 'accepted' OR (processed_at, form_bundle_number, payment_indicator and charge_ref_number all null))`: only an accepted row has a receipt.
+- `CHECK (state = 'refused' OR refusal_code IS NULL)`.
+- `CHECK (updated_at >= created_at)`.
+- **Deadlines only by SET NULL** (07 §27.2): `applyFacts` hard-deletes deadlines, so the link is cleared, never refused or cascaded.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | NO ACTION | NO ACTION | A kept record: a client with a return can't be deleted (as `hmrc_submission_log`). |
+| `obligation_id` | `vat_obligations.id` | NO ACTION | NO ACTION | The obligation stays while a return names it. |
+| `deadline_id` | `deadlines.id` | SET NULL | NO ACTION | A deadline deleted by the rules clears the link. |
+| `confirmed_by` | `users.id` | NO ACTION | NO ACTION | Attribution: who confirmed the filing. |
+| `client_approval_document_id` | `documents.id` | SET NULL | NO ACTION | The approval's date and method stay without the document. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `vat_returns_client` | client_id, environment, confirmed_at |  |  | A client's returns, for the HMRC tab; also the look-up a client delete makes (to refuse it). |
+| `vat_returns_obligation` | obligation_id, state |  |  | An obligation's returns, for the dialog's check for one `sending` or `unknown`. |
+| `vat_returns_one_accepted` | obligation_id | yes | `state = 'accepted'` | At most one accepted return per obligation. |
+| `vat_returns_unsettled` | environment, state |  | `state IN ('sending', 'unknown')` | The start-up sweep (`sending` to `unknown`) and the checks that settle an unknown outcome. |
+| `vat_returns_deadline` | deadline_id |  | `deadline_id IS NOT NULL` | A deadline delete clears the link without scanning. |
+| `vat_returns_confirmed_by` | confirmed_by |  |  | A person removal finds their returns without scanning. |
+| `vat_returns_approval_document` | client_approval_document_id |  | `client_approval_document_id IS NOT NULL` | A document delete clears the link without scanning. |
 
 ### 6.4 Payroll and pensions
 
@@ -3283,6 +3592,12 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `sa_registrations` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
 | `hmrc_submission_log` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/compliance/hmrc.ts` (requirePartnerToDelete) |
 | `onboarding_marks` | everyone | Client access | Client access; *Recheck all clients* drops the marks the record now covers on the clients the person may see (staff: their own; P1.44a) | Client access (unmark) | `records/compliance/onboarding.ts` |
+| `vat_obligations` | managers (the period key hidden) | Main process only today; the client file's HMRC tab (the obligations timeline, never a period key) to come (Phase 8) | The VAT sync (Phase 8), main process only; rows are never deleted, only marked `gone_since` | With the client (CASCADE) only | `db/migrations/1200_integrations/1214_vat_obligations.ts` (schema only so far) |
+| `vat_liabilities` | managers | Main process only today; the client file's HMRC tab (liabilities and payments, with **Pay now**) to come (Phase 8) | The VAT sync (Phase 8), main process only | With the client (CASCADE) only | `db/migrations/1200_integrations/1215_vat_liabilities.ts` (schema only so far) |
+| `vat_payments` | managers | Main process only today; the client file's HMRC tab (liabilities and payments) to come (Phase 8) | The VAT sync (Phase 8), main process only | With the client (CASCADE) only | `db/migrations/1200_integrations/1216_vat_payments.ts` (schema only so far) |
+| `vat_penalties` | managers | Main process only today; the client file's HMRC tab (penalty points and late-payment penalties, with HMRC's prompts), the points at stake on open VAT rows and the risk reasons to come (Phase 8) | The VAT sync (Phase 8), main process only; one row per client and environment, replaced | With the client (CASCADE) only | `db/migrations/1200_integrations/1217_vat_penalties.ts` (schema only so far) |
+| `vat_customer_info` | managers | Main process only today; the client file's HMRC tab, the previewed suggestions (registration date, Flat Rate Scheme) and the identity confirmation to come (Phase 8) | The VAT sync (Phase 8), main process only; one row per client and environment, replaced; never writes `clients` | With the client (CASCADE) only | `db/migrations/1200_integrations/1218_vat_customer_info.ts` (schema only so far) |
+| `vat_returns` | managers | Main process only today; the client file's HMRC tab and the VAT return dialog (period choice, receipt, outcome unknown) to come (Phase 8) | The VAT return service (Phase 8), main process only: a manager or partner with password re-entry; written `sending` before the POST | Never: a kept record (a client with one can't be deleted) | `db/migrations/1200_integrations/1219_vat_returns.ts` (schema only so far) |
 | `payroll_schemes` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
 | `payroll_scheme_years` | everyone | Client access (via the scheme's client) | Client access | Client access | `records/clients/registers.ts` |
 | `pension_schemes` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
@@ -3384,7 +3699,7 @@ All 18 NO ACTION foreign keys to `users` are covered. `backups`, `recovery_sheet
 | Category | Tables or columns | Rule | Source |
 |---|---|---|---|
 | Never browsable in the Data explorer (12) | `credential_secrets`, `vault_keys`, `invites`, `licence_state`, `backup_document_hashes`, `notification_seen`, `assistant_conversations`, `assistant_messages`, `sessions`, `settings`, `app_meta`, `schema_migrations` | `browse: 'never'`; the list is pinned by a test | `import-dictionary.ts`; `tests/main/import/explorer.test.ts:46`–`:48` |
-| Hidden columns (never leave the main process from the Data explorer) | `users.password_hash`; `agent_authorisations.code_enc`, `code_key_version`; `import_links.snapshot_json`; `import_changes.before_json`, `after_json`, `prev_link_json`; `audit_log.prev_hash`, `hash`; `ch_company_state.profile_json`; `ch_changes.change_key`, `detail`; `hmrc_relationships.identifier_fp` | `hidden` in the dictionary; filtered before the SELECT is built | `explorer.ts:79` |
+| Hidden columns (never leave the main process from the Data explorer) | `users.password_hash`; `agent_authorisations.code_enc`, `code_key_version`; `import_links.snapshot_json`; `import_changes.before_json`, `after_json`, `prev_link_json`; `audit_log.prev_hash`, `hash`; `ch_company_state.profile_json`; `ch_changes.change_key`, `detail`; `hmrc_relationships.identifier_fp`; `vat_obligations.period_key` | `hidden` in the dictionary; filtered before the SELECT is built | `explorer.ts:79` |
 | Sealed columns | every `*_enc` column | Shown as `held` or empty; not searchable or sortable | `explorer.ts:149`; `import-dictionary.ts` (`columnTreatment`) |
 | Values that never leave the main process at all | `sessions.id`; `users.password_hash`; `invites.token_hash`; `vault_keys` (salt, verifier); `licence_state.sealed`; the vault key; the database key (except onto the recovery sheet, `src/main/security/recovery-sheet.ts:7`) | No channel's response type carries them (none of these names appears in `src/shared/contracts/` outside the dictionary) | `0001_core.ts:81`; contracts |
 | Values released one at a time, each audited | NI numbers and Companies House authentication code (`clients.reveal`), ID document number (`aml.reveal`), a vault secret (`vault.reveal`, manager+, vault unlocked, with "client present" for a government sign-in), a posted authorisation code (`references.revealAuthorisationCode`, vault unlocked) | Explicit reveal channels writing `recordChange()` | `src/main/ipc/clients.ts:75`, `aml.ts:59`, `references.ts:92`, `:148` |

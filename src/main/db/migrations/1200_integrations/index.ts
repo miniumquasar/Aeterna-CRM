@@ -11,5 +11,11 @@ import { migration1210HmrcConnections } from './1210_hmrc_connections'
 import { migration1211HmrcApiLog } from './1211_hmrc_api_log'
 import { migration1212HmrcRelationships } from './1212_hmrc_relationships'
 import { migration1213HmrcInvitations } from './1213_hmrc_invitations'
+import { migration1214VatObligations } from './1214_vat_obligations'
+import { migration1215VatLiabilities } from './1215_vat_liabilities'
+import { migration1216VatPayments } from './1216_vat_payments'
+import { migration1217VatPenalties } from './1217_vat_penalties'
+import { migration1218VatCustomerInfo } from './1218_vat_customer_info'
+import { migration1219VatReturns } from './1219_vat_returns'
 
-export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog, migration1212HmrcRelationships, migration1213HmrcInvitations]
+export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog, migration1212HmrcRelationships, migration1213HmrcInvitations, migration1214VatObligations, migration1215VatLiabilities, migration1216VatPayments, migration1217VatPenalties, migration1218VatCustomerInfo, migration1219VatReturns]
