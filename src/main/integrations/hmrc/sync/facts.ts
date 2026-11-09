@@ -172,8 +172,8 @@ interface ObligationRow {
 }
 
 export interface FactOptions {
-  /** Whether this is an installed copy; runtimeInfo().packaged unless a test says. */
-  packaged?: boolean
+  /** Whether this is an installed copy, or how to tell at each read; runtimeInfo().packaged unless the caller says. */
+  packaged?: boolean | (() => boolean)
 }
 
 /** One obligation as the rules take it: no period key, only its meaning. */
@@ -193,7 +193,8 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
   const out = new Map<number, SuppliedDeadlineFacts>()
   if (clientIds.length === 0) return out
   const environment = currentEnvironment(db)
-  if (environment === 'sandbox' && (o.packaged ?? runtimeInfo().packaged)) return out
+  const packaged = typeof o.packaged === 'function' ? o.packaged() : (o.packaged ?? runtimeInfo().packaged)
+  if (environment === 'sandbox' && packaged) return out
   const ids = JSON.stringify(clientIds)
 
   // Only clients HMRC returned something for, or whose deadlines HMRC once made, can have a feed.

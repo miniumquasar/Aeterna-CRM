@@ -24,6 +24,10 @@
  * channel's shape are refused on their field before anything is sent; every
  * write is refused while read-only; and no result carries a token, the
  * secret, a period key or HMRC's payment page address.
+ * HMRC’s deadline fact source (P8.59a) is registered with the handlers: a
+ * confirmed client is fed in a development build, never from the sandbox in
+ * a packaged one, and a second client given the same VAT number raises
+ * `vat_number_shared`.
  * HMRC's sign-in and transport, the system browser and the save dialog are
  * fakes: nothing reaches HMRC.
  */
@@ -40,6 +44,9 @@ import type { Db } from '@main/db/connection'
 import { saveConnection, getConnection } from '@main/integrations/hmrc/connections'
 import { VAT_AGENT_DECLARATION, VAT_AGENT_DECLARATION_VERSION } from '@main/integrations/hmrc/vat-return'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
+import { HMRC_ACTOR, confirmHmrcIdentity, sharedIssueKey, vatFingerprint } from '@main/integrations/hmrc'
+import { setSetting } from '@main/db/settings'
+import { regenerateDeadlines } from '@main/records/compliance'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { clientSecret, currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
@@ -1429,5 +1436,63 @@ describe('what the hmrcVat and hmrcPay channels give back (07 §26.6, §30.2)', 
     const audit = found(JSON.stringify(k.db.prepare("SELECT * FROM audit_log WHERE action LIKE 'hmrcVat.%' OR action LIKE 'hmrcPay.%'").all()))
     if (audit.length > 0) leaks.audit = audit
     expect(leaks).toEqual({})
+  })
+})
+
+describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 07 §27.1, OD-47, OD-49)', () => {
+  const VRN = '300000003'
+
+  /** A made-up VAT client added through the clients channels, with HMRC's authorisation and obligations as the sync would leave them, confirmed. */
+  async function fedClient(k: Kit, name: string): Promise<number> {
+    k.signIn('partner')
+    const { id } = await k.ipc.ok('clients.quickAdd', { name, type: 'company', assignedToId: null })
+    await k.ipc.ok('clients.update', { id, values: { vatNumber: VRN, vatStagger: '1', yearEnd: { month: 3, day: 31 } } })
+    await k.ipc.ok('clients.saveService', { clientId: id, values: { service: 'vat', frequency: 'annual' } })
+    const at = k.clock.now.toISOString()
+    k.db
+      .prepare(
+        `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at) VALUES ('sandbox', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?, ?)`
+      )
+      .run(id, vatFingerprint(VRN), at, at, at)
+    k.db
+      .prepare(
+        `INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, received_on, period_key, first_seen_at, last_seen_at)
+         VALUES ('sandbox', ?, '2026-07-01', '2026-09-30', '2026-11-07', 'open', NULL, '26A3', ?, ?)`
+      )
+      .run(id, at, at)
+    confirmHmrcIdentity(k.db, actorFor('partner'), { environment: 'sandbox', clientId: id, now: k.clock.now })
+    return id
+  }
+  const hmrcRows = (db: Db, clientId: number): string[] =>
+    (db.prepare("SELECT period_end FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND rule GLOB 'vat.hmrc@*' ORDER BY period_end").all(clientId) as Array<{ period_end: string }>).map(
+      (r) => r.period_end
+    )
+  const work = (db: Db, clientId: number, now: Date): void => void regenerateDeadlines(db, clientId, { actor: HMRC_ACTOR, now, trigger: 'sync' })
+
+  it('feeds a confirmed client’s obligations to the deadline rules in a development build', async () => {
+    const k = practice({ development: true })
+    setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    const alder = await fedClient(k, 'Alder Bakeries Ltd')
+    work(k.db, alder, k.clock.now)
+    expect(hmrcRows(k.db, alder)).toEqual(['2026-09-30'])
+  })
+
+  it('never feeds the sandbox’s obligations in a packaged build', async () => {
+    const k = practice()
+    setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    const alder = await fedClient(k, 'Alder Bakeries Ltd')
+    work(k.db, alder, k.clock.now)
+    expect(hmrcRows(k.db, alder)).toEqual([])
+  })
+
+  it('raises vat_number_shared when a second client is given the same VAT number', async () => {
+    const k = practice({ development: true })
+    const alder = await fedClient(k, 'Alder Bakeries Ltd')
+    const { id: birch } = await k.ipc.ok('clients.quickAdd', { name: 'Birch Joinery Ltd', type: 'company', assignedToId: null })
+    expect(k.db.prepare('SELECT count(*) AS n FROM data_issues WHERE dedupe_key = ?').get(sharedIssueKey(alder))).toEqual({ n: 0 })
+    await k.ipc.ok('clients.update', { id: birch, values: { vatNumber: `GB${VRN}` } })
+    for (const id of [alder, birch]) {
+      expect(k.db.prepare('SELECT kind, status FROM data_issues WHERE dedupe_key = ?').get(sharedIssueKey(id))).toEqual({ kind: 'vat_number_shared', status: 'open' })
+    }
   })
 })
