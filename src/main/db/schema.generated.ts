@@ -1675,6 +1675,31 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'vat_liabilities',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'period_start', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'period_end', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'charge_type', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'original_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'outstanding_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'due_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'vat_liabilities_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'period_end'], partial: false, sql: 'CREATE INDEX vat_liabilities_client ON vat_liabilities(client_id, environment, period_end)' },
+      { name: 'vat_liabilities_outstanding', unique: false, origin: 'index', columns: ['environment', 'due_date'], partial: true, sql: 'CREATE INDEX vat_liabilities_outstanding ON vat_liabilities(environment, due_date) WHERE outstanding_pence > 0' }
+    ]
+  },
+  {
     name: 'vat_obligations',
     strict: true,
     withoutRowid: false,
@@ -2758,6 +2783,21 @@ export interface UsersRow {
   idle_minutes: number | null
 }
 
+/** A row of `vat_liabilities`. */
+export interface VatLiabilitiesRow {
+  id: number
+  environment: string
+  client_id: number
+  period_start: string | null
+  period_end: string | null
+  charge_type: string
+  original_pence: number
+  outstanding_pence: number | null
+  due_date: string | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `vat_obligations`. */
 export interface VatObligationsRow {
   id: number
@@ -2865,6 +2905,7 @@ export interface Tables {
   sign_in_events: SignInEventsRow
   tasks: TasksRow
   users: UsersRow
+  vat_liabilities: VatLiabilitiesRow
   vat_obligations: VatObligationsRow
   vault_keys: VaultKeysRow
   wip_entries: WipEntriesRow

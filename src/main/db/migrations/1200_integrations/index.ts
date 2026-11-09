@@ -12,5 +12,6 @@ import { migration1211HmrcApiLog } from './1211_hmrc_api_log'
 import { migration1212HmrcRelationships } from './1212_hmrc_relationships'
 import { migration1213HmrcInvitations } from './1213_hmrc_invitations'
 import { migration1214VatObligations } from './1214_vat_obligations'
+import { migration1215VatLiabilities } from './1215_vat_liabilities'
 
-export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog, migration1212HmrcRelationships, migration1213HmrcInvitations, migration1214VatObligations]
+export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog, migration1212HmrcRelationships, migration1213HmrcInvitations, migration1214VatObligations, migration1215VatLiabilities]
