@@ -274,6 +274,60 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     expect(issue(changedIssueKey(alder, before[1]!.id))?.status).toBe('open')
   })
 
+  /** A look that started at `startedAt` and left the client with `outcome` in the ledger. */
+  const synced = (clientId: number, startedAt: string, outcome = 'applied', environment: HmrcEnvironment = 'production'): void => {
+    const run = p.db
+      .prepare(
+        `INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, finished_at, outcome, rules_version, parser_version, app_version)
+         VALUES (?, 'daily', 'PC-1', ?, ?, ?, 'completed', 'r1', 'p1', '0.0.0')`
+      )
+      .run(environment, startedAt, startedAt, startedAt).lastInsertRowid
+    p.db
+      .prepare(`INSERT INTO hmrc_sync_client_results (run_id, environment, client_id, service, outcome, error_code) VALUES (?, ?, ?, 'MTD-VAT', ?, ?)`)
+      .run(run, environment, clientId, outcome, outcome === 'failed' ? 'SERVER_ERROR' : null)
+  }
+  const hmrcBasis = (clientId: number) =>
+    p.db.prepare(`SELECT status, basis FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND rule GLOB 'vat.hmrc@*' ORDER BY period_end`).all(clientId) as Array<{
+      status: string
+      basis: string
+    }>
+
+  it('gives each feed the London day of the client’s last good sync, or null when it has none (P8.59b)', async () => {
+    const birch = await p.client('Birch Joinery Ltd', { ...COMPANY, companyNumber: '07654321', vatNumber: VRN_B }, ['vat'])
+    fed(alder, VRN_A)
+    fed(birch, VRN_B)
+    // 23:30 UTC in British Summer Time is 00:30 the next day in London.
+    synced(alder, '2026-08-01T09:00:00.000Z')
+    synced(alder, '2026-08-04T23:30:00.000Z')
+    // A failed look, or one in the other environment, is not a good sync.
+    synced(alder, '2026-09-01T09:00:00.000Z', 'failed')
+    synced(alder, '2026-09-02T09:00:00.000Z', 'applied', 'sandbox')
+    const first = facts([alder, birch])
+    expect(first.get(alder)?.hmrc?.vat?.asAt).toBe('2026-08-05')
+    expect(first.get(birch)?.hmrc?.vat?.asAt).toBeNull()
+    // A day, never a time: a second supply the same day gives the same facts.
+    expect(facts([alder, birch])).toEqual(first)
+  })
+
+  it('keeps a stopped feed’s day, and names it once in its open HMRC rows’ basis (P8.59b)', () => {
+    fed(alder, VRN_A)
+    synced(alder, '2026-08-04T23:30:00.000Z')
+    regenerate(alder)
+    mode('off')
+    expect(facts([alder]).get(alder)?.hmrc?.vat).toMatchObject({ state: 'stopped', asAt: '2026-08-05' })
+    regenerate(alder)
+    const open = hmrcBasis(alder).filter((r) => r.status !== 'filed')
+    expect(open).toHaveLength(2)
+    for (const r of open) {
+      expect(r.basis).toMatch(/ \(HMRC’s record as at 5 Aug 2026; no longer updated\)$/)
+      expect(r.basis.split('no longer updated')).toHaveLength(2)
+    }
+    expect(hmrcBasis(alder).filter((r) => r.status === 'filed').every((r) => !r.basis.includes('no longer updated'))).toBe(true)
+    const after = hmrcBasis(alder)
+    regenerate(alder)
+    expect(hmrcBasis(alder)).toEqual(after)
+  })
+
   it('leaves out a client it never fed, and reads every client in one go', async () => {
     const birch = await p.client('Birch Joinery Ltd', { ...COMPANY, companyNumber: '07654321', vatNumber: VRN_B }, ['vat'])
     fed(alder, VRN_A)

@@ -35,6 +35,11 @@
  *                       (rule `vat.hmrc@…`) gets its last accepted
  *                       obligations with state `stopped` and no window, so
  *                       the rules freeze them (OD-48): nothing deleted.
+ *         as at         every feed, stopped or not, carries `asAt`, the
+ *                       London day of the client's last good sync in the
+ *                       environment (lastGoodSyncs(), one query), or null
+ *                       when there is none: a day, never a time, so a second
+ *                       supply the same day gives the same facts (P8.59b).
  *       Period keys never leave: `9999` and `0000` become the markers
  *       `final` and `outside`.
  *
@@ -56,7 +61,7 @@
  */
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { clientDisplayName, liveClientsSql } from '@shared/domain/client-status'
-import type { CivilDate } from '@shared/domain/dates'
+import { instantToLondonDate, type CivilDate } from '@shared/domain/dates'
 import type { HmrcFeed, HmrcFeedState, HmrcObligation } from '@shared/domain/deadlines'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { recordChange } from '../../../access/audit'
@@ -70,6 +75,7 @@ import { OBLIGATIONS_PATH } from '../apis/vat'
 import type { HmrcEnvironment } from '../config'
 import { FINGERPRINT_CONTEXT } from '../relationships'
 import { currentEnvironment, GROUP } from '../settings'
+import { lastGoodSyncs } from './ledger'
 
 export const HMRC_FACT_SOURCE_ID = 'integrations.hmrc'
 
@@ -248,6 +254,12 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
   const confirmed = readMap<string>(db, FACT_KEYS.identities)
   const filers = readMap<number>(db, FACT_KEYS.vatFilers)
   const groups = liveByFingerprint(db)
+  // The day of each client's last good sync (07 §27.1, *When the feed stops*): one query for them all.
+  const synced = lastGoodSyncs(db, environment, 'MTD-VAT')
+  const asAtOf = (clientId: number): CivilDate | null => {
+    const at = synced.get(clientId)
+    return at === undefined ? null : instantToLondonDate(at)
+  }
 
   for (const clientId of new Set(clientIds)) {
     const list = obligations.get(clientId) ?? []
@@ -258,9 +270,9 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
       const rows = (relationships.get(clientId) ?? []).filter((r) => r.identifier_fp === fp && r.identity_confirmed_at !== null && (mode === 'all' || r.feeds_deadlines === 1))
       const row = rows.find((r) => r.state === 'ok') ?? rows.find((r) => FEED_STATE_OF[r.state] !== undefined)
       const state = row ? FEED_STATE_OF[row.state] : undefined
-      if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, obligations: list }
+      if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, obligations: list, asAt: asAtOf(clientId) }
     }
-    if (feed === null && fedBefore.has(clientId)) feed = { state: 'stopped', complete: null, obligations: list }
+    if (feed === null && fedBefore.has(clientId)) feed = { state: 'stopped', complete: null, obligations: list, asAt: asAtOf(clientId) }
     if (feed !== null) out.set(clientId, { hmrc: { vat: feed } })
   }
   return out
