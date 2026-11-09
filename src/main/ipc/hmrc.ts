@@ -58,6 +58,11 @@
  * VAT scenario is held in memory for this database and read by the VAT
  * obligations refresh through sandboxVatScenario().
  *
+ * Removing a person (P8.46b; C9.6, C9.16): `vat_returns.confirmed_by` and
+ * `hmrc_payment_journeys.started_by` name a person with no ON DELETE action,
+ * so two person-link checks name those rows, in either environment, in the
+ * answer before the removal (src/main/auth/person-links.ts).
+ *
  * Nothing returned carries a token, the client secret (a development build
  * shows its last four characters) or a raw HMRC body: the main-process
  * types are mapped field by field onto the contract's.
@@ -94,7 +99,7 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { assertClientAccess, requireRole } from '../access/policy'
 import { runtimeInfo } from '../app/runtime'
-import { firmName } from '../auth'
+import { firmName, registerPersonLinkCheck } from '../auth'
 import { requireRecentReauth } from '../auth/reauth'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
@@ -747,9 +752,23 @@ function relationshipDeps(db: Db, actor: Actor, environment: HmrcEnvironment, no
   return { db, hmrc: clientFor(db, environment), environment, now, actor }
 }
 
+const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
+const countFor = (db: Db, sql: string, userId: number): number => (db.prepare(sql).get(userId) as { n: number }).n
+
 // ── The handlers ─────────────────────────────────────────────────────────────
 
 export function registerHmrcHandlers(): void {
+  registerPersonLinkCheck({
+    id: 'hmrc.vatReturns',
+    count: (db, userId) => countFor(db, 'SELECT count(*) AS n FROM vat_returns WHERE confirmed_by = ?', userId),
+    describe: (n) => many(n, 'VAT return they confirmed', 'VAT returns they confirmed')
+  })
+  registerPersonLinkCheck({
+    id: 'hmrc.paymentJourneys',
+    count: (db, userId) => countFor(db, 'SELECT count(*) AS n FROM hmrc_payment_journeys WHERE started_by = ?', userId),
+    describe: (n) => many(n, 'HMRC payment they started', 'HMRC payments they started')
+  })
+
   handle('hmrcConnection.settings', (_req, ctx) => {
     const actor = requireRole(ctx.actor, 'manager', VIEW)
     return { ...readSettings(ctx.db, actor, { development: isDevelopment() }), development: isDevelopment() }
