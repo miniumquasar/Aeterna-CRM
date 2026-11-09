@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/hmrc-person-links`, from the integration branch at `0f771cc`; the app's code is as at `94b1a4e` · **Last recorded pass:** 105, on `572371b` (the full check of `feat/bank-holidays`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `ec11a8d`; the app's code is as at `94b1a4e` · **Last recorded pass:** 106, on `ec11a8d` (the full check of `fix/hmrc-person-links`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
