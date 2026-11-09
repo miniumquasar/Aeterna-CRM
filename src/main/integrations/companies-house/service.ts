@@ -2,13 +2,16 @@
  * Keeping up with Companies House for the practice's clients. Two ways,
  * both recorded the same way (watch.ts):
  *
- *   The daily check   needs the practice's API key. Each live client
+ *   The check         needs the practice's API key. Each live client
  *                     company's profile is read about once a second — well
- *                     inside Companies House's limit, so searches still work
- *                     meanwhile. The first run starts two minutes after the
- *                     app opens; then each company is looked at again once
- *                     its last check is 20 hours old. A run interrupted by
- *                     closing the app carries on next time.
+ *                     inside Companies House's limit (600 requests in five
+ *                     minutes), so searches still work meanwhile, and 2,000
+ *                     companies take about 37 minutes, inside the hour
+ *                     between looks. The first look is two minutes after the
+ *                     app opens and takes every company last checked over an
+ *                     hour ago; then it looks hourly and takes those last
+ *                     checked over four hours ago (OD-66). A run interrupted
+ *                     by closing the app carries on next time.
  *   The stream        needs a separate streaming key. Every event on the
  *                     register arrives; only those about the practice's
  *                     clients are kept. Where it got to is saved, so events
@@ -30,7 +33,7 @@ import { notify, type NotificationInput, type NotificationSeverity } from '../..
 import { CompaniesHouseClient, CompaniesHouseError, parseProfile, type ClientOptions } from './client'
 import { apiKey, chosenStreams, dailyCheckOn, readLastRun, readTimepoints, streamKey, streamingOn, writeLastRun, writeTimepoints, type Timepoints } from './settings'
 import { Streamer, type ChStreamEvent, type Connect } from './stream'
-import { changesFromEvent, companiesDue, eventCompany, recordChanges, recordProblem, recordProfile, watchCounts, watchedCompanies, type WatchedCompany } from './watch'
+import { changesFromEvent, companiesDue, DUE_AT_START_HOURS, DUE_HOURS, eventCompany, recordChanges, recordProblem, recordProfile, watchCounts, watchedCompanies, type WatchedCompany } from './watch'
 
 export interface WatchDeps {
   db: () => Db
@@ -92,6 +95,8 @@ export class CompaniesHouseWatch {
   private saveTimer: ReturnType<typeof setTimeout> | null = null
   private running: { done: number; total: number } | null = null
   private stopping = false
+  /** A scheduled look has run since start(): later looks take what is over four hours old, not one. */
+  private lookedSinceStart = false
   private watched: { at: number; map: Map<string, WatchedCompany> } | null = null
   /** The last event dealt with on each stream since the place was last saved. */
   private handled: Timepoints = {}
@@ -114,11 +119,12 @@ export class CompaniesHouseWatch {
   /** Starts the timers and the stream (start-up step 9). */
   start(): void {
     this.stopping = false
+    this.lookedSinceStart = false
     this.apiKeyChanged()
     this.restartStream()
-    this.firstTimer = setTimeout(() => void this.runCheck(false), FIRST_RUN_MS)
+    this.firstTimer = setTimeout(() => void this.look(), FIRST_RUN_MS)
     this.firstTimer.unref?.()
-    this.everyTimer = setInterval(() => void this.runCheck(false), LOOK_EVERY_MS)
+    this.everyTimer = setInterval(() => void this.look(), LOOK_EVERY_MS)
     this.everyTimer.unref?.()
   }
 
@@ -161,6 +167,15 @@ export class CompaniesHouseWatch {
     return { started: true, total, reason: null }
   }
 
+  /**
+   * The scheduled look (the timers; tests call it with their own clock): the
+   * first after start takes every company last checked over an hour ago,
+   * each later one those last checked over four hours ago (OD-66).
+   */
+  look(): Promise<void> {
+    return this.runCheck(false)
+  }
+
   /** Waits for a check running now to finish (tests). */
   async settled(): Promise<void> {
     while (this.current) await this.current
@@ -181,8 +196,10 @@ export class CompaniesHouseWatch {
     if (!client) return
     if (!asked && !dailyCheckOn(this.deps.db())) return
     const db = this.deps.db()
-    // Asked for: every company now. Otherwise those last checked 20 hours ago or more.
-    const due = companiesDue(db, this.deps.now(), asked ? 0 : 20)
+    // Asked for: every company now. The first look after start: those last checked over an hour ago; later looks: over four hours ago.
+    const olderThan = asked ? 0 : this.lookedSinceStart ? DUE_HOURS : DUE_AT_START_HOURS
+    if (!asked) this.lookedSinceStart = true
+    const due = companiesDue(db, this.deps.now(), olderThan)
     if (!due.length) return
     let finish: () => void = () => undefined
     this.current = new Promise<void>((r) => (finish = r))

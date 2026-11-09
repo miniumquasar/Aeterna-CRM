@@ -4,13 +4,17 @@
  * saving each change once with red flags notified, keeping the client's
  * company status in step as the app, companies not found raised as issues,
  * who sees which changes, and the watch screen's lists of red flags,
- * companies not found and clients whose record differs from the register. No network: profiles and events are made up.
+ * companies not found and clients whose record differs from the register,
+ * and how often the check looks again (OD-66). No network: profiles and events are made up.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { parseProfile } from '@main/integrations/companies-house/client'
+import { CompaniesHouseWatch, LOOK_EVERY_MS, PACE_MS } from '@main/integrations/companies-house/service'
+import { saveSettings } from '@main/integrations/companies-house/settings'
+import { createMemoryLogger } from '@main/app/logger'
 import { listDiffering } from '@main/integrations/companies-house/preview'
 import type { ChStreamEvent } from '@main/integrations/companies-house/stream'
-import { changesFromEvent, companiesDue, compareProfile, eventCompany, listChanges, listFlagged, listNotFound, readState, recordChanges, recordProblem, recordProfile, stateFromProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
+import { changesFromEvent, companiesDue, compareProfile, DUE_AT_START_HOURS, DUE_HOURS, eventCompany, listChanges, listFlagged, listNotFound, readState, recordChanges, recordProblem, recordProfile, stateFromProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
 import { addClient } from '../../helpers/db'
 import { manager, NOW, partner, practice, profileFixture, staff, type Practice } from './helpers'
 
@@ -35,6 +39,65 @@ describe('watched companies', () => {
     expect([...watched.keys()].sort()).toEqual(['01234567', 'SC012345'])
     expect(watched.get('01234567')).toMatchObject({ clientId: p.alpha, clientName: 'Alpha Trading Ltd', assignedTo: staff.id })
     expect(companiesDue(p.db, NOW).map((c) => c.companyNumber)).toEqual(['01234567', 'SC012345'])
+  })
+})
+
+describe('how often the check looks (OD-66)', () => {
+  const at = (minutes: number): Date => new Date(NOW.getTime() + minutes * 60_000)
+  let watches: CompaniesHouseWatch[] = []
+  afterEach(() => {
+    for (const w of watches) w.stop()
+    watches = []
+  })
+
+  /** Alpha, last checked at NOW; each `open` is the app starting again with its own clock. */
+  async function checkedAtNow(): Promise<{ p: Practice; open: () => { watch: CompaniesHouseWatch; clock: { now: Date } }; fetched: () => number }> {
+    const p = practice()
+    await p.client('Alpha Trading Ltd', { companyNumber: '01234567' })
+    saveSettings(p.db, manager, { apiKey: 'a-made-up-rest-key-0123456789' }, NOW)
+    recordProfile(p.db, watchedCompanies(p.db).get('01234567')!, profile(), NOW)
+    const open = (): { watch: CompaniesHouseWatch; clock: { now: Date } } => {
+      const clock = { now: NOW }
+      const watch = new CompaniesHouseWatch({ db: () => p.db, now: () => clock.now, writeRefusal: () => null, emit: () => undefined, log: createMemoryLogger(), http: { http: p.ch.http }, paceMs: 0, backOffMs: 0 })
+      watches.push(watch)
+      return { watch, clock }
+    }
+    return { p, open, fetched: () => p.ch.requests.filter((r) => r === '/company/01234567').length }
+  }
+
+  it('at the first look after a start, takes a company last checked over an hour ago', async () => {
+    const r = await checkedAtNow()
+    const soon = r.open()
+    soon.clock.now = at(30)
+    await soon.watch.look()
+    expect(r.fetched()).toBe(0) // a restart 30 minutes after the check: still fresh
+
+    const later = r.open()
+    later.clock.now = at(90)
+    await later.watch.look()
+    expect(r.fetched()).toBe(1) // a restart 90 minutes after: fetched again
+    expect(readState(r.p.db, '01234567')?.checked_at).toBe(at(90).toISOString())
+  })
+
+  it('after the first look, takes a company once its last check is over four hours old', async () => {
+    const r = await checkedAtNow()
+    const app = r.open()
+    app.clock.now = at(90)
+    await app.watch.look() // the start look fetches it
+    expect(r.fetched()).toBe(1)
+    app.clock.now = at(90 + 3 * 60)
+    await app.watch.look()
+    expect(r.fetched()).toBe(1) // three hours after the start look: not yet
+    app.clock.now = at(90 + 5 * 60)
+    await app.watch.look()
+    expect(r.fetched()).toBe(2) // five hours after: fetched again
+  })
+
+  it('keeps one look an hour and paces 2,000 companies within Companies House’s limit', () => {
+    expect([DUE_AT_START_HOURS, DUE_HOURS, LOOK_EVERY_MS]).toEqual([1, 4, 60 * 60_000])
+    // Companies House allows 600 requests in five minutes; a run of 2,000 finishes inside the hour between looks.
+    expect((5 * 60_000) / PACE_MS).toBeLessThan(600)
+    expect(2_000 * PACE_MS).toBeLessThan(LOOK_EVERY_MS)
   })
 })
 

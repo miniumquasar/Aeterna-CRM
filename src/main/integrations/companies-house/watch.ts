@@ -3,7 +3,7 @@
  * over the database, tested without Electron or the network.
  *
  *   watchedCompanies()    the live clients with a company number, by number
- *   companiesDue()        the companies the daily check should look at next
+ *   companiesDue()        the companies the check should look at next
  *   compareProfile()      what changed between the last profile seen and this one
  *   changesFromEvent()    what a stream event means for a client
  *   recordProfile()       saves a profile, the changes found, the client's company status
@@ -94,8 +94,16 @@ export function watchedCompanies(db: Db): Map<string, WatchedCompany> {
   return out
 }
 
-/** The companies the daily check should look at: never checked first, then those checked longest ago. */
-export function companiesDue(db: Db, now: Date, olderThanHours = 20): WatchedCompany[] {
+/**
+ * How old a company's last check must be before the check looks at it again
+ * (OD-66): over an hour at the first look after the app starts, so a restart
+ * fetches what is not fresh, and over four hours at every look after that.
+ */
+export const DUE_AT_START_HOURS = 1
+export const DUE_HOURS = 4
+
+/** The companies the check should look at: those last checked over `olderThanHours` ago, never checked first, then those checked longest ago. */
+export function companiesDue(db: Db, now: Date, olderThanHours = DUE_HOURS): WatchedCompany[] {
   const cutoff = new Date(now.getTime() - olderThanHours * 3_600_000).toISOString()
   const checked = new Map((db.prepare('SELECT company_number, checked_at FROM ch_company_state').all() as Array<{ company_number: string; checked_at: string }>).map((r) => [r.company_number, r.checked_at]))
   return [...watchedCompanies(db).values()]
