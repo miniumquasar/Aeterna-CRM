@@ -57,6 +57,7 @@ export interface ClientRow {
   vat_number: string | null
   vat_stagger: VatStagger | null
   vat_scheme: VatScheme | null
+  vat_registered_on: string | null
   mtd_vat: number
   paye_ref: string | null
   accounts_office_ref: string | null
@@ -174,6 +175,7 @@ export function toClient(row: ClientRowWithNames, actor: Actor): Client {
     vatNumber: row.vat_number,
     vatStagger: row.vat_stagger,
     vatScheme: row.vat_scheme,
+    vatRegisteredOn: row.vat_registered_on,
     mtdVat: row.mtd_vat === 1,
     payeRef: row.paye_ref,
     accountsOfficeRef: row.accounts_office_ref,

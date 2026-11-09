@@ -698,6 +698,8 @@ export interface Client {
   vatNumber: string | null
   vatStagger: VatStagger | null
   vatScheme: VatScheme | null
+  /** The date from which the client is registered for VAT, as HMRC gives it (OD-35). */
+  vatRegisteredOn: CivilDate | null
   mtdVat: boolean
   payeRef: string | null
   accountsOfficeRef: string | null
@@ -749,6 +751,7 @@ export interface ClientInput {
   vatNumber?: string | null
   vatStagger?: VatStagger | null
   vatScheme?: VatScheme | null
+  vatRegisteredOn?: CivilDate | null
   mtdVat?: boolean
   payeRef?: string | null
   accountsOfficeRef?: string | null
