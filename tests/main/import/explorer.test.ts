@@ -45,7 +45,7 @@ describe('the data dictionary', () => {
 
   it('never lets secrets or internals be browsed', () => {
     const never = DICTIONARY_TABLES.filter((t) => t.browse === 'never').map((t) => t.table).sort()
-    expect(never).toEqual(['app_meta', 'assistant_conversations', 'assistant_messages', 'backup_document_hashes', 'credential_secrets', 'invites', 'licence_state', 'notification_seen', 'schema_migrations', 'sessions', 'settings', 'vault_keys'])
+    expect(never).toEqual(['app_meta', 'assistant_conversations', 'assistant_messages', 'backup_document_hashes', 'credential_secrets', 'hmrc_snapshots', 'invites', 'licence_state', 'notification_seen', 'schema_migrations', 'sessions', 'settings', 'vault_keys'])
     expect(columnTreatment('users', 'password_hash')).toBe('hidden')
     expect(columnTreatment('clients', 'nino_enc')).toBe('sealed')
     expect(columnTreatment('agent_authorisations', 'code_enc')).toBe('hidden')
