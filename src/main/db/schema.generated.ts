@@ -1727,6 +1727,26 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'vat_payments',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'amount_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'received_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'vat_payments_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'received_on'], partial: false, sql: 'CREATE INDEX vat_payments_client ON vat_payments(client_id, environment, received_on)' }
+    ]
+  },
+  {
     name: 'vault_keys',
     strict: true,
     withoutRowid: false,
@@ -2814,6 +2834,17 @@ export interface VatObligationsRow {
   gone_since: string | null
 }
 
+/** A row of `vat_payments`. */
+export interface VatPaymentsRow {
+  id: number
+  environment: string
+  client_id: number
+  amount_pence: number
+  received_on: string | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `vault_keys`. */
 export interface VaultKeysRow {
   version: number
@@ -2907,6 +2938,7 @@ export interface Tables {
   users: UsersRow
   vat_liabilities: VatLiabilitiesRow
   vat_obligations: VatObligationsRow
+  vat_payments: VatPaymentsRow
   vault_keys: VaultKeysRow
   wip_entries: WipEntriesRow
 }
