@@ -4718,6 +4718,34 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): add the Companies House watch screen`
+  - Note: split (plan rule 2). "n clients differ from the register" needs a list the renderer can't make: which live clients' records differ from the company as last seen. That is a new query (P6.14a), its channel (P6.14b) and the line on the screen (P6.14c); with the route, the screen and its hook it would have been seven code files.
+
+- [ ] P6.14a List the clients whose record differs from the register as last seen
+  - Why: OD-27 (a) (07 §16.3: the watch screen shows "n clients differ from the register", the rest applied through *Update from Companies House*); 07 §16.2; split from P6.14 (plan rule 2)
+  - Files: `src/shared/contracts/integrations.ts`, `src/main/integrations/companies-house/preview.ts`, `tests/main/integrations/watch.test.ts`
+  - Depends on: P6.14, OD-27 (OD-64 lifts the Phase 2 gate)
+  - Acceptance: `listDiffering(db, actor)` in `preview.ts` returns `ChDifferingClient` rows (client, company number, company name, the differing fields as `ChUpdateField`s, checked at) for every live client the person may see (`clientScopeSql`: managers and partners every client, staff their own) whose company the check last saw with its profile, comparing the record with the stored profile through the same `previewUpdate` the dialog uses, with no call to Companies House; the name is left out (the practice's own spelling usually stands, as in the dialog's default ticks), so a row lists only the company number, company status, incorporation date, year end and address; a client whose company has no stored profile, or that matches, has no row; no channel yet (P6.14b), no migration; tests cover a differing year end and address, a matching client, a name-only difference, a former client and staff scoping.
+  - Verify: `npm test -- tests/main/integrations/watch.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): list the clients that differ from the register`
+
+- [ ] P6.14b Serve the differing clients on a channel
+  - Why: OD-27 (a); 07 §16.4, §20 (declaration and handler land together); split from P6.14 (plan rule 2)
+  - Files: `src/shared/contracts/integrations.ts`, `src/main/ipc/integrations.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P6.14a, P1.42
+  - Acceptance: `companiesHouse.differing` (read, `void` → `ChDifferingClient[]`), declared with its contract flag and handled in the same commit through `listDiffering`; classified in the access-matrix list as a client-scoped read and proved by `proveClientScoping()` (staff see their own clients' rows, managers and partners every client); `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): serve the clients that differ from the register`
+
+- [ ] P6.14c Say on the watch screen how many clients differ from the register
+  - Why: OD-27 (a) (07 §16.3); 07 §16.2; split from P6.14 (plan rule 2)
+  - Files: `src/renderer/src/screens/companies-house/useWatch.ts`, `src/renderer/src/screens/companies-house/WatchScreen.tsx`
+  - Depends on: P6.14b
+  - Acceptance: under the tiles the screen says "n clients differ from the register" (nothing when none), with **Show them** listing each client, the fields that differ, and **Update from Companies House** opening the existing dialog (managers and partners); the list is refreshed when the dialog closes and when `companiesHouse.changed` arrives; every call is in `useWatch.ts`; a failed read of the list says "The clients that differ from the register couldn't be read" without hiding the rest of the screen.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): say how many clients differ from the register`
 
 - [ ] P6.15 Add the Changes and Not found tabs
   - Why: C2.5; 07 §16.2

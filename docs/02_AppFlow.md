@@ -572,6 +572,7 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `calendar` | Calendar | Your day | staff | link: `day`, `month` (`YYYY-MM`), `view` (`month` \| `week`) | `screens/calendar/CalendarScreen.tsx`, `calendarState.ts` |
 | `clients` | Clients | Clients | staff | link: `assignee`, `status`, `type`, `service`, `view` (`current` \| `no_longer` \| `all`), `search` | `screens/clients/ClientsScreen.tsx` |
 | `communications` | Communications | Clients | staff | `clientId`, `tab` (`templates`); link: `compose` (`email` \| `whatsapp`), `log` (a `COMM_CHANNELS` value) | `screens/comms/CommunicationsScreen.tsx` |
+| `companiesHouseWatch` | Companies House | Clients | manager | — | `screens/companies-house/WatchScreen.tsx` (state in `useWatch.ts`; the Red flags tab, 07 §16.2; Changes and Not found come with P6.15) |
 | `deadlines` | Deadlines | Compliance | staff | link: `due` (`overdue` \| `week` \| `month` \| `quarter` \| `all`), `kind`, `assignee`, `search`, `view` (`done`) | `screens/compliance/DeadlinesScreen.tsx`, `deadlinesState.ts` |
 | `hmrc` | HMRC | Compliance | staff | — | `screens/compliance/HmrcScreen.tsx` (the submissions log, `HmrcTab.tsx`) |
 | `aml` | AML | Compliance | staff | — | `screens/compliance/AmlScreen.tsx` (the list, `AmlTab.tsx`) |
