@@ -58,7 +58,7 @@ import { UserFacingError, conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, requiredText } from '../../ipc/input'
 import { decryptField, encryptField } from '../../security/field-crypto'
 import { chosenCode, peekNextCode, takeNextCode } from './codes'
-import { activePerson, auditChange, has, idList, listInWords, onlyChanged, pastDateIf, record, requiredId, textIf, type Row } from './common'
+import { activePerson, auditChange, dateIf, has, idList, listInWords, onlyChanged, pastDateIf, record, requiredId, textIf, type Row } from './common'
 import { announceClientChange, keptRecordBlockers } from './hooks'
 import { noteFor, savedNote, settleReference } from './reference-issues'
 import { CLIENT_REFERENCE_COLUMNS, SEALED, auditableClient, clientRowOrNotFound, referenceInSentence, storedCheck, toClient, type ClientRow } from './rows'
@@ -209,6 +209,9 @@ function parseClientValues(db: Db, actor: Actor, body: Record<string, unknown>, 
   if (dob !== undefined) values.date_of_birth = dob
   if (has(body, 'vatStagger')) values.vat_stagger = body.vatStagger === null || body.vatStagger === '' ? null : oneOf(body.vatStagger, VAT_STAGGERS, 'vatStagger', 'The VAT periods')
   if (has(body, 'vatScheme')) values.vat_scheme = body.vatScheme === null || body.vatScheme === '' ? null : oneOf(body.vatScheme, VAT_SCHEMES, 'vatScheme', 'The VAT scheme')
+  // Any real date: HMRC can give a registration date that is still to come.
+  const vatRegistered = dateIf(body, 'vatRegisteredOn', 'The VAT registration date')
+  if (vatRegistered !== undefined) values.vat_registered_on = vatRegistered
   if (has(body, 'mtdVat')) values.mtd_vat = body.mtdVat === true || body.mtdVat === 1 ? 1 : 0
   const email = emailIf(body, 'email')
   if (email !== undefined) values.email = email
@@ -301,6 +304,7 @@ const CONTRACT_NAMES: Record<string, string> = {
   vat_number: 'vatNumber',
   vat_stagger: 'vatStagger',
   vat_scheme: 'vatScheme',
+  vat_registered_on: 'vatRegisteredOn',
   mtd_vat: 'mtdVat',
   paye_ref: 'payeRef',
   accounts_office_ref: 'accountsOfficeRef',
@@ -342,6 +346,7 @@ function changeSummary(columns: string[]): string {
     vatNumber: 'VAT number',
     vatStagger: 'VAT periods',
     vatScheme: 'VAT scheme',
+    vatRegisteredOn: 'VAT registration date',
     mtdVat: 'Making Tax Digital for VAT',
     payeRef: 'PAYE reference',
     accountsOfficeRef: 'Accounts Office reference',
