@@ -18,7 +18,7 @@
  *
  * Owned by the comms domain.
  */
-import { copyFileSync, existsSync, lstatSync, mkdirSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, MAX_DOCUMENT_BYTES, type AddDocumentsResult, type ClientDocument, type ClientDocuments, type DocumentCategory, type OpenDocumentResult } from '@shared/contracts/comms'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
@@ -238,6 +238,49 @@ export async function addDocuments(db: Db, actor: Actor, req: unknown, deps: Doc
     }
   }
   return { added, skipped, cancelled: false }
+}
+
+/** A file the app made itself, to keep on a client's file (an HMRC receipt). */
+export interface GeneratedDocument {
+  clientId: number
+  /** The file's own name; cleaned like a chosen file's, and numbered if the folder has one already. */
+  fileName: string
+  content: string | Buffer
+  category: DocumentCategory
+  note?: string | null
+}
+
+/**
+ * Stores a file the app made (not one a person chose) as a document on the
+ * client's file: written into the client's folder, recorded and audited as
+ * added by the person. Another domain calls this for what it keeps on the
+ * file (the integrations domain's VAT receipts, 07 §30.3), so the documents
+ * table keeps one writer. Nothing recorded leaves no file behind.
+ */
+export function storeGeneratedDocument(db: Db, actor: Actor, doc: GeneratedDocument, documentsRoot: string, now: Date): ClientDocument {
+  const client = clientFor(db, actor, doc.clientId)
+  const category = oneOf(doc.category, DOCUMENT_CATEGORIES, 'category', 'The category')
+  const content = typeof doc.content === 'string' ? Buffer.from(doc.content, 'utf8') : doc.content
+  if (content.length > MAX_DOCUMENT_BYTES) throw invalid('The file is larger than 200 MB.', 'content')
+  const dest = destinationFor(documentsRoot, folderFor(client.client_code), safeFileName(doc.fileName))
+  if (!isInside(documentsRoot, dest.absolute)) throw new UserFacingError('conflict', 'That file would be outside the app’s documents folder, so it isn’t stored.')
+  mkdirSync(dirname(dest.absolute), { recursive: true })
+  withRetry(() => writeFileSync(dest.absolute, content, { flag: 'wx' }))
+  try {
+    const id = db.transaction(() => {
+      const id = insertRow(db, 'documents', { client_id: doc.clientId, file_name: dest.fileName, rel_path: dest.relPath, category, size_bytes: content.length, note: doc.note ?? null, added_by: actor.id }, actor, now)
+      auditChange(db, actor, { action: 'documents.add', entity: 'document', entityId: id, clientId: doc.clientId, summary: `Stored the document “${dest.fileName}” for ${client.client_name}`, after: rowOf(db, id) as unknown as Row }, now)
+      return id
+    })()
+    return toDocument(rowOf(db, id), actor, documentsRoot)
+  } catch (err) {
+    try {
+      removeWithRetry(dest.absolute)
+    } catch {
+      /* already gone */
+    }
+    throw err
+  }
 }
 
 export async function openDocument(db: Db, actor: Actor, req: unknown, deps: DocumentDeps): Promise<OpenDocumentResult> {
