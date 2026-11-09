@@ -31,7 +31,7 @@ import { COMPANIES_HOUSE_FACT_SOURCE } from '../integrations/companies-house/fac
 import { applyUpdate, clientForUpdate, previewUpdate } from '../integrations/companies-house/preview'
 import { CompaniesHouseWatch, type WatchDeps } from '../integrations/companies-house/service'
 import { cleanKey, readSettings as readChSettings, saveSettings as saveChSettings } from '../integrations/companies-house/settings'
-import { companyStateFor, listChanges } from '../integrations/companies-house/watch'
+import { companyStateFor, listChanges, listFlagged, listNotFound } from '../integrations/companies-house/watch'
 import { COMPANIES_HOUSE_RISK_SOURCE, registerRiskReasonSource } from '../integrations/risk-reasons'
 import { runtimeInfo } from '../app/runtime'
 import { registerJob } from '../jobs'
@@ -223,6 +223,9 @@ export function registerIntegrationsHandlers(): void {
     return readCompany(ctx.db, actor, String(record(req).companyNumber ?? ''))
   })
   handle('companiesHouse.changes', (req, ctx) => listChanges(ctx.db, ctx.requireActor(), req, ctx.now()))
+  // The watch screen's lists: every client for managers and partners, staff their own (clientScopeSql, in watch.ts).
+  handle('companiesHouse.flagged', (req, ctx) => listFlagged(ctx.db, ctx.requireActor(), req))
+  handle('companiesHouse.notFoundList', (_req, ctx) => listNotFound(ctx.db, ctx.requireActor()))
   handle('companiesHouse.forClient', (req, ctx) => {
     const actor = ctx.requireActor()
     const clientId = clientIdOf(req)

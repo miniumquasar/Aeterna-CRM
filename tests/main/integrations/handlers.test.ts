@@ -3,14 +3,15 @@
  * (keys sealed and audited only as fingerprints; managers and partners
  * only), testing a key, searching, reading a company, the client file's
  * view, previewing and applying an update to a client (audited as the
- * person, deadlines following), and red flags as risk reasons.
+ * person, deadlines following), red flags as risk reasons, and the watch
+ * screen's lists of red flags and companies not found.
  */
 import { describe, expect, it } from 'vitest'
 import { companiesHouseRiskReasons, riskReasonsFor } from '@main/integrations/risk-reasons'
-import { recordProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
+import { recordProblem, recordProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
 import { parseProfile } from '@main/integrations/companies-house/client'
 import { companyNameCase } from '@main/integrations/companies-house/preview'
-import { json, NOW, practice, profileFixture, staff, withKey } from './helpers'
+import { json, NOW, practice, profileFixture, staff, withKey, type Practice } from './helpers'
 
 describe('Settings → Companies House', () => {
   it('saves the keys sealed, records the change as a fingerprint, and shows only a hint', async () => {
@@ -159,5 +160,42 @@ describe('red flags as risk reasons', () => {
     expect(reasons.has(quiet)).toBe(false)
     // The registry the handlers filled: analytics asks it for every source at once.
     expect(riskReasonsFor(p.db, [alpha, beta], NOW).get(beta)).toHaveLength(1)
+  })
+})
+
+describe('the Companies House watch’s lists', () => {
+  /** Alpha (staff’s) with accounts overdue, Other (nobody’s) in liquidation, and Missing (nobody’s) not found. */
+  async function watched(): Promise<{ p: Practice; alpha: number; other: number; missing: number }> {
+    const p = practice()
+    const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567', assignedToId: staff.id })
+    const other = await p.client('Other Ltd', { companyNumber: '07654321' })
+    const missing = await p.client('Missing Ltd', { companyNumber: '09876543' })
+    const companies = watchedCompanies(p.db)
+    recordProfile(p.db, companies.get('01234567')!, parseProfile(profileFixture({ accounts: { next_due: '2026-01-31', overdue: true } }), '01234567'), NOW)
+    recordProfile(p.db, companies.get('07654321')!, parseProfile(profileFixture({ company_number: '07654321', company_status: 'liquidation' }), '07654321'), NOW)
+    recordProblem(p.db, companies.get('09876543')!, 'Not found at Companies House', NOW, true)
+    return { p, alpha, other, missing }
+  }
+
+  it('lists every client’s flagged and not-found companies for a manager and a partner', async () => {
+    const { p, alpha, other, missing } = await watched()
+    for (const role of ['manager', 'partner'] as const) {
+      const flagged = await p.ok(role, 'companiesHouse.flagged', {})
+      expect(flagged.map((f) => [f.client.id, f.redFlags])).toEqual([
+        [alpha, ['Accounts overdue at Companies House']],
+        [other, ['In liquidation']]
+      ])
+      expect((await p.ok(role, 'companiesHouse.notFoundList', undefined)).map((f) => [f.client.id, f.numberAsHeld])).toEqual([[missing, '09876543']])
+    }
+    expect(await p.ok('manager', 'companiesHouse.flagged', { limit: 1 })).toHaveLength(1)
+    expect(await p.refused('manager', 'companiesHouse.flagged', { limit: 5000 })).toMatchObject({ code: 'invalid', field: 'limit' })
+  })
+
+  it('shows staff only their own clients’ companies', async () => {
+    const { p, alpha, missing } = await watched()
+    expect((await p.ok('staff', 'companiesHouse.flagged', {})).map((f) => f.client.id)).toEqual([alpha])
+    expect(await p.ok('staff', 'companiesHouse.notFoundList', undefined)).toEqual([])
+    p.db.prepare('UPDATE clients SET assigned_to = ? WHERE id = ?').run(staff.id, missing)
+    expect((await p.ok('staff', 'companiesHouse.notFoundList', undefined)).map((f) => f.client.id)).toEqual([missing])
   })
 })
