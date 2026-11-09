@@ -16,8 +16,16 @@
  * block, another licence's and a forged one are refused on `block`, as is
  * any block on the trial before a licence key is entered; and no reply,
  * audit entry or log line holds the secret or the block.
- * HMRC's sign-in and transport and the save dialog are fakes: nothing
- * reaches HMRC.
+ * For the VAT and payment channels (`hmrcVat.*`, `hmrcPay.*`, P8.42a; 07
+ * §30.7): staff see, prepare, check the VAT number and pay for their own
+ * clients only; filing is a manager's or a partner's with the password
+ * entered again; sending while an earlier attempt's outcome isn't known is a
+ * partner's, with the password, never a manager's; inputs that aren't the
+ * channel's shape are refused on their field before anything is sent; every
+ * write is refused while read-only; and no result carries a token, the
+ * secret, a period key or HMRC's payment page address.
+ * HMRC's sign-in and transport, the system browser and the save dialog are
+ * fakes: nothing reaches HMRC.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -30,6 +38,7 @@ import { clearAllReauth } from '@main/auth/reauth'
 import { createSession } from '@main/auth/service'
 import type { Db } from '@main/db/connection'
 import { saveConnection, getConnection } from '@main/integrations/hmrc/connections'
+import { VAT_AGENT_DECLARATION, VAT_AGENT_DECLARATION_VERSION } from '@main/integrations/hmrc/vat-return'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
@@ -62,6 +71,8 @@ const refuseAll: HmrcRequest = async () => ({ status: 403, headers: new Headers(
 /** What the stand-in answers (a test may swap it for HMRC's sandbox answers), and every URL it was sent. */
 let hmrc: HmrcRequest = refuseAll
 let sentTo: string[] = []
+/** The pages Pay now asked the system browser to open. */
+let opened: string[] = []
 const request: HmrcRequest = async (url, init) => {
   sentTo.push(url)
   return hmrc(url, init)
@@ -136,6 +147,9 @@ function practice(o: { development?: boolean; licenceKey?: null | 'gate' } = {})
     development: o.development ?? false,
     ...(o.licenceKey === 'gate' ? {} : { licenceKey: () => (o.licenceKey === null ? null : licenceKey) }),
     trustedKeys: { 0: v.publicKey },
+    // Pay now's page is recorded, never opened, and a filed return's receipt is kept with the return only.
+    openBrowser: async (url) => void opened.push(url),
+    documentsRoot: null,
     signIn: async () => {
       kit.signIns++
       return { accessToken: 'made-up-access-token', refreshToken: 'made-up-refresh-token', expiresAt: new Date(c.now.getTime() + 4 * 3_600_000), scopes: SCOPES }
@@ -148,6 +162,7 @@ function practice(o: { development?: boolean; licenceKey?: null | 'gate' } = {})
 afterEach(() => {
   hmrc = refuseAll
   sentTo = []
+  opened = []
   configureHmrcHandlers({})
   setHmrcLimiter(null)
   setLicenceService(null)
@@ -1013,5 +1028,406 @@ describe('what the hmrcAgent channels give back (07 §26.6, §30.2)', () => {
     expect(badNino).toMatchObject({ ok: false, error: { code: 'invalid', field: 'nino' } })
     expect(JSON.stringify([badVrn, badNino])).not.toMatch(/12345|QQ123/)
     expect(sentTo).toEqual([])
+  })
+})
+
+// ── The VAT and payment channels (P8.42a) ───────────────────────────────────
+
+const HMRC_VAT = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcVat.') || c.startsWith('hmrcPay.')) as Channel[]
+
+/** A made-up period key, in HMRC's shape: held on the record and sent to HMRC, never returned. */
+const PERIOD_KEY = '#Q7K'
+/** The tokens HMRC's token endpoint hands back for the VAT channels, made up. */
+const VAT_ACCESS_TOKEN = 'made-up-vat-access-token-5e2a91c7d0'
+const VAT_REFRESH_TOKEN = 'made-up-vat-refresh-token-08b3f6d2e4'
+/** The refresh token the practice's connection holds. */
+const VAT_CONNECTION_TOKEN = 'made-up-vat-connection-token-c71d4a9e26'
+/** A made-up Pay now journey, and HMRC's page for it (the one address Pay now may open); and one started earlier. */
+const JOURNEY = '3f9e2b1c-7a4d-4e5f-8b6c-1d2e3f4a5b6c'
+const EARLIER_JOURNEY = '7c1d0e9f-2b3a-4c5d-9e8f-6a7b8c9d0e1f'
+/** The practice's own VAT number, made up: the requester HMRC's proof of a check names. */
+const PRACTICE_VRN = '666119668'
+const PAY_PAGE = `https://tax.gov.uk/payments/start/${JOURNEY}`
+const RECEIPT = { processingDate: '2026-11-02T12:00:05.000Z', formBundleNumber: '256660290587', paymentIndicator: 'BANK', chargeRefNumber: 'aCxFaNx0FZsCvyWF' }
+const VAT_SCOPES = ['read:vat', 'write:vat']
+
+/** What HMRC does with a POSTed return in these tests: accepts it, or keeps it with the answer lost on the way back. */
+let postMode: 'accept' | 'timeout' = 'accept'
+
+/**
+ * HMRC's sandbox for the VAT (MTD), Check a UK VAT number and Initiate
+ * payment APIs and the token endpoint, every answer made up (shapes after
+ * HMRC's OpenAPI files); every answer that may echo the period key does.
+ */
+const VAT_ANSWERS: HmrcRequest = async (url, init) => {
+  const reply = (status: number, body?: unknown) => ({ status, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => (body === undefined ? '' : JSON.stringify(body)) })
+  const path = new URL(url).pathname
+  if (path === '/oauth/token') return reply(200, { access_token: VAT_ACCESS_TOKEN, refresh_token: VAT_REFRESH_TOKEN, token_type: 'bearer', expires_in: 14_400, scope: VAT_SCOPES.join(' ') })
+  if (init.method === 'POST' && path === `/organisations/vat/${VRN}/returns`) {
+    if (postMode === 'timeout') {
+      const e = new Error('The operation timed out.')
+      e.name = 'TimeoutError'
+      throw e
+    }
+    return reply(201, { ...RECEIPT, periodKey: PERIOD_KEY })
+  }
+  if (init.method === 'GET' && path === `/organisations/vat/${VRN}/obligations`) return reply(200, { obligations: [{ periodKey: PERIOD_KEY, start: '2026-07-01', end: '2026-09-30', due: '2026-11-07', status: 'O' }] })
+  if (init.method === 'GET' && path.startsWith('/organisations/vat/check-vat-number/lookup/')) {
+    const proof = path.endsWith(`/${PRACTICE_VRN}`) ? { requester: PRACTICE_VRN, consultationNumber: 'XYZ-123-456' } : {}
+    return reply(200, { target: { vatNumber: VRN, name: 'Cedar Vat Ltd', address: { line1: '1 Abbey Road', postcode: 'TS1 1AA', countryCode: 'GB' } }, processingDate: '2026-11-02T12:00:00Z', ...proof })
+  }
+  if (init.method === 'POST' && path === '/payments/make-payment/pay') return reply(201, { clientJourneyId: JOURNEY, redirectURL: PAY_PAGE })
+  if (init.method === 'GET' && path === '/payments/make-payment/status') {
+    return reply(200, { clientJourneyId: new URL(url).searchParams.get('clientJourneyId'), taxRegime: 'Vat', amountInPence: 0, paymentStatus: 'InProgress' })
+  }
+  return reply(404, { code: 'MATCHING_RESOURCE_NOT_FOUND', message: 'A resource with the name in the request can not be found in the API' })
+}
+
+interface VatKit extends Kit {
+  clientId: number
+  connectionId: number
+  /** The client's open, ended VAT period. */
+  obligationId: number
+  /** A Pay now journey started for the client, not settled at HMRC. */
+  journeyId: number
+}
+
+/** A practice connected to the sandbox, with one VAT client (assigned as given), an open period that has ended, and a payment in progress. */
+function vatPractice(assignedTo: Role | null): VatKit {
+  const k = practice()
+  hmrc = VAT_ANSWERS
+  postMode = 'accept'
+  const clientId = addClient(k.db, { name: 'Cedar Vat Ltd', assignedTo: assignedTo === null ? null : actorFor(assignedTo).id })
+  k.db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(VRN, clientId)
+  const connectionId = saveConnection(k.db, { environment: 'sandbox', arn: ARN, scopes: VAT_SCOPES, refreshToken: VAT_CONNECTION_TOKEN, grantedAt: k.clock.now, connectedBy: actorFor('partner').id }).id
+  const obligationId = Number(
+    k.db
+      .prepare(
+        `INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, period_key)
+         VALUES ('sandbox', ?, '2026-07-01', '2026-09-30', '2026-11-07', 'open', ?)`
+      )
+      .run(clientId, PERIOD_KEY).lastInsertRowid
+  )
+  const at = k.clock.now.toISOString()
+  const journeyId = Number(
+    k.db
+      .prepare(
+        `INSERT INTO hmrc_payment_journeys (environment, client_id, regime, reference_kind, amount_pence, journey_id, status, started_by, started_at, updated_at)
+         VALUES ('sandbox', ?, 'Vat', 'vrn', 0, ?, 'InProgress', ?, ?, ?)`
+      )
+      .run(clientId, EARLIER_JOURNEY, actorFor('partner').id, at, at).lastInsertRowid
+  )
+  return Object.assign(k, { clientId, connectionId, obligationId, journeyId })
+}
+
+/** A return for the kit's period, approved by the client and with the declaration ticked. */
+const returnInput = (k: VatKit, o: Record<string, unknown> = {}) => ({
+  clientId: k.clientId,
+  obligationId: k.obligationId,
+  connectionId: k.connectionId,
+  boxes: { box1: 10_000, box2: 0, box3: 10_000, box4: 2_000, box5: 8_000, box6: 50_000, box7: 10_000, box8: 0, box9: 0 },
+  approval: { approvedOn: '2026-10-30', method: 'Email' },
+  declaration: { confirmed: true, version: VAT_AGENT_DECLARATION_VERSION },
+  ...o
+})
+
+/** What each hmrcVat and hmrcPay channel is sent: a working input. */
+function vatInput(channel: Channel, k: VatKit): never {
+  switch (channel) {
+    case 'hmrcVat.client':
+    case 'hmrcVat.returnForm':
+    case 'hmrcVat.checkNumber':
+    case 'hmrcPay.journeys':
+      return { clientId: k.clientId } as never
+    case 'hmrcVat.submit':
+      return returnInput(k) as never
+    case 'hmrcVat.checkReturn':
+      return { obligationId: k.obligationId, connectionId: k.connectionId } as never
+    case 'hmrcPay.start':
+      return { clientId: k.clientId, regime: 'Vat' } as never
+    case 'hmrcPay.check':
+      return { id: k.journeyId } as never
+    default:
+      throw new Error(`no input for ${channel}`)
+  }
+}
+
+const verdict = (r: Awaited<ReturnType<TestIpc['call']>>): string => (r.ok ? 'served' : r.error.field === REAUTH_REQUIRED_FIELD ? `${r.error.code}:reauth` : r.error.code)
+
+/** How one channel answers a person, on a practice of its own: 'served', or the refusal's code (with `reauth`), and how many requests reached HMRC's stand-in. */
+async function vatAnswer(o: { role: Role; assignedTo: Role | null; channel: Channel; reauth: boolean; input?: (k: VatKit) => unknown }): Promise<{ answer: string; sent: number }> {
+  const k = vatPractice(o.assignedTo)
+  k.signIn(o.role)
+  if (o.reauth) await k.reauth()
+  sentTo = []
+  const r = await k.ipc.call(o.channel, (o.input ? o.input(k) : vatInput(o.channel, k)) as never)
+  const result = { answer: verdict(r), sent: sentTo.length }
+  configureHmrcHandlers({})
+  setHmrcLimiter(null)
+  setLicenceService(null)
+  clearAllReauth()
+  return result
+}
+
+/** A return for the kit's period that HMRC may hold: sent by a partner, the answer lost on the way back. */
+async function unsettledReturn(k: VatKit): Promise<void> {
+  k.signIn('partner')
+  await k.reauth()
+  postMode = 'timeout'
+  expect(await k.ipc.ok('hmrcVat.submit', returnInput(k) as never)).toMatchObject({ state: 'unknown' })
+  postMode = 'accept'
+  clearAllReauth()
+}
+
+const FILE: Channel = 'hmrcVat.submit'
+const CHECK_RETURN: Channel = 'hmrcVat.checkReturn'
+/** The channels a member of staff uses on their own clients. */
+const STAFF_WORK: Channel[] = ['hmrcVat.client', 'hmrcVat.returnForm', 'hmrcVat.checkNumber', 'hmrcPay.journeys', 'hmrcPay.start', 'hmrcPay.check']
+
+describe('who may use the hmrcVat and hmrcPay channels (07 §30.7)', () => {
+  it('covers every hmrcVat and hmrcPay channel, as a member of staff’s work, filing or checking a return', () => {
+    expect([...STAFF_WORK, FILE, CHECK_RETURN].sort()).toEqual([...HMRC_VAT].sort())
+  })
+
+  it('serves staff on their own clients, without the password asked for again', async () => {
+    for (const channel of STAFF_WORK) {
+      const a = await vatAnswer({ role: 'staff', assignedTo: 'staff', channel, reauth: false })
+      expect(a.answer, channel).toBe('served')
+      // The section, the dialog and the journeys are read from the record alone; the rest ask HMRC.
+      if (['hmrcVat.client', 'hmrcVat.returnForm', 'hmrcPay.journeys'].includes(channel)) expect(a.sent, channel).toBe(0)
+      else expect(a.sent, channel).toBeGreaterThan(0)
+    }
+  })
+
+  it('refuses staff a client that isn’t theirs, or no one’s, on every channel, before anything reaches HMRC', async () => {
+    for (const assignedTo of ['manager', null] as const) {
+      for (const channel of HMRC_VAT) {
+        expect(await vatAnswer({ role: 'staff', assignedTo, channel, reauth: true }), `${String(assignedTo)} ${channel}`).toEqual({ answer: 'forbidden', sent: 0 })
+      }
+    }
+  })
+
+  it('refuses staff filing and checking a return, even on their own client with the password just entered', async () => {
+    for (const channel of [FILE, CHECK_RETURN]) expect(await vatAnswer({ role: 'staff', assignedTo: 'staff', channel, reauth: true }), channel).toEqual({ answer: 'forbidden', sent: 0 })
+  })
+
+  for (const role of ['manager', 'partner'] as const) {
+    it(`serves a ${role} on every client; filing asks for the password again first, and sends nothing until then`, async () => {
+      for (const assignedTo of ['staff', null] as const) {
+        for (const channel of [...STAFF_WORK, CHECK_RETURN]) expect(await vatAnswer({ role, assignedTo, channel, reauth: false }), `${String(assignedTo)} ${channel}`).toMatchObject({ answer: 'served' })
+        expect(await vatAnswer({ role, assignedTo, channel: FILE, reauth: false }), String(assignedTo)).toEqual({ answer: 'forbidden:reauth', sent: 0 })
+        const filed = await vatAnswer({ role, assignedTo, channel: FILE, reauth: true })
+        expect(filed.answer, String(assignedTo)).toBe('served')
+        expect(filed.sent, String(assignedTo)).toBeGreaterThan(0)
+      }
+    })
+  }
+
+  it('asks again before filing once the proof has run out, and sends nothing', async () => {
+    const k = vatPractice(null)
+    k.signIn('manager')
+    await k.reauth()
+    k.clock.set(new Date(k.clock.now.getTime() + (REAUTH_MINUTES + 1) * 60_000).toISOString())
+    sentTo = []
+    expect(await k.ipc.call(FILE, returnInput(k) as never)).toMatchObject({ ok: false, error: { code: 'forbidden', field: REAUTH_REQUIRED_FIELD } })
+    expect(sentTo).toEqual([])
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_returns').get()).toEqual({ n: 0 })
+  })
+
+  it('files the return a manager confirmed, and records it', async () => {
+    const k = vatPractice('staff')
+    k.signIn('manager')
+    await k.reauth()
+    const r = await k.ipc.ok(FILE, returnInput(k) as never)
+    expect(r).toMatchObject({ state: 'accepted', vatReturn: { obligationId: k.obligationId, state: 'accepted', formBundleNumber: RECEIPT.formBundleNumber, declarationVersion: VAT_AGENT_DECLARATION_VERSION } })
+    expect(sentTo.filter((u) => u.endsWith('/returns'))).toHaveLength(1)
+    expect(k.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'hmrcVat.submit' AND client_id = ?").get(k.clientId)).toEqual({ n: 1 })
+  })
+})
+
+describe('sending while an earlier attempt’s outcome isn’t known (07 §28, §30.7)', () => {
+  it('holds the period for everyone until it is settled', async () => {
+    const k = vatPractice(null)
+    await unsettledReturn(k)
+    for (const role of ['manager', 'partner'] as const) {
+      k.signIn(role)
+      await k.reauth()
+      sentTo = []
+      expect(await k.ipc.call(FILE, returnInput(k) as never), role).toMatchObject({ ok: false, error: { code: 'conflict', field: 'obligationId' } })
+      expect(sentTo, role).toEqual([])
+    }
+  })
+
+  it('refuses a manager’s override, even with the password just entered, and sends nothing', async () => {
+    const k = vatPractice(null)
+    await unsettledReturn(k)
+    k.signIn('manager')
+    await k.reauth()
+    sentTo = []
+    expect(await k.ipc.call(FILE, returnInput(k, { override: true }) as never)).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    expect(sentTo).toEqual([])
+    expect(k.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'hmrcVat.override'").get()).toEqual({ n: 0 })
+  })
+
+  it('asks a partner for the password again before an override, then sends once and records the override', async () => {
+    const k = vatPractice(null)
+    await unsettledReturn(k)
+    k.signIn('partner')
+    sentTo = []
+    expect(await k.ipc.call(FILE, returnInput(k, { override: true }) as never)).toMatchObject({ ok: false, error: { code: 'forbidden', field: REAUTH_REQUIRED_FIELD } })
+    expect(sentTo).toEqual([])
+    await k.reauth()
+    expect(await k.ipc.ok(FILE, returnInput(k, { override: true }) as never)).toMatchObject({ state: 'accepted' })
+    expect(sentTo.filter((u) => u.endsWith('/returns'))).toHaveLength(1)
+    expect(k.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'hmrcVat.override'").get()).toEqual({ n: 1 })
+  })
+
+  it('tells the screen who may file and who may override', async () => {
+    const k = vatPractice('staff')
+    for (const [role, canFile, canOverride] of [['staff', false, false], ['manager', true, false], ['partner', true, true]] as const) {
+      k.signIn(role)
+      expect(await k.ipc.ok('hmrcVat.client', { clientId: k.clientId }), role).toMatchObject({ canFile, canOverride })
+      expect(await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId }), role).toMatchObject({ canFile, canOverride })
+    }
+  })
+})
+
+describe('inputs the hmrcVat and hmrcPay channels refuse (07 §33)', () => {
+  const cases: Array<[string, Channel, (k: VatKit) => unknown, string, string]> = [
+    ['no client', 'hmrcVat.client', () => ({}), 'invalid', 'clientId'],
+    ['a client that isn’t a number', 'hmrcVat.returnForm', () => ({ clientId: 'Cedar' }), 'invalid', 'clientId'],
+    ['a client that isn’t whole', 'hmrcPay.journeys', () => ({ clientId: 1.5 }), 'invalid', 'clientId'],
+    ['a box in fractions of a penny', FILE, (k) => returnInput(k, { boxes: { ...returnInput(k).boxes, box1: 100.5 } }), 'invalid', 'box1'],
+    ['a box missing', FILE, (k) => returnInput(k, { boxes: { box1: 10_000 } }), 'invalid', 'box2'],
+    ['no client approval', FILE, (k) => returnInput(k, { approval: undefined }), 'invalid', 'approval'],
+    ['an approval date that isn’t a date', FILE, (k) => returnInput(k, { approval: { approvedOn: '30/10/2026', method: 'Email' } }), 'invalid', 'approval.approvedOn'],
+    ['an override that isn’t yes or no', FILE, (k) => returnInput(k, { override: 'yes' }), 'invalid', 'override'],
+    ['the declaration not ticked', FILE, (k) => returnInput(k, { declaration: { confirmed: false, version: VAT_AGENT_DECLARATION_VERSION } }), 'invalid', 'declaration'],
+    ['a declaration other than the one shown', FILE, (k) => returnInput(k, { declaration: { confirmed: true, version: 'made-up-version' } }), 'conflict', 'declaration'],
+    ['no VAT period to check', CHECK_RETURN, (k) => ({ connectionId: k.connectionId }), 'invalid', 'obligationId'],
+    ['a proof request that isn’t yes or no', 'hmrcVat.checkNumber', (k) => ({ clientId: k.clientId, withProof: 'please' }), 'invalid', 'withProof'],
+    ['a tax that isn’t VAT or Self Assessment', 'hmrcPay.start', (k) => ({ clientId: k.clientId, regime: 'CorporationTax' }), 'invalid', 'regime'],
+    ['an amount below nothing', 'hmrcPay.start', (k) => ({ clientId: k.clientId, regime: 'Vat', amountPence: -100 }), 'invalid', 'amountPence'],
+    ['a payment that isn’t an id', 'hmrcPay.check', () => ({ id: 'latest' }), 'invalid', 'id']
+  ]
+
+  it('refuses each on its field, sends nothing, records nothing and keeps no return', async () => {
+    const k = vatPractice(null)
+    k.signIn('partner')
+    await k.reauth()
+    const before = k.ipc.auditCount()
+    for (const [name, channel, input, code, field] of cases) {
+      sentTo = []
+      expect(await k.ipc.call(channel, input(k) as never), name).toMatchObject({ ok: false, error: { code, field } })
+      expect(sentTo, name).toEqual([])
+    }
+    expect(k.ipc.auditCount()).toBe(before)
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_returns').get()).toEqual({ n: 0 })
+    expect(opened).toEqual([])
+  })
+
+  it('refuses a period that has not ended yet before anything is sent', async () => {
+    const k = vatPractice(null)
+    k.db.prepare("UPDATE vat_obligations SET period_end = '2026-12-31', due_date = '2027-02-07' WHERE id = ?").run(k.obligationId)
+    k.signIn('partner')
+    await k.reauth()
+    sentTo = []
+    expect(await k.ipc.call(FILE, returnInput(k) as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'obligationId' } })
+    expect(sentTo).toEqual([])
+  })
+})
+
+describe('the hmrcVat and hmrcPay channels while read-only (07 §30.7, OD-37)', () => {
+  const WRITES = HMRC_VAT.filter((c) => CHANNELS[c].kind === 'write')
+
+  it('flags none of the writes as allowed', () => {
+    expect([...WRITES].sort()).toEqual(['hmrcPay.check', 'hmrcPay.start', 'hmrcVat.checkNumber', 'hmrcVat.checkReturn', 'hmrcVat.submit'])
+    expect(WRITES.filter((c) => CHANNELS[c].allowWhenReadOnly)).toEqual([])
+  })
+
+  it('refuses a partner every write, with the password just entered, sends nothing and records nothing; the section, the dialog and the payments still show', async () => {
+    const k = vatPractice(null)
+    k.clock.days(61) // the trial has ended
+    k.signIn('partner')
+    await k.reauth()
+    expect(isReadOnly()).toBe(true)
+    sentTo = []
+    const before = k.ipc.auditCount()
+    for (const channel of WRITES) expect(await k.ipc.call(channel, vatInput(channel, k)), channel).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    expect(sentTo).toEqual([])
+    expect(opened).toEqual([])
+    expect(k.ipc.auditCount()).toBe(before)
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_returns').get()).toEqual({ n: 0 })
+    expect(await k.ipc.ok('hmrcVat.client', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, obligations: [{ id: k.obligationId }] })
+    expect(await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, periods: [{ obligationId: k.obligationId }] })
+    expect(await k.ipc.ok('hmrcPay.journeys', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, journeys: [{ id: k.journeyId }] })
+  })
+})
+
+describe('what the hmrcVat and hmrcPay channels give back (07 §26.6, §30.2)', () => {
+  /** What must never come back: the tokens, the secret, the period key and HMRC's payment page. */
+  const WITHHELD: Array<[string, string]> = [
+    ['secret', CREDENTIALS.sandboxClientSecret],
+    ['connection refresh token', VAT_CONNECTION_TOKEN],
+    ['access token', VAT_ACCESS_TOKEN],
+    ['refresh token', VAT_REFRESH_TOKEN],
+    ['period key', PERIOD_KEY],
+    ['payment page', PAY_PAGE]
+  ]
+  const found = (text: string): string[] => WITHHELD.filter(([, v]) => text.includes(v)).map(([name]) => name)
+
+  it('sends the period key and the access token where they belong, and opens HMRC’s page, so a scan that finds nothing means something', async () => {
+    const k = vatPractice(null)
+    k.signIn('partner')
+    await k.reauth()
+    const sent: string[] = []
+    hmrc = async (url, init) => {
+      sent.push(`${url}\n${JSON.stringify(init.headers)}\n${init.body ?? ''}`)
+      return VAT_ANSWERS(url, init)
+    }
+    await k.ipc.ok(FILE, returnInput(k) as never)
+    await k.ipc.ok('hmrcPay.start', { clientId: k.clientId, regime: 'Vat' })
+    const all = sent.join('\n')
+    expect(all).toContain(PERIOD_KEY)
+    expect(all).toContain(VAT_ACCESS_TOKEN)
+    expect(opened).toEqual([PAY_PAGE])
+  })
+
+  it('returns none from any channel, for any outcome, nor raises one in an event or writes one into the audit log', async () => {
+    const k = vatPractice(null)
+    k.signIn('partner')
+    await k.reauth()
+    const results: Record<string, unknown> = {}
+    const call = async (name: string, channel: Channel, input: unknown): Promise<void> => {
+      const r = await k.ipc.call(channel, input as never)
+      expect(r, name).toMatchObject({ ok: true })
+      results[name] = r
+    }
+    await call('section', 'hmrcVat.client', { clientId: k.clientId })
+    await call('dialog', 'hmrcVat.returnForm', { clientId: k.clientId })
+    postMode = 'timeout'
+    await call('file, not answered', FILE, returnInput(k))
+    postMode = 'accept'
+    await call('check the return', CHECK_RETURN, { obligationId: k.obligationId, connectionId: k.connectionId })
+    await call('file, overriding', FILE, returnInput(k, { override: true }))
+    await call('check the number', 'hmrcVat.checkNumber', { clientId: k.clientId })
+    k.db.prepare('UPDATE firm SET vat_number = ? WHERE id = 1').run(PRACTICE_VRN)
+    await call('check the number with proof', 'hmrcVat.checkNumber', { clientId: k.clientId, withProof: true })
+    await call('pay now', 'hmrcPay.start', { clientId: k.clientId, regime: 'Vat' })
+    await call('check the payment', 'hmrcPay.check', { id: k.journeyId })
+    await call('payments', 'hmrcPay.journeys', { clientId: k.clientId })
+    await call('section after', 'hmrcVat.client', { clientId: k.clientId })
+    // The dialog carries the declaration it shows, and its version, from vat-return.ts.
+    expect(results.dialog).toMatchObject({ ok: true, data: { declaration: { text: VAT_AGENT_DECLARATION, version: VAT_AGENT_DECLARATION_VERSION } } })
+    const leaks: Record<string, string[]> = {}
+    for (const [name, r] of Object.entries(results)) {
+      const l = found(JSON.stringify(r))
+      if (l.length > 0) leaks[name] = l
+    }
+    const events = found(JSON.stringify(k.ipc.events))
+    if (events.length > 0) leaks.events = events
+    const audit = found(JSON.stringify(k.db.prepare("SELECT * FROM audit_log WHERE action LIKE 'hmrcVat.%' OR action LIKE 'hmrcPay.%'").all()))
+    if (audit.length > 0) leaks.audit = audit
+    expect(leaks).toEqual({})
   })
 })

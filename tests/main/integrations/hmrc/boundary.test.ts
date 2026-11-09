@@ -19,7 +19,8 @@
  *      sides) names none of HMRC's API hosts and no OAuth endpoint; the only
  *      HMRC addresses it may name are the few web pages a link opens in the
  *      system browser, listed below.
- *   4. The agent authorisation channels (`hmrcAgent.*`, P8.27; 07 §30.7)
+ *   4. The agent authorisation channels (`hmrcAgent.*`, P8.27) and the VAT
+ *      and payment channels (`hmrcVat.*`, `hmrcPay.*`, P8.42; 07 §30.7)
  *      keep a member of staff to the clients assigned to them: their
  *      proveClientScoping() fixtures are at the end, and the access matrix
  *      (tests/main/access-matrix.test.ts) classifies them from there.
@@ -40,6 +41,7 @@ import type { Db } from '@main/db/connection'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { HMRC_PROFILES } from '@main/integrations/hmrc/config'
 import { saveConnection } from '@main/integrations/hmrc/connections'
+import { VAT_AGENT_DECLARATION_VERSION } from '@main/integrations/hmrc/vat-return'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { clientSecret, enterLicenceSecret, saveSettings } from '@main/integrations/hmrc/settings'
@@ -298,6 +300,9 @@ const SECRETS = Object.entries(PLANTED)
 /** A made-up authorisation request id, in HMRC's shape. */
 const INVITATION = 'CS5AK7O8FPC43'
 
+/** A made-up Pay now journey id, in HMRC's shape (a version 4 UUID). */
+const JOURNEY = '2d8f6c1a-4b7e-4c3d-9a5f-0e1b2c3d4e5f'
+
 /**
  * A stand-in for HMRC that answers every call with success and a body full of
  * what must not come back: tokens, a client secret and period keys, in the
@@ -330,7 +335,16 @@ const LEAKY_BODY = JSON.stringify({
   agentType: 'main',
   clientActionUrl: 'https://test-www.tax.service.gov.uk/agent-client-relationships/appoint-someone-to-deal-with-HMRC-for-you/12345678/agent-1/vat',
   expiresOn: '2026-11-23T00:00:00.00',
-  created: '2026-11-02T10:00:00.000'
+  created: '2026-11-02T10:00:00.000',
+  // Check a UK VAT number's answer, so hmrcVat.checkNumber has a business to compare (P8.42).
+  target: { vatNumber: '101747696', name: 'Alder Boundary Ltd', address: { line1: '1 Abbey Road', postcode: 'TS1 1AA', countryCode: 'GB' } },
+  processingDate: '2026-11-02T10:00:00Z',
+  // Initiate payment's start and status answers, so the hmrcPay channels have a journey (HMRC's page is the one Pay now may open).
+  clientJourneyId: JOURNEY,
+  redirectURL: `https://tax.gov.uk/payments/start/${JOURNEY}`,
+  taxRegime: 'Vat',
+  amountInPence: 0,
+  paymentStatus: 'InProgress'
 })
 const sentBodies: string[] = []
 const leakyHmrc: HmrcRequest = async (_url, init) => {
@@ -379,6 +393,9 @@ async function practice(): Promise<Kit> {
     // The licence key the HMRC block opens against, and the key it is signed with (read by the block channel, P8.1f).
     licenceKey: () => LICENCE_KEY,
     trustedKeys: { 0: SIGNER.publicKey },
+    // Pay now's page is never opened from a test, and a filed return's receipt is kept with the return only.
+    openBrowser: async () => undefined,
+    documentsRoot: null,
     signIn: async () => ({ accessToken: PLANTED.accessToken, refreshToken: PLANTED.refreshToken, expiresAt: new Date(c.now.getTime() + 4 * 3_600_000), scopes: ['read:vat', 'write:vat', 'hello'] }),
     headerSet: async (i) => ({ method: i.method, environment: i.environment, headers: { 'Gov-Client-Connection-Method': i.method }, omissions: [], blocked: false, blockedBy: [] })
   })
@@ -413,6 +430,40 @@ afterEach(() => {
 /** A VAT client's known facts, made up. */
 const VAT_FACTS = { service: 'MTD-VAT', vrn: '101747696', vatRegistrationDate: '2007-05-18' } as const
 
+/**
+ * A VAT client: the VAT number on the record and one open, ended period
+ * (with the planted period key, which must never come back). Returns the
+ * period's id; called again for the same client, the same period.
+ */
+function vatPeriod(db: Db, clientId: number): number {
+  db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(VAT_FACTS.vrn, clientId)
+  db.prepare(
+    `INSERT OR IGNORE INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, period_key)
+     VALUES ('sandbox', ?, '2026-01-01', '2026-03-31', '2026-05-07', 'open', ?)`
+  ).run(clientId, PLANTED.periodKey)
+  return (db.prepare("SELECT id FROM vat_obligations WHERE client_id = ? AND environment = 'sandbox' AND period_key = ?").get(clientId, PLANTED.periodKey) as { id: number }).id
+}
+
+/** A return for the client's period, with the client's approval and the declaration ticked. */
+const vatReturnInput = (clientId: number, obligationId: number, connectionId: number) => ({
+  clientId,
+  obligationId,
+  connectionId,
+  boxes: { box1: 10_000, box2: 0, box3: 10_000, box4: 2_000, box5: 8_000, box6: 50_000, box7: 10_000, box8: 0, box9: 0 },
+  approval: { approvedOn: '2026-10-30', method: 'Email' },
+  declaration: { confirmed: true, version: VAT_AGENT_DECLARATION_VERSION }
+})
+
+/** A Pay now journey started for the client and not yet settled at HMRC; the one Pay now started, if it has. */
+function payJourney(db: Db, clientId: number, at: Date): number {
+  const when = at.toISOString()
+  db.prepare(
+    `INSERT OR IGNORE INTO hmrc_payment_journeys (environment, client_id, regime, reference_kind, amount_pence, journey_id, status, started_by, started_at, updated_at)
+     VALUES ('sandbox', ?, 'Vat', 'vrn', 0, ?, 'InProgress', ?, ?, ?)`
+  ).run(clientId, JOURNEY, actorFor('partner').id, when, when)
+  return (db.prepare("SELECT id FROM hmrc_payment_journeys WHERE environment = 'sandbox' AND journey_id = ?").get(JOURNEY) as { id: number }).id
+}
+
 /** The writes that change the sandbox's connection, called last (Disconnect forgets the connection). */
 const LAST: Channel[] = ['hmrcConnection.saveSettings', 'hmrcConnection.connect', 'hmrcConnection.disconnect']
 
@@ -442,7 +493,28 @@ const INPUTS: Readonly<Record<string, (k: Kit, exportPath: string) => unknown>> 
   'hmrcAgent.refresh': (k) => ({ clientId: k.clientId }),
   'hmrcAgent.check': (k) => ({ clientId: k.clientId, ...VAT_FACTS }),
   'hmrcAgent.cancel': (k) => ({ id: (k.db.prepare('SELECT id FROM hmrc_invitations WHERE client_id = ?').get(k.clientId) as { id: number }).id }),
-  'hmrcAgent.deauthorise': (k) => ({ clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-VAT', vrn: VAT_FACTS.vrn })
+  'hmrcAgent.deauthorise': (k) => ({ clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-VAT', vrn: VAT_FACTS.vrn }),
+  'hmrcVat.client': (k) => {
+    vatPeriod(k.db, k.clientId)
+    return { clientId: k.clientId }
+  },
+  'hmrcVat.returnForm': (k) => {
+    vatPeriod(k.db, k.clientId)
+    return { clientId: k.clientId }
+  },
+  'hmrcVat.submit': (k) => vatReturnInput(k.clientId, vatPeriod(k.db, k.clientId), k.connectionId),
+  'hmrcVat.checkReturn': (k) => ({ obligationId: vatPeriod(k.db, k.clientId), connectionId: k.connectionId }),
+  'hmrcVat.checkNumber': (k) => {
+    vatPeriod(k.db, k.clientId)
+    return { clientId: k.clientId }
+  },
+  'hmrcPay.journeys': (k) => ({ clientId: k.clientId }),
+  'hmrcPay.start': (k) => {
+    vatPeriod(k.db, k.clientId)
+    return { clientId: k.clientId, regime: 'Vat' }
+  },
+  // The journey hmrcPay.start, called before it, began (HMRC's stand-in gives every start the same id).
+  'hmrcPay.check': (k) => ({ id: payJourney(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')) })
 }
 
 const inputFor = (channel: string, k: Kit, exportPath: string): never => (Object.hasOwn(INPUTS, channel) ? INPUTS[channel](k, exportPath) : undefined) as never
@@ -517,9 +589,11 @@ function agentPractice(k: ScopeKit): number {
   configureHmrcHandlers({
     request: leakyHmrc,
     sleep: async () => undefined,
+    openBrowser: async () => undefined,
+    documentsRoot: null,
     headerSet: async (i) => ({ method: i.method, environment: i.environment, headers: { 'Gov-Client-Connection-Method': i.method }, omissions: [], blocked: false, blockedBy: [] })
   })
-  return saveConnection(k.db, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:sent-invitations', 'write:sent-invitations'], refreshToken: PLANTED.refreshToken, grantedAt: k.now(), connectedBy: actorFor('partner').id }).id
+  return saveConnection(k.db, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:sent-invitations', 'write:sent-invitations', 'read:vat', 'write:vat'], refreshToken: PLANTED.refreshToken, grantedAt: k.now(), connectedBy: actorFor('partner').id }).id
 }
 
 /** A request the client under test has not answered yet, sent under the connection. */
@@ -578,6 +652,77 @@ describe('the hmrcAgent channels and client access (P8.27; 07 §30.7)', () => {
       },
       shows: 'refused',
       minRole: 'partner'
+    }
+  })
+})
+
+const showsVat = (v: { clientId: number; obligations: unknown[] }, k: ScopeKit): boolean => v.clientId === k.clientId && v.obligations.length > 0
+
+describe('the hmrcVat and hmrcPay channels and client access (P8.42; 07 §30.7)', () => {
+  proveClientScoping({
+    'hmrcVat.client': {
+      arrange: (k) => {
+        agentPractice(k)
+        vatPeriod(k.db, k.clientId)
+        return { clientId: k.clientId }
+      },
+      shows: showsVat
+    },
+    'hmrcVat.returnForm': {
+      arrange: (k) => {
+        agentPractice(k)
+        vatPeriod(k.db, k.clientId)
+        return { clientId: k.clientId }
+      },
+      shows: (f, k) => f.clientId === k.clientId && f.periods.length > 0
+    },
+    'hmrcVat.submit': {
+      arrange: (k) => {
+        withPasswordEntered(k)
+        const connectionId = agentPractice(k)
+        return vatReturnInput(k.clientId, vatPeriod(k.db, k.clientId), connectionId)
+      },
+      shows: 'refused',
+      minRole: 'manager'
+    },
+    'hmrcVat.checkReturn': {
+      arrange: (k) => {
+        const connectionId = agentPractice(k)
+        return { obligationId: vatPeriod(k.db, k.clientId), connectionId }
+      },
+      shows: 'refused',
+      minRole: 'manager'
+    },
+    'hmrcVat.checkNumber': {
+      arrange: (k) => {
+        agentPractice(k)
+        vatPeriod(k.db, k.clientId)
+        return { clientId: k.clientId }
+      },
+      shows: 'refused'
+    },
+    'hmrcPay.journeys': {
+      arrange: (k) => {
+        agentPractice(k)
+        payJourney(k.db, k.clientId, k.now())
+        return { clientId: k.clientId }
+      },
+      shows: (p, k) => p.clientId === k.clientId && p.journeys.length > 0
+    },
+    'hmrcPay.start': {
+      arrange: (k) => {
+        agentPractice(k)
+        vatPeriod(k.db, k.clientId)
+        return { clientId: k.clientId, regime: 'Vat' }
+      },
+      shows: 'refused'
+    },
+    'hmrcPay.check': {
+      arrange: (k) => {
+        agentPractice(k)
+        return { id: payJourney(k.db, k.clientId, k.now()) }
+      },
+      shows: 'refused'
     }
   })
 })

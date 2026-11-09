@@ -48,6 +48,33 @@
  * never returned; HMRC's named refusals come back as their plain sentence,
  * on the field they concern.
  *
+ * `hmrcVat.*` (P8.42; 07 §25.1, §25.4, §28, §30.2, §30.3, §30.7, OD-36,
+ * OD-51): the VAT section and the return dialog, through
+ * integrations/hmrc/vat-return.ts and vat-check-run.ts.
+ *
+ *   look        client (the section) and returnForm (the dialog's periods,
+ *               connections and the agent declaration with its version,
+ *               VAT_AGENT_DECLARATION from vat-return.ts, the one copy):
+ *               from the record, no call to HMRC; staff for their own
+ *               clients, managers and partners for all.
+ *   file        submit: managers and partners, with the password entered
+ *               again; while an earlier attempt's outcome isn't known, a
+ *               partner's override with the password (submitVatReturn holds
+ *               the rules; the declaration's version is checked there).
+ *   check       checkReturn (whether a return HMRC didn't answer arrived;
+ *               never sends one): managers and partners. checkNumber (the
+ *               VAT number check at onboarding, a person's action): staff for
+ *               their own clients.
+ *
+ * `hmrcPay.*` (P8.42; 07 §25.1, §30.2, §30.7, OD-38): journeys, start (*Pay
+ * now*: HMRC's checked page opened in the system browser) and check (HMRC's
+ * status, read once; the screen calls it on the journeys' pollScheduleMs),
+ * through integrations/hmrc/payments-flow.ts; staff for their own clients.
+ *
+ * Every hmrcVat and hmrcPay write is refused while the practice is read-only
+ * and recorded in the audit log; no result carries a period key, a token,
+ * the VRN or HMRC's payment page address.
+ *
  * `hmrcSandbox.*` (P8.18a; 07 §26.5, §29.10, §30.7): the sandbox tools, in
  * the `dev.firstUser` pattern (./auth.ts): a packaged build answers each as
  * if it weren't there (`not_found`), before the role is looked at. In a
@@ -75,12 +102,15 @@ import {
   HMRC_INVITATION_ACTIONS,
   HMRC_TEST_USER_TYPES,
   HMRC_VAT_SCENARIOS,
+  HMRC_PAYMENT_REGIMES,
   type HmrcApiLogEntryInfo,
   type HmrcApiLogExportResult,
   type HmrcApiLogPage,
   type HmrcApiLogQuery,
   type HmrcAuthorisationRequestInfo,
   type HmrcClientAuthorisation,
+  type HmrcClientPayments,
+  type HmrcClientVat,
   type HmrcConnectionInfo,
   type HmrcConnectionRef,
   type HmrcConnectionStatus,
@@ -90,14 +120,21 @@ import {
   type HmrcHeadersTest,
   type HmrcHeaderVerdictInfo,
   type HmrcInvitationAnswerInfo,
+  type HmrcPaymentJourneyInfo,
   type HmrcRelationshipInfo,
   type HmrcSandboxScenarioInfo,
-  type HmrcTestUserInfo
+  type HmrcTestUserInfo,
+  type HmrcVatNumberCheckResult,
+  type HmrcVatReturnForm,
+  type HmrcVatReturnInfo
 } from '@shared/contracts/hmrc'
 import { compareDates, formatInstant, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
+import { VAT_BOXES, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { assertClientAccess, requireRole } from '../access/policy'
+import { dataPaths } from '../app/paths'
 import { runtimeInfo } from '../app/runtime'
 import { firmName, registerPersonLinkCheck } from '../auth'
 import { requireRecentReauth } from '../auth/reauth'
@@ -116,11 +153,15 @@ import {
   type DeauthoriseClient
 } from '../integrations/hmrc/apis/agent-authorisation'
 import { answerInvitation } from '../integrations/hmrc/apis/agent-test-support'
+import { PaymentAnswerError } from '../integrations/hmrc/apis/payments'
+import { VatAnswerError, VatApiError } from '../integrations/hmrc/apis/vat'
+import { VatCheckError } from '../integrations/hmrc/apis/vat-check'
 import { createTestUser, listTestUserServices, TEST_USER_SERVICES, TestUserAnswerError, type TestUserService, type TestUserType } from '../integrations/hmrc/apis/test-user'
 import { allValidationFeedback, validateHeaders, type FphVerdict } from '../integrations/hmrc/apis/test-fph'
 import { testConnection } from '../integrations/hmrc/apis/hello'
 import type { HmrcEnvironment } from '../integrations/hmrc/config'
 import { disconnectConnection, getConnection, listConnections, saveConnection, type HmrcConnection } from '../integrations/hmrc/connections'
+import { checkPaymentJourney, listClientPaymentJourneys, PAY_NOW_LABEL, POLL_SCHEDULE_MS, startPayNow, type PaymentsFlowDeps, type StoredPaymentJourney } from '../integrations/hmrc/payments-flow'
 import { buildHeaderSet, HEADERS_BY_METHOD, type HeaderSet, type HeaderSetInput, type Omission } from '../integrations/hmrc/fph/headers'
 import { HmrcCallError, HmrcClient, METHOD_FOR_KIND } from '../integrations/hmrc/http/client'
 import { HmrcTokenError, signInToHmrc, type HmrcRequest, type HmrcUserTokens, type SignInInput } from '../integrations/hmrc/oauth/authorize'
@@ -141,8 +182,20 @@ import {
   type StoredRelationship
 } from '../integrations/hmrc/relationships'
 import { clientId, clientSecret, currentEnvironment, enterLicenceSecret, readSettings, saveSettings } from '../integrations/hmrc/settings'
+import { checkClientVatNumber } from '../integrations/hmrc/vat-check-run'
+import {
+  VAT_AGENT_DECLARATION,
+  VAT_AGENT_DECLARATION_VERSION,
+  checkUnsettledReturns,
+  listVatReturns,
+  submissionBlock,
+  submitVatReturn,
+  type StoredVatReturn,
+  type SubmissionBlock,
+  type VatReturnDeps
+} from '../integrations/hmrc/vat-return'
 import { UserFacingError } from './errors'
-import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredDate, requiredId, requiredText } from './input'
+import { oneOf, optionalBoolean, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredDate, requiredId, requiredInteger, requiredText } from './input'
 import { handle } from './registry'
 
 /** What a production connect on the trial is told (OD-37). */
@@ -173,6 +226,10 @@ export interface HmrcHandlerWiring {
    * LicenceContext.trustedKeys). Read by the HMRC block channel (P8.1f).
    */
   trustedKeys?: Readonly<Record<number, string>>
+  /** Tests only: opens HMRC's payment page (the platform's browser when left out). Read by hmrcPay.start. */
+  openBrowser?: (url: string) => Promise<void>
+  /** Tests only: the documents folder a filed return's receipt is kept in (the data folder's when left out; null for none). */
+  documentsRoot?: string | null
 }
 
 let wiring: HmrcHandlerWiring = {}
@@ -755,6 +812,257 @@ function relationshipDeps(db: Db, actor: Actor, environment: HmrcEnvironment, no
 const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
 const countFor = (db: Db, sql: string, userId: number): number => (db.prepare(sql).get(userId) as { n: number }).n
 
+// ── VAT ──────────────────────────────────────────────────────────────────────
+
+const VAT_WORK = 'work on a client’s VAT with HMRC'
+
+interface ObligationDbRow {
+  id: number
+  period_start: string
+  period_end: string
+  due_date: string
+  status: 'open' | 'fulfilled'
+  received_on: string | null
+  gone_since: string | null
+  last_seen_at: string
+}
+
+interface LiabilityDbRow {
+  id: number
+  period_start: string | null
+  period_end: string | null
+  charge_type: string
+  original_pence: number
+  outstanding_pence: number | null
+  due_date: string | null
+  last_seen_at: string
+}
+
+/** The person may work on the client's VAT: staff for their own, managers and partners for all. */
+function vatClient(ctx: { db: Db; actor: Actor | null }, value: unknown): { actor: Actor; clientId: number } {
+  const actor = requireRole(ctx.actor, 'staff', VAT_WORK)
+  const id = requiredId(value, 'clientId', 'The client')
+  assertClientAccess(ctx.db, actor, id)
+  return { actor, clientId: id }
+}
+
+/** Whether the record's VAT number is one HMRC's MTD paths take, and why not. */
+function vatNumberOf(db: Db, client: number): { usable: boolean; problem: string | null } {
+  const row = db.prepare('SELECT vat_number FROM clients WHERE id = ?').get(client) as { vat_number: string | null } | undefined
+  const r = vrnForMtd(row?.vat_number ?? null)
+  return r.ok ? { usable: true, problem: null } : { usable: false, problem: r.reason }
+}
+
+const vatReturnInfo = (db: Db, r: StoredVatReturn, period: { period_start: string; period_end: string } | undefined): HmrcVatReturnInfo => ({
+  id: r.id,
+  obligationId: r.obligationId,
+  periodStart: (period?.period_start ?? '') as CivilDate,
+  periodEnd: (period?.period_end ?? '') as CivilDate,
+  boxes: { ...r.boxes },
+  state: r.state,
+  processedAt: r.processedAt,
+  formBundleNumber: r.formBundleNumber,
+  paymentIndicator: r.paymentIndicator,
+  chargeRefNumber: r.chargeRefNumber,
+  refusalCode: r.refusalCode,
+  declarationVersion: r.declarationVersion,
+  confirmedBy: personRef(db, r.confirmedBy),
+  confirmedAt: r.confirmedAt,
+  clientApprovedOn: r.clientApprovedOn,
+  clientApprovalMethod: r.clientApprovalMethod,
+  clientApprovalDocumentId: r.clientApprovalDocumentId
+})
+
+/** The periods of the returns given, by obligation id (dates only, never the period key). */
+function periodsOf(db: Db, ids: number[]): Map<number, { period_start: string; period_end: string }> {
+  const out = new Map<number, { period_start: string; period_end: string }>()
+  const read = db.prepare('SELECT period_start, period_end FROM vat_obligations WHERE id = ?')
+  for (const id of new Set(ids)) {
+    const p = read.get(id) as { period_start: string; period_end: string } | undefined
+    if (p) out.set(id, p)
+  }
+  return out
+}
+
+function returnInfos(db: Db, rows: StoredVatReturn[]): HmrcVatReturnInfo[] {
+  const periods = periodsOf(db, rows.map((r) => r.obligationId))
+  return rows.map((r) => vatReturnInfo(db, r, periods.get(r.obligationId)))
+}
+
+/** The client's VAT section, field by field from the record: never a period key. */
+function clientVat(db: Db, actor: Actor, environment: HmrcEnvironment, client: number, now: Date): HmrcClientVat {
+  const today = todayInLondon(now)
+  const obligations = db
+    .prepare('SELECT id, period_start, period_end, due_date, status, received_on, gone_since, last_seen_at FROM vat_obligations WHERE client_id = ? AND environment = ? ORDER BY period_end DESC, id DESC')
+    .all(client, environment) as ObligationDbRow[]
+  const liabilities = db
+    .prepare(
+      `SELECT id, period_start, period_end, charge_type, original_pence, outstanding_pence, due_date, last_seen_at FROM vat_liabilities
+       WHERE client_id = ? AND environment = ? ORDER BY period_end IS NULL, period_end DESC, id DESC`
+    )
+    .all(client, environment) as LiabilityDbRow[]
+  const payments = db
+    .prepare('SELECT id, amount_pence, received_on, last_seen_at FROM vat_payments WHERE client_id = ? AND environment = ? ORDER BY received_on IS NULL, received_on DESC, id DESC')
+    .all(client, environment) as Array<{ id: number; amount_pence: number; received_on: string | null; last_seen_at: string }>
+  const penalties = db
+    .prepare('SELECT active_points, inactive_points, threshold, charges_pence, lpp_posted_pence, lpp_estimated_pence, last_seen_at FROM vat_penalties WHERE client_id = ? AND environment = ?')
+    .get(client, environment) as
+    | { active_points: number; inactive_points: number; threshold: number | null; charges_pence: number; lpp_posted_pence: number; lpp_estimated_pence: number; last_seen_at: string }
+    | undefined
+  const info = db
+    .prepare('SELECT effective_registration_date, frs_category, frs_start_date, business_name, last_seen_at FROM vat_customer_info WHERE client_id = ? AND environment = ?')
+    .get(client, environment) as { effective_registration_date: string | null; frs_category: string | null; frs_start_date: string | null; business_name: string | null; last_seen_at: string } | undefined
+  return {
+    environment,
+    clientId: client,
+    vatNumber: vatNumberOf(db, client),
+    connected: listConnections(db, environment).some((c) => c.status === 'connected'),
+    obligations: obligations.map((o) => ({
+      id: o.id,
+      periodStart: o.period_start,
+      periodEnd: o.period_end,
+      dueDate: o.due_date,
+      status: o.status,
+      receivedOn: o.received_on,
+      late: o.status === 'open' ? compareDates(o.due_date, today) < 0 : o.received_on !== null && compareDates(o.received_on, o.due_date) > 0,
+      ended: compareDates(o.period_end, today) < 0,
+      goneSince: o.gone_since,
+      lastSeenAt: o.last_seen_at
+    })),
+    liabilities: liabilities.map((l) => ({
+      id: l.id,
+      periodStart: l.period_start,
+      periodEnd: l.period_end,
+      chargeType: l.charge_type,
+      originalPence: l.original_pence,
+      outstandingPence: l.outstanding_pence,
+      dueDate: l.due_date,
+      lastSeenAt: l.last_seen_at
+    })),
+    payments: payments.map((p) => ({ id: p.id, amountPence: p.amount_pence, receivedOn: p.received_on, lastSeenAt: p.last_seen_at })),
+    penalties: penalties
+      ? {
+          activePoints: penalties.active_points,
+          inactivePoints: penalties.inactive_points,
+          threshold: penalties.threshold,
+          chargesPence: penalties.charges_pence,
+          lppPostedPence: penalties.lpp_posted_pence,
+          lppEstimatedPence: penalties.lpp_estimated_pence,
+          lastSeenAt: penalties.last_seen_at
+        }
+      : null,
+    customerInfo: info
+      ? { effectiveRegistrationDate: info.effective_registration_date, frsCategory: info.frs_category, frsStartDate: info.frs_start_date, businessName: info.business_name, lastSeenAt: info.last_seen_at }
+      : null,
+    returns: returnInfos(db, listVatReturns(db, client, environment)),
+    canFile: roleAtLeast(actor.role, 'manager'),
+    canOverride: roleAtLeast(actor.role, 'partner')
+  }
+}
+
+const blockWords = (b: SubmissionBlock): { blocked: boolean; blockedMessage: string | null; graceEnds: CivilDate | null } =>
+  b.blocked ? { blocked: true, blockedMessage: b.message, graceEnds: b.graceEnds } : { blocked: false, blockedMessage: null, graceEnds: null }
+
+/** What the VAT return dialog opens with: open, ended periods not filed from here, each with its block (07 §28, §30.3). */
+function returnForm(db: Db, actor: Actor, environment: HmrcEnvironment, client: number, now: Date): HmrcVatReturnForm {
+  const today = todayInLondon(now)
+  const open = db
+    .prepare(
+      `SELECT o.id, o.period_start, o.period_end, o.due_date FROM vat_obligations o
+       WHERE o.client_id = ? AND o.environment = ? AND o.status = 'open' AND o.period_end < ?
+         AND NOT EXISTS (SELECT 1 FROM vat_returns r WHERE r.obligation_id = o.id AND r.state = 'accepted')
+       ORDER BY o.period_end, o.id`
+    )
+    .all(client, environment, today) as Array<{ id: number; period_start: string; period_end: string; due_date: string }>
+  const name = (db.prepare('SELECT name FROM clients WHERE id = ?').get(client) as { name: string } | undefined)?.name ?? ''
+  return {
+    environment,
+    clientId: client,
+    clientName: name,
+    vatNumber: vatNumberOf(db, client),
+    periods: open.map((o) => ({ obligationId: o.id, periodStart: o.period_start, periodEnd: o.period_end, dueDate: o.due_date, ...blockWords(submissionBlock(db, o.id, now)) })),
+    connections: listConnections(db, environment).map((c) => ({ id: c.id, arn: c.arn, status: c.status })),
+    declaration: { text: VAT_AGENT_DECLARATION, version: VAT_AGENT_DECLARATION_VERSION },
+    canFile: roleAtLeast(actor.role, 'manager'),
+    canOverride: roleAtLeast(actor.role, 'partner')
+  }
+}
+
+/** The connection named, or the environment's first connected one when none is. */
+function filingConnection(db: Db, environment: HmrcEnvironment, value: unknown): HmrcConnection {
+  if (value !== undefined && value !== null) return liveConnection(db, environment, value)
+  const c = listConnections(db, environment).find((x) => x.status === 'connected')
+  if (!c) throw new UserFacingError('unavailable', AGENT_NOT_CONNECTED)
+  return c
+}
+
+/** The nine boxes, each whole pence (vat-return.ts checks the rules between them). */
+function boxesOf(value: unknown): VatReturnBoxes {
+  const body = value === undefined || value === null ? {} : record(value)
+  const boxes = {} as VatReturnBoxes
+  for (const box of VAT_BOXES) boxes[box] = requiredInteger(body[box], box, `Box ${box.slice(3)}`, { min: -99_999_999_999_99, max: 99_999_999_999_99 })
+  return boxes
+}
+
+/** The documents folder a receipt is kept in; none before the data folder is set up. */
+function documentsRoot(): string | null {
+  if (wiring.documentsRoot !== undefined) return wiring.documentsRoot
+  try {
+    return dataPaths().documents
+  } catch {
+    return null
+  }
+}
+
+function vatDeps(db: Db, environment: HmrcEnvironment, now: () => Date): VatReturnDeps {
+  return { db, hmrc: clientFor(db, environment), environment, now, documentsRoot: documentsRoot() }
+}
+
+/** HMRC's VAT refusals and answers it couldn't read, as plain sentences; anything else as fromHmrc() does. */
+function fromVat(err: unknown): never {
+  if (err instanceof VatApiError) throw new UserFacingError('conflict', err.message)
+  if (err instanceof VatCheckError) throw new UserFacingError('invalid', err.message, err.meaning === 'target-number' ? 'vat_number' : 'requesterVrn')
+  if (err instanceof VatAnswerError || err instanceof PaymentAnswerError) throw new UserFacingError('unavailable', err.message)
+  fromHmrc(err)
+}
+
+const periodLabel = (db: Db, obligation: number): string => {
+  const p = db.prepare('SELECT period_start, period_end FROM vat_obligations WHERE id = ?').get(obligation) as { period_start: string; period_end: string } | undefined
+  return p ? `${p.period_start} to ${p.period_end}` : `period ${obligation}`
+}
+
+const RETURN_OUTCOME = { accepted: 'accepted by HMRC', refused: 'refused by HMRC', unknown: 'not answered by HMRC' } as const
+
+// ── Payments ─────────────────────────────────────────────────────────────────
+
+const journeyInfo = (db: Db, j: StoredPaymentJourney): HmrcPaymentJourneyInfo => ({
+  id: j.id,
+  regime: j.regime,
+  amountPence: j.amountPence,
+  status: j.status,
+  startedBy: personRef(db, j.startedBy),
+  startedAt: j.startedAt,
+  statusCheckedAt: j.statusCheckedAt
+})
+
+function clientPayments(db: Db, environment: HmrcEnvironment, client: number): HmrcClientPayments {
+  return {
+    environment,
+    clientId: client,
+    journeys: listClientPaymentJourneys(db, environment, client)
+      .reverse()
+      .map((j) => journeyInfo(db, j)),
+    payNowLabel: PAY_NOW_LABEL,
+    pollScheduleMs: POLL_SCHEDULE_MS
+  }
+}
+
+function payDeps(db: Db, environment: HmrcEnvironment, now: () => Date): PaymentsFlowDeps {
+  return { db, hmrc: clientFor(db, environment), environment, now, ...(wiring.openBrowser ? { openBrowser: wiring.openBrowser } : {}) }
+}
+
+const REGIME_LABEL = { Vat: 'VAT', SelfAssessment: 'Self Assessment' } as const
+
 // ── The handlers ─────────────────────────────────────────────────────────────
 
 export function registerHmrcHandlers(): void {
@@ -1081,6 +1389,175 @@ export function registerHmrcHandlers(): void {
       ctx.now()
     )
     return { result, authorisation: clientAuthorisation(ctx.db, partner, environment, client) }
+  })
+
+  handle('hmrcVat.client', (req, ctx) => {
+    const { actor, clientId: client } = vatClient(ctx, record(req).clientId)
+    return clientVat(ctx.db, actor, currentEnvironment(ctx.db), client, ctx.now())
+  })
+
+  handle('hmrcVat.returnForm', (req, ctx) => {
+    const { actor, clientId: client } = vatClient(ctx, record(req).clientId)
+    return returnForm(ctx.db, actor, currentEnvironment(ctx.db), client, ctx.now())
+  })
+
+  handle('hmrcVat.submit', async (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'file a VAT return with HMRC')
+    const body = record(req)
+    const client = requiredId(body.clientId, 'clientId', 'The client')
+    assertClientAccess(ctx.db, actor, client)
+    const obligationId = requiredId(body.obligationId, 'obligationId', 'The VAT period')
+    const environment = currentEnvironment(ctx.db)
+    const connection = filingConnection(ctx.db, environment, body.connectionId)
+    const boxes = boxesOf(body.boxes)
+    if (body.approval === undefined || body.approval === null) throw new UserFacingError('invalid', 'Record when and how the client approved these figures before the declaration.', 'approval')
+    const approval = record(body.approval)
+    const declaration = body.declaration === undefined || body.declaration === null ? null : record(body.declaration)
+    const override = optionalBoolean(body.override, 'override', 'Sending while an earlier attempt isn’t settled') ?? false
+    const input = {
+      connectionId: connection.id,
+      clientId: client,
+      obligationId,
+      boxes,
+      approval: {
+        approvedOn: requiredDate(approval.approvedOn, 'approval.approvedOn', 'The date the client approved the figures'),
+        method: requiredText(approval.method, 'approval.method', 'How the client approved the figures', { max: 200 }),
+        documentId: approval.documentId === undefined || approval.documentId === null ? null : requiredId(approval.documentId, 'approval.documentId', 'The approval document')
+      },
+      declaration: {
+        confirmed: optionalBoolean(declaration?.confirmed, 'declaration', 'The declaration') === true,
+        version: optionalText(declaration?.version, 'declaration', 'The declaration’s version', { max: 40 }) ?? ''
+      },
+      override
+    }
+    let r: Awaited<ReturnType<typeof submitVatReturn>>
+    try {
+      r = await submitVatReturn(vatDeps(ctx.db, environment, ctx.now), actor, ctx, input)
+    } catch (err) {
+      fromVat(err)
+    }
+    recordChange(
+      ctx.db,
+      actor,
+      {
+        action: 'hmrcVat.submit',
+        entity: 'vat_return',
+        entityId: r.vatReturn.id,
+        clientId: client,
+        summary: `Sent the VAT return for ${periodLabel(ctx.db, obligationId)} for ${clientLabel(ctx.db, client)} under ${connection.arn}: ${RETURN_OUTCOME[r.state]}`,
+        after: { environment, connectionId: connection.id, obligationId, state: r.state, refusalCode: r.vatReturn.refusalCode, override }
+      },
+      ctx.now()
+    )
+    return {
+      state: r.state,
+      vatReturn: returnInfos(ctx.db, [r.vatReturn])[0],
+      message: r.message,
+      deadlineNote: r.deadlineNote,
+      receiptDocumentId: r.receiptDocumentId,
+      heldBoxes: r.heldBoxes ? { ...r.heldBoxes } : null
+    }
+  })
+
+  handle('hmrcVat.checkReturn', async (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'check a VAT return sent to HMRC')
+    const body = record(req)
+    const obligationId = requiredId(body.obligationId, 'obligationId', 'The VAT period')
+    const environment = currentEnvironment(ctx.db)
+    const held = ctx.db.prepare('SELECT client_id, environment FROM vat_obligations WHERE id = ?').get(obligationId) as { client_id: number; environment: string } | undefined
+    if (!held || held.environment !== environment) throw new UserFacingError('not_found', 'That VAT period isn’t held in this environment.')
+    assertClientAccess(ctx.db, actor, held.client_id)
+    const connection = filingConnection(ctx.db, environment, body.connectionId)
+    let r: Awaited<ReturnType<typeof checkUnsettledReturns>>
+    try {
+      r = await checkUnsettledReturns(vatDeps(ctx.db, environment, ctx.now), actor, { connectionId: connection.id, obligationId })
+    } catch (err) {
+      fromVat(err)
+    }
+    recordChange(
+      ctx.db,
+      actor,
+      {
+        action: 'hmrcVat.checkReturn',
+        entity: 'vat_obligation',
+        entityId: obligationId,
+        clientId: held.client_id,
+        summary: `Checked with HMRC whether the VAT return for ${periodLabel(ctx.db, obligationId)} arrived for ${clientLabel(ctx.db, held.client_id)}`,
+        after: { environment, connectionId: connection.id, hmrcStatus: r.hmrcStatus, settled: r.settled.map((x) => x.id), blocked: r.block.blocked }
+      },
+      ctx.now()
+    )
+    return { hmrcStatus: r.hmrcStatus, settled: returnInfos(ctx.db, r.settled), ...blockWords(r.block), vat: clientVat(ctx.db, actor, environment, held.client_id, ctx.now()) }
+  })
+
+  handle('hmrcVat.checkNumber', async (req, ctx): Promise<HmrcVatNumberCheckResult> => {
+    const body = record(req)
+    const { actor, clientId: client } = vatClient(ctx, body.clientId)
+    const withProof = optionalBoolean(body.withProof, 'withProof', 'HMRC’s proof of the check') ?? false
+    let r: Awaited<ReturnType<typeof checkClientVatNumber>>
+    try {
+      r = await checkClientVatNumber({ db: ctx.db, hmrc: clientFor(ctx.db, currentEnvironment(ctx.db)), now: ctx.now }, actor, { clientId: client, withProof, trigger: 'person' })
+    } catch (err) {
+      fromVat(err)
+    }
+    if (r.outcome === 'not_registered') return { outcome: 'not_registered', message: r.message, issueId: r.issueId }
+    return {
+      outcome: r.outcome,
+      name: r.check.name,
+      address: { lines: [...r.check.address.lines], postcode: r.check.address.postcode, countryCode: r.check.address.countryCode },
+      processingDate: r.check.processingDate,
+      consultationNumber: r.check.consultationNumber,
+      comparison: { ...r.comparison },
+      issueId: r.issueId,
+      message: r.message
+    }
+  })
+
+  handle('hmrcPay.journeys', (req, ctx) => {
+    const { clientId: client } = vatClient(ctx, record(req).clientId)
+    return clientPayments(ctx.db, currentEnvironment(ctx.db), client)
+  })
+
+  handle('hmrcPay.start', async (req, ctx) => {
+    const body = record(req)
+    const { actor, clientId: client } = vatClient(ctx, body.clientId)
+    const regime = oneOf(body.regime, HMRC_PAYMENT_REGIMES, 'regime', 'VAT or Self Assessment')
+    const vatLiabilityId = body.vatLiabilityId === undefined || body.vatLiabilityId === null ? null : requiredId(body.vatLiabilityId, 'vatLiabilityId', 'The VAT liability')
+    const amountPence = optionalInteger(body.amountPence, 'amountPence', 'The amount', { min: 0 }) ?? 0
+    const environment = currentEnvironment(ctx.db)
+    let r: Awaited<ReturnType<typeof startPayNow>>
+    try {
+      r = await startPayNow(payDeps(ctx.db, environment, ctx.now), actor, { clientId: client, regime, vatLiabilityId, amountPence })
+    } catch (err) {
+      fromVat(err)
+    }
+    return { journey: journeyInfo(ctx.db, r.journey), opened: r.opened, message: r.message }
+  })
+
+  handle('hmrcPay.check', async (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'staff', VAT_WORK)
+    const id = requiredId(record(req).id, 'id', 'The payment')
+    const environment = currentEnvironment(ctx.db)
+    let r: Awaited<ReturnType<typeof checkPaymentJourney>>
+    try {
+      r = await checkPaymentJourney(payDeps(ctx.db, environment, ctx.now), actor, id)
+    } catch (err) {
+      fromVat(err)
+    }
+    recordChange(
+      ctx.db,
+      actor,
+      {
+        action: 'hmrcPay.check',
+        entity: 'hmrc_payment_journey',
+        entityId: id,
+        clientId: r.journey.clientId,
+        summary: `Checked HMRC’s status of the ${REGIME_LABEL[r.journey.regime]} payment for ${clientLabel(ctx.db, r.journey.clientId)}: ${r.heldByHmrc ? r.journey.status : 'no longer held by HMRC'}`,
+        after: { environment, status: r.journey.status, heldByHmrc: r.heldByHmrc, changed: r.changed }
+      },
+      ctx.now()
+    )
+    return { journey: journeyInfo(ctx.db, r.journey), heldByHmrc: r.heldByHmrc, changed: r.changed }
   })
 
   handle('hmrcSandbox.services', async (_req, ctx) => {

@@ -7,7 +7,8 @@
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
 import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
@@ -375,5 +376,54 @@ describe('the block on a sending or unknown return', () => {
     expect(audit).toHaveLength(1)
     expect(audit[0].summary).toBe('Sent a VAT return for Alder Bakeries Ltd (1 July 2026 to 30 September 2026) while an earlier attempt’s outcome was not known')
     expect(listVatReturns(db, clientId, 'sandbox').map((x) => x.state)).toEqual(['accepted', 'unknown'])
+  })
+})
+
+describe('the start-up sweep is wired (P8.42b)', () => {
+  /** The body of `runner.run(3, 'Database', …)` in the main process's start-up. */
+  function databaseStep(): ts.Block {
+    const file = resolve(__dirname, '../../../../src/main/index.ts')
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    let body: ts.Block | undefined
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === 'run' &&
+        node.arguments.length >= 3 &&
+        ts.isNumericLiteral(node.arguments[0]) &&
+        node.arguments[0].text === '3'
+      ) {
+        const step = node.arguments[2]
+        if ((ts.isArrowFunction(step) || ts.isFunctionExpression(step)) && ts.isBlock(step.body)) body = step.body
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+    if (!body) throw new Error('Start-up step 3 was not found in src/main/index.ts.')
+    return body
+  }
+
+  /** Where in the step a call to `name` starts, or -1. */
+  function callAt(body: ts.Block, name: string): number {
+    let at = -1
+    const visit = (node: ts.Node): void => {
+      if (at < 0 && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name) at = node.getStart()
+      ts.forEachChild(node, visit)
+    }
+    visit(body)
+    return at
+  }
+
+  it('calls markSendingReturnsUnknown in step 3, after the migrations and closeAbandonedSessions', () => {
+    const body = databaseStep()
+    const sweep = callAt(body, 'markSendingReturnsUnknown')
+    expect(sweep).toBeGreaterThan(-1)
+    expect(callAt(body, 'migrate')).toBeGreaterThan(-1)
+    expect(sweep).toBeGreaterThan(callAt(body, 'migrate'))
+    expect(sweep).toBeGreaterThan(callAt(body, 'closeAbandonedSessions'))
+    // The restore is swapped in by openPracticeDatabase, before the sweep.
+    expect(callAt(body, 'openPracticeDatabase')).toBeGreaterThan(-1)
+    expect(sweep).toBeGreaterThan(callAt(body, 'openPracticeDatabase'))
   })
 })
