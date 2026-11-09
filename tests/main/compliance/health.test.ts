@@ -11,6 +11,7 @@ import type { Db } from '@main/db/connection'
 import { clearDeadlineFactSources, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
 import {
   DEADLINE_HEALTH_CHECKS,
+  DEADLINE_HEALTH_SECTION_LABELS,
   deadlineCoverage,
   deadlineHealth,
   type CoverageOrigin,
@@ -408,6 +409,94 @@ describe('the deadline health check', () => {
     const text = JSON.stringify(health)
     for (const name of names) expect(text).not.toContain(name)
     expect(text).not.toMatch(/"(id|client_id|clientId|name|code)":\s*\d/)
+  })
+})
+
+describe('HMRC’s data readiness (07 §29.3): before HMRC feeds deadlines', () => {
+  const READINESS: DeadlineHealthCheckId[] = ['vat_no_valid_vrn', 'vat_number_shared', 'mtd_no_nino', 'vat_no_registration_date', 'mtd_no_postcode']
+  /** A sealed value's shape (the column only checks it); the count never opens it. */
+  const SEALED_NINO = 'v1:made-up-for-the-test'
+
+  it('comes last, in its own section, which the panel lists as Before HMRC feeds deadlines', () => {
+    const checks = deadlineHealth(db, NOW).checks
+    expect(checks.slice(-READINESS.length).map((c) => c.id)).toEqual(READINESS)
+    expect(checks.filter((c) => c.section === 'hmrc_readiness').map((c) => c.id)).toEqual(READINESS)
+    expect(checks.filter((c) => !READINESS.includes(c.id)).every((c) => c.section === 'deadlines')).toBe(true)
+    expect(DEADLINE_HEALTH_SECTION_LABELS.hmrc_readiness).toBe('Before HMRC feeds deadlines')
+  })
+
+  it('a running VAT service and no valid VAT number', () => {
+    service(client({ vat_number: null }), 'vat')
+    service(client({ vat_number: '   ' }), 'vat')
+    service(client({ vat_number: '123456788' }), 'vat') // fails the check digits
+    service(client({ vat_number: '12345' }), 'vat')
+    service(client({ vat_number: 'GB 123 4567 82' }), 'vat')
+    service(client({ vat_number: '987654321' }), 'vat', 0)
+    service(client(), 'accounts')
+    service(formerClient(), 'vat')
+    service(dissolvedCompany({ vat_number: '12345' }), 'vat')
+    expect(check('vat_no_valid_vrn')).toMatchObject({ section: 'hmrc_readiness', unit: 'clients', count: 4, parts: [] })
+  })
+
+  it('VAT numbers on more than one live client, matched in their tidy form', () => {
+    client({ vat_number: 'GB123456782' })
+    client({ vat_number: '123 4567 82' })
+    client({ vat_number: 'gb123456782' })
+    client({ vat_number: '222222227' })
+    formerClient({ vat_number: '222222227' })
+    client({ vat_number: '333333389' })
+    dissolvedCompany({ vat_number: '333333389' })
+    client({ vat_number: '12345' })
+    client({ vat_number: '12345' })
+    client({ vat_number: '111111162' })
+    client({ vat_number: 'GB111111162' })
+    const shared = check('vat_number_shared')
+    expect(shared).toMatchObject({ section: 'hmrc_readiness', unit: 'vat_numbers', parts: [] })
+    // 123456782 on three and 111111162 on two (both pass the check digits); a number also on a former client or a dissolved company is held by one live client; 12345 is not a VAT number.
+    expect(shared.count).toBe(2)
+  })
+
+  it('Making Tax Digital for Income Tax with no NINO, and with no postcode', () => {
+    service(client({ type: 'sole_trader', nino_enc: SEALED_NINO, postcode: 'ZZ1 1ZZ' }), 'mtd_income_tax')
+    service(client({ type: 'sole_trader' }), 'mtd_income_tax')
+    service(client({ type: 'individual', nino_enc: SEALED_NINO, postcode: '  ' }), 'mtd_income_tax')
+    service(client({ type: 'individual' }), 'mtd_income_tax', 0)
+    service(client({ type: 'individual' }), 'self_assessment')
+    service(formerClient({ type: 'individual' }), 'mtd_income_tax')
+    expect(check('mtd_no_nino')).toMatchObject({ section: 'hmrc_readiness', unit: 'clients', count: 1 })
+    expect(check('mtd_no_postcode')).toMatchObject({ section: 'hmrc_readiness', unit: 'clients', count: 2 })
+  })
+
+  it('a running VAT service and no VAT registration date', () => {
+    service(client({ vat_number: '123456782' }), 'vat')
+    service(client({ vat_number: '223456789', vat_registered_on: '2019-04-01' }), 'vat')
+    service(client(), 'vat', 0)
+    service(formerClient(), 'vat')
+    expect(check('vat_no_registration_date')).toMatchObject({ section: 'hmrc_readiness', unit: 'clients', count: 1 })
+  })
+
+  it('writes nothing, and gives counts only', () => {
+    const vat = client({ vat_number: '123456788' })
+    service(vat, 'vat')
+    client({ vat_number: '123456782' })
+    client({ vat_number: '123456782' })
+    service(client({ type: 'sole_trader' }), 'mtd_income_tax')
+
+    const before = everything()
+    const changes = (db.prepare('SELECT total_changes() AS n').get() as { n: number }).n
+    const health = deadlineHealth(db, NOW)
+    expect(everything()).toBe(before)
+    expect((db.prepare('SELECT total_changes() AS n').get() as { n: number }).n).toBe(changes)
+
+    expect(health.checks.filter((c) => c.section === 'hmrc_readiness').map((c) => [c.id, c.count])).toEqual([
+      ['vat_no_valid_vrn', 1],
+      ['vat_number_shared', 1],
+      ['mtd_no_nino', 1],
+      ['vat_no_registration_date', 1],
+      ['mtd_no_postcode', 1]
+    ])
+    const text = JSON.stringify(health)
+    for (const number of ['123456788', '123456782']) expect(text).not.toContain(number)
   })
 })
 
