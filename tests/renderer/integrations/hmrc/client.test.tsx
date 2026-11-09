@@ -1,0 +1,241 @@
+// @vitest-environment jsdom
+/**
+ * The client file's HMRC tab and its Request authorisation dialog with a
+ * fake main process (07 §30.2, §30.4): the tab draws its not connected, not
+ * authorised and authorised states, and the dialog walks from the service to
+ * the client's link, or to HMRC's refusal as a sentence. Made-up data only,
+ * and never a call to HMRC.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { CivilDate } from '@shared/domain/dates'
+import type { HmrcAuthorisationRequestInfo, HmrcClientAuthorisation, HmrcRelationshipInfo, HmrcRequestAuthorisationResult } from '@shared/contracts/hmrc'
+import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
+import { CLIENT_FILE_TABS } from '@renderer/screens/clients/clientFileTabs'
+import { Toaster } from '@renderer/components/ui'
+import { callsTo, client, installBridge, ok, PARTNER, refuse, renderWithApp, type Answer } from '../../clients/kit'
+
+const STAFF = { id: 3, username: 'sam.staff', name: 'Sam Staff', role: 'staff' as const }
+const MANAGER = { id: 2, username: 'max.manager', name: 'Max Manager', role: 'manager' as const }
+const CONNECTION = { id: 7, arn: 'XARN1234567', status: 'connected' as const }
+const LINK = 'https://test-www.tax.service.gov.uk/agent-client-relationships/appoint-someone-to-deal-with-HMRC-for-you/ABCDE123'
+
+function authorisation(over: Partial<HmrcClientAuthorisation> = {}): HmrcClientAuthorisation {
+  return { environment: 'sandbox', clientId: 1, connections: [CONNECTION], requests: [], relationships: [], connected: true, canDeauthorise: true, ...over }
+}
+
+function relationship(over: Partial<HmrcRelationshipInfo> = {}): HmrcRelationshipInfo {
+  return {
+    service: 'MTD-VAT',
+    agentType: 'main',
+    connection: { id: 7, arn: 'XARN1234567' },
+    state: 'ok',
+    stateSince: '2026-10-01T09:00:00.000Z',
+    lastAttemptAt: '2026-11-02T10:15:00.000Z',
+    lastGoodAt: '2026-11-02T10:15:00.000Z',
+    failuresInARow: 0,
+    lastErrorCode: null,
+    ...over
+  }
+}
+
+function request(over: Partial<HmrcAuthorisationRequestInfo> = {}): HmrcAuthorisationRequestInfo {
+  return {
+    id: 41,
+    invitationId: 'ABCDE123',
+    service: 'MTD-VAT',
+    agentType: 'main',
+    connection: { id: 7, arn: 'XARN1234567' },
+    status: 'pending',
+    clientLink: LINK,
+    expiresOn: '2026-12-09' as CivilDate,
+    createdAt: '2026-11-09T09:00:00.000Z',
+    updatedAt: '2026-11-09T09:00:00.000Z',
+    ...over
+  }
+}
+
+const record = client({ vatNumber: 'GB999999973', vatRegisteredOn: '2020-04-01' as CivilDate, address: { line1: '1 Mill Lane', line2: null, town: 'Leeds', county: null, postcode: 'LS1 4AB', country: null } })
+
+function bridge(table: Record<string, Answer>, actor: { id: number; username: string; name: string; role: 'staff' | 'manager' | 'partner' } = PARTNER): ReturnType<typeof installBridge> {
+  return installBridge({
+    'auth.status': () => ok({ setupNeeded: false, setupComplete: true, signedIn: true, actor, firmName: 'Alder & Birch LLP' }),
+    'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+    'clients.get': () => ok(record),
+    ...table
+  })
+}
+
+function renderTab(): ReturnType<typeof renderWithApp> {
+  return renderWithApp(
+    <>
+      <ClientHmrcTab clientId={1} />
+      <Toaster />
+    </>
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  delete window.aeterna
+})
+
+describe('the client file’s HMRC tab', () => {
+  it('is registered as a client file tab for staff and up', () => {
+    const tab = CLIENT_FILE_TABS.find((t) => t.id === 'hmrc')
+    expect(tab?.title).toBe('HMRC')
+    expect(tab?.minRole ?? 'staff').toBe('staff')
+  })
+
+  it('says it is reading the record while the answers are on their way', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => new Promise(() => undefined) })
+    renderTab()
+    expect(await screen.findByText('Reading the client’s HMRC record…')).toBeTruthy()
+  })
+
+  it('says how to connect when not connected, with the Settings button for a manager', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation({ connections: [], connected: false })) }, MANAGER)
+    renderTab()
+    expect(await screen.findByText('Not connected to HMRC')).toBeTruthy()
+    expect(screen.getByTestId('client-hmrc-account').textContent).toBe('No agent services account is connected')
+    await waitFor(() => expect(screen.getByRole('button', { name: /Open Settings → HMRC/ })).toBeTruthy())
+    expect(screen.queryByTestId('client-hmrc-authorisation')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Refresh from HMRC/ })).toBeNull()
+  })
+
+  it('tells staff to ask a manager or partner when not connected, without the Settings button', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation({ connections: [], connected: false, canDeauthorise: false })) }, STAFF)
+    renderTab()
+    expect(await screen.findByText(/Ask a manager or partner\./)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Open Settings → HMRC/ })).toBeNull()
+  })
+
+  it('offers Request authorisation when nothing is authorised or waiting', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation()) })
+    renderTab()
+    const section = within(await screen.findByTestId('client-hmrc-authorisation'))
+    expect(section.getByText('Not authorised')).toBeTruthy()
+    expect(section.getByRole('button', { name: 'Request authorisation' })).toBeTruthy()
+    const vat = within(screen.getByTestId('client-hmrc-MTD-VAT'))
+    expect(vat.getByText('Not checked yet')).toBeTruthy()
+    expect(vat.getByText(/not checked with HMRC yet/)).toBeTruthy()
+    expect(vat.getByRole('button', { name: 'Request authorisation…' })).toBeTruthy()
+    expect(within(screen.getByTestId('client-hmrc-MTD-IT')).getByRole('button', { name: 'Request authorisation…' })).toBeTruthy()
+    expect(screen.getByTestId('client-hmrc-account').textContent).toBe('Agent services account XARN1234567')
+  })
+
+  it('shows an authorised service with its connection and check time, and a waiting request with Cancel request', async () => {
+    bridge({
+      'hmrcAgent.authorisation': () =>
+        ok(authorisation({ relationships: [relationship()], requests: [request({ id: 42, service: 'MTD-IT', agentType: 'supporting', invitationId: 'FGHIJ456' })] }))
+    })
+    renderTab()
+    const vat = within(await screen.findByTestId('client-hmrc-MTD-VAT'))
+    expect(vat.getByText('Authorised')).toBeTruthy()
+    expect(vat.getByText('XARN1234567')).toBeTruthy()
+    expect(vat.getByText(/checked /)).toBeTruthy()
+    expect(vat.getByRole('button', { name: 'De-authorise' })).toBeTruthy()
+    expect(vat.queryByRole('button', { name: /Request authorisation/ })).toBeNull()
+    const incomeTax = within(screen.getByTestId('client-hmrc-MTD-IT'))
+    expect(incomeTax.getByText('Waiting for the client')).toBeTruthy()
+    expect(incomeTax.getByText('Supporting agent')).toBeTruthy()
+    expect(incomeTax.getByText(/the client’s link expires on/)).toBeTruthy()
+    expect(incomeTax.getByRole('button', { name: 'Cancel request' })).toBeTruthy()
+    expect(screen.queryByText('Not authorised')).toBeNull()
+  })
+
+  it('hides De-authorise from someone who may not de-authorise', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship()], canDeauthorise: false })) }, STAFF)
+    renderTab()
+    const vat = within(await screen.findByTestId('client-hmrc-MTD-VAT'))
+    expect(vat.getByText('Authorised')).toBeTruthy()
+    expect(vat.queryByRole('button', { name: 'De-authorise' })).toBeNull()
+  })
+})
+
+describe('the Request authorisation dialog', () => {
+  it('walks a VAT request from the service to the client’s link, with Copy and the expiry', async () => {
+    const sent: HmrcRequestAuthorisationResult = { request: request(), recovered: false, authorisation: authorisation({ requests: [request()] }) }
+    const fake = bridge({ 'hmrcAgent.authorisation': () => ok(authorisation()), 'hmrcAgent.request': () => ok(sent) })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await screen.findByRole('button', { name: 'Request authorisation' }))
+    const dialog = await screen.findByTestId('hmrc-request-authorisation')
+    expect(dialog.getAttribute('data-step')).toBe('choose')
+    expect(within(dialog).getByText('XARN1234567')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(dialog.getAttribute('data-step')).toBe('facts'))
+    expect((within(dialog).getByRole('textbox', { name: /VAT registration number/ }) as HTMLInputElement).value).toBe('GB999999973')
+    expect(within(dialog).getByText(/From the client’s record; change it here/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Send to HMRC' }))
+    const result = within(await screen.findByTestId('hmrc-request-result'))
+    expect(callsTo(fake, 'hmrcAgent.request')).toEqual([{ service: 'MTD-VAT', vrn: 'GB999999973', vatRegistrationDate: '2020-04-01', clientId: 1, connectionId: 7 }])
+    expect(result.getByTestId('hmrc-request-link').textContent).toBe(LINK)
+    expect(result.getByText(/^Expires on /)).toBeTruthy()
+    expect(result.getByText(/HMRC has the request\./)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Email it to the client' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(await navigator.clipboard.readText()).toBe(LINK)
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByTestId('hmrc-request-authorisation')).toBeNull())
+  })
+
+  it('says a waiting request was recovered and gives its link', async () => {
+    const sent: HmrcRequestAuthorisationResult = { request: request(), recovered: true, authorisation: authorisation({ requests: [request()] }) }
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation()), 'hmrcAgent.request': () => ok(sent) })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await screen.findByRole('button', { name: 'Request authorisation' }))
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await user.click(await screen.findByRole('button', { name: 'Send to HMRC' }))
+    const result = within(await screen.findByTestId('hmrc-request-result'))
+    expect(result.getByText(/was already waiting for Alder Bakeries Ltd at HMRC/)).toBeTruthy()
+    expect(result.getByTestId('hmrc-request-link').textContent).toBe(LINK)
+  })
+
+  it('shows HMRC’s refusal as a sentence on the fact it concerns, and goes back to change it', async () => {
+    const sentence = 'The VAT registration date doesn’t match the one HMRC holds for this VAT number.'
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation()), 'hmrcAgent.request': () => refuse('invalid_input', sentence, 'vatRegistrationDate') })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await screen.findByRole('button', { name: 'Request authorisation' }))
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await user.click(await screen.findByRole('button', { name: 'Send to HMRC' }))
+    const refused = within(await screen.findByTestId('hmrc-request-refused'))
+    expect(refused.getByText('HMRC refused the request')).toBeTruthy()
+    expect(refused.getByText(sentence)).toBeTruthy()
+    expect(refused.getByText(/Check the detail against the client’s papers/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Change the details' }))
+    const dialog = screen.getByTestId('hmrc-request-authorisation')
+    await waitFor(() => expect(dialog.getAttribute('data-step')).toBe('facts'))
+    expect(within(dialog).getByText(sentence)).toBeTruthy()
+  })
+
+  it('confirms the postcode before an Income Tax request, and refuses to send until it is confirmed', async () => {
+    const itRequest = request({ service: 'MTD-IT', agentType: 'main' })
+    const fake = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation()),
+      'hmrcAgent.request': () => ok({ request: itRequest, recovered: false, authorisation: authorisation({ requests: [itRequest] }) })
+    })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await within(await screen.findByTestId('client-hmrc-MTD-IT')).findByRole('button', { name: 'Request authorisation…' }))
+    const dialog = await screen.findByTestId('hmrc-request-authorisation')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(dialog.getAttribute('data-step')).toBe('facts'))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(within(dialog).getByText('Enter the client’s National Insurance number.')).toBeTruthy()
+    await user.type(within(dialog).getByRole('textbox', { name: /National Insurance number/ }), 'AB123456C')
+    expect((within(dialog).getByRole('textbox', { name: /Postcode/ }) as HTMLInputElement).value).toBe('LS1 4AB')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(dialog.getAttribute('data-step')).toBe('confirm'))
+    await user.click(screen.getByRole('button', { name: 'Send to HMRC' }))
+    expect(within(dialog).getByText('Confirm this is the postcode HMRC holds for the client.')).toBeTruthy()
+    expect(callsTo(fake, 'hmrcAgent.request')).toEqual([])
+    await user.click(within(dialog).getByRole('checkbox', { name: /This is the postcode HMRC holds/ }))
+    await user.click(screen.getByRole('button', { name: 'Send to HMRC' }))
+    expect(await screen.findByTestId('hmrc-request-result')).toBeTruthy()
+    expect(callsTo(fake, 'hmrcAgent.request')).toEqual([{ service: 'MTD-IT', nino: 'AB123456C', postcode: 'LS1 4AB', agentType: 'main', clientId: 1, connectionId: 7 }])
+  })
+})
