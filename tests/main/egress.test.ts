@@ -326,6 +326,12 @@ describe('egressFor', () => {
     // HMRC's sign-in page is its own destination, not one of gov.uk's links.
     expect(at('https://test-www.tax.service.gov.uk/oauth/authorize?response_type=code')).toBe(hmrcAuthorise)
     expect(at('https://www.tax.service.gov.uk/oauth/authorize?response_type=code')).toBe(hmrcAuthorise)
+    // HMRC's payment page is its own destination too, opened only by HMRC's platform, not one of gov.uk's links.
+    const hmrcPay = egressFor('https://tax.gov.uk/payments/start/jhdugiuygdwuygsxajvbh')
+    expect(hmrcPay?.destination).toBe('https://tax.gov.uk/payments/start/ (sandbox and production)')
+    expect(hmrcPay).toMatchObject({ direction: 'os', hosts: ['tax.gov.uk'], modules: ['src/main/integrations/hmrc/platform.ts'] })
+    expect(hmrcPay?.subdomains).toBeUndefined()
+    expect(at('https://www.tax.gov.uk/payments/start/abc')).toBe('https://gov.uk, https://ollama.com, https://bitopi.co.uk and their subdomains')
   })
 
   it('finds none for another host, scheme or port, the sign-in’s own loopback, or something that isn’t a URL', () => {
@@ -339,6 +345,8 @@ describe('egressFor', () => {
       'http://localhost:8095/hmrc-callback?code=made-up',
       'http://api.service.hmrc.gov.uk/hello/world',
       'https://test-api.service.hmrc.gov.uk:8443/hello/world',
+      'http://tax.gov.uk/payments/start/abc',
+      'https://tax.gov.uk:8443/payments/start/abc',
       'smtp://mail.made-up.example.com:587',
       'not a url'
     ]) {

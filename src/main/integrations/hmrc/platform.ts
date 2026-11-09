@@ -97,16 +97,29 @@ export function hmrcTransport(fetch: HmrcFetch): (url: string, init: HmrcRequest
 
 /** HMRC's two authorise URLs, exactly as config.ts holds them. */
 const AUTHORISE_URLS: ReadonlySet<string> = new Set(HMRC_ENVIRONMENTS.map((e) => HMRC_PROFILES[e].authorizeUrl))
-/** The hosts HMRC's own pages are on (the authorise page's), where its payment journey's page is too. */
-const PAGE_HOSTS: ReadonlySet<string> = new Set(HMRC_ENVIRONMENTS.map((e) => new URL(HMRC_PROFILES[e].authorizeUrl).hostname))
+/** The hosts HMRC's two authorise pages are on. */
+const AUTHORISE_HOSTS: ReadonlySet<string> = new Set(HMRC_ENVIRONMENTS.map((e) => new URL(HMRC_PROFILES[e].authorizeUrl).hostname))
+
+/**
+ * HMRC's payment journey's page, the `redirectURL` an Initiate payment 1.0
+ * journey returns: on `tax.gov.uk`, under `/payments/start/`. HMRC's
+ * published documentation for the API (the Developer Hub's Initiate payment
+ * page and its OpenAPI file, version 1.0.3, last updated 7 October 2026;
+ * read 9 November 2026) names this one page, the same for the sandbox and
+ * production. Exact host, never a suffix match.
+ */
+export const PAYMENT_PAGE = { host: 'tax.gov.uk', pathPrefix: '/payments/start/' } as const
+
+/** A port written into the address, even the default one the URL parser drops (`https://tax.gov.uk:443/...`). */
+const WRITTEN_PORT = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*:/i
 
 /**
  * True for a URL the system browser may be opened at: one of HMRC's two
  * authorise URLs (with the query the authorise step adds), or HMRC's own
- * payment page, the `nextUrl` an Initiate payment journey returns, under
- * `/pay/` on the same hosts. HTTPS only, no credentials, no port, no
- * fragment; and it must pass the app's own allow-list as well
- * (external-links.ts). Everything else is refused.
+ * payment page (PAYMENT_PAGE), the `redirectURL` an Initiate payment journey
+ * returns. HTTPS only, no credentials, no port, no fragment; and it must pass
+ * the app's own allow-list as well (external-links.ts). Everything else is
+ * refused.
  */
 export function mayOpenInBrowser(raw: string): boolean {
   let url: URL
@@ -116,17 +129,17 @@ export function mayOpenInBrowser(raw: string): boolean {
     return false
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) return false
+  if (WRITTEN_PORT.test(raw.trim())) return false
   if (!isAllowedExternalUrl(raw)) return false
   const host = url.hostname.toLowerCase()
-  if (!PAGE_HOSTS.has(host)) return false
-  if (AUTHORISE_URLS.has(`${url.origin}${url.pathname}`)) return true
-  return isPaymentPath(url.pathname)
+  if (AUTHORISE_HOSTS.has(host)) return AUTHORISE_URLS.has(`${url.origin}${url.pathname}`)
+  return host === PAYMENT_PAGE.host && isPaymentPath(url.pathname)
 }
 
-/** HMRC's payment journey's path: `/pay/` and something after it, with no `..` or encoded separators in it. */
+/** HMRC's payment page's path: `/payments/start/` and something after it, with no `.` or `..` segments or encoded separators or dots in it. */
 function isPaymentPath(path: string): boolean {
-  if (!path.startsWith('/pay/') || path.length <= '/pay/'.length) return false
-  return !/(^|\/)\.\.?(\/|$)|%2f|%5c|\\/i.test(path)
+  if (!path.startsWith(PAYMENT_PAGE.pathPrefix) || path.length <= PAYMENT_PAGE.pathPrefix.length) return false
+  return !/(^|\/)\.\.?(\/|$)|%2f|%5c|%2e|\\/i.test(path)
 }
 
 /** A URL refused by the browser allow-list. */

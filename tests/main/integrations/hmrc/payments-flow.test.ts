@@ -24,7 +24,7 @@ import { actorFor, addClient, createTestDb } from '../../../helpers/db'
 
 const JOURNEY = 'a218f71d-9bf2-438e-851c-71d50866c2e9'
 const JOURNEY_2 = 'b318f71d-9bf2-438e-851c-71d50866c2ea'
-const PAGE = 'https://test-www.tax.service.gov.uk/pay/initiate-journey?traceId=12345678'
+const PAGE = 'https://tax.gov.uk/payments/start/jhdugiuygdwuygsxajvbh'
 const NOW = new Date('2026-10-27T10:00:00Z')
 
 const staff = actorFor('staff')
@@ -109,7 +109,7 @@ describe('Pay now', () => {
     replies.push(started())
     const r = await startPayNow(deps(), staff, { clientId, regime: 'Vat' })
     const stored = JSON.stringify(rows()) + JSON.stringify(r)
-    for (const secret of [PAGE, 'test-www', '123456782', 'sortCode', 'accountNumber']) expect(stored).not.toContain(secret)
+    for (const secret of [PAGE, 'jhdugiuygdwuygsxajvbh', '123456782', 'sortCode', 'accountNumber']) expect(stored).not.toContain(secret)
     expect(SEND_LINK_TO_CLIENT_OFFERED).toBe(false)
     expect(PAY_NOW_LABEL).toBe('Open HMRC’s payment page (you will be paying)')
   })
@@ -130,7 +130,16 @@ describe('Pay now', () => {
   })
 
   it('opens only HMRC’s own payment page: anything else is refused, never opened and not recorded', async () => {
-    for (const page of ['https://tax.gov.uk/payments/start/abc', 'https://evil.example/pay/x', 'https://test-www.tax.service.gov.uk/oauth/other', 'https://test-www.tax.service.gov.uk/pay/../x']) {
+    for (const page of [
+      'https://tax.gov.uk.example.com/payments/start/abc',
+      'https://evil-tax.gov.uk/payments/start/abc',
+      'https://www.gov.uk/payments/start/abc',
+      'https://tax.gov.uk/payments/other/abc',
+      'https://tax.gov.uk:8443/payments/start/abc',
+      'https://test-www.tax.service.gov.uk/pay/initiate-journey?traceId=12345678',
+      'https://evil.example/pay/x',
+      'https://test-www.tax.service.gov.uk/oauth/other'
+    ]) {
       replies.push(started(JOURNEY, page))
       await expect(startPayNow(deps(), staff, { clientId, regime: 'Vat' })).rejects.toMatchObject({ code: 'conflict', message: PAGE_REFUSED_MESSAGE })
     }
