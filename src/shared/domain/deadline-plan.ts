@@ -55,7 +55,9 @@
  *     successor put back on the worklist.
  *
  * With HMRC (07 §27.1, §27.4, §36.8; P8.55), for a client whose facts carry
- * an HMRC feed (a connected client; its feed's kinds are the synced kinds):
+ * an HMRC feed (a connected client; its feed's kinds are the synced kinds:
+ * `vat_return` from the VAT feed, `mtd_update` and `self_assessment` from
+ * the Income Tax feed, P8.80), each kind decided on its own:
  *   - HMRC's periods (rule `*.hmrc@…`) are matched to the stored rows by
  *     slot (matchSlots): the same kind with the nearest period end within
  *     ±10 days, the exact key first, one to one; for Self Assessment the
@@ -69,7 +71,8 @@
  *     the slot of a received return is closed as filed on HMRC's received
  *     date), refile (a row Part A's sweep marked filed on its due date takes
  *     HMRC's received date instead, P8.56d), or a flag (hmrc_manual_slot,
- *     hmrc_still_open, hmrc_open_not_needed, hmrc_received_not_needed);
+ *     hmrc_still_open, raised after the filing grace: two working days for
+ *     VAT, one for Income Tax; hmrc_open_not_needed, hmrc_received_not_needed);
  *   - an open row of a synced kind that no HMRC period takes, up to HMRC's
  *     horizon (or any row whose rule is `*.hmrc@…`), is removed or flagged
  *     for lack of an obligation only when its whole period lies inside the
@@ -80,7 +83,7 @@
  *   - a `stopped` (or not authorised) feed is frozen: no insert, update,
  *     close or removal of HMRC rows or of any row up to the horizon is
  *     planned, each open HMRC row is flagged hmrc_feed_stopped, and the
- *     existing `hmrc:` flags are kept (`hmrc.frozen`);
+ *     existing `hmrc:` flags are kept (`hmrc.frozen`, while any feed is);
  *   - the breaker counts the destructive steps on the synced kinds and on
  *     HMRC rows (close, file, supersede, remove, retire, rekey or move, and
  *     a due date moved later by more than 7 days) and marks the client held
@@ -100,6 +103,7 @@ import {
   doneWord,
   hmrcOutsideService,
   inferVatCadence,
+  itsaFeedObligations,
   type DeadlineFacts,
   type DeadlineKind,
   type DeadlineOccurrence,
@@ -587,10 +591,19 @@ export function insideWindow(s: Pick<StoredDeadline, 'periodStart' | 'periodEnd'
   return compareDates(s.periodEnd, addMonths(window.from, months)) >= 0
 }
 
-/** The last day of HMRC's filing grace for a return filed on `filedOn`: the end of the second working day after it (weekends and England and Wales bank holidays skipped; 07 §27.4). */
-export function filingGraceEnds(filedOn: CivilDate): CivilDate {
+/** HMRC's filing grace in working days: VAT's two, Income Tax's one (07 §27.4). */
+export const VAT_GRACE_WORKING_DAYS = 2
+export const INCOME_TAX_GRACE_WORKING_DAYS = 1
+
+/**
+ * The last day of HMRC's filing grace for a return filed on `filedOn`: the
+ * end of the `workingDays`th working day after it (weekends and England and
+ * Wales bank holidays skipped; 07 §27.4). VAT's is the second, Income Tax's
+ * the next.
+ */
+export function filingGraceEnds(filedOn: CivilDate, workingDays: number = VAT_GRACE_WORKING_DAYS): CivilDate {
   let day = filedOn
-  for (let working = 0; working < 2; ) {
+  for (let working = 0; working < workingDays; ) {
     day = addDays(day, 1)
     const weekday = dayOfWeek(day)
     if (weekday !== 0 && weekday !== 6 && !isEnglandWalesBankHoliday(day)) working += 1
@@ -622,6 +635,37 @@ const withoutStaleSuffix = (basis: string): string => basis.replace(/ \(HMRC’s
 /** The values of a stored row the rules' values are compared with. */
 const storedValues = (s: StoredDeadline): RuleValues => ({ dueDate: s.dueDate, basis: s.basis, rule: s.rule, periodStart: s.periodStart, taxYear: s.taxYear })
 
+/**
+ * One kind HMRC feeds, as decideHmrc() reads it: the feed's obligations of
+ * that kind, the months one period lasts (for a row with no start), the
+ * filing grace and what the client is identified by at HMRC.
+ */
+interface HmrcFeedView {
+  kind: DeadlineKind
+  feed: HmrcFeed
+  months: number
+  graceDays: number
+  identifier: string
+}
+
+/** The kinds HMRC feeds for a client: VAT returns from the VAT feed; quarterly updates and the MTD tax return from the Income Tax feed. */
+function hmrcFeedViews(facts: DeadlineFacts): HmrcFeedView[] {
+  const out: HmrcFeedView[] = []
+  const vat = facts.hmrc?.vat ?? null
+  if (vat) out.push({ kind: 'vat_return', feed: vat, months: periodMonths(vat, facts), graceDays: VAT_GRACE_WORKING_DAYS, identifier: 'the VAT number' })
+  const itsa = facts.hmrc?.itsa ?? null
+  if (itsa) {
+    const { statuses: _statuses, agentType: _agentType, ...rest } = itsa
+    for (const [kind, months] of [
+      ['mtd_update', 3],
+      ['self_assessment', 12]
+    ] as const) {
+      out.push({ kind, feed: { ...rest, obligations: itsaFeedObligations(itsa, kind) }, months, graceDays: INCOME_TAX_GRACE_WORKING_DAYS, identifier: 'the National Insurance number' })
+    }
+  }
+  return out
+}
+
 /** What HMRC's feed decides for a connected client, before the rules plan the rest. */
 interface HmrcDecisions {
   /** Steps on rows and periods HMRC's feed decides, in the order they run. */
@@ -650,9 +694,9 @@ interface AuditLists {
 /** The counts, with HMRC's three of its own. */
 type Tally = DeadlinePlanCounts & { filed: number; superseded: number; refiled: number }
 
-function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: readonly DeadlineOccurrence[], rulesGive: ReadonlySet<string>): HmrcDecisions {
+function decideHmrc(input: DeadlinePlanInput, view: HmrcFeedView, occurrences: readonly DeadlineOccurrence[], rulesGive: ReadonlySet<string>): HmrcDecisions {
   const { today, stored, facts } = input
-  const kind: DeadlineKind = 'vat_return'
+  const { kind, feed } = view
   const out: HmrcDecisions = { steps: [], handled: new Set(), periods: new Set(), flags: [] }
   const frozen = FROZEN_STATES.has(feed.state)
   const ends = feed.obligations.filter((o) => o.marker !== 'outside' && isCivilDate(o.end)).map((o) => o.end)
@@ -691,7 +735,7 @@ function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: reado
   }
 
   // HMRC's open periods outside the VAT service (OD-50): one due before it starts is planned like the rest and flagged; one ending after it ends is only flagged.
-  const outside = hmrcOutsideService(facts).filter((o) => o.open)
+  const outside = kind === 'vat_return' ? hmrcOutsideService(facts).filter((o) => o.open) : []
   const before = new Set<DeadlineOccurrence>(outside.filter((o) => o.outside === 'before'))
   const after = outside.filter((o) => o.outside === 'after')
   for (const o of before) {
@@ -795,7 +839,7 @@ function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: reado
         }
         return
       }
-      const graceEnds = filingGraceEnds(s.doneOn ?? s.dueDate)
+      const graceEnds = filingGraceEnds(s.doneOn ?? s.dueDate, view.graceDays)
       if (compareDates(today, o.dueDate) > 0 && compareDates(today, graceEnds) > 0) {
         flag(s, 'hmrc_still_open', 'warning', `Marked filed here on ${formatCivilDate(s.doneOn ?? s.dueDate)}, but HMRC still shows this return outstanding. Check the submission.`)
       }
@@ -861,7 +905,7 @@ function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: reado
   })
 
   // Open rows no HMRC period takes: up to the horizon, or HMRC's own rows anywhere.
-  const months = periodMonths(feed, facts)
+  const months = view.months
   const mayRemove = !NO_REMOVAL_STATES.has(feed.state)
   for (const s of rows) {
     if (s.status !== 'open' || matchedRows.has(s.id) || out.handled.has(s.id)) continue
@@ -892,8 +936,20 @@ function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: reado
         })
       }
     } else {
-      flag(s, 'hmrc_no_obligation', 'warning', 'HMRC has no return for this period: mark it not needed, or check the VAT number.')
+      flag(s, 'hmrc_no_obligation', 'warning', `HMRC has no return for this period: mark it not needed, or check ${view.identifier}.`)
     }
+  }
+  return out
+}
+
+/** The decisions of each kind HMRC feeds, one after the other. */
+function mergeDecisions(all: readonly HmrcDecisions[]): HmrcDecisions {
+  const out: HmrcDecisions = { steps: [], handled: new Set(), periods: new Set(), flags: [] }
+  for (const d of all) {
+    out.steps.push(...d.steps)
+    for (const id of d.handled) out.handled.add(id)
+    for (const o of d.periods) out.periods.add(o)
+    out.flags.push(...d.flags)
   }
   return out
 }
@@ -957,7 +1013,7 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   if (isNoLongerClient(input.client)) return { steps, counts: noCounts, audit: null, hmrc: null }
   const { today, stored } = input
   const counts = tally
-  const feed = input.facts.hmrc?.vat ?? null
+  const views = hmrcFeedViews(input.facts)
 
   const allOpenGenerated = stored.filter((s) => s.origin === 'generated' && s.status === 'open')
   const allRetired = stored.filter(isRetired)
@@ -970,12 +1026,12 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   }
   if (justClosed && compareDates(justClosed.periodEnd, from) < 0) from = justClosed.periodEnd
   // An open HMRC obligation is planned however long ago it was due (07 §27.4).
-  for (const o of feed?.obligations ?? []) if (o.status === 'open' && isCivilDate(o.end) && compareDates(o.end, from) < 0) from = o.end
+  for (const { feed } of views) for (const o of feed.obligations) if (o.status === 'open' && isCivilDate(o.end) && compareDates(o.end, from) < 0) from = o.end
   const everything = deadlineOccurrences(input.facts, { from, to })
 
   // HMRC's feed decides its periods and the rows up to its horizon first; the rules plan the rest as before.
   const ruleKeys = new Set(everything.filter((o) => !isHmrcRule(o.rule)).map(deadlineKey))
-  const hmrc = feed ? decideHmrc(input, feed, everything, ruleKeys) : null
+  const hmrc = views.length ? mergeDecisions(views.map((view) => decideHmrc(input, view, everything, ruleKeys))) : null
   const occurrences = hmrc ? everything.filter((o) => !hmrc.periods.has(o)) : everything
   const openGenerated = hmrc ? allOpenGenerated.filter((s) => !hmrc.handled.has(s.id)) : allOpenGenerated
   const retired = hmrc ? allRetired.filter((s) => !hmrc.handled.has(s.id)) : allRetired
@@ -1095,12 +1151,14 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   }
 
   const { filed, superseded: replaced, refiled, ...planCounts } = tally
+  const synced = views.map((v) => v.kind)
   const hmrcPlan: HmrcPlan | null = hmrc
     ? {
-        synced: ['vat_return'],
-        frozen: FROZEN_STATES.has(feed!.state),
+        synced,
+        // Any frozen feed keeps every existing `hmrc:` flag: none is resolved while one feed is stopped.
+        frozen: views.some((v) => FROZEN_STATES.has(v.feed.state)),
         flags: hmrc.flags,
-        breaker: countBreaker(steps, stored, new Set<DeadlineKind>(['vat_return'])),
+        breaker: countBreaker(steps, stored, new Set<DeadlineKind>(synced)),
         filed,
         superseded: replaced,
         refiled

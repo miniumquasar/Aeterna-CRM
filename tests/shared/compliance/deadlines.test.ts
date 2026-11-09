@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planDeadlineChanges } from '@shared/domain/deadline-plan'
+import { filingGraceEnds, planDeadlineChanges, type StoredDeadline } from '@shared/domain/deadline-plan'
 import {
   COMPANIES_HOUSE_FRESH_DAYS,
   DEADLINE_KINDS,
@@ -34,10 +34,13 @@ import {
   vatReturnDue,
   HMRC_FEED_STATES,
   inferVatCadence,
+  itsaQuarterSlots,
   type DeadlineFacts,
   type DeadlineKind,
   type DeadlineOccurrence,
   type HmrcFeed,
+  type HmrcItsaFeed,
+  type HmrcItsaObligation,
   type HmrcObligation
 } from '@shared/domain/deadlines'
 
@@ -804,6 +807,193 @@ describe('deadlines from HMRC’s facts', () => {
     // One occurrence per period end, even when HMRC lists one twice.
     expect(deadlineOccurrences(vatClient({ vatStagger: null, hmrc: { vat: feed([...STAGGER_1, STAGGER_1[3]!]) } }), RANGE)).toEqual(first)
     for (const o of first) expect(Object.keys(o)).not.toContain('origin')
+  })
+})
+
+describe('Income Tax from HMRC’s facts', () => {
+  const A = 'XAIS00000000001'
+  const B = 'XBIS00000000002'
+  const q = (business: string, start: string, end: string, due: string, received: string | null = null, taxYear = '2026-27'): HmrcItsaObligation => ({
+    kind: 'quarterly',
+    taxYear,
+    business,
+    start,
+    end,
+    due,
+    status: received ? 'fulfilled' : 'open',
+    received
+  })
+  const ret = (taxYear: string, due: string, received: string | null = null): HmrcItsaObligation => ({
+    kind: 'tax_return',
+    taxYear,
+    business: null,
+    start: taxYearStart(taxYear)!,
+    end: taxYearEnd(taxYear)!,
+    due,
+    status: received ? 'fulfilled' : 'open',
+    received
+  })
+  const itsaFeed = (obligations: HmrcItsaObligation[], over: Partial<HmrcItsaFeed> = {}): HmrcItsaFeed => ({
+    state: 'ok',
+    complete: { from: '2026-04-06', to: '2026-11-09' },
+    obligations,
+    statuses: [{ taxYear: '2026-27', status: 'mtd_mandated' }],
+    agentType: 'main',
+    ...over
+  })
+  const itsaClient = (f: HmrcItsaFeed | null, over: Partial<DeadlineFacts> = {}): DeadlineFacts =>
+    facts({ type: 'sole_trader', services: [service('mtd_income_tax'), service('self_assessment')], hmrc: { itsa: f }, ...over })
+  const YEAR = { from: '2026-04-01', to: '2027-04-30' }
+  const updates = (list: DeadlineOccurrence[]): Array<[string | null, string, string, string]> => pick(list, 'mtd_update').map((o) => [o.periodStart, o.periodEnd, o.dueDate, o.rule.split('@')[0]!])
+
+  it('gives one quarterly update per quarter slot, combining the client’s businesses, with a basis built only from HMRC’s fields', () => {
+    const list = deadlineOccurrences(itsaClient(itsaFeed([q(A, '2026-04-06', '2026-07-05', '2026-08-07'), q(B, '2026-04-06', '2026-07-05', '2026-08-07', '2026-07-30')])), YEAR)
+    const slot = pick(list, 'mtd_update').find((o) => o.periodEnd === '2026-07-05')!
+    expect(slot).toEqual({
+      kind: 'mtd_update',
+      periodEnd: '2026-07-05',
+      periodStart: '2026-04-06',
+      taxYear: '2026-27',
+      source: '',
+      dueDate: '2026-08-07',
+      opensOn: '2026-04-06',
+      basis: 'MTD quarterly update for 6 Apr 2026 to 5 Jul 2026 (2026-27): due 7 Aug 2026 (HMRC’s record, 2 businesses, 1 received)',
+      rule: `mtd.hmrc@${DEADLINE_RULES_VERSION}`
+    })
+    // Up to HMRC's horizon its slots; beyond it the rules, on the standard quarters.
+    expect(updates(list)).toEqual([
+      ['2026-04-06', '2026-07-05', '2026-08-07', 'mtd.hmrc'],
+      ['2026-07-06', '2026-10-05', '2026-11-07', 'mtd.7th'],
+      ['2026-10-06', '2027-01-05', '2027-02-07', 'mtd.7th'],
+      ['2027-01-06', '2027-04-05', '2027-05-07', 'mtd.7th']
+    ])
+  })
+
+  it('takes the earliest start, the latest end and the earliest open due, and fulfils a slot only when every business in it is', () => {
+    // A calendar quarter (1 Apr to 30 Jun) and a standard one share the slot.
+    const one = itsaQuarterSlots([q(A, '2026-04-01', '2026-06-30', '2026-08-07', '2026-07-20'), q(B, '2026-04-06', '2026-07-05', '2026-08-12')])
+    expect(one).toEqual([{ start: '2026-04-01', end: '2026-07-05', due: '2026-08-12', taxYear: '2026-27', businesses: 2, received: 1, doneOn: null }])
+    const both = itsaQuarterSlots([q(A, '2026-04-01', '2026-06-30', '2026-08-07', '2026-07-20'), q(B, '2026-04-06', '2026-07-05', '2026-08-12', '2026-08-02')])
+    expect(both).toEqual([{ start: '2026-04-01', end: '2026-07-05', due: '2026-08-07', taxYear: '2026-27', businesses: 2, received: 2, doneOn: '2026-08-02' }])
+    const done = pick(deadlineOccurrences(itsaClient(itsaFeed([q(A, '2026-04-01', '2026-06-30', '2026-08-07', '2026-07-20'), q(B, '2026-04-06', '2026-07-05', '2026-08-12', '2026-08-02')])), YEAR), 'mtd_update')[0]!
+    expect(done.doneOn).toBe('2026-08-02')
+    // The tax return is never a quarter; HMRC listing a quarter twice gives one.
+    expect(itsaQuarterSlots([ret('2026-27', '2028-01-31'), q(A, '2026-04-06', '2026-07-05', '2026-08-07'), q(A, '2026-04-06', '2026-07-05', '2026-08-07')])).toHaveLength(1)
+  })
+
+  it('keeps HMRC’s due date for a calendar quarter, never mtdUpdateDue() of its end, and projects on the standard quarters', () => {
+    // mtdUpdateDue() would give 7 Jul for 30 Jun; HMRC keeps 7 Aug (KB §F3).
+    expect(mtdUpdateDue('2026-06-30')).toBe('2026-07-07')
+    const list = deadlineOccurrences(itsaClient(itsaFeed([q(A, '2026-04-01', '2026-06-30', '2026-08-07'), q(A, '2026-07-01', '2026-09-30', '2026-11-07')])), YEAR)
+    expect(updates(list)).toEqual([
+      ['2026-04-01', '2026-06-30', '2026-08-07', 'mtd.hmrc'],
+      ['2026-07-01', '2026-09-30', '2026-11-07', 'mtd.hmrc'],
+      ['2026-10-06', '2027-01-05', '2027-02-07', 'mtd.7th'],
+      ['2027-01-06', '2027-04-05', '2027-05-07', 'mtd.7th']
+    ])
+  })
+
+  it('gives the MTD tax return as Self Assessment for 5 April, on the key of sa.31jan, only for MTD Mandated or MTD Voluntary years', () => {
+    const wide = { from: '2026-01-01', to: '2028-04-30' }
+    const obligations = [ret('2025-26', '2027-01-31'), ret('2026-27', '2028-01-31'), ret('2027-28', '2029-01-31')]
+    const statuses: HmrcItsaFeed['statuses'] = [
+      { taxYear: '2025-26', status: 'annual' },
+      { taxYear: '2026-27', status: 'mtd_voluntary' },
+      { taxYear: '2027-28', status: 'mtd_exempt' }
+    ]
+    const sa = pick(deadlineOccurrences(itsaClient(itsaFeed(obligations, { statuses })), wide), 'self_assessment')
+    expect(sa.map((o) => [o.taxYear, o.periodEnd, o.dueDate, o.rule.split('@')[0]])).toEqual([
+      ['2025-26', '2026-04-05', '2027-01-31', 'sa.31jan'],
+      ['2026-27', '2027-04-05', '2028-01-31', 'sa.hmrc'],
+      ['2027-28', '2028-04-05', '2029-01-31', 'sa.31jan']
+    ])
+    const hmrc = sa[1]!
+    expect(hmrc).toMatchObject({ periodStart: null, source: '', opensOn: '2026-04-06', basis: 'Self Assessment return for 2026-27 (the Making Tax Digital tax return): due 31 Jan 2028 (HMRC’s record)' })
+    // A received tax return carries HMRC's received date.
+    const received = pick(deadlineOccurrences(itsaClient(itsaFeed([ret('2026-27', '2028-01-31', '2027-12-01')], { statuses })), wide), 'self_assessment')
+    expect(received.find((o) => o.taxYear === '2026-27')!.doneOn).toBe('2027-12-01')
+  })
+
+  it('says a supporting agent’s Self Assessment row is filed by the client’s main agent', () => {
+    const wide = { from: '2026-01-01', to: '2027-04-30' }
+    const sa = pick(deadlineOccurrences(itsaClient(itsaFeed([ret('2026-27', '2028-01-31')], { agentType: 'supporting' })), wide), 'self_assessment')
+    expect(sa.map((o) => o.basis)).toEqual([
+      'Self Assessment return for 2025-26: online by 31 January after the tax year (filed by the client’s main agent)',
+      'Self Assessment return for 2026-27 (the Making Tax Digital tax return): due 31 Jan 2028 (HMRC’s record; filed by the client’s main agent)'
+    ])
+  })
+
+  it('keeps the projection with a plan problem when the service is on but HMRC says the client is not signed up', () => {
+    const rules = updates(deadlineOccurrences(itsaClient(null), YEAR))
+    const notEnrolled = itsaClient(itsaFeed([], { state: 'not_enrolled', complete: null, statuses: [], asAt: '2026-11-09' }))
+    expect(updates(deadlineOccurrences(notEnrolled, YEAR))).toEqual(rules)
+    expect(deadlinePlanProblems(notEnrolled)).toEqual([
+      { service: 'mtd_income_tax', kind: 'mtd_update', need: 'Not signed up for Making Tax Digital for Income Tax (HMRC, as at 9 Nov 2026): check the client’s sign-up, or the service.', fix: 'services' }
+    ])
+    // The latest year's status gives no quarterly updates: the same.
+    const annual = itsaClient(itsaFeed([], { statuses: [{ taxYear: '2026-27', status: 'annual' }] }))
+    expect(deadlinePlanProblems(annual).map((p) => p.need)).toEqual(['Not signed up for Making Tax Digital for Income Tax (HMRC): check the client’s sign-up, or the service.'])
+    expect(deadlinePlanProblems(itsaClient(itsaFeed([])))).toEqual([])
+    expect(deadlinePlanProblems(itsaClient(null))).toEqual([])
+  })
+
+  it('suppresses the projection while every business reports annually', () => {
+    expect(updates(deadlineOccurrences(itsaClient(itsaFeed([], { state: 'no_obligations' })), YEAR))).toEqual([])
+  })
+
+  it('gives Income Tax one working day’s filing grace, VAT two', () => {
+    // Friday 7 Aug 2026: Income Tax's grace ends on Monday, VAT's on Tuesday.
+    expect(filingGraceEnds('2026-08-07', 1)).toBe('2026-08-10')
+    expect(filingGraceEnds('2026-08-07')).toBe('2026-08-11')
+  })
+
+  const row = (id: number, kind: DeadlineKind, periodEnd: string, dueDate: string, rule: string, basis: string, extra: Partial<StoredDeadline> = {}): StoredDeadline => ({
+    id,
+    kind,
+    periodEnd,
+    periodStart: null,
+    taxYear: null,
+    source: '',
+    dueDate,
+    basis,
+    rule,
+    origin: 'generated',
+    status: 'open',
+    assigneeId: null,
+    note: null,
+    linkedBy: [],
+    ...extra
+  })
+  const plan = (f: DeadlineFacts, stored: StoredDeadline[], today: string) => planDeadlineChanges({ client: { status: 'current', companyStatus: null, assignedTo: null }, facts: f, stored, today })
+
+  it('plans HMRC’s quarter slots and tax return against the stored rows, as for VAT', () => {
+    const f = itsaClient(itsaFeed([q(A, '2026-04-01', '2026-06-30', '2026-08-07'), ret('2026-27', '2028-01-31')]))
+    const july = deadlineOccurrences(itsaClient(null), YEAR).find((o) => o.kind === 'mtd_update' && o.periodEnd === '2026-07-05')!
+    const sa = deadlineOccurrences(itsaClient(null), { from: '2027-04-05', to: '2027-04-05' }).find((o) => o.kind === 'self_assessment')!
+    const stored = [
+      row(1, 'mtd_update', '2026-07-05', july.dueDate, july.rule, july.basis, { periodStart: july.periodStart, taxYear: july.taxYear }),
+      row(2, 'self_assessment', '2027-04-05', sa.dueDate, sa.rule, sa.basis, { taxYear: '2026-27' })
+    ]
+    const p = plan(f, stored, '2026-08-01')
+    expect(p.hmrc?.synced).toEqual(['mtd_update', 'self_assessment'])
+    // The rules' 5 Jul quarter moves onto HMRC's calendar quarter; the rules' tax return takes HMRC's values on its own key.
+    expect(p.steps.filter((s) => s.action !== 'insert').map((s) => [s.action, 'id' in s ? s.id : null])).toEqual([
+      ['rekey', 1],
+      ['adopt', 2]
+    ])
+    const rekey = p.steps.find((s) => s.action === 'rekey')
+    expect(rekey).toMatchObject({ periodEnd: '2026-06-30', dueDate: '2026-08-07', rule: `mtd.hmrc@${DEADLINE_RULES_VERSION}` })
+    expect(p.steps.find((s) => s.action === 'adopt')).toMatchObject({ dueDate: '2028-01-31', rule: `sa.hmrc@${DEADLINE_RULES_VERSION}` })
+  })
+
+  it('raises hmrc_still_open on an Income Tax row after one working day’s grace, not VAT’s two', () => {
+    const f = itsaClient(itsaFeed([q(A, '2026-04-06', '2026-07-05', '2026-08-07')]))
+    const slot = deadlineOccurrences(f, YEAR).find((o) => o.kind === 'mtd_update' && o.periodEnd === '2026-07-05')!
+    const filed = [row(1, 'mtd_update', '2026-07-05', slot.dueDate, slot.rule, slot.basis, { periodStart: slot.periodStart, taxYear: slot.taxYear, status: 'filed', doneOn: '2026-08-07' })]
+    const codes = (today: string): string[] => (plan(f, filed, today).hmrc?.flags ?? []).map((x) => x.code)
+    expect(codes('2026-08-10')).toEqual([])
+    // Tuesday 11 Aug: past Income Tax's grace (Monday), though still inside VAT's.
+    expect(codes('2026-08-11')).toEqual(['hmrc_still_open'])
   })
 })
 

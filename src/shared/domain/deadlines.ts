@@ -25,7 +25,11 @@
  *
  *   deadlineOccurrences(facts, range)           every deadline a client's services and registers give, with its basis
  *                                               and the day its period opens (opensOn, worked out, never stored);
- *                                               VAT from HMRC's periods up to HMRC's horizon, the rules beyond it
+ *                                               VAT from HMRC's periods up to HMRC's horizon, the rules beyond it;
+ *                                               Income Tax's quarterly updates from HMRC's quarter slots up to its
+ *                                               horizon, and the MTD tax return from HMRC for MTD years
+ *   itsaQuarterSlots(obligations)               HMRC's Income Tax quarterly obligations, one slot per quarter combining
+ *                                               the client's businesses
  *   hmrcOutsideService(facts)                   HMRC's VAT periods the VAT service's dates refuse, each marked before or after it
  *   inferVatCadence(obligations)                the VAT periods HMRC's obligations show: a stagger, monthly, annual,
  *                                               irregular, or null when they can't tell
@@ -42,7 +46,9 @@ import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, 
  * 2026.11: confirmation statements from the last made-up-to date, and the
  * accounts' cross-check against Companies House (P7.7).
  * 2026.12: HMRC's VAT periods (`vat.hmrc`) up to HMRC's horizon, and the
- * rules' projection beyond it (07 §27.1, P8.54).
+ * rules' projection beyond it (07 §27.1, P8.54). Income Tax's quarter slots
+ * (`mtd.hmrc`) and MTD tax return (`sa.hmrc`) joined it (P8.80); they change
+ * no rule-made row of a client HMRC doesn't feed for Income Tax.
  */
 export const DEADLINE_RULES_VERSION = '2026.12'
 
@@ -328,7 +334,13 @@ export function cisReturnDue(taxMonthEnd: CivilDate): CivilDate {
   return addDays(taxMonthEnd, 14)
 }
 
-/** MTD for Income Tax quarterly update: by the 7th of the month after the quarter's last full month (5 July → 7 August). */
+/**
+ * MTD for Income Tax quarterly update: by the 7th of the month after the
+ * quarter's last full month (5 July → 7 August). Only for the standard
+ * quarters ending on the 5th: never given a calendar-quarter end, for which
+ * it would give 7 July for 30 June while HMRC keeps 7 August (KB §F3); a
+ * calendar quarter's due date is always HMRC's (itsaQuarterSlots()).
+ */
 export function mtdUpdateDue(quarterEnd: CivilDate): CivilDate {
   const p = parseCivilDate(quarterEnd)
   if (!p) throw new RangeError(`“${quarterEnd}” isn’t a date.`)
@@ -434,9 +446,39 @@ export interface HmrcFeed {
   asAt?: CivilDate | null
 }
 
-/** HMRC's feeds by service. Income Tax joins with P8.80. */
+/**
+ * HMRC's Making Tax Digital for Income Tax status for a tax year (07 §27.3),
+ * keyed as `itsa_status` keeps it. MTD Mandated and MTD Voluntary mean HMRC
+ * expects quarterly updates and the MTD tax return that year; the rest mean
+ * neither.
+ */
+export const ITSA_YEAR_STATUSES = ['mtd_mandated', 'mtd_voluntary', 'annual', 'mtd_exempt', 'digitally_exempt', 'dormant', 'no_status'] as const
+export type ItsaYearStatus = (typeof ITSA_YEAR_STATUSES)[number]
+/** The statuses under which HMRC expects quarterly updates and the MTD tax return. */
+export const ITSA_MTD_STATUSES: ReadonlySet<ItsaYearStatus> = new Set<ItsaYearStatus>(['mtd_mandated', 'mtd_voluntary'])
+
+/** One Income Tax obligation as HMRC returned it: a quarterly update for one business, or the year's tax return. */
+export interface HmrcItsaObligation extends HmrcObligation {
+  kind: 'quarterly' | 'tax_return'
+  /** The tax year, '2026-27'. */
+  taxYear: string
+  /** HMRC's businessId for a quarterly update; null for the tax return. */
+  business: string | null
+}
+
+/** HMRC's Income Tax feed for a client (07 §27.3, §27.4): the obligations, the status per tax year and the agent type. */
+export interface HmrcItsaFeed extends Omit<HmrcFeed, 'obligations'> {
+  obligations: readonly HmrcItsaObligation[]
+  /** HMRC's status for each tax year it gave one; a year left out is one HMRC has said nothing about. */
+  statuses: ReadonlyArray<{ taxYear: string; status: ItsaYearStatus }>
+  /** The practice's authorisation: a supporting agent's Self Assessment return is filed by the client's main agent. */
+  agentType: 'main' | 'supporting'
+}
+
+/** HMRC's feeds by service. */
 export interface HmrcDeadlineFacts {
   vat?: HmrcFeed | null
+  itsa?: HmrcItsaFeed | null
 }
 
 export interface DeadlineOccurrence {
@@ -761,6 +803,133 @@ export function hmrcOutsideService(f: DeadlineFacts): HmrcOutsideService[] {
   return out
 }
 
+// ── HMRC's Income Tax (07 §27.3, §27.4; P8.80) ──────────────────────────────
+
+/** How far an Income Tax quarter's end may lie from a standard quarter end (5 Jul, 5 Oct, 5 Jan, 5 Apr) and still be its slot: calendar quarters end 5 or 6 days before. */
+const ITSA_SLOT_DAYS = 10
+
+/** The standard quarter end an Income Tax quarter ending on `end` belongs to: the nearest within 10 days, else its own end. */
+function itsaSlotEnd(end: CivilDate): CivilDate {
+  const p = parseCivilDate(end)!
+  let best: { at: CivilDate; gap: number } | null = null
+  for (let y = p.year - 1; y <= p.year + 1; y += 1) {
+    for (const month of [1, 4, 7, 10]) {
+      const at = civilDate(y, month, 5)
+      const gap = Math.abs(daysBetween(at, end))
+      if (gap <= ITSA_SLOT_DAYS && (!best || gap < best.gap)) best = { at, gap }
+    }
+  }
+  return best?.at ?? end
+}
+
+/** One quarter slot of HMRC's Income Tax quarterly obligations, the client's businesses combined. */
+export interface ItsaQuarterSlot {
+  /** The earliest start of the businesses' quarters. */
+  start: CivilDate
+  /** The latest end: the slot's period end. */
+  end: CivilDate
+  /** The earliest due date of the quarters still open; the earliest of all once every one is received. */
+  due: CivilDate
+  taxYear: string
+  /** The businesses in the slot, and how many of them HMRC has received. */
+  businesses: number
+  received: number
+  /** The latest received date, once every business in the slot is received; null while one is open. */
+  doneOn: CivilDate | null
+}
+
+/**
+ * HMRC's Income Tax quarterly obligations as quarter slots (07 §27.3), in
+ * period order: each business's quarter goes to the standard quarter end
+ * nearest its end (calendar quarters included), and a slot runs from the
+ * earliest start to the latest end, due on the earliest open due date. It is
+ * fulfilled only when every business in it is, on the latest received date.
+ * The tax return, and quarters with a date that isn't one, are left out.
+ */
+export function itsaQuarterSlots(obligations: readonly HmrcItsaObligation[]): ItsaQuarterSlot[] {
+  const groups = new Map<CivilDate, HmrcItsaObligation[]>()
+  const seen = new Set<string>()
+  for (const o of obligations) {
+    if (o.kind !== 'quarterly' || !parseCivilDate(o.start) || !parseCivilDate(o.end) || !parseCivilDate(o.due)) continue
+    const one = `${o.business ?? ''}|${o.end}`
+    if (seen.has(one)) continue
+    seen.add(one)
+    const at = itsaSlotEnd(o.end)
+    const list = groups.get(at)
+    if (list) list.push(o)
+    else groups.set(at, [o])
+  }
+  const min = (dates: CivilDate[]): CivilDate => dates.reduce((a, b) => (compareDates(a, b) <= 0 ? a : b))
+  const max = (dates: CivilDate[]): CivilDate => dates.reduce((a, b) => (compareDates(a, b) >= 0 ? a : b))
+  const out: ItsaQuarterSlot[] = []
+  for (const list of groups.values()) {
+    const end = max(list.map((o) => o.end))
+    const open = list.filter((o) => o.status !== 'fulfilled')
+    const receivedOn = list.filter((o) => o.status === 'fulfilled' && o.received && parseCivilDate(o.received)).map((o) => o.received!)
+    const latest = list.find((o) => o.end === end)!
+    out.push({
+      start: min(list.map((o) => o.start)),
+      end,
+      due: min((open.length ? open : list).map((o) => o.due)),
+      taxYear: taxYearEndYear(latest.taxYear) !== null ? latest.taxYear : taxYearOf(end),
+      businesses: new Set(list.map((o) => o.business ?? '')).size,
+      received: list.length - open.length,
+      doneOn: open.length === 0 && receivedOn.length === list.length ? max(receivedOn) : null
+    })
+  }
+  return out.sort((a, b) => compareDates(a.end, b.end))
+}
+
+/** 'MTD quarterly update for 6 Apr 2026 to 5 Jul 2026 (2026-27): due 7 Aug 2026 (HMRC’s record, 2 businesses, 1 received)', built only from HMRC's fields. */
+function itsaQuarterBasis(s: ItsaQuarterSlot): string {
+  const counts = s.businesses > 1 ? `, ${s.businesses} businesses, ${s.received} received` : ''
+  return `MTD quarterly update for ${d(s.start)} to ${d(s.end)} (${s.taxYear}): due ${d(s.due)} (HMRC’s record${counts})`
+}
+
+/** What a supporting agent's Self Assessment row adds to its basis (07 §27.3, *Agent type*). */
+export const SUPPORTING_AGENT_SA = 'filed by the client’s main agent'
+
+/** The MTD tax return HMRC's obligation gives: Self Assessment for the tax year, rule `sa.hmrc`, on the key the rule `sa.31jan` uses. */
+function itsaTaxReturnOccurrence(o: HmrcItsaObligation, supporting: boolean): DeadlineOccurrence {
+  const end = taxYearEnd(o.taxYear)!
+  const usual = selfAssessmentDue(o.taxYear)!
+  const differs = usual !== o.due ? `; the usual 31 January gives ${d(usual)}` : ''
+  return {
+    kind: 'self_assessment',
+    periodEnd: end,
+    periodStart: null,
+    taxYear: o.taxYear,
+    source: '',
+    dueDate: o.due,
+    opensOn: taxYearStart(o.taxYear)!,
+    basis: `Self Assessment return for ${o.taxYear} (the Making Tax Digital tax return): due ${d(o.due)} (HMRC’s record${supporting ? `; ${SUPPORTING_AGENT_SA}` : ''})${differs}`,
+    rule: rule('sa.hmrc'),
+    ...(o.status === 'fulfilled' && o.received && parseCivilDate(o.received) ? { doneOn: o.received } : {})
+  }
+}
+
+/** HMRC's tax returns for the tax years whose status is MTD Mandated or MTD Voluntary, by tax year (07 §27.3). */
+function itsaTaxReturns(feed: HmrcItsaFeed | null | undefined): Map<string, HmrcItsaObligation> {
+  const out = new Map<string, HmrcItsaObligation>()
+  if (!feed) return out
+  const mtdYears = new Set(feed.statuses.filter((s) => ITSA_MTD_STATUSES.has(s.status)).map((s) => s.taxYear))
+  for (const o of feed.obligations) {
+    if (o.kind !== 'tax_return' || !mtdYears.has(o.taxYear) || !taxYearEnd(o.taxYear) || !parseCivilDate(o.due) || out.has(o.taxYear)) continue
+    out.set(o.taxYear, o)
+  }
+  return out
+}
+
+/**
+ * HMRC's Income Tax obligations as the planner reads a feed, one view per
+ * kind (07 §27.4): the quarter slots for `mtd_update`, and the MTD years'
+ * tax returns, ending on 5 April, for `self_assessment`.
+ */
+export function itsaFeedObligations(feed: HmrcItsaFeed, kind: 'mtd_update' | 'self_assessment'): HmrcObligation[] {
+  if (kind === 'mtd_update') return itsaQuarterSlots(feed.obligations).map((s) => ({ start: s.start, end: s.end, due: s.due, status: s.doneOn ? 'fulfilled' : 'open', received: s.doneOn }))
+  return [...itsaTaxReturns(feed).values()].map((o) => ({ start: taxYearStart(o.taxYear)!, end: taxYearEnd(o.taxYear)!, due: o.due, status: o.status, received: o.received }))
+}
+
 /**
  * Every deadline a client's services and registers give, for periods ending
  * within `range`: the period, the day it opens, the due date and the
@@ -967,10 +1136,22 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
   }
 
   // Self Assessment, and the partnership and trust returns.
+  // HMRC's MTD tax return stands in for the rule's in each MTD year (07 §27.3); a supporting agent's says the main agent files it.
+  const itsa = f.hmrc?.itsa ?? null
+  const supporting = itsa?.agentType === 'supporting'
+  const mtd = serviceOf(f, 'mtd_income_tax')
+  const mtdApplies = !!mtd && f.type !== 'company' && f.type !== 'llp' && f.type !== 'charity'
   const saService = serviceOf(f, 'self_assessment')
   const saByRegister = !saService && f.sa?.status === 'registered' && f.sa.filingRoutes.includes('own_agent')
-  if ((saService || saByRegister) && (f.type === 'individual' || f.type === 'sole_trader')) {
+  const saApplies = (!!saService || saByRegister) && (f.type === 'individual' || f.type === 'sole_trader')
+  const hmrcReturns = saApplies || mtdApplies ? itsaTaxReturns(itsa) : new Map<string, HmrcItsaObligation>()
+  for (const o of hmrcReturns.values()) {
+    const occurrence = itsaTaxReturnOccurrence(o, supporting)
+    if (inRange(occurrence.periodEnd, range)) push(occurrence, saService ?? mtd)
+  }
+  if (saApplies) {
     for (const { taxYear, start, end } of taxYearEndsIn(range)) {
+      if (hmrcReturns.has(taxYear)) continue
       push(
         {
           kind: 'self_assessment',
@@ -980,7 +1161,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
           source: '',
           dueDate: selfAssessmentDue(taxYear)!,
           opensOn: start,
-          basis: `Self Assessment return for ${taxYear}: online by 31 January after the tax year${saByRegister ? ' (registered, filed through our agent account)' : ''}`,
+          basis: `Self Assessment return for ${taxYear}: online by 31 January after the tax year${saByRegister ? ' (registered, filed through our agent account)' : ''}${supporting ? ` (${SUPPORTING_AGENT_SA})` : ''}`,
           rule: rule('sa.31jan')
         },
         saService
@@ -1061,12 +1242,49 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
     }
   }
 
-  // MTD for Income Tax: quarterly updates.
-  const mtd = serviceOf(f, 'mtd_income_tax')
-  if (mtd && f.type !== 'company' && f.type !== 'llp' && f.type !== 'charity') {
+  // MTD for Income Tax: quarterly updates. HMRC's quarter slots up to its
+  // horizon (the latest slot end), and the rules beyond it on the standard
+  // quarters, as for VAT; none at all while every business reports annually.
+  if (mtd && mtdApplies) {
+    const slots = itsa ? itsaQuarterSlots(itsa.obligations) : []
+    const horizon = slots.length ? slots[slots.length - 1]!.end : null
+    for (const s of slots) {
+      if (!inRange(s.end, range)) continue
+      push(
+        {
+          kind: 'mtd_update',
+          periodEnd: s.end,
+          periodStart: s.start,
+          taxYear: s.taxYear,
+          source: '',
+          dueDate: s.due,
+          opensOn: s.start,
+          basis: itsaQuarterBasis(s),
+          rule: rule('mtd.hmrc'),
+          ...(s.doneOn ? { doneOn: s.doneOn } : {})
+        },
+        mtd
+      )
+    }
+    /**
+     * Whether the rules may give the standard quarter ending `end` (opening
+     * on `opensOn`), as ruleMay for VAT: never in an HMRC slot (a calendar
+     * quarter ends before its standard quarter does, so even past the
+     * horizon), beyond the horizon always, and none at all while every
+     * business reports annually.
+     */
+    const mtdRuleMay = (end: CivilDate, opensOn: CivilDate): boolean => {
+      if (itsa?.state === 'no_obligations') return false
+      if (slots.some((s) => Math.abs(daysBetween(s.end, end)) <= ITSA_SLOT_DAYS)) return false
+      if (!horizon || compareDates(end, horizon) > 0) return true
+      if (itsa?.state === 'stopped') return false
+      const w = itsa?.complete
+      return !(w && compareDates(opensOn, w.from) >= 0 && compareDates(end, w.to) <= 0)
+    }
     for (const end of fifthsIn([7, 10, 1, 4], range)) {
       const start = addDays(addMonths(end, -3), 1)
       if (compareDates(start, MTD_INCOME_TAX_START) < 0) continue
+      if (!mtdRuleMay(end, start)) continue
       const due = mtdUpdateDue(end)
       push(
         {
@@ -1162,6 +1380,18 @@ export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
   }
   if (has('mtd_income_tax') && (f.type === 'company' || f.type === 'llp' || f.type === 'charity')) {
     out.push({ service: 'mtd_income_tax', kind: 'mtd_update', need: 'Making Tax Digital for Income Tax is for sole traders, landlords and partners: check the type of client, or the service.', fix: 'services' })
+  } else if (has('mtd_income_tax') && f.hmrc?.itsa) {
+    // HMRC says the client is not signed up, or its latest year's status gives no quarterly updates: the projection stays (07 §27.4).
+    const itsa = f.hmrc.itsa
+    const latest = [...itsa.statuses].filter((s) => taxYearEndYear(s.taxYear) !== null).sort((a, b) => taxYearEndYear(b.taxYear)! - taxYearEndYear(a.taxYear)!)[0]
+    if (itsa.state === 'not_enrolled' || (latest && !ITSA_MTD_STATUSES.has(latest.status))) {
+      out.push({
+        service: 'mtd_income_tax',
+        kind: 'mtd_update',
+        need: `Not signed up for Making Tax Digital for Income Tax (HMRC${itsa.asAt ? `, as at ${d(itsa.asAt)}` : ''}): check the client’s sign-up, or the service.`,
+        fix: 'services'
+      })
+    }
   }
   if (has('pension') && !f.pensions.some((p) => p.dutiesStartDate)) {
     out.push({ service: 'pension', kind: 'pension_redeclaration', need: 'Add the workplace pension, with its duties start date, under Registers to work out the re-declaration deadlines.', fix: 'registers' })
