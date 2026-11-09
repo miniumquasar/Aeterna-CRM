@@ -2,17 +2,19 @@
  * The licence service: the trial from the first run, the copies that keep
  * it (healed when one is deleted, ignored when one is edited), the latest
  * time seen, every reason a key is refused, renewals, grace, read-only and
- * its end, the key history, the reminder once a day, and the hash of the
- * key that applies now (for HMRC's Gov-Vendor-License-IDs header).
+ * its end, the key history, the reminder once a day, the hash of the key
+ * that applies now (for HMRC's Gov-Vendor-License-IDs header) and the key
+ * itself, for main's HMRC settings to open the HMRC block against.
  */
-import { createHash } from 'node:crypto'
+import { createHash, createPublicKey } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEVELOPMENT_KEY_ID } from '@main/licence/dev-key'
-import { base32Encode, formatMachineCode, splitKey } from '@main/licence/format'
-import { currentLicenceHash } from '@main/licence/gate'
+import { base32Encode, formatMachineCode, openHmrcBlock, splitKey } from '@main/licence/format'
+import { currentLicenceHash, currentLicenceKey } from '@main/licence/gate'
 import { setLicenceService } from '@main/licence/runtime'
 import { TRIAL_FORFEITED, memorySink, open, seal, stateKey } from '@main/licence/store'
 import { actorFor, createTestDb } from '../../helpers/db'
+import { issueHmrcSecret } from '../../../tools/licence-generator/issue'
 import { PC_1, PC_2, clock, codeOf, machineOf, makeService, messageOf, vendor } from './helpers'
 
 const partner = actorFor('partner')
@@ -424,5 +426,62 @@ describe('the hash of the key that applies now (Gov-Vendor-License-IDs)', () => 
     const { service } = makeService({ trusted: { 0: v.publicKey } })
     service.activate(v.key({ serial: 61, type: 'clock_reset', machine: machineOf(PC_1) }), partner)
     expect(service.activeKeyHash()).toBeNull()
+  })
+})
+
+describe('the key that applies now, for main\'s HMRC settings (OD-32 (a))', () => {
+  const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
+  const canonical = (key: string): string => splitKey(key)?.canonical ?? ''
+  afterEach(() => setLicenceService(null))
+
+  it('is nothing on the trial before any key is entered, and nothing before the service starts', () => {
+    const { service } = makeService()
+    expect(service.activeKeyText()).toBeNull()
+    expect(currentLicenceKey()).toBeNull()
+    setLicenceService(service)
+    expect(currentLicenceKey()).toBeNull()
+  })
+
+  it('is the canonical key that activeKeyHash hashes, however it was pasted', () => {
+    const v = vendor()
+    const { service } = makeService({ trusted: { 0: v.publicKey } })
+    const k = v.key({ serial: 71 })
+    service.activate(`  ${k.toLowerCase().replace(/-/g, ' ')}\n`, partner)
+    const text = service.activeKeyText()
+    expect(text).toBe(canonical(k))
+    expect(sha256(text ?? '')).toBe(service.activeKeyHash())
+    setLicenceService(service)
+    expect(currentLicenceKey()).toBe(text)
+  })
+
+  it('opens the HMRC block the vendor issued with the key', () => {
+    const v = vendor()
+    const { service } = makeService({ trusted: { 0: v.publicKey } })
+    const k = v.key({ serial: 72 })
+    service.activate(k, partner)
+    const block = issueHmrcSecret({ privateKey: v.privateKey, licenceKey: k, generation: 3, issuedOn: '2026-10-02', secret: 'made-up-client-secret-0123456789' })
+    const pub = createPublicKey(v.privateKey)
+    const opened = openHmrcBlock(block, service.activeKeyText() ?? '', (id) => (id === 0 ? pub : null))
+    expect(opened).toMatchObject({ block: { generation: 3, serial: 72, secret: 'made-up-client-secret-0123456789' } })
+  })
+
+  it('follows the key that applies as keys are added: the newest covering today; on the trial, the next to start', () => {
+    const v = vendor()
+    const { service, clock: c } = makeService({ trusted: { 0: v.publicKey } })
+    const bought = v.key({ serial: 81, issuedOn: '2026-10-02', startsOn: '2026-11-15' })
+    service.activate(bought, partner)
+    expect(service.status().state).toBe('trial')
+    expect(service.activeKeyText()).toBe(canonical(bought))
+    c.set('2026-11-20')
+    const replacement = v.key({ serial: 82, issuedOn: '2026-11-20', startsOn: '2026-11-15', firm: 'Alder & Birch LLP' })
+    service.activate(replacement, partner)
+    expect(service.activeKeyText()).toBe(canonical(replacement))
+    c.set('2027-10-20')
+    const renewal = v.key({ serial: 83, issuedOn: '2027-10-20', startsOn: '2027-11-15' })
+    service.activate(renewal, partner)
+    expect(service.activeKeyText()).toBe(canonical(replacement))
+    c.set('2027-11-15')
+    expect(service.activeKeyText()).toBe(canonical(renewal))
+    for (const date of ['2026-10-02', '2027-11-15']) expect(sha256(service.activeKeyText(new Date(`${date}T12:00:00Z`)) ?? '')).toBe(service.activeKeyHash(new Date(`${date}T12:00:00Z`)))
   })
 })
