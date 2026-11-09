@@ -1381,6 +1381,37 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'itsa_obligations',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'kind', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'tax_year', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'business_id', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'type_of_business', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'period_start', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'period_end', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'due_date', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'received_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'gone_since', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'itsa_obligations_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'period_end'], partial: false, sql: 'CREATE INDEX itsa_obligations_client ON itsa_obligations(client_id, environment, period_end)' },
+      { name: 'itsa_obligations_open', unique: false, origin: 'index', columns: ['environment', 'due_date'], partial: true, sql: "CREATE INDEX itsa_obligations_open ON itsa_obligations(environment, due_date) WHERE status = 'open'" },
+      { name: 'itsa_obligations_quarter', unique: true, origin: 'index', columns: ['client_id', 'environment', 'business_id', 'period_end'], partial: true, sql: "CREATE UNIQUE INDEX itsa_obligations_quarter ON itsa_obligations(client_id, environment, business_id, period_end) WHERE kind = 'quarterly'" },
+      { name: 'itsa_obligations_tax_return', unique: true, origin: 'index', columns: ['client_id', 'environment', 'tax_year'], partial: true, sql: "CREATE UNIQUE INDEX itsa_obligations_tax_return ON itsa_obligations(client_id, environment, tax_year) WHERE kind = 'tax_return'" }
+    ]
+  },
+  {
     name: 'itsa_status',
     strict: true,
     withoutRowid: false,
@@ -2940,6 +2971,25 @@ export interface ItsaBusinessesRow {
   last_seen_at: string
 }
 
+/** A row of `itsa_obligations`. */
+export interface ItsaObligationsRow {
+  id: number
+  environment: string
+  client_id: number
+  kind: string
+  tax_year: string
+  business_id: string | null
+  type_of_business: string | null
+  period_start: string
+  period_end: string
+  due_date: string
+  status: string
+  received_on: string | null
+  first_seen_at: string
+  last_seen_at: string
+  gone_since: string | null
+}
+
 /** A row of `itsa_status`. */
 export interface ItsaStatusRow {
   id: number
@@ -3393,6 +3443,7 @@ export interface Tables {
   invoice_lines: InvoiceLinesRow
   invoices: InvoicesRow
   itsa_businesses: ItsaBusinessesRow
+  itsa_obligations: ItsaObligationsRow
   itsa_status: ItsaStatusRow
   licence_keys: LicenceKeysRow
   licence_state: LicenceStateRow
