@@ -526,6 +526,22 @@ export interface ChApplyInput {
   fields: ChUpdateFieldId[]
 }
 
+/**
+ * A live client whose record differs from its company as the check last saw
+ * it (OD-27 (a): the check brings in only the company status; the rest goes
+ * through Update from Companies House). Worked out from the stored profile,
+ * with no call to Companies House; the name is left out, as the practice's
+ * own spelling usually stands.
+ */
+export interface ChDifferingClient {
+  client: { id: number; code: string; name: string }
+  companyNumber: string
+  companyName: string
+  /** Only the fields that differ, each with what the record holds and what the register said. */
+  fields: ChUpdateField[]
+  checkedAt: string
+}
+
 export interface ChApplyResult {
   applied: ChUpdateFieldId[]
   /** The client's deadlines were worked out again. */
