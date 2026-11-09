@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-settings-screen`, from the integration branch at `7562b77`; the app's code is as at `aedd191` · **Last recorded pass:** 96, on `49b9091` (the full check of `feat/hmrc-licence-secret`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-settings-screen`, from the integration branch at `7562b77`; the app's code is as at `6fe7ae5` · **Last recorded pass:** 96, on `49b9091` (the full check of `feat/hmrc-licence-secret`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -6236,7 +6236,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): place the HMRC diagnostics and API log in Settings`
   - Note: The Settings → HMRC container draws DiagnosticsView and ApiLogView from their hooks after HmrcSettingsView, in §30.1's order, keeping no state; tested for a manager and a partner, and the settings retry test now picks the settings' own alert. Gates on aedd191: typecheck, lint, npm test 2,695 of 2,695, electron-vite build and smoke pass. The smoke screenshot of the two views is split into P8.17ba.
 
-- [ ] P8.17ba Show the HMRC diagnostics and API log in the smoke screenshots
+- [x] P8.17ba Show the HMRC diagnostics and API log in the smoke screenshots — 6fe7ae5
   - Why: C7.17; 07 §30.1; split from P8.17b: `e2e/smoke.mjs` step 4 visits every settings section but screenshots none, so nothing shows that Settings → HMRC draws Diagnostics and the API log in the built app.
   - Files: `e2e/smoke.mjs`
   - Depends on: P8.17b
@@ -6244,6 +6244,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm run smoke`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-settings-screen`
   - Commit: `test(integrations): show the HMRC diagnostics and API log in the smoke screenshots`
+  - Note: The smoke run opens Settings → HMRC after its section visit, waits for Diagnostics and the API log, scrolls each into view and saves settings-hmrc-diagnostics.png and settings-hmrc-api-log.png. Gates on 6fe7ae5: typecheck, lint, npm test 2,695 of 2,695, electron-vite build and smoke pass.
 
 - [x] P8.18 Add the sandbox tool clients — 75f4476
   - Why: C7.18; 07 §26.2 item 5, §26.5
