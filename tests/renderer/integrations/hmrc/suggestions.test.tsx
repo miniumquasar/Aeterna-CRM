@@ -5,15 +5,19 @@
  * apply action, held back until the identity is confirmed, and the business
  * HMRC returns with This is the client. The presenters are visual only, so
  * they are rendered straight from the answers of `hmrcSync.suggestions` and
- * `hmrcSync.identity`. Made-up data only, and never a call to HMRC.
+ * `hmrcSync.identity`. useHmrcIdentity (C10.12) is driven over a fake
+ * bridge: each read's states, confirming then applying, a refused apply and
+ * the shared VAT number's choice. Made-up data only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { HmrcClientIdentity, HmrcClientSuggestions, HmrcSuggestionInfo } from '@shared/contracts/hmrc'
 import { IdentityView } from '@renderer/screens/hmrc/client/IdentityView'
 import { SuggestionsView } from '@renderer/screens/hmrc/client/SuggestionsView'
-import { installBridge, renderWithApp } from '../../clients/kit'
+import { useHmrcIdentity } from '@renderer/screens/hmrc/client/useHmrcIdentity'
+import { Toaster } from '@renderer/components/ui'
+import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 const STAGGER: HmrcSuggestionInfo = {
   id: 'vatStagger',
@@ -156,5 +160,144 @@ describe('IdentityView', () => {
     expect(screen.getByText('Reading the business HMRC returns…')).toBeTruthy()
     rerender(<IdentityView state="error" error={new Error('boom')} retry={vi.fn()} retrying={false} />)
     expect(screen.getByText('The business HMRC returns couldn’t be read')).toBeTruthy()
+  })
+})
+
+/** Draws the hook as the client's HMRC tab will (P8.62e), with a button for the shared-VRN choice. */
+function Harness({ clientId }: { clientId: number }): JSX.Element {
+  const h = useHmrcIdentity(clientId)
+  return (
+    <>
+      <IdentityView {...h.identity} />
+      <SuggestionsView {...h.suggestions} />
+      <button type="button" onClick={() => h.chooseVatFiler(2)}>
+        Choose client 2
+      </button>
+      <Toaster />
+    </>
+  )
+}
+
+function hookBridge(table: Record<string, Answer>): ReturnType<typeof installBridge> {
+  return installBridge({
+    'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+    ...table
+  })
+}
+
+/** An answer that waits until released, to see the loading state. */
+function held(answer: unknown): { answer: Answer; release: () => void } {
+  let release = (): void => undefined
+  const gate = new Promise<void>((r) => {
+    release = r
+  })
+  return { answer: async () => (await gate, answer), release }
+}
+
+describe('useHmrcIdentity', () => {
+  it('draws each read loading, then ready', async () => {
+    const id = held(ok(identity()))
+    const sug = held(ok(suggestions()))
+    hookBridge({ 'hmrcSync.identity': id.answer, 'hmrcSync.suggestions': sug.answer })
+    renderWithApp(<Harness clientId={1} />)
+    expect(screen.getByText('Reading the business HMRC returns…')).toBeTruthy()
+    expect(screen.getByText('Reading what HMRC’s record suggests…')).toBeTruthy()
+    id.release()
+    sug.release()
+    expect(await screen.findByTestId('client-hmrc-identity-hmrc')).toBeTruthy()
+    expect(await screen.findByTestId('client-hmrc-suggestion-vatStagger')).toBeTruthy()
+  })
+
+  it('draws a read that fails with Try again, which reads it again', async () => {
+    let identityCalls = 0
+    let suggestionCalls = 0
+    const bridge = hookBridge({
+      'hmrcSync.identity': () => (++identityCalls === 1 ? refuse('unavailable', 'The record couldn’t be read.') : ok(identity())),
+      'hmrcSync.suggestions': () => (++suggestionCalls === 1 ? refuse('unavailable', 'The record couldn’t be read.') : ok(suggestions()))
+    })
+    renderWithApp(<Harness clientId={1} />)
+    expect(await screen.findByText('The business HMRC returns couldn’t be read')).toBeTruthy()
+    expect(await screen.findByText('What HMRC’s record suggests couldn’t be read')).toBeTruthy()
+    for (const retry of screen.getAllByRole('button', { name: /Try again/ })) await userEvent.click(retry)
+    expect(await screen.findByTestId('client-hmrc-identity-hmrc')).toBeTruthy()
+    expect(await screen.findByTestId('client-hmrc-suggestion-vatStagger')).toBeTruthy()
+    expect(callsTo(bridge, 'hmrcSync.identity')).toEqual([{ clientId: 1 }, { clientId: 1 }])
+    expect(callsTo(bridge, 'hmrcSync.suggestions')).toEqual([{ clientId: 1 }, { clientId: 1 }])
+  })
+
+  it('confirms the name shown, reads both again, then applies a suggestion with the value shown', async () => {
+    let confirmed = false
+    let list = [STAGGER, FLAT_RATE, SERVICE_FLAG]
+    const bridge = hookBridge({
+      'hmrcSync.identity': () => ok(identity({ confirmed, confirmedAt: confirmed ? '2026-11-09T11:00:00.000Z' : null })),
+      'hmrcSync.suggestions': () => ok(suggestions({ identityConfirmed: confirmed, suggestions: list })),
+      'hmrcSync.confirmIdentity': () => {
+        confirmed = true
+        return ok(identity({ confirmed: true, confirmedAt: '2026-11-09T11:00:00.000Z' }))
+      },
+      'hmrcSync.applySuggestion': () => {
+        list = [FLAT_RATE, SERVICE_FLAG]
+        return ok(suggestions({ identityConfirmed: true, suggestions: list }))
+      },
+      'clients.get': () => ok({})
+    })
+    renderWithApp(<Harness clientId={1} />)
+    expect(await screen.findByTestId('client-hmrc-suggestions-locked')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Set VAT periods to stagger 1' }) as HTMLButtonElement).disabled).toBe(true)
+
+    await userEvent.click(screen.getByRole('button', { name: 'This is the client' }))
+    expect(await screen.findByTestId('client-hmrc-identity-confirmed')).toBeTruthy()
+    expect(callsTo(bridge, 'hmrcSync.confirmIdentity')).toEqual([{ clientId: 1, businessName: 'ALDER BAKERIES LIMITED' }])
+    await waitFor(() => expect(screen.queryByTestId('client-hmrc-suggestions-locked')).toBeNull())
+    expect(callsTo(bridge, 'hmrcSync.identity').length).toBe(2)
+    expect(callsTo(bridge, 'hmrcSync.suggestions').length).toBe(2)
+
+    const suggestionReads = callsTo(bridge, 'hmrcSync.suggestions').length
+    await userEvent.click(screen.getByRole('button', { name: 'Set VAT periods to stagger 1' }))
+    await waitFor(() => expect(screen.queryByTestId('client-hmrc-suggestion-vatStagger')).toBeNull())
+    expect(callsTo(bridge, 'hmrcSync.applySuggestion')).toEqual([{ clientId: 1, id: 'vatStagger', value: 1 }])
+    // The answer is the new list: it is not read again.
+    expect(callsTo(bridge, 'hmrcSync.suggestions').length).toBe(suggestionReads)
+    expect(screen.getByTestId('client-hmrc-suggestion-vatScheme')).toBeTruthy()
+    expect(await screen.findByText('Applied from HMRC')).toBeTruthy()
+  })
+
+  it('leaves the list as it was when an apply is refused, and says why', async () => {
+    hookBridge({
+      'hmrcSync.identity': () => ok(identity({ confirmed: true, confirmedAt: '2026-11-09T11:00:00.000Z' })),
+      'hmrcSync.suggestions': () => ok(suggestions()),
+      'hmrcSync.applySuggestion': () => refuse('conflict', 'HMRC’s record has changed since this was shown. Look at the suggestion again.')
+    })
+    renderWithApp(<Harness clientId={1} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Set VAT periods to stagger 1' }))
+    expect(await screen.findByText('The suggestion couldn’t be applied')).toBeTruthy()
+    expect(screen.getByText('HMRC’s record has changed since this was shown. Look at the suggestion again.')).toBeTruthy()
+    expect(screen.getByTestId('client-hmrc-suggestion-vatStagger')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Set VAT periods to stagger 1' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('says why a confirmation is refused, and leaves the identity unconfirmed', async () => {
+    hookBridge({
+      'hmrcSync.identity': () => ok(identity()),
+      'hmrcSync.suggestions': () => ok(suggestions({ identityConfirmed: false })),
+      'hmrcSync.confirmIdentity': () => refuse('conflict', 'HMRC now returns another business name. Look at it again before confirming.')
+    })
+    renderWithApp(<Harness clientId={1} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'This is the client' }))
+    expect(await screen.findByText('HMRC now returns another business name. Look at it again before confirming.')).toBeTruthy()
+    expect(screen.queryByTestId('client-hmrc-identity-confirmed')).toBeNull()
+  })
+
+  it('sends the shared VAT number’s choice for the client named, and says what main answers', async () => {
+    const bridge = hookBridge({
+      'hmrcSync.identity': () => ok(identity()),
+      'hmrcSync.suggestions': () => ok(suggestions()),
+      'hmrcSync.chooseVatFiler': () => ok({ filingClientId: 2, message: 'Birch Joinery Ltd (BIR001) now files for its VAT number.' })
+    })
+    renderWithApp(<Harness clientId={1} />)
+    await screen.findByTestId('client-hmrc-identity-hmrc')
+    await userEvent.click(screen.getByRole('button', { name: 'Choose client 2' }))
+    expect(await screen.findByText('Birch Joinery Ltd (BIR001) now files for its VAT number.')).toBeTruthy()
+    expect(callsTo(bridge, 'hmrcSync.chooseVatFiler')).toEqual([{ clientId: 2 }])
   })
 })
