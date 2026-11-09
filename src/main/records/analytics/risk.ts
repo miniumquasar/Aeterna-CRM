@@ -14,6 +14,9 @@
  *   Companies House  a status on the client record other than active 30
  *                    (the integrations domain's daily check adds strike-off
  *                    notices and overdue filings through the registry)
+ *   HMRC             penalty points, late-payment penalties, VAT overdue and
+ *                    an authorisation lost (the integrations domain's, through
+ *                    the registry)
  *
  * The score is the total, at most 100: high 45 and over, medium 25 to 44,
  * low under 25, clear at 0. Missing paperwork alone keeps a client low;
@@ -54,6 +57,10 @@ export const RISK_REASON_LABELS: Readonly<Record<string, string>> = {
   authorisation_missing: 'No agent authorisation (64-8)',
   authorisation_expired: 'Authorisation expired',
   authorisation_expiring: 'Authorisation expiring',
+  vat_penalty_points: 'VAT penalty points',
+  vat_late_payment: 'VAT late-payment penalties',
+  vat_overdue: 'VAT overdue at HMRC',
+  hmrc_authorisation_lost: 'HMRC authorisation lost',
   data_issues: 'Data issues',
   fees_overdue: 'Fees overdue',
   fees_long: 'Fees over 90 days'
