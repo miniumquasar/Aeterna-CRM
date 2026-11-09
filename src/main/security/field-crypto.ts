@@ -9,20 +9,30 @@
  *
  * An optional `context` (e.g. 'clients.nino') is bound in as associated
  * data, so a value copied into another column won't open there.
+ *
+ * A fingerprint is for a value that must be recognised again but never
+ * stored, not even sealed (an HMRC relationship's VRN or NINO, 07 §27.2 row
+ * 1212): HMAC-SHA256 under a second key from the same database key (other
+ * HKDF info), over the context and the value, as 64 lower-case hex digits.
+ * It is keyed, so a short identifier (a 9-digit VRN) cannot be found by
+ * trying every value without the database key.
  */
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto'
 import { isDatabaseKey } from '../db/key-file'
 
 const VERSION = 'v1'
 const PREFIX = `${VERSION}:`
 const SALT = Buffer.from('aeterna-crm/field-crypto', 'utf8')
 const INFO = Buffer.from('v1 aes-256-gcm', 'utf8')
+const FINGERPRINT_INFO = Buffer.from('v1 hmac-sha256 fingerprint', 'utf8')
 const NONCE_BYTES = 12
 const TAG_BYTES = 16
 
 export interface FieldCrypto {
   encrypt(plain: string, context?: string): string
   decrypt(stored: string, context?: string): string
+  /** A keyed HMAC of `value` for `context`, 64 lower-case hex digits; the same value and context give the same result under the same database key. */
+  fingerprint(value: string, context: string): string
 }
 
 export class FieldCryptoError extends Error {
@@ -39,6 +49,7 @@ export function isEncryptedValue(value: unknown): value is string {
 export function createFieldCrypto(databaseKeyHex: string): FieldCrypto {
   if (!isDatabaseKey(databaseKeyHex)) throw new FieldCryptoError('The field key can only be made from a 64-character database key.')
   const key = Buffer.from(hkdfSync('sha256', Buffer.from(databaseKeyHex, 'hex'), SALT, INFO, 32))
+  const macKey = Buffer.from(hkdfSync('sha256', Buffer.from(databaseKeyHex, 'hex'), SALT, FINGERPRINT_INFO, 32))
 
   return {
     encrypt(plain, context) {
@@ -63,6 +74,11 @@ export function createFieldCrypto(databaseKeyHex: string): FieldCrypto {
       } catch {
         throw new FieldCryptoError('A stored value couldn’t be opened with this database’s key. It may have been copied from another database or changed outside the app.')
       }
+    },
+    fingerprint(value, context) {
+      if (typeof value !== 'string' || value === '') throw new FieldCryptoError('Only non-empty text can be fingerprinted.')
+      if (!context) throw new FieldCryptoError('A fingerprint needs a context.')
+      return createHmac('sha256', macKey).update(context, 'utf8').update('\0', 'utf8').update(value, 'utf8').digest('hex')
     }
   }
 }
@@ -89,4 +105,9 @@ export function encryptField(plain: string | null | undefined, context?: string)
 export function decryptField(stored: string | null | undefined, context?: string): string | null {
   if (stored === null || stored === undefined || stored === '') return null
   return fieldCrypto().decrypt(stored, context)
+}
+
+/** A keyed fingerprint of a value that is never stored (fieldCrypto().fingerprint). */
+export function fingerprintField(value: string, context: string): string {
+  return fieldCrypto().fingerprint(value, context)
 }
