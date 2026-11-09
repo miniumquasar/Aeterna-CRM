@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c5eda5a`; the app's code is as at `0a6c77e` · **Last recorded pass:** 111, on `c5eda5a` (the full check of `feat/hmrc-vat-return-dialog`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-sync-schema`, from the integration branch at `32867f7`; the app's code is as at `aac603b` · **Last recorded pass:** 111, on `c5eda5a` (the full check of `feat/hmrc-vat-return-dialog`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 112 of 188 done |
-| **All** | | **221 of 769 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 118 of 188 done |
+| **All** | | **227 of 769 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -178,7 +178,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 252 (182 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 252 (188 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -6977,7 +6977,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 ### 8D. Synchronisation, reconciliation and verification (C10)
 
-- [ ] P8.51 Add the `hmrc_sync_runs` table (integrations migration 1221)
+- [x] P8.51 Add the `hmrc_sync_runs` table (integrations migration 1221) — 7fb0d81
   - Why: C10.1; 07 §27.2 (1221), §27.5, §28 (the app quits mid-run); OD-44; GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1221_hmrc_sync_runs.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.46a (OD-64 lifts the Phase 2 gate)
@@ -6985,8 +6985,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-sync-schema`
   - Commit: `feat(integrations): add the hmrc_sync_runs table`
+  - Note: Migration 1221 adds the STRICT hmrc_sync_runs table: environment, trigger_kind (the seven sync triggers, or a held plan's non-sync trigger, which must be held), PC name, started, heartbeat, finished (null exactly while running), outcome, stop_reason (read_only among them; set exactly when stopped), clients due and done, calls, throttled, server errors, the counts added to held, and the rules, parser and app versions; no foreign keys, so nothing references deadlines; two indexes; schema.generated.ts regenerated. Built as one unit with P8.51a. Gates on 4feb116: typecheck, lint, npm test 2,918 of 2,918, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.51a Describe `hmrc_sync_runs` in the data dictionary and the schema document
+- [x] P8.51a Describe `hmrc_sync_runs` in the data dictionary and the schema document — 4feb116
   - Why: C10.1a; 07 §27.2, §33 (migration pairs); `05_Schema.md` §4.3 rule 9 (`tests/main/import/explorer.test.ts:14-19`)
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.51
@@ -6995,8 +6996,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-sync-schema`
   - Commit: `feat(integrations): describe hmrc_sync_runs in the data dictionary`
+  - Note: The dictionary describes hmrc_sync_runs under The practice beside the API log (grain sync run, managers, no client link, ordered by started_at, columns labelled, kept 400 days); 05_Schema.md gains section 6.9.9 with the 400-day retention and the browse level chosen, plus the range, no-foreign-key and access-matrix rows and the updated counts. Built as one unit with P8.51. Gates on 4feb116: typecheck, lint, npm test 2,918 of 2,918, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.52 Add the `hmrc_sync_client_results` table (integrations migration 1222)
+- [x] P8.52 Add the `hmrc_sync_client_results` table (integrations migration 1222) — 63d4465
   - Why: C10.2; 07 §27.2 (1222), §29.4, §29.5; GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1222_hmrc_sync_client_results.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.51a (OD-64 lifts the Phase 2 gate)
@@ -7004,8 +7006,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-sync-schema`
   - Commit: `feat(integrations): add the hmrc_sync_client_results table`
+  - Note: Migration 1222 adds the STRICT hmrc_sync_client_results table: one row per run, client and service (MTD-VAT, MTD-IT) in one environment, with the outcome (unchanged, applied, held, shadow, failed, stopped), error code (set when failed), calls, obligations seen, the counts added to held, and the diff as a JSON array (kind, period end, change, due and status before and after); no period-key column and no reference to deadlines; run_id and client_id cascade, unique per run, client and service, indexed by client; schema.generated.ts regenerated. Built as one unit with P8.52a. Gates on 9b99d04: typecheck, lint, npm test 2,918 of 2,918, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.52a Describe `hmrc_sync_client_results` in the data dictionary and the schema document
+- [x] P8.52a Describe `hmrc_sync_client_results` in the data dictionary and the schema document — 9b99d04
   - Why: C10.2a; 07 §27.2, §33 (migration pairs); `05_Schema.md` §4.3 rule 9
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.52
@@ -7013,8 +7016,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-sync-schema`
   - Commit: `feat(integrations): describe hmrc_sync_client_results in the data dictionary`
+  - Note: The dictionary describes hmrc_sync_client_results under The practice beside the run ledger (grain client result of a sync run, managers, linked to the client, ordered by run_id, columns labelled, never a period key, kept with its run); 05_Schema.md gains section 6.9.10, which says it never holds period keys, plus the range, relationship, cascade and access-matrix rows and the updated counts. Built as one unit with P8.52. Gates on 9b99d04: typecheck, lint, npm test 2,918 of 2,918, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.53 Add the `hmrc_snapshots` table (integrations migration 1223)
+- [x] P8.53 Add the `hmrc_snapshots` table (integrations migration 1223) — ecc1993
   - Why: C10.3; 07 §27.1 (phase 1), §27.2 (1223), §28 (partial or malformed data, rules or parser version changes); OD-44; GAP-20
   - Files: `src/main/db/migrations/1200_integrations/1223_hmrc_snapshots.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.52a (OD-64 lifts the Phase 2 gate)
@@ -7022,8 +7026,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-sync-schema`
   - Commit: `feat(integrations): add the hmrc_snapshots table`
+  - Note: Migration 1223 adds the STRICT hmrc_snapshots table: per client, service (MTD-VAT, MTD-IT), endpoint (path template) and request key (the query without identifiers) in one environment, the window asked for (both or neither), the raw body, its SHA-256 content hash, the parser version, state (pending, accepted, held, rejected with a reason, superseded) and when it left pending; one accepted per slot (partial unique index); client_id cascades, run_id is SET NULL so snapshots outlive a purged run; nothing references deadlines; indexed by client and run; schema.generated.ts regenerated. Built as one unit with P8.53a. Gates on aac603b: typecheck, lint, npm test 2,918 of 2,918, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.53a Describe `hmrc_snapshots` in the data dictionary and the schema document
+- [x] P8.53a Describe `hmrc_snapshots` in the data dictionary and the schema document — aac603b
   - Why: C10.3a; 07 §27.2 ("Dictionary: never (holds period keys)"), §33 (migration pairs); `05_Schema.md` §4.3 rule 9
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P8.53
@@ -7031,6 +7036,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-sync-schema`
   - Commit: `feat(integrations): describe hmrc_snapshots in the data dictionary`
+  - Note: The dictionary describes hmrc_snapshots under The practice (grain response stored by the HMRC sync, browse never: the bodies hold period keys; kept the latest accepted, the latest held and the two before), and the explorer test's pinned never-browsed list gains it (a second code file beyond the one listed, within the limit); 05_Schema.md gains section 6.9.11 with the retention, plus the range, relationship, cascade, set-null, access-matrix and never-browsable rows and the updated counts. Built as one unit with P8.53. Gates on aac603b: typecheck, lint, npm test 2,918 of 2,918, electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P8.54 Give the deadline rules HMRC's facts and the projection beyond HMRC's horizon
   - Why: C10.4; 07 §27.1 (what the engine is given; confirmed and projected periods; when the feed stops; no new origin value), §27.3, §27.4 (service dates, `9999`, `0000`); OD-40, OD-48, OD-50; DC-1, DC-4; GAP-20
