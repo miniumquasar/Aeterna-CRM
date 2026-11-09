@@ -36,5 +36,6 @@ export function unchecked(sources: readonly string[]): string[] {
   const out: string[] = []
   if (!sources.includes('companiesHouse')) out.push('Companies House red flags from the daily check')
   if (!sources.includes('authorisations')) out.push('expired or expiring agent authorisations')
+  if (!sources.includes('hmrc')) out.push('HMRC penalty points, overdue VAT and lost authorisations')
   return out
 }
