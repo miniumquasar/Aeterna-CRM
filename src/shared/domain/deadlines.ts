@@ -24,7 +24,10 @@
  *   redeclarationCycles(dutiesStart, …)         within 5 months of each third anniversary
  *
  *   deadlineOccurrences(facts, range)           every deadline a client's services and registers give, with its basis
- *                                               and the day its period opens (opensOn, worked out, never stored)
+ *                                               and the day its period opens (opensOn, worked out, never stored);
+ *                                               VAT from HMRC's periods up to HMRC's horizon, the rules beyond it
+ *   inferVatCadence(obligations)                the VAT periods HMRC's obligations show: a stagger, monthly, annual,
+ *                                               irregular, or null when they can't tell
  *   deadlinePlanProblems(facts)                 what's missing before a service's deadlines can be worked out
  *   filingOpensOn(kind, periodEnd)              the first day it can be filed: the day after the period ends for accounts,
  *                                               CT600, VAT, SA100, SA800, SA900 and P11D; null for kinds that can be done early
@@ -37,8 +40,10 @@ import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, 
  * Bumped whenever a rule changes, and stored with each deadline it made.
  * 2026.11: confirmation statements from the last made-up-to date, and the
  * accounts' cross-check against Companies House (P7.7).
+ * 2026.12: HMRC's VAT periods (`vat.hmrc`) up to HMRC's horizon, and the
+ * rules' projection beyond it (07 §27.1, P8.54).
  */
-export const DEADLINE_RULES_VERSION = '2026.11'
+export const DEADLINE_RULES_VERSION = '2026.12'
 
 // ── Kinds of deadline ───────────────────────────────────────────────────────
 
@@ -377,6 +382,53 @@ export interface DeadlineFacts {
    * date, and the rules' date stands (OD-27 (a)).
    */
   chAccountsNextDue?: CivilDate | null
+  /**
+   * What HMRC returned for the client, per service (07 §27.1, "What the
+   * engine is given"): facts only, with no timestamps and no period keys, so
+   * the same answer from HMRC always gives the same deadlines. Left out or
+   * null, the rules alone are used.
+   */
+  hmrc?: HmrcDeadlineFacts | null
+}
+
+// ── HMRC's facts (07 §27.1, §27.3, §27.4) ───────────────────────────────────
+
+/**
+ * Where a feed from HMRC stands. `stopped` is a feed that is no longer
+ * updated (the setting off, the environment switched, authorisation lost,
+ * the VRN changed): its last accepted obligations are still given, frozen
+ * (OD-48), and the rules project only beyond its last period end.
+ */
+export const HMRC_FEED_STATES = ['ok', 'stale', 'stopped', 'not_authorised', 'insolvent', 'not_found', 'not_enrolled', 'no_obligations'] as const
+export type HmrcFeedState = (typeof HMRC_FEED_STATES)[number]
+
+/**
+ * One obligation as HMRC returned it, without its period key. `marker`
+ * carries the two keys that mean something: `final` for `9999` (ceasing to
+ * trade: a real final return, which ends the projection) and `outside` for
+ * `0000` (transactions outside a period: stored by the sync, never a
+ * deadline).
+ */
+export interface HmrcObligation {
+  start: CivilDate
+  end: CivilDate
+  due: CivilDate
+  status: 'open' | 'fulfilled'
+  /** The day HMRC received the return, when fulfilled. */
+  received: CivilDate | null
+  marker?: 'final' | 'outside' | null
+}
+
+export interface HmrcFeed {
+  state: HmrcFeedState
+  /** The window fetched in full in one accepted run; null means never remove anything for lack of an obligation. */
+  complete: DateRange | null
+  obligations: readonly HmrcObligation[]
+}
+
+/** HMRC's feeds by service. Income Tax joins with P8.80. */
+export interface HmrcDeadlineFacts {
+  vat?: HmrcFeed | null
 }
 
 export interface DeadlineOccurrence {
@@ -586,6 +638,79 @@ const ordinal = (n: number): string => {
 
 const rule = (name: string): string => `${name}@${DEADLINE_RULES_VERSION}`
 
+/** What a VAT period's dates make it: a standard quarter of a stagger, a calendar month, a year, or none of these. */
+export type VatCadence = '1' | '2' | '3' | 'monthly' | 'annual' | 'irregular'
+
+/** The shape of one period, from its start and end alone. */
+function vatPeriodShape(o: { start: CivilDate; end: CivilDate }): VatCadence {
+  const end = parseCivilDate(o.end)
+  if (!end || !parseCivilDate(o.start) || compareDates(o.start, o.end) > 0) return 'irregular'
+  const monthEnd = o.end === endOfMonth(o.end)
+  if (monthEnd && o.start === startOfMonth(o.end)) return 'monthly'
+  if (monthEnd && o.start === startOfMonth(addMonths(o.end, -2))) return (['1', '2', '3'] as const)[end.month % 3]!
+  const days = daysBetween(o.start, o.end)
+  if (days >= 350 && days <= 380) return 'annual'
+  return 'irregular'
+}
+
+/** A client's own obligations from HMRC, in period order: `0000` left out (never a deadline), one per period end. */
+function hmrcPeriods(feed: HmrcFeed | null | undefined): HmrcObligation[] {
+  if (!feed) return []
+  const seen = new Set<CivilDate>()
+  const out: HmrcObligation[] = []
+  const usable = feed.obligations.filter((o) => o.marker !== 'outside' && parseCivilDate(o.start) && parseCivilDate(o.end) && parseCivilDate(o.due))
+  for (const o of [...usable].sort((a, b) => compareDates(a.end, b.end) || compareDates(a.start, b.start) || compareDates(a.due, b.due))) {
+    if (seen.has(o.end)) continue
+    seen.add(o.end)
+    out.push(o)
+  }
+  return out
+}
+
+/**
+ * The VAT periods HMRC's obligations show (07 §27.3), read from the latest
+ * period back: two or more standard quarters of one stagger give it, two or
+ * more calendar months give monthly, a year gives annual, and periods of
+ * any other shape (4-4-5 calendars, a short first period as the latest)
+ * give irregular. Null when they can't tell: no periods, or a single
+ * quarter or month. `0000` is left out; a `9999` period counts by its dates.
+ */
+export function inferVatCadence(obligations: readonly HmrcObligation[]): VatCadence | null {
+  const periods = hmrcPeriods({ state: 'ok', complete: null, obligations })
+  if (!periods.length) return null
+  const latest = vatPeriodShape(periods[periods.length - 1]!)
+  if (latest === 'irregular' || latest === 'annual') return latest
+  let run = 0
+  for (let i = periods.length - 1; i >= 0 && vatPeriodShape(periods[i]!) === latest; i -= 1) run += 1
+  return run >= 2 ? latest : null
+}
+
+/**
+ * The stagger the rules project VAT at beyond HMRC's horizon: the record's
+ * while HMRC's periods agree with it (or there is no HMRC data), HMRC's
+ * inferred cadence when the record is blank or contradicts it, and none for
+ * irregular periods, for annual accounting while connected (07 §27.4), or
+ * when a single HMRC period can't confirm the record.
+ */
+function vatProjectionStagger(f: DeadlineFacts, periods: readonly HmrcObligation[]): VatStagger | null {
+  if (!periods.length) return f.vatStagger
+  const cadence = inferVatCadence(periods)
+  if (cadence === 'irregular' || cadence === 'annual') return null
+  if (cadence) return cadence
+  // One period: the record stands only when that period is of its shape.
+  const only = vatPeriodShape(periods[periods.length - 1]!)
+  return f.vatStagger && f.vatStagger === only ? f.vatStagger : null
+}
+
+/** 'VAT return for 1 Jul 2026 to 30 Sep 2026: due 7 Nov 2026 (HMRC's record)', built only from HMRC's fields. */
+function hmrcVatBasis(o: HmrcObligation): string {
+  const annual = vatPeriodShape(o) === 'annual'
+  const usual = annual ? vatAnnualReturnDue(o.end) : vatReturnDue(o.end)
+  const what = o.marker === 'final' ? 'Final VAT return (ceasing to trade)' : annual ? 'Annual VAT return' : 'VAT return'
+  const differs = usual !== o.due ? `; the usual ${annual ? '2 months' : '1 month and 7 days'} gives ${d(usual)}` : ''
+  return `${what} for ${d(o.start)} to ${d(o.end)}: due ${d(o.due)} (HMRC’s record)${differs}`
+}
+
 /**
  * Every deadline a client's services and registers give, for periods ending
  * within `range`: the period, the day it opens, the due date and the
@@ -716,12 +841,53 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
     }
   }
 
-  // VAT.
+  // VAT: HMRC's periods up to its horizon (the latest period end it
+  // returned), and the rules beyond it, at the stagger (07 §27.1).
   const vat = serviceOf(f, 'vat')
-  if (vat && f.vatStagger) {
-    if (f.vatStagger === 'annual') {
+  const feed = f.hmrc?.vat ?? null
+  const hmrc = vat ? hmrcPeriods(feed) : []
+  const horizon = hmrc.length ? hmrc[hmrc.length - 1]!.end : null
+  const finalEnd = hmrc.find((o) => o.marker === 'final')?.end ?? null
+  for (const o of hmrc) {
+    if (!inRange(o.end, range)) continue
+    push(
+      {
+        kind: 'vat_return',
+        periodEnd: o.end,
+        periodStart: o.start,
+        taxYear: null,
+        source: '',
+        dueDate: o.due,
+        opensOn: o.start,
+        basis: hmrcVatBasis(o),
+        rule: rule('vat.hmrc'),
+        ...(o.status === 'fulfilled' && o.received && parseCivilDate(o.received) ? { doneOn: o.received } : {})
+      },
+      vat
+    )
+  }
+  /**
+   * Whether the rules may give the VAT period ending `end` (opening on
+   * `opensOn`): never after a final return; beyond the horizon always; up
+   * to it only for a live feed, and then only outside HMRC's knowledge (no
+   * HMRC period within 10 days of it, and not inside the window fetched in
+   * full). A stopped feed's rules project only beyond its last period end.
+   */
+  const ruleMay = (end: CivilDate, opensOn: CivilDate): boolean => {
+    if (finalEnd && compareDates(end, finalEnd) > 0) return false
+    if (!horizon || compareDates(end, horizon) > 0) return true
+    if (feed?.state === 'stopped') return false
+    if (hmrc.some((o) => Math.abs(daysBetween(o.end, end)) <= 10)) return false
+    const w = feed?.complete
+    return !(w && compareDates(opensOn, w.from) >= 0 && compareDates(end, w.to) <= 0)
+  }
+  const stagger = vat ? vatProjectionStagger(f, hmrc) : null
+  if (vat && stagger) {
+    if (stagger === 'annual') {
       if (f.yearEnd) {
         for (const end of yearEndsIn(f.yearEnd, range)) {
+          const opensOn = dayAfterPreviousYearEnd(end, f.yearEnd)
+          if (!ruleMay(end, opensOn)) continue
           push(
             {
               kind: 'vat_return',
@@ -730,7 +896,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
               taxYear: null,
               source: '',
               dueDate: vatAnnualReturnDue(end),
-              opensOn: dayAfterPreviousYearEnd(end, f.yearEnd),
+              opensOn,
               basis: `Annual VAT return for the year ending ${d(end)} (the VAT year taken as the client’s year end): 2 months after the year end`,
               rule: rule('vat.annual.2m')
             },
@@ -739,9 +905,11 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
         }
       }
     } else {
-      const monthly = f.vatStagger === 'monthly'
-      const months = f.vatStagger === 'monthly' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : VAT_MONTHS[f.vatStagger]
+      const monthly = stagger === 'monthly'
+      const months = stagger === 'monthly' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : VAT_MONTHS[stagger]
       for (const end of monthEndsIn(months, range)) {
+        const opensOn = startOfMonth(monthly ? end : addMonths(end, -2))
+        if (!ruleMay(end, opensOn)) continue
         push(
           {
             kind: 'vat_return',
@@ -750,10 +918,10 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
             taxYear: null,
             source: '',
             dueDate: vatReturnDue(end),
-            opensOn: startOfMonth(monthly ? end : addMonths(end, -2)),
+            opensOn,
             basis: monthly
               ? `VAT return for the month ending ${d(end)}: 1 month and 7 days after the month end`
-              : `VAT return for the quarter ending ${d(end)}: 1 month and 7 days after the quarter end (${VAT_STAGGER_WORDS[f.vatStagger as '1' | '2' | '3']})`,
+              : `VAT return for the quarter ending ${d(end)}: 1 month and 7 days after the quarter end (${VAT_STAGGER_WORDS[stagger as '1' | '2' | '3']}${stagger !== f.vatStagger ? ', as HMRC’s periods show' : ''})`,
             rule: rule('vat.1m7d')
           },
           vat
@@ -936,8 +1104,11 @@ export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
     }
   }
   if (has('vat')) {
-    if (!f.vatStagger) out.push({ service: 'vat', kind: 'vat_return', need: 'Add the VAT periods (the stagger) to the client’s record to work out the VAT return deadlines.', fix: 'record' })
-    else if (f.vatStagger === 'annual' && !f.yearEnd) out.push({ service: 'vat', kind: 'vat_return', need: 'Add the year end to the client’s record: an annual VAT return is taken to follow it.', fix: 'record' })
+    // HMRC's periods stand in for a blank stagger (07 §27.4); offering to save it is the sync's.
+    const fromHmrc = hmrcPeriods(f.hmrc?.vat).length > 0
+    if (!f.vatStagger) {
+      if (!fromHmrc) out.push({ service: 'vat', kind: 'vat_return', need: 'Add the VAT periods (the stagger) to the client’s record to work out the VAT return deadlines.', fix: 'record' })
+    } else if (f.vatStagger === 'annual' && !f.yearEnd && !fromHmrc) out.push({ service: 'vat', kind: 'vat_return', need: 'Add the year end to the client’s record: an annual VAT return is taken to follow it.', fix: 'record' })
   }
   if (has('self_assessment') && !(f.type === 'individual' || f.type === 'sole_trader')) {
     out.push({
