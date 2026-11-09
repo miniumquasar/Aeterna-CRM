@@ -53,11 +53,57 @@
  *   - filed and not-needed rows (other than retired ones brought back),
  *     imported and manual rows are never changed, but for a historic
  *     successor put back on the worklist.
+ *
+ * With HMRC (07 §27.1, §27.4, §36.8; P8.55), for a client whose facts carry
+ * an HMRC feed (a connected client; its feed's kinds are the synced kinds):
+ *   - HMRC's periods (rule `*.hmrc@…`) are matched to the stored rows by
+ *     slot (matchSlots): the same kind with the nearest period end within
+ *     ±10 days, the exact key first, one to one; for Self Assessment the
+ *     slot is the tax year; manual and retired rows only on the exact key;
+ *     a `0000` obligation is never a period, so never matched;
+ *   - each period then gives one of §27.4's outcomes: insert (open whatever
+ *     its due date; filed back to 24 months), adopt (the row on its key takes
+ *     HMRC's values, history cleared), rekey (a generated row in its slot
+ *     moves onto HMRC's period end), supersede (an imported row in its slot
+ *     is closed as not needed and HMRC's row is added), file (an open row in
+ *     the slot of a received return is closed as filed on HMRC's received
+ *     date), or a flag (hmrc_manual_slot, hmrc_still_open,
+ *     hmrc_open_not_needed, hmrc_received_not_needed);
+ *   - an open row of a synced kind that no HMRC period takes, up to HMRC's
+ *     horizon (or any row whose rule is `*.hmrc@…`), is removed or flagged
+ *     for lack of an obligation only when its whole period lies inside the
+ *     window fetched in full: a rule-made row is removed (retired when
+ *     touched), an HMRC row is flagged hmrc_obligation_withdrawn and kept,
+ *     an imported or manual row is flagged hmrc_no_obligation; outside the
+ *     window it is left as it is;
+ *   - a `stopped` (or not authorised) feed is frozen: no insert, update,
+ *     close or removal of HMRC rows or of any row up to the horizon is
+ *     planned, each open HMRC row is flagged hmrc_feed_stopped, and the
+ *     existing `hmrc:` flags are kept (`hmrc.frozen`);
+ *   - the breaker counts the destructive steps on the synced kinds and on
+ *     HMRC rows (close, file, supersede, remove, retire, rekey or move, and
+ *     a due date moved later by more than 7 days) and marks the client held
+ *     over 2 of them, or when every open row of a synced kind would be
+ *     removed or superseded; applyFacts holds only the counted steps;
+ *   - a change of rule alone is counted as reversioned, as for the rules.
+ * A client with no HMRC feed is planned exactly as before (`hmrc` null).
  */
 import type { DeadlineStatus } from '../contracts/compliance'
+import { isEnglandWalesBankHoliday } from './bank-holidays'
 import { isNoLongerClient, type ClientStanding } from './client-status'
-import { addDays, addMonths, addYears, compareDates, daysBetween, formatCivilDate, type CivilDate } from './dates'
-import { DEADLINE_KIND_INFO, deadlineOccurrences, deadlinePeriod, doneWord, type DeadlineFacts, type DeadlineKind, type DeadlineOccurrence } from './deadlines'
+import { addDays, addMonths, addYears, compareDates, dayOfWeek, daysBetween, formatCivilDate, isCivilDate, type CivilDate } from './dates'
+import {
+  DEADLINE_KIND_INFO,
+  deadlineOccurrences,
+  deadlinePeriod,
+  doneWord,
+  inferVatCadence,
+  type DeadlineFacts,
+  type DeadlineKind,
+  type DeadlineOccurrence,
+  type HmrcFeed,
+  type HmrcFeedState
+} from './deadlines'
 
 /** New deadlines are added when due no more than this many days ago (but a closed row's successor, straight after the close)… */
 export const CREATE_LOOKBACK_DAYS = 31
@@ -72,7 +118,7 @@ const RANGE_AHEAD_MONTHS = 42
 export const WITHIN_YEAR_ONLY: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>(['vat_return', 'cis_return', 'mtd_update'])
 
 /** Why a deadline was added, as the client's audit entry names it: (a) due within the year, (b) its period has started, (c) the next after the latest closed one. */
-export type DeadlineInsertReason = 'due_within_year' | 'period_started' | 'next_after_closed'
+export type DeadlineInsertReason = 'due_within_year' | 'period_started' | 'next_after_closed' | 'hmrc_outstanding' | 'hmrc_received'
 
 /** The note on a deadline a register shows as done. */
 export const REGISTER_DONE_NOTE = 'Recorded on the workplace pension register.'
@@ -105,6 +151,8 @@ export interface StoredDeadline {
   linkedBy: readonly string[]
   /** Kept as history: open with no known outcome, hidden from the open lists (0503_deadline_historic). Left out, a live row. */
   historic?: boolean
+  /** The day it was filed, when it is; read for HMRC's filing grace (hmrc_still_open). Left out, the due date stands in. */
+  doneOn?: CivilDate | null
 }
 
 /** A row a person or HMRC has just closed (filed, paid or marked not needed), and the day it was. */
@@ -178,6 +226,14 @@ export type DeadlineStep =
   | { action: 'reinstate'; id: number }
   /** A deadline added, and the rule it was added under. */
   | ({ action: 'insert'; reason: DeadlineInsertReason } & NewDeadline)
+  /** An open row on the key of an open HMRC period: HMRC's five values are written, and it is no longer historic when `clearHistoric`. Origin, assignee and note are kept. */
+  | ({ action: 'adopt'; id: number; clearHistoric: boolean } & RuleValues)
+  /** An open generated row in the slot of an open HMRC period with another end: moved onto HMRC's period end with HMRC's five values, keeping its id and assignee, and no longer historic. */
+  | ({ action: 'rekey'; id: number; periodEnd: CivilDate; clearHistoric: boolean } & RuleValues)
+  /** An open imported row in the slot of an open HMRC period with another end: closed as not needed with this reason (HMRC's row is added beside it). */
+  | { action: 'supersede'; id: number; reason: string }
+  /** An open row in the slot of a return HMRC received: filed on the received date, by nobody, with this note, no longer historic, and its notifications marked done. */
+  | { action: 'file'; id: number; doneOn: CivilDate; note: string; clearHistoric: boolean }
 
 export interface DeadlinePlanCounts {
   /** Deadlines put on the open list: added, or brought back. */
@@ -221,6 +277,57 @@ export interface DeadlinePlanAudit {
   revived?: string[]
   /** Historic rows put back on the worklist; left out when there are none. */
   reinstated?: string[]
+  /** Imported rows replaced by HMRC's record of the period; left out when there are none. */
+  superseded?: string[]
+  /** Open rows closed as filed because HMRC received the return; left out when there are none. */
+  filed?: string[]
+}
+
+/** A data issue the plan asks applyFacts to raise (prefix `hmrc:<clientId>:`), from 07 §27.4. */
+export type HmrcFlagCode =
+  | 'hmrc_manual_slot'
+  | 'hmrc_still_open'
+  | 'hmrc_open_not_needed'
+  | 'hmrc_received_not_needed'
+  | 'hmrc_no_obligation'
+  | 'hmrc_obligation_withdrawn'
+  | 'hmrc_feed_stopped'
+
+export interface HmrcFlag {
+  code: HmrcFlagCode
+  severity: 'info' | 'warning' | 'error'
+  /** The stored row it is about. */
+  deadlineId: number
+  kind: DeadlineKind
+  periodEnd: CivilDate
+  /** What the person sees, from 07 §27.4. */
+  message: string
+}
+
+/** The circuit breaker's count for one client (07 §27.1). */
+export interface DeadlineBreaker {
+  /** Destructive steps on the synced kinds and on HMRC rows. */
+  destructive: number
+  /** The indexes (in `steps`) of the steps it counts: the ones a held plan holds. */
+  counted: number[]
+  /** Whether the client is held: more than 2 destructive steps, or every open row of a synced kind removed or superseded. */
+  held: boolean
+  /** Why it is held, in words; null when it is not. */
+  why: string | null
+}
+
+/** What HMRC's feed made of the plan, for a connected client. */
+export interface HmrcPlan {
+  /** The kinds HMRC feeds for the client. */
+  synced: DeadlineKind[]
+  /** The feed is stopped: HMRC rows are kept as they are, and the existing `hmrc:` flags are neither raised again nor resolved. */
+  frozen: boolean
+  flags: HmrcFlag[]
+  breaker: DeadlineBreaker
+  /** Open rows closed as filed on HMRC's received date. */
+  filed: number
+  /** Imported rows replaced by HMRC's record. */
+  superseded: number
 }
 
 export interface DeadlinePlan {
@@ -228,6 +335,8 @@ export interface DeadlinePlan {
   counts: DeadlinePlanCounts
   /** The audit entry's content; null when nothing changes but rules' versions, and then nothing is written for the client. */
   audit: DeadlinePlanAudit | null
+  /** HMRC's part, for a client whose facts carry an HMRC feed; null for any other client, which never passes through the breaker. */
+  hmrc: HmrcPlan | null
 }
 
 /** The key a stored row and a rule's deadline are matched on. */
@@ -381,29 +490,405 @@ function additions(input: DeadlinePlanInput, occurrences: readonly DeadlineOccur
   return { reasons, reinstate }
 }
 
+// ── HMRC (07 §27.1, §27.4; P8.55) ───────────────────────────────────────────
+
+/** A slot reaches this many days either side of HMRC's period end: VAT quarter ends are at least 89 days apart and month ends 28, so a match never jumps to the neighbouring period. */
+export const SLOT_DAYS = 10
+/** HMRC's received returns are added as filed for periods ending up to this many months ago (the history start, OD-40). */
+export const HMRC_HISTORY_MONTHS = 24
+/** A due date moved later by more than this many days is a destructive step for the breaker. */
+export const BREAKER_LATER_DAYS = 7
+/** A client is held when its plan has more than this many destructive steps. */
+export const BREAKER_MAX_STEPS = 2
+
+/** The kinds whose slot is the tax year, not the nearest period end. */
+const TAX_YEAR_SLOTS: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>(['self_assessment'])
+/** Feeds that are frozen: nothing HMRC confirmed changes, and nothing is removed. */
+const FROZEN_STATES: ReadonlySet<HmrcFeedState> = new Set<HmrcFeedState>(['stopped', 'not_authorised'])
+/** Feeds whose obligations are still used, but under which nothing is removed or flagged for lack of an obligation. */
+const NO_REMOVAL_STATES: ReadonlySet<HmrcFeedState> = new Set<HmrcFeedState>(['insolvent', 'not_found'])
+
+/** Whether a rule is one of HMRC's ('vat.hmrc@2026.12'); a retired one ('retired:vat.hmrc@…') is not. */
+export const isHmrcRule = (rule: string): boolean => /^[a-z0-9_.]*\.hmrc@/.test(rule)
+
+/**
+ * Which stored row each of HMRC's periods takes (07 §27.1, *Slots*): the
+ * same kind and source, the exact key first, then the nearest period end
+ * within ±10 days (for Self Assessment, the same tax year), one to one, the
+ * closest pairs first (then the row read first, then HMRC's order). Manual
+ * and retired rows are matched only on the exact key. Gives each matched
+ * period's index its row's index.
+ */
+export function matchSlots(periods: readonly Pick<DeadlineOccurrence, 'kind' | 'periodEnd' | 'source' | 'taxYear'>[], rows: readonly StoredDeadline[]): Map<number, number> {
+  const pairs: Array<{ period: number; row: number; rank: number; days: number }> = []
+  periods.forEach((o, period) => {
+    rows.forEach((s, row) => {
+      if (s.kind !== o.kind || s.source !== o.source) return
+      if (deadlineKey(s) === deadlineKey(o)) return void pairs.push({ period, row, rank: 0, days: 0 })
+      if (s.origin === 'manual' || isRetired(s)) return
+      if (TAX_YEAR_SLOTS.has(o.kind)) {
+        if (o.taxYear && s.taxYear === o.taxYear) pairs.push({ period, row, rank: 1, days: 0 })
+        return
+      }
+      const days = Math.abs(daysBetween(s.periodEnd, o.periodEnd))
+      if (days <= SLOT_DAYS) pairs.push({ period, row, rank: 1, days })
+    })
+  })
+  pairs.sort((a, b) => a.rank - b.rank || a.days - b.days || a.row - b.row || a.period - b.period)
+  const out = new Map<number, number>()
+  const taken = new Set<number>()
+  for (const p of pairs) {
+    if (out.has(p.period) || taken.has(p.row)) continue
+    out.set(p.period, p.row)
+    taken.add(p.row)
+  }
+  return out
+}
+
+/** The months one period of the feed lasts, for a row with no start: HMRC's cadence, else the record's stagger, else a year (the longest, so the safest). */
+function periodMonths(feed: HmrcFeed, facts: DeadlineFacts): number {
+  const cadence = inferVatCadence(feed.obligations) ?? facts.vatStagger
+  if (cadence === 'monthly') return 1
+  if (cadence === '1' || cadence === '2' || cadence === '3') return 3
+  return 12
+}
+
+/**
+ * Whether a stored row's whole period lies inside the window fetched in
+ * full (07 §27.1): its start on or after `from` (for a row with no start,
+ * its end at least one period length after `from`), and its end on or
+ * before `to`. Safe whether HMRC filters on a period's start, end or
+ * overlap (A4 h).
+ */
+export function insideWindow(s: Pick<StoredDeadline, 'periodStart' | 'periodEnd'>, window: { from: CivilDate; to: CivilDate } | null, months: number): boolean {
+  if (!window || compareDates(s.periodEnd, window.to) > 0) return false
+  if (s.periodStart) return compareDates(s.periodStart, window.from) >= 0
+  return compareDates(s.periodEnd, addMonths(window.from, months)) >= 0
+}
+
+/** The last day of HMRC's filing grace for a return filed on `filedOn`: the end of the second working day after it (weekends and England and Wales bank holidays skipped; 07 §27.4). */
+export function filingGraceEnds(filedOn: CivilDate): CivilDate {
+  let day = filedOn
+  for (let working = 0; working < 2; ) {
+    day = addDays(day, 1)
+    const weekday = dayOfWeek(day)
+    if (weekday !== 0 && weekday !== 6 && !isEnglandWalesBankHoliday(day)) working += 1
+  }
+  return day
+}
+
+/** 'Replaced by HMRC’s record of this period (1 Jan 2026–31 Mar 2026)'. */
+const supersededReason = (o: DeadlineOccurrence): string => `Replaced by HMRC’s record of this period (${formatCivilDate(o.periodStart ?? o.opensOn)}–${formatCivilDate(o.periodEnd)})`
+/** The note on a row HMRC shows as received. */
+export const hmrcReceivedNote = (received: CivilDate): string => `HMRC shows this return received on ${formatCivilDate(received)}.`
+
+/** A row closed as filed because HMRC received its return, in the audit and the counts. */
+const filedBy =
+  (d: { kind: DeadlineKind; periodEnd: CivilDate; periodStart?: CivilDate | null; taxYear?: string | null; dueDate: CivilDate }) =>
+  (a: AuditLists, c: Tally): void => {
+    a.filed.push(describe(d))
+    c.filed += 1
+  }
+
+/** The values of a stored row the rules' values are compared with. */
+const storedValues = (s: StoredDeadline): RuleValues => ({ dueDate: s.dueDate, basis: s.basis, rule: s.rule, periodStart: s.periodStart, taxYear: s.taxYear })
+
+/** What HMRC's feed decides for a connected client, before the rules plan the rest. */
+interface HmrcDecisions {
+  /** Steps on rows and periods HMRC's feed decides, in the order they run. */
+  steps: Array<{ step: DeadlineStep; record: (a: AuditLists, c: Tally) => void }>
+  /** Stored rows the rules must leave alone: HMRC's feed decided them (or left them as they are). */
+  handled: Set<number>
+  /** HMRC's periods: left out of what the rules add, remove or move. */
+  periods: Set<DeadlineOccurrence>
+  flags: HmrcFlag[]
+}
+
+/** The audit lists, as planDeadlineChanges fills them. */
+interface AuditLists {
+  added: DeadlinePlanAudit['added']
+  removed: string[]
+  changed: DeadlinePlanAudit['changed']
+  moved: NonNullable<DeadlinePlanAudit['moved']>
+  retired: string[]
+  reinstated: string[]
+  revived: string[]
+  superseded: string[]
+  filed: string[]
+}
+
+/** The counts, with HMRC's two of its own. */
+type Tally = DeadlinePlanCounts & { filed: number; superseded: number }
+
+function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: readonly DeadlineOccurrence[], rulesGive: ReadonlySet<string>): HmrcDecisions {
+  const { today, stored, facts } = input
+  const kind: DeadlineKind = 'vat_return'
+  const out: HmrcDecisions = { steps: [], handled: new Set(), periods: new Set(), flags: [] }
+  const frozen = FROZEN_STATES.has(feed.state)
+  const ends = feed.obligations.filter((o) => o.marker !== 'outside' && isCivilDate(o.end)).map((o) => o.end)
+  const horizon = ends.length ? ends.reduce((a, b) => (compareDates(a, b) >= 0 ? a : b)) : null
+  const periods = occurrences.filter((o) => o.kind === kind && isHmrcRule(o.rule))
+  for (const o of periods) out.periods.add(o)
+  const rows = stored.filter((s) => s.kind === kind)
+  const flag = (s: StoredDeadline, code: HmrcFlagCode, severity: HmrcFlag['severity'], message: string): void => {
+    out.flags.push({ code, severity, deadlineId: s.id, kind: s.kind, periodEnd: s.periodEnd, message })
+  }
+  const upToHorizon = (s: StoredDeadline): boolean => horizon !== null && compareDates(s.periodEnd, horizon) <= 0
+
+  if (frozen) {
+    // OD-48: HMRC rows, and every row up to the horizon, are kept as they are.
+    for (const s of rows) {
+      if (!isHmrcRule(s.rule) && !upToHorizon(s)) continue
+      if (isRetired(s)) continue
+      out.handled.add(s.id)
+      if (s.status === 'open' && isHmrcRule(s.rule)) flag(s, 'hmrc_feed_stopped', 'warning', 'HMRC is no longer updating this client. Keep, file or mark each period not needed.')
+    }
+    return out
+  }
+
+  const historyStart = addMonths(today, -HMRC_HISTORY_MONTHS)
+  const slots = matchSlots(periods, rows)
+  const matchedRows = new Set<number>()
+  const add = (o: DeadlineOccurrence): void => {
+    const received = o.doneOn ?? null
+    if (received && compareDates(o.periodEnd, historyStart) < 0) return
+    const reason: DeadlineInsertReason = received ? 'hmrc_received' : 'hmrc_outstanding'
+    out.steps.push({
+      step: {
+        action: 'insert',
+        reason,
+        kind: o.kind,
+        periodEnd: o.periodEnd,
+        periodStart: o.periodStart,
+        taxYear: o.taxYear,
+        source: o.source,
+        dueDate: o.dueDate,
+        basis: o.basis,
+        rule: o.rule,
+        status: received ? 'filed' : 'open',
+        assigneeId: input.client.assignedTo,
+        doneOn: received,
+        note: received ? hmrcReceivedNote(received) : null
+      },
+      record: (a, c) => {
+        a.added.push({ deadline: describe(o), reason })
+        c.added += 1
+      }
+    })
+  }
+
+  periods.forEach((o, i) => {
+    const index = slots.get(i)
+    const s = index === undefined ? undefined : rows[index]
+    if (!s) {
+      // A manual row near HMRC's period is never moved: flagged, and HMRC's row is added beside it.
+      for (const m of rows) {
+        if (m.origin !== 'manual' || m.status !== 'open' || Math.abs(daysBetween(m.periodEnd, o.periodEnd)) > SLOT_DAYS) continue
+        flag(m, 'hmrc_manual_slot', 'warning', `HMRC’s record of this period is ${formatCivilDate(o.periodStart ?? o.opensOn)}–${formatCivilDate(o.periodEnd)}; keep this row or mark it not needed.`)
+        out.handled.add(m.id)
+      }
+      add(o)
+      return
+    }
+    matchedRows.add(s.id)
+    out.handled.add(s.id)
+    const received = o.doneOn ?? null
+    const v = ruleValues(o)
+    if (isRetired(s)) {
+      out.steps.push({
+        step: { action: 'revive', id: s.id, ...v },
+        record: (a, c) => {
+          a.revived.push(describe(o))
+          c.added += 1
+          c.revived += 1
+        }
+      })
+      if (received) out.steps.push({ step: { action: 'file', id: s.id, doneOn: received, note: hmrcReceivedNote(received), clearHistoric: false }, record: filedBy(o) })
+      return
+    }
+    if (s.status === 'filed') {
+      if (received) return
+      const graceEnds = filingGraceEnds(s.doneOn ?? s.dueDate)
+      if (compareDates(today, o.dueDate) > 0 && compareDates(today, graceEnds) > 0) {
+        flag(s, 'hmrc_still_open', 'warning', `Marked filed here on ${formatCivilDate(s.doneOn ?? s.dueDate)}, but HMRC still shows this return outstanding. Check the submission.`)
+      }
+      return
+    }
+    if (s.status === 'not_needed') {
+      if (received) flag(s, 'hmrc_received_not_needed', 'info', `HMRC received a return for this period on ${formatCivilDate(received)}.`)
+      else flag(s, 'hmrc_open_not_needed', 'error', 'HMRC expects this return.')
+      return
+    }
+    // An open row in HMRC's slot.
+    if (received) {
+      out.steps.push({ step: { action: 'file', id: s.id, doneOn: received, note: hmrcReceivedNote(received), clearHistoric: !!s.historic }, record: filedBy(s) })
+      return
+    }
+    if (s.periodEnd === o.periodEnd) {
+      const before = storedValues(s)
+      const sameButRule = v.dueDate === before.dueDate && v.basis === before.basis && v.periodStart === before.periodStart && v.taxYear === before.taxYear
+      if (sameButRule && v.rule === before.rule && !s.historic) return
+      out.steps.push({
+        step: { action: 'adopt', id: s.id, clearHistoric: !!s.historic, ...v },
+        record: (a, c) => {
+          if (sameButRule) c.reversioned += 1
+          else {
+            a.changed.push({ deadline: describe(o), before: { due_date: s.dueDate, basis: s.basis }, after: { due_date: o.dueDate, basis: o.basis } })
+            c.updated += 1
+          }
+          if (s.historic) {
+            a.reinstated.push(describe(o))
+            c.added += 1
+            c.reinstated += 1
+          }
+        }
+      })
+      return
+    }
+    if (s.origin === 'generated') {
+      out.steps.push({
+        step: { action: 'rekey', id: s.id, periodEnd: o.periodEnd, clearHistoric: !!s.historic, ...v },
+        record: (a, c) => {
+          a.moved.push({
+            deadline: describe(o),
+            before: { period_end: s.periodEnd, due_date: s.dueDate, basis: s.basis },
+            after: { period_end: o.periodEnd, due_date: o.dueDate, basis: o.basis }
+          })
+          c.updated += 1
+          c.moved += 1
+        }
+      })
+      return
+    }
+    // An imported row on another end (a 4-4-5 period recorded at the month end): replaced, and HMRC's row added.
+    out.steps.push({
+      step: { action: 'supersede', id: s.id, reason: supersededReason(o) },
+      record: (a, c) => {
+        a.superseded.push(describe(s))
+        c.superseded += 1
+      }
+    })
+    add(o)
+  })
+
+  // Open rows no HMRC period takes: up to the horizon, or HMRC's own rows anywhere.
+  const months = periodMonths(feed, facts)
+  const mayRemove = !NO_REMOVAL_STATES.has(feed.state)
+  for (const s of rows) {
+    if (s.status !== 'open' || matchedRows.has(s.id) || out.handled.has(s.id)) continue
+    const hmrcRow = isHmrcRule(s.rule)
+    if (!hmrcRow && (!upToHorizon(s) || rulesGive.has(deadlineKey(s)))) continue
+    out.handled.add(s.id)
+    if (!mayRemove || !insideWindow(s, feed.complete, months)) continue
+    if (hmrcRow) {
+      flag(s, 'hmrc_obligation_withdrawn', 'warning', 'HMRC no longer lists this period. Check before filing.')
+    } else if (s.origin === 'generated') {
+      const because = touchedBecause(s, input.client, today)
+      if (because) {
+        out.steps.push({
+          step: { action: 'retire', id: s.id, rule: `${RETIRED_RULE_PREFIX}${s.rule}`, reason: retiredReason(because) },
+          record: (a, c) => {
+            a.retired.push(describe(s))
+            c.removed += 1
+            c.retired += 1
+          }
+        })
+      } else {
+        out.steps.push({
+          step: { action: 'remove', id: s.id },
+          record: (a, c) => {
+            a.removed.push(describe(s))
+            c.removed += 1
+          }
+        })
+      }
+    } else {
+      flag(s, 'hmrc_no_obligation', 'warning', 'HMRC has no return for this period: mark it not needed, or check the VAT number.')
+    }
+  }
+  return out
+}
+
+/**
+ * The breaker's count (07 §27.1): the destructive steps on the synced kinds
+ * and on HMRC rows (close, file, supersede, remove, retire, rekey or move,
+ * and a due date moved later by more than 7 days), and whether the client
+ * is held.
+ */
+function countBreaker(steps: readonly DeadlineStep[], stored: readonly StoredDeadline[], synced: ReadonlySet<DeadlineKind>): DeadlineBreaker {
+  const byId = new Map(stored.map((s) => [s.id, s]))
+  const counted: number[] = []
+  const gone = new Map<DeadlineKind, number>()
+  steps.forEach((step, index) => {
+    if (step.action === 'insert' || step.action === 'reinstate') return
+    const s = byId.get(step.id)
+    if (!s || !(synced.has(s.kind) || isHmrcRule(s.rule))) return
+    let destructive: boolean
+    switch (step.action) {
+      case 'close':
+      case 'file':
+      case 'supersede':
+      case 'remove':
+      case 'retire':
+      case 'rekey':
+      case 'move':
+        destructive = true
+        break
+      default:
+        destructive = daysBetween(s.dueDate, step.dueDate) > BREAKER_LATER_DAYS
+    }
+    if (!destructive) return
+    counted.push(index)
+    if (step.action === 'remove' || step.action === 'retire' || step.action === 'supersede') gone.set(s.kind, (gone.get(s.kind) ?? 0) + 1)
+  })
+  const emptied = [...synced].filter((kind) => {
+    const open = stored.filter((s) => s.kind === kind && s.status === 'open').length
+    return open > 0 && (gone.get(kind) ?? 0) >= open
+  })
+  const why =
+    counted.length > BREAKER_MAX_STEPS
+      ? `${counted.length} destructive changes to HMRC’s deadlines, more than ${BREAKER_MAX_STEPS}`
+      : emptied.length
+        ? `every open ${listWords(emptied.map((k) => DEADLINE_KIND_INFO[k].label))} would be removed or replaced`
+        : null
+  return { destructive: counted.length, counted, held: why !== null, why }
+}
+
 /** 'filed on 31 Oct 2026', 'paid on 1 Jan 2027', 'marked not needed on 3 Nov 2026': how the row just closed was closed. */
 const closedWords = (row: StoredDeadline, on: CivilDate): string => `${row.status === 'filed' ? doneWord(row.kind) : 'marked not needed'} on ${formatCivilDate(on)}`
 
 /** The plan that brings one client's stored deadlines in line with its facts (see the top of this file). */
 export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   const steps: DeadlineStep[] = []
-  const counts: DeadlinePlanCounts = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 }
-  if (isNoLongerClient(input.client)) return { steps, counts, audit: null }
+  const tally: Tally = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0, filed: 0, superseded: 0 }
+  const { filed: _filed, superseded: _superseded, ...noCounts } = tally
+  if (isNoLongerClient(input.client)) return { steps, counts: noCounts, audit: null, hmrc: null }
   const { today, stored } = input
+  const counts = tally
+  const feed = input.facts.hmrc?.vat ?? null
 
-  const openGenerated = stored.filter((s) => s.origin === 'generated' && s.status === 'open')
-  const retired = stored.filter(isRetired)
+  const allOpenGenerated = stored.filter((s) => s.origin === 'generated' && s.status === 'open')
+  const allRetired = stored.filter(isRetired)
   const justClosed = input.closed ? stored.find((s) => s.id === input.closed!.id && isClosed(s)) : undefined
   let from = addYears(today, -RANGE_LOOKBACK_YEARS)
   let to = addMonths(today, RANGE_AHEAD_MONTHS)
-  for (const s of [...openGenerated, ...retired]) {
+  for (const s of [...allOpenGenerated, ...allRetired]) {
     if (compareDates(s.periodEnd, from) < 0) from = s.periodEnd
     if (compareDates(s.periodEnd, to) > 0) to = s.periodEnd
   }
   if (justClosed && compareDates(justClosed.periodEnd, from) < 0) from = justClosed.periodEnd
-  const occurrences = deadlineOccurrences(input.facts, { from, to })
+  // An open HMRC obligation is planned however long ago it was due (07 §27.4).
+  for (const o of feed?.obligations ?? []) if (o.status === 'open' && isCivilDate(o.end) && compareDates(o.end, from) < 0) from = o.end
+  const everything = deadlineOccurrences(input.facts, { from, to })
+
+  // HMRC's feed decides its periods and the rows up to its horizon first; the rules plan the rest as before.
+  const ruleKeys = new Set(everything.filter((o) => !isHmrcRule(o.rule)).map(deadlineKey))
+  const hmrc = feed ? decideHmrc(input, feed, everything, ruleKeys) : null
+  const occurrences = hmrc ? everything.filter((o) => !hmrc.periods.has(o)) : everything
+  const openGenerated = hmrc ? allOpenGenerated.filter((s) => !hmrc.handled.has(s.id)) : allOpenGenerated
+  const retired = hmrc ? allRetired.filter((s) => !hmrc.handled.has(s.id)) : allRetired
   const byKey = new Map<string, DeadlineOccurrence>(occurrences.map((o) => [deadlineKey(o), o]))
-  const storedKeys = new Set(stored.map(deadlineKey))
+  const storedKeys = new Set([...stored.map(deadlineKey), ...[...(hmrc?.periods ?? [])].map(deadlineKey)])
 
   // What the rules would add, then which of the open rows they no longer give move onto it.
   const closing = new Set([...openGenerated, ...retired].filter((s) => byKey.get(deadlineKey(s))?.doneOn).map((s) => s.id))
@@ -421,6 +906,13 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   const retiredNow: string[] = []
   const revived: string[] = []
   const reinstated: string[] = []
+  const superseded: string[] = []
+  const filedByHmrc: string[] = []
+  const lists: AuditLists = { added, removed, changed, moved, retired: retiredNow, reinstated, revived, superseded, filed: filedByHmrc }
+  for (const { step, record } of hmrc?.steps ?? []) {
+    steps.push(step)
+    record(lists, tally)
+  }
 
   const closeIfDone = (id: number, o: DeadlineOccurrence): void => {
     if (!o.doneOn) return
@@ -509,22 +1001,36 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
     counts.added += 1
   }
 
-  if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister)) return { steps, counts, audit: null }
+  const { filed, superseded: replaced, ...planCounts } = tally
+  const hmrcPlan: HmrcPlan | null = hmrc
+    ? {
+        synced: ['vat_return'],
+        frozen: FROZEN_STATES.has(feed!.state),
+        flags: hmrc.flags,
+        breaker: countBreaker(steps, stored, new Set<DeadlineKind>(['vat_return'])),
+        filed,
+        superseded: replaced
+      }
+    : null
+  if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister || filed || replaced)) return { steps, counts: planCounts, audit: null, hmrc: hmrcPlan }
   const newlyAdded = counts.added - counts.revived - counts.reinstated
   const summary = [
     newlyAdded ? `added ${newlyAdded}` : null,
     counts.revived ? `brought back ${counts.revived} that apply again` : null,
     counts.reinstated && justClosed ? `brought ${counts.reinstated} back to the worklist: the previous period was ${closedWords(justClosed, input.closed!.on)}` : null,
+    counts.reinstated && !justClosed ? `brought ${counts.reinstated} back to the worklist by HMRC` : null,
     counts.removed - counts.retired ? `removed ${counts.removed - counts.retired} that no longer applied` : null,
     counts.retired ? `kept ${counts.retired} that no longer applied as not needed` : null,
     counts.updated ? `moved ${counts.updated}` : null,
-    counts.closedByRegister ? `closed ${counts.closedByRegister} the pension register shows as done` : null
+    counts.closedByRegister ? `closed ${counts.closedByRegister} the pension register shows as done` : null,
+    filed ? `closed ${filed} HMRC shows as received` : null,
+    replaced ? `replaced ${replaced} with HMRC’s record of the period` : null
   ]
     .filter(Boolean)
     .join(', ')
   return {
     steps,
-    counts,
+    counts: planCounts,
     audit: {
       summary,
       added,
@@ -533,7 +1039,10 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
       ...(moved.length ? { moved } : {}),
       ...(retiredNow.length ? { retired: retiredNow } : {}),
       ...(revived.length ? { revived } : {}),
-      ...(reinstated.length ? { reinstated } : {})
-    }
+      ...(reinstated.length ? { reinstated } : {}),
+      ...(superseded.length ? { superseded } : {}),
+      ...(filedByHmrc.length ? { filed: filedByHmrc } : {})
+    },
+    hmrc: hmrcPlan
   }
 }
