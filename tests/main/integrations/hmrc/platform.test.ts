@@ -44,6 +44,7 @@ import {
   isHmrcApiUrl,
   makerAndModel,
   mayOpenInBrowser,
+  PAYMENT_PAGE,
   readOrMakeDeviceId,
   regValue,
   setHmrcPlatform,
@@ -69,40 +70,48 @@ describe('the browser allow-list', () => {
     expect(mayOpenInBrowser(authorise('production'))).toBe(true)
   })
 
-  it('opens HMRC’s own payment page, in either environment', () => {
-    const www = new URL(HMRC_PROFILES.production.authorizeUrl).origin
-    const testWww = new URL(HMRC_PROFILES.sandbox.authorizeUrl).origin
-    expect(mayOpenInBrowser(`${www}/pay/initiate-journey?traceId=12345678`)).toBe(true)
-    expect(mayOpenInBrowser(`${testWww}/pay/initiate-journey?traceId=12345678`)).toBe(true)
+  it('opens HMRC’s own payment page, the one its Initiate payment documentation names for both environments', () => {
+    expect(PAYMENT_PAGE).toEqual({ host: 'tax.gov.uk', pathPrefix: '/payments/start/' })
+    expect(mayOpenInBrowser('https://tax.gov.uk/payments/start/jhdugiuygdwuygsxajvbh')).toBe(true)
+    expect(mayOpenInBrowser('https://TAX.GOV.UK/payments/start/a218f71d9bf2438e851c71d50866c2e9')).toBe(true)
+    expect(mayOpenInBrowser('https://tax.gov.uk/payments/start/abc?traceId=12345678')).toBe(true)
   })
 
-  it('refuses everything else', () => {
-    const www = new URL(HMRC_PROFILES.production.authorizeUrl).origin
-    const host = new URL(www).host
+  it('refuses the payment page’s path on a look-alike or another gov.uk host', () => {
+    const path = '/payments/start/jhdugiuygdwuygsxajvbh'
+    for (const host of ['tax.gov.uk.example.com', 'evil-tax.gov.uk', 'www.gov.uk', 'gov.uk', 'www.tax.gov.uk', 'pay.tax.gov.uk', 'tax.gov.uk.', 'test-tax.gov.uk', 'www.tax.service.gov.uk', 'test-www.tax.service.gov.uk']) {
+      expect(mayOpenInBrowser(`https://${host}${path}`), host).toBe(false)
+    }
+  })
+
+  it('refuses another path, plain HTTP, a port, credentials, a fragment or a disguised path on the payment page’s host', () => {
     for (const url of [
-      'https://www.gov.uk/',
-      `${www}/`,
-      `${www}/oauth/authorize/extra`,
-      `${www}/oauth/token`,
-      `${www}/pay`,
-      `${www}/pay/`,
-      `${www}/pay/../oauth/token`,
-      `${www}/pay/%2e%2e%2Foauth`,
-      `${www}/pay/x%2Fy`,
-      `${www}/pay/initiate-journey#fragment`,
-      `http://${host}/oauth/authorize`,
-      `https://${host}:8443/oauth/authorize`,
-      `https://someone:secret@${host}/oauth/authorize`,
-      `https://${host}.example.com/oauth/authorize`,
-      `https://evil.example.com/pay/initiate-journey`,
-      'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      `${HMRC_PROFILES.production.apiBase}/oauth/authorize`,
-      'mailto:someone@example.com',
-      'javascript:alert(1)',
-      'not a url',
-      ''
+      'https://tax.gov.uk/',
+      'https://tax.gov.uk/payments',
+      'https://tax.gov.uk/payments/start',
+      'https://tax.gov.uk/payments/start/',
+      'https://tax.gov.uk/payments/other/abc',
+      'https://tax.gov.uk/pay/initiate-journey',
+      'https://tax.gov.uk/oauth/authorize',
+      'https://tax.gov.uk/payments/start/../../oauth/token',
+      'https://tax.gov.uk/payments/start/%2e%2e/x',
+      'https://tax.gov.uk/payments/start/x%2Fy',
+      'https://tax.gov.uk/payments/start/x%5Cy',
+      'https://tax.gov.uk/payments/start/abc#fragment',
+      'http://tax.gov.uk/payments/start/abc',
+      'https://tax.gov.uk:443/payments/start/abc',
+      'https://tax.gov.uk:8443/payments/start/abc',
+      'https://someone:secret@tax.gov.uk/payments/start/abc'
     ]) {
       expect(mayOpenInBrowser(url), url).toBe(false)
+    }
+  })
+
+  it('no longer opens the undocumented `/pay/` path on the authorise hosts', () => {
+    for (const env of ['sandbox', 'production'] as const) {
+      const origin = new URL(HMRC_PROFILES[env].authorizeUrl).origin
+      expect(mayOpenInBrowser(`${origin}/pay/initiate-journey?traceId=12345678`)).toBe(false)
+      expect(mayOpenInBrowser(`${origin}/payments/start/abc`)).toBe(false)
     }
   })
 
