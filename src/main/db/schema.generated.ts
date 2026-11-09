@@ -1795,6 +1795,58 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'vat_returns',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'obligation_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'deadline_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box1_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box2_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box3_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box4_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box5_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box6_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box7_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box8_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box9_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'payload_sha256', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'declaration_version', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'confirmed_by', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'confirmed_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_approved_on', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_approval_method', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_approval_document_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'state', type: 'TEXT', notNull: true, default: "'sending'", primaryKey: 0 },
+      { name: 'processed_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'form_bundle_number', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'payment_indicator', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'charge_ref_number', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'refusal_code', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'NO ACTION' },
+      { columns: ['obligation_id'], table: 'vat_obligations', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'NO ACTION' },
+      { columns: ['deadline_id'], table: 'deadlines', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['confirmed_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'NO ACTION' },
+      { columns: ['client_approval_document_id'], table: 'documents', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'vat_returns_approval_document', unique: false, origin: 'index', columns: ['client_approval_document_id'], partial: true, sql: 'CREATE INDEX vat_returns_approval_document ON vat_returns(client_approval_document_id) WHERE client_approval_document_id IS NOT NULL' },
+      { name: 'vat_returns_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'confirmed_at'], partial: false, sql: 'CREATE INDEX vat_returns_client ON vat_returns(client_id, environment, confirmed_at)' },
+      { name: 'vat_returns_confirmed_by', unique: false, origin: 'index', columns: ['confirmed_by'], partial: false, sql: 'CREATE INDEX vat_returns_confirmed_by ON vat_returns(confirmed_by)' },
+      { name: 'vat_returns_deadline', unique: false, origin: 'index', columns: ['deadline_id'], partial: true, sql: 'CREATE INDEX vat_returns_deadline ON vat_returns(deadline_id) WHERE deadline_id IS NOT NULL' },
+      { name: 'vat_returns_obligation', unique: false, origin: 'index', columns: ['obligation_id', 'state'], partial: false, sql: 'CREATE INDEX vat_returns_obligation ON vat_returns(obligation_id, state)' },
+      { name: 'vat_returns_one_accepted', unique: true, origin: 'index', columns: ['obligation_id'], partial: true, sql: "CREATE UNIQUE INDEX vat_returns_one_accepted ON vat_returns(obligation_id) WHERE state = 'accepted'" },
+      { name: 'vat_returns_unsettled', unique: false, origin: 'index', columns: ['environment', 'state'], partial: true, sql: "CREATE INDEX vat_returns_unsettled ON vat_returns(environment, state) WHERE state IN ('sending', 'unknown')" }
+    ]
+  },
+  {
     name: 'vault_keys',
     strict: true,
     withoutRowid: false,
@@ -2922,6 +2974,39 @@ export interface VatPenaltiesRow {
   last_seen_at: string
 }
 
+/** A row of `vat_returns`. */
+export interface VatReturnsRow {
+  id: number
+  environment: string
+  client_id: number
+  obligation_id: number
+  deadline_id: number | null
+  box1_pence: number
+  box2_pence: number
+  box3_pence: number
+  box4_pence: number
+  box5_pence: number
+  box6_pence: number
+  box7_pence: number
+  box8_pence: number
+  box9_pence: number
+  payload_sha256: string
+  declaration_version: string
+  confirmed_by: number
+  confirmed_at: string
+  client_approved_on: string
+  client_approval_method: string
+  client_approval_document_id: number | null
+  state: string
+  processed_at: string | null
+  form_bundle_number: string | null
+  payment_indicator: string | null
+  charge_ref_number: string | null
+  refusal_code: string | null
+  created_at: string
+  updated_at: string
+}
+
 /** A row of `vault_keys`. */
 export interface VaultKeysRow {
   version: number
@@ -3018,6 +3103,7 @@ export interface Tables {
   vat_obligations: VatObligationsRow
   vat_payments: VatPaymentsRow
   vat_penalties: VatPenaltiesRow
+  vat_returns: VatReturnsRow
   vault_keys: VaultKeysRow
   wip_entries: WipEntriesRow
 }

@@ -16,5 +16,6 @@ import { migration1215VatLiabilities } from './1215_vat_liabilities'
 import { migration1216VatPayments } from './1216_vat_payments'
 import { migration1217VatPenalties } from './1217_vat_penalties'
 import { migration1218VatCustomerInfo } from './1218_vat_customer_info'
+import { migration1219VatReturns } from './1219_vat_returns'
 
-export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog, migration1212HmrcRelationships, migration1213HmrcInvitations, migration1214VatObligations, migration1215VatLiabilities, migration1216VatPayments, migration1217VatPenalties, migration1218VatCustomerInfo]
+export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog, migration1212HmrcRelationships, migration1213HmrcInvitations, migration1214VatObligations, migration1215VatLiabilities, migration1216VatPayments, migration1217VatPenalties, migration1218VatCustomerInfo, migration1219VatReturns]
