@@ -464,12 +464,25 @@ export class LicenceService {
   /**
    * The SHA-256 hex of the canonical licence key that applies now, for
    * HMRC's Gov-Vendor-License-IDs header (07 §26.4, C7.9), or null on the
-   * trial before any key is entered. Only the hash leaves the service,
-   * never the key.
+   * trial before any key is entered. Only the hash leaves the service for
+   * the headers; the key itself goes to one place only, main's HMRC
+   * settings, through activeKeyText (gate.ts, currentLicenceKey).
    */
   activeKeyHash(now: Date = this.now()): string | null {
     const key = this.activeKey(now)
     return key ? createHash('sha256').update(key.canonical, 'utf8').digest('hex') : null
+  }
+
+  /**
+   * The canonical text of the licence key that applies now (the one
+   * activeKeyHash hashes), the form the vendor's tool seals an HMRC block
+   * to and openHmrcBlock opens it against (OD-32 (a), C7.1a), or null on
+   * the trial before any key is entered. Its one caller is main's HMRC
+   * settings (enterLicenceSecret, through gate.ts's currentLicenceKey); it
+   * is never sent to the renderer, logged or audited.
+   */
+  activeKeyText(now: Date = this.now()): string | null {
+    return this.activeKey(now)?.canonical ?? null
   }
 
   /**

@@ -5,7 +5,8 @@
  * in src/shared/contracts/licence.ts keeps open; the other settings are
  * refused); the title bar, About, reports and export file names use
  * licenceHolder() and licensedFileName(); the HMRC fraud-prevention headers
- * use currentLicenceHash().
+ * use currentLicenceHash(); main's HMRC settings, alone, use
+ * currentLicenceKey() to open the HMRC block delivered with the licence.
  */
 import { licensedFileName as fileNameFor } from '@shared/contracts/licence'
 import { todayInLondon } from '@shared/domain/dates'
@@ -28,11 +29,23 @@ export function licenceHolder(): string | null {
 /**
  * The SHA-256 hex of the licence key that applies now, for HMRC's
  * Gov-Vendor-License-IDs header, or null on the trial before any key is
- * entered (and before start-up step 5). The key itself never leaves the
- * licence service.
+ * entered (and before start-up step 5). The key itself leaves the licence
+ * service only through currentLicenceKey, for main's HMRC settings.
  */
 export function currentLicenceHash(): string | null {
   return licenceService()?.activeKeyHash() ?? null
+}
+
+/**
+ * The licence key that applies now, in its canonical form, for main's HMRC
+ * settings only: enterLicenceSecret opens the HMRC block against it
+ * (OD-32 (a), C7.1a). Null on the trial before any key is entered, and
+ * before start-up step 5. It is never sent to the renderer, logged or
+ * audited; anything else that needs to name the key uses
+ * currentLicenceHash.
+ */
+export function currentLicenceKey(): string | null {
+  return licenceService()?.activeKeyText() ?? null
 }
 
 /**
