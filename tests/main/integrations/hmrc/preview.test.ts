@@ -1,0 +1,278 @@
+/**
+ * HMRC's suggestions for a client's file, and the identity confirmation
+ * (P8.62; 07 §27.3, §27.1; OD-40, OD-49). HMRC's rows are written straight
+ * into the tables as the sync would leave them, every VAT number made up;
+ * nothing reaches HMRC or the network. The suggestions are checked pure
+ * first, then read from the tables, and a preview is shown to write
+ * nothing: applying is a person's step, one previewed change at a time.
+ */
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { HmrcObligation } from '@shared/domain/deadlines'
+import { vatFingerprint } from '@main/integrations/hmrc'
+import {
+  applyHmrcSuggestion,
+  confirmPreviewedIdentity,
+  hmrcSuggestions,
+  previewHmrcIdentity,
+  previewHmrcUpdates,
+  type ItsaYearStatus,
+  type SuggestionFacts
+} from '@main/integrations/hmrc/preview'
+import { NOW, TODAY, manager, partner, practice, staff, type Practice } from '../../compliance/helpers'
+
+const VRN = '100000001'
+
+const q = (start: string, end: string, extra: Partial<HmrcObligation> = {}): HmrcObligation => ({ start, end, due: end, status: 'fulfilled', received: end, ...extra })
+
+/** Stagger 2: quarters ending July and October. */
+const STAGGER_2 = [q('2026-02-01', '2026-04-30'), q('2026-05-01', '2026-07-31')]
+const MONTHLY = [q('2026-08-01', '2026-08-31'), q('2026-09-01', '2026-09-30')]
+const ANNUAL = [q('2025-04-01', '2026-03-31')]
+/** A 4-4-5 calendar: periods that are no stagger's quarters. */
+const IRREGULAR = [q('2026-01-04', '2026-04-03'), q('2026-04-04', '2026-07-03')]
+
+type FactsIn = Partial<Omit<SuggestionFacts, 'record'>> & { record?: Partial<SuggestionFacts['record']> }
+
+const facts = (o: FactsIn = {}): SuggestionFacts => ({
+  vatService: true,
+  mtdIncomeTax: null,
+  obligations: [],
+  info: null,
+  itsa: [],
+  ...o,
+  record: { vatStagger: null, vatScheme: null, vatRegisteredOn: null, mtdVat: true, ...o.record }
+})
+const suggest = (o: FactsIn = {}) => hmrcSuggestions(facts(o), TODAY)
+const one = (id: string, o: FactsIn = {}) => suggest(o).find((s) => s.id === id)
+
+describe('HMRC’s suggestions for the record (P8.62, pure)', () => {
+  it('suggests stagger 1, 2 or 3 from two or more quarters sharing an end month, offering to fill a blank one', () => {
+    expect(one('vatStagger', { obligations: STAGGER_2 })).toMatchObject({ kind: 'fill', problem: null, from: null, value: '2', action: 'Set VAT periods to stagger 2' })
+    expect(one('vatStagger', { obligations: [q('2026-04-01', '2026-06-30'), q('2026-07-01', '2026-09-30')] })?.value).toBe('1')
+    expect(one('vatStagger', { obligations: [q('2026-03-01', '2026-05-31'), q('2026-06-01', '2026-08-31')] })?.value).toBe('3')
+  })
+
+  it('gives the plan problem vat_stagger_conflict when the record disagrees, and nothing when it agrees', () => {
+    expect(one('vatStagger', { obligations: STAGGER_2, record: { vatStagger: '1' } })).toMatchObject({
+      kind: 'change',
+      problem: 'vat_stagger_conflict',
+      value: '2',
+      action: 'Set VAT periods to stagger 2',
+      message: 'The record has stagger 1, but HMRC’s periods show stagger 2.'
+    })
+    expect(one('vatStagger', { obligations: STAGGER_2, record: { vatStagger: '2' } })).toBeUndefined()
+  })
+
+  it('suggests monthly from calendar months and annual from one year-long period, the year end worked out from it', () => {
+    expect(one('vatStagger', { obligations: MONTHLY })).toMatchObject({ value: 'monthly', action: 'Set VAT periods to monthly' })
+    const annual = one('vatStagger', { obligations: ANNUAL, record: { vatStagger: '1' } })
+    expect(annual).toMatchObject({ value: 'annual', problem: 'vat_stagger_conflict', action: 'Set VAT periods to annual' })
+    // The year end is shown, never part of the value written.
+    expect(annual?.to).toBe('Annual return, year ending 31 March')
+  })
+
+  it('suggests nothing from irregular periods, a single quarter, or none', () => {
+    expect(one('vatStagger', { obligations: IRREGULAR })).toBeUndefined()
+    expect(one('vatStagger', { obligations: [STAGGER_2[1]!] })).toBeUndefined()
+    expect(one('vatStagger')).toBeUndefined()
+  })
+
+  it('offers HMRC’s registration date for a blank one and warns of a different one', () => {
+    const info = { registeredOn: '2019-04-01', frsCategory: null, frsStartDate: null }
+    expect(one('vatRegisteredOn', { info })).toMatchObject({ kind: 'fill', value: '2019-04-01', to: '1 Apr 2019' })
+    expect(one('vatRegisteredOn', { info, record: { vatRegisteredOn: '2019-05-01' } })).toMatchObject({ kind: 'warning', from: '1 May 2019', to: '1 Apr 2019', value: '2019-04-01' })
+    expect(one('vatRegisteredOn', { info, record: { vatRegisteredOn: '2019-04-01' } })).toBeUndefined()
+  })
+
+  it('suggests the Flat Rate Scheme only over a blank or standard scheme, flags any other, and reminds of the first-year discount', () => {
+    const info = { registeredOn: '2026-01-15', frsCategory: 'Retailing food', frsStartDate: '2026-01-15' }
+    const blank = one('vatScheme', { info })
+    expect(blank).toMatchObject({ kind: 'fill', value: 'flat_rate', action: 'Set the VAT scheme to Flat Rate Scheme' })
+    expect(blank?.reminder).toContain('1% off its flat rate percentage')
+    expect(blank?.reminder).toContain('until 14 Jan 2027')
+    expect(one('vatScheme', { info, record: { vatScheme: 'standard' } })).toMatchObject({ kind: 'change', from: 'Standard', value: 'flat_rate' })
+    const flagged = one('vatScheme', { info, record: { vatScheme: 'cash_accounting' } })
+    expect(flagged).toMatchObject({ kind: 'flag', action: null, value: null })
+    expect(flagged?.reminder).toContain('1% off')
+    expect(one('vatScheme', { info, record: { vatScheme: 'flat_rate' } })).toBeUndefined()
+    expect(one('vatScheme', { info: { ...info, frsCategory: null, frsStartDate: null } })).toBeUndefined()
+  })
+
+  it('suggests mtd_vat from obligations returned at all, and Add the VAT service when it is off', () => {
+    expect(one('mtdVat', { obligations: STAGGER_2, record: { mtdVat: false } })).toMatchObject({ value: 1 })
+    expect(one('mtdVat', { obligations: STAGGER_2 })).toBeUndefined()
+    expect(one('mtdVat', { obligations: [q('2026-01-01', '2026-03-31', { marker: 'outside' })], record: { mtdVat: false } })).toBeUndefined()
+    expect(one('vatService', { obligations: MONTHLY, vatService: false })).toMatchObject({
+      problem: 'vat_service_off',
+      message: 'HMRC has VAT returns for this client but the VAT service is off.',
+      action: 'Add the VAT service',
+      value: 'monthly'
+    })
+    expect(one('vatService', { obligations: MONTHLY })).toBeUndefined()
+  })
+
+  it('suggests the MTD for Income Tax service on from 6 April for MTD years, and off for years without quarterly updates', () => {
+    const itsa = (status: ItsaYearStatus['status'], taxYear = '2026-27'): ItsaYearStatus[] => [{ taxYear, status }]
+    expect(one('mtdIncomeTax', { itsa: itsa('mtd_mandated') })).toMatchObject({ from: 'Off', value: '2026-04-06' })
+    expect(one('mtdIncomeTax', { itsa: [{ taxYear: '2026-27', status: 'annual' }, { taxYear: '2027-28', status: 'mtd_voluntary' }] })?.value).toBe('2027-04-06')
+    expect(one('mtdIncomeTax', { itsa: itsa('mtd_mandated'), mtdIncomeTax: { id: 1, startsOn: '2026-04-06' } })).toBeUndefined()
+    // Next year exempt: the service ends the day before it.
+    expect(one('mtdIncomeTax', { itsa: [{ taxYear: '2026-27', status: 'mtd_mandated' }, { taxYear: '2027-28', status: 'mtd_exempt' }], mtdIncomeTax: { id: 1, startsOn: '2026-04-06' } })).toMatchObject({
+      from: 'On',
+      value: '2027-04-05'
+    })
+    // This year without quarterly updates, and the service began in it: off.
+    for (const status of ['annual', 'mtd_exempt', 'digitally_exempt', 'dormant', 'no_status'] as const) {
+      expect(one('mtdIncomeTax', { itsa: itsa(status), mtdIncomeTax: { id: 1, startsOn: '2026-04-06' } })).toMatchObject({ value: null, to: 'Off' })
+    }
+    // Past years say nothing.
+    expect(one('mtdIncomeTax', { itsa: itsa('mtd_mandated', '2025-26') })).toBeUndefined()
+  })
+})
+
+describe('Previewing and applying HMRC’s suggestions, and the identity confirmation (P8.62)', () => {
+  let p: Practice
+  let alder: number
+  const at = NOW.toISOString()
+  const environment = 'production' as const
+
+  const relationship = (clientId: number): void => {
+    p.db
+      .prepare(
+        `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at)
+         VALUES (?, ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?, ?)`
+      )
+      .run(environment, clientId, vatFingerprint(VRN), at, at, at)
+  }
+  const obligations = (clientId: number, list: Array<[string, string, string]>): void => {
+    const insert = p.db.prepare(
+      `INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, received_on, period_key, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 'open', NULL, ?, ?, ?)`
+    )
+    for (const [key, start, end] of list) insert.run(environment, clientId, start, end, end, key, at, at)
+  }
+  const info = (clientId: number, o: { registered?: string | null; frs?: string | null; name?: string | null } = {}): void => {
+    p.db
+      .prepare(
+        `INSERT INTO vat_customer_info (environment, client_id, effective_registration_date, frs_category, frs_start_date, business_name, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`
+      )
+      .run(environment, clientId, o.registered ?? null, o.frs ?? null, o.name === undefined ? 'ALDER BAKERIES LIMITED' : o.name, at, at)
+  }
+  const client = (id: number) => p.db.prepare('SELECT name, vat_stagger, vat_scheme, vat_registered_on, mtd_vat FROM clients WHERE id = ?').get(id)
+  const services = (id: number) => p.db.prepare('SELECT service, frequency, starts_on, ends_on, active FROM client_services WHERE client_id = ? ORDER BY id').all(id)
+  const auditCount = (): number => (p.db.prepare('SELECT count(*) AS n FROM audit_log').get() as { n: number }).n
+  const preview = (actor = staff, itsa: ItsaYearStatus[] = []) => previewHmrcUpdates(p.db, actor, { environment, clientId: alder, now: NOW, itsa })
+  const confirm = (actor = manager, businessName = 'ALDER BAKERIES LIMITED') => confirmPreviewedIdentity(p.db, actor, { environment, clientId: alder, businessName, now: NOW })
+
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { vatNumber: `GB ${VRN}`, vatStagger: '1', assignedToId: staff.id }, ['vat'])
+    relationship(alder)
+    obligations(alder, [
+      ['26B1', '2026-02-01', '2026-04-30'],
+      ['26B2', '2026-05-01', '2026-07-31']
+    ])
+    info(alder, { registered: '2019-04-01', frs: 'Retailing food' })
+  })
+
+  it('previews without writing anything, for a member of staff on their own client', () => {
+    const before = { audit: auditCount(), client: client(alder), services: services(alder) }
+    const r = preview()
+    expect(r.identityConfirmed).toBe(false)
+    expect(r.suggestions.map((s) => s.id)).toEqual(['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat'])
+    expect(r.suggestions[0]).toMatchObject({ problem: 'vat_stagger_conflict', value: '2' })
+    previewHmrcIdentity(p.db, staff, { environment, clientId: alder })
+    expect({ audit: auditCount(), client: client(alder), services: services(alder) }).toEqual(before)
+  })
+
+  it('shows the business name HMRC returns, and lets only a manager or partner confirm it', () => {
+    const shown = previewHmrcIdentity(p.db, staff, { environment, clientId: alder })
+    expect(shown).toMatchObject({ clientName: expect.stringContaining('Alder Bakeries Ltd'), hmrcBusinessName: 'ALDER BAKERIES LIMITED', namesMatch: true, confirmed: false, canConfirm: false })
+    expect(shown.reason).toBe('Only a manager or partner can confirm the business HMRC returns.')
+    expect(() => confirm(staff)).toThrow(/manager or partner/)
+    expect(previewHmrcIdentity(p.db, manager, { environment, clientId: alder })).toMatchObject({ canConfirm: true, reason: null })
+  })
+
+  it('confirms the identity only for the name shown, audited, and never writes the name to the record', () => {
+    expect(() => confirm(manager, 'SOMEONE ELSE LTD')).toThrow(/different business name/)
+    expect(p.audit('hmrc.confirmIdentity')).toHaveLength(0)
+    const r = confirm(manager)
+    expect(r).toMatchObject({ confirmed: true, canConfirm: false })
+    expect(p.audit('hmrc.confirmIdentity')).toHaveLength(1)
+    expect((client(alder) as { name: string }).name).toBe('Alder Bakeries Ltd')
+    // Confirming again changes nothing.
+    confirm(manager)
+    expect(p.audit('hmrc.confirmIdentity')).toHaveLength(1)
+  })
+
+  it('says why an identity can’t be confirmed yet', () => {
+    p.db.prepare('DELETE FROM vat_customer_info').run()
+    expect(previewHmrcIdentity(p.db, partner, { environment, clientId: alder }).reason).toMatch(/refresh from HMRC/)
+    p.db.prepare('DELETE FROM hmrc_relationships').run()
+    expect(previewHmrcIdentity(p.db, partner, { environment, clientId: alder }).reason).toMatch(/authorisation/)
+  })
+
+  it('applies nothing before the identity is confirmed', () => {
+    expect(() => applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatStagger', value: '2' })).toThrow(/Confirm that the business/)
+    expect(client(alder)).toMatchObject({ vat_stagger: '1' })
+  })
+
+  it('applies one previewed change as the person’s own, audited, and nothing else', () => {
+    confirm()
+    const before = client(alder) as Record<string, unknown>
+    const r = applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatStagger', value: '2' })
+    expect(client(alder)).toEqual({ ...before, vat_stagger: '2' })
+    expect(r.suggestions.map((s) => s.id)).toEqual(['vatRegisteredOn', 'vatScheme', 'mtdVat'])
+    expect(p.audit('hmrc.applySuggestion')).toEqual([expect.objectContaining({ summary: 'Applied HMRC’s suggestion: Set VAT periods to stagger 2', client_id: alder })])
+    expect(p.audit('clients.update').at(-1)?.summary).toBeTruthy()
+  })
+
+  it('refuses a value other than the one previewed, and a flag', () => {
+    confirm()
+    expect(() => applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatStagger', value: '3' })).toThrow(/look at the suggestions again/)
+    p.db.prepare(`UPDATE clients SET vat_scheme = 'cash_accounting' WHERE id = ?`).run(alder)
+    expect(preview().suggestions.find((s) => s.id === 'vatScheme')).toMatchObject({ kind: 'flag', action: null })
+    expect(() => applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatScheme', value: null })).toThrow(/look at the suggestions again/)
+    expect(client(alder)).toMatchObject({ vat_stagger: '1', vat_scheme: 'cash_accounting' })
+    expect(p.audit('hmrc.applySuggestion')).toHaveLength(0)
+  })
+
+  it('applies the registration date, the scheme and mtd_vat, each on its own', () => {
+    confirm()
+    applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatRegisteredOn', value: '2019-04-01' })
+    expect(client(alder)).toMatchObject({ vat_registered_on: '2019-04-01', vat_scheme: null, mtd_vat: 0 })
+    applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatScheme', value: 'flat_rate' })
+    expect(client(alder)).toMatchObject({ vat_scheme: 'flat_rate', mtd_vat: 0 })
+    applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'mtdVat', value: 1 })
+    expect(client(alder)).toMatchObject({ mtd_vat: 1, vat_stagger: '1' })
+    expect(p.audit('hmrc.applySuggestion')).toHaveLength(3)
+  })
+
+  it('adds the VAT service when HMRC has returns and it is off, never by itself', () => {
+    p.db.prepare(`UPDATE client_services SET active = 0 WHERE client_id = ?`).run(alder)
+    confirm()
+    expect(preview().suggestions.find((s) => s.id === 'vatService')).toMatchObject({ problem: 'vat_service_off', value: 'quarterly' })
+    expect(services(alder)).toEqual([expect.objectContaining({ service: 'vat', active: 0 })])
+    applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatService', value: 'quarterly' })
+    expect(services(alder)).toEqual([expect.objectContaining({ service: 'vat', active: 0 }), expect.objectContaining({ service: 'vat', frequency: 'quarterly', active: 1 })])
+    expect(preview().suggestions.find((s) => s.id === 'vatService')).toBeUndefined()
+  })
+
+  it('switches the MTD for Income Tax service on and off as HMRC’s status per year suggests', () => {
+    confirm()
+    const mandated: ItsaYearStatus[] = [{ taxYear: '2026-27', status: 'mtd_mandated' }]
+    expect(preview(staff, mandated).suggestions.find((s) => s.id === 'mtdIncomeTax')?.value).toBe('2026-04-06')
+    applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'mtdIncomeTax', value: '2026-04-06', itsa: mandated })
+    expect(services(alder).at(-1)).toMatchObject({ service: 'mtd_income_tax', frequency: 'quarterly', starts_on: '2026-04-06', active: 1 })
+    const exemptNext: ItsaYearStatus[] = [...mandated, { taxYear: '2027-28', status: 'mtd_exempt' }]
+    applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'mtdIncomeTax', value: '2027-04-05', itsa: exemptNext })
+    expect(services(alder).at(-1)).toMatchObject({ service: 'mtd_income_tax', ends_on: '2027-04-05', active: 1 })
+    expect(p.audit('hmrc.applySuggestion')).toHaveLength(2)
+  })
+
+  it('keeps a member of staff to their own clients', async () => {
+    const other = await p.client('Birch Joinery Ltd', { vatNumber: 'GB 200000002' }, [])
+    expect(() => previewHmrcUpdates(p.db, staff, { environment, clientId: other, now: NOW })).toThrow()
+    expect(() => previewHmrcIdentity(p.db, staff, { environment, clientId: other })).toThrow()
+    expect(previewHmrcUpdates(p.db, partner, { environment, clientId: other, now: NOW }).suggestions).toEqual([])
+  })
+})

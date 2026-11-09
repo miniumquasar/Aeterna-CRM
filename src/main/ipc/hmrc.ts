@@ -94,6 +94,26 @@
  * shared folder and powerMonitor's resume. hmrcSyncSchedule() hands the
  * running schedule to the `hmrcSync.*` channels (P8.63b).
  *
+ * `hmrcSync.*`, the client file's part (P8.62a; 07 §27.1, §27.3, §30.2,
+ * §30.7, OD-36, OD-40, OD-49), through integrations/hmrc/preview.ts and
+ * sync/facts.ts:
+ *
+ *   look        identity (the business name HMRC returns beside the record)
+ *               and suggestions (what HMRC's record suggests for the file;
+ *               writes nothing): staff for their own clients, managers and
+ *               partners for all.
+ *   apply       applySuggestion: one previewed change, as the person's own,
+ *               through the clients domain, only once the identity is
+ *               confirmed and only for the value shown; staff for their own
+ *               clients.
+ *   decide      confirmIdentity (only for the name shown; the name is never
+ *               written to the record) and chooseVatFiler (the client that
+ *               files for a VAT number more than one live client holds):
+ *               managers and partners.
+ *
+ * Every one of the writes is refused while the practice is read-only and is
+ * recorded in the audit log.
+ *
  * Removing a person (P8.46b; C9.6, C9.16): `vat_returns.confirmed_by` and
  * `hmrc_payment_journeys.started_by` name a person with no ON DELETE action,
  * so two person-link checks name those rows, in either environment, in the
@@ -112,12 +132,15 @@ import {
   HMRC_TEST_USER_TYPES,
   HMRC_VAT_SCENARIOS,
   HMRC_PAYMENT_REGIMES,
+  HMRC_SUGGESTION_IDS,
   type HmrcApiLogEntryInfo,
   type HmrcApiLogExportResult,
   type HmrcApiLogPage,
   type HmrcApiLogQuery,
   type HmrcAuthorisationRequestInfo,
   type HmrcClientAuthorisation,
+  type HmrcClientIdentity,
+  type HmrcClientSuggestions,
   type HmrcClientPayments,
   type HmrcClientVat,
   type HmrcConnectionInfo,
@@ -195,7 +218,8 @@ import {
 } from '../integrations/hmrc/relationships'
 import { clientId, clientSecret, currentEnvironment, enterLicenceSecret, readSettings, saveSettings } from '../integrations/hmrc/settings'
 import { checkClientVatNumber } from '../integrations/hmrc/vat-check-run'
-import { registerHmrcDeadlineFacts } from '../integrations/hmrc'
+import { nameVatFilingClient, registerHmrcDeadlineFacts } from '../integrations/hmrc'
+import { applyHmrcSuggestion, confirmPreviewedIdentity, previewHmrcIdentity, previewHmrcUpdates, type HmrcIdentityPreview, type HmrcUpdatePreview } from '../integrations/hmrc/preview'
 import { hmrcPlatform } from '../integrations/hmrc/platform'
 import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcSyncSchedule } from '../integrations/hmrc/sync/schedule'
 import { hmrcSyncFetch, leaseGuard, runLook } from '../integrations/hmrc/sync/service'
@@ -210,7 +234,7 @@ import {
   type SubmissionBlock,
   type VatReturnDeps
 } from '../integrations/hmrc/vat-return'
-import { UserFacingError } from './errors'
+import { conflict, invalid, isUserFacingError, UserFacingError } from './errors'
 import { oneOf, optionalBoolean, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredDate, requiredId, requiredInteger, requiredText } from './input'
 import { handle } from './registry'
 
@@ -1137,6 +1161,60 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
   })
 }
 
+// ── HMRC's suggestions, the identity and the shared VAT number ───────────────
+
+const SYNC_LOOK = 'see what HMRC holds for a client'
+
+/** The person may look at the client's HMRC record: staff for their own, managers and partners for all. */
+function syncClient(ctx: { db: Db; actor: Actor | null }, value: unknown): { actor: Actor; clientId: number } {
+  const actor = requireRole(ctx.actor, 'staff', SYNC_LOOK)
+  const id = requiredId(value, 'clientId', 'The client')
+  assertClientAccess(ctx.db, actor, id)
+  return { actor, clientId: id }
+}
+
+/** The suggestion's value as the person saw it: text, a whole number or nothing. */
+function suggestionValue(value: unknown): string | number | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'string' && value.length <= 100) return value
+  if (typeof value === 'number' && Number.isInteger(value)) return value
+  throw invalid('The suggestion’s value wasn’t one this screen shows.', 'value')
+}
+
+const suggestionsInfo = (p: HmrcUpdatePreview): HmrcClientSuggestions => ({
+  environment: p.environment,
+  clientId: p.clientId,
+  identityConfirmed: p.identityConfirmed,
+  suggestions: p.suggestions.map((s) => ({
+    id: s.id,
+    label: s.label,
+    kind: s.kind,
+    problem: s.problem,
+    from: s.from,
+    to: s.to,
+    message: s.message,
+    action: s.action,
+    value: s.value,
+    reminder: s.reminder
+  }))
+})
+
+const identityInfo = (p: HmrcIdentityPreview): HmrcClientIdentity => ({
+  environment: p.environment,
+  clientId: p.clientId,
+  clientName: p.clientName,
+  hmrcBusinessName: p.hmrcBusinessName,
+  seenAt: p.seenAt,
+  namesMatch: p.namesMatch,
+  confirmed: p.confirmed,
+  confirmedAt: p.confirmedAt,
+  canConfirm: p.canConfirm,
+  reason: p.reason
+})
+
+/** nameVatFilingClient's refusals, which it raises as plain errors, as their sentence. */
+const VAT_FILER_REFUSALS = new Set(['The client has no VAT number HMRC’s VAT (MTD) service takes.', 'Only a client the practice acts for now can file.', 'That client does not exist.'])
+
 // ── The handlers ─────────────────────────────────────────────────────────────
 
 export function registerHmrcHandlers(): void {
@@ -1715,5 +1793,43 @@ export function registerHmrcHandlers(): void {
     const vat = optionalOneOf(body.vat, HMRC_VAT_SCENARIOS, 'vat', 'The VAT scenario')
     runtimeFor(ctx.db).vatScenario = vat
     return scenarioInfo(ctx.db)
+  })
+
+  handle('hmrcSync.identity', (req, ctx) => {
+    const { actor, clientId: client } = syncClient(ctx, record(req).clientId)
+    return identityInfo(previewHmrcIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client }))
+  })
+
+  handle('hmrcSync.confirmIdentity', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'confirm the business HMRC returns')
+    const body = record(req)
+    const { clientId: client } = syncClient({ db: ctx.db, actor }, body.clientId)
+    const businessName = requiredText(body.businessName, 'businessName', 'The business name you were shown', { max: 200 })
+    return identityInfo(confirmPreviewedIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, businessName, now: ctx.now() }))
+  })
+
+  handle('hmrcSync.chooseVatFiler', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'choose the client that files')
+    const { clientId: client } = syncClient({ db: ctx.db, actor }, record(req).clientId)
+    try {
+      nameVatFilingClient(ctx.db, actor, { clientId: client, now: ctx.now() })
+    } catch (err) {
+      if (!isUserFacingError(err) && err instanceof Error && VAT_FILER_REFUSALS.has(err.message)) throw conflict(err.message, 'clientId')
+      throw err
+    }
+    return { filingClientId: client, message: `${clientLabel(ctx.db, client)} now files for its VAT number; any other client with the same number is flagged as a VAT group member.` }
+  })
+
+  handle('hmrcSync.suggestions', (req, ctx) => {
+    const { actor, clientId: client } = syncClient(ctx, record(req).clientId)
+    return suggestionsInfo(previewHmrcUpdates(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, now: ctx.now() }))
+  })
+
+  handle('hmrcSync.applySuggestion', (req, ctx) => {
+    const body = record(req)
+    const { actor, clientId: client } = syncClient(ctx, body.clientId)
+    const id = oneOf(body.id, HMRC_SUGGESTION_IDS, 'id', 'The suggestion')
+    const value = suggestionValue(body.value)
+    return suggestionsInfo(applyHmrcSuggestion(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, now: ctx.now(), id, value }))
   })
 }

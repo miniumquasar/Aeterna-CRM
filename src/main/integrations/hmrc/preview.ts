@@ -1,0 +1,586 @@
+/**
+ * What HMRC's record suggests for a client's file, and the identity
+ * confirmation (07 §27.3, §27.1 *Identity: one VRN, one client*; OD-40,
+ * OD-49; C10.12, P8.62). Nothing here is written automatically: each change
+ * is previewed, applied by a person, and audited.
+ *
+ *   hmrcSuggestions(facts, today)
+ *       Pure: what HMRC's periods, its VAT customer information and the
+ *       Income Tax status per year suggest for the record, each with what the
+ *       record holds now, what HMRC suggests, and the action a person takes:
+ *         vatStagger       two or more standard quarters of one stagger
+ *                          suggest stagger 1, 2 or 3, calendar months
+ *                          monthly, one year-long period annual (the VAT
+ *                          year end worked out on the fly from HMRC's last
+ *                          annual period, never stored); irregular periods
+ *                          suggest nothing. A blank stagger is offered to
+ *                          fill; a different one is the plan problem
+ *                          `vat_stagger_conflict`, **Set VAT periods to
+ *                          stagger n**
+ *         vatRegisteredOn  HMRC's effective registration date: offered to
+ *                          fill a blank date; a different date is a warning
+ *         vatScheme        the Flat Rate Scheme: `flat_rate` offered only
+ *                          when the scheme is blank or standard, otherwise
+ *                          flagged; both carry the first-year 1% discount
+ *                          reminder
+ *         mtdVat           obligations returned at all suggest `mtd_vat = 1`
+ *         vatService       obligations with the VAT service off: the plan
+ *                          problem `vat_service_off`, **Add the VAT service**
+ *         mtdIncomeTax     the Income Tax status per tax year: MTD Mandated
+ *                          or Voluntary suggests the service on from 6 April
+ *                          of that year; Annual, MTD Exempt, Digitally
+ *                          Exempt, Dormant or No Status suggests it off
+ *
+ *   previewHmrcUpdates(db, actor, i)       the suggestions for one client,
+ *                                          read from the active rows; writes
+ *                                          nothing
+ *   applyHmrcSuggestion(db, actor, i, now) applies one previewed suggestion
+ *                                          through the clients domain (so the
+ *                                          record's own checks, audit and
+ *                                          change listeners run), only when
+ *                                          the preview still offers the same
+ *                                          value and the identity is
+ *                                          confirmed, and records
+ *                                          `hmrc.applySuggestion`
+ *   previewHmrcIdentity(db, actor, i)      the business name HMRC returns for
+ *                                          the client's VAT number beside the
+ *                                          client's own, and whether this
+ *                                          person may confirm it; writes
+ *                                          nothing
+ *   confirmPreviewedIdentity(db, actor, i) confirms it (confirmHmrcIdentity,
+ *                                          audited) only when HMRC still
+ *                                          returns the name the person saw;
+ *                                          the name is never written to the
+ *                                          record
+ *
+ * The Income Tax status is read from `itsa_status` once migration 1224
+ * (P8.71) lands; until then the caller passes the statuses in, and none
+ * suggests nothing.
+ */
+import { VAT_SCHEME_LABELS, VAT_STAGGER_LABELS, serviceLabel, type ServiceFrequency, type VatScheme, type VatStagger } from '@shared/contracts/clients'
+import { clientDisplayName } from '@shared/domain/client-status'
+import { addDays, addYears, compareDates, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { inferVatCadence, taxYearOf, taxYearStart, type HmrcObligation } from '@shared/domain/deadlines'
+import { roleAtLeast, type Actor } from '@shared/domain/roles'
+import { recordChange } from '../../access/audit'
+import { assertClientAccess } from '../../access/policy'
+import type { Db } from '../../db/connection'
+import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
+import { updateClient } from '../../records/clients/clients'
+import { saveService } from '../../records/clients/services'
+import type { HmrcEnvironment } from './config'
+import { confirmHmrcIdentity, vatFingerprint } from './sync/facts'
+
+// ── Types ───────────────────────────────────────────────────────────────────
+
+export const HMRC_SUGGESTION_IDS = ['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat', 'vatService', 'mtdIncomeTax'] as const
+export type HmrcSuggestionId = (typeof HMRC_SUGGESTION_IDS)[number]
+
+export const isHmrcSuggestionId = (v: unknown): v is HmrcSuggestionId => typeof v === 'string' && (HMRC_SUGGESTION_IDS as readonly string[]).includes(v)
+
+/** The Income Tax status HMRC gives for a tax year (07 §27.3). */
+export const ITSA_STATUSES = ['mtd_mandated', 'mtd_voluntary', 'annual', 'mtd_exempt', 'digitally_exempt', 'dormant', 'no_status'] as const
+export type ItsaStatus = (typeof ITSA_STATUSES)[number]
+
+export const ITSA_STATUS_LABELS: Record<ItsaStatus, string> = {
+  mtd_mandated: 'MTD Mandated',
+  mtd_voluntary: 'MTD Voluntary',
+  annual: 'Annual',
+  mtd_exempt: 'MTD Exempt',
+  digitally_exempt: 'Digitally Exempt',
+  dormant: 'Dormant',
+  no_status: 'No Status'
+}
+
+const MTD_STATUSES: ReadonlySet<ItsaStatus> = new Set(['mtd_mandated', 'mtd_voluntary'])
+
+export interface ItsaYearStatus {
+  /** '2026-27'. */
+  taxYear: string
+  status: ItsaStatus
+}
+
+/**
+ * fill      the record is blank; HMRC's value is offered
+ * change    the record differs, and the change is offered
+ * warning   the record differs from HMRC; HMRC's value is offered, and the difference is the point
+ * flag      something to check; nothing can be applied from here
+ */
+export type HmrcSuggestionKind = 'fill' | 'change' | 'warning' | 'flag'
+
+/** The plan problems a suggestion stands for (07 §27.3). */
+export type HmrcPlanProblem = 'vat_stagger_conflict' | 'vat_service_off'
+
+export interface HmrcSuggestion {
+  id: HmrcSuggestionId
+  /** What it is about: 'VAT periods'. */
+  label: string
+  kind: HmrcSuggestionKind
+  problem: HmrcPlanProblem | null
+  /** What the record holds now, in words; null when blank. */
+  from: string | null
+  /** What HMRC's record suggests, in words. */
+  to: string | null
+  /** A sentence a person can act on. */
+  message: string
+  /** The button that applies it ('Set VAT periods to stagger 1'); null when nothing can be applied. */
+  action: string | null
+  /** The value applying it writes, sent back with the apply so a changed suggestion is never applied unseen. */
+  value: string | number | null
+  /** The Flat Rate Scheme's first-year 1% discount; null elsewhere. */
+  reminder: string | null
+}
+
+/** Everything the suggestions are worked out from: plain values, no database. */
+export interface SuggestionFacts {
+  record: { vatStagger: VatStagger | null; vatScheme: VatScheme | null; vatRegisteredOn: CivilDate | null; mtdVat: boolean }
+  /** Whether the VAT service runs today. */
+  vatService: boolean
+  /** The running Making Tax Digital for Income Tax service, if any. */
+  mtdIncomeTax: { id: number; startsOn: CivilDate | null } | null
+  /** HMRC's VAT obligations not gone, `0000` marked `outside`. */
+  obligations: readonly HmrcObligation[]
+  /** HMRC's VAT customer information; null when none has been returned. */
+  info: { registeredOn: CivilDate | null; frsCategory: string | null; frsStartDate: CivilDate | null } | null
+  itsa: readonly ItsaYearStatus[]
+}
+
+export interface HmrcUpdatePreview {
+  clientId: number
+  environment: HmrcEnvironment
+  /** Whether a person has confirmed the business HMRC returns is this client; nothing applies until then. */
+  identityConfirmed: boolean
+  suggestions: HmrcSuggestion[]
+}
+
+export interface HmrcIdentityPreview {
+  clientId: number
+  environment: HmrcEnvironment
+  /** The client's name on the record ('Alder Bakeries Ltd (ALD001)'). */
+  clientName: string
+  /** The business name HMRC returns for the VAT number: shown, never written to the record. */
+  hmrcBusinessName: string | null
+  /** When the CRM last saw HMRC return it. */
+  seenAt: string | null
+  /** Whether the two names read the same once case, punctuation and 'Limited'/'Ltd' are set aside: a hint, not a check. */
+  namesMatch: boolean
+  confirmed: boolean
+  confirmedAt: string | null
+  /** Whether this person may confirm it now. */
+  canConfirm: boolean
+  /** Why it can't be confirmed now; null when it can, or is confirmed already. */
+  reason: string | null
+}
+
+// ── The suggestions (pure) ──────────────────────────────────────────────────
+
+const d = (date: CivilDate): string => formatCivilDate(date, 'short', date)
+
+const STAGGER_WORDS: Record<VatStagger, string> = { '1': 'stagger 1', '2': 'stagger 2', '3': 'stagger 3', monthly: 'monthly', annual: 'annual' }
+
+const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+const dayMonth = (date: CivilDate): string => DAY_MONTH.format(new Date(`${date}T00:00:00Z`))
+
+/** The first-year 1% discount (VAT Notice 733), with the dates it runs when the registration date is known. */
+function frsReminder(registeredOn: CivilDate | null): string {
+  const base = 'In its first year of VAT registration a business on the Flat Rate Scheme takes 1% off its flat rate percentage'
+  return registeredOn ? `${base}: with HMRC’s registration date of ${d(registeredOn)}, until ${d(addDays(addYears(registeredOn, 1), -1))}.` : `${base}.`
+}
+
+const usable = (o: HmrcObligation): boolean => o.marker !== 'outside'
+
+function staggerSuggestion(f: SuggestionFacts): HmrcSuggestion | null {
+  const cadence = inferVatCadence(f.obligations)
+  if (cadence === null || cadence === 'irregular') return null
+  const current = f.record.vatStagger
+  if (current === cadence) return null
+  const action = `Set VAT periods to ${STAGGER_WORDS[cadence]}`
+  let to = VAT_STAGGER_LABELS[cadence]
+  if (cadence === 'annual') {
+    // The VAT year end comes from HMRC's last annual period each time; no column holds it.
+    const last = [...f.obligations].filter(usable).sort((a, b) => compareDates(a.end, b.end)).pop()
+    if (last) to = `${to}, year ending ${dayMonth(last.end)}`
+  }
+  if (current === null) {
+    return { id: 'vatStagger', label: 'VAT periods', kind: 'fill', problem: null, from: null, to, message: 'The record has no VAT periods; HMRC’s periods show them.', action, value: cadence, reminder: null }
+  }
+  return {
+    id: 'vatStagger',
+    label: 'VAT periods',
+    kind: 'change',
+    problem: 'vat_stagger_conflict',
+    from: VAT_STAGGER_LABELS[current],
+    to,
+    message: `The record has ${STAGGER_WORDS[current]}, but HMRC’s periods show ${STAGGER_WORDS[cadence]}.`,
+    action,
+    value: cadence,
+    reminder: null
+  }
+}
+
+function registeredSuggestion(f: SuggestionFacts): HmrcSuggestion | null {
+  const hmrc = f.info?.registeredOn ?? null
+  const current = f.record.vatRegisteredOn
+  if (hmrc === null || current === hmrc) return null
+  if (current === null) {
+    return { id: 'vatRegisteredOn', label: 'VAT registration date', kind: 'fill', problem: null, from: null, to: d(hmrc), message: `HMRC has the VAT registration as effective from ${d(hmrc)}.`, action: `Set the VAT registration date to ${d(hmrc)}`, value: hmrc, reminder: null }
+  }
+  return {
+    id: 'vatRegisteredOn',
+    label: 'VAT registration date',
+    kind: 'warning',
+    problem: null,
+    from: d(current),
+    to: d(hmrc),
+    message: `The record has the VAT registration date as ${d(current)}, but HMRC has ${d(hmrc)}: check which is right.`,
+    action: `Use HMRC’s date, ${d(hmrc)}`,
+    value: hmrc,
+    reminder: null
+  }
+}
+
+function schemeSuggestion(f: SuggestionFacts): HmrcSuggestion | null {
+  if (!f.info?.frsCategory) return null
+  const current = f.record.vatScheme
+  if (current === 'flat_rate') return null
+  const reminder = frsReminder(f.info.registeredOn)
+  const since = f.info.frsStartDate ? ` from ${d(f.info.frsStartDate)}` : ''
+  if (current === null || current === 'standard') {
+    return {
+      id: 'vatScheme',
+      label: 'VAT scheme',
+      kind: current === null ? 'fill' : 'change',
+      problem: null,
+      from: current === null ? null : VAT_SCHEME_LABELS[current],
+      to: VAT_SCHEME_LABELS.flat_rate,
+      message: `HMRC has this client on the Flat Rate Scheme${since}.`,
+      action: 'Set the VAT scheme to Flat Rate Scheme',
+      value: 'flat_rate',
+      reminder
+    }
+  }
+  return {
+    id: 'vatScheme',
+    label: 'VAT scheme',
+    kind: 'flag',
+    problem: null,
+    from: VAT_SCHEME_LABELS[current],
+    to: VAT_SCHEME_LABELS.flat_rate,
+    message: `HMRC has this client on the Flat Rate Scheme${since}, but the record has ${VAT_SCHEME_LABELS[current]}: check which scheme the client uses.`,
+    action: null,
+    value: null,
+    reminder
+  }
+}
+
+/** The VAT service's frequency HMRC's periods suggest. */
+function vatFrequency(obligations: readonly HmrcObligation[]): 'monthly' | 'quarterly' | 'annual' {
+  const cadence = inferVatCadence(obligations)
+  return cadence === 'monthly' ? 'monthly' : cadence === 'annual' ? 'annual' : 'quarterly'
+}
+
+function mtdIncomeTaxSuggestion(f: SuggestionFacts, today: CivilDate): HmrcSuggestion | null {
+  const thisYear = taxYearOf(today)
+  // This tax year and any later one HMRC has set, in order.
+  const years = [...f.itsa].filter((y) => (ITSA_STATUSES as readonly string[]).includes(y.status) && taxYearStart(y.taxYear) !== null && y.taxYear >= thisYear).sort((a, b) => a.taxYear.localeCompare(b.taxYear))
+  if (!years.length) return null
+  const label = serviceLabel('mtd_income_tax')
+  const running = f.mtdIncomeTax
+  if (!running) {
+    const first = years.find((y) => MTD_STATUSES.has(y.status))
+    if (!first) return null
+    const from = taxYearStart(first.taxYear)!
+    return {
+      id: 'mtdIncomeTax',
+      label,
+      kind: 'change',
+      problem: null,
+      from: 'Off',
+      to: `On from ${d(from)}`,
+      message: `HMRC has the client as ${ITSA_STATUS_LABELS[first.status]} for ${first.taxYear}: quarterly updates are expected from ${d(from)}.`,
+      action: `Add the ${label} service from ${d(from)}`,
+      value: from,
+      reminder: null
+    }
+  }
+  const off = years.find((y) => !MTD_STATUSES.has(y.status))
+  if (!off || years.some((y) => MTD_STATUSES.has(y.status) && y.taxYear > off.taxYear)) return null
+  // The service ends the day before the first year without quarterly updates, or stops at once when it started later.
+  const ends = addDays(taxYearStart(off.taxYear)!, -1)
+  const endsOn = running.startsOn && compareDates(running.startsOn, ends) > 0 ? null : ends
+  return {
+    id: 'mtdIncomeTax',
+    label,
+    kind: 'change',
+    problem: null,
+    from: 'On',
+    to: endsOn ? `Off after ${d(endsOn)}` : 'Off',
+    message: `HMRC has the client as ${ITSA_STATUS_LABELS[off.status]} for ${off.taxYear}: no quarterly updates are due that year.`,
+    action: endsOn ? `End the ${label} service on ${d(endsOn)}` : `Switch the ${label} service off`,
+    value: endsOn,
+    reminder: null
+  }
+}
+
+/** What HMRC's record suggests for the client's file, in a fixed order (see the header). */
+export function hmrcSuggestions(f: SuggestionFacts, today: CivilDate): HmrcSuggestion[] {
+  const out: HmrcSuggestion[] = []
+  const push = (s: HmrcSuggestion | null): void => {
+    if (s) out.push(s)
+  }
+  push(staggerSuggestion(f))
+  push(registeredSuggestion(f))
+  push(schemeSuggestion(f))
+  const returns = f.obligations.some(usable)
+  if (returns && !f.record.mtdVat) {
+    push({
+      id: 'mtdVat',
+      label: 'Making Tax Digital for VAT',
+      kind: 'change',
+      problem: null,
+      from: 'No',
+      to: 'Yes',
+      message: 'HMRC has VAT returns for this client under Making Tax Digital.',
+      action: 'Mark the client as filing VAT under Making Tax Digital',
+      value: 1,
+      reminder: null
+    })
+  }
+  if (returns && !f.vatService) {
+    push({
+      id: 'vatService',
+      label: serviceLabel('vat'),
+      kind: 'warning',
+      problem: 'vat_service_off',
+      from: 'Off',
+      to: 'On',
+      message: 'HMRC has VAT returns for this client but the VAT service is off.',
+      action: 'Add the VAT service',
+      value: vatFrequency(f.obligations),
+      reminder: null
+    })
+  }
+  push(mtdIncomeTaxSuggestion(f, today))
+  return out
+}
+
+// ── Reading a client's facts ────────────────────────────────────────────────
+
+interface ClientRow {
+  id: number
+  code: string
+  name: string
+  vat_number: string | null
+  vat_stagger: VatStagger | null
+  vat_scheme: VatScheme | null
+  vat_registered_on: string | null
+  mtd_vat: number
+}
+
+function clientRow(db: Db, clientId: number): ClientRow {
+  const row = db.prepare('SELECT id, code, name, vat_number, vat_stagger, vat_scheme, vat_registered_on, mtd_vat FROM clients WHERE id = ?').get(clientId) as ClientRow | undefined
+  if (!row) throw notFound('That client no longer exists.')
+  return row
+}
+
+const RUNNING = `active = 1 AND (ends_on IS NULL OR ends_on >= ?)`
+
+function readFacts(db: Db, environment: HmrcEnvironment, client: ClientRow, today: CivilDate, itsa: readonly ItsaYearStatus[]): SuggestionFacts {
+  const obligations = (
+    db
+      .prepare('SELECT period_start, period_end, due_date, status, received_on, period_key FROM vat_obligations WHERE environment = ? AND client_id = ? AND gone_since IS NULL ORDER BY period_end, period_start')
+      .all(environment, client.id) as Array<{ period_start: string; period_end: string; due_date: string; status: 'open' | 'fulfilled'; received_on: string | null; period_key: string }>
+  ).map(
+    (r): HmrcObligation => ({
+      start: r.period_start,
+      end: r.period_end,
+      due: r.due_date,
+      status: r.status,
+      received: r.status === 'fulfilled' ? r.received_on : null,
+      marker: r.period_key === '9999' ? 'final' : r.period_key === '0000' ? 'outside' : null
+    })
+  )
+  const info = db.prepare('SELECT effective_registration_date, frs_category, frs_start_date FROM vat_customer_info WHERE environment = ? AND client_id = ?').get(environment, client.id) as
+    | { effective_registration_date: string | null; frs_category: string | null; frs_start_date: string | null }
+    | undefined
+  const vat = db.prepare(`SELECT id FROM client_services WHERE client_id = ? AND service = 'vat' AND ${RUNNING} LIMIT 1`).get(client.id, today)
+  const mtd = db.prepare(`SELECT id, starts_on FROM client_services WHERE client_id = ? AND service = 'mtd_income_tax' AND ${RUNNING} ORDER BY id LIMIT 1`).get(client.id, today) as
+    | { id: number; starts_on: string | null }
+    | undefined
+  return {
+    record: { vatStagger: client.vat_stagger, vatScheme: client.vat_scheme, vatRegisteredOn: client.vat_registered_on, mtdVat: client.mtd_vat === 1 },
+    vatService: vat !== undefined,
+    mtdIncomeTax: mtd ? { id: mtd.id, startsOn: mtd.starts_on } : null,
+    obligations,
+    info: info ? { registeredOn: info.effective_registration_date, frsCategory: info.frs_category, frsStartDate: info.frs_start_date } : null,
+    itsa
+  }
+}
+
+interface IdentityRow {
+  identity_confirmed_at: string | null
+}
+
+/** The client's VAT relationship for the number it has now, or null when there is none (or no usable number). */
+function identityRow(db: Db, environment: HmrcEnvironment, client: ClientRow): IdentityRow | null {
+  const fp = vatFingerprint(client.vat_number)
+  if (fp === null) return null
+  const rows = db
+    .prepare(`SELECT identity_confirmed_at FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ? ORDER BY identity_confirmed_at IS NULL, id`)
+    .all(environment, client.id, fp) as IdentityRow[]
+  return rows[0] ?? null
+}
+
+// ── Previews and applying ───────────────────────────────────────────────────
+
+export interface PreviewInput {
+  environment: HmrcEnvironment
+  clientId: number
+  now: Date
+  /** The Income Tax status per tax year, until `itsa_status` (P8.71) is read here. */
+  itsa?: readonly ItsaYearStatus[]
+}
+
+/** What HMRC's record suggests for the client's file (see the header). Writes nothing. */
+export function previewHmrcUpdates(db: Db, actor: Actor, i: PreviewInput): HmrcUpdatePreview {
+  assertClientAccess(db, actor, i.clientId)
+  const client = clientRow(db, i.clientId)
+  const today = todayInLondon(i.now)
+  return {
+    clientId: client.id,
+    environment: i.environment,
+    identityConfirmed: identityRow(db, i.environment, client)?.identity_confirmed_at != null,
+    suggestions: hmrcSuggestions(readFacts(db, i.environment, client, today, i.itsa ?? []), today)
+  }
+}
+
+export interface ApplySuggestionInput extends PreviewInput {
+  id: HmrcSuggestionId
+  /** The suggestion's `value` as the person saw it. */
+  value: string | number | null
+}
+
+/**
+ * Applies one previewed suggestion as the person's own change, through the
+ * clients domain, and records that it came from HMRC. Refused when the
+ * identity isn't confirmed, when the suggestion is gone, can't be applied
+ * (a flag), or now offers a different value than the person saw.
+ */
+export function applyHmrcSuggestion(db: Db, actor: Actor, i: ApplySuggestionInput): HmrcUpdatePreview {
+  if (!isHmrcSuggestionId(i.id)) throw invalid('Choose a suggestion from the list.', 'id')
+  return db.transaction((): HmrcUpdatePreview => {
+    const preview = previewHmrcUpdates(db, actor, i)
+    if (!preview.identityConfirmed) throw conflict('Confirm that the business HMRC returns is this client first.')
+    const s = preview.suggestions.find((x) => x.id === i.id)
+    if (!s || s.action === null || s.value !== i.value) throw conflict('HMRC’s record or the client’s file has changed since this was shown: look at the suggestions again.')
+    const clientId = i.clientId
+    switch (s.id) {
+      case 'vatStagger':
+        updateClient(db, actor, { id: clientId, values: { vatStagger: s.value } }, i.now)
+        break
+      case 'vatRegisteredOn':
+        updateClient(db, actor, { id: clientId, values: { vatRegisteredOn: s.value } }, i.now)
+        break
+      case 'vatScheme':
+        updateClient(db, actor, { id: clientId, values: { vatScheme: s.value } }, i.now)
+        break
+      case 'mtdVat':
+        updateClient(db, actor, { id: clientId, values: { mtdVat: true } }, i.now)
+        break
+      case 'vatService':
+        saveService(db, actor, { clientId, values: { service: 'vat', frequency: s.value as ServiceFrequency } }, i.now)
+        break
+      case 'mtdIncomeTax': {
+        const running = readFacts(db, i.environment, clientRow(db, clientId), todayInLondon(i.now), i.itsa ?? []).mtdIncomeTax
+        const on = s.value as CivilDate | null
+        if (!running) saveService(db, actor, { clientId, values: { service: 'mtd_income_tax', frequency: 'quarterly', startsOn: on } }, i.now)
+        else if (on === null) saveService(db, actor, { clientId, id: running.id, values: { active: false } }, i.now)
+        else saveService(db, actor, { clientId, id: running.id, values: { endsOn: on } }, i.now)
+        break
+      }
+    }
+    recordChange(
+      db,
+      actor,
+      {
+        action: 'hmrc.applySuggestion',
+        entity: 'client',
+        entityId: clientId,
+        clientId,
+        summary: `Applied HMRC’s suggestion: ${s.action}`,
+        before: { [s.id]: s.from },
+        after: { environment: i.environment, [s.id]: s.to }
+      },
+      i.now
+    )
+    return previewHmrcUpdates(db, actor, i)
+  })()
+}
+
+/** A name with case, punctuation and 'Limited'/'Ltd' set aside, for the hint only. */
+const nameKey = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/\blimited\b/g, 'ltd')
+    .replace(/\bpublic limited company\b/g, 'plc')
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]/g, '')
+
+export interface IdentityInput {
+  environment: HmrcEnvironment
+  clientId: number
+}
+
+/** The business HMRC returns for the client's VAT number beside the client's record (07 §27.1). Writes nothing. */
+export function previewHmrcIdentity(db: Db, actor: Actor, i: IdentityInput): HmrcIdentityPreview {
+  assertClientAccess(db, actor, i.clientId)
+  const client = clientRow(db, i.clientId)
+  const info = db.prepare('SELECT business_name, last_seen_at FROM vat_customer_info WHERE environment = ? AND client_id = ?').get(i.environment, client.id) as
+    | { business_name: string | null; last_seen_at: string }
+    | undefined
+  const name = info?.business_name ?? null
+  const row = identityRow(db, i.environment, client)
+  const confirmedAt = row?.identity_confirmed_at ?? null
+  let reason: string | null = null
+  if (confirmedAt === null) {
+    if (vatFingerprint(client.vat_number) === null) reason = 'The client has no VAT number HMRC’s VAT (MTD) service takes.'
+    else if (row === null) reason = 'Check the client’s authorisation with HMRC for this VAT number first.'
+    else if (name === null) reason = 'HMRC hasn’t returned the business’s details yet: refresh from HMRC first.'
+    else if (!roleAtLeast(actor.role, 'manager')) reason = 'Only a manager or partner can confirm the business HMRC returns.'
+  }
+  return {
+    clientId: client.id,
+    environment: i.environment,
+    clientName: clientDisplayName(client),
+    hmrcBusinessName: name,
+    seenAt: name === null ? null : (info?.last_seen_at ?? null),
+    namesMatch: name !== null && nameKey(name) === nameKey(client.name),
+    confirmed: confirmedAt !== null,
+    confirmedAt,
+    canConfirm: confirmedAt === null && reason === null,
+    reason
+  }
+}
+
+export interface ConfirmPreviewedInput extends IdentityInput {
+  /** The business name the person was shown. */
+  businessName: string
+  now: Date
+}
+
+/**
+ * Confirms the previewed identity (confirmHmrcIdentity: managers and
+ * partners, audited) only when HMRC still returns the name the person was
+ * shown. The name is never written to the client's record.
+ */
+export function confirmPreviewedIdentity(db: Db, actor: Actor, i: ConfirmPreviewedInput): HmrcIdentityPreview {
+  if (typeof i.businessName !== 'string' || i.businessName.trim() === '') throw invalid('The business name you were shown wasn’t given.', 'businessName')
+  return db.transaction((): HmrcIdentityPreview => {
+    const preview = previewHmrcIdentity(db, actor, i)
+    if (preview.confirmed) return preview
+    if (!preview.canConfirm) throw (roleAtLeast(actor.role, 'manager') ? conflict : forbidden)(preview.reason ?? 'This can’t be confirmed now.')
+    if (preview.hmrcBusinessName !== i.businessName) throw conflict('HMRC now returns a different business name for this VAT number: look at it again before confirming.')
+    confirmHmrcIdentity(db, actor, { environment: i.environment, clientId: i.clientId, now: i.now })
+    return previewHmrcIdentity(db, actor, i)
+  })()
+}
