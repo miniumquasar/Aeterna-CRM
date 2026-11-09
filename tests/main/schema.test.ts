@@ -6,6 +6,7 @@ import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
 import { dateCheck } from '@main/db/sql'
+import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/contracts/comms'
 import { addClient, createTestDb } from '../helpers/db'
 
 /** The root page of a table or index, which EXPLAIN's Open opcodes name. */
@@ -226,6 +227,68 @@ describe("migration 0801's template seed", () => {
       }
       expect(row.built_in, `${WHY} Template ${i + 1} (${was.key}) must be built in`).toBe(1)
     })
+  })
+})
+
+/**
+ * 0802_hmrc_authorisation_template seeds the HMRC authorisation request with
+ * its wording written into the migration (§4.3 rule 7). Pinned here against
+ * a literal copy, as 0801's seed is, and held to the contract's wording
+ * (HMRC_AUTHORISATION_TEMPLATE, which templates.reset puts back), so the two
+ * can't drift apart on a fresh install.
+ */
+describe("migration 0802's template seed", () => {
+  const KEY = 'hmrc_authorisation_request'
+  const SEEDED = {
+    key: KEY,
+    name: 'HMRC authorisation request',
+    channel: 'email',
+    subject: 'Please authorise {firm_name} with HMRC',
+    body: [
+      '{greeting}',
+      '',
+      'So that we can deal with HMRC on your behalf through our software, HMRC needs you to authorise us as your agent. Please open the link below and sign in with your HMRC (Government Gateway) user ID:',
+      '',
+      '{hmrc_authorisation_link}',
+      '',
+      'Once you have authorised us, we can see what HMRC holds for you for that tax, such as your obligations, returns and payments, and send your returns to HMRC for you. You can remove our authorisation at any time in your HMRC online account.',
+      '',
+      'The link works until {hmrc_authorisation_expires_on}. If you have any questions, just reply to this email or call us on {firm_phone}.',
+      '',
+      'Kind regards',
+      '',
+      '{your_name}',
+      '{firm_name}',
+      '{firm_phone}'
+    ].join('\n'),
+    built_in: 1
+  }
+
+  const upTo = (id: string): typeof MIGRATIONS => MIGRATIONS.filter((m) => compareMigrationIds(m.id, id) <= 0)
+  const templateRow = (db: Db): unknown => db.prepare('SELECT key, name, channel, subject, body, built_in FROM email_templates WHERE key = ?').get(KEY)
+
+  it('adds the HMRC authorisation request, built in, after the templates 0801 seeds', () => {
+    const db = openMemoryDatabase()
+    migrate(db, upTo('0801_comms'))
+    const before = db.prepare('SELECT count(*) FROM email_templates').pluck().get() as number
+    expect(templateRow(db), '0801 must not seed the HMRC template').toBeUndefined()
+    migrate(db, upTo('0802_hmrc_authorisation_template'))
+    expect(templateRow(db)).toEqual(SEEDED)
+    expect(db.prepare('SELECT count(*) FROM email_templates').pluck().get()).toBe(before + 1)
+  })
+
+  it("matches the contract's wording on a fresh database", () => {
+    const { db } = createTestDb()
+    expect(templateRow(db)).toEqual({ ...HMRC_AUTHORISATION_TEMPLATE, built_in: 1 })
+  })
+
+  it('leaves a template the practice already has under that key as it is', () => {
+    const db = openMemoryDatabase()
+    migrate(db, upTo('0801_comms'))
+    db.prepare("INSERT INTO email_templates (key, name, channel, subject, body, built_in) VALUES (?, 'Our own wording', 'both', 'Hello', 'Please authorise us.', 0)").run(KEY)
+    migrate(db, upTo('0802_hmrc_authorisation_template'))
+    expect(templateRow(db)).toEqual({ key: KEY, name: 'Our own wording', channel: 'both', subject: 'Hello', body: 'Please authorise us.', built_in: 0 })
+    expect(db.prepare('SELECT count(*) FROM email_templates WHERE key = ?').pluck().get(KEY)).toBe(1)
   })
 })
 
