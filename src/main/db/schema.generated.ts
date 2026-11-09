@@ -1675,6 +1675,28 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'vat_customer_info',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'effective_registration_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'frs_category', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'frs_start_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'business_name', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_vat_customer_info_1', unique: true, origin: 'unique', columns: ['client_id', 'environment'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'vat_liabilities',
     strict: true,
     withoutRowid: false,
@@ -2829,6 +2851,19 @@ export interface UsersRow {
   idle_minutes: number | null
 }
 
+/** A row of `vat_customer_info`. */
+export interface VatCustomerInfoRow {
+  id: number
+  environment: string
+  client_id: number
+  effective_registration_date: string | null
+  frs_category: string | null
+  frs_start_date: string | null
+  business_name: string | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `vat_liabilities`. */
 export interface VatLiabilitiesRow {
   id: number
@@ -2978,6 +3013,7 @@ export interface Tables {
   sign_in_events: SignInEventsRow
   tasks: TasksRow
   users: UsersRow
+  vat_customer_info: VatCustomerInfoRow
   vat_liabilities: VatLiabilitiesRow
   vat_obligations: VatObligationsRow
   vat_payments: VatPaymentsRow
