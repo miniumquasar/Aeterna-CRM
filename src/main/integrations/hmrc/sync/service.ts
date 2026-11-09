@@ -631,6 +631,13 @@ export interface SyncDeps {
   measure?: (db: Db, environment: HmrcEnvironment, clientId: number, results: readonly StageResult[], now: Date) => Pick<Measure, 'destructive' | 'openSynced'> & Partial<Measure>
   pcName?: string
   appVersion?: string
+  /**
+   * The look's progress (07 §26.1 `hmrcSync.progressed`, §29.8): `{ done: 0, total }`
+   * once the due clients are known, `{ done, total }` after each client's
+   * result (a failed or held client counts as done), and `null` once when the
+   * look ends, whatever its outcome. A look refused before it starts reports nothing.
+   */
+  progress?: (p: { done: number; total: number } | null) => void
 }
 
 export interface LookInput extends DueOptions {
@@ -850,10 +857,20 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
     }
   }, HEARTBEAT_MS)
   const offResume = deps.onResume?.(() => halt())
+  /** Reports progress; a listener that throws (the window closing) never stops the look. */
+  const report = (p: { done: number; total: number } | null): void => {
+    try {
+      deps.progress?.(p)
+    } catch {
+      // Progress is for the screen only.
+    }
+  }
+  const progressed = (): void => report({ done: totals.clientsDone, total: totals.clientsDue })
 
   const phases = async (): Promise<void> => {
     const due = dueClients(db, environment, now(), input)
     totals.clientsDue = due.length
+    progressed()
 
     // ── Phase 1: every due client's calls; its responses stored pending ──
     const startedAt = now().getTime()
@@ -973,6 +990,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
           obligationsSeen: 0
         })
         totals.clientsDone++
+        progressed()
         if (failure?.serverError && ++errorClients >= ERROR_CLIENTS_STOP) stopWith('error', 'HMRC answered with server errors for five clients; the rest stay due.')
         continue
       }
@@ -1055,6 +1073,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         })()
         totals.held += m.destructive
         totals.clientsDone++
+        progressed()
         held.push(s.client.clientId)
       }
       return
@@ -1100,6 +1119,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         })()
         add(totals, m.counts)
         totals.clientsDone++
+        progressed()
         applied.push(id)
       } catch (err) {
         if (!isBusyError(err)) throw err
@@ -1126,6 +1146,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
   } catch {
     // Left running, the next start marks it interrupted and discards its pending snapshots.
   }
+  report(null)
   return result({
     runId,
     outcome,

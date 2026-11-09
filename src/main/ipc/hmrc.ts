@@ -256,6 +256,7 @@ import { applyHmrcSuggestion, confirmPreviewedIdentity, previewHmrcIdentity, pre
 import { hmrcPlatform } from '../integrations/hmrc/platform'
 import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcRefreshTooSoon, HmrcSyncSchedule, lastRefresh, REFRESH_EVERY_MS, staleness, type ScheduleDeps } from '../integrations/hmrc/sync/schedule'
 import { hmrcSyncFetch, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
+import { emit } from '../events'
 import { pilotClients, previewFeedChange, readFeedSetting, setFeed, setPilot, signOffsThatCount, type FactOptions } from '../integrations/hmrc/sync/facts'
 import {
   acceptHeld,
@@ -1209,7 +1210,14 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
             return () => powerMonitor?.off('resume', listener)
           },
           pcName: thisComputer().pc,
-          appVersion: runtimeInfo().version
+          appVersion: runtimeInfo().version,
+          progress: (p) => {
+            try {
+              emit('hmrcSync.progressed', p)
+            } catch {
+              // The window may be closing.
+            }
+          }
         },
         input
       ))

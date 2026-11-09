@@ -241,6 +241,76 @@ describe('a look', () => {
   })
 })
 
+describe('the look’s progress (P8.61d; 07 §26.1, §29.8)', () => {
+  type Progress = { done: number; total: number } | null
+  const recorder = (): { seen: Progress[]; progress: (p: Progress) => void } => {
+    const seen: Progress[] = []
+    return { seen, progress: (p) => void seen.push(p) }
+  }
+
+  it('a look of three clients reports 0, 1, 2 and 3 of 3, then null', async () => {
+    clients = addVatClients(3)
+    const { seen, progress } = recorder()
+    const r = await runLook(deps({ progress }), { trigger: 'startup' })
+    expect(r.outcome).toBe('completed')
+    expect(seen).toEqual([{ done: 0, total: 3 }, { done: 1, total: 3 }, { done: 2, total: 3 }, { done: 3, total: 3 }, null])
+  })
+
+  it('a look stopped by the lease after one client reports 0 and 1 of 3, then null', async () => {
+    clients = addVatClients(3)
+    let checks = 0
+    const { seen, progress } = recorder()
+    const r = await runLook(deps({ lease: () => ++checks <= 1 + 18 * 2 + 1, progress }), { trigger: 'startup' })
+    expect(r.outcome).toBe('interrupted')
+    expect(seen).toEqual([{ done: 0, total: 3 }, { done: 1, total: 3 }, null])
+  })
+
+  it('a failed client counts as done, and a stopped look still ends with null', async () => {
+    clients = addVatClients(3)
+    const { seen, progress } = recorder()
+    const r = await runLook(deps({ fetch: fake({ failFrom: 2 }), progress }), { trigger: 'startup' })
+    expect(r.outcome).toBe('stopped')
+    expect(seen).toEqual([{ done: 0, total: 3 }, { done: 1, total: 3 }, { done: 2, total: 3 }, null])
+  })
+
+  it('a held look counts each held client as done', async () => {
+    clients = addVatClients(2)
+    const { seen, progress } = recorder()
+    const r = await runLook(deps({ measure: () => ({ destructive: 101, openSynced: 1000 }), progress }), { trigger: 'startup' })
+    expect(r.outcome).toBe('held')
+    expect(seen).toEqual([{ done: 0, total: 2 }, { done: 1, total: 2 }, { done: 2, total: 2 }, null])
+  })
+
+  it('a history look counts its clients the same way', async () => {
+    clients = addVatClients(2)
+    const { seen, progress } = recorder()
+    await runLook(deps({ progress }), { trigger: 'backfill' })
+    expect(seen).toEqual([{ done: 0, total: 2 }, { done: 1, total: 2 }, { done: 2, total: 2 }, null])
+  })
+
+  it('a listener that throws never stops the look', async () => {
+    clients = addVatClients(1)
+    const r = await runLook(
+      deps({
+        progress: () => {
+          throw new Error('Object has been destroyed')
+        }
+      }),
+      { trigger: 'startup' }
+    )
+    expect(r.outcome).toBe('completed')
+    expect(r.applied).toEqual(clients)
+  })
+
+  it('a refused look reports nothing', async () => {
+    clients = addVatClients(1)
+    const { seen, progress } = recorder()
+    expect((await runLook(deps({ readOnly: () => true, progress }), { trigger: 'startup' })).outcome).toBe('refused')
+    expect((await runLook(deps({ lease: () => false, progress }), { trigger: 'startup' })).outcome).toBe('refused')
+    expect(seen).toEqual([])
+  })
+})
+
 describe('§28: what can go wrong', () => {
   it('a fetch that throws at client 7 of 20: 1–6 applied, 7–20 due, and the next look resumes at 7', async () => {
     clients = addVatClients(20)
