@@ -18,7 +18,9 @@
  *               already be with HMRC; we're checking"). It lifts when
  *               HMRC shows the period fulfilled, when it is still open after
  *               the filing grace (§27.4: the end of the second working day
- *               after the London date of the last attempt), or when a
+ *               after the London date of the last attempt, England and
+ *               Wales bank holidays skipped by isEnglandWalesBankHoliday
+ *               unless a caller passes its own), or when a
  *               partner overrides it with password re-entry (audited).
  *   sending     the `vat_returns` row is committed with `state = 'sending'`,
  *               the payload's SHA-256, the declaration version, who
@@ -51,6 +53,7 @@
  * channels (P8.42) carry it to the dialog.
  */
 import { createHash } from 'node:crypto'
+import { isEnglandWalesBankHoliday } from '@shared/domain/bank-holidays'
 import { addDays, compareDates, dayOfWeek, formatCivilDate, isCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { VAT_BOXES, VAT_BOX_LABELS, checkVatReturnBoxes, vatReturnAmounts, vatReturnDirection, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
@@ -95,7 +98,7 @@ export interface VatReturnDeps {
   now?: () => Date
   /** The documents folder, for the receipt; when null the receipt is not kept as a document and the result says so. */
   documentsRoot?: string | null
-  /** England and Wales bank holidays, for the filing grace; none when left out. */
+  /** England and Wales bank holidays, for the filing grace; the app's list (isEnglandWalesBankHoliday) when left out. */
   isBankHoliday?: (date: CivilDate) => boolean
 }
 
@@ -258,7 +261,7 @@ const obligationRow = (db: Db, id: number): ObligationRow | null => (db.prepare(
 const isWorkingDay = (d: CivilDate, isBankHoliday: (date: CivilDate) => boolean): boolean => dayOfWeek(d) !== 0 && dayOfWeek(d) !== 6 && !isBankHoliday(d)
 
 /** The last day of the filing grace for an attempt on `filedOn` (a London date): the second working day after it (§27.4). */
-export function filingGraceEnds(filedOn: CivilDate, isBankHoliday: (date: CivilDate) => boolean = () => false): CivilDate {
+export function filingGraceEnds(filedOn: CivilDate, isBankHoliday: (date: CivilDate) => boolean = isEnglandWalesBankHoliday): CivilDate {
   let d = filedOn
   for (let n = 0; n < FILING_GRACE_WORKING_DAYS; ) {
     d = addDays(d, 1)
@@ -277,7 +280,7 @@ export type SubmissionBlock =
  * obligation fulfilled or it is still open after the filing grace of the
  * latest such row.
  */
-export function submissionBlock(db: Db, obligationId: number, now: Date, isBankHoliday: (date: CivilDate) => boolean = () => false): SubmissionBlock {
+export function submissionBlock(db: Db, obligationId: number, now: Date, isBankHoliday: (date: CivilDate) => boolean = isEnglandWalesBankHoliday): SubmissionBlock {
   const rows = db.prepare("SELECT confirmed_at FROM vat_returns WHERE obligation_id = ? AND state IN ('sending', 'unknown') ORDER BY confirmed_at DESC").all(obligationId) as Array<{ confirmed_at: string }>
   if (rows.length === 0) return { blocked: false, reason: 'none', unsettled: 0 }
   const o = obligationRow(db, obligationId)
