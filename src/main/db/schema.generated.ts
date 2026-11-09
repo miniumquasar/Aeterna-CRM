@@ -1771,6 +1771,32 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'sa_penalties',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'active_points', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'inactive_points', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'threshold', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'charges_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'lpp_posted_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'lpp_estimated_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'details', type: 'TEXT', notNull: true, default: "'{}'", primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sa_penalties_at_stake', unique: false, origin: 'index', columns: ['environment', 'client_id'], partial: true, sql: 'CREATE INDEX sa_penalties_at_stake ON sa_penalties(environment, client_id) WHERE active_points > 0 OR lpp_estimated_pence > 0' },
+      { name: 'sqlite_autoindex_sa_penalties_1', unique: true, origin: 'unique', columns: ['client_id', 'environment'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'sa_registrations',
     strict: true,
     withoutRowid: false,
@@ -3251,6 +3277,22 @@ export interface SaAccountSnapshotsRow {
   changed_at: string
 }
 
+/** A row of `sa_penalties`. */
+export interface SaPenaltiesRow {
+  id: number
+  environment: string
+  client_id: number
+  active_points: number
+  inactive_points: number
+  threshold: number | null
+  charges_pence: number
+  lpp_posted_pence: number
+  lpp_estimated_pence: number
+  details: string
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `sa_registrations`. */
 export interface SaRegistrationsRow {
   id: number
@@ -3543,6 +3585,7 @@ export interface Tables {
   receipts: ReceiptsRow
   recovery_sheets: RecoverySheetsRow
   sa_account_snapshots: SaAccountSnapshotsRow
+  sa_penalties: SaPenaltiesRow
   sa_registrations: SaRegistrationsRow
   schema_migrations: SchemaMigrationsRow
   sessions: SessionsRow
