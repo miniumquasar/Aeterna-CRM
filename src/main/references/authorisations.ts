@@ -36,7 +36,7 @@ import {
   type AuthorisationStatus
 } from '@shared/domain/reference-types'
 import type { Actor } from '@shared/domain/roles'
-import { recordChange } from '../access/audit'
+import { recordChange, type SystemActor } from '../access/audit'
 import { completeSubject, notify } from '../access/notify'
 import { assertClientAccess, clientScopeSql } from '../access/policy'
 import type { Db } from '../db/connection'
@@ -375,6 +375,177 @@ export function authorisationNotices(db: Db, now: Date): number {
     )
   }
   return overdue
+}
+
+// ── What HMRC says (07 §26.1, §27.2; C8.6) ─────────────────────────────────
+//
+// The HMRC integration tells references what HMRC said about a request or a
+// relationship; references stays the owner of the record. The HMRC names are
+// written out here, so references never imports the integration.
+
+/** HMRC's services for agent authorisation. */
+export type HmrcAuthorisationService = 'MTD-VAT' | 'MTD-IT'
+/** Income Tax has a main and a supporting agent; VAT has one. */
+export type HmrcAgentType = 'main' | 'supporting'
+/** A request's status, as `hmrc_invitations.status` keeps it. */
+export type HmrcRequestStatus = 'pending' | 'accepted' | 'rejected' | 'expired' | 'cancelled' | 'deauthorised' | 'partialauth'
+/** A relationship's state, as `hmrc_relationships.state` keeps it. */
+export type HmrcRelationshipState = 'unknown' | 'ok' | 'not_authorised' | 'not_enrolled' | 'insolvent' | 'not_found' | 'invalid_identifier' | 'missing_identifier' | 'no_obligations' | 'shared_identifier'
+
+export type HmrcAuthorisationUpdate =
+  | {
+      kind: 'request'
+      clientId: number
+      service: HmrcAuthorisationService
+      agentType: HmrcAgentType
+      status: HmrcRequestStatus
+      /** The day the request was made (defaults to today). */
+      requestedOn?: CivilDate | null
+      /** HMRC's expiry of the request (defaults to 21 days after the request). */
+      expiresOn?: CivilDate | null
+    }
+  | {
+      kind: 'relationship'
+      clientId: number
+      service: HmrcAuthorisationService
+      /** Null when HMRC said neither main nor supporting (Income Tax only). */
+      agentType: HmrcAgentType | null
+      state: HmrcRelationshipState
+    }
+
+export interface HmrcAuthorisationApplied {
+  /** The `agent_authorisations` row, or null when none exists and none was needed. */
+  authorisationId: number | null
+  /** The references service key (`vat`, `mtd_income_tax_main`, `mtd_income_tax_supporting`). */
+  service: string
+  before: AuthorisationStatus | null
+  after: AuthorisationStatus | null
+  changed: boolean
+}
+
+/** The references service an HMRC service and agent type is recorded under. */
+export function hmrcAuthorisationServiceKey(service: HmrcAuthorisationService, agentType: HmrcAgentType): string {
+  if (service === 'MTD-VAT') return 'vat'
+  return agentType === 'supporting' ? 'mtd_income_tax_supporting' : 'mtd_income_tax_main'
+}
+
+/** What a request's status means for the record: waiting, authorised, run out, gone nowhere, or ended. */
+export const HMRC_REQUEST_STATUS_MAP: Readonly<Record<HmrcRequestStatus, AuthorisationStatus>> = {
+  pending: 'requested',
+  // The client agreed for Self Assessment but has not signed up for Making Tax Digital: still waiting.
+  partialauth: 'requested',
+  accepted: 'active',
+  expired: 'expired',
+  rejected: 'not_requested',
+  cancelled: 'not_requested',
+  deauthorised: 'removed'
+}
+
+/** A request's dead ends never undo an authorisation, nor overwrite one ended. */
+const DEAD_ENDS: ReadonlySet<AuthorisationStatus> = new Set<AuthorisationStatus>(['expired', 'not_requested'])
+const OPEN_TO_DEAD_ENDS: ReadonlySet<AuthorisationStatus> = new Set<AuthorisationStatus>(['requested', 'code_posted', 'not_requested', 'expired'])
+
+/**
+ * The status the record should take, or null to leave it as it is.
+ *
+ *   request       pending and partialauth: requested (never over an active
+ *                 authorisation); accepted: active; deauthorised: removed;
+ *                 expired: expired, rejected and cancelled: not requested,
+ *                 each only over a record still waiting (or none for
+ *                 expired: the history is kept).
+ *   relationship  ok: active; not_authorised: removed, only when the record
+ *                 was active (the authorisation was lost). Every other state
+ *                 (unknown, not enrolled, an identifier HMRC refused…) says
+ *                 nothing about the authorisation.
+ */
+export function hmrcAuthorisationStatus(update: HmrcAuthorisationUpdate, current: AuthorisationStatus | null): AuthorisationStatus | null {
+  let target: AuthorisationStatus | null
+  if (update.kind === 'request') {
+    target = HMRC_REQUEST_STATUS_MAP[update.status]
+    if (target === 'requested' && current === 'active') target = null
+    else if (DEAD_ENDS.has(target) && (current === null ? target === 'not_requested' : !OPEN_TO_DEAD_ENDS.has(current))) target = null
+  } else if (update.state === 'ok') target = 'active'
+  else if (update.state === 'not_authorised') target = current === 'active' ? 'removed' : null
+  else target = null
+  return target === current ? null : target
+}
+
+/**
+ * Records what HMRC said about a client's request or relationship on
+ * `agent_authorisations` (method `asa_request`), filling in the dates the
+ * status implies, and recording the change in the audit log. A batch call
+ * passes a null actor (the system). Returns what changed, for the
+ * integration's notice (`hmrc.authorisationChanged`).
+ */
+export function applyHmrcRelationship(db: Db, actor: Actor | SystemActor | null, update: HmrcAuthorisationUpdate, now: Date): HmrcAuthorisationApplied {
+  const find = (key: string): AuthorisationRow | undefined => db.prepare(`${SELECT} WHERE a.client_id = ? AND a.service = ?`).get(update.clientId, key) as AuthorisationRow | undefined
+  let key: string
+  if (update.agentType !== null) key = hmrcAuthorisationServiceKey(update.service, update.agentType)
+  else {
+    // Income Tax with the agent type unknown: the record that is active, main first.
+    const keys = [hmrcAuthorisationServiceKey(update.service, 'main'), hmrcAuthorisationServiceKey(update.service, 'supporting')]
+    key = keys.find((k) => find(k)?.status === 'active') ?? keys[0]
+  }
+  const today = todayInLondon(now)
+  return db.transaction((): HmrcAuthorisationApplied => {
+    const before = find(key)
+    const current = before?.status ?? null
+    const status = hmrcAuthorisationStatus(update, current)
+    if (status === null) return { authorisationId: before?.id ?? null, service: key, before: current, after: current, changed: false }
+
+    let requestedOn = before?.requested_on ?? null
+    let authorisedOn = before?.authorised_on ?? null
+    let expiresOn = before?.expires_on ?? null
+    let removedOn = before?.removed_on ?? null
+    if (status === 'requested') {
+      requestedOn = (update.kind === 'request' ? update.requestedOn : null) ?? (current === 'requested' ? requestedOn : null) ?? today
+      expiresOn = (update.kind === 'request' ? update.expiresOn : null) ?? addDays(requestedOn, SUGGESTED_EXPIRY_DAYS.requested ?? 21)
+      removedOn = null
+    } else if (status === 'active') {
+      authorisedOn = today
+      removedOn = null
+    } else if (status === 'removed') {
+      removedOn = today
+    } else if (status === 'expired' && update.kind === 'request' && update.expiresOn) {
+      expiresOn = update.expiresOn
+    }
+    const fields = { method: 'asa_request', status, requested_on: requestedOn, authorised_on: authorisedOn, expires_on: expiresOn, removed_on: removedOn, at: nowIso(now), by: actor && !('kind' in actor) ? actor.id : null }
+    let id: number
+    if (before) {
+      db.prepare(
+        `UPDATE agent_authorisations SET method = @method, status = @status, requested_on = @requested_on, authorised_on = @authorised_on, expires_on = @expires_on, removed_on = @removed_on,
+           updated_at = @at, updated_by = @by WHERE id = @id`
+      ).run({ ...fields, id: before.id })
+      id = before.id
+    } else {
+      id = Number(
+        db
+          .prepare(
+            `INSERT INTO agent_authorisations (client_id, service, method, status, requested_on, authorised_on, expires_on, removed_on, created_at, updated_at, created_by, updated_by)
+             VALUES (@client_id, @service, @method, @status, @requested_on, @authorised_on, @expires_on, @removed_on, @at, @at, @by, @by)`
+          )
+          .run({ ...fields, client_id: update.clientId, service: key }).lastInsertRowid
+      )
+    }
+    const after = db.prepare(`${SELECT} WHERE a.id = ?`).get(id) as AuthorisationRow
+    const label = authorisationService(key)?.label ?? key
+    recordChange(
+      db,
+      actor,
+      {
+        action: 'references.hmrcAuthorisation',
+        entity: 'agent_authorisation',
+        entityId: id,
+        clientId: update.clientId,
+        summary: `HMRC: the ${label} authorisation of ${clientName(db, update.clientId)} is ${AUTHORISATION_STATUS_LABELS[status].toLowerCase()}`,
+        before: before ? view(before) : undefined,
+        after: view(after)
+      },
+      now
+    )
+    if (!WAITING_STATUSES.has(status)) completeSubject(db, authorisationSubjectKey(id), now)
+    return { authorisationId: id, service: key, before: current, after: status, changed: true }
+  })()
 }
 
 export type { PersonRef }

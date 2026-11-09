@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { authorisationNotices, authorisationsProvided } from '@main/references/authorisations'
+import { applyHmrcRelationship, hmrcAuthorisationServiceKey, hmrcAuthorisationStatus, type HmrcRelationshipState, type HmrcRequestStatus } from '@main/references'
+import { actorFor } from '../../helpers/db'
 import { manager, practice, staff, type Practice } from './helpers'
 
 describe('agent authorisations', () => {
@@ -97,5 +99,90 @@ describe('agent authorisations', () => {
     await p.ok('manager', 'vault.lock', undefined)
     expect((await p.ok('staff', 'references.setAuthorisationCode', { id: a.id, code: null })).codeHeld).toBe(false)
     expect((await p.refused('staff', 'references.revealAuthorisationCode', { id: a.id })).code).toBe('not_found')
+  })
+})
+
+describe('what HMRC says about an authorisation', () => {
+  const request = (status: HmrcRequestStatus, extra: { requestedOn?: string; expiresOn?: string } = {}) => ({ kind: 'request' as const, clientId: 0, service: 'MTD-VAT' as const, agentType: 'main' as const, status, ...extra })
+  const relationship = (state: HmrcRelationshipState) => ({ kind: 'relationship' as const, clientId: 0, service: 'MTD-VAT' as const, agentType: 'main' as const, state })
+
+  it('maps each request status and relationship state onto the existing statuses', () => {
+    // Each request status, from no record, a waiting one, an active one and an ended one (null: left as it is).
+    const fromNone: Record<HmrcRequestStatus, string | null> = { pending: 'requested', partialauth: 'requested', accepted: 'active', expired: 'expired', rejected: null, cancelled: null, deauthorised: 'removed' }
+    const fromRequested: Record<HmrcRequestStatus, string | null> = { pending: null, partialauth: null, accepted: 'active', expired: 'expired', rejected: 'not_requested', cancelled: 'not_requested', deauthorised: 'removed' }
+    const fromActive: Record<HmrcRequestStatus, string | null> = { pending: null, partialauth: null, accepted: null, expired: null, rejected: null, cancelled: null, deauthorised: 'removed' }
+    const fromRemoved: Record<HmrcRequestStatus, string | null> = { pending: 'requested', partialauth: 'requested', accepted: 'active', expired: null, rejected: null, cancelled: null, deauthorised: null }
+    for (const [current, expected] of [[null, fromNone], ['requested', fromRequested], ['active', fromActive], ['removed', fromRemoved]] as const) {
+      for (const [status, want] of Object.entries(expected)) expect([current, status, hmrcAuthorisationStatus(request(status as HmrcRequestStatus), current)]).toEqual([current, status, want])
+    }
+    // Each relationship state: ok authorises; not_authorised ends only an active one; the rest say nothing.
+    const states: HmrcRelationshipState[] = ['unknown', 'ok', 'not_authorised', 'not_enrolled', 'insolvent', 'not_found', 'invalid_identifier', 'missing_identifier', 'no_obligations', 'shared_identifier']
+    for (const state of states) {
+      expect([state, hmrcAuthorisationStatus(relationship(state), null)]).toEqual([state, state === 'ok' ? 'active' : null])
+      expect([state, hmrcAuthorisationStatus(relationship(state), 'requested')]).toEqual([state, state === 'ok' ? 'active' : null])
+      expect([state, hmrcAuthorisationStatus(relationship(state), 'active')]).toEqual([state, state === 'not_authorised' ? 'removed' : null])
+    }
+    expect([hmrcAuthorisationServiceKey('MTD-VAT', 'main'), hmrcAuthorisationServiceKey('MTD-IT', 'main'), hmrcAuthorisationServiceKey('MTD-IT', 'supporting')]).toEqual(['vat', 'mtd_income_tax_main', 'mtd_income_tax_supporting'])
+  })
+
+  it('records a VAT request through to its end on agent_authorisations, as the system, with the dates each status implies', async () => {
+    const p = practice()
+    const alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
+    const row = () => p.db.prepare("SELECT method, status, requested_on, authorised_on, expires_on, removed_on, updated_by FROM agent_authorisations WHERE client_id = ? AND service = 'vat'").get(alder)
+
+    const sent = applyHmrcRelationship(p.db, null, { ...request('pending', { requestedOn: '2026-10-26', expiresOn: '2026-11-16' }), clientId: alder }, p.now())
+    expect(sent).toMatchObject({ service: 'vat', before: null, after: 'requested', changed: true })
+    expect(row()).toEqual({ method: 'asa_request', status: 'requested', requested_on: '2026-10-26', authorised_on: null, expires_on: '2026-11-16', removed_on: null, updated_by: null })
+    expect(p.audit('references.hmrcAuthorisation')[0]).toMatchObject({ actor_name: 'AETERNA CRM', client_id: alder, summary: 'HMRC: the VAT authorisation of Alder Bakeries Ltd is requested' })
+
+    // HMRC saying the same again changes nothing and records nothing.
+    expect(applyHmrcRelationship(p.db, null, { ...request('pending'), clientId: alder }, p.now())).toMatchObject({ authorisationId: sent.authorisationId, before: 'requested', after: 'requested', changed: false })
+    expect(p.audit('references.hmrcAuthorisation')).toHaveLength(1)
+
+    expect(applyHmrcRelationship(p.db, null, { ...request('accepted'), clientId: alder }, p.now())).toMatchObject({ before: 'requested', after: 'active', changed: true })
+    expect(row()).toMatchObject({ status: 'active', authorised_on: '2026-10-27' })
+    // A check that finds it authorised changes nothing; a request run out later doesn't undo it.
+    expect(applyHmrcRelationship(p.db, null, { ...relationship('ok'), clientId: alder }, p.now()).changed).toBe(false)
+    expect(applyHmrcRelationship(p.db, null, { ...request('expired'), clientId: alder }, p.now()).changed).toBe(false)
+
+    // De-authorised by a person: removed, with the person recorded.
+    const partner = actorFor('partner')
+    expect(applyHmrcRelationship(p.db, partner, { ...request('deauthorised'), clientId: alder }, p.now())).toMatchObject({ before: 'active', after: 'removed' })
+    expect(row()).toMatchObject({ status: 'removed', removed_on: '2026-10-27', updated_by: partner.id })
+    expect(p.audit('references.hmrcAuthorisation').map((a) => a.actor_name)).toContain(partner.name)
+  })
+
+  it('ends an authorisation HMRC no longer holds, picks the Income Tax agent type, and leaves states that say nothing alone', async () => {
+    const p = practice()
+    const ann = await p.client('Ann Alder', { assignedToId: manager.id }, 'individual')
+    const statusOf = (service: string) => (p.db.prepare('SELECT status FROM agent_authorisations WHERE client_id = ? AND service = ?').get(ann, service) as { status: string } | undefined)?.status ?? null
+
+    // A rejected or cancelled request with no record makes none.
+    expect(applyHmrcRelationship(p.db, null, { ...request('rejected'), clientId: ann, service: 'MTD-IT', agentType: 'supporting' }, p.now())).toMatchObject({ authorisationId: null, service: 'mtd_income_tax_supporting', changed: false })
+    expect(statusOf('mtd_income_tax_supporting')).toBeNull()
+
+    expect(applyHmrcRelationship(p.db, null, { ...relationship('ok'), clientId: ann, service: 'MTD-IT', agentType: 'supporting' }, p.now()).after).toBe('active')
+    expect(statusOf('mtd_income_tax_supporting')).toBe('active')
+    expect(statusOf('mtd_income_tax_main')).toBeNull()
+    for (const state of ['unknown', 'not_enrolled', 'insolvent', 'not_found', 'invalid_identifier', 'missing_identifier', 'no_obligations', 'shared_identifier'] as const) {
+      expect(applyHmrcRelationship(p.db, null, { ...relationship(state), clientId: ann, service: 'MTD-IT', agentType: null }, p.now()).changed).toBe(false)
+    }
+    // Authorisation lost, with the agent type unknown: the active record is the one ended.
+    expect(applyHmrcRelationship(p.db, null, { ...relationship('not_authorised'), clientId: ann, service: 'MTD-IT', agentType: null }, p.now())).toMatchObject({ service: 'mtd_income_tax_supporting', before: 'active', after: 'removed' })
+    expect(statusOf('mtd_income_tax_supporting')).toBe('removed')
+    // Not authorised again: nothing more to end.
+    expect(applyHmrcRelationship(p.db, null, { ...relationship('not_authorised'), clientId: ann, service: 'MTD-IT', agentType: 'supporting' }, p.now()).changed).toBe(false)
+  })
+
+  it('moves a request entered by hand on, and closes its overdue notice once it is no longer waiting', async () => {
+    const p = practice()
+    const alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
+    const entered = (await p.ok('staff', 'references.saveAuthorisation', { values: { clientId: alder, service: 'vat', status: 'requested', requestedOn: '2026-09-01' } })).authorisation
+    expect(entered.method).toBeNull()
+    expect(authorisationNotices(p.db, p.now())).toBe(1)
+    expect(applyHmrcRelationship(p.db, null, { ...request('cancelled'), clientId: alder }, p.now())).toMatchObject({ authorisationId: entered.id, before: 'requested', after: 'not_requested' })
+    expect(p.notifications()[0].done_at).not.toBeNull()
+    const after = (await p.ok('staff', 'references.forClient', { clientId: alder })).authorisations[0]
+    expect(after).toMatchObject({ id: entered.id, method: 'asa_request', status: 'not_requested', requestedOn: '2026-09-01' })
   })
 })
