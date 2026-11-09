@@ -595,3 +595,30 @@ describe('a tax year on a deadline or an HMRC submission', () => {
     expect(db.prepare('SELECT count(*) FROM hmrc_submission_log').pluck().get()).toBe(3)
   })
 })
+
+/**
+ * OD-35 (a): 0414_vat_registered_on gives clients a nullable civil date for
+ * the VAT registration date, checked like every other civil date. Clients
+ * already there read null.
+ */
+describe('the VAT registration date on a client', () => {
+  it('accepts a real date written YYYY-MM-DD, or null, and refuses anything else', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    const set = (value: string | null): unknown => db.prepare('UPDATE clients SET vat_registered_on = ? WHERE id = ?').run(value, client)
+    for (const value of ['2019-04-01', '2024-02-29', null]) {
+      set(value)
+      expect(db.prepare('SELECT vat_registered_on FROM clients WHERE id = ?').pluck().get(client)).toBe(value)
+    }
+    for (const value of ['2023-02-29', '2019-04-31', '01/04/2019', '2019-4-1', '2019-04-01 ', '']) expect(() => set(value), value).toThrow(/CHECK constraint/)
+  })
+
+  it('leaves clients already there reading null', () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0413_capital_sign') <= 0))
+    const client = addClient(db)
+    migrate(db, MIGRATIONS)
+    expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '0414_vat_registered_on'").pluck().get()).toBe(1)
+    expect(db.prepare('SELECT vat_registered_on FROM clients WHERE id = ?').pluck().get(client)).toBeNull()
+  })
+})

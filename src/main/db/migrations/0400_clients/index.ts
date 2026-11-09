@@ -10,5 +10,6 @@ import { migration0410ClientRegisters } from './0410_client_registers'
 import { migration0411PayrollContactIndex } from './0411_payroll_contact_index'
 import { migration0412TaxYearRule } from './0412_tax_year_rule'
 import { migration0413CapitalSign } from './0413_capital_sign'
+import { migration0414VatRegisteredOn } from './0414_vat_registered_on'
 
-export const clientsMigrations: readonly Migration[] = [migration0410ClientRegisters, migration0411PayrollContactIndex, migration0412TaxYearRule, migration0413CapitalSign]
+export const clientsMigrations: readonly Migration[] = [migration0410ClientRegisters, migration0411PayrollContactIndex, migration0412TaxYearRule, migration0413CapitalSign, migration0414VatRegisteredOn]
