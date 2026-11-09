@@ -15,6 +15,8 @@
  *   5. the client's HMRC tab with a VAT number on the record, where Prepare
  *      VAT return… opens the VAT return dialog (a dialog isn't visited by
  *      itself, unlike a section or tab) and it closes again;
+ *   6. every tab of the Companies House watch screen (Red flags, Changes and
+ *      Not found; its tabs aren't route params, so each is clicked);
  *
  * failing on any console error or uncaught page error. Screenshots go to
  * test-results/smoke/. They show settled screens: Home is opened afresh
@@ -276,6 +278,31 @@ try {
   } catch (err) {
     await page.screenshot({ path: join(shots, 'client-hmrc-vat-return-failure.png') }).catch(() => undefined)
     problems.push(`the VAT return dialog wasn’t reached from the HMRC tab: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+  }
+
+  // ── Every tab of the Companies House watch screen ───────────────────────
+  // The tabs are the screen's own state, not route params, so each is clicked (C2.5a).
+  step('every tab of the Companies House watch screen')
+  await page.evaluate(() => {
+    window.location.hash = '#/companiesHouseWatch'
+  })
+  await page.locator('main[data-route="companiesHouseWatch"] h1').first().waitFor()
+  await settled('the Companies House watch screen')
+  const watchTabs = page.getByRole('tablist', { name: 'Companies House watch' })
+  for (const [name, id] of [
+    ['Changes', 'changes'],
+    ['Not found', 'notFound'],
+    ['Red flags', 'flags']
+  ]) {
+    try {
+      await watchTabs.getByRole('tab', { name, exact: true }).click()
+      await watchTabs.getByRole('tab', { name, exact: true, selected: true }).waitFor()
+      await settled(`the Companies House watch screen’s ${name} tab`)
+      await shot(`ch-watch-${id}`)
+      visited.push(`ch-watch:${id}`)
+    } catch (err) {
+      problems.push(`the Companies House watch screen’s ${name} tab wasn’t reached: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+    }
   }
 
   // ── Settings → Appearance changes the theme ─────────────────────────────
