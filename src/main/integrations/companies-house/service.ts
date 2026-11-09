@@ -159,11 +159,10 @@ export class CompaniesHouseWatch {
     this.current = new Promise<void>((r) => (finish = r))
     this.running = { done: 0, total: due.length }
     this.pushProgress()
-    const run: ChLastRun = { finishedAt: '', checked: 0, changes: 0, problems: 0, stoppedBecause: null }
+    const run: ChLastRun = { finishedAt: '', checked: 0, changes: 0, problems: 0, clientsUpdated: 0, notFound: 0, stoppedBecause: null }
     let failuresInARow = 0
     // Closing the app part-way isn't a problem to report: the companies not reached are still due, so the next run carries on.
     let closed = false
-    let clientsUpdated = 0
     const pace = this.deps.paceMs ?? PACE_MS
     try {
       for (const company of due) {
@@ -192,7 +191,7 @@ export class CompaniesHouseWatch {
           const r = recordProfile(db, company, profile, this.deps.now(), { source: 'check', raw })
           run.checked += 1
           run.changes += r.changeIds.length
-          if (r.clientUpdated) clientsUpdated += 1
+          if (r.clientUpdated) run.clientsUpdated += 1
           if (r.changeIds.length) this.deps.emit('companiesHouse.changed', { at: this.deps.now().toISOString(), changes: r.changeIds.length })
           failuresInARow = 0
         } catch (err) {
@@ -200,6 +199,7 @@ export class CompaniesHouseWatch {
           if (status === 404) {
             recordProblem(db, company, 'Not found at Companies House', this.deps.now(), true)
             run.problems += 1
+            run.notFound += 1
             run.checked += 1
           } else if (status === 401 || status === 403) {
             run.stoppedBecause = err instanceof Error ? err.message : 'Companies House refused the API key. Check it in Settings.'
@@ -233,10 +233,10 @@ export class CompaniesHouseWatch {
         } catch {
           /* the next run tries again */
         }
-        this.deps.log.info(`Companies House: checked ${run.checked} of ${due.length} companies, ${run.changes} changes, ${run.problems} problems${run.stoppedBecause ? `; stopped: ${run.stoppedBecause}` : ''}.`)
+        this.deps.log.info(`Companies House: checked ${run.checked} of ${due.length} companies, ${run.changes} changes, ${run.problems} problems, ${run.clientsUpdated} client statuses updated, ${run.notFound} not found${run.stoppedBecause ? `; stopped: ${run.stoppedBecause}` : ''}.`)
       }
       this.pushProgress()
-      if (run.changes || clientsUpdated) this.deps.emit('companiesHouse.changed', { at: this.deps.now().toISOString(), changes: run.changes })
+      if (run.changes || run.clientsUpdated) this.deps.emit('companiesHouse.changed', { at: this.deps.now().toISOString(), changes: run.changes })
       this.current = null
       finish()
     }

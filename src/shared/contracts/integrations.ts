@@ -416,9 +416,14 @@ export interface ChStreamStatus {
 
 export interface ChLastRun {
   finishedAt: string
+  /** Companies looked at in this run: the companies due at its start (`companiesDue`), less any it didn't reach. */
   checked: number
   changes: number
   problems: number
+  /** Clients whose company status the run brought in line with the register. */
+  clientsUpdated: number
+  /** Companies the run couldn't find at Companies House. */
+  notFound: number
   stoppedBecause: string | null
 }
 

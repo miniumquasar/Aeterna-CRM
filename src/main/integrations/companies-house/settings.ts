@@ -155,7 +155,16 @@ function snapshot(db: Db): Record<string, unknown> {
 export function readLastRun(db: Db): ChLastRun | null {
   const v = getSetting<Partial<ChLastRun> | null>(db, GROUP, KEYS.lastRun)
   if (!v || typeof v !== 'object' || typeof v.finishedAt !== 'string') return null
-  return { finishedAt: v.finishedAt, checked: Number(v.checked) || 0, changes: Number(v.changes) || 0, problems: Number(v.problems) || 0, stoppedBecause: typeof v.stoppedBecause === 'string' ? v.stoppedBecause : null }
+  // A run saved before clientsUpdated and notFound were kept reads them as 0.
+  return {
+    finishedAt: v.finishedAt,
+    checked: Number(v.checked) || 0,
+    changes: Number(v.changes) || 0,
+    problems: Number(v.problems) || 0,
+    clientsUpdated: Number(v.clientsUpdated) || 0,
+    notFound: Number(v.notFound) || 0,
+    stoppedBecause: typeof v.stoppedBecause === 'string' ? v.stoppedBecause : null
+  }
 }
 
 export function writeLastRun(db: Db, run: ChLastRun): void {
