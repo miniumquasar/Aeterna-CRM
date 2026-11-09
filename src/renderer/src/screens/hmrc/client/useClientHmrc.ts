@@ -1,0 +1,258 @@
+/**
+ * The client file's HMRC tab, its state and actions (07 §30.2, §30.7): what
+ * is on record about the practice's authorisation for the client, read
+ * through `hmrcAgent.authorisation` (no call to HMRC), one row per service,
+ * and the actions on it: reading the waiting requests from HMRC again,
+ * cancelling a request the client hasn't answered and, for a partner with
+ * the password entered again, de-authorising. Request authorisation… only
+ * says which service the dialog is for; the dialog and its hook come with
+ * P8.29. AuthorisationView.tsx draws what this returns; ClientHmrcTab.tsx
+ * joins the two.
+ *
+ *   const s = useClientHmrc(clientId)
+ *   if (s.state === 'ready') s.cancel(s.rows[0])
+ *
+ * The VRN and NINO are never held here: de-authorising reads the VRN from
+ * the client record, or reveals the NINO, just before the call, and keeps
+ * neither.
+ */
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { roleAtLeast } from '@shared/domain/roles'
+import {
+  HMRC_AGENT_SERVICES,
+  type HmrcAgentService,
+  type HmrcAgentType,
+  type HmrcAuthorisationRequestInfo,
+  type HmrcClientAuthorisation,
+  type HmrcConnectionRef,
+  type HmrcConnectionState,
+  type HmrcDeauthoriseInput,
+  type HmrcEnvironmentName,
+  type HmrcRelationshipInfo,
+  type HmrcRelationshipState
+} from '@shared/contracts/hmrc'
+import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
+import { confirmAction, toast } from '@renderer/components/ui'
+import { call, errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { navigate } from '@renderer/stores/router'
+import { useActor } from '@renderer/stores/session'
+
+/** The queries an authorisation change refreshes. */
+export const CLIENT_HMRC_QUERIES = ['hmrcAgent.authorisation'] as const
+
+export const HMRC_SERVICE_LABELS: Record<HmrcAgentService, string> = { 'MTD-VAT': 'VAT', 'MTD-IT': 'Income Tax' }
+export const HMRC_AGENT_TYPE_LABELS: Record<HmrcAgentType, string> = { main: 'Main agent', supporting: 'Supporting agent' }
+
+/** One service's row of the authorisation section. */
+export interface HmrcServiceRow {
+  service: HmrcAgentService
+  /** VAT has the main agent only; for Income Tax, the type HMRC holds or was asked for, if known. */
+  agentType: HmrcAgentType | null
+  /** What HMRC last said: the authorised connection's, else the latest; null when never checked. */
+  state: HmrcRelationshipState | null
+  /** The connection the state is under, or the waiting request was sent from. */
+  connection: HmrcConnectionRef | null
+  /** "checked {time}": HMRC was last asked. */
+  checkedAt: string | null
+  /** HMRC's error code when the last check failed. */
+  lastErrorCode: string | null
+  authorised: boolean
+  /** A request the client hasn't answered yet. */
+  waiting: HmrcAuthorisationRequestInfo | null
+  /** The newest request, whatever became of it. */
+  lastRequest: HmrcAuthorisationRequestInfo | null
+}
+
+/** The service and agent type the Request authorisation dialog opens on (07 §30.4). */
+export interface HmrcRequestTarget {
+  service: HmrcAgentService
+  agentType: HmrcAgentType | null
+}
+
+export interface ClientHmrcReady {
+  state: 'ready'
+  clientId: number
+  clientName: string
+  environment: HmrcEnvironmentName
+  /** The environment's connections that have not been disconnected. */
+  connections: Array<HmrcConnectionRef & { status: HmrcConnectionState }>
+  /** The agent services account the header names: the first connected one, else the first held. */
+  account: (HmrcConnectionRef & { status: HmrcConnectionState }) | null
+  /** A connection is connected, so a request or a check can be sent. */
+  connected: boolean
+  /** Managers and partners may open Settings → HMRC to connect. */
+  canOpenSettings: boolean
+  openSettings: () => void
+  rows: HmrcServiceRow[]
+  /** No service is authorised and no request is waiting. */
+  notAuthorised: boolean
+  refresh: () => void
+  refreshing: boolean
+  /** The person may de-authorise (a partner; the password is asked for again). */
+  canDeauthorise: boolean
+  requestTarget: HmrcRequestTarget | null
+  openRequest: (target: HmrcRequestTarget) => void
+  closeRequest: () => void
+  cancel: (row: HmrcServiceRow) => void
+  /** The stored id of the request being cancelled. */
+  cancellingId: number | null
+  deauthorise: (row: HmrcServiceRow) => void
+  deauthorisingService: HmrcAgentService | null
+}
+
+export type ClientHmrcState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | ClientHmrcReady
+
+const newest = (a: string | null, b: string | null): number => (b ?? '').localeCompare(a ?? '')
+
+/** The authorisation section's rows, one per service, from what is on record. */
+export function serviceRows(a: HmrcClientAuthorisation): HmrcServiceRow[] {
+  return HMRC_AGENT_SERVICES.map((service) => {
+    const rels: HmrcRelationshipInfo[] = a.relationships.filter((r) => r.service === service).sort((x, y) => newest(x.lastAttemptAt ?? x.stateSince, y.lastAttemptAt ?? y.stateSince))
+    const rel = rels.find((r) => r.state === 'ok') ?? rels[0] ?? null
+    const requests = a.requests.filter((r) => r.service === service)
+    const waiting = requests.find((r) => r.status === 'pending') ?? null
+    const lastRequest = requests[0] ?? null
+    const authorised = rel?.state === 'ok'
+    return {
+      service,
+      agentType: service === 'MTD-VAT' ? 'main' : ((authorised ? rel?.agentType : null) ?? waiting?.agentType ?? rel?.agentType ?? lastRequest?.agentType ?? null),
+      state: rel?.state ?? null,
+      connection: (authorised ? rel?.connection : null) ?? waiting?.connection ?? rel?.connection ?? null,
+      checkedAt: rel?.lastAttemptAt ?? null,
+      lastErrorCode: rel?.lastErrorCode ?? null,
+      authorised,
+      waiting,
+      lastRequest
+    }
+  })
+}
+
+export function useClientHmrc(clientId: number): ClientHmrcState {
+  const queryClient = useQueryClient()
+  const actor = useActor()
+  const client = useApiQuery('clients.get', { id: clientId })
+  const authorisation = useApiQuery('hmrcAgent.authorisation', { clientId })
+  useApiEvent('hmrcConnection.changed', () => {
+    for (const channel of CLIENT_HMRC_QUERIES) void queryClient.invalidateQueries({ queryKey: [channel] })
+  })
+  const invalidates = CLIENT_HMRC_QUERIES
+  const refreshMutation = useApiMutation('hmrcAgent.refresh', { invalidates })
+  const cancelMutation = useApiMutation('hmrcAgent.cancel', { invalidates })
+  const deauthoriseMutation = useApiMutation('hmrcAgent.deauthorise', { invalidates })
+  const [requestTarget, setRequestTarget] = useState<HmrcRequestTarget | null>(null)
+  const [cancellingId, setCancellingId] = useState<number | null>(null)
+  const [deauthorisingService, setDeauthorisingService] = useState<HmrcAgentService | null>(null)
+
+  if (client.isPending || authorisation.isPending) return { state: 'loading' }
+  if (client.isError || authorisation.isError) {
+    const failed = client.isError ? client : authorisation
+    return {
+      state: 'error',
+      error: failed.error,
+      retry: () => {
+        void client.refetch()
+        void authorisation.refetch()
+      },
+      retrying: client.isFetching || authorisation.isFetching
+    }
+  }
+
+  const a = authorisation.data
+  const rows = serviceRows(a)
+  const account = a.connections.find((c) => c.status === 'connected') ?? a.connections[0] ?? null
+
+  const refresh = async (): Promise<void> => {
+    try {
+      await refreshMutation.mutateAsync({ clientId })
+      toast.success('Read from HMRC', { description: 'The client’s waiting authorisation requests are up to date.' })
+    } catch (err) {
+      toast.error('HMRC couldn’t be read', { description: errorMessage(err) })
+    }
+  }
+
+  const cancel = async (row: HmrcServiceRow): Promise<void> => {
+    const request = row.waiting
+    if (!request) return
+    const ok = await confirmAction({
+      title: `Cancel the ${HMRC_SERVICE_LABELS[row.service]} authorisation request?`,
+      body: 'The client’s link stops working, and HMRC is told the request is withdrawn. A new request can be sent at any time.',
+      confirmLabel: 'Cancel request',
+      cancelLabel: 'Keep it',
+      tone: 'danger'
+    })
+    if (!ok) return
+    setCancellingId(request.id)
+    try {
+      await cancelMutation.mutateAsync({ id: request.id })
+      toast.success('Request cancelled', { description: `The ${HMRC_SERVICE_LABELS[row.service]} authorisation request is withdrawn at HMRC.` })
+    } catch (err) {
+      toast.error('The request couldn’t be cancelled', { description: errorMessage(err) })
+    } finally {
+      setCancellingId(null)
+    }
+  }
+
+  /** The identifier HMRC ends the authorisation for: the VRN from the record, or the NINO revealed. */
+  const deauthoriseInput = async (row: HmrcServiceRow, connectionId: number): Promise<HmrcDeauthoriseInput | string> => {
+    if (row.service === 'MTD-VAT') {
+      const vrn = client.data.vatNumber
+      return vrn ? { service: 'MTD-VAT', vrn, clientId, connectionId } : 'The client record has no VAT number. Add it to the record, then try again.'
+    }
+    const nino = await call('clients.reveal', { kind: 'client', id: clientId, field: 'nino' })
+    return nino.value ? { service: 'MTD-IT', nino: nino.value, agentType: row.agentType ?? 'main', clientId, connectionId } : 'The client record has no National Insurance number. Add it to the record, then try again.'
+  }
+
+  const deauthorise = async (row: HmrcServiceRow): Promise<void> => {
+    const connection = row.connection
+    if (!row.authorised || !connection) return
+    const service = HMRC_SERVICE_LABELS[row.service]
+    const ok = await confirmAction({
+      title: `De-authorise the practice for ${client.data.name}’s ${service}?`,
+      body: `HMRC ends the authority ${connection.arn} holds for this client’s ${service}. AETERNA CRM stops reading it from HMRC, and the client would need to accept a new request to authorise the practice again.`,
+      confirmLabel: 'De-authorise',
+      tone: 'danger'
+    })
+    if (!ok) return
+    setDeauthorisingService(row.service)
+    try {
+      const input = await deauthoriseInput(row, connection.id)
+      if (typeof input === 'string') {
+        toast.error('The practice couldn’t be de-authorised', { description: input })
+        return
+      }
+      const r = await withReauth(() => deauthoriseMutation.mutateAsync(input), { action: 'de-authorise a client at HMRC' })
+      toast.success(r.result === 'deauthorised' ? 'De-authorised at HMRC' : 'Recorded as ended', {
+        description: r.result === 'deauthorised' ? `The practice is no longer authorised for ${client.data.name}’s ${service}.` : `HMRC held no authorisation for ${client.data.name}’s ${service} to end; it is recorded as ended here.`
+      })
+    } catch (err) {
+      if (!(err instanceof ReauthCancelled)) toast.error('The practice couldn’t be de-authorised', { description: errorMessage(err) })
+    } finally {
+      setDeauthorisingService(null)
+    }
+  }
+
+  return {
+    state: 'ready',
+    clientId,
+    clientName: client.data.name,
+    environment: a.environment,
+    connections: a.connections,
+    account,
+    connected: a.connected,
+    canOpenSettings: roleAtLeast(actor?.role, 'manager'),
+    openSettings: () => navigate('settings', { section: 'hmrc' }),
+    rows,
+    notAuthorised: rows.every((r) => !r.authorised && !r.waiting),
+    refresh: () => void refresh(),
+    refreshing: refreshMutation.isPending,
+    canDeauthorise: a.canDeauthorise,
+    requestTarget,
+    openRequest: setRequestTarget,
+    closeRequest: () => setRequestTarget(null),
+    cancel: (row) => void cancel(row),
+    cancellingId,
+    deauthorise: (row) => void deauthorise(row),
+    deauthorisingService
+  }
+}

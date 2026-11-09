@@ -6396,18 +6396,27 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 - [ ] P8.28 Add the client file's HMRC tab with the authorisation section
   - Why: C8.8; 07 §30.2 (Header, Authorisation, States), §26.1 (renderer layers)
-  - Files: `src/renderer/src/screens/hmrc/ClientHmrcTab.tsx` (new), `src/renderer/src/screens/clients/clientFileTabs.ts`, `src/renderer/src/screens/hmrc/client/AuthorisationView.tsx` (new)
+  - Files: `src/renderer/src/screens/hmrc/ClientHmrcTab.tsx` (new), `src/renderer/src/screens/hmrc/client/useClientHmrc.ts` (new), `src/renderer/src/screens/hmrc/client/AuthorisationView.tsx` (new)
   - Depends on: OD-30, P8.101, P8.27a (OD-64 lifts the Phase 2 gate)
-  - Acceptance: `clientFile { tab: 'hmrc' }` is registered in `CLIENT_FILE_TABS`; the container is thin and the presenter visual-only; the authorisation section shows one row per service (VAT; Income Tax main or supporting) with HMRC's status, the connection it is under and "checked {time}", and **Request authorisation…**, **Cancel request** and **De-authorise** (partner, re-auth); *Not connected* says how to connect (managers see a button to Settings) and *Not authorised* offers **Request authorisation**.
-  - Note: the container needs a data hook, but `useClientHmrc.ts` lands only in P8.29; and the screen's tests wait for P8.29a.
-  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: the container is thin and the presenter visual-only; the authorisation section shows one row per service (VAT; Income Tax main or supporting) with HMRC's status, the connection it is under and "checked {time}", and **Request authorisation…**, **Cancel request** and **De-authorise** (partner, re-auth); *Not connected* says how to connect (managers see a button to Settings) and *Not authorised* offers **Request authorisation**.
+  - Note: the container needs a data hook, so `useClientHmrc.ts` (planned for P8.29) is written here and the tab's registration in `clientFileTabs.ts` moved to P8.28a, keeping each task to three code files; the screen's tests wait for P8.29a.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-client-tab`
   - Commit: `feat(integrations): add the HMRC tab to the client file`
 
+- [ ] P8.28a Register the HMRC tab in the client file
+  - Why: C8.8; 07 §30.2; split from P8.28, whose container needed `useClientHmrc.ts` written with it (plan rule 2)
+  - Files: `src/renderer/src/screens/clients/clientFileTabs.ts`
+  - Depends on: P8.28
+  - Acceptance: `clientFile { tab: 'hmrc' }` is registered in `CLIENT_FILE_TABS` (title *HMRC*, staff and up), loading `screens/hmrc/ClientHmrcTab.tsx`; `npm run smoke` visits it with the other tabs (`e2e/smoke.mjs` not edited).
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/hmrc-client-tab`
+  - Commit: `feat(integrations): register the HMRC tab in the client file`
+
 - [ ] P8.29 Add the Request authorisation dialog and its hooks
   - Why: C8.9; 07 §30.4
-  - Files: `src/renderer/src/screens/hmrc/client/RequestAuthorisationDialog.tsx` (new), `src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts` (new), `src/renderer/src/screens/hmrc/client/useClientHmrc.ts` (new)
-  - Depends on: OD-30, P8.101, P8.28 (OD-64 lifts the Phase 2 gate)
+  - Files: `src/renderer/src/screens/hmrc/client/RequestAuthorisationDialog.tsx` (new), `src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts` (new), `src/renderer/src/screens/hmrc/ClientHmrcTab.tsx` (mounts the dialog on `useClientHmrc()`'s `requestTarget`; `useClientHmrc.ts` itself came with P8.28)
+  - Depends on: OD-30, P8.101, P8.28a (OD-64 lifts the Phase 2 gate)
   - Acceptance: the dialog's steps as §30.4: choose the service (VAT, or Income Tax main or supporting) and the connection when there are several; known facts (VAT: the VRN and VAT registration date from the record, editable; Income Tax: the NINO and the postcode as HMRC holds it, with a confirm step); the result shows the client's link, **Copy**, **Email it to the client** and "Expires on {date}"; refusals (`ALREADY_AUTHORISED`, `DUPLICATE_AUTHORISATION_REQUEST` with the request recovered, `CLIENT_REGISTRATION_NOT_FOUND`, `VAT_REG_DATE_DOES_NOT_MATCH` and the rest) each show as a sentence; the hooks hold all fetching and state, the dialog is visual-only.
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-client-tab`
