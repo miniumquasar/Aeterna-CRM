@@ -28,6 +28,11 @@
  * confirmed client is fed in a development build, never from the sandbox in
  * a packaged one, and a second client given the same VAT number raises
  * `vat_number_shared`.
+ * For the client file's `hmrcSync.*` channels (P8.62b; 07 §27.1, §27.3,
+ * §30.7, OD-36, OD-49): staff look and apply on their own clients only, and
+ * are refused the identity confirmation and the shared-VRN choice; inputs
+ * are refused on their field; every write is refused while read-only; and
+ * applying a preview writes and audits only the previewed change.
  * HMRC's sign-in and transport, the system browser and the save dialog are
  * fakes: nothing reaches HMRC.
  */
@@ -1494,5 +1499,284 @@ describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 0
     for (const id of [alder, birch]) {
       expect(k.db.prepare('SELECT kind, status FROM data_issues WHERE dedupe_key = ?').get(sharedIssueKey(id))).toEqual({ kind: 'vat_number_shared', status: 'open' })
     }
+  })
+})
+
+// ── HMRC's suggestions, the identity and the shared VAT number (P8.62b) ──────
+
+const HMRC_SYNC: Channel[] = ['hmrcSync.identity', 'hmrcSync.suggestions', 'hmrcSync.applySuggestion', 'hmrcSync.confirmIdentity', 'hmrcSync.chooseVatFiler']
+/** The business HMRC returns for the sync kit's VAT number, made up. */
+const HMRC_BUSINESS = 'ALDER BAKERIES LIMITED'
+const SYNC_VRN = '400000004'
+
+interface SyncKit extends Kit {
+  clientId: number
+}
+
+/** A row of the client's record, as these tests compare it. */
+const clientRecord = (k: SyncKit) => k.db.prepare('SELECT name, vat_number, vat_stagger, vat_scheme, vat_registered_on, mtd_vat FROM clients WHERE id = ?').get(k.clientId)
+const servicesOf = (k: SyncKit) => k.db.prepare('SELECT service, frequency, starts_on, ends_on, active FROM client_services WHERE client_id = ? ORDER BY id').all(k.clientId)
+const auditActions = (k: SyncKit, after: number): string[] =>
+  (k.db.prepare('SELECT action FROM audit_log WHERE id > ? ORDER BY id').all(after) as Array<{ action: string }>).map((r) => r.action)
+const lastAuditId = (k: SyncKit): number => (k.db.prepare('SELECT coalesce(max(id), 0) AS n FROM audit_log').get() as { n: number }).n
+
+/**
+ * A practice on the sandbox with one VAT client (assigned as given) on
+ * stagger 1 with the VAT service running, and HMRC's rows as the sync would
+ * leave them: the authorisation for its VAT number, two quarters showing
+ * stagger 2, and the business details with a registration date. The identity
+ * is confirmed when asked. Nothing reaches HMRC.
+ */
+function syncPractice(assignedTo: Role | null, o: { confirmed?: boolean } = {}): SyncKit {
+  const k = practice()
+  const clientId = addClient(k.db, { name: 'Alder Bakeries Ltd', assignedTo: assignedTo === null ? null : actorFor(assignedTo).id })
+  k.db.prepare(`UPDATE clients SET vat_number = ?, vat_stagger = '1' WHERE id = ?`).run(SYNC_VRN, clientId)
+  k.db.prepare(`INSERT INTO client_services (client_id, service, frequency, active) VALUES (?, 'vat', 'quarterly', 1)`).run(clientId)
+  const at = k.clock.now.toISOString()
+  k.db
+    .prepare(
+      `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at) VALUES ('sandbox', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?, ?)`
+    )
+    .run(clientId, vatFingerprint(SYNC_VRN), at, at, at)
+  const period = k.db.prepare(
+    `INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, received_on, period_key, first_seen_at, last_seen_at) VALUES ('sandbox', ?, ?, ?, ?, 'fulfilled', ?, ?, ?, ?)`
+  )
+  period.run(clientId, '2026-02-01', '2026-04-30', '2026-06-07', '2026-06-01', '26B1', at, at)
+  period.run(clientId, '2026-05-01', '2026-07-31', '2026-09-07', '2026-09-01', '26B2', at, at)
+  k.db
+    .prepare(
+      `INSERT INTO vat_customer_info (environment, client_id, effective_registration_date, frs_category, frs_start_date, business_name, first_seen_at, last_seen_at) VALUES ('sandbox', ?, '2019-04-01', NULL, NULL, ?, ?, ?)`
+    )
+    .run(clientId, HMRC_BUSINESS, at, at)
+  if (o.confirmed) confirmHmrcIdentity(k.db, actorFor('partner'), { environment: 'sandbox', clientId, now: k.clock.now })
+  return Object.assign(k, { clientId })
+}
+
+/** What each hmrcSync channel is sent: a working input. */
+function syncInput(channel: Channel, k: SyncKit): never {
+  switch (channel) {
+    case 'hmrcSync.identity':
+    case 'hmrcSync.suggestions':
+    case 'hmrcSync.chooseVatFiler':
+      return { clientId: k.clientId } as never
+    case 'hmrcSync.confirmIdentity':
+      return { clientId: k.clientId, businessName: HMRC_BUSINESS } as never
+    case 'hmrcSync.applySuggestion':
+      return { clientId: k.clientId, id: 'vatStagger', value: '2' } as never
+    default:
+      throw new Error(`no input for ${channel}`)
+  }
+}
+
+/** How one channel answers a person, on a practice of its own (the identity confirmed for applying): 'served', or the refusal's code, and how many requests reached HMRC's stand-in. A refusal leaves the record and the audit log as they were. */
+async function syncAnswer(o: { role: Role; assignedTo: Role | null; channel: Channel }): Promise<{ answer: string; sent: number }> {
+  const k = syncPractice(o.assignedTo, { confirmed: o.channel === 'hmrcSync.applySuggestion' })
+  k.signIn(o.role)
+  sentTo = []
+  const before = { record: clientRecord(k), audit: k.ipc.auditCount() }
+  const r = await k.ipc.call(o.channel, syncInput(o.channel, k))
+  const answer = verdict(r)
+  if (!r.ok) expect({ record: clientRecord(k), audit: k.ipc.auditCount() }, `${o.role} ${o.channel}`).toEqual(before)
+  const result = { answer, sent: sentTo.length }
+  configureHmrcHandlers({})
+  setHmrcLimiter(null)
+  setLicenceService(null)
+  clearAllReauth()
+  return result
+}
+
+/** The channels a member of staff uses on their own clients, and the two a manager's or a partner's. */
+const SYNC_STAFF_WORK: Channel[] = ['hmrcSync.identity', 'hmrcSync.suggestions', 'hmrcSync.applySuggestion']
+const SYNC_DECISIONS: Channel[] = ['hmrcSync.confirmIdentity', 'hmrcSync.chooseVatFiler']
+
+describe('who may use the hmrcSync channels (P8.62b; 07 §30.7, OD-36, OD-49)', () => {
+  it('covers every hmrcSync channel, as a look, a member of staff’s change or a manager’s decision', () => {
+    expect([...HMRC_SYNC].sort()).toEqual((Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcSync.')) as Channel[]).sort())
+    expect([...SYNC_STAFF_WORK, ...SYNC_DECISIONS].sort()).toEqual([...HMRC_SYNC].sort())
+    expect(HMRC_SYNC.filter((c) => CHANNELS[c].kind === 'read').sort()).toEqual(['hmrcSync.identity', 'hmrcSync.suggestions'])
+  })
+
+  it('serves staff on their own clients, without the password asked for again, and sends nothing to HMRC', async () => {
+    for (const channel of SYNC_STAFF_WORK) expect(await syncAnswer({ role: 'staff', assignedTo: 'staff', channel }), channel).toEqual({ answer: 'served', sent: 0 })
+  })
+
+  it('refuses staff the identity confirmation and the shared-VRN choice, even on their own client, and changes nothing', async () => {
+    for (const channel of SYNC_DECISIONS) expect(await syncAnswer({ role: 'staff', assignedTo: 'staff', channel }), channel).toEqual({ answer: 'forbidden', sent: 0 })
+  })
+
+  it('refuses staff a client that isn’t theirs, or no one’s, on every channel', async () => {
+    for (const assignedTo of ['manager', null] as const) {
+      for (const channel of HMRC_SYNC) expect(await syncAnswer({ role: 'staff', assignedTo, channel }), `${String(assignedTo)} ${channel}`).toEqual({ answer: 'forbidden', sent: 0 })
+    }
+  })
+
+  for (const role of ['manager', 'partner'] as const) {
+    it(`serves a ${role} on every client and every channel, without the password asked for again`, async () => {
+      for (const assignedTo of ['staff', null] as const) {
+        for (const channel of HMRC_SYNC) expect(await syncAnswer({ role, assignedTo, channel }), `${String(assignedTo)} ${channel}`).toEqual({ answer: 'served', sent: 0 })
+      }
+    })
+  }
+
+  it('tells the screen whether this person may confirm the identity', async () => {
+    const k = syncPractice('staff')
+    k.signIn('staff')
+    expect(await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })).toMatchObject({
+      hmrcBusinessName: HMRC_BUSINESS,
+      namesMatch: true,
+      confirmed: false,
+      canConfirm: false,
+      reason: 'Only a manager or partner can confirm the business HMRC returns.'
+    })
+    k.signIn('manager')
+    expect(await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })).toMatchObject({ canConfirm: true, reason: null })
+  })
+})
+
+describe('inputs the hmrcSync channels refuse (P8.62b; 07 §33)', () => {
+  const cases: Array<[string, Channel, (k: SyncKit) => unknown, string, string | undefined]> = [
+    ['no client', 'hmrcSync.identity', () => ({}), 'invalid', 'clientId'],
+    ['a client that isn’t a number', 'hmrcSync.suggestions', () => ({ clientId: 'Alder' }), 'invalid', 'clientId'],
+    ['a client that isn’t whole', 'hmrcSync.chooseVatFiler', () => ({ clientId: 1.5 }), 'invalid', 'clientId'],
+    ['no client to confirm', 'hmrcSync.confirmIdentity', () => ({ businessName: HMRC_BUSINESS }), 'invalid', 'clientId'],
+    ['no business name', 'hmrcSync.confirmIdentity', (k) => ({ clientId: k.clientId }), 'invalid', 'businessName'],
+    ['a business name too long to be one shown', 'hmrcSync.confirmIdentity', (k) => ({ clientId: k.clientId, businessName: 'A'.repeat(201) }), 'invalid', 'businessName'],
+    ['a business name other than HMRC’s', 'hmrcSync.confirmIdentity', (k) => ({ clientId: k.clientId, businessName: 'SOMEONE ELSE LTD' }), 'conflict', undefined],
+    ['no client to apply to', 'hmrcSync.applySuggestion', () => ({ id: 'vatStagger', value: '2' }), 'invalid', 'clientId'],
+    ['a suggestion that isn’t one', 'hmrcSync.applySuggestion', (k) => ({ clientId: k.clientId, id: 'vatNumber', value: '2' }), 'invalid', 'id'],
+    ['no suggestion', 'hmrcSync.applySuggestion', (k) => ({ clientId: k.clientId, value: '2' }), 'invalid', 'id'],
+    ['a value that is an object', 'hmrcSync.applySuggestion', (k) => ({ clientId: k.clientId, id: 'vatStagger', value: { stagger: 2 } }), 'invalid', 'value'],
+    ['a value in fractions', 'hmrcSync.applySuggestion', (k) => ({ clientId: k.clientId, id: 'mtdVat', value: 1.5 }), 'invalid', 'value'],
+    ['a value too long to be one shown', 'hmrcSync.applySuggestion', (k) => ({ clientId: k.clientId, id: 'vatStagger', value: '2'.repeat(101) }), 'invalid', 'value']
+  ]
+
+  it('refuses each on its field, sends nothing, records nothing and changes nothing', async () => {
+    const k = syncPractice(null)
+    k.signIn('partner')
+    const before = { audit: k.ipc.auditCount(), record: clientRecord(k), services: servicesOf(k) }
+    for (const [name, channel, input, code, field] of cases) {
+      sentTo = []
+      const r = await k.ipc.call(channel, input(k) as never)
+      expect(r, name).toMatchObject({ ok: false, error: { code } })
+      if (!r.ok) expect(r.error.field, name).toBe(field)
+      expect(sentTo, name).toEqual([])
+    }
+    expect({ audit: k.ipc.auditCount(), record: clientRecord(k), services: servicesOf(k) }).toEqual(before)
+    expect(await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })).toMatchObject({ confirmed: false })
+  })
+
+  it('refuses the shared-VRN choice for a client without a VAT number HMRC takes, on the client', async () => {
+    const k = syncPractice(null)
+    k.db.prepare('UPDATE clients SET vat_number = NULL WHERE id = ?').run(k.clientId)
+    k.signIn('partner')
+    const before = k.ipc.auditCount()
+    expect(await k.ipc.call('hmrcSync.chooseVatFiler', { clientId: k.clientId })).toMatchObject({ ok: false, error: { code: 'conflict', field: 'clientId' } })
+    expect(k.ipc.auditCount()).toBe(before)
+  })
+})
+
+describe('the hmrcSync channels while read-only (P8.62b; 07 §30.7, OD-37)', () => {
+  const WRITES = HMRC_SYNC.filter((c) => CHANNELS[c].kind === 'write')
+
+  it('flags none of the writes as allowed', () => {
+    expect([...WRITES].sort()).toEqual(['hmrcSync.applySuggestion', 'hmrcSync.chooseVatFiler', 'hmrcSync.confirmIdentity'])
+    expect(WRITES.filter((c) => CHANNELS[c].allowWhenReadOnly)).toEqual([])
+  })
+
+  it('refuses a partner every write, records nothing and changes nothing; the identity and the suggestions still show', async () => {
+    for (const confirmed of [false, true]) {
+      const k = syncPractice(null, { confirmed })
+      k.clock.days(61) // the trial has ended
+      k.signIn('partner')
+      expect(isReadOnly()).toBe(true)
+      const before = { audit: k.ipc.auditCount(), record: clientRecord(k), services: servicesOf(k) }
+      for (const channel of WRITES) expect(await k.ipc.call(channel, syncInput(channel, k)), `${String(confirmed)} ${channel}`).toMatchObject({ ok: false, error: { code: 'read_only' } })
+      expect({ audit: k.ipc.auditCount(), record: clientRecord(k), services: servicesOf(k) }).toEqual(before)
+      expect(await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })).toMatchObject({ hmrcBusinessName: HMRC_BUSINESS, confirmed })
+      expect(await k.ipc.ok('hmrcSync.suggestions', { clientId: k.clientId })).toMatchObject({ identityConfirmed: confirmed, suggestions: expect.arrayContaining([expect.objectContaining({ id: 'vatStagger' })]) })
+    }
+  })
+})
+
+describe('what the hmrcSync channels write (P8.62b; 07 §27.1, §27.3, OD-40, OD-49)', () => {
+  it('previews and shows the identity without writing anything', async () => {
+    const k = syncPractice('staff')
+    k.signIn('staff')
+    const before = { audit: k.ipc.auditCount(), record: clientRecord(k), services: servicesOf(k) }
+    const s = await k.ipc.ok('hmrcSync.suggestions', { clientId: k.clientId })
+    expect(s).toMatchObject({ environment: 'sandbox', clientId: k.clientId, identityConfirmed: false })
+    expect(s.suggestions.map((x) => x.id)).toEqual(['vatStagger', 'vatRegisteredOn', 'mtdVat'])
+    expect(s.suggestions[0]).toMatchObject({ kind: 'change', problem: 'vat_stagger_conflict', value: '2', action: 'Set VAT periods to stagger 2' })
+    await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })
+    expect({ audit: k.ipc.auditCount(), record: clientRecord(k), services: servicesOf(k) }).toEqual(before)
+  })
+
+  it('applies nothing before a manager or partner confirms the identity', async () => {
+    const k = syncPractice('staff')
+    k.signIn('staff')
+    const before = { audit: k.ipc.auditCount(), record: clientRecord(k) }
+    expect(await k.ipc.call('hmrcSync.applySuggestion', syncInput('hmrcSync.applySuggestion', k))).toMatchObject({ ok: false, error: { code: 'conflict', message: expect.stringMatching(/Confirm that the business/) } })
+    expect({ audit: k.ipc.auditCount(), record: clientRecord(k) }).toEqual(before)
+  })
+
+  it('confirms the identity only for the name shown, audited, and never writes the name to the record', async () => {
+    const k = syncPractice('staff')
+    k.signIn('manager')
+    const before = clientRecord(k)
+    const mark = lastAuditId(k)
+    const shown = await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })
+    const r = await k.ipc.ok('hmrcSync.confirmIdentity', { clientId: k.clientId, businessName: shown.hmrcBusinessName ?? '' })
+    expect(r).toMatchObject({ confirmed: true, canConfirm: false, hmrcBusinessName: HMRC_BUSINESS })
+    expect(clientRecord(k)).toEqual(before)
+    expect(auditActions(k, mark)).toEqual(['hmrc.confirmIdentity'])
+  })
+
+  it('applies one previewed change as the person’s own, writes only that change and audits it', async () => {
+    const k = syncPractice('staff', { confirmed: true })
+    k.signIn('staff')
+    const before = { record: clientRecord(k) as Record<string, unknown>, services: servicesOf(k) }
+    const mark = lastAuditId(k)
+    const r = await k.ipc.ok('hmrcSync.applySuggestion', { clientId: k.clientId, id: 'vatStagger', value: '2' })
+    expect(clientRecord(k)).toEqual({ ...before.record, vat_stagger: '2' })
+    expect(servicesOf(k)).toEqual(before.services)
+    expect(r.suggestions.map((x) => x.id)).toEqual(['vatRegisteredOn', 'mtdVat'])
+    const actions = auditActions(k, mark)
+    expect(actions.filter((a) => a === 'hmrc.applySuggestion')).toHaveLength(1)
+    expect(actions.filter((a) => a.startsWith('hmrc.') && a !== 'hmrc.applySuggestion')).toEqual([])
+    const entry = k.db.prepare(`SELECT actor_id, client_id, summary FROM audit_log WHERE action = 'hmrc.applySuggestion'`).get()
+    expect(entry).toEqual({ actor_id: actorFor('staff').id, client_id: k.clientId, summary: 'Applied HMRC’s suggestion: Set VAT periods to stagger 2' })
+    // Every entry the change made is the person's own, on this client.
+    expect(k.db.prepare('SELECT DISTINCT actor_id, client_id FROM audit_log WHERE id > ?').all(mark)).toEqual([{ actor_id: actorFor('staff').id, client_id: k.clientId }])
+  })
+
+  it('refuses a value other than the one previewed, and a suggestion no longer offered, writing nothing', async () => {
+    const k = syncPractice('staff', { confirmed: true })
+    k.signIn('staff')
+    const before = { audit: k.ipc.auditCount(), record: clientRecord(k), services: servicesOf(k) }
+    for (const input of [
+      { clientId: k.clientId, id: 'vatStagger', value: '3' },
+      { clientId: k.clientId, id: 'vatRegisteredOn', value: '2019-05-01' },
+      { clientId: k.clientId, id: 'vatService', value: 'quarterly' },
+      { clientId: k.clientId, id: 'mtdVat', value: null }
+    ] as const) {
+      expect(await k.ipc.call('hmrcSync.applySuggestion', input), input.id).toMatchObject({ ok: false, error: { code: 'conflict', message: expect.stringMatching(/look at the suggestions again/) } })
+    }
+    expect({ audit: k.ipc.auditCount(), record: clientRecord(k), services: servicesOf(k) }).toEqual(before)
+  })
+
+  it('records the client chosen to file for a shared VAT number, audited', async () => {
+    const k = syncPractice('staff')
+    const birch = addClient(k.db, { name: 'Birch Group Ltd' })
+    k.db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(`GB${SYNC_VRN}`, birch)
+    k.signIn('partner')
+    const before = clientRecord(k)
+    const mark = lastAuditId(k)
+    expect(await k.ipc.ok('hmrcSync.chooseVatFiler', { clientId: k.clientId })).toEqual({
+      filingClientId: k.clientId,
+      message: expect.stringContaining('now files for its VAT number')
+    })
+    expect(clientRecord(k)).toEqual(before)
+    expect(auditActions(k, mark)).toContain('hmrc.nameVatFiler')
+    expect(k.db.prepare(`SELECT client_id FROM audit_log WHERE action = 'hmrc.nameVatFiler'`).all()).toEqual([{ client_id: k.clientId }])
   })
 })
