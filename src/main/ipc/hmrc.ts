@@ -85,6 +85,15 @@
  * VAT scenario is held in memory for this database and read by the VAT
  * obligations refresh through sandboxVatScenario().
  *
+ * The sync's schedule (P8.60; 07 §27.5, OD-66): registerHmrcHandlers()
+ * registers the job `integrations.hmrcSync` (integrations/hmrc/sync/
+ * schedule.ts: the hourly look, the first look's wait and catch-up, the time
+ * the app is open) and compliance's filed listener, which wakes the schedule
+ * for a filed row's first after-filing check. Each look is service.ts's
+ * runLook() through the HTTP client, behind the licence gate, the lease on a
+ * shared folder and powerMonitor's resume. hmrcSyncSchedule() hands the
+ * running schedule to the `hmrcSync.*` channels (P8.63b).
+ *
  * Removing a person (P8.46b; C9.6, C9.16): `vat_returns.confirmed_by` and
  * `hmrc_payment_journeys.started_by` name a person with no ON DELETE action,
  * so two person-link checks name those rows, in either environment, in the
@@ -140,7 +149,10 @@ import { firmName, registerPersonLinkCheck } from '../auth'
 import { requireRecentReauth } from '../auth/reauth'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
-import { currentLicenceHash, currentLicenceKey, licensedFileName } from '../licence/gate'
+import { currentLicenceHash, currentLicenceKey, isReadOnly, licensedFileName } from '../licence/gate'
+import { readLease, thisComputer } from '../app/lease'
+import { registerJob } from '../jobs'
+import { registerDeadlineFiledListener } from '../records/compliance'
 import { CSV_BOM, csvLine, londonDayEnd, londonDayStart } from '../records/aml'
 import { writeFileAtomic } from '../system/atomic-write'
 import {
@@ -184,6 +196,9 @@ import {
 import { clientId, clientSecret, currentEnvironment, enterLicenceSecret, readSettings, saveSettings } from '../integrations/hmrc/settings'
 import { checkClientVatNumber } from '../integrations/hmrc/vat-check-run'
 import { registerHmrcDeadlineFacts } from '../integrations/hmrc'
+import { hmrcPlatform } from '../integrations/hmrc/platform'
+import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcSyncSchedule } from '../integrations/hmrc/sync/schedule'
+import { hmrcSyncFetch, leaseGuard, runLook } from '../integrations/hmrc/sync/service'
 import {
   VAT_AGENT_DECLARATION,
   VAT_AGENT_DECLARATION_VERSION,
@@ -1064,11 +1079,90 @@ function payDeps(db: Db, environment: HmrcEnvironment, now: () => Date): Payment
 
 const REGIME_LABEL = { Vat: 'VAT', SelfAssessment: 'Self Assessment' } as const
 
+// ── The sync's schedule (P8.60) ──────────────────────────────────────────────
+
+let schedule: HmrcSyncSchedule | null = null
+
+/** The running sync schedule (the `hmrcSync.*` channels, P8.63b), or null before the job starts and in tests. */
+export function hmrcSyncSchedule(): HmrcSyncSchedule | null {
+  return schedule
+}
+
+/** On a shared (network) data folder, whether this PC still holds the lease it held when the job started; null on a local folder. */
+function leaseCheck(now: () => Date): (() => boolean) | null {
+  try {
+    const p = dataPaths()
+    if (p.kind !== 'network') return null
+    const self = thisComputer()
+    const r = readLease(p.root, self, now())
+    return r.state === 'own' && r.lease ? leaseGuard(p.root, r.lease, self, now) : () => false
+  } catch {
+    return null
+  }
+}
+
+/** Electron's powerMonitor, read once the job starts (never in tests). */
+let powerMonitor: { on(e: 'resume', l: () => void): unknown; off(e: 'resume', l: () => void): unknown } | null = null
+
+/** The schedule wired to this database: HMRC through the HTTP client, the licence gate, the lease and powerMonitor's resume. */
+function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m: string, d?: unknown): void }): HmrcSyncSchedule {
+  const now = (): Date => new Date()
+  const lease = leaseCheck(now)
+  return new HmrcSyncSchedule({
+    db: () => db,
+    environment: currentEnvironment,
+    deviceId: () => hmrcPlatform().deviceId(),
+    readOnly: isReadOnly,
+    now,
+    log,
+    look: (d, environment, input) =>
+      runLook(
+        {
+          db: d,
+          environment,
+          fetch: hmrcSyncFetch(clientFor(d, environment)),
+          tokens: runtimeFor(d).userTokens,
+          now,
+          readOnly: isReadOnly,
+          ...(lease ? { lease } : {}),
+          onResume: (listener) => {
+            powerMonitor?.on('resume', listener)
+            return () => powerMonitor?.off('resume', listener)
+          },
+          pcName: thisComputer().pc,
+          appVersion: runtimeInfo().version
+        },
+        input
+      )
+  })
+}
+
 // ── The handlers ─────────────────────────────────────────────────────────────
 
 export function registerHmrcHandlers(): void {
   // HMRC's obligations reach the deadline rules only through compliance's fact source registry (07 §27.1, P8.59); a packaged build never takes the sandbox's.
   registerHmrcDeadlineFacts({ packaged: () => !isDevelopment() })
+  // The sync's schedule (07 §27.5, OD-66, P8.60): the hourly job, and compliance's filed listener waking it for the after-filing check.
+  registerJob({
+    name: HMRC_SYNC_JOB,
+    start(ctx) {
+      void import('electron')
+        .then((e) => {
+          powerMonitor = e.powerMonitor ?? null
+        })
+        .catch(() => undefined)
+      const s = makeSchedule(ctx.db, ctx.log)
+      schedule = s
+      s.start()
+      return () => {
+        s.stop()
+        if (schedule === s) schedule = null
+      }
+    }
+  })
+  registerDeadlineFiledListener(HMRC_AFTER_FILING_LISTENER, (_db, closed, now) => {
+    schedule?.noteFiled(closed, now)
+  })
   registerPersonLinkCheck({
     id: 'hmrc.vatReturns',
     count: (db, userId) => countFor(db, 'SELECT count(*) AS n FROM vat_returns WHERE confirmed_by = ?', userId),

@@ -3694,7 +3694,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Facts about this installation: its id, when it was created, the audit chain’s head, the last client code given. Key/value facts. Keys written by the code: `install_id` and `created_at` (seeded by 0001_core), `clients_last_code_number` (seeded by 0410, so a deleted client's code is never reused; `src/main/records/clients/codes.ts:14`), `audit_head` (the audit chain head, `src/main/access/audit.ts:82`), and `conversion:<id>` for start-up step 4 conversions (`src/main/startup/conversions.ts`; none defined yet). |
+| Purpose | Facts about this installation: its id, when it was created, the audit chain’s head, the last client code given. Key/value facts. Keys written by the code: `install_id` and `created_at` (seeded by 0001_core), `clients_last_code_number` (seeded by 0410, so a deleted client's code is never reused; `src/main/records/clients/codes.ts:14`), `audit_head` (the audit chain head, `src/main/access/audit.ts:82`), `conversion:<id>` for start-up step 4 conversions (`src/main/startup/conversions.ts`; none defined yet), and `hmrc_open_minutes` (the minutes the app was open on each London day, the last 60 days, as JSON `{"YYYY-MM-DD": minutes}`; written by the HMRC sync's schedule so its staleness counts only working days the app was open, `src/main/integrations/hmrc/sync/schedule.ts`, P8.60). |
 | Grain | One row per fact. |
 | Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
 | Owning domain | core (shared file; no domain edits it) |
