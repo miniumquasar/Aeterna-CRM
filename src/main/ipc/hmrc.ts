@@ -151,6 +151,18 @@ export interface HmrcHandlerWiring {
   headerSet?: (input: HeaderSetInput) => Promise<HeaderSet>
   sleep?: (ms: number) => Promise<void>
   development?: boolean
+  /**
+   * Tests only: the licence key that applies now (currentLicenceKey from
+   * licence/gate.ts when left out, P8.1e). Read by the HMRC block channel
+   * (hmrcConnection.enterLicenceSecret, P8.1f) to open the block against.
+   */
+  licenceKey?: () => string | null
+  /**
+   * Tests only: the signing keys an HMRC block is checked against (the
+   * published ones in licence/public-keys.ts when left out, as
+   * LicenceContext.trustedKeys). Read by the HMRC block channel (P8.1f).
+   */
+  trustedKeys?: Readonly<Record<number, string>>
 }
 
 let wiring: HmrcHandlerWiring = {}
