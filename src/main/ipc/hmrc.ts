@@ -26,6 +26,23 @@
  * (every matching entry as CSV where the person chooses, recorded in the
  * audit log): managers and partners.
  *
+ * `hmrcAgent.*` (P8.27; 07 §25.1, §30.2, §30.4, §30.7, OD-36): agent
+ * authorisation for one client, through integrations/hmrc/relationships.ts.
+ *
+ *   look        authorisation: the client's requests and relationship rows,
+ *               from the record, with no call to HMRC.
+ *   work        request, refresh (the client's waiting requests), cancel and
+ *               check: staff for the clients assigned to them, managers and
+ *               partners for all (assertClientAccess).
+ *   end         deauthorise: partners, with the password entered again in
+ *               the last few minutes (requireRecentReauth).
+ *
+ * Each write is refused while the practice is read-only (the registry) and
+ * is recorded in the audit log without the identifier. The VRN, NINO,
+ * postcode and VAT registration date are checked here, passed to HMRC and
+ * never returned; HMRC's named refusals come back as their plain sentence,
+ * on the field they concern.
+ *
  * `hmrcSandbox.*` (P8.18a; 07 §26.5, §29.10, §30.7): the sandbox tools, in
  * the `dev.firstUser` pattern (./auth.ts): a packaged build answers each as
  * if it weren't there (`not_found`), before the role is looked at. In a
@@ -41,6 +58,8 @@
  * types are mapped field by field onto the contract's.
  */
 import {
+  HMRC_AGENT_SERVICES,
+  HMRC_AGENT_TYPES,
   HMRC_ARN,
   HMRC_ENVIRONMENT_NAMES,
   HMRC_INVITATION_ACTIONS,
@@ -50,7 +69,10 @@ import {
   type HmrcApiLogExportResult,
   type HmrcApiLogPage,
   type HmrcApiLogQuery,
+  type HmrcAuthorisationRequestInfo,
+  type HmrcClientAuthorisation,
   type HmrcConnectionInfo,
+  type HmrcConnectionRef,
   type HmrcConnectionStatus,
   type HmrcConnectionTest,
   type HmrcDeprecationInfo,
@@ -58,13 +80,14 @@ import {
   type HmrcHeadersTest,
   type HmrcHeaderVerdictInfo,
   type HmrcInvitationAnswerInfo,
+  type HmrcRelationshipInfo,
   type HmrcSandboxScenarioInfo,
   type HmrcTestUserInfo
 } from '@shared/contracts/hmrc'
 import { compareDates, formatInstant, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
-import { requireRole } from '../access/policy'
+import { assertClientAccess, requireRole } from '../access/policy'
 import { runtimeInfo } from '../app/runtime'
 import { firmName } from '../auth'
 import { requireRecentReauth } from '../auth/reauth'
@@ -73,6 +96,15 @@ import type { Db } from '../db/connection'
 import { currentLicenceHash, licensedFileName } from '../licence/gate'
 import { CSV_BOM, csvLine, londonDayEnd, londonDayStart } from '../records/aml'
 import { writeFileAtomic } from '../system/atomic-write'
+import {
+  AgentAuthorisationAnswerError,
+  AgentAuthorisationError,
+  normaliseNino,
+  normalisePostcode,
+  normaliseVrn,
+  type AgentClient,
+  type DeauthoriseClient
+} from '../integrations/hmrc/apis/agent-authorisation'
 import { answerInvitation } from '../integrations/hmrc/apis/agent-test-support'
 import { createTestUser, listTestUserServices, TEST_USER_SERVICES, TestUserAnswerError, type TestUserService, type TestUserType } from '../integrations/hmrc/apis/test-user'
 import { allValidationFeedback, validateHeaders, type FphVerdict } from '../integrations/hmrc/apis/test-fph'
@@ -85,9 +117,22 @@ import { HmrcTokenError, signInToHmrc, type HmrcRequest, type HmrcUserTokens, ty
 import { HmrcApplicationTokens, type ApplicationCredentials } from '../integrations/hmrc/oauth/client-credentials'
 import { HmrcSignInError } from '../integrations/hmrc/oauth/loopback'
 import { HmrcConnectionTokens } from '../integrations/hmrc/oauth/refresh'
+import {
+  cancelAuthorisationRequest,
+  checkAuthorisation,
+  deauthorise,
+  getStoredInvitation,
+  listClientInvitations,
+  listClientRelationships,
+  refreshInvitation,
+  requestAuthorisation,
+  type RelationshipDeps,
+  type StoredInvitation,
+  type StoredRelationship
+} from '../integrations/hmrc/relationships'
 import { clientId, clientSecret, currentEnvironment, readSettings, saveSettings } from '../integrations/hmrc/settings'
 import { UserFacingError } from './errors'
-import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from './input'
+import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredDate, requiredId, requiredText } from './input'
 import { handle } from './registry'
 
 /** What a production connect on the trial is told (OD-37). */
@@ -548,6 +593,143 @@ export function sandboxVatScenario(db: Db): string | null {
   return runtimes.get(db)?.vatScenario ?? null
 }
 
+// ── Agent authorisation ──────────────────────────────────────────────────────
+
+/** What a request or a check is told when the practice holds no connection in the environment. */
+export const AGENT_NOT_CONNECTED = 'AETERNA CRM isn’t connected to HMRC. A partner can connect it in Settings → HMRC.'
+
+/** The connection a row was made under, as the screen names it; null once it is removed. */
+function connectionRefs(db: Db): (id: number | null) => HmrcConnectionRef | null {
+  const seen = new Map<number, HmrcConnectionRef | null>()
+  return (id) => {
+    if (id === null) return null
+    if (!seen.has(id)) {
+      const c = getConnection(db, id)
+      seen.set(id, c ? { id: c.id, arn: c.arn } : null)
+    }
+    return seen.get(id) ?? null
+  }
+}
+
+const requestInfo = (ref: (id: number | null) => HmrcConnectionRef | null, r: StoredInvitation): HmrcAuthorisationRequestInfo => ({
+  id: r.id,
+  invitationId: r.invitationId,
+  service: r.service,
+  agentType: r.agentType,
+  connection: ref(r.connectionId),
+  status: r.status,
+  clientLink: r.clientLink,
+  expiresOn: r.expiresOn,
+  createdAt: r.createdAt,
+  updatedAt: r.updatedAt
+})
+
+const relationshipInfo = (ref: (id: number | null) => HmrcConnectionRef | null, r: StoredRelationship): HmrcRelationshipInfo => ({
+  service: r.service,
+  agentType: r.agentType,
+  connection: ref(r.connectionId),
+  state: r.state,
+  stateSince: r.stateSince,
+  lastAttemptAt: r.lastAttemptAt,
+  lastGoodAt: r.lastGoodAt,
+  failuresInARow: r.failuresInARow,
+  lastErrorCode: r.lastErrorCode
+})
+
+/** The client's authorisation section, field by field from the record: never an identifier or its fingerprint. */
+function clientAuthorisation(db: Db, actor: Actor, environment: HmrcEnvironment, client: number): HmrcClientAuthorisation {
+  const ref = connectionRefs(db)
+  const connections = listConnections(db, environment)
+  return {
+    environment,
+    clientId: client,
+    connections: connections.map((c) => ({ id: c.id, arn: c.arn, status: c.status })),
+    requests: listClientInvitations(db, environment, client).map((r) => requestInfo(ref, r)),
+    relationships: listClientRelationships(db, environment, client).map((r) => relationshipInfo(ref, r)),
+    connected: connections.some((c) => c.status === 'connected'),
+    canDeauthorise: roleAtLeast(actor.role, 'partner')
+  }
+}
+
+/** The person may work on the client: staff for their own, managers and partners for all. */
+function workOnClient(ctx: { db: Db; actor: Actor | null }, value: unknown): { actor: Actor; clientId: number } {
+  const actor = requireRole(ctx.actor, 'staff', 'work on HMRC authorisation')
+  const id = requiredId(value, 'clientId', 'The client')
+  assertClientAccess(ctx.db, actor, id)
+  return { actor, clientId: id }
+}
+
+/** A connection of this environment that has not been disconnected. */
+function liveConnection(db: Db, environment: HmrcEnvironment, value: unknown): HmrcConnection {
+  const id = requiredId(value, 'connectionId', 'The HMRC connection')
+  const c = getConnection(db, id)
+  if (!c || c.environment !== environment) throw new UserFacingError('not_found', 'That HMRC connection isn’t held in this environment.', 'connectionId')
+  if (c.status === 'disconnected') throw new UserFacingError('conflict', 'That HMRC connection has been disconnected. A partner can connect it again in Settings → HMRC.', 'connectionId')
+  return c
+}
+
+/** Runs one normaliser on a fact, turning its complaint into the field's message. */
+function fact(value: unknown, field: string, label: string, normalise: (v: string) => string): string {
+  const text = requiredText(value, field, label, { max: 40 })
+  try {
+    return normalise(text)
+  } catch (err) {
+    throw new UserFacingError('invalid', err instanceof Error ? err.message : `${label} isn’t valid.`, field)
+  }
+}
+
+const vrnOf = (body: Record<string, unknown>): string => fact(body.vrn, 'vrn', 'The VAT registration number', normaliseVrn)
+const ninoOf = (body: Record<string, unknown>): string => fact(body.nino, 'nino', 'The National Insurance number', normaliseNino)
+const postcodeOf = (body: Record<string, unknown>): string => fact(body.postcode, 'postcode', 'The postcode', normalisePostcode)
+const serviceOf = (body: Record<string, unknown>) => oneOf(body.service, HMRC_AGENT_SERVICES, 'service', 'The HMRC service')
+const agentTypeOf = (body: Record<string, unknown>) => oneOf(body.agentType, HMRC_AGENT_TYPES, 'agentType', 'Main or supporting agent')
+
+/** The known facts for a request (and, with the agent type left to HMRC's answers, for a check). */
+function knownFacts(body: Record<string, unknown>, withAgentType: boolean): AgentClient {
+  if (serviceOf(body) === 'MTD-VAT') return { service: 'MTD-VAT', vrn: vrnOf(body), vatRegistrationDate: requiredDate(body.vatRegistrationDate, 'vatRegistrationDate', 'The VAT registration date') }
+  return { service: 'MTD-IT', nino: ninoOf(body), postcode: postcodeOf(body), agentType: withAgentType ? agentTypeOf(body) : 'main' }
+}
+
+function deauthoriseFacts(body: Record<string, unknown>): DeauthoriseClient {
+  if (serviceOf(body) === 'MTD-VAT') return { service: 'MTD-VAT', vrn: vrnOf(body) }
+  return { service: 'MTD-IT', nino: ninoOf(body), agentType: agentTypeOf(body) }
+}
+
+/** The form field each of HMRC's concerns is about. */
+const REFUSAL_FIELD: Record<AgentAuthorisationError['concerns'], Partial<Record<'MTD-VAT' | 'MTD-IT', string>>> = {
+  'client-id': { 'MTD-VAT': 'vrn', 'MTD-IT': 'nino' },
+  'known-fact': { 'MTD-VAT': 'vatRegistrationDate', 'MTD-IT': 'postcode' },
+  agent: {},
+  request: {},
+  state: {}
+}
+
+/** HMRC's named refusal as its plain sentence, on the field it concerns; anything else as fromHmrc() does. */
+function fromAgentAuthorisation(err: unknown, service?: 'MTD-VAT' | 'MTD-IT'): never {
+  if (err instanceof AgentAuthorisationError) {
+    const code = err.concerns === 'client-id' || err.concerns === 'known-fact' ? 'invalid' : err.concerns === 'state' ? 'conflict' : 'unavailable'
+    throw new UserFacingError(code, err.message, service ? REFUSAL_FIELD[err.concerns][service] : undefined)
+  }
+  if (err instanceof AgentAuthorisationAnswerError) throw new UserFacingError('unavailable', err.message)
+  fromHmrc(err)
+}
+
+const AGENT_SERVICE_LABEL = { 'MTD-VAT': 'VAT', 'MTD-IT': 'Income Tax' } as const
+
+const clientLabel = (db: Db, id: number): string => {
+  const c = db.prepare('SELECT code, name FROM clients WHERE id = ?').get(id) as { code: string; name: string } | undefined
+  return c ? `${c.name} (${c.code})` : `client ${id}`
+}
+
+/** One audit entry for an authorisation action: never the identifier or a known fact. */
+function recordAgent(db: Db, actor: Actor, action: string, client: number, summary: string, after: Record<string, unknown>, now: Date): void {
+  recordChange(db, actor, { action, entity: 'client', entityId: client, clientId: client, summary: `${summary} for ${clientLabel(db, client)}`, after }, now)
+}
+
+function relationshipDeps(db: Db, actor: Actor, environment: HmrcEnvironment, now: () => Date): RelationshipDeps {
+  return { db, hmrc: clientFor(db, environment), environment, now, actor }
+}
+
 // ── The handlers ─────────────────────────────────────────────────────────────
 
 export function registerHmrcHandlers(): void {
@@ -723,6 +905,136 @@ export function registerHmrcHandlers(): void {
   handle('hmrcApiLog.export', (req, ctx) => {
     const actor = requireRole(ctx.actor, 'manager', 'export the HMRC API log')
     return exportApiLog(ctx.db, actor, req, ctx.now())
+  })
+
+  handle('hmrcAgent.authorisation', (req, ctx) => {
+    const { actor, clientId: client } = workOnClient(ctx, record(req).clientId)
+    return clientAuthorisation(ctx.db, actor, currentEnvironment(ctx.db), client)
+  })
+
+  handle('hmrcAgent.request', async (req, ctx) => {
+    const body = record(req)
+    const { actor, clientId: client } = workOnClient(ctx, body.clientId)
+    const environment = currentEnvironment(ctx.db)
+    const connection = liveConnection(ctx.db, environment, body.connectionId)
+    const facts = knownFacts(body, true)
+    let r: Awaited<ReturnType<typeof requestAuthorisation>>
+    try {
+      r = await requestAuthorisation(relationshipDeps(ctx.db, actor, environment, ctx.now), { connectionId: connection.id, clientId: client, facts }, { kind: 'interactive', userId: actor.id })
+    } catch (err) {
+      fromAgentAuthorisation(err, facts.service)
+    }
+    const inv = r.invitation
+    recordAgent(
+      ctx.db,
+      actor,
+      'hmrcAgent.request',
+      client,
+      `${r.recovered ? 'Recovered the waiting' : 'Sent an'} HMRC authorisation request for ${AGENT_SERVICE_LABEL[inv.service]}${inv.service === 'MTD-IT' ? ` (${inv.agentType} agent)` : ''} under ${connection.arn}`,
+      { environment, connectionId: connection.id, service: inv.service, agentType: inv.agentType, invitationId: inv.invitationId, status: inv.status, expiresOn: inv.expiresOn, recovered: r.recovered },
+      ctx.now()
+    )
+    return { request: requestInfo(connectionRefs(ctx.db), inv), recovered: r.recovered, authorisation: clientAuthorisation(ctx.db, actor, environment, client) }
+  })
+
+  handle('hmrcAgent.refresh', async (req, ctx) => {
+    const { actor, clientId: client } = workOnClient(ctx, record(req).clientId)
+    const environment = currentEnvironment(ctx.db)
+    const live = new Set(listConnections(ctx.db, environment).map((c) => c.id))
+    const waiting = listClientInvitations(ctx.db, environment, client).filter((r) => (r.status === 'pending' || r.status === 'partialauth') && r.connectionId !== null && live.has(r.connectionId))
+    const deps = relationshipDeps(ctx.db, actor, environment, ctx.now)
+    let refreshed = 0
+    let failure: unknown = null
+    for (const row of waiting) {
+      try {
+        await refreshInvitation(deps, row.id, { kind: 'interactive', userId: actor.id })
+        refreshed++
+      } catch (err) {
+        failure ??= err
+      }
+    }
+    // Every waiting request failed to refresh: say why. One that did is worth showing with the rest kept as they were.
+    if (failure !== null && refreshed === 0) fromAgentAuthorisation(failure)
+    if (waiting.length > 0) {
+      recordAgent(ctx.db, actor, 'hmrcAgent.refresh', client, `Read ${refreshed === 1 ? '1 waiting HMRC authorisation request' : `${refreshed} waiting HMRC authorisation requests`} again`, { environment, refreshed, failed: waiting.length - refreshed }, ctx.now())
+    }
+    return clientAuthorisation(ctx.db, actor, environment, client)
+  })
+
+  handle('hmrcAgent.cancel', async (req, ctx) => {
+    const id = requiredId(record(req).id, 'id', 'The authorisation request')
+    const environment = currentEnvironment(ctx.db)
+    const stored = getStoredInvitation(ctx.db, id)
+    if (!stored || stored.environment !== environment) throw new UserFacingError('not_found', 'That authorisation request isn’t on record in this environment.')
+    const { actor, clientId: client } = workOnClient(ctx, stored.clientId)
+    if (stored.connectionId === null) throw new UserFacingError('conflict', 'The HMRC connection this request was sent from has been removed, so it can’t be cancelled here.')
+    liveConnection(ctx.db, environment, stored.connectionId)
+    let after: StoredInvitation
+    try {
+      after = await cancelAuthorisationRequest(relationshipDeps(ctx.db, actor, environment, ctx.now), id, { kind: 'interactive', userId: actor.id })
+    } catch (err) {
+      fromAgentAuthorisation(err, stored.service)
+    }
+    recordAgent(
+      ctx.db,
+      actor,
+      'hmrcAgent.cancel',
+      client,
+      `Cancelled the HMRC authorisation request for ${AGENT_SERVICE_LABEL[stored.service]}`,
+      { environment, invitationId: stored.invitationId, status: after.status },
+      ctx.now()
+    )
+    return clientAuthorisation(ctx.db, actor, environment, client)
+  })
+
+  handle('hmrcAgent.check', async (req, ctx) => {
+    const body = record(req)
+    const { actor, clientId: client } = workOnClient(ctx, body.clientId)
+    const environment = currentEnvironment(ctx.db)
+    const facts = knownFacts(body, false)
+    if (listConnections(ctx.db, environment).length === 0) throw new UserFacingError('unavailable', AGENT_NOT_CONNECTED)
+    let r: Awaited<ReturnType<typeof checkAuthorisation>>
+    try {
+      r = await checkAuthorisation(relationshipDeps(ctx.db, actor, environment, ctx.now), { clientId: client, facts }, { kind: 'interactive', userId: actor.id })
+    } catch (err) {
+      fromAgentAuthorisation(err, facts.service)
+    }
+    recordAgent(
+      ctx.db,
+      actor,
+      'hmrcAgent.check',
+      client,
+      `Checked HMRC authorisation for ${AGENT_SERVICE_LABEL[facts.service]}`,
+      { environment, service: facts.service, state: r.state, connectionId: r.connectionId, agentType: r.agentType },
+      ctx.now()
+    )
+    return { state: r.state, connectionId: r.connectionId, agentType: r.agentType, authorisation: clientAuthorisation(ctx.db, actor, environment, client) }
+  })
+
+  handle('hmrcAgent.deauthorise', async (req, ctx) => {
+    const body = record(req)
+    const partner = requireRole(ctx.actor, 'partner', 'de-authorise a client at HMRC')
+    const { clientId: client } = workOnClient(ctx, body.clientId)
+    requireRecentReauth(ctx, 'de-authorise a client at HMRC')
+    const environment = currentEnvironment(ctx.db)
+    const connection = liveConnection(ctx.db, environment, body.connectionId)
+    const facts = deauthoriseFacts(body)
+    let result: Awaited<ReturnType<typeof deauthorise>>
+    try {
+      result = await deauthorise(relationshipDeps(ctx.db, partner, environment, ctx.now), { connectionId: connection.id, clientId: client, client: facts }, { kind: 'interactive', userId: partner.id })
+    } catch (err) {
+      fromAgentAuthorisation(err, facts.service)
+    }
+    recordAgent(
+      ctx.db,
+      partner,
+      'hmrcAgent.deauthorise',
+      client,
+      `${result === 'deauthorised' ? 'Ended' : 'Recorded the end of'} the practice’s HMRC authorisation for ${AGENT_SERVICE_LABEL[facts.service]}${facts.service === 'MTD-IT' ? ` (${facts.agentType} agent)` : ''} under ${connection.arn}`,
+      { environment, connectionId: connection.id, service: facts.service, result },
+      ctx.now()
+    )
+    return { result, authorisation: clientAuthorisation(ctx.db, partner, environment, client) }
   })
 
   handle('hmrcSandbox.services', async (_req, ctx) => {

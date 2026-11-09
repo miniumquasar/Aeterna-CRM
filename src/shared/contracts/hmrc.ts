@@ -29,6 +29,18 @@
  * `audit.exportCsv`, and like it stays open while the practice is read-only
  * (P8.16c; OD-37, 01_PRD.md §6.3).
  *
+ * `hmrcAgent.*` (P8.27; 07 §25.1, §30.2, §30.4, §30.7, OD-36): the client
+ * file's authorisation section. What is on record for a client (its requests
+ * and what HMRC last said, connection by connection) is read without calling
+ * HMRC; a request, a refresh of the client's waiting requests, a cancel and
+ * a check call HMRC under a connection. Staff may do these for the clients
+ * assigned to them, managers and partners for every client. De-authorising
+ * is a partner's, with the password entered again in the last few minutes.
+ * Every one of the writes is refused while the practice is read-only. The
+ * VRN, NINO, postcode and VAT registration date are sent in, used for the
+ * call to HMRC and never come back: no result carries one, nor a token or
+ * the secret.
+ *
  * `hmrcSandbox.*` (P8.18a; 07 §26.5, §29.10, §30.7): the sandbox tools.
  * They exist only in a development build (an unpackaged one, the
  * `dev.firstUser` pattern): a packaged build answers every one as if it
@@ -405,6 +417,138 @@ export interface HmrcSetScenarioInput {
   vat: string | null
 }
 
+// ── Agent authorisation ──────────────────────────────────────────────────────
+
+/** HMRC's two services an agent is authorised for through software (07 §25.1). */
+export type HmrcAgentService = 'MTD-VAT' | 'MTD-IT'
+export const HMRC_AGENT_SERVICES: readonly HmrcAgentService[] = ['MTD-VAT', 'MTD-IT']
+
+/** For Income Tax, the main or a supporting agent; VAT has the main agent only. */
+export type HmrcAgentType = 'main' | 'supporting'
+export const HMRC_AGENT_TYPES: readonly HmrcAgentType[] = ['main', 'supporting']
+
+/** An authorisation request's status, as HMRC names it (lower case). */
+export type HmrcRequestStatus = 'pending' | 'accepted' | 'rejected' | 'expired' | 'cancelled' | 'deauthorised' | 'partialauth'
+
+/** What HMRC last said about the practice and the client for a service, under one connection. */
+export type HmrcRelationshipState =
+  | 'unknown'
+  | 'ok'
+  | 'not_authorised'
+  | 'not_enrolled'
+  | 'insolvent'
+  | 'not_found'
+  | 'invalid_identifier'
+  | 'missing_identifier'
+  | 'no_obligations'
+  | 'shared_identifier'
+
+/** The agent services account a request or a check was made under. */
+export interface HmrcConnectionRef {
+  id: number
+  arn: string
+}
+
+/** One authorisation request the practice sent, from the CRM's own history (it outlives HMRC's 30 days). */
+export interface HmrcAuthorisationRequestInfo {
+  id: number
+  /** HMRC's reference for the request, letters and digits. */
+  invitationId: string
+  service: HmrcAgentService
+  agentType: HmrcAgentType
+  /** Null when the connection it was sent under has since been removed. */
+  connection: HmrcConnectionRef | null
+  status: HmrcRequestStatus
+  /** The page the client opens to accept; null once answered, or when HMRC did not give it. */
+  clientLink: string | null
+  expiresOn: CivilDate
+  createdAt: string
+  updatedAt: string
+}
+
+/** What HMRC last said for a service under one connection: never the identifier. */
+export interface HmrcRelationshipInfo {
+  service: HmrcAgentService
+  agentType: HmrcAgentType | null
+  connection: HmrcConnectionRef | null
+  state: HmrcRelationshipState
+  stateSince: string
+  /** "checked {time}". */
+  lastAttemptAt: string | null
+  lastGoodAt: string | null
+  failuresInARow: number
+  lastErrorCode: string | null
+}
+
+/** The client file's authorisation section (07 §30.2). */
+export interface HmrcClientAuthorisation {
+  environment: HmrcEnvironmentName
+  clientId: number
+  /** The environment's connections that have not been disconnected, by ARN. */
+  connections: Array<HmrcConnectionRef & { status: HmrcConnectionState }>
+  /** Newest first. */
+  requests: HmrcAuthorisationRequestInfo[]
+  relationships: HmrcRelationshipInfo[]
+  /** A connection is connected, so a request or a check can be sent. */
+  connected: boolean
+  /** The person may de-authorise (a partner, with the password entered again). */
+  canDeauthorise: boolean
+}
+
+export interface HmrcClientAuthorisationQuery {
+  clientId: number
+}
+
+/** The client's known facts for a service: used for the call to HMRC, never stored or returned. */
+export type HmrcKnownFactsInput =
+  | { service: 'MTD-VAT'; vrn: string; vatRegistrationDate: CivilDate }
+  | { service: 'MTD-IT'; nino: string; postcode: string; agentType: HmrcAgentType }
+
+export type HmrcRequestAuthorisationInput = HmrcKnownFactsInput & {
+  clientId: number
+  /** The agent services account to send the request under. */
+  connectionId: number
+}
+
+export interface HmrcRequestAuthorisationResult {
+  request: HmrcAuthorisationRequestInfo
+  /** HMRC said a request was already waiting, and that request was recovered. */
+  recovered: boolean
+  authorisation: HmrcClientAuthorisation
+}
+
+/** A check asks every connection; for Income Tax it finds the agent type itself (main, then supporting). */
+export type HmrcCheckAuthorisationInput = (
+  | { service: 'MTD-VAT'; vrn: string; vatRegistrationDate: CivilDate }
+  | { service: 'MTD-IT'; nino: string; postcode: string }
+) & { clientId: number }
+
+export interface HmrcCheckAuthorisationResult {
+  /** The client's state for the service, over every connection. */
+  state: HmrcRelationshipState
+  /** The connection that is authorised, when one is. */
+  connectionId: number | null
+  agentType: HmrcAgentType | null
+  authorisation: HmrcClientAuthorisation
+}
+
+export interface HmrcCancelRequestInput {
+  /** The stored request's id (HmrcAuthorisationRequestInfo.id). */
+  id: number
+}
+
+/** De-authorising names the client by its identifier only, no known fact. */
+export type HmrcDeauthoriseInput = (
+  | { service: 'MTD-VAT'; vrn: string }
+  | { service: 'MTD-IT'; nino: string; agentType: HmrcAgentType }
+) & { clientId: number; connectionId: number }
+
+export interface HmrcDeauthoriseResult {
+  /** `no-relationship`: HMRC held none to end; it is recorded the same way. */
+  result: 'deauthorised' | 'no-relationship'
+  authorisation: HmrcClientAuthorisation
+}
+
 // ── The channels ─────────────────────────────────────────────────────────────
 
 export interface HmrcContract {
@@ -421,6 +565,19 @@ export interface HmrcContract {
   'hmrcApiLog.list': ChannelSpec<HmrcApiLogQuery | void, HmrcApiLogPage>
   /** Saves every matching entry as a CSV file where the person chooses; the export itself is recorded. */
   'hmrcApiLog.export': ChannelSpec<HmrcApiLogQuery | void, HmrcApiLogExportResult>
+
+  /** The client's authorisation section, from the CRM's record (no call to HMRC). Staff for their own clients. */
+  'hmrcAgent.authorisation': ChannelSpec<HmrcClientAuthorisationQuery, HmrcClientAuthorisation>
+  /** Sends an authorisation request under a connection and keeps it. Staff for their own clients. */
+  'hmrcAgent.request': ChannelSpec<HmrcRequestAuthorisationInput, HmrcRequestAuthorisationResult>
+  /** Reads the client's waiting requests from HMRC again. Staff for their own clients. */
+  'hmrcAgent.refresh': ChannelSpec<HmrcClientAuthorisationQuery, HmrcClientAuthorisation>
+  /** Cancels a request the client has not answered. Staff for their own clients. */
+  'hmrcAgent.cancel': ChannelSpec<HmrcCancelRequestInput, HmrcClientAuthorisation>
+  /** Asks HMRC, under every connection, whether the practice is authorised. Staff for their own clients. */
+  'hmrcAgent.check': ChannelSpec<HmrcCheckAuthorisationInput, HmrcCheckAuthorisationResult>
+  /** Ends the practice's authorisation. Partners, with the password entered again. */
+  'hmrcAgent.deauthorise': ChannelSpec<HmrcDeauthoriseInput, HmrcDeauthoriseResult>
 
   /** Development builds, the sandbox and partners only (07 §26.5, §30.7). */
   'hmrcSandbox.services': ChannelSpec<void, HmrcTestUserServiceInfo[]>
@@ -444,6 +601,13 @@ export const hmrcChannels = {
   'hmrcApiLog.list': { kind: 'read' },
   // Open while read-only: an export like the audit CSV (OD-37; 01_PRD.md §6.3).
   'hmrcApiLog.export': { kind: 'write', allowWhenReadOnly: true },
+
+  'hmrcAgent.authorisation': { kind: 'read' },
+  'hmrcAgent.request': { kind: 'write' },
+  'hmrcAgent.refresh': { kind: 'write' },
+  'hmrcAgent.cancel': { kind: 'write' },
+  'hmrcAgent.check': { kind: 'write' },
+  'hmrcAgent.deauthorise': { kind: 'write' },
 
   'hmrcSandbox.services': { kind: 'read' },
   // Not audited: they change nothing of the practice's; the one row each adds is its call in
