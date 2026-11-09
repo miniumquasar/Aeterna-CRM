@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DEFAULT_TEMPLATES } from '@shared/contracts/comms'
+import { DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE, MERGE_FIELDS, MERGE_VALUE_KEYS, defaultTemplate, isMergeKey, placeholdersIn } from '@shared/contracts/comms'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { ensureDefaultTemplates, templateForDeadline } from '@main/records/comms/templates'
 import { manager, practice, staff, type Practice } from './helpers'
@@ -123,6 +123,55 @@ describe('templates', () => {
     expect(quiet.suggestions.map((x) => x.templateKey)).not.toContain('fee_payment_reminder')
     expect(quiet.suggestions.map((x) => x.templateKey)).not.toContain('engagement_letter')
     expect(quiet.suggestions[quiet.suggestions.length - 1]).toMatchObject({ templateKey: 'general_update', urgency: 'routine' })
+  })
+
+  it('words the HMRC authorisation request apart from 0801’s seed, and fills its link and expiry from the values given', async () => {
+    expect(DEFAULT_TEMPLATES.map((t) => t.key)).not.toContain('hmrc_authorisation_request')
+    expect(defaultTemplate('hmrc_authorisation_request')).toBe(HMRC_AUTHORISATION_TEMPLATE)
+    expect(HMRC_AUTHORISATION_TEMPLATE).toMatchObject({ key: 'hmrc_authorisation_request', name: 'HMRC authorisation request', channel: 'email' })
+    const fields = placeholdersIn(`${HMRC_AUTHORISATION_TEMPLATE.subject}\n${HMRC_AUTHORISATION_TEMPLATE.body}`)
+    expect(fields).toEqual(expect.arrayContaining(['{greeting}', '{hmrc_authorisation_link}', '{hmrc_authorisation_expires_on}', '{your_name}', '{firm_name}']))
+    for (const f of fields) expect(isMergeKey(f.slice(1, -1)), f).toBe(true)
+    expect(MERGE_FIELDS.filter((f) => f.group === 'hmrc').map((f) => f.key)).toEqual([...MERGE_VALUE_KEYS])
+
+    await p.ok('partner', 'firm.update', { name: 'Alder & Birch LLP', phone: '0113 496 0000' })
+    const alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id, email: 'office@alder.example' })
+    await p.ok('partner', 'clients.saveContact', { clientId: alder, values: { name: 'Jo Alder', role: 'director', email: 'jo@alder.example', isPrimary: true } })
+    const link = 'https://www.tax.service.gov.uk/agent-client-relationships/appoint-someone-to-deal-with-HMRC-for-you/ABCD1234/alder-birch-llp'
+    const values = { hmrc_authorisation_link: link, hmrc_authorisation_expires_on: '2026-11-17' }
+    const own = { subject: HMRC_AUTHORISATION_TEMPLATE.subject, body: HMRC_AUTHORISATION_TEMPLATE.body }
+    const m = await p.ok('staff', 'templates.merge', { clientId: alder, ...own, values })
+    expect(m.subject).toBe('Please authorise Alder & Birch LLP with HMRC')
+    expect(m.body.startsWith('Dear Jo\n')).toBe(true)
+    expect(m.body).toContain(`\n${link}\n`)
+    expect(m.body).toContain('The link works until 17 November 2026.')
+    expect(m.body).toContain('Sam Staff\nAlder & Birch LLP\n0113 496 0000')
+    expect(m.unfilled).toEqual([])
+    expect(m.values).toMatchObject({ hmrc_authorisation_link: link, hmrc_authorisation_expires_on: '17 November 2026' })
+    // Without the values the two fields stay as written, for the person to see.
+    expect((await p.ok('staff', 'templates.merge', { clientId: alder, ...own })).unfilled).toEqual(['{hmrc_authorisation_link}', '{hmrc_authorisation_expires_on}'])
+    // A value for any other field is refused: the records fill those.
+    for (const other of [{ client_name: 'Someone else' }, { greeting: 'Hi' }, { made_up: 'x' }]) {
+      expect(await p.refused('staff', 'templates.merge', { clientId: alder, ...own, values: { ...values, ...other } } as never)).toMatchObject({ code: 'invalid', field: 'values' })
+    }
+    expect((await p.refused('staff', 'templates.merge', { clientId: alder, ...own, values: { hmrc_authorisation_link: 'javascript:alert(1)' } })).field).toBe('values')
+    expect((await p.refused('staff', 'templates.merge', { clientId: alder, ...own, values: { hmrc_authorisation_expires_on: '2026-02-30' } })).field).toBe('values')
+
+    // Once a database holds it (its own migration seeds it), templates.merge fills it by key and templates.reset puts this wording back.
+    const first = await p.ok('manager', 'templates.reset', { key: 'hmrc_authorisation_request' })
+    expect(first).toMatchObject({ key: 'hmrc_authorisation_request', builtIn: true, changed: false, subject: HMRC_AUTHORISATION_TEMPLATE.subject, body: HMRC_AUTHORISATION_TEMPLATE.body })
+    expect((await p.ok('staff', 'templates.merge', { clientId: alder, templateKey: 'hmrc_authorisation_request', values })).body).toBe(m.body)
+    const edited = await p.ok('manager', 'templates.save', { id: first.id, values: { subject: 'Your HMRC link from {firm_name}', body: '{greeting}\n\n{hmrc_authorisation_link} (until {hmrc_authorisation_expires_on})' } })
+    expect(edited.changed).toBe(true)
+    const theirs = await p.ok('staff', 'templates.merge', { clientId: alder, templateKey: 'hmrc_authorisation_request', values })
+    expect(theirs).toMatchObject({ subject: 'Your HMRC link from Alder & Birch LLP', body: `Dear Jo\n\n${link} (until 17 November 2026)` })
+    expect((await p.refused('manager', 'templates.delete', { id: first.id })).code).toBe('conflict')
+    const reset = await p.ok('manager', 'templates.reset', { key: 'hmrc_authorisation_request' })
+    expect(reset).toMatchObject({ id: first.id, changed: false, subject: HMRC_AUTHORISATION_TEMPLATE.subject, body: HMRC_AUTHORISATION_TEMPLATE.body })
+    expect(p.audit('templates.reset').map((a) => a.summary)).toEqual(['Restored the built-in template “HMRC authorisation request”', 'Reset the template “HMRC authorisation request” to its original wording'])
+    // 0801's set is unchanged: ensureDefaultTemplates doesn't add it.
+    p.db.prepare("DELETE FROM email_templates WHERE key = 'hmrc_authorisation_request'").run()
+    expect(ensureDefaultTemplates(p.db, new Date())).toBe(0)
   })
 
   it('chooses the template for a kind of deadline', () => {

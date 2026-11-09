@@ -115,7 +115,7 @@ export interface MergeField {
   label: string
   /** What it reads as, for the picker: 'Alder Bakeries Ltd'. */
   example: string
-  group: 'client' | 'contact' | 'money' | 'deadlines' | 'firm' | 'you'
+  group: 'client' | 'contact' | 'money' | 'deadlines' | 'hmrc' | 'firm' | 'you'
 }
 
 /**
@@ -154,6 +154,8 @@ export const MERGE_FIELDS: readonly MergeField[] = [
   { key: 'deadline_period', label: 'Its period', example: 'Quarter ending 30 Sep 2026', group: 'deadlines' },
   { key: 'overdue_deadlines', label: 'Overdue deadlines (count)', example: '2', group: 'deadlines' },
   { key: 'tax_year', label: 'Current tax year', example: '2026-27', group: 'deadlines' },
+  { key: 'hmrc_authorisation_link', label: 'The client’s authorisation link', example: 'The link HMRC made for the client', group: 'hmrc' },
+  { key: 'hmrc_authorisation_expires_on', label: 'When the link expires', example: '30 November 2026', group: 'hmrc' },
   { key: 'firm_name', label: 'Firm name', example: 'Alder & Birch LLP', group: 'firm' },
   { key: 'firm_phone', label: 'Firm phone', example: '0113 496 0000', group: 'firm' },
   { key: 'firm_email', label: 'Firm email', example: 'office@alderbirch.example', group: 'firm' },
@@ -168,11 +170,20 @@ export const MERGE_GROUP_LABELS: Record<MergeField['group'], string> = {
   contact: 'The main contact',
   money: 'Money',
   deadlines: 'Deadlines',
+  hmrc: 'HMRC authorisation',
   firm: 'The firm',
   you: 'You'
 }
 
 const MERGE_KEYS = new Set(MERGE_FIELDS.map((f) => f.key))
+
+/**
+ * The merge fields no record holds, which the caller gives in MergeInput's
+ * values: the link HMRC made for a client's authorisation request and the
+ * date it expires. Values for any other field are refused.
+ */
+export const MERGE_VALUE_KEYS = ['hmrc_authorisation_link', 'hmrc_authorisation_expires_on'] as const
+export type MergeValueKey = (typeof MERGE_VALUE_KEYS)[number]
 
 export const isMergeKey = (key: string): boolean => MERGE_KEYS.has(key)
 
@@ -404,8 +415,35 @@ ${SIGN_OFF}`
 
 export const DEFAULT_TEMPLATE_KEYS: ReadonlySet<string> = new Set(DEFAULT_TEMPLATES.map((t) => t.key))
 
+/**
+ * The message that sends a client the link to authorise the practice with
+ * HMRC (07 §30.4). Built in, but kept apart from DEFAULT_TEMPLATES, whose
+ * wording the released migration 0801 seeds and must keep: its own comms
+ * migration seeds this one, and templates.reset puts this wording back.
+ */
+export const HMRC_AUTHORISATION_TEMPLATE: TemplateSeed = {
+  key: 'hmrc_authorisation_request',
+  name: 'HMRC authorisation request',
+  channel: 'email',
+  subject: 'Please authorise {firm_name} with HMRC',
+  body: `{greeting}
+
+So that we can deal with HMRC on your behalf through our software, HMRC needs you to authorise us as your agent. Please open the link below and sign in with your HMRC (Government Gateway) user ID:
+
+{hmrc_authorisation_link}
+
+Once you have authorised us, we can see what HMRC holds for you for that tax, such as your obligations, returns and payments, and send your returns to HMRC for you. You can remove our authorisation at any time in your HMRC online account.
+
+The link works until {hmrc_authorisation_expires_on}. If you have any questions, just reply to this email or call us on {firm_phone}.
+
+${SIGN_OFF}`
+}
+
+/** Every built-in template's original wording: the ones 0801 seeds, then the ones later migrations add. */
+export const BUILT_IN_TEMPLATES: readonly TemplateSeed[] = [...DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE]
+
 export function defaultTemplate(key: string): TemplateSeed | null {
-  return DEFAULT_TEMPLATES.find((t) => t.key === key) ?? null
+  return BUILT_IN_TEMPLATES.find((t) => t.key === key) ?? null
 }
 
 // ── WhatsApp ────────────────────────────────────────────────────────────────
@@ -695,6 +733,12 @@ export interface MergeInput {
   /** Instead of a template: text to fill. */
   subject?: string | null
   body?: string | null
+  /**
+   * Values for the fields no record holds (MERGE_VALUE_KEYS only; any other
+   * key is refused): the authorisation link, and its expiry as a date
+   * (YYYY-MM-DD), written out long when it is filled.
+   */
+  values?: Partial<Record<MergeValueKey, string>> | null
 }
 
 export interface MergeResult {

@@ -1,17 +1,19 @@
 /**
  * Templates with merge fields, and what fills them. Everyone sees the
  * practice's templates; partners and managers change them. The built-in
- * ones (DEFAULT_TEMPLATES in the contract) can be reset to their original
+ * ones (BUILT_IN_TEMPLATES in the contract) can be reset to their original
  * wording, never deleted. Merging fills a template from the client's record,
  * its main contact, what it owes (the work domain's one receivables rule),
  * its next deadline (the compliance domain's one open-deadline list), the
- * firm and the person signed in; Suggest one looks at the same records and
+ * firm and the person signed in, plus the few values the caller gives (an
+ * HMRC authorisation link and its expiry); Suggest one looks at the same records and
  * chooses, saying why. Owned by the comms domain.
  */
 import { CLIENT_TYPE_LABELS, formatYearEnd, isPerson, nextYearEnd, taxYearOn } from '@shared/contracts/clients'
 import {
   COMMS_LIMITS,
   DEFAULT_TEMPLATE_KEYS,
+  MERGE_VALUE_KEYS,
   TEMPLATE_CHANNELS,
   defaultTemplate,
   fillMergeFields,
@@ -21,6 +23,7 @@ import {
   unfilled,
   type EmailTemplate,
   type MergeResult,
+  type MergeValueKey,
   type SuggestResult,
   type TemplateChannel,
   type TemplateSuggestion
@@ -34,7 +37,7 @@ import { requireRole } from '../../access/policy'
 import { readFirm } from '../../auth/firm'
 import type { Db } from '../../db/connection'
 import { UserFacingError, invalid, notFound } from '../../ipc/errors'
-import { optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
+import { optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
 import { cddProvided } from '../aml/checks'
 import { getClient } from '../clients/clients'
 import { listContacts } from '../clients/contacts'
@@ -283,8 +286,29 @@ function merged(subject: string, body: string, values: Record<string, string>): 
   return { subject: s, body: b, unfilled: unfilled(`${s}\n${b}`), values }
 }
 
+const MERGE_VALUE_LIMIT = 2000
+
+/** The caller's values (MERGE_VALUE_KEYS only), checked and written as they are filled. */
+function callerValues(req: unknown): Partial<Record<MergeValueKey, string>> {
+  if (req === undefined || req === null) return {}
+  const given = record(req)
+  const allowed = MERGE_VALUE_KEYS as readonly string[]
+  const other = Object.keys(given).find((k) => !allowed.includes(k))
+  if (other !== undefined) throw invalid(`Only the HMRC authorisation link and when it expires can be given with a template, not {${other}}.`, 'values')
+  const out: Partial<Record<MergeValueKey, string>> = {}
+  const link = optionalText(given.hmrc_authorisation_link, 'values', 'The authorisation link', { max: MERGE_VALUE_LIMIT })
+  if (link) {
+    if (!/^https:\/\/\S+$/.test(link)) throw invalid('The authorisation link is the https:// address HMRC gave.', 'values')
+    out.hmrc_authorisation_link = link
+  }
+  const expires = optionalDate(given.hmrc_authorisation_expires_on, 'values', 'When the link expires')
+  if (expires) out.hmrc_authorisation_expires_on = long(expires)
+  return out
+}
+
 export function mergeTemplate(db: Db, actor: Actor, req: unknown, now: Date): MergeResult {
   const body = record(req ?? {})
+  const given = callerValues(body.values)
   const clientId = optionalInteger(body.clientId, 'clientId', 'The client', { min: 1 })
   const key = optionalText(body.templateKey, 'templateKey', 'The template', { max: COMMS_LIMITS.templateKey })
   let subject = optionalText(body.subject, 'subject', 'The subject', { max: COMMS_LIMITS.subject }) ?? ''
@@ -296,7 +320,7 @@ export function mergeTemplate(db: Db, actor: Actor, req: unknown, now: Date): Me
     text = t.body
   }
   const ctx = mergeContext(db, actor, clientId, now)
-  return merged(subject, text, ctx.values)
+  return merged(subject, text, { ...ctx.values, ...given })
 }
 
 // ── Suggest one ─────────────────────────────────────────────────────────────
