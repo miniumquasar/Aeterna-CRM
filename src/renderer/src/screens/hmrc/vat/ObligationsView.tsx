@@ -3,20 +3,34 @@
  * and filed periods with their start, end and due dates, *Received by HMRC
  * {date}*, *Late*, and *Projected* for the periods beyond the latest one HMRC
  * holds. A period is named by its dates only: a period key is never shown.
- * Visual only (CLAUDE.md, State Separation): everything comes from
+ * **Prepare VAT return…** opens the VAT return dialog (07 §30.3) for an
+ * open HMRC period that has ended, or, on the card, with the period chosen
+ * in the dialog. Visual only (CLAUDE.md, State Separation): everything comes from
  * useClientVat().
  */
-import { CalendarClock } from 'lucide-react'
+import { CalendarClock, FileText } from 'lucide-react'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { EmptyState, GlassBadge, GlassCard, Loading, LoadProblem } from '@renderer/components/ui'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
-import type { ClientVatState, VatPeriodRow } from './useClientVat'
+import type { ClientVatReady, ClientVatState, VatPeriodRow } from './useClientVat'
 
 export function ObligationsView(props: ClientVatState): JSX.Element {
   if (props.state === 'loading') return <Loading label="Reading the client’s VAT periods…" />
   if (props.state === 'error') return <LoadProblem size="sm" title="The client’s VAT periods couldn’t be read" error={props.error} onRetry={props.retry} retrying={props.retrying} />
   const subtitle = props.asAt ? `HMRC as at ${formatDateTime(props.asAt)}` : 'Not read from HMRC yet'
   return (
-    <GlassCard title="VAT periods" subtitle={subtitle} data-testid="client-vat-obligations">
+    <GlassCard
+      title="VAT periods"
+      subtitle={subtitle}
+      actions={
+        props.canPrepare ? (
+          <WriteButton size="sm" variant="secondary" icon={FileText} onClick={() => props.prepareReturn(null)} data-print="hide" data-testid="client-vat-prepare-return">
+            Prepare VAT return…
+          </WriteButton>
+        ) : undefined
+      }
+      data-testid="client-vat-obligations"
+    >
       {props.vatNumberProblem && <p className="mb-3 text-[13px] text-fg-muted">{props.vatNumberProblem}</p>}
       {props.periods.length === 0 ? (
         <EmptyState size="sm" icon={CalendarClock} title="No VAT periods yet" body="HMRC’s VAT periods for this client appear here once they have been read from HMRC." />
@@ -24,7 +38,7 @@ export function ObligationsView(props: ClientVatState): JSX.Element {
         <ol className="flex flex-col divide-y divide-line/10">
           {props.periods.map((row) => (
             <li key={row.key}>
-              <PeriodRow row={row} />
+              <PeriodRow row={row} s={props} />
             </li>
           ))}
         </ol>
@@ -33,7 +47,7 @@ export function ObligationsView(props: ClientVatState): JSX.Element {
   )
 }
 
-function PeriodRow({ row }: { row: VatPeriodRow }): JSX.Element {
+function PeriodRow({ row, s }: { row: VatPeriodRow; s: ClientVatReady }): JSX.Element {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 py-3" data-testid={`client-vat-period-${row.periodEnd}`}>
       <div className="flex min-w-0 flex-col gap-1">
@@ -52,6 +66,11 @@ function PeriodRow({ row }: { row: VatPeriodRow }): JSX.Element {
           <GlassBadge size="sm" tone="danger" dot>
             Late
           </GlassBadge>
+        )}
+        {row.canPrepare && row.obligationId !== null && (
+          <WriteButton size="sm" variant="primary" icon={FileText} onClick={() => s.prepareReturn(row.obligationId)} data-print="hide" data-testid={`client-vat-prepare-${row.periodEnd}`}>
+            Prepare VAT return…
+          </WriteButton>
         )}
       </div>
     </div>
