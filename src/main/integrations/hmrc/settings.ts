@@ -18,6 +18,12 @@
  * generation, so a later block replaces it, the same one leaves it and an
  * older one is refused. A partner types the production secret only in a
  * development build; the sandbox's is always typed.
+ *
+ * The feed setting `hmrc.feedsDeadlines` (OD-47; 07 §27.1, §28; P8.63a) is
+ * kept here too, with the basis it was set on and the time it last went
+ * back to `off`; sync/facts.ts reads it, moves it on (with the sign-off) and
+ * keeps the pilot list. A switch of environment returns it to `off` here, in
+ * the same audited change (§28 *Sandbox and production mixed up*).
  */
 import type { KeyObject } from 'node:crypto'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
@@ -46,8 +52,32 @@ export const KEYS = {
   productionClientId: 'production_client_id',
   productionClientSecret: 'production_client_secret_enc',
   /** The generation of the HMRC block the production secret came in; null when it was typed (a development build) or none came. */
-  productionSecretGeneration: 'production_secret_generation'
+  productionSecretGeneration: 'production_secret_generation',
+  /** `hmrc.feedsDeadlines`: 'off', 'pilot' or 'all' (OD-47). */
+  feedsDeadlines: 'feeds_deadlines',
+  /** What the feed setting was moved on under (environment, ARNs, parser and rules versions); null while it is off. */
+  feedBasis: 'feeds_deadlines_basis',
+  /** When the feed setting last went back to `off` by a reset; a sign-off before it no longer counts. */
+  feedResetAt: 'feeds_deadlines_reset_at'
 } as const
+
+/** `hmrc.feedsDeadlines` (OD-47): who HMRC's obligations feed. */
+export const FEED_MODES = ['off', 'pilot', 'all'] as const
+export type FeedMode = (typeof FEED_MODES)[number]
+
+export const isFeedMode = (v: unknown): v is FeedMode => typeof v === 'string' && (FEED_MODES as readonly string[]).includes(v)
+
+/** The feed setting as stored, before any reset is checked (sync/facts.ts's feedsDeadlines() checks them); `off` when nothing valid is saved. */
+export function storedFeedMode(db: Db): FeedMode {
+  const v = getSetting<unknown>(db, GROUP, KEYS.feedsDeadlines)
+  return isFeedMode(v) ? v : 'off'
+}
+
+/** When the feed setting last went back to `off` by a reset, or null. */
+export function feedResetAt(db: Db): string | null {
+  const v = getSetting<unknown>(db, GROUP, KEYS.feedResetAt)
+  return typeof v === 'string' && v ? v : null
+}
 
 const idKey = (env: HmrcEnvironment): string => (env === 'sandbox' ? KEYS.sandboxClientId : KEYS.productionClientId)
 const secretKey = (env: HmrcEnvironment): string => (env === 'sandbox' ? KEYS.sandboxClientSecret : KEYS.productionClientSecret)
@@ -140,7 +170,10 @@ const FIELD_WORDS: Record<string, string> = {
   sandbox_client_secret_enc: 'the sandbox client secret',
   production_client_id: 'the production client ID',
   production_client_secret_enc: 'the production client secret',
-  production_secret_generation: 'the production secret’s generation'
+  production_secret_generation: 'the production secret’s generation',
+  feeds_deadlines: 'who HMRC feeds the deadlines of',
+  feeds_deadlines_basis: 'what the feed was turned on under',
+  feeds_deadlines_reset_at: 'when the feed last went back to off'
 }
 
 function snapshot(db: Db): Record<string, unknown> {
@@ -150,7 +183,10 @@ function snapshot(db: Db): Record<string, unknown> {
     sandbox_client_secret_enc: text(db, KEYS.sandboxClientSecret),
     production_client_id: text(db, KEYS.productionClientId),
     production_client_secret_enc: text(db, KEYS.productionClientSecret),
-    production_secret_generation: storedGeneration(db)
+    production_secret_generation: storedGeneration(db),
+    feeds_deadlines: storedFeedMode(db),
+    feeds_deadlines_basis: getSetting<unknown>(db, GROUP, KEYS.feedBasis) ?? null,
+    feeds_deadlines_reset_at: feedResetAt(db)
   }
 }
 
@@ -195,6 +231,12 @@ export function saveSettings(db: Db, actor: Actor, input: HmrcSettingsInput | un
   if ('environment' in body) {
     if (!isHmrcEnvironment(body.environment)) throw invalid('Choose the sandbox or production.', 'environment')
     after.environment = body.environment
+    if (after.environment !== before.environment) {
+      // An environment switch returns the feed to off until the next sign-off (07 §28, OD-47).
+      after[KEYS.feedsDeadlines] = 'off'
+      after[KEYS.feedBasis] = null
+      after[KEYS.feedResetAt] = now.toISOString()
+    }
   }
   for (const env of HMRC_ENVIRONMENTS) {
     const idField = `${env}ClientId`
