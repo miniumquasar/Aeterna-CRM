@@ -36,8 +36,10 @@
  *               charge reference "not returned by HMRC"). A timeout, a 5xx
  *               or an answer with no receipt sets `unknown`. A crash between
  *               HMRC's 201 and the local write leaves the row `sending`,
- *               which the start-up sweep (markSendingReturnsUnknown) turns
- *               into `unknown`: never a silent loss.
+ *               which the start-up sweep (markSendingReturnsUnknown, run in
+ *               start-up step 3 after the migrations, so a restored
+ *               database is swept too; P8.42b) turns into `unknown`: never
+ *               a silent loss.
  *   checking    checkUnsettledReturns() reads the obligation again: HMRC
  *               showing it fulfilled with the boxes this row sent settles
  *               the row as `accepted` (no form bundle number, "not returned
@@ -49,8 +51,8 @@
  * is read from `vat_obligations` to send and is never returned, stored on
  * the row or written to the audit log or the receipt.
  *
- * The agent declaration is held here, verbatim, until the `hmrcVat.*`
- * channels (P8.42) carry it to the dialog.
+ * The agent declaration is held here, verbatim; the `hmrcVat.*` channels
+ * (P8.42) carry it to the dialog.
  */
 import { createHash } from 'node:crypto'
 import { isEnglandWalesBankHoliday } from '@shared/domain/bank-holidays'

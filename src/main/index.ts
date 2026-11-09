@@ -7,7 +7,8 @@
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
  *      lease: one PC at a time on a shared folder (app/lease.ts).
  *   3. Database: a staged restore swapped in, key (or the recovery sheet),
- *      open, integrity check, migrations.
+ *      open, integrity check, migrations, sessions from the last run closed,
+ *      and any VAT return left `sending` turned `unknown` (07 §28).
  *   4. One-time conversion of values sealed under an older scheme.
  *   5. Licence.
  *   6. Every handler group.
@@ -30,6 +31,7 @@ import { createMainWindow, getMainWindow, isAppUrl } from './app/window'
 import { applyPendingRestore, recoverDatabaseKey } from './backup/startup'
 import { closeDb, getDb, setDb } from './db/connection'
 import { migrate } from './db/migrate'
+import { markSendingReturnsUnknown } from './integrations/hmrc/vat-return'
 import { MIGRATIONS } from './db/migrations'
 import { emit, setEventTarget } from './events'
 import { closeAbandonedSessions, endSessionForSender } from './ipc/context'
@@ -123,7 +125,8 @@ async function start(): Promise<void> {
     return p
   })
 
-  // 3 ─ The database: a staged restore, the key, open, integrity check, migrations.
+  // 3 ─ The database: a staged restore, the key, open, integrity check,
+  //     migrations, then the sweeps of what the last run left half done.
   const windowFiles = {
     preloadPath: join(__dirname, '../preload/index.js'),
     rendererFile: join(__dirname, '../renderer/index.html'),
@@ -145,6 +148,10 @@ async function start(): Promise<void> {
     runner.line(`migrations: ${result.applied.length} applied, ${result.total} in all`)
     const closed = closeAbandonedSessions(opened.db)
     if (closed) runner.line(`${closed} session(s) from the last run closed`)
+    // A return cut off mid-flight (a crash, or a restored backup) is `unknown`,
+    // never re-posted; nothing here calls HMRC (07 §28; C9.11, C9.12).
+    const unsettled = markSendingReturnsUnknown(opened.db)
+    if (unsettled) runner.line(`${unsettled} VAT return(s) left sending marked unknown`)
   })
 
   // 4 ─ Values sealed under an older scheme, once.
