@@ -1,7 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { personLinks } from '@main/auth/person-links'
 import { registeredJobs } from '@main/jobs'
-import { countOpenDeadlines, deadlineSummary, openDeadlines, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
+import {
+  clearDeadlineFiledListeners,
+  countOpenDeadlines,
+  deadlineSummary,
+  openDeadlines,
+  recordApiSubmission,
+  regenerateAllDeadlines,
+  regenerateDeadlines,
+  registerDeadlineFiledListener,
+  type ClosedDeadline
+} from '@main/records/compliance'
 import { notify } from '@main/access/notify'
 import { afterDeadlineClosed } from '@main/records/compliance/deadlines'
 import { searchWords } from '@main/db/sql'
@@ -1223,6 +1233,95 @@ describe('the next deadline on the list when one is closed (afterDeadlineClosed)
       counts: { added: 1, reinstated: 0 },
       next: 'Next: Annual accounts for year ending 31 Mar 2025 was due on 31 Dec 2025; it is now on the list as overdue.'
     })
+  })
+})
+
+describe('telling registered listeners a deadline was closed (registerDeadlineFiledListener)', () => {
+  let p: Practice
+  let alder: number
+  let heard: Array<{ closed: ClosedDeadline; now: Date; inTransaction: boolean }>
+  beforeEach(async () => {
+    clearDeadlineFiledListeners()
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'vat'])
+    heard = []
+  })
+  const listen = (): void => registerDeadlineFiledListener('test', (db, closed, now) => heard.push({ closed, now, inTransaction: db.inTransaction }))
+  const vatQuarter = (q: Practice, client: number): { id: number; status: string } => q.deadlines(client).find((r) => r.kind === 'vat_return' && r.period_end === '2026-09-30')!
+  const vatId = (): number => vatQuarter(p, alder).id
+
+  it('tells a listener once, inside the close, when a row is marked filed', async () => {
+    listen()
+    const id = vatId()
+    await p.ok('staff', 'deadlines.markFiled', { id, doneOn: '2026-10-26', reference: '123456789012' })
+    expect(heard).toHaveLength(1)
+    expect(heard[0].inTransaction).toBe(true)
+    expect(heard[0].now).toEqual(NOW)
+    expect(heard[0].closed).toEqual({
+      id,
+      clientId: alder,
+      kind: 'vat_return',
+      periodEnd: '2026-09-30',
+      periodStart: null,
+      taxYear: null,
+      source: expect.any(String) as unknown,
+      status: 'filed',
+      doneOn: '2026-10-26',
+      reference: '123456789012',
+      closedOn: '2026-10-26'
+    })
+  })
+
+  it('tells a listener once when a row is marked not needed', async () => {
+    listen()
+    const id = vatId()
+    await p.ok('manager', 'deadlines.markNotNeeded', { id, reason: 'Deregistered for VAT' })
+    expect(heard.map((h) => [h.closed.id, h.closed.status, h.closed.doneOn, h.closed.closedOn])).toEqual([[id, 'not_needed', null, TODAY]])
+  })
+
+  it('tells a listener once when a return HMRC accepted through its API closes the row', () => {
+    listen()
+    const id = vatId()
+    recordApiSubmission(p.db, manager, { clientId: alder, kind: 'vat_return', periodEnd: '2026-09-30', processedAt: '2026-10-27T09:58:12.000Z', formBundleNumber: '123456789012' }, NOW)
+    expect(heard.map((h) => [h.closed.id, h.closed.clientId, h.closed.status, h.closed.reference, h.inTransaction])).toEqual([[id, alder, 'filed', '123456789012', true]])
+  })
+
+  it('tells every listener registered, and a second registration under the same id replaces the first', async () => {
+    const other: number[] = []
+    registerDeadlineFiledListener('test', () => other.push(-1))
+    listen()
+    registerDeadlineFiledListener('other', (_db, closed) => other.push(closed.id))
+    const id = vatId()
+    await p.ok('staff', 'deadlines.markFiled', { id, doneOn: TODAY })
+    expect(heard).toHaveLength(1)
+    expect(other).toEqual([id])
+  })
+
+  it('tells nobody about a refused close, or a row that is still open', async () => {
+    listen()
+    const id = vatId()
+    await p.refused('staff', 'deadlines.markFiled', { id, doneOn: '2027-01-01' })
+    // Called on its own for an open row, it says nothing to the listener.
+    afterDeadlineClosed(p.db, alder, { actor: partner, now: NOW, closed: { id, on: TODAY } })
+    expect(heard).toEqual([])
+    expect(vatQuarter(p, alder).status).toBe('open')
+  })
+
+  it('changes nothing when no listener is registered', async () => {
+    const listened = practice()
+    const quiet = p
+    const twin = await listened.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'vat'])
+    const close = async (q: Practice, client: number): Promise<unknown> => {
+      const { id } = vatQuarter(q, client)
+      const r = await q.ok('staff', 'deadlines.markFiled', { id, doneOn: '2026-10-26', reference: '123456789012' })
+      return { note: r.note, status: r.deadline.status, audit: q.ipc.auditCount(), open: q.deadlines(client).filter((d) => d.status === 'open').length }
+    }
+    const without = await close(quiet, alder)
+    listen()
+    const withListener = await close(listened, twin)
+    expect(withListener).toEqual(without)
+    expect(heard).toHaveLength(1)
+    clearDeadlineFiledListeners()
   })
 })
 

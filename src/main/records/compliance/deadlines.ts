@@ -1113,6 +1113,71 @@ function nextAfterClosed(db: Db, clientId: number, ctx: ClosedContext): string |
   return why ? `No next ${lowerFirst(name)}: ${why}.` : null
 }
 
+// ── Telling other domains a deadline was closed (07 §26.1, C10.10a) ─────────
+
+/** A deadline that has just been closed (filed, paid or not needed), as a listener is told of it. */
+export interface ClosedDeadline {
+  id: number
+  clientId: number
+  kind: DeadlineKind
+  periodEnd: CivilDate
+  periodStart: CivilDate | null
+  taxYear: string | null
+  source: string
+  status: Exclude<DeadlineStatus, 'open'>
+  /** The day it was filed or paid; null when it was marked not needed. */
+  doneOn: CivilDate | null
+  reference: string | null
+  /** The day the close took effect (ClosedContext.closed.on). */
+  closedOn: CivilDate
+}
+
+export type DeadlineFiledListener = (db: Db, closed: ClosedDeadline, now: Date) => void
+
+const filedListeners = new Map<string, DeadlineFiledListener>()
+
+/**
+ * Lets another domain hear that a deadline was closed: integrations, so the
+ * HMRC sync checks again after a filing (07 §27.5) without compliance
+ * importing integrations (07 §26.1). Called once per close from
+ * afterDeadlineClosed(), so marking filed, marking not needed and a return
+ * HMRC accepted through its API (recordApiSubmission) all reach it, inside
+ * the transaction of the close. Registering the same id again replaces it.
+ */
+export function registerDeadlineFiledListener(id: string, listener: DeadlineFiledListener): void {
+  filedListeners.set(id, listener)
+}
+
+/** Forgets every deadline-filed listener (tests). */
+export function clearDeadlineFiledListeners(): void {
+  filedListeners.clear()
+}
+
+/** Tells each registered listener about the row ctx.closed names, once, if it is closed. */
+function tellFiledListeners(db: Db, clientId: number, ctx: ClosedContext): void {
+  if (!filedListeners.size) return
+  const r = db
+    .prepare('SELECT id, client_id, kind, period_end, period_start, tax_year, source, status, done_on, reference FROM deadlines WHERE id = ? AND client_id = ?')
+    .get(ctx.closed.id, clientId) as
+    | Pick<DeadlineDbRow, 'id' | 'client_id' | 'kind' | 'period_end' | 'period_start' | 'tax_year' | 'source' | 'status' | 'done_on' | 'reference'>
+    | undefined
+  if (!r || r.status === 'open') return
+  const closed: ClosedDeadline = {
+    id: r.id,
+    clientId: r.client_id,
+    kind: r.kind,
+    periodEnd: r.period_end,
+    periodStart: r.period_start,
+    taxYear: r.tax_year,
+    source: r.source,
+    status: r.status,
+    doneOn: r.done_on,
+    reference: r.reference,
+    closedOn: ctx.closed.on
+  }
+  for (const listener of filedListeners.values()) listener(db, closed, ctx.now)
+}
+
 /**
  * Straight after a person or HMRC closed one of the client's deadlines
  * (`ctx.closed`), inside the same transaction: the client's rules run again
@@ -1127,7 +1192,9 @@ function nextAfterClosed(db: Db, clientId: number, ctx: ClosedContext): string |
 export function afterDeadlineClosed(db: Db, clientId: number, ctx: ClosedContext): AfterClosed {
   const run = (): AfterClosed => {
     const counts = regenerateDeadlines(db, clientId, ctx, ctx.closed)
-    return { counts, next: nextAfterClosed(db, clientId, ctx) }
+    const next = nextAfterClosed(db, clientId, ctx)
+    tellFiledListeners(db, clientId, ctx)
+    return { counts, next }
   }
   return db.inTransaction ? run() : db.transaction(run)()
 }

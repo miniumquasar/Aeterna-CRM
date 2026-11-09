@@ -47,6 +47,13 @@
  *       Answers an onboarding requirement from another domain's records:
  *       the aml domain for 'aml_check', references for 'signed_64_8'.
  *
+ *   registerDeadlineFiledListener(id, (db, closed, now) => …)
+ *       Hears that a deadline was closed (filed, paid or not needed),
+ *       whoever closed it: a person marking it, or a return HMRC accepted
+ *       through its API. Called once per close from afterDeadlineClosed(),
+ *       inside its transaction, with the closed row (07 §26.1, C10.10a):
+ *       integrations uses it to check HMRC again after a filing (§27.5).
+ *
  *   recordApiSubmission(db, actor, { clientId, kind, periodEnd, processedAt, formBundleNumber, amountPence?, deadlineId? }, now)
  *       A return HMRC accepted through its API (the VAT return flow): logged
  *       in the submission log with the form bundle number as its reference,
@@ -67,9 +74,13 @@ export {
   heldIssueKey,
   registerHeldPlanRecorder,
   clearHeldPlanRecorders,
+  registerDeadlineFiledListener,
+  clearDeadlineFiledListeners,
   CREATE_HORIZON_DAYS,
   CREATE_LOOKBACK_DAYS,
   type ChangeContext,
+  type ClosedDeadline,
+  type DeadlineFiledListener,
   type DeadlineTrigger,
   type HeldDeadlinePlan,
   type HeldPlanRecorder,
