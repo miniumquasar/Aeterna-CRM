@@ -677,16 +677,25 @@ function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: reado
     })
   }
 
+  const slotted = new Set([...slots.values()].map((index) => rows[index]!.id))
+  /**
+   * A manual row near HMRC's period that no period takes is never moved:
+   * flagged, while HMRC's row is added beside it and on every later run once
+   * it is there, so the flag stays the same while the rows do.
+   */
+  const flagManualBeside = (o: DeadlineOccurrence): void => {
+    for (const m of rows) {
+      if (m.origin !== 'manual' || m.status !== 'open' || slotted.has(m.id) || out.handled.has(m.id) || Math.abs(daysBetween(m.periodEnd, o.periodEnd)) > SLOT_DAYS) continue
+      flag(m, 'hmrc_manual_slot', 'warning', `HMRC’s record of this period is ${formatCivilDate(o.periodStart ?? o.opensOn)}–${formatCivilDate(o.periodEnd)}; keep this row or mark it not needed.`)
+      out.handled.add(m.id)
+    }
+  }
+
   periods.forEach((o, i) => {
     const index = slots.get(i)
     const s = index === undefined ? undefined : rows[index]
+    flagManualBeside(o)
     if (!s) {
-      // A manual row near HMRC's period is never moved: flagged, and HMRC's row is added beside it.
-      for (const m of rows) {
-        if (m.origin !== 'manual' || m.status !== 'open' || Math.abs(daysBetween(m.periodEnd, o.periodEnd)) > SLOT_DAYS) continue
-        flag(m, 'hmrc_manual_slot', 'warning', `HMRC’s record of this period is ${formatCivilDate(o.periodStart ?? o.opensOn)}–${formatCivilDate(o.periodEnd)}; keep this row or mark it not needed.`)
-        out.handled.add(m.id)
-      }
       add(o)
       return
     }
