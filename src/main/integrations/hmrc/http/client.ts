@@ -28,8 +28,10 @@
  *   500/502/504, network error, timeout: a read is retried twice with the
  *                 same back-off, then `server-error`.
  *   503           `maintenance`: stop the run, try again in 60 minutes.
- *   POST          never retried. A POST that got no answer, or a 5xx, is
- *                 `outcome-unknown` until obligations are read again (§28).
+ *   a write       (POST, PUT, DELETE: every method but GET) never retried.
+ *                 A write that got no answer, or a 5xx, is `outcome-unknown`
+ *                 until obligations are read again (§28). A PUT with no body
+ *                 is sent with an empty one, so HMRC gets `Content-Length: 0`.
  *
  * An answer carrying `Deprecation` or `Sunset` tells partners, once per API
  * version (notices.ts, P8.11a); a notice that cannot be raised never fails
@@ -52,7 +54,7 @@ import { buildHeaderSet, HEADERS_BLOCKED_MESSAGE, type HeaderSet, type HeaderSet
 import { HmrcTokenError, type HmrcRequest } from '../oauth/authorize'
 import { needsReconnect } from '../oauth/refresh'
 import { notifyDeprecation, type DeprecationSeen } from '../notices'
-import { hmrcPlatform, type HmrcResponse } from '../platform'
+import { hmrcPlatform, type HmrcMethod, type HmrcResponse } from '../platform'
 import { CORRELATION_HEADER, HmrcError, hmrcErrorFromFailure, hmrcErrorFromResponse, hmrcUnexpectedResponse } from './errors'
 import { hmrcLimiter, type HmrcCallKind, type HmrcRateLimiter } from './limiter'
 
@@ -80,14 +82,15 @@ export const METHOD_FOR_KIND: Readonly<Record<HmrcCallKind, ConnectionMethod>> =
 /** One call to an HMRC API. */
 export interface HmrcCall {
   api: HmrcApi
-  method: 'GET' | 'POST'
+  /** GET reads; every other method is a write, which §26.3 never retries. */
+  method: HmrcMethod
   /** The path template, identifiers as `{name}`: `/organisations/vat/{vrn}/obligations`. Logged as it is. */
   path: string
   /** The values for the template's placeholders; each is percent-encoded into the URL and never logged. */
   params?: Readonly<Record<string, string>>
   /** Query parameters; sent, never logged. An undefined value is left out. */
   query?: Readonly<Record<string, string | undefined>>
-  /** A JSON body, for a POST; sent, never logged. */
+  /** A JSON body, for a write; sent, never logged. */
   body?: unknown
   /**
    * How this endpoint is authorised, when it differs from the API's own
@@ -215,6 +218,12 @@ const NOT_AUTHORISED = ['CLIENT_OR_AGENT_NOT_AUTHORISED', 'FORBIDDEN']
 const CONFIGURATION = ['RESOURCE_FORBIDDEN', 'INVALID_SCOPE']
 const SERVER = new Set([500, 502, 504])
 
+/** True for a write: every method but GET (§26.3 never retries one). */
+export const isWrite = (c: Pick<HmrcCall, 'method'>): boolean => c.method !== 'GET'
+
+/** The body sent: the JSON for a call that has one, an empty body for a PUT without (HMRC wants `Content-Length: 0`), else none. */
+export const bodyFor = (c: Pick<HmrcCall, 'method' | 'body'>): string | undefined => (c.body !== undefined ? JSON.stringify(c.body) : c.method === 'PUT' ? '' : undefined)
+
 /** How the call is authorised: the endpoint's own access, else the API's. */
 const accessOf = (c: HmrcCall): HmrcApiSpec['access'] => c.access ?? HMRC_APIS[c.api].access
 
@@ -279,21 +288,21 @@ export class HmrcClient {
       if (status === 503) throw new HmrcCallError('maintenance', error.message, { hmrc: error, retryInMs: MAINTENANCE_RETRY_MS })
       if (status === 429) {
         state.throttled += 1
-        if (c.method === 'POST' || state.throttled >= THROTTLE_TRIES) throw new HmrcCallError('throttled', error.message, { hmrc: error })
+        if (isWrite(c) || state.throttled >= THROTTLE_TRIES) throw new HmrcCallError('throttled', error.message, { hmrc: error })
         const ms = backoffMs(state.throttled - 1, this.random)
         this.limiter.pauseFor(ms)
         await this.sleep(ms)
         continue
       }
       if (status === null || SERVER.has(status)) {
-        if (c.method === 'POST') throw new HmrcCallError('outcome-unknown', error.message, { hmrc: error })
+        if (isWrite(c)) throw new HmrcCallError('outcome-unknown', error.message, { hmrc: error })
         if (state.serverRetries >= SERVER_RETRIES) throw new HmrcCallError('server-error', error.message, { hmrc: error })
         state.serverRetries += 1
         await this.sleep(backoffMs(state.serverRetries - 1, this.random))
         continue
       }
-      // A POST HMRC answered with a 5xx, or accepted with a body the app couldn't read: what happened is known only after obligations are read again.
-      if (c.method === 'POST' && (status >= 500 || status < 300)) throw new HmrcCallError('outcome-unknown', error.message, { hmrc: error })
+      // A write HMRC answered with a 5xx, or accepted with a body the app couldn't read: what happened is known only after obligations are read again.
+      if (isWrite(c) && (status >= 500 || status < 300)) throw new HmrcCallError('outcome-unknown', error.message, { hmrc: error })
       throw new HmrcCallError('failed', error.message, { hmrc: error })
     }
   }
@@ -362,7 +371,7 @@ export class HmrcClient {
     let res: HmrcResponse | null = null
     let result: Attempt
     try {
-      res = await this.request(this.url(c), { method: c.method, headers, body: c.body === undefined ? undefined : JSON.stringify(c.body), signal })
+      res = await this.request(this.url(c), { method: c.method, headers, body: bodyFor(c), signal })
       const text = await res.text()
       if (res.status >= 200 && res.status < 300) {
         result = { ok: true, res, text, token }

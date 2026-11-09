@@ -1,6 +1,8 @@
 /**
- * The `hmrcConnection.*` and `hmrcApiLog.*` channels through the real
- * registry (P8.14a, P8.16c; 07 §30.7, OD-36, OD-37): who may use each one,
+ * The `hmrcConnection.*`, `hmrcApiLog.*` and `hmrcSandbox.*` channels
+ * through the real registry (P8.14a, P8.16c, P8.18b; 07 §26.5, §30.7, OD-36,
+ * OD-37): who may use each one, the sandbox tools refused in a packaged
+ * build and against production,
  * the password asked for again before a partner connects, disconnects or
  * changes the settings, a production connect refused on the trial, and what
  * stays open while the practice is read-only (Disconnect and the API log's
@@ -23,7 +25,7 @@ import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/li
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
-import { configureHmrcHandlers, PRODUCTION_NEEDS_LICENCE } from '@main/ipc/hmrc'
+import { configureHmrcHandlers, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
 import { isReadOnly } from '@main/licence/gate'
 import { setLicenceService } from '@main/licence/runtime'
 import { cleanUp, fakePlatform, scratch } from '../../backup/helpers'
@@ -44,7 +46,15 @@ const CREDENTIALS = {
 
 /** A stand-in for HMRC that refuses every call (HMRC's 403 shape), so the checks fail at once, without retries, and nothing is sent anywhere. */
 const FORBIDDEN_BODY = JSON.stringify({ code: 'FORBIDDEN', message: 'Request not authorised' })
-const request: HmrcRequest = async () => ({ status: 403, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => FORBIDDEN_BODY })
+const refuseAll: HmrcRequest = async () => ({ status: 403, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => FORBIDDEN_BODY })
+
+/** What the stand-in answers (a test may swap it for HMRC's sandbox answers), and every URL it was sent. */
+let hmrc: HmrcRequest = refuseAll
+let sentTo: string[] = []
+const request: HmrcRequest = async (url, init) => {
+  sentTo.push(url)
+  return hmrc(url, init)
+}
 
 interface Kit {
   ipc: TestIpc
@@ -58,8 +68,12 @@ interface Kit {
   connected(environment?: 'sandbox' | 'production'): number
 }
 
-/** A practice on the trial with the licence service running, the gate asked for real, and HMRC's sign-in and transport replaced. */
-function practice(): Kit {
+/**
+ * A practice on the trial with the licence service running, the gate asked
+ * for real, and HMRC's sign-in and transport replaced; a packaged build
+ * unless `development` is set.
+ */
+function practice(o: { development?: boolean } = {}): Kit {
   const v = vendor()
   const { db } = createTestDb()
   const c = clock('2026-11-02')
@@ -94,7 +108,7 @@ function practice(): Kit {
   configureHmrcHandlers({
     request,
     sleep: async () => undefined,
-    development: false,
+    development: o.development ?? false,
     signIn: async () => {
       kit.signIns++
       return { accessToken: 'made-up-access-token', refreshToken: 'made-up-refresh-token', expiresAt: new Date(c.now.getTime() + 4 * 3_600_000), scopes: SCOPES }
@@ -105,6 +119,8 @@ function practice(): Kit {
 }
 
 afterEach(() => {
+  hmrc = refuseAll
+  sentTo = []
   configureHmrcHandlers({})
   setHmrcLimiter(null)
   setLicenceService(null)
@@ -114,6 +130,10 @@ afterEach(() => {
 
 const HMRC_CONNECTION = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcConnection.')) as Channel[]
 const HMRC_API_LOG = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcApiLog.')) as Channel[]
+const HMRC_SANDBOX = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcSandbox.')) as Channel[]
+
+/** A made-up authorisation request id, in HMRC's shape. */
+const INVITATION = 'CS5AK7O8FPC43'
 /** The HMRC writes that stay open while read-only (OD-37; 01_PRD.md §6.3). */
 const OPEN_WHEN_READ_ONLY: Channel[] = ['hmrcConnection.disconnect', 'hmrcApiLog.export']
 
@@ -152,6 +172,12 @@ function inputFor(channel: Channel, k: Kit): never {
     case 'hmrcApiLog.export':
       saveTo('export.csv')
       return {} as never
+    case 'hmrcSandbox.createTestUser':
+      return { type: 'organisation' } as never
+    case 'hmrcSandbox.answerInvitation':
+      return { action: 'accept', invitationId: INVITATION } as never
+    case 'hmrcSandbox.setScenario':
+      return { vat: 'QUARTERLY_ONE_MET' } as never
     default:
       return undefined as never
   }
@@ -389,5 +415,167 @@ describe('who may use the hmrcApiLog channels (07 §30.7)', () => {
     const before = k.ipc.auditCount()
     expect(await k.ipc.ok('hmrcApiLog.export', {})).toEqual({ saved: false, path: null, entries: 0 })
     expect(k.ipc.auditCount()).toBe(before)
+  })
+})
+
+// ── The sandbox tools ────────────────────────────────────────────────────────
+
+/** HMRC's sandbox answers (Create Test User 1.0, Agent Authorisation Test Support 1.0 and the token endpoint), every value made up. */
+const SANDBOX_ANSWERS: HmrcRequest = async (url) => {
+  const json = (status: number, body: unknown) => ({ status, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => (body === undefined ? '' : JSON.stringify(body)) })
+  const path = new URL(url).pathname
+  if (path === '/oauth/token') return json(200, { access_token: 'made-up-application-token', token_type: 'bearer', expires_in: 14_400 })
+  if (path === '/create-test-user/services') {
+    return json(200, [
+      { key: 'agent-services', name: 'Agent Services', allowedUserTypes: ['AGENT'] },
+      { key: 'mtd-vat', name: 'MTD VAT', allowedUserTypes: ['INDIVIDUAL', 'ORGANISATION'] }
+    ])
+  }
+  if (path === '/create-test-user/organisations') {
+    return json(201, {
+      userId: '085603622877',
+      password: 'sandbox-pass-org',
+      userFullName: 'Ronald Thompson',
+      emailAddress: 'ronald.thompson@example.com',
+      organisationDetails: { name: 'Company ABF Acme', address: { line1: '1 Abbey Road', postcode: 'TS1 1PA' } },
+      vrn: '666119668',
+      vatRegistrationDate: '2018-04-01'
+    })
+  }
+  if (path === `/agent-authorisation-test-support/invitations/${INVITATION}`) return json(204, undefined)
+  return json(404, { code: 'MATCHING_RESOURCE_NOT_FOUND', message: 'A resource with the name in the request can not be found in the API' })
+}
+
+/** Moves Settings → HMRC to the live service, as a partner's saved change would. */
+function toProduction(k: Kit): void {
+  saveSettings(k.db, actorFor('partner'), { environment: 'production' }, k.clock.now, { development: true })
+  expect(currentEnvironment(k.db)).toBe('production')
+}
+
+describe('the hmrcSandbox channels (07 §26.5, §30.7)', () => {
+  it('covers the five sandbox tools', () => {
+    expect([...HMRC_SANDBOX].sort()).toEqual([
+      'hmrcSandbox.answerInvitation',
+      'hmrcSandbox.createTestUser',
+      'hmrcSandbox.scenario',
+      'hmrcSandbox.services',
+      'hmrcSandbox.setScenario'
+    ])
+  })
+
+  for (const role of ['staff', 'manager', 'partner'] as const) {
+    it(`are not there in a packaged build, before the role is looked at: a ${role} with the password just entered is told not found`, async () => {
+      const k = practice({ development: false })
+      hmrc = SANDBOX_ANSWERS
+      k.signIn(role)
+      await k.reauth()
+      for (const channel of HMRC_SANDBOX) {
+        const r = await k.ipc.call(channel, inputFor(channel, k))
+        expect(r, channel).toMatchObject({ ok: false, error: { code: 'not_found' } })
+      }
+      expect(sentTo).toEqual([])
+      expect(sandboxVatScenario(k.db)).toBeNull()
+    })
+  }
+
+  it('are a partner’s in a development build: staff and managers are refused, and nothing reaches HMRC', async () => {
+    const k = practice({ development: true })
+    hmrc = SANDBOX_ANSWERS
+    for (const role of ['staff', 'manager'] as const) {
+      k.signIn(role)
+      await k.reauth()
+      for (const channel of HMRC_SANDBOX) expect(await answer(k, channel), `${role} ${channel}`).toBe('forbidden')
+    }
+    expect(sentTo).toEqual([])
+    expect(sandboxVatScenario(k.db)).toBeNull()
+  })
+
+  it('serve a partner against the sandbox, without the password asked for again', async () => {
+    const k = practice({ development: true })
+    hmrc = SANDBOX_ANSWERS
+    k.signIn('partner')
+    for (const channel of HMRC_SANDBOX) expect(await answer(k, channel), channel).toBe('served')
+    expect(sentTo.every((url) => url.startsWith('https://test-api.service.hmrc.gov.uk/'))).toBe(true)
+  })
+
+  it('are refused against the live service, even to a partner with the password just entered, and nothing is sent', async () => {
+    const k = practice({ development: true })
+    hmrc = SANDBOX_ANSWERS
+    toProduction(k)
+    k.signIn('partner')
+    await k.reauth()
+    for (const channel of HMRC_SANDBOX) {
+      const r = await k.ipc.call(channel, inputFor(channel, k))
+      expect(r, channel).toMatchObject({ ok: false, error: { code: 'forbidden', message: SANDBOX_TOOLS_SANDBOX_ONLY } })
+    }
+    expect(sentTo).toEqual([])
+  })
+
+  it('return the test user’s sandbox sign-in to the partner and keep it nowhere', async () => {
+    const k = practice({ development: true })
+    hmrc = SANDBOX_ANSWERS
+    k.signIn('partner')
+    expect(await k.ipc.ok('hmrcSandbox.services', undefined)).toEqual([
+      { key: 'agent-services', name: 'Agent Services', allowedUserTypes: ['AGENT'] },
+      { key: 'mtd-vat', name: 'MTD VAT', allowedUserTypes: ['INDIVIDUAL', 'ORGANISATION'] }
+    ])
+    const user = await k.ipc.ok('hmrcSandbox.createTestUser', { type: 'organisation' })
+    expect(user).toMatchObject({
+      type: 'organisation',
+      services: ['mtd-vat'],
+      userId: '085603622877',
+      password: 'sandbox-pass-org',
+      name: 'Company ABF Acme',
+      identifiers: { vrn: '666119668', vatRegistrationDate: '2018-04-01', arn: null },
+      createdAt: k.clock.now.toISOString()
+    })
+    const log = JSON.stringify(k.db.prepare('SELECT * FROM hmrc_api_log').all())
+    const audit = JSON.stringify(k.db.prepare('SELECT * FROM audit_log').all())
+    for (const secret of ['085603622877', 'sandbox-pass-org']) {
+      expect(log).not.toContain(secret)
+      expect(audit).not.toContain(secret)
+    }
+  })
+
+  it('answer an authorisation request, and refuse an id that is not HMRC’s shape before anything is sent', async () => {
+    const k = practice({ development: true })
+    hmrc = SANDBOX_ANSWERS
+    k.signIn('partner')
+    expect(await k.ipc.ok('hmrcSandbox.answerInvitation', { action: 'accept', invitationId: INVITATION })).toMatchObject({ action: 'accept', invitationId: INVITATION, result: 'done' })
+    const sent = sentTo.length
+    expect(await k.ipc.call('hmrcSandbox.answerInvitation', { action: 'accept', invitationId: 'CS5-AK7O8' })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'invitationId' } })
+    expect(await k.ipc.call('hmrcSandbox.answerInvitation', { action: 'approve', invitationId: INVITATION } as never)).toMatchObject({ ok: false, error: { code: 'invalid' } })
+    expect(sentTo.length).toBe(sent)
+  })
+
+  it('refuse a service the kind of test user can’t be enrolled for, before anything is sent', async () => {
+    const k = practice({ development: true })
+    hmrc = SANDBOX_ANSWERS
+    k.signIn('partner')
+    expect(await k.ipc.call('hmrcSandbox.createTestUser', { type: 'agent', services: ['mtd-vat'] })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'services' } })
+    expect(await k.ipc.call('hmrcSandbox.createTestUser', { type: 'organisation', services: [] })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'services' } })
+    expect(await k.ipc.call('hmrcSandbox.createTestUser', { type: 'robot' } as never)).toMatchObject({ ok: false, error: { code: 'invalid' } })
+    expect(sentTo).toEqual([])
+  })
+
+  it('hold the VAT scenario for the obligations read, only while on the sandbox', async () => {
+    const k = practice({ development: true })
+    k.signIn('partner')
+    expect(await k.ipc.ok('hmrcSandbox.scenario', undefined)).toMatchObject({ vat: null })
+    expect(await k.ipc.ok('hmrcSandbox.setScenario', { vat: 'QUARTERLY_ONE_MET' })).toMatchObject({ vat: 'QUARTERLY_ONE_MET' })
+    expect(sandboxVatScenario(k.db)).toBe('QUARTERLY_ONE_MET')
+    expect(await k.ipc.call('hmrcSandbox.setScenario', { vat: 'MADE_UP_SCENARIO' })).toMatchObject({ ok: false, error: { code: 'invalid' } })
+    expect(sandboxVatScenario(k.db)).toBe('QUARTERLY_ONE_MET')
+    toProduction(k)
+    expect(sandboxVatScenario(k.db)).toBeNull()
+    expect(sentTo).toEqual([])
+  })
+
+  it('send no scenario once the build is a packaged one', async () => {
+    const k = practice({ development: true })
+    k.signIn('partner')
+    await k.ipc.ok('hmrcSandbox.setScenario', { vat: 'QUARTERLY_ONE_MET' })
+    configureHmrcHandlers({ request, development: false })
+    expect(sandboxVatScenario(k.db)).toBeNull()
   })
 })

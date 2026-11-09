@@ -28,6 +28,19 @@
  * NINO. The export is a write, recorded in the audit log like
  * `audit.exportCsv`, and like it stays open while the practice is read-only
  * (P8.16c; OD-37, 01_PRD.md §6.3).
+ *
+ * `hmrcSandbox.*` (P8.18a; 07 §26.5, §29.10, §30.7): the sandbox tools.
+ * They exist only in a development build (an unpackaged one, the
+ * `dev.firstUser` pattern): a packaged build answers every one as if it
+ * weren't there. They work only while Settings → HMRC is on the sandbox, and
+ * only for partners. They make Create Test User's dummy agents,
+ * organisations and individuals (whose sandbox sign-in, a dummy user ID and
+ * password, is shown so the person can sign in to the sandbox as that user;
+ * it is never stored), accept or reject an authorisation request as the
+ * client would through Agent Authorisation Test Support, and pick the
+ * `Gov-Test-Scenario` the next VAT obligations read sends (§29.9's
+ * scenarios). The scenario is held in memory only and is forgotten when the
+ * app closes.
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
@@ -286,6 +299,112 @@ export interface HmrcApiLogExportResult {
   entries: number
 }
 
+// ── Sandbox tools ────────────────────────────────────────────────────────────
+
+/** Create Test User's three kinds of test user. */
+export type HmrcTestUserType = 'agent' | 'organisation' | 'individual'
+export const HMRC_TEST_USER_TYPES: readonly HmrcTestUserType[] = ['agent', 'organisation', 'individual']
+
+export interface HmrcCreateTestUserInput {
+  type: HmrcTestUserType
+  /**
+   * HMRC's service keys, from those `hmrcSandbox.services` lists for the
+   * kind; a service the product calls no API of is refused. Left out: what
+   * the acceptance script needs (an agent: `agent-services`; an
+   * organisation: `mtd-vat`; an individual: `mtd-income-tax`).
+   */
+  services?: string[]
+}
+
+/** A test user HMRC made in the sandbox. */
+export interface HmrcTestUserInfo {
+  type: HmrcTestUserType
+  services: string[]
+  /** The dummy Government Gateway user ID and password to sign in to the sandbox as this user; never stored. */
+  userId: string
+  password: string
+  userFullName: string | null
+  emailAddress: string | null
+  name: string | null
+  identifiers: {
+    arn: string | null
+    vrn: string | null
+    vatRegistrationDate: string | null
+    nino: string | null
+    mtdItId: string | null
+    saUtr: string | null
+    ctUtr: string | null
+    crn: string | null
+    empRef: string | null
+  }
+  createdAt: string
+}
+
+/** One service Create Test User lists, with the kinds of user that may enrol for it. */
+export interface HmrcTestUserServiceInfo {
+  key: string
+  name: string | null
+  allowedUserTypes: string[]
+}
+
+export type HmrcInvitationAction = 'accept' | 'reject'
+export const HMRC_INVITATION_ACTIONS: readonly HmrcInvitationAction[] = ['accept', 'reject']
+
+export interface HmrcAnswerInvitationInput {
+  action: HmrcInvitationAction
+  /** HMRC's id for the authorisation request, letters and digits. */
+  invitationId: string
+}
+
+/** What HMRC said: done, no such request, already settled another way, or refused in its state. */
+export interface HmrcInvitationAnswerInfo {
+  action: HmrcInvitationAction
+  invitationId: string
+  result: 'done' | 'not-found' | 'conflict' | 'refused'
+  /** A plain sentence for the person. */
+  detail: string
+}
+
+/**
+ * The VAT obligations scenarios the picker offers (07 §29.9's matrix), as
+ * HMRC names them for `Gov-Test-Scenario`; none is the default (one period
+ * filed, the rest open).
+ */
+export const HMRC_VAT_SCENARIOS: readonly string[] = [
+  'QUARTERLY_NONE_MET',
+  'QUARTERLY_ONE_MET',
+  'QUARTERLY_TWO_MET',
+  'QUARTERLY_THREE_MET',
+  'QUARTERLY_FOUR_MET',
+  'QUARTERLY_OBS_01_OPEN',
+  'QUARTERLY_OBS_02_OPEN',
+  'QUARTERLY_OBS_03_OPEN',
+  'QUARTERLY_OBS_04_OPEN',
+  'QUARTERLY_OBS_04_FULFILLED',
+  'MONTHLY_NONE_MET',
+  'MONTHLY_ONE_MET',
+  'MONTHLY_TWO_MET',
+  'MONTHLY_THREE_MET',
+  ...Array.from({ length: 12 }, (_, i) => `MONTHLY_OBS_${String(i + 1).padStart(2, '0')}_OPEN`),
+  'MONTHLY_OBS_12_FULFILLED',
+  'MULTIPLE_OPEN_MONTHLY',
+  'MULTIPLE_OPEN_QUARTERLY',
+  'OBS_SPANS_MULTIPLE_YEARS',
+  'INSOLVENT_TRADER',
+  'NOT_FOUND'
+]
+
+export interface HmrcSandboxScenarioInfo {
+  /** The scenario the next VAT obligations read sends, or null for HMRC's default. */
+  vat: string | null
+  vatOptions: readonly string[]
+}
+
+export interface HmrcSetScenarioInput {
+  /** One of HMRC_VAT_SCENARIOS, or null for HMRC's default. */
+  vat: string | null
+}
+
 // ── The channels ─────────────────────────────────────────────────────────────
 
 export interface HmrcContract {
@@ -302,6 +421,13 @@ export interface HmrcContract {
   'hmrcApiLog.list': ChannelSpec<HmrcApiLogQuery | void, HmrcApiLogPage>
   /** Saves every matching entry as a CSV file where the person chooses; the export itself is recorded. */
   'hmrcApiLog.export': ChannelSpec<HmrcApiLogQuery | void, HmrcApiLogExportResult>
+
+  /** Development builds, the sandbox and partners only (07 §26.5, §30.7). */
+  'hmrcSandbox.services': ChannelSpec<void, HmrcTestUserServiceInfo[]>
+  'hmrcSandbox.createTestUser': ChannelSpec<HmrcCreateTestUserInput, HmrcTestUserInfo>
+  'hmrcSandbox.answerInvitation': ChannelSpec<HmrcAnswerInvitationInput, HmrcInvitationAnswerInfo>
+  'hmrcSandbox.scenario': ChannelSpec<void, HmrcSandboxScenarioInfo>
+  'hmrcSandbox.setScenario': ChannelSpec<HmrcSetScenarioInput, HmrcSandboxScenarioInfo>
 }
 
 export const hmrcChannels = {
@@ -317,5 +443,13 @@ export const hmrcChannels = {
 
   'hmrcApiLog.list': { kind: 'read' },
   // Open while read-only: an export like the audit CSV (OD-37; 01_PRD.md §6.3).
-  'hmrcApiLog.export': { kind: 'write', allowWhenReadOnly: true }
+  'hmrcApiLog.export': { kind: 'write', allowWhenReadOnly: true },
+
+  'hmrcSandbox.services': { kind: 'read' },
+  // Not audited: they change nothing of the practice's; the one row each adds is its call in
+  // hmrc_api_log, written as every HMRC read's is (and the test user's sign-in is never stored).
+  'hmrcSandbox.createTestUser': { kind: 'write', audited: false },
+  'hmrcSandbox.answerInvitation': { kind: 'write', audited: false },
+  'hmrcSandbox.scenario': { kind: 'read' },
+  'hmrcSandbox.setScenario': { kind: 'write' }
 } as const satisfies ChannelTable<HmrcContract>

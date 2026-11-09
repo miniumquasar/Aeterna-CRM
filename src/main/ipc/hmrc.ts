@@ -26,6 +26,16 @@
  * (every matching entry as CSV where the person chooses, recorded in the
  * audit log): managers and partners.
  *
+ * `hmrcSandbox.*` (P8.18a; 07 §26.5, §29.10, §30.7): the sandbox tools, in
+ * the `dev.firstUser` pattern (./auth.ts): a packaged build answers each as
+ * if it weren't there (`not_found`), before the role is looked at. In a
+ * development build they are a partner's, and only while the environment is
+ * the sandbox (Create Test User and Agent Authorisation Test Support exist
+ * only there; HmrcClient refuses them in production too). The test user's
+ * dummy sandbox sign-in is returned to the partner and never stored. The
+ * VAT scenario is held in memory for this database and read by the VAT
+ * obligations refresh through sandboxVatScenario().
+ *
  * Nothing returned carries a token, the client secret (a development build
  * shows its last four characters) or a raw HMRC body: the main-process
  * types are mapped field by field onto the contract's.
@@ -33,6 +43,9 @@
 import {
   HMRC_ARN,
   HMRC_ENVIRONMENT_NAMES,
+  HMRC_INVITATION_ACTIONS,
+  HMRC_TEST_USER_TYPES,
+  HMRC_VAT_SCENARIOS,
   type HmrcApiLogEntryInfo,
   type HmrcApiLogExportResult,
   type HmrcApiLogPage,
@@ -43,7 +56,10 @@ import {
   type HmrcDeprecationInfo,
   type HmrcDiagnostics,
   type HmrcHeadersTest,
-  type HmrcHeaderVerdictInfo
+  type HmrcHeaderVerdictInfo,
+  type HmrcInvitationAnswerInfo,
+  type HmrcSandboxScenarioInfo,
+  type HmrcTestUserInfo
 } from '@shared/contracts/hmrc'
 import { compareDates, formatInstant, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
@@ -57,6 +73,8 @@ import type { Db } from '../db/connection'
 import { currentLicenceHash, licensedFileName } from '../licence/gate'
 import { CSV_BOM, csvLine, londonDayEnd, londonDayStart } from '../records/aml'
 import { writeFileAtomic } from '../system/atomic-write'
+import { answerInvitation } from '../integrations/hmrc/apis/agent-test-support'
+import { createTestUser, listTestUserServices, TEST_USER_SERVICES, TestUserAnswerError, type TestUserService, type TestUserType } from '../integrations/hmrc/apis/test-user'
 import { allValidationFeedback, validateHeaders, type FphVerdict } from '../integrations/hmrc/apis/test-fph'
 import { testConnection } from '../integrations/hmrc/apis/hello'
 import type { HmrcEnvironment } from '../integrations/hmrc/config'
@@ -69,7 +87,7 @@ import { HmrcSignInError } from '../integrations/hmrc/oauth/loopback'
 import { HmrcConnectionTokens } from '../integrations/hmrc/oauth/refresh'
 import { clientId, clientSecret, currentEnvironment, readSettings, saveSettings } from '../integrations/hmrc/settings'
 import { UserFacingError } from './errors'
-import { optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from './input'
+import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from './input'
 import { handle } from './registry'
 
 /** What a production connect on the trial is told (OD-37). */
@@ -105,6 +123,8 @@ interface HmrcRuntime {
   userTokens: HmrcConnectionTokens
   applicationTokens: HmrcApplicationTokens
   clients: Map<HmrcEnvironment, HmrcClient>
+  /** The sandbox tools' VAT obligations scenario (development builds), null for HMRC's default. */
+  vatScenario: string | null
 }
 
 let runtimes = new WeakMap<Db, HmrcRuntime>()
@@ -124,7 +144,8 @@ function runtimeFor(db: Db): HmrcRuntime {
     r = {
       userTokens: new HmrcConnectionTokens({ db, credentials, request: wiring.request, sleep: wiring.sleep }),
       applicationTokens: new HmrcApplicationTokens({ credentials, request: wiring.request }),
-      clients: new Map()
+      clients: new Map(),
+      vatScenario: null
     }
     runtimes.set(db, r)
   }
@@ -484,6 +505,49 @@ async function exportApiLog(db: Db, actor: Actor, req: HmrcApiLogQuery | void | 
   return { saved: true, path: target, entries }
 }
 
+// ── Sandbox tools ────────────────────────────────────────────────────────────
+
+/** What a packaged build answers, as `dev.firstUser` does. */
+const NOT_IN_THIS_COPY = 'That isn’t available in this copy of AETERNA CRM.'
+
+/** What a sandbox tool is told while Settings → HMRC is on the live service. */
+export const SANDBOX_TOOLS_SANDBOX_ONLY = 'The sandbox tools work only against HMRC’s sandbox. A partner can switch the environment in Settings → HMRC.'
+
+const SANDBOX_TOOLS = 'use the HMRC sandbox tools'
+
+/** Development builds only, then partners only, then the sandbox only (07 §26.5, §30.7). */
+function sandboxPartner(db: Db, actor: Actor | null): Actor {
+  if (!isDevelopment()) throw new UserFacingError('not_found', NOT_IN_THIS_COPY)
+  const partner = requireRole(actor, 'partner', SANDBOX_TOOLS)
+  if (currentEnvironment(db) !== 'sandbox') throw new UserFacingError('forbidden', SANDBOX_TOOLS_SANDBOX_ONLY)
+  return partner
+}
+
+/** HMRC's ids for an authorisation request are letters and digits (`CS5AK7O8FPC43`). */
+const INVITATION_ID = /^[A-Za-z0-9]{1,64}$/
+
+function testUserServices(type: TestUserType, value: unknown): TestUserService[] | undefined {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value) || value.length === 0 || value.some((v) => typeof v !== 'string')) {
+    throw new UserFacingError('invalid', 'Choose at least one service.', 'services')
+  }
+  const allowed: readonly string[] = TEST_USER_SERVICES[type]
+  const refused = (value as string[]).filter((v) => !allowed.includes(v))
+  if (refused.length) throw new UserFacingError('invalid', `A test ${type} can’t be enrolled for ${refused.join(', ')} here.`, 'services')
+  return [...new Set(value as TestUserService[])]
+}
+
+const scenarioInfo = (db: Db): HmrcSandboxScenarioInfo => ({ vat: runtimeFor(db).vatScenario, vatOptions: HMRC_VAT_SCENARIOS })
+
+/**
+ * The `Gov-Test-Scenario` a VAT obligations read sends: the one a partner
+ * picked, in a development build against the sandbox; otherwise none.
+ */
+export function sandboxVatScenario(db: Db): string | null {
+  if (!isDevelopment() || currentEnvironment(db) !== 'sandbox') return null
+  return runtimes.get(db)?.vatScenario ?? null
+}
+
 // ── The handlers ─────────────────────────────────────────────────────────────
 
 export function registerHmrcHandlers(): void {
@@ -659,5 +723,65 @@ export function registerHmrcHandlers(): void {
   handle('hmrcApiLog.export', (req, ctx) => {
     const actor = requireRole(ctx.actor, 'manager', 'export the HMRC API log')
     return exportApiLog(ctx.db, actor, req, ctx.now())
+  })
+
+  handle('hmrcSandbox.services', async (_req, ctx) => {
+    const actor = sandboxPartner(ctx.db, ctx.actor)
+    try {
+      return await listTestUserServices(clientFor(ctx.db, 'sandbox'), { kind: 'interactive', userId: actor.id })
+    } catch (err) {
+      fromHmrc(err)
+    }
+  })
+
+  handle('hmrcSandbox.createTestUser', async (req, ctx): Promise<HmrcTestUserInfo> => {
+    const actor = sandboxPartner(ctx.db, ctx.actor)
+    const body = record(req)
+    const type = oneOf(body.type, HMRC_TEST_USER_TYPES, 'type', 'The kind of test user')
+    const services = testUserServices(type, body.services)
+    try {
+      const u = await createTestUser(clientFor(ctx.db, 'sandbox'), type, services, { kind: 'interactive', userId: actor.id })
+      return {
+        type: u.type,
+        services: [...u.services],
+        userId: u.userId,
+        password: u.password,
+        userFullName: u.userFullName,
+        emailAddress: u.emailAddress,
+        name: u.name,
+        identifiers: { ...u.identifiers },
+        createdAt: ctx.now().toISOString()
+      }
+    } catch (err) {
+      if (err instanceof TestUserAnswerError) throw new UserFacingError('unavailable', 'HMRC made no sign-in for the test user. Try again.')
+      fromHmrc(err)
+    }
+  })
+
+  handle('hmrcSandbox.answerInvitation', async (req, ctx): Promise<HmrcInvitationAnswerInfo> => {
+    const actor = sandboxPartner(ctx.db, ctx.actor)
+    const body = record(req)
+    const action = oneOf(body.action, HMRC_INVITATION_ACTIONS, 'action', 'Accept or reject')
+    const id = requiredText(body.invitationId, 'invitationId', 'The authorisation request id', { max: 64 })
+    if (!INVITATION_ID.test(id)) throw new UserFacingError('invalid', 'An HMRC authorisation request id is letters and digits only.', 'invitationId')
+    try {
+      const a = await answerInvitation(clientFor(ctx.db, 'sandbox'), action, id, { kind: 'interactive', userId: actor.id })
+      return { action: a.action, invitationId: a.invitationId, result: a.result, detail: a.detail }
+    } catch (err) {
+      fromHmrc(err)
+    }
+  })
+
+  handle('hmrcSandbox.scenario', (_req, ctx) => {
+    sandboxPartner(ctx.db, ctx.actor)
+    return scenarioInfo(ctx.db)
+  })
+
+  handle('hmrcSandbox.setScenario', (req, ctx) => {
+    sandboxPartner(ctx.db, ctx.actor)
+    const body = record(req)
+    const vat = optionalOneOf(body.vat, HMRC_VAT_SCENARIOS, 'vat', 'The VAT scenario')
+    runtimeFor(ctx.db).vatScenario = vat
+    return scenarioInfo(ctx.db)
   })
 }

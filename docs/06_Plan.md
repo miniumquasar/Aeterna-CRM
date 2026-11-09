@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `6f04a26`; the app's code is as at `cbba222` · **Last recorded pass:** 88, on `6f04a26` (the full check of `feat/hmrc-settings-screen`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-sandbox-tools`, from the integration branch at `382ddd4`; the app's code is as at `4e3d917` · **Last recorded pass:** 88, on `6f04a26` (the full check of `feat/hmrc-settings-screen`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 37 of 164 done |
-| **All** | | **143 of 742 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 43 of 166 done |
+| **All** | | **149 of 744 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -164,7 +164,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 225 (104 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 227 (110 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -6149,25 +6149,48 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `test(integrations): cover the HMRC diagnostics and API log views`
   - Note: Added 21 renderer tests that draw DiagnosticsView and ApiLogView from their hooks over a fake bridge: today's figures, Test connection, the header check in its sandbox (Test API verdict and feedback) and production (Developer Hub link) forms, the deprecation dates in each form, and the API log's filters, states, paging and CSV export. Gates on cbba222: typecheck, lint, npm test 2,507 of 2,507 and electron-vite build pass; smoke not run, as only a test changed.
 
-- [ ] P8.18 Add the sandbox tool clients
+- [x] P8.18 Add the sandbox tool clients — 75f4476
   - Why: C7.18; 07 §26.2 item 5, §26.5
-  - Files: `src/main/integrations/hmrc/apis/test-user.ts` (new, proposed name), `src/main/integrations/hmrc/apis/agent-test-support.ts` (new, proposed name), `tests/main/integrations/hmrc/sandbox-apis.test.ts` (new, proposed name)
+  - Files: `src/main/integrations/hmrc/apis/test-user.ts` (new, proposed name), `tests/main/integrations/hmrc/sandbox-apis.test.ts` (new, proposed name)
   - Depends on: OD-30, P8.101, P8.11 (OD-64 lifts the Phase 2 gate)
-  - Acceptance: a Create Test User client (client-credentials token) and an Agent Authorisation Test Support client (open, no token), sandbox only; versions pinned; tests replay fixtures.
+  - Acceptance: a Create Test User client (client-credentials token), sandbox only; version pinned; tests replay fixtures.
+  - Split: HMRC's Agent Authorisation Test Support 1.0 accepts an invitation with `PUT /agent-authorisation-test-support/invitations/{invitationId}` and rejects it with `DELETE` on the same path (HMRC's OpenAPI file, read 8 Nov 2026), while `HmrcClient` and the transport send only GET and POST (`http/client.ts`, `platform.ts`). Widening them would be a fourth and fifth code file, so the PUT and DELETE support is P8.18d and the Agent Authorisation Test Support client is P8.18e.
   - Verify: `npm test -- tests/main/integrations/hmrc/sandbox-apis.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-sandbox-tools`
   - Commit: `feat(integrations): add the HMRC sandbox tool clients`
+  - Note: Create Test User 1.0 client (agents, organisations, individuals, services list; sandbox only, application token, version pinned) with fixture tests; the Agent Authorisation Test Support client needs PUT and DELETE in HmrcClient, so it is split into P8.18d and P8.18e. Gates on 75f4476: typecheck, lint, npm test 2,523 of 2,523 and electron-vite build pass; smoke not run (no screen changed).
 
-- [ ] P8.18a Add the `hmrcSandbox.*` channels with their handlers and access classification
+- [x] P8.18d Send PUT and DELETE through `HmrcClient` — 4169f88
+  - Why: C7.18; 07 §26.2 item 5, §26.3 (the one pipeline and its retry policy); split from P8.18
+  - Files: `src/main/integrations/hmrc/http/client.ts`, `src/main/integrations/hmrc/platform.ts`, `tests/main/integrations/hmrc/client.test.ts`
+  - Depends on: OD-30, P8.101, P8.11 (OD-64 lifts the Phase 2 gate)
+  - Acceptance: an `HmrcCall` and the transport's request may be `PUT` or `DELETE` as well as GET and POST (the `hmrc_api_log.method` check already allows them, migration 1211); every method but GET is a write under §26.3: no refresh-and-retry after a 401, no retry after a 429, a 5xx or a network error (`outcome-unknown`), as POST is today; a PUT with no body is sent with an empty body so HMRC gets `Content-Length: 0`; the tests replay fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/client.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sandbox-tools`
+  - Commit: `feat(integrations): send PUT and DELETE through the HMRC client`
+  - Note: HmrcCall and the transport take PUT and DELETE; every method but GET is a write that is never retried, and a PUT with no body goes with an empty one. Gates on 4169f88: typecheck, lint, npm test 2,530 of 2,530 and electron-vite build pass; smoke not run (no screen changed).
+
+- [x] P8.18e Add the Agent Authorisation Test Support client — ce63108
+  - Why: C7.18; 07 §26.2 item 5 (open, no token), §26.5, §29.10 step 2 (accept through Agent Authorisation Test Support); split from P8.18
+  - Files: `src/main/integrations/hmrc/apis/agent-test-support.ts` (new, proposed name), `tests/main/integrations/hmrc/sandbox-apis.test.ts`
+  - Depends on: P8.18, P8.18d
+  - Acceptance: accept (`PUT`) and reject (`DELETE`) an authorisation request by its id, open (no token), sandbox only, version 1.0 pinned; HMRC's 204 is success (including "already accepted" or "already rejected"), and its 404, 409 and 403 are told apart for the person; the tests replay fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/sandbox-apis.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-sandbox-tools`
+  - Commit: `feat(integrations): add the HMRC Agent Authorisation Test Support client`
+  - Note: Agent Authorisation Test Support 1.0 client: accept (PUT) and reject (DELETE) by id, open, sandbox only; 404, 409 and 403 returned as their own results, a configuration 403 thrown. Gates on ce63108: typecheck, lint, npm test 2,539 of 2,539 and electron-vite build pass; smoke not run (no screen changed).
+
+- [x] P8.18a Add the `hmrcSandbox.*` channels with their handlers and access classification — 7c73703
   - Why: C7.18a; 07 §26.5 (test tools in development builds only, against the sandbox), §30.7 (Sandbox tools)
   - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
-  - Depends on: OD-30, P8.101, P8.18, P8.14a, P1.42 (OD-64 lifts the Phase 2 gate)
+  - Depends on: OD-30, P8.101, P8.18, P8.18e, P8.14a, P1.42 (OD-64 lifts the Phase 2 gate)
   - Acceptance: the `hmrcSandbox.*` channels exist only in development builds and only against the sandbox, in the `dev.firstUser` pattern (`src/main/ipc/auth.ts:58-59`); partners only, as §30.7; declared, handled and classified in this task; `tests/contract.test.ts` passes unchanged.
   - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-sandbox-tools`
   - Commit: `feat(integrations): add the HMRC sandbox channels`
+  - Note: Channels hmrcSandbox.services, createTestUser, answerInvitation, scenario and setScenario: not found in a packaged build (the dev.firstUser pattern), then partners only, then the sandbox only; the VAT scenario is held in memory for sandboxVatScenario(); classified as no client data. Gates on 7c73703: typecheck, lint, npm test 2,539 of 2,539 and electron-vite build pass; smoke not run (no screen changed).
 
-- [ ] P8.18b Test the sandbox handlers
+- [x] P8.18b Test the sandbox handlers — b31e3ca
   - Why: C7.18b; 07 §26.5
   - Files: `tests/main/integrations/hmrc/handlers.test.ts`
   - Depends on: P8.18a
@@ -6175,8 +6198,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-sandbox-tools`
   - Commit: `test(integrations): cover the HMRC sandbox handlers`
+  - Note: Handler tests for the five hmrcSandbox channels: not found in a packaged build before the role check, partner-only in a development build, refused against production, served against a faked sandbox, the test user's sign-in kept out of the logs, input refused before sending, and the VAT scenario held only on the sandbox. The tests showed createTestUser and answerInvitation tripping the unaudited-write check, so contracts/hmrc.ts flags them audited: false (their only row is the hmrc_api_log call). Gates on b31e3ca: typecheck, lint, npm test 2,551 of 2,551, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.18c Build the sandbox tools and the scenario picker
+- [x] P8.18c Build the sandbox tools and the scenario picker — 4e3d917
   - Why: C7.18c; 07 §26.5
   - Files: `src/renderer/src/screens/hmrc/sandbox/useSandboxTools.ts` (new), `src/renderer/src/screens/hmrc/sandbox/SandboxToolsView.tsx` (new), `tests/renderer/integrations/hmrc/sandbox.test.tsx` (new)
   - Depends on: P8.18b
@@ -6185,6 +6209,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/renderer/integrations/hmrc/sandbox.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-sandbox-tools`
   - Commit: `feat(integrations): add the HMRC sandbox tools`
+  - Note: Added useSandboxTools() (the hmrcSandbox scenario picker, Create Test User and answering an authorisation request; hidden and calling nothing in a packaged build, a partner's only, sandbox only) and the visual-only SandboxToolsView, with tests of the development-only rule and each tool. Gates on 4e3d917: typecheck, lint, npm test 2,563 of 2,563, electron-vite build and smoke pass. The view has no mount point yet, as 07 names none.
 
 - [ ] P8.19 Add the HMRC boundary tests
   - Why: C7.19; 07 §26.1, §26.6, §31 item 4, OD-34
