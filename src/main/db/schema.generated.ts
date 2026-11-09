@@ -1675,6 +1675,33 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'vat_obligations',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'period_start', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'period_end', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'due_date', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'received_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'period_key', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'gone_since', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_vat_obligations_1', unique: true, origin: 'unique', columns: ['client_id', 'environment', 'period_key'], partial: false, sql: null },
+      { name: 'vat_obligations_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'period_end'], partial: false, sql: 'CREATE INDEX vat_obligations_client ON vat_obligations(client_id, environment, period_end)' },
+      { name: 'vat_obligations_open', unique: false, origin: 'index', columns: ['environment', 'due_date'], partial: true, sql: "CREATE INDEX vat_obligations_open ON vat_obligations(environment, due_date) WHERE status = 'open'" }
+    ]
+  },
+  {
     name: 'vault_keys',
     strict: true,
     withoutRowid: false,
@@ -2731,6 +2758,22 @@ export interface UsersRow {
   idle_minutes: number | null
 }
 
+/** A row of `vat_obligations`. */
+export interface VatObligationsRow {
+  id: number
+  environment: string
+  client_id: number
+  period_start: string
+  period_end: string
+  due_date: string
+  status: string
+  received_on: string | null
+  period_key: string
+  first_seen_at: string
+  last_seen_at: string
+  gone_since: string | null
+}
+
 /** A row of `vault_keys`. */
 export interface VaultKeysRow {
   version: number
@@ -2822,6 +2865,7 @@ export interface Tables {
   sign_in_events: SignInEventsRow
   tasks: TasksRow
   users: UsersRow
+  vat_obligations: VatObligationsRow
   vault_keys: VaultKeysRow
   wip_entries: WipEntriesRow
 }
