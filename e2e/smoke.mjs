@@ -11,7 +11,8 @@
  *      each waiting for the screen the router opens for it, so an old address
  *      it sends on is checked where it goes), plus Go to… (Ctrl+K);
  *   4. every client-file tab and every settings section, with Settings → HMRC's
- *      Diagnostics and API log each scrolled into view for a screenshot;
+ *      What HMRC would change, its report with the coverage tile, Diagnostics,
+ *      API log and Sandbox tools each scrolled into view for a screenshot;
  *   5. the client's HMRC tab with a VAT number on the record, where Prepare
  *      VAT return… opens the VAT return dialog (a dialog isn't visited by
  *      itself, unlike a section or tab) and it closes again;
@@ -234,13 +235,16 @@ try {
     visited.push(`settings:${section.id}`)
   }
 
-  // ── Settings → HMRC shows its Diagnostics, API log and Sandbox tools ─────
+  // ── Settings → HMRC shows Sync, Coverage, Diagnostics, API log and Sandbox tools ─
   // The smoke user is a partner on the sandbox in a copy run from source, so the tools are drawn (07 §26.5).
-  step('Settings → HMRC: Diagnostics, API log and Sandbox tools')
+  // Sync's What HMRC would change (shadow mode, P8.63d) and Coverage's report with its tile (P8.64a) come first (07 §30.1).
+  step('Settings → HMRC: What HMRC would change, the report, Diagnostics, API log and Sandbox tools')
   await page.locator('[data-section="hmrc"]').click()
   await page.locator('main h2', { hasText: 'HMRC' }).first().waitFor()
   await settled('Settings → HMRC')
   for (const [testId, name] of [
+    ['hmrc-differences', 'settings-hmrc-shadow'],
+    ['hmrc-report', 'settings-hmrc-report'],
     ['hmrc-diagnostics', 'settings-hmrc-diagnostics'],
     ['hmrc-api-log', 'settings-hmrc-api-log'],
     ['hmrc-sandbox-tools', 'settings-hmrc-sandbox-tools']
@@ -252,7 +256,7 @@ try {
       await view.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await shot(name)
     } catch {
-      const label = { 'hmrc-diagnostics': 'Diagnostics', 'hmrc-api-log': 'API log', 'hmrc-sandbox-tools': 'Sandbox tools' }[testId]
+      const label = { 'hmrc-differences': 'What HMRC would change', 'hmrc-report': 'report and coverage tile', 'hmrc-diagnostics': 'Diagnostics', 'hmrc-api-log': 'API log', 'hmrc-sandbox-tools': 'Sandbox tools' }[testId]
       problems.push(`Settings → HMRC didn’t draw its ${label}`)
     }
   }

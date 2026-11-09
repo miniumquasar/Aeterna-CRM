@@ -3,14 +3,26 @@
  * Settings → HMRC with a fake main process (07 §30.1): the section is listed
  * for managers and partners, and draws its loading, empty, error and
  * connected states; a partner connects with the agent reference number they
- * type, and pastes in the HMRC block that came with the licence key. Made-up
- * data only, and never a call to HMRC.
+ * type, and pastes in the HMRC block that came with the licence key; and it
+ * places *Sync* (shadow mode and held changes) and *Coverage* (the report)
+ * between the connection and the Diagnostics, with a partner's decisions and
+ * a manager's read-only view. Made-up data only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { roleAtLeast, type Role } from '@shared/domain/roles'
-import { HMRC_CONNECT_NOTICE, type HmrcConnectionInfo, type HmrcConnectionStatus, type HmrcLicenceSecretResult, type HmrcSettingsInfo } from '@shared/contracts/hmrc'
+import {
+  HMRC_CONNECT_NOTICE,
+  type HmrcConnectionInfo,
+  type HmrcConnectionStatus,
+  type HmrcHeldChanges,
+  type HmrcLicenceSecretResult,
+  type HmrcSettingsInfo,
+  type HmrcShadowDiff,
+  type HmrcSyncCoverage,
+  type HmrcSyncStatus
+} from '@shared/contracts/hmrc'
 import HmrcSection from '@renderer/screens/settings/HmrcSection'
 import { SETTINGS_SECTIONS } from '@renderer/screens/settings/sections'
 import { Toaster } from '@renderer/components/ui'
@@ -181,6 +193,114 @@ describe('the HMRC section in Settings', () => {
       expect(await screen.findByText('Supplied with your licence. They can’t be changed here.')).toBeTruthy()
       expect(screen.queryByTestId('hmrc-enter-block')).toBeNull()
       expect(screen.queryByTestId('hmrc-block')).toBeNull()
+    })
+  })
+
+  describe('Sync and Coverage', () => {
+    const BIRCH = { id: 12, code: 'CL0012', name: 'Birch Joinery Ltd' }
+
+    function syncStatus(canDecide: boolean): HmrcSyncStatus {
+      return {
+        environment: 'sandbox',
+        asAt: '2026-11-02T10:00:00.000Z',
+        statusLine: null,
+        lastCompletedAt: null,
+        runStale: false,
+        fed: 1,
+        amber: [],
+        needsReconnect: false,
+        stale: false,
+        feed: { mode: 'off', pilot: [], resetAt: null, frozenIf: { off: 0, pilot: 0, all: 1 } },
+        ledger: [{ client: BIRCH, looks: 12, since: '2026-10-10T07:00:00.000Z', days: 23, differences: 0, unexplained: 0, ready: true, why: null }],
+        needs: { days: 14, looks: 10 },
+        signOffs: [],
+        canSyncAll: canDecide,
+        canDecide
+      }
+    }
+
+    const shadow = (canExplain: boolean): HmrcShadowDiff => ({ environment: 'sandbox', canExplain, results: [] })
+
+    const held = (canDecide: boolean): HmrcHeldChanges => ({
+      environment: 'sandbox',
+      canDecide,
+      clients: [
+        {
+          client: BIRCH,
+          answers: 2,
+          runIds: [42],
+          diff: [{ kind: 'vat_return', periodEnd: '2025-12-31', change: 'closed', dueBefore: null, dueAfter: '2026-02-07', statusBefore: 'open', statusAfter: 'filed' }],
+          steps: [{ deadlineId: 88, detail: 'Close the VAT return for the period ending 31 Dec 2025 as received' }]
+        }
+      ]
+    })
+
+    const coverage: HmrcSyncCoverage = {
+      today: '2026-11-02' as HmrcSyncCoverage['today'],
+      clients: 1,
+      lines: [{ client: BIRCH, kind: 'vat_return', latest: { deadlineId: 1, periodEnd: '2026-09-30', dueDate: '2026-11-07', status: 'open', from: 'hmrc' }, next: { deadlineId: 2, periodEnd: '2026-12-31', dueDate: '2027-02-07', status: 'open', from: 'hmrc' }, reason: null }],
+      unexplained: [],
+      fedVat: [{ client: BIRCH, latest: 'hmrc', next: 'hmrc', ok: true }],
+      pass: true
+    }
+
+    function renderAs(role: 'manager' | 'partner'): void {
+      const partner = role === 'partner'
+      installBridge({
+        'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+        'auth.session': () => ok({ reauthUntil: null }),
+        'hmrcConnection.settings': () => ok({ ...settings, canChange: partner }),
+        'hmrcConnection.status': () => ok(status({ connections: [connection], canConnect: partner })),
+        'hmrcSync.status': () => ok(syncStatus(partner)),
+        'hmrcSync.shadowDiff': () => ok(shadow(partner)),
+        'hmrcSync.held': () => ok(held(partner)),
+        'hmrcSync.report': () => ok({ report: null }),
+        'hmrcSync.coverage': () => ok(coverage),
+        'hmrcConnection.diagnostics': () => ok({ environment: 'sandbox', requestsToday: 0, throttledToday: 0, deprecations: [], asAt: '2026-11-02T10:00:00.000Z' }),
+        'hmrcApiLog.list': () => ok({ environment: 'sandbox', entries: [], total: 0, nextBeforeId: null, apis: [], statuses: [], errorCodes: [], clients: [] })
+      })
+      renderWithApp(<HmrcSection />)
+    }
+
+    /** The section's views in the order they are drawn. */
+    function order(...testIds: string[]): void {
+      const nodes = testIds.map((id) => screen.getByTestId(id))
+      for (let i = 1; i < nodes.length; i++) expect(nodes[i - 1].compareDocumentPosition(nodes[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+
+    it('draws shadow mode and the report after the connection and before the Diagnostics, with a partner’s sign-off and feed', async () => {
+      renderAs('partner')
+      const shadowView = within(await screen.findByTestId('hmrc-shadow'))
+      await screen.findByTestId('hmrc-report')
+      expect(await screen.findByTestId('hmrc-coverage')).toBeTruthy()
+      await screen.findByTestId('hmrc-diagnostics')
+      await screen.findByTestId('hmrc-api-log')
+      order('hmrc-connection-7', 'hmrc-shadow', 'hmrc-report', 'hmrc-diagnostics', 'hmrc-api-log')
+      expect(shadowView.getByText('What HMRC would change')).toBeTruthy()
+      expect(shadowView.getByTestId('hmrc-sign-off-pilot')).toBeTruthy()
+      expect(shadowView.getByTestId('hmrc-sign-off-all')).toBeTruthy()
+      expect((shadowView.getByRole('radio', { name: 'Off (shadow mode)' }) as HTMLButtonElement).disabled).toBe(false)
+      const heldCard = within(shadowView.getByTestId('hmrc-held-12'))
+      expect(heldCard.getByRole('button', { name: 'Accept' })).toBeTruthy()
+      expect(heldCard.getByRole('button', { name: 'Reject' })).toBeTruthy()
+    })
+
+    it('gives a manager the same views read-only, held changes with nothing to decide', async () => {
+      renderAs('manager')
+      const shadowView = within(await screen.findByTestId('hmrc-shadow'))
+      await screen.findByTestId('hmrc-report')
+      await screen.findByTestId('hmrc-diagnostics')
+      await screen.findByTestId('hmrc-api-log')
+      order('hmrc-connection-7', 'hmrc-shadow', 'hmrc-report', 'hmrc-diagnostics', 'hmrc-api-log')
+      expect(shadowView.getByText(/A partner makes these decisions; you can see them\./)).toBeTruthy()
+      for (const name of ['Off (shadow mode)', 'Pilot clients', 'Every client']) expect((shadowView.getByRole('radio', { name }) as HTMLButtonElement).disabled).toBe(true)
+      expect(shadowView.queryByTestId('hmrc-sign-off-pilot')).toBeNull()
+      expect(shadowView.queryByTestId('hmrc-sign-off-all')).toBeNull()
+      const heldCard = within(shadowView.getByTestId('hmrc-held'))
+      expect(heldCard.getByText(/A partner accepts or rejects them\./)).toBeTruthy()
+      expect(heldCard.getByText('Close the VAT return for the period ending 31 Dec 2025 as received')).toBeTruthy()
+      expect(heldCard.queryByRole('button', { name: 'Accept' })).toBeNull()
+      expect(heldCard.queryByRole('button', { name: 'Reject' })).toBeNull()
     })
   })
 })
