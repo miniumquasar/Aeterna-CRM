@@ -164,27 +164,25 @@ function saveTo(name: string): string {
   return path
 }
 
-/** What each channel is sent in these tests: the smallest input it takes. */
+/**
+ * What each channel is sent in these tests: the smallest input it takes,
+ * keyed by channel name. A channel with no entry is called with none.
+ */
+const INPUTS: Partial<Record<Channel, (k: Kit) => unknown>> = {
+  'hmrcConnection.saveSettings': () => ({ environment: 'sandbox' }),
+  'hmrcConnection.connect': () => ({ arn: ARN }),
+  'hmrcConnection.disconnect': (k) => ({ id: k.connected() }),
+  'hmrcApiLog.export': () => {
+    saveTo('export.csv')
+    return {}
+  },
+  'hmrcSandbox.createTestUser': () => ({ type: 'organisation' }),
+  'hmrcSandbox.answerInvitation': () => ({ action: 'accept', invitationId: INVITATION }),
+  'hmrcSandbox.setScenario': () => ({ vat: 'QUARTERLY_ONE_MET' })
+}
+
 function inputFor(channel: Channel, k: Kit): never {
-  switch (channel) {
-    case 'hmrcConnection.saveSettings':
-      return { environment: 'sandbox' } as never
-    case 'hmrcConnection.connect':
-      return { arn: ARN } as never
-    case 'hmrcConnection.disconnect':
-      return { id: k.connected() } as never
-    case 'hmrcApiLog.export':
-      saveTo('export.csv')
-      return {} as never
-    case 'hmrcSandbox.createTestUser':
-      return { type: 'organisation' } as never
-    case 'hmrcSandbox.answerInvitation':
-      return { action: 'accept', invitationId: INVITATION } as never
-    case 'hmrcSandbox.setScenario':
-      return { vat: 'QUARTERLY_ONE_MET' } as never
-    default:
-      return undefined as never
-  }
+  return INPUTS[channel]?.(k) as never
 }
 
 /** How a channel answers: 'served', or the refusal's code (and `reauth` when the password is asked for again). */
@@ -195,11 +193,18 @@ async function answer(k: Kit, channel: Channel): Promise<string> {
 }
 
 describe('who may use the hmrcConnection channels (07 §30.7)', () => {
-  const VIEWS: Channel[] = ['hmrcConnection.settings', 'hmrcConnection.status', 'hmrcConnection.testConnection', 'hmrcConnection.testHeaders', 'hmrcConnection.diagnostics']
-  const CHANGES: Channel[] = ['hmrcConnection.saveSettings', 'hmrcConnection.connect', 'hmrcConnection.disconnect']
+  // From the contract (P8.1h): a `read` is a view managers may use, a `write` a partner's change with the password entered again.
+  const kindOf = (c: Channel): string => (hmrcChannels as Record<string, { kind: string }>)[c].kind
+  const VIEWS = HMRC_CONNECTION.filter((c) => kindOf(c) === 'read')
+  const CHANGES = HMRC_CONNECTION.filter((c) => kindOf(c) === 'write')
 
   it('covers every hmrcConnection channel, as a view or a partner’s change', () => {
+    expect(VIEWS.length).toBeGreaterThan(0)
+    expect(CHANGES.length).toBeGreaterThan(0)
     expect([...VIEWS, ...CHANGES].sort()).toEqual([...HMRC_CONNECTION].sort())
+    // Today's channels stay where they are, so a kind changed by mistake still fails.
+    expect(VIEWS).toEqual(expect.arrayContaining(['hmrcConnection.settings', 'hmrcConnection.status', 'hmrcConnection.testConnection', 'hmrcConnection.testHeaders', 'hmrcConnection.diagnostics']))
+    expect(CHANGES).toEqual(expect.arrayContaining(['hmrcConnection.saveSettings', 'hmrcConnection.connect', 'hmrcConnection.disconnect']))
   })
 
   it('refuses staff everything, even with the password just entered', async () => {
@@ -225,7 +230,13 @@ describe('who may use the hmrcConnection channels (07 §30.7)', () => {
     for (const channel of CHANGES) expect(await answer(k, channel), channel).toBe('forbidden:reauth')
     expect(k.signIns).toBe(0)
     await k.reauth()
-    for (const channel of CHANGES) expect(await answer(k, channel), channel).toBe('served')
+    for (const channel of CHANGES) {
+      const a = await answer(k, channel)
+      // Past both checks; a change this file has an input for is served (a new one is given its input by its own tests).
+      expect(a, channel).not.toBe('forbidden')
+      expect(a, channel).not.toBe('forbidden:reauth')
+      if (INPUTS[channel]) expect(a, channel).toBe('served')
+    }
     expect(k.signIns).toBe(1)
   })
 
