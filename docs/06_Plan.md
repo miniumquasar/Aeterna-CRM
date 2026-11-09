@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `f7be458`; the app's code is as at `45963a1` · **Last recorded pass:** 124, on `f7be458` (the full check of `fix/ch-check-counts`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/ch-watch`, from the integration branch at `733ab4d`; the app's code is as at `584e225` · **Last recorded pass:** 124, on `f7be458` (the full check of `fix/ch-check-counts`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -41,10 +41,10 @@
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
-| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 5 of 27 done |
+| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 7 of 27 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 154 of 200 done |
-| **All** | | **265 of 782 done** |
+| **All** | | **267 of 782 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -183,7 +183,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 265 (226 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 265 (228 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -4680,7 +4680,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Commit: `fix(integrations): say what the Companies House check updated`
   - Note: The status line names what the last check updated and says both counts when the run's count differs from the companies watched now; tests prove checked equals the companies due at the start (once per number), the two counts in last_run, and older runs reading as 0. Gates on 45963a1: typecheck, lint, npm test 3,257 of 3,257, electron-vite build and smoke pass.
 
-- [ ] P6.12 Query the flagged and not-found companies
+- [x] P6.12 Query the flagged and not-found companies — f7767fa
   - Why: C2.2; 07 §16.2 (Red flags and Not found tabs), §16.4; GAP-16 (red flags have no list)
   - Files: `src/main/integrations/companies-house/watch.ts`, `src/shared/contracts/integrations.ts`, `tests/main/integrations/watch.test.ts`
   - Depends on: P6.11, OD-27 (OD-64 lifts the Phase 2 gate)
@@ -4688,8 +4688,9 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Verify: `npm test -- tests/main/integrations/watch.test.ts tests/contract.test.ts` (passes only once P6.12a is done), `npm run typecheck`, `npm run lint`
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): list flagged and not-found companies`
+  - Note: listFlagged() and listNotFound() in watch.ts with their contract types and the two read channels: flagged companies as last seen (flags in words, since when, client status) and not-found companies with the number as held, live clients only, scoped by clientScopeSql. Gates on 584e225 (with P6.12a, built and ticked together): typecheck, lint, npm test 3,265 of 3,265, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P6.12a Handle the two watch channels
+- [x] P6.12a Handle the two watch channels — 584e225
   - Why: C2.2a; 07 §16.4, §20 (declaration and handler land together)
   - Files: `src/main/ipc/integrations.ts`, `tests/main/integrations/handlers.test.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P6.12, P1.42, OD-27 (OD-64 lifts the Phase 2 gate)
@@ -4698,6 +4699,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): handle the Companies House watch channels`
   - Note: 07 §20 lists `tests/contract.test.ts`; §33 (applied by C14.6) puts the access-matrix list in its place.
+  - Note: Handlers for companiesHouse.flagged and companiesHouse.notFoundList; handler tests for a manager, a partner and staff scoped to their own clients; both proved client-scoped by a proveClientScoping() fixture in tests/main/access-matrix.test.ts; tests/contract.test.ts unchanged. Gates on 584e225 (with P6.12a, built and ticked together): typecheck, lint, npm test 3,265 of 3,265, electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P6.13 Notify managers when a Companies House check finishes
   - Why: C2.3; 07 §16.3 item 1; GAP-17 (no confirmation after a check)
