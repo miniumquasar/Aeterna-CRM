@@ -48,6 +48,17 @@
  *                                end, which no VAT return is: the period end was worked back from a
  *                                due date after the 7th, so it is a month late
  *
+ * Then HMRC's data readiness (07 §29.3, P8.64b), the section the panel
+ * lists as *Before HMRC feeds deadlines* (counted before
+ * `hmrc.feedsDeadlines` leaves `off`; each blocking count is fixed, or
+ * accepted by the owner in writing):
+ *
+ *   vat_no_valid_vrn          a running VAT service and no VAT number checkVatNumber passes
+ *   vat_number_shared         VAT numbers (as checkVatNumber tidies them) on more than one live client
+ *   mtd_no_nino               a running Making Tax Digital for Income Tax service and no NINO
+ *   vat_no_registration_date  a running VAT service and no VAT registration date (OD-35 (a), 0414)
+ *   mtd_no_postcode           a running Making Tax Digital for Income Tax service and no postcode
+ *
  * H1 to H8 are the queries of 07 §23.4, with London's day in place of
  * date('now'). The checks of OD-46 (H9 onward, 07 §36) come with the tasks
  * that make what they count.
@@ -83,11 +94,13 @@ import {
   type DeadlineHealthCheck,
   type DeadlineHealthCheckId,
   type DeadlineHealthPart,
+  type DeadlineHealthSection,
   type DeadlineHealthUnit,
   type DeadlineRow,
   type DeadlineStatus
 } from '@shared/contracts/compliance'
 import { liveClientsSql } from '@shared/domain/client-status'
+import { checkVatNumber } from '@shared/domain/references'
 import { addDays, addMonths, addYears, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { RETIRED_RULE_PREFIX } from '@shared/domain/deadline-plan'
 import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
@@ -99,6 +112,8 @@ export {
   COVERAGE_ORIGINS,
   COVERAGE_ORIGIN_LABELS,
   DEADLINE_HEALTH_CHECKS,
+  DEADLINE_HEALTH_SECTIONS,
+  DEADLINE_HEALTH_SECTION_LABELS,
   DUE_BUCKETS,
   type CoverageLine,
   type CoverageOrigin,
@@ -111,6 +126,7 @@ export {
   type DeadlineHealthCheck,
   type DeadlineHealthCheckId,
   type DeadlineHealthPart,
+  type DeadlineHealthSection,
   type DeadlineHealthUnit,
   type DueBucket
 } from '@shared/contracts/compliance'
@@ -362,6 +378,33 @@ function vatPeriodMonthOut(db: Db): number {
   return rows.filter((r) => parseCivilDate(r.period_end) && parseCivilDate(r.due_date) && compareDates(r.due_date, addMonths(r.period_end, 1, { monthEnd: 'keep' })) <= 0).length
 }
 
+// ── HMRC's data readiness (07 §29.3) ────────────────────────────────────────
+
+const presentIn = (column: string): string => `coalesce(trim(${column}), '') <> ''`
+
+/** Live clients with a running VAT service and no VAT number that passes checkVatNumber (src/shared/domain/references.ts). */
+function vatNoValidVrn(db: Db): number {
+  const rows = all<{ vat_number: string | null }>(db, `SELECT c.vat_number FROM clients c WHERE ${LIVE} AND ${runningService('vat')}`)
+  return rows.filter((r) => !r.vat_number?.trim() || checkVatNumber(r.vat_number).verdict !== 'valid').length
+}
+
+/** VAT numbers on more than one live client, matched in the tidy form checkVatNumber gives a valid one. */
+function vatNumberShared(db: Db): number {
+  const rows = all<{ vat_number: string }>(db, `SELECT c.vat_number FROM clients c WHERE ${LIVE} AND ${presentIn('c.vat_number')}`)
+  const holders = new Map<string, number>()
+  for (const r of rows) {
+    const checked = checkVatNumber(r.vat_number)
+    if (checked.verdict === 'valid') holders.set(checked.value, (holders.get(checked.value) ?? 0) + 1)
+  }
+  return [...holders.values()].filter((n) => n > 1).length
+}
+
+const mtdNoNino = (db: Db): number => one(db, `SELECT count(*) AS n FROM clients c WHERE ${LIVE} AND ${runningService('mtd_income_tax')} AND NOT ${presentIn('c.nino_enc')}`)
+
+const vatNoRegistrationDate = (db: Db): number => one(db, `SELECT count(*) AS n FROM clients c WHERE ${LIVE} AND ${runningService('vat')} AND c.vat_registered_on IS NULL`)
+
+const mtdNoPostcode = (db: Db): number => one(db, `SELECT count(*) AS n FROM clients c WHERE ${LIVE} AND ${runningService('mtd_income_tax')} AND NOT ${presentIn('c.postcode')}`)
+
 // ── Coverage: each client's latest and next period (07 §29.7) ───────────────
 
 /** The rules are asked for periods ending this many years back… */
@@ -460,8 +503,13 @@ function coverageCounts(coverage: DeadlineCoverage): DeadlineCoverageCounts {
 /** The deadline health check on `now`'s London day: counts only, and nothing written. */
 export function deadlineHealth(db: Db, now: Date = new Date()): DeadlineHealth {
   const today = todayInLondon(now)
-  const counted = (id: DeadlineHealthCheckId, causes: string[], title: string, unit: DeadlineHealthUnit, result: number | Pick<DeadlineHealthCheck, 'count' | 'parts'>): DeadlineHealthCheck =>
-    typeof result === 'number' ? { id, causes, title, unit, count: result, parts: [] } : { id, causes, title, unit, ...result }
+  const inSection =
+    (section: DeadlineHealthSection) =>
+    (id: DeadlineHealthCheckId, causes: string[], title: string, unit: DeadlineHealthUnit, result: number | Pick<DeadlineHealthCheck, 'count' | 'parts'>): DeadlineHealthCheck =>
+      typeof result === 'number' ? { id, section, causes, title, unit, count: result, parts: [] } : { id, section, causes, title, unit, ...result }
+  const counted = inSection('deadlines')
+  const readiness = inSection('hmrc_readiness')
+  const HMRC_READINESS = ['07 §29.3']
   return {
     today,
     checks: [
@@ -479,7 +527,12 @@ export function deadlineHealth(db: Db, now: Date = new Date()): DeadlineHealth {
       counted('sa_no_route', ['DC-15'], 'Registered for Self Assessment, with no Self Assessment service and no own-agent filing route', 'clients', saNoRoute(db)),
       counted('paye_gives_nothing', ['DC-16'], 'PAYE schemes of unknown status that give no payroll year end', 'schemes', payeGivesNothing(db)),
       counted('ct_without_service', ['DC-11'], 'A Corporation Tax UTR or imported Corporation Tax deadlines, but no Corporation Tax service', 'clients', ctWithoutService(db)),
-      counted('vat_period_month_out', ['DC-14'], 'Imported VAT returns whose period end, worked back from a due date after the 7th, is a month late', 'deadlines', vatPeriodMonthOut(db))
+      counted('vat_period_month_out', ['DC-14'], 'Imported VAT returns whose period end, worked back from a due date after the 7th, is a month late', 'deadlines', vatPeriodMonthOut(db)),
+      readiness('vat_no_valid_vrn', HMRC_READINESS, 'A running VAT service, and no valid VAT number', 'clients', vatNoValidVrn(db)),
+      readiness('vat_number_shared', HMRC_READINESS, 'VAT numbers on more than one live client', 'vat_numbers', vatNumberShared(db)),
+      readiness('mtd_no_nino', HMRC_READINESS, 'Making Tax Digital for Income Tax, and no National Insurance number', 'clients', mtdNoNino(db)),
+      readiness('vat_no_registration_date', HMRC_READINESS, 'A running VAT service, and no VAT registration date', 'clients', vatNoRegistrationDate(db)),
+      readiness('mtd_no_postcode', HMRC_READINESS, 'Making Tax Digital for Income Tax, and no postcode', 'clients', mtdNoPostcode(db))
     ],
     coverage: coverageCounts(deadlineCoverage(db, now))
   }

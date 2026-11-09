@@ -265,12 +265,30 @@ export const DEADLINE_HEALTH_CHECKS = [
   'sa_no_route',
   'paye_gives_nothing',
   'ct_without_service',
-  'vat_period_month_out'
+  'vat_period_month_out',
+  'vat_no_valid_vrn',
+  'vat_number_shared',
+  'mtd_no_nino',
+  'vat_no_registration_date',
+  'mtd_no_postcode'
 ] as const
 export type DeadlineHealthCheckId = (typeof DEADLINE_HEALTH_CHECKS)[number]
 
+/**
+ * Where a check belongs: the deadlines as they are (07 §23.4), or the data
+ * HMRC's requests need, counted before `hmrc.feedsDeadlines` leaves `off`
+ * (07 §29.3). The health check panel lists each section under its label.
+ */
+export const DEADLINE_HEALTH_SECTIONS = ['deadlines', 'hmrc_readiness'] as const
+export type DeadlineHealthSection = (typeof DEADLINE_HEALTH_SECTIONS)[number]
+
+export const DEADLINE_HEALTH_SECTION_LABELS: Record<DeadlineHealthSection, string> = {
+  deadlines: 'Deadlines',
+  hmrc_readiness: 'Before HMRC feeds deadlines'
+}
+
 /** What a check counts. */
-export type DeadlineHealthUnit = 'clients' | 'deadlines' | 'pairs' | 'schemes'
+export type DeadlineHealthUnit = 'clients' | 'deadlines' | 'pairs' | 'schemes' | 'vat_numbers'
 
 /** When an open deadline is due, from London's today (H5). */
 export const DUE_BUCKETS = ['overdue', 'next_30_days', 'next_90_days', 'later'] as const
@@ -288,7 +306,9 @@ export interface DeadlineHealthPart {
 
 export interface DeadlineHealthCheck {
   id: DeadlineHealthCheckId
-  /** The causes of 07 §23.2 it measures. */
+  /** The section the panel lists it under. */
+  section: DeadlineHealthSection
+  /** The causes of 07 §23.2 it measures; for HMRC's data readiness, the section of 07 that asks for it. */
   causes: string[]
   /** What it counts, in a line. */
   title: string
