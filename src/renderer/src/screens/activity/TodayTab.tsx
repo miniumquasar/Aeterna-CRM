@@ -5,7 +5,7 @@
  * did it, with chips for each kind of change. Yesterday or any date shows
  * another day. Staff see their own changes and their clients'.
  */
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { keepPreviousData } from '@tanstack/react-query'
 import { Bell, CalendarClock, Landmark, Database, HardDrive, KeyRound, Radar, type LucideIcon } from 'lucide-react'
@@ -160,7 +160,14 @@ function CompaniesHouseChanges({ manager }: { manager: boolean }): JSX.Element {
     for (const key of COMPANIES_HOUSE_QUERIES) void qc.invalidateQueries({ queryKey: [key] })
   }
   useApiEvent('companiesHouse.changed', refresh)
-  useApiEvent('companiesHouse.checkProgressed', refresh)
+  // When the check goes from running to finished, say so with the status line's counts (C2.7); never for a check that wasn't seen running.
+  const wasRunning = useRef(false)
+  useApiEvent('companiesHouse.checkProgressed', (progress) => {
+    const finished = progress === null && (wasRunning.current || !!status.data?.running)
+    wasRunning.current = progress !== null
+    refresh()
+    if (finished) void status.refetch().then((r) => r.data && toast.success('The check finished', { description: r.data.text }))
+  })
   const check = useApiMutation('companiesHouse.checkNow', { invalidates: ['companiesHouse.status'], onError: (e) => toast.error('The check couldn’t start', { description: e.message }) })
   const s = status.data
   const sorted = useMemo(() => [...(changes.data ?? [])].sort((a, b) => Number(b.redFlag) - Number(a.redFlag)), [changes.data])
