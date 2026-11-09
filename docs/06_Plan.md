@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-client-tab`, from the integration branch at `03a526a`; the app's code is as at `81d4ea1` · **Last recorded pass:** 97, on `eed0c0c` (the full check of `feat/hmrc-settings-screen`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `f7eb3bb`; the app's code is as at `81d4ea1` · **Last recorded pass:** 98, on `f7eb3bb` (the full check of `feat/hmrc-client-tab`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
