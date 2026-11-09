@@ -1350,6 +1350,29 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'itsa_status',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'tax_year', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status_reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'submitted_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'qualifying_income_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_itsa_status_1', unique: true, origin: 'unique', columns: ['client_id', 'environment', 'tax_year'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'licence_keys',
     strict: true,
     withoutRowid: false,
@@ -2864,6 +2887,20 @@ export interface InvoicesRow {
   updated_by: number | null
 }
 
+/** A row of `itsa_status`. */
+export interface ItsaStatusRow {
+  id: number
+  environment: string
+  client_id: number
+  tax_year: string
+  status: string
+  status_reason: string | null
+  submitted_on: string | null
+  qualifying_income_pence: number | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `licence_keys`. */
 export interface LicenceKeysRow {
   id: number
@@ -3302,6 +3339,7 @@ export interface Tables {
   invites: InvitesRow
   invoice_lines: InvoiceLinesRow
   invoices: InvoicesRow
+  itsa_status: ItsaStatusRow
   licence_keys: LicenceKeysRow
   licence_state: LicenceStateRow
   notification_seen: NotificationSeenRow
