@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `f789f16`; the app's code is as at `aac603b` · **Last recorded pass:** 112, on `f789f16` (the full check of `feat/hmrc-sync-schema`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-deadline-facts`, from the integration branch at `1651a6c`; the app's code is as at `6d60be2` · **Last recorded pass:** 112, on `f789f16` (the full check of `feat/hmrc-sync-schema`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 118 of 188 done |
-| **All** | | **227 of 769 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 123 of 188 done |
+| **All** | | **232 of 769 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -178,7 +178,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 252 (188 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 252 (193 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7038,7 +7038,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): describe hmrc_snapshots in the data dictionary`
   - Note: The dictionary describes hmrc_snapshots under The practice (grain response stored by the HMRC sync, browse never: the bodies hold period keys; kept the latest accepted, the latest held and the two before), and the explorer test's pinned never-browsed list gains it (a second code file beyond the one listed, within the limit); 05_Schema.md gains section 6.9.11 with the retention, plus the range, relationship, cascade, set-null, access-matrix and never-browsable rows and the updated counts. Built as one unit with P8.53. Gates on aac603b: typecheck, lint, npm test 2,918 of 2,918, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.54 Give the deadline rules HMRC's facts and the projection beyond HMRC's horizon
+- [x] P8.54 Give the deadline rules HMRC's facts and the projection beyond HMRC's horizon — 09e6441
   - Why: C10.4; 07 §27.1 (what the engine is given; confirmed and projected periods; when the feed stops; no new origin value), §27.3, §27.4 (service dates, `9999`, `0000`); OD-40, OD-48, OD-50; DC-1, DC-4; GAP-20
   - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`
   - Depends on: OD-30, P8.101, P7.7a (OD-64 lifts the Phase 2 gate)
@@ -7046,8 +7046,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-deadline-facts`
   - Commit: `feat(compliance): add HMRC facts and the projection beyond HMRC's horizon`
+  - Note: Added DeadlineFacts.hmrc (VAT feed: state, window fetched in full, obligations with final/outside markers, no keys or timestamps), inferVatCadence(), HMRC-confirmed vat.hmrc occurrences up to the horizon and the rules' projection beyond it (stopped feeds only beyond the last period end; irregular and annual give none; 9999 ends it; 0000 never a deadline); DEADLINE_RULES_VERSION 2026.12, with deadline-plan.test.ts following the bump (3 code files). Gates on 09e6441: typecheck, lint, npm test 2,929 of 2,929 and electron-vite build pass; no screen changed, so no smoke. Income Tax feeds wait for P8.80.
 
-- [ ] P8.55 Plan HMRC's periods in `planDeadlineChanges()`: slots, the window fetched in full, frozen rows and the breaker counts
+- [x] P8.55 Plan HMRC's periods in `planDeadlineChanges()`: slots, the window fetched in full, frozen rows and the breaker counts — 5fca7bc
   - Why: C10.5; 07 §27.1 (slots, the window fetched in full, the circuit breaker, when the feed stops), §27.4, §36.8; OD-40, OD-42, OD-48; DC-5, DC-6, DC-12
   - Files: `src/shared/domain/deadline-plan.ts`, `tests/shared/compliance/deadline-plan.test.ts`
   - Depends on: OD-30, P8.101, P8.54, P7.23 (OD-64 lifts the Phase 2 gate)
@@ -7055,8 +7056,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/shared/compliance/deadline-plan.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-deadline-facts`
   - Commit: `feat(compliance): plan HMRC periods, frozen feeds and the breaker counts`
+  - Note: planDeadlineChanges() matches HMRC's periods by slot (matchSlots) and plans the 07 §27.4 outcomes (insert, adopt, rekey, supersede, file, hmrc_* flags), removes or flags rows for lack of an obligation only inside the window fetched in full, freezes a stopped feed, and gives the breaker's count and held state in the plan's new hmrc part. Gates on 5fca7bc: typecheck, lint, npm test 2,953 of 2,953 and electron-vite build pass (no screen changed, so no smoke). Left to P8.56: the sweep's done_on replacement (needs the sweep's audit), hmrc_before_service/after_service/after_stop flags, the stale basis suffix (needs the last sync time) and the hmrc.stillOpen notification.
 
-- [ ] P8.56 Hold breaker-counted steps in `applyFacts` for every trigger, and read the HMRC fact source
+- [x] P8.56 Hold breaker-counted steps in `applyFacts` for every trigger, and read the HMRC fact source — 2c58585
   - Why: C10.6; 07 §27.1 (the rule, the circuit breaker), §27.4 (flags), §36.8; OD-42; GAP-20
   - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/facts.ts`, `src/main/records/compliance/index.ts`
   - Depends on: OD-30, P8.101, P8.55, P7.7a, P5.2a (OD-64 lifts the Phase 2 gate)
@@ -7065,8 +7067,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-deadline-facts`
   - Commit: `feat(compliance): hold breaker-counted steps and read the HMRC fact source`
+  - Note: applyFacts carries out HMRC's adopt, rekey, supersede and file steps and runs the breaker's per-client test for every trigger (ctx.trigger; ctx.whole applies a previewed or accepted plan whole): when it holds a connected client, only the counted steps wait, each as an open data issue hmrc:<clientId>:held:<deadlineId> that keeps the step from being carried out again until a partner accepts or rejects it, and the rest applies in the same transaction; HMRC's flags are raised and resolved under hmrc:<clientId>: and kept while the feed is frozen; a held non-sync plan goes to registerHeldPlanRecorder() recorders, so integrations can write the ledger without compliance importing it; loadFacts merges HMRC's feeds by service in its one-batch read of the sources. Gates on 2c58585: typecheck, lint, npm test 2,953 of 2,953 and electron-vite build pass (no screen changed, so no smoke). Its own tests are P8.56a. Still open from P8.55's note: the sweep's done_on replacement, the hmrc_before_service, hmrc_after_service and hmrc_after_stop flags, the stale basis suffix and the hmrc.stillOpen notification, which are the planner's (deadline-plan.ts), outside this task's files.
 
-- [ ] P8.56a Test `applyFacts` against every reconciliation rule
+- [x] P8.56a Test `applyFacts` against every reconciliation rule — 40b3084
   - Why: C10.6a; 07 §27.4 (every row), §28 (a mass change, the feed stops)
   - Files: `tests/main/compliance/deadlines.test.ts`, `tests/main/compliance/hmrc-facts.test.ts` (new, proposed name)
   - Depends on: OD-30, P8.101, P8.56 (OD-64 lifts the Phase 2 gate)
@@ -7074,8 +7077,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/compliance/deadlines.test.ts tests/main/compliance/hmrc-facts.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-deadline-facts`
   - Commit: `test(compliance): cover every HMRC reconciliation rule in applyFacts`
+  - Note: Tests applyFacts through a registered fake HMRC fact source against each 07 §27.4 row it carries out (insert, adopt, rekey, supersede, file, the hmrc_* flags, no-obligation removal, HMRC's cadence, 9999, 0000, VAT service off, insolvent, not found, stopped and not-authorised feeds), each asserting the outcome, flag, status, rule, historic and done_on, plus the 30-of-40 empty lists, the 30-day due-date move held on every client, the frozen overdue row, a second run writing nothing, and the breaker for every trigger with the held-plan recorders; it found and fixed in deadline-plan.ts (a file outside the entry's list) a manual row that lost its hmrc_manual_slot flag on the run after HMRC's row was added. Gates on 40b3084: typecheck, lint, npm test 2,986 of 2,986 and electron-vite build pass (no screen changed, so no smoke). Not covered because the code does not do them yet (the planner's, open since P8.55, no task owns them): hmrc_before_service, hmrc_after_service, hmrc_after_stop, the sweep's done_on replacement, the stale basis suffix and hmrc.stillOpen; the 403, 404, VRN, shared-VRN and Income Tax rows are the sync's (P8.57 onwards), and an empty list holds nothing per client because it plans nothing destructive (the run-level hold is P8.58's).
 
-- [ ] P8.56b Recheck deadlines at once when the VAT number or NINO changes
+- [x] P8.56b Recheck deadlines at once when the VAT number or NINO changes — 6d60be2
   - Why: C10.6b; 07 §27.1 (identity: `vatNumber` and `nino` join `DEADLINE_FIELDS`, `listeners.ts:18`), §28 (a client's VRN or NINO is corrected); OD-49
   - Files: `src/main/records/compliance/listeners.ts`, its test (`tests/main/compliance/listeners.test.ts`, new, proposed name)
   - Depends on: OD-30, P8.101, P8.56 (OD-64 lifts the Phase 2 gate)
@@ -7084,6 +7088,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/compliance/listeners.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-deadline-facts`
   - Commit: `feat(compliance): recheck deadlines when the VAT number or NINO changes`
+  - Note: DEADLINE_FIELDS gains vatNumber and nino, so a corrected VRN or NI number reworks the client's deadlines at once; the new listeners test counts one regeneration per field and none for an unrelated or unchanged value. Gates on 6d60be2: typecheck, lint, npm test 2,992 of 2,992 and electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P8.57 Add the sync store: snapshots, parsers and normalised rows
   - Why: C10.7; 07 §27.1 (phase 1, phase 2), §27.2 (1214, 1223), §27.3, §28 (partial or malformed data, rules or parser version changes); OD-44

@@ -26,6 +26,23 @@
  *       for Companies House's dates ('csMadeUpTo', 'chAccountsNextDue'), so
  *       compliance never reads ch_company_state itself.
  *
+ *       HMRC's sync supplies `hmrc` (one feed per service) the same way:
+ *       a client whose facts carry a feed is connected, and its plan passes
+ *       through the breaker for every trigger (07 §27.1).
+ *
+ *   regenerateDeadlines(db, clientId, { actor, now, trigger?, whole? })
+ *       `trigger` names what ran the rules ('sync', 'six_hourly_check',
+ *       'client_change', 'import', 'feed_setting', 'environment_switch',
+ *       'parser_upgrade', 'rules_bump'); `whole` applies a previewed stop,
+ *       undo or accounting-period change, or a held change a partner
+ *       accepted, without the breaker splitting it.
+ *
+ *   registerHeldPlanRecorder(id, (db, { clientId, trigger, held, why, steps }, now) => …)
+ *       Records a plan the breaker held for a trigger other than the sync
+ *       in integrations' ledger, inside the same transaction. A held step
+ *       is an open data issue heldIssueKey(clientId, deadlineId); HMRC's
+ *       flags are data issues under hmrcIssuePrefix(clientId).
+ *
  *   registerOnboardingEvidence({ id, requirement, provided(db, clientIds) })
  *       Answers an onboarding requirement from another domain's records:
  *       the aml domain for 'aml_check', references for 'signed_64_8'.
@@ -46,8 +63,16 @@ export {
   regenerateDeadlines,
   regenerateAllDeadlines,
   deadlineSubjectKey,
+  hmrcIssuePrefix,
+  heldIssueKey,
+  registerHeldPlanRecorder,
+  clearHeldPlanRecorders,
   CREATE_HORIZON_DAYS,
   CREATE_LOOKBACK_DAYS,
+  type ChangeContext,
+  type DeadlineTrigger,
+  type HeldDeadlinePlan,
+  type HeldPlanRecorder,
   type OpenDeadlineOptions,
   type RegenerateResult
 } from './deadlines'

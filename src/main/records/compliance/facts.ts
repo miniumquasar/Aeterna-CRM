@@ -4,11 +4,14 @@
  * handful of queries for any number of clients at once, so a recheck of the
  * whole practice stays quick. Owned by the compliance domain.
  *
- * What only another domain knows (Companies House's dates, later HMRC's
- * obligations) reaches the deadline rules through a fact source the other
- * domain registers (registerDeadlineFactSource), read in one batch with the
- * rest, so compliance never reads that domain's tables itself (07 §24 item
- * 7, §27.1; the precedent is registerOnboardingEvidence).
+ * What only another domain knows (Companies House's dates, HMRC's
+ * obligations as `hmrc`, one feed per service) reaches the deadline rules
+ * through a fact source the other domain registers
+ * (registerDeadlineFactSource), every source read once in one batch with the
+ * rest for all the clients worked out (no query per client), so compliance
+ * never reads that domain's tables itself (07 §24 item 7, §27.1; the
+ * precedent is registerOnboardingEvidence). A client whose facts carry an
+ * HMRC feed is a connected client: its plan passes through the breaker.
  *
  * The last made-up-to date the rules take (`csMadeUpTo`) is the later of
  * Companies House's, as a source supplies it, and the period end of the
@@ -19,7 +22,7 @@
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '@shared/contracts/clients'
 import type { ClientStatus } from '@shared/domain/client-status'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { confirmationMadeUpTo, type DeadlineFacts } from '@shared/domain/deadlines'
+import { confirmationMadeUpTo, type DeadlineFacts, type HmrcDeadlineFacts } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 
 export interface ClientFactsRow {
@@ -126,7 +129,7 @@ const sources = new Map<string, DeadlineFactSource>()
 /**
  * Lets another domain supply a fact the deadline rules use: integrations,
  * Companies House's last made-up-to date and accounts next due date
- * (07 §24 items 7 and 8), and later HMRC's obligations (§27.1).
+ * (07 §24 items 7 and 8), and HMRC's obligations as `hmrc`, by service (§27.1).
  */
 export function registerDeadlineFactSource(source: DeadlineFactSource): void {
   sources.set(source.id, source)
@@ -138,11 +141,27 @@ export function clearDeadlineFactSources(): void {
 }
 
 /**
+ * HMRC's feeds, by service (07 §27.1): each service's feed goes to the first
+ * source that supplies one for it (a null feed supplies nothing), so VAT and,
+ * later, Income Tax may come from separate sources and still reach the rules
+ * together.
+ */
+function mergeHmrc(before: HmrcDeadlineFacts | undefined, theirs: HmrcDeadlineFacts): HmrcDeadlineFacts {
+  const out: Record<string, unknown> = { ...(before ?? {}) }
+  for (const [service, feed] of Object.entries(theirs)) {
+    if (feed === undefined || feed === null || out[service]) continue
+    out[service] = feed
+  }
+  return out as HmrcDeadlineFacts
+}
+
+/**
  * What every registered source supplies for these clients, by client id,
  * each source read once for all of them. Sources are read in the order
  * they were registered, and a fact goes to the first that supplies a value
- * for it (null or missing supplies nothing); a fact the client's own
- * records give is never taken from a source.
+ * for it (null or missing supplies nothing), HMRC's feeds service by
+ * service (mergeHmrc); a fact the client's own records give is never taken
+ * from a source.
  */
 function suppliedFacts(db: Db, clientIds: readonly number[], now: Date): Map<number, SuppliedDeadlineFacts> {
   const out = new Map<number, SuppliedDeadlineFacts>()
@@ -154,7 +173,12 @@ function suppliedFacts(db: Db, clientIds: readonly number[], now: Date): Map<num
       if (!wanted.has(clientId)) continue
       const merged: Record<string, unknown> = out.get(clientId) ?? {}
       for (const [key, value] of Object.entries(facts)) {
-        if (IS_RECORD_FACT.has(key) || value === undefined || value === null || key in merged) continue
+        if (IS_RECORD_FACT.has(key) || value === undefined || value === null) continue
+        if (key === 'hmrc') {
+          merged.hmrc = mergeHmrc(merged.hmrc as HmrcDeadlineFacts | undefined, value as HmrcDeadlineFacts)
+          continue
+        }
+        if (key in merged) continue
         merged[key] = value
       }
       out.set(clientId, merged as SuppliedDeadlineFacts)

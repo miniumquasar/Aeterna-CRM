@@ -32,9 +32,13 @@ import {
   taxYearStart,
   vatAnnualReturnDue,
   vatReturnDue,
+  HMRC_FEED_STATES,
+  inferVatCadence,
   type DeadlineFacts,
   type DeadlineKind,
-  type DeadlineOccurrence
+  type DeadlineOccurrence,
+  type HmrcFeed,
+  type HmrcObligation
 } from '@shared/domain/deadlines'
 
 describe('statutory rules', () => {
@@ -553,9 +557,10 @@ describe('deadlines from a client’s facts', () => {
       expect(o.opensOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(o.opensOn <= o.periodEnd).toBe(true)
     }
-    // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c).
-    expect(DEADLINE_RULES_VERSION).toBe('2026.11')
-    expect(everything.every((o) => o.rule.endsWith('@2026.11'))).toBe(true)
+    // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c);
+    // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54).
+    expect(DEADLINE_RULES_VERSION).toBe('2026.12')
+    expect(everything.every((o) => o.rule.endsWith('@2026.12'))).toBe(true)
   })
 
   it('says what’s missing before deadlines can be worked out', () => {
@@ -583,6 +588,224 @@ describe('deadlines from a client’s facts', () => {
 // The two lists of 07 §36.4 (*Filing guard*, DC-19), written out here rather than read from the rules, so moving a kind is a change this file sees.
 const FILED_AFTER_THE_PERIOD: DeadlineKind[] = ['accounts', 'ct600', 'vat_return', 'self_assessment', 'partnership_return', 'trust_return', 'p11d']
 const FILED_AT_ANY_TIME: DeadlineKind[] = ['ct_payment', 'payroll_year_end', 'confirmation_statement', 'cis_return', 'mtd_update', 'pension_redeclaration', 'other']
+
+// ── HMRC's facts (P8.54; 07 §27.1, §27.3, §27.4) ─────────────────────────────
+
+/** A quarter or month as HMRC returns it: open unless `received` is given. */
+const ob = (start: string, end: string, due: string, received: string | null = null, marker: HmrcObligation['marker'] = null): HmrcObligation => ({
+  start,
+  end,
+  due,
+  status: received ? 'fulfilled' : 'open',
+  received,
+  marker
+})
+const feed = (obligations: HmrcObligation[], over: Partial<HmrcFeed> = {}): HmrcFeed => ({ state: 'ok', complete: { from: '2025-11-09', to: '2026-11-09' }, obligations, ...over })
+/** Stagger 1 (Mar, Jun, Sep, Dec) as HMRC lists it on 9 Nov 2026: three received, the Sep quarter open. */
+const STAGGER_1 = [
+  ob('2025-10-01', '2025-12-31', '2026-02-07', '2026-02-02'),
+  ob('2026-01-01', '2026-03-31', '2026-05-07', '2026-05-01'),
+  ob('2026-04-01', '2026-06-30', '2026-08-07', '2026-08-05'),
+  ob('2026-07-01', '2026-09-30', '2026-11-07')
+]
+const vatClient = (over: Partial<DeadlineFacts>): DeadlineFacts => facts({ services: [service('vat')], ...over })
+const vatOnly = (list: DeadlineOccurrence[]): Array<[string, string, string]> => pick(list, 'vat_return').map((o) => [o.periodEnd, o.dueDate, o.rule.split('@')[0]!])
+
+describe('deadlines from HMRC’s facts', () => {
+  it('takes the feed states of 07 §27.1, and the facts carry no timestamp or period key', () => {
+    expect([...HMRC_FEED_STATES]).toEqual(['ok', 'stale', 'stopped', 'not_authorised', 'insolvent', 'not_found', 'not_enrolled', 'no_obligations'])
+    expect(Object.keys(ob('2026-07-01', '2026-09-30', '2026-11-07')).sort()).toEqual(['due', 'end', 'marker', 'received', 'start', 'status'])
+    expect(Object.keys(feed([])).sort()).toEqual(['complete', 'obligations', 'state'])
+  })
+
+  it('gives HMRC’s periods up to its horizon, with HMRC’s due date and a basis built only from its fields, and the rules beyond it', () => {
+    const list = deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(STAGGER_1) } }), RANGE)
+    expect(vatOnly(list)).toEqual([
+      ['2026-03-31', '2026-05-07', 'vat.hmrc'],
+      ['2026-06-30', '2026-08-07', 'vat.hmrc'],
+      ['2026-09-30', '2026-11-07', 'vat.hmrc'],
+      ['2026-12-31', '2027-02-07', 'vat.1m7d'],
+      ['2027-03-31', '2027-05-07', 'vat.1m7d'],
+      ['2027-06-30', '2027-08-07', 'vat.1m7d'],
+      ['2027-09-30', '2027-11-07', 'vat.1m7d'],
+      ['2027-12-31', '2028-02-07', 'vat.1m7d']
+    ])
+    const sep = pick(list, 'vat_return').find((o) => o.periodEnd === '2026-09-30')!
+    expect(sep).toEqual({
+      kind: 'vat_return',
+      periodEnd: '2026-09-30',
+      periodStart: '2026-07-01',
+      taxYear: null,
+      source: '',
+      dueDate: '2026-11-07',
+      opensOn: '2026-07-01',
+      basis: 'VAT return for 1 Jul 2026 to 30 Sep 2026: due 7 Nov 2026 (HMRC’s record)',
+      rule: `vat.hmrc@${DEADLINE_RULES_VERSION}`
+    })
+    // A fulfilled obligation carries HMRC's received date.
+    expect(pick(list, 'vat_return').find((o) => o.periodEnd === '2026-06-30')!.doneOn).toBe('2026-08-05')
+    // The projection keeps the rules' basis while the record agrees with HMRC.
+    expect(pick(list, 'vat_return').find((o) => o.periodEnd === '2026-12-31')!.basis).toBe(
+      'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec)'
+    )
+  })
+
+  it('wins on the due date, and says what the usual rule would give when it differs', () => {
+    const late = [...STAGGER_1.slice(0, 3), ob('2026-07-01', '2026-09-30', '2026-11-09')]
+    const sep = pick(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(late) } }), RANGE), 'vat_return').find((o) => o.periodEnd === '2026-09-30')!
+    expect(sep.dueDate).toBe('2026-11-09')
+    expect(sep.basis).toBe('VAT return for 1 Jul 2026 to 30 Sep 2026: due 9 Nov 2026 (HMRC’s record); the usual 1 month and 7 days gives 7 Nov 2026')
+  })
+
+  it('projects at the stagger HMRC’s periods show when the record is blank, and when it contradicts them', () => {
+    const blank = deadlineOccurrences(vatClient({ vatStagger: null, hmrc: { vat: feed(STAGGER_1) } }), RANGE)
+    const wrong = deadlineOccurrences(vatClient({ vatStagger: '2', hmrc: { vat: feed(STAGGER_1) } }), RANGE)
+    for (const list of [blank, wrong]) {
+      expect(vatOnly(list).filter(([, , r]) => r === 'vat.1m7d').map(([end]) => end)).toEqual(['2026-12-31', '2027-03-31', '2027-06-30', '2027-09-30', '2027-12-31'])
+      expect(pick(list, 'vat_return').find((o) => o.periodEnd === '2026-12-31')!.basis).toBe(
+        'VAT return for the quarter ending 31 Dec 2026: 1 month and 7 days after the quarter end (quarters ending Mar, Jun, Sep, Dec, as HMRC’s periods show)'
+      )
+    }
+    // HMRC's periods stand in for the blank stagger, so nothing is missing.
+    expect(deadlinePlanProblems(vatClient({ vatStagger: null, hmrc: { vat: feed(STAGGER_1) } }))).toEqual([])
+    expect(deadlinePlanProblems(vatClient({ vatStagger: null })).map((p) => p.service)).toEqual(['vat'])
+    // Monthly periods project monthly.
+    const months = [ob('2026-08-01', '2026-08-31', '2026-10-07', '2026-10-01'), ob('2026-09-01', '2026-09-30', '2026-11-07')]
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(months) } }), { from: '2026-08-01', to: '2026-12-31' }))).toEqual([
+      ['2026-08-31', '2026-10-07', 'vat.hmrc'],
+      ['2026-09-30', '2026-11-07', 'vat.hmrc'],
+      ['2026-10-31', '2026-12-07', 'vat.1m7d'],
+      ['2026-11-30', '2027-01-07', 'vat.1m7d'],
+      ['2026-12-31', '2027-02-07', 'vat.1m7d']
+    ])
+  })
+
+  it('reads the cadence from the latest periods back', () => {
+    expect(inferVatCadence(STAGGER_1)).toBe('1')
+    expect(inferVatCadence([ob('2026-05-01', '2026-07-31', '2026-09-07'), ob('2026-08-01', '2026-10-31', '2026-12-07')])).toBe('2')
+    expect(inferVatCadence([ob('2026-06-01', '2026-08-31', '2026-10-07'), ob('2026-09-01', '2026-11-30', '2027-01-07')])).toBe('3')
+    expect(inferVatCadence([ob('2025-04-01', '2026-03-31', '2026-05-31')])).toBe('annual')
+    // A short first period after registration is passed over once two standard quarters follow it.
+    expect(inferVatCadence([ob('2026-01-15', '2026-03-31', '2026-05-07'), ...STAGGER_1.slice(2)])).toBe('1')
+    // One quarter can't tell; none can't either.
+    expect(inferVatCadence([STAGGER_1[3]!])).toBeNull()
+    expect(inferVatCadence([])).toBeNull()
+    // 4-4-5 periods (not month ends) are irregular, and so is a stagger that changed at the latest period.
+    expect(inferVatCadence([ob('2026-04-05', '2026-07-04', '2026-08-11'), ob('2026-07-05', '2026-10-03', '2026-11-10')])).toBe('irregular')
+    expect(inferVatCadence([...STAGGER_1.slice(0, 3), ob('2026-07-01', '2026-10-31', '2026-12-07')])).toBe('irregular')
+    // 0000 is never a period.
+    expect(inferVatCadence([...STAGGER_1, ob('2026-01-01', '2026-12-31', '2027-01-31', null, 'outside')])).toBe('1')
+  })
+
+  it('gives no projection for irregular periods, for annual accounting, or when a single period can’t confirm the record', () => {
+    const fourFourFive = [ob('2026-04-05', '2026-07-04', '2026-08-11', '2026-08-01'), ob('2026-07-05', '2026-10-03', '2026-11-10')]
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(fourFourFive) } }), RANGE))).toEqual([
+      ['2026-07-04', '2026-08-11', 'vat.hmrc'],
+      ['2026-10-03', '2026-11-10', 'vat.hmrc']
+    ])
+    const annual = [ob('2025-04-01', '2026-03-31', '2026-05-31')]
+    const yearly = pick(deadlineOccurrences(vatClient({ vatStagger: 'annual', yearEnd: { month: 3, day: 31 }, hmrc: { vat: feed(annual) } }), RANGE), 'vat_return')
+    expect(yearly.map((o) => [o.periodEnd, o.rule.split('@')[0]])).toEqual([['2026-03-31', 'vat.hmrc']])
+    expect(yearly[0]!.basis).toBe('Annual VAT return for 1 Apr 2025 to 31 Mar 2026: due 31 May 2026 (HMRC’s record)')
+    // One quarter of the record's shape lets the record project beyond it (the quarters before it lie inside the window fetched in
+    // full, where HMRC listed none); one of another shape, or a blank record, doesn't.
+    const one = { vat: feed([STAGGER_1[3]!]) }
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: one }), RANGE)).map(([end, , r]) => `${end} ${r}`)).toEqual([
+      '2026-09-30 vat.hmrc',
+      '2026-12-31 vat.1m7d',
+      '2027-03-31 vat.1m7d',
+      '2027-06-30 vat.1m7d',
+      '2027-09-30 vat.1m7d',
+      '2027-12-31 vat.1m7d'
+    ])
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '2', hmrc: one }), RANGE))).toEqual([['2026-09-30', '2026-11-07', 'vat.hmrc']])
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: null, hmrc: one }), RANGE))).toEqual([['2026-09-30', '2026-11-07', 'vat.hmrc']])
+  })
+
+  it('ends the projection at a 9999 final return, and never makes a deadline of a 0000 obligation', () => {
+    const final = [...STAGGER_1.slice(0, 3), ob('2026-07-01', '2026-09-30', '2026-11-07', null, 'final')]
+    const list = pick(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(final) } }), RANGE), 'vat_return')
+    expect(list.map((o) => o.periodEnd)).toEqual(['2026-03-31', '2026-06-30', '2026-09-30'])
+    expect(list[2]!.basis).toBe('Final VAT return (ceasing to trade) for 1 Jul 2026 to 30 Sep 2026: due 7 Nov 2026 (HMRC’s record)')
+    const outside = [...STAGGER_1, ob('2026-01-01', '2026-12-31', '2027-01-31', null, 'outside')]
+    const withOutside = pick(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(outside) } }), RANGE), 'vat_return')
+    expect(withOutside.filter((o) => o.periodEnd === '2026-12-31').map((o) => o.rule.split('@')[0])).toEqual(['vat.1m7d'])
+    expect(withOutside).toEqual(pick(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(STAGGER_1) } }), RANGE), 'vat_return'))
+    // A feed with only a 0000 obligation is no HMRC data: the rules stand.
+    const onlyOutside = { vat: feed([ob('2026-01-01', '2026-12-31', '2027-01-31', null, 'outside')]) }
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: onlyOutside }), RANGE)).every(([, , r]) => r === 'vat.1m7d')).toBe(true)
+  })
+
+  it('keeps the rules’ periods outside HMRC’s knowledge while the feed is live, and only beyond the last HMRC period end once it has stopped', () => {
+    // The window fetched in full starts 9 Nov 2025: the rules' quarter to 31 Dec 2025 (opening 1 Oct 2025) lies partly before it, and HMRC
+    // listed none near it in this feed, so the rules keep it; the quarter to 31 Mar 2026 is HMRC's.
+    const recent = STAGGER_1.slice(1)
+    const live = vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(recent) } }), { from: '2025-10-01', to: '2026-12-31' }))
+    expect(live).toEqual([
+      ['2025-12-31', '2026-02-07', 'vat.1m7d'],
+      ['2026-03-31', '2026-05-07', 'vat.hmrc'],
+      ['2026-06-30', '2026-08-07', 'vat.hmrc'],
+      ['2026-09-30', '2026-11-07', 'vat.hmrc'],
+      ['2026-12-31', '2027-02-07', 'vat.1m7d']
+    ])
+    // Inside the window fetched in full and up to the horizon, a period HMRC doesn't list isn't the rules' to give.
+    const gap = [STAGGER_1[1]!, STAGGER_1[3]!]
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(gap, { complete: { from: '2026-01-01', to: '2026-11-09' } }) } }), { from: '2026-01-01', to: '2026-12-31' }))).toEqual([
+      ['2026-03-31', '2026-05-07', 'vat.hmrc'],
+      ['2026-09-30', '2026-11-07', 'vat.hmrc'],
+      ['2026-12-31', '2027-02-07', 'vat.1m7d']
+    ])
+    // Without a window fetched in full, the rules' period stays beside HMRC's.
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(gap, { complete: null }) } }), { from: '2026-01-01', to: '2026-12-31' })).map(([end, , r]) => `${end} ${r}`)).toEqual([
+      '2026-03-31 vat.hmrc',
+      '2026-06-30 vat.1m7d',
+      '2026-09-30 vat.hmrc',
+      '2026-12-31 vat.1m7d'
+    ])
+    // Stopped: HMRC's last periods are kept, frozen, and the rules give only what ends after them.
+    const stopped = vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(recent, { state: 'stopped', complete: null }) } }), { from: '2025-10-01', to: '2026-12-31' }))
+    expect(stopped).toEqual([
+      ['2026-03-31', '2026-05-07', 'vat.hmrc'],
+      ['2026-06-30', '2026-08-07', 'vat.hmrc'],
+      ['2026-09-30', '2026-11-07', 'vat.hmrc'],
+      ['2026-12-31', '2027-02-07', 'vat.1m7d']
+    ])
+  })
+
+  it('passes HMRC’s periods through the service dates like the rules’, and gives none without the VAT service', () => {
+    // The service started on 1 Jun 2026: periods due before then are left out (OD-50 flags them in the planner).
+    const started = vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', services: [service('vat', '2026-06-01')], hmrc: { vat: feed(STAGGER_1) } }), RANGE))
+    expect(started.slice(0, 2)).toEqual([
+      ['2026-06-30', '2026-08-07', 'vat.hmrc'],
+      ['2026-09-30', '2026-11-07', 'vat.hmrc']
+    ])
+    // The service ended on 31 Jul 2026: nothing for periods ending after it.
+    expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', services: [service('vat', null, '2026-07-31')], hmrc: { vat: feed(STAGGER_1) } }), RANGE))).toEqual([
+      ['2026-03-31', '2026-05-07', 'vat.hmrc'],
+      ['2026-06-30', '2026-08-07', 'vat.hmrc']
+    ])
+    expect(pick(deadlineOccurrences(facts({ vatStagger: '1', hmrc: { vat: feed(STAGGER_1) } }), RANGE), 'vat_return')).toEqual([])
+  })
+
+  it('uses the rules alone when HMRC has nothing, whatever the feed’s state', () => {
+    const rules = deadlineOccurrences(vatClient({ vatStagger: '1' }), RANGE)
+    for (const state of HMRC_FEED_STATES) {
+      expect(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed([], { state }) } }), RANGE)).toEqual(rules)
+    }
+    expect(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: null }), RANGE)).toEqual(rules)
+    expect(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: null } }), RANGE)).toEqual(rules)
+  })
+
+  it('gives the same occurrences for the same facts, whatever order HMRC listed them in, and no new origin', () => {
+    const facts1 = vatClient({ vatStagger: null, hmrc: { vat: feed(STAGGER_1) } })
+    const first = deadlineOccurrences(facts1, RANGE)
+    expect(deadlineOccurrences(facts1, RANGE)).toEqual(first)
+    expect(deadlineOccurrences(vatClient({ vatStagger: null, hmrc: { vat: feed([...STAGGER_1].reverse()) } }), RANGE)).toEqual(first)
+    // One occurrence per period end, even when HMRC lists one twice.
+    expect(deadlineOccurrences(vatClient({ vatStagger: null, hmrc: { vat: feed([...STAGGER_1, STAGGER_1[3]!]) } }), RANGE)).toEqual(first)
+    for (const o of first) expect(Object.keys(o)).not.toContain('origin')
+  })
+})
 
 describe('the filing guard', () => {
   it('puts every kind of deadline in exactly one of the two lists, as the rules do', () => {
