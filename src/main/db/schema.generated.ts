@@ -1748,6 +1748,29 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'sa_account_snapshots',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'part', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'from_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'to_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'summary', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'details', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'retrieved_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'changed_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sa_account_snapshots_client', unique: true, origin: 'index', columns: ['client_id', 'environment', 'part'], partial: false, sql: 'CREATE UNIQUE INDEX sa_account_snapshots_client ON sa_account_snapshots(client_id, environment, part)' }
+    ]
+  },
+  {
     name: 'sa_registrations',
     strict: true,
     withoutRowid: false,
@@ -3214,6 +3237,20 @@ export interface RecoverySheetsRow {
   created_at: string
 }
 
+/** A row of `sa_account_snapshots`. */
+export interface SaAccountSnapshotsRow {
+  id: number
+  environment: string
+  client_id: number
+  part: string
+  from_date: string | null
+  to_date: string | null
+  summary: string
+  details: string
+  retrieved_at: string
+  changed_at: string
+}
+
 /** A row of `sa_registrations`. */
 export interface SaRegistrationsRow {
   id: number
@@ -3505,6 +3542,7 @@ export interface Tables {
   practice_identifiers: PracticeIdentifiersRow
   receipts: ReceiptsRow
   recovery_sheets: RecoverySheetsRow
+  sa_account_snapshots: SaAccountSnapshotsRow
   sa_registrations: SaRegistrationsRow
   schema_migrations: SchemaMigrationsRow
   sessions: SessionsRow
