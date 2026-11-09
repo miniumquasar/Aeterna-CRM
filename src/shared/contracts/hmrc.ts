@@ -41,6 +41,26 @@
  * call to HMRC and never come back: no result carries one, nor a token or
  * the secret.
  *
+ * `hmrcVat.*` (P8.42; 07 §25.1, §25.4, §28, §30.2, §30.3, §30.7, OD-36,
+ * OD-51): the client file's VAT section and the VAT return dialog. The
+ * section (obligations, liabilities, payments, penalties, customer
+ * information and the returns sent from here) is read from the record,
+ * without calling HMRC; the dialog opens with the periods that may be chosen,
+ * the connections and the agent declaration with its version. Staff see and
+ * prepare for the clients assigned to them, managers and partners for every
+ * client. Filing a return, and checking whether one HMRC didn't answer
+ * arrived, is a manager's or a partner's, filing with the password entered
+ * again; sending while an earlier attempt's outcome isn't known is a
+ * partner's, with the password. The VAT number check at onboarding is a
+ * person's action, for anyone who may work on the client. No result carries
+ * a period key, a token or the secret.
+ *
+ * `hmrcPay.*` (P8.42; 07 §25.1 Initiate payment, §30.2, §30.7, OD-38): *Pay
+ * now*, which opens HMRC's own payment page in the system browser, and the
+ * journeys it started, with HMRC's status. Staff for their own clients. No
+ * money, card or bank data is handled, and HMRC's page address is never
+ * returned.
+ *
  * `hmrcSandbox.*` (P8.18a; 07 §26.5, §29.10, §30.7): the sandbox tools.
  * They exist only in a development build (an unpackaged one, the
  * `dev.firstUser` pattern): a packaged build answers every one as if it
@@ -56,6 +76,7 @@
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
+import type { VatReturnBoxes } from '../domain/hmrc/vat-return'
 import type { PersonRef } from './clients'
 
 // ── Vocabulary ───────────────────────────────────────────────────────────────
@@ -565,6 +586,305 @@ export interface HmrcDeauthoriseResult {
   authorisation: HmrcClientAuthorisation
 }
 
+// ── VAT (MTD) ────────────────────────────────────────────────────────────────
+
+/** A VAT obligation's status, as the CRM stores HMRC's. */
+export type HmrcVatObligationStatus = 'open' | 'fulfilled'
+
+/** A return sent from here: `sending` before HMRC answers, then accepted, refused or unknown (07 §28). */
+export type HmrcVatReturnState = 'sending' | 'accepted' | 'refused' | 'unknown'
+
+/** One VAT period as HMRC last gave it: by its dates, never its period key. */
+export interface HmrcVatObligationInfo {
+  id: number
+  periodStart: CivilDate
+  periodEnd: CivilDate
+  dueDate: CivilDate
+  status: HmrcVatObligationStatus
+  /** "Received by HMRC {date}": only for a fulfilled period. */
+  receivedOn: CivilDate | null
+  /** Open after its due date, or received after it. */
+  late: boolean
+  /** The period has ended (London), so its return may be sent. */
+  ended: boolean
+  /** Since when HMRC has stopped returning it; null while HMRC returns it. */
+  goneSince: string | null
+  lastSeenAt: string
+}
+
+/** A VAT liability as HMRC last gave it. */
+export interface HmrcVatLiabilityInfo {
+  id: number
+  periodStart: CivilDate | null
+  periodEnd: CivilDate | null
+  chargeType: string
+  originalPence: number
+  /** Null when HMRC left it out. */
+  outstandingPence: number | null
+  dueDate: CivilDate | null
+  lastSeenAt: string
+}
+
+/** A VAT payment HMRC holds. */
+export interface HmrcVatPaymentInfo {
+  id: number
+  amountPence: number
+  receivedOn: CivilDate | null
+  lastSeenAt: string
+}
+
+/** The client's VAT penalties summary, as HMRC last gave it. */
+export interface HmrcVatPenaltiesInfo {
+  activePoints: number
+  inactivePoints: number
+  /** The points at which a penalty is charged; null when HMRC gave no late-submission summary. */
+  threshold: number | null
+  chargesPence: number
+  lppPostedPence: number
+  lppEstimatedPence: number
+  lastSeenAt: string
+}
+
+/** What HMRC holds about the VAT registration: suggestions for the record, never written to it. */
+export interface HmrcVatCustomerInfo {
+  effectiveRegistrationDate: CivilDate | null
+  frsCategory: string | null
+  frsStartDate: CivilDate | null
+  businessName: string | null
+  lastSeenAt: string
+}
+
+/** A return sent from here, with HMRC's receipt when there is one; never the period key. */
+export interface HmrcVatReturnInfo {
+  id: number
+  obligationId: number
+  periodStart: CivilDate
+  periodEnd: CivilDate
+  /** The nine boxes as sent, in whole pence. */
+  boxes: VatReturnBoxes
+  state: HmrcVatReturnState
+  processedAt: string | null
+  formBundleNumber: string | null
+  /** HMRC's `DD` (Direct Debit) or `BANK`. */
+  paymentIndicator: string | null
+  chargeRefNumber: string | null
+  /** HMRC's error code, for a refused return. */
+  refusalCode: string | null
+  declarationVersion: string
+  confirmedBy: PersonRef | null
+  confirmedAt: string
+  clientApprovedOn: CivilDate
+  clientApprovalMethod: string
+  clientApprovalDocumentId: number | null
+}
+
+/** The client file's VAT section (07 §30.2), from the record. */
+export interface HmrcClientVat {
+  environment: HmrcEnvironmentName
+  clientId: number
+  /** The client record holds a VAT number HMRC's MTD paths take; otherwise why not. */
+  vatNumber: { usable: boolean; problem: string | null }
+  /** A connection is connected, so a return can be filed or a check made. */
+  connected: boolean
+  /** Newest period first. */
+  obligations: HmrcVatObligationInfo[]
+  /** Newest period first. */
+  liabilities: HmrcVatLiabilityInfo[]
+  /** Newest first. */
+  payments: HmrcVatPaymentInfo[]
+  penalties: HmrcVatPenaltiesInfo | null
+  customerInfo: HmrcVatCustomerInfo | null
+  /** The returns sent from here, the latest attempt first. */
+  returns: HmrcVatReturnInfo[]
+  /** The person may file a return (a manager or partner, with the password entered again). */
+  canFile: boolean
+  /** The person may send while an earlier attempt's outcome isn't known (a partner, with the password). */
+  canOverride: boolean
+}
+
+export interface HmrcVatClientQuery {
+  clientId: number
+}
+
+/** A period the VAT return dialog offers: open, ended and not filed from here. */
+export interface HmrcVatPeriodChoice {
+  obligationId: number
+  periodStart: CivilDate
+  periodEnd: CivilDate
+  dueDate: CivilDate
+  /** An earlier attempt for the period may already be with HMRC (07 §28): it can't be chosen. */
+  blocked: boolean
+  /** "A return for this period may already be with HMRC; we're checking." */
+  blockedMessage: string | null
+  /** The last day of the filing grace, while blocked. */
+  graceEnds: CivilDate | null
+}
+
+/** What the VAT return dialog opens with (07 §30.3). */
+export interface HmrcVatReturnForm {
+  environment: HmrcEnvironmentName
+  clientId: number
+  clientName: string
+  vatNumber: { usable: boolean; problem: string | null }
+  /** By period end, oldest first. */
+  periods: HmrcVatPeriodChoice[]
+  /** The environment's connections that have not been disconnected. */
+  connections: Array<HmrcConnectionRef & { status: HmrcConnectionState }>
+  /** The agent declaration of 07 §25.4, verbatim, and its version, which filing passes back. */
+  declaration: { text: string; version: string }
+  canFile: boolean
+  canOverride: boolean
+}
+
+/** The client's approval of the figures (OD-51). */
+export interface HmrcVatApprovalInput {
+  approvedOn: CivilDate
+  /** How they approved: "Email", "Signed the printout", … */
+  method: string
+  documentId?: number | null
+}
+
+export interface HmrcVatSubmitInput {
+  clientId: number
+  obligationId: number
+  /** The agent services account to file under; the environment's first connected one when left out. */
+  connectionId?: number | null
+  boxes: VatReturnBoxes
+  approval: HmrcVatApprovalInput
+  /** The declaration the person ticked, with the version the dialog showed. */
+  declaration: { confirmed: boolean; version: string }
+  /** A partner sending while an earlier attempt's outcome isn't known (07 §28). */
+  override?: boolean
+}
+
+export interface HmrcVatSubmitResult {
+  state: Exclude<HmrcVatReturnState, 'sending'>
+  vatReturn: HmrcVatReturnInfo
+  /** A plain sentence about the outcome. */
+  message: string
+  /** Compliance's note about the deadline marked filed, when there is one. */
+  deadlineNote: string | null
+  /** The receipt kept on the client file, when it was. */
+  receiptDocumentId: number | null
+  /** For a duplicate submission: the boxes HMRC holds, when it gave them. */
+  heldBoxes: VatReturnBoxes | null
+}
+
+export interface HmrcVatCheckReturnInput {
+  /** The period whose return HMRC didn't answer. */
+  obligationId: number
+  connectionId?: number | null
+}
+
+export interface HmrcVatCheckReturnResult {
+  /** The period's status as HMRC gave it now; null when HMRC no longer lists it. */
+  hmrcStatus: HmrcVatObligationStatus | null
+  /** Returns now settled as accepted because HMRC holds the boxes they sent. */
+  settled: HmrcVatReturnInfo[]
+  blocked: boolean
+  blockedMessage: string | null
+  graceEnds: CivilDate | null
+  vat: HmrcClientVat
+}
+
+export interface HmrcVatCheckNumberInput {
+  clientId: number
+  /** Ask HMRC for a consultation number proving the check, with the practice's own VAT number. */
+  withProof?: boolean
+}
+
+/** How one source compares with what HMRC holds: `unknown` when the source holds nothing to compare. */
+export type HmrcVatCheckAgreement = 'match' | 'differs' | 'unknown'
+
+/** What checking the client's VAT number with HMRC found. */
+export type HmrcVatNumberCheckResult =
+  | {
+      outcome: 'match' | 'mismatch'
+      /** The name and address HMRC holds for the number. */
+      name: string
+      address: { lines: string[]; postcode: string | null; countryCode: string | null }
+      processingDate: string | null
+      consultationNumber: string | null
+      comparison: {
+        recordName: HmrcVatCheckAgreement
+        companiesHouseName: HmrcVatCheckAgreement
+        recordPostcode: HmrcVatCheckAgreement
+        companiesHousePostcode: HmrcVatCheckAgreement
+        nameMismatch: boolean
+        postcodeMismatch: boolean
+      }
+      /** The data issue raised for a mismatch; null on a match. */
+      issueId: number | null
+      message: string
+    }
+  | { outcome: 'not_registered'; message: string; issueId: number }
+
+// ── Payments ─────────────────────────────────────────────────────────────────
+
+/** HMRC's regimes for Pay now. */
+export type HmrcPaymentRegime = 'Vat' | 'SelfAssessment'
+export const HMRC_PAYMENT_REGIMES: readonly HmrcPaymentRegime[] = ['Vat', 'SelfAssessment']
+
+/** HMRC's statuses of a payment journey, as HMRC spells them. */
+export type HmrcPaymentStatus = 'InProgress' | 'Completed' | 'Failed'
+
+/** A Pay now journey: never HMRC's page address, the reference, or any card or bank data. */
+export interface HmrcPaymentJourneyInfo {
+  id: number
+  regime: HmrcPaymentRegime
+  /** The amount the page was filled with; 0 when the payer entered it there. */
+  amountPence: number
+  status: HmrcPaymentStatus
+  startedBy: PersonRef | null
+  startedAt: string
+  statusCheckedAt: string | null
+}
+
+/** The client's Pay now journeys. */
+export interface HmrcClientPayments {
+  environment: HmrcEnvironmentName
+  clientId: number
+  /** Newest first. */
+  journeys: HmrcPaymentJourneyInfo[]
+  /** The button's words: "Open HMRC's payment page (you will be paying)". */
+  payNowLabel: string
+  /** How long to wait before each status check after Pay now, in milliseconds. */
+  pollScheduleMs: readonly number[]
+}
+
+export interface HmrcClientPaymentsQuery {
+  clientId: number
+}
+
+export interface HmrcPayNowInput {
+  clientId: number
+  regime: HmrcPaymentRegime
+  /** The VAT liability the payment is for; its outstanding amount fills the page. VAT only. */
+  vatLiabilityId?: number | null
+  /** Whole pence when no liability is named; 0 or left out lets the payer enter it on HMRC's page. */
+  amountPence?: number | null
+}
+
+export interface HmrcPayNowResult {
+  journey: HmrcPaymentJourneyInfo
+  /** True once the system browser was asked to open HMRC's page. */
+  opened: boolean
+  message: string
+}
+
+export interface HmrcPaymentCheckInput {
+  /** The journey's id (HmrcPaymentJourneyInfo.id). */
+  id: number
+}
+
+export interface HmrcPaymentCheckResult {
+  journey: HmrcPaymentJourneyInfo
+  /** False when HMRC holds no record of the journey any more; it is left as it was. */
+  heldByHmrc: boolean
+  /** This look recorded a different status. */
+  changed: boolean
+}
+
 // ── The channels ─────────────────────────────────────────────────────────────
 
 export interface HmrcContract {
@@ -597,6 +917,24 @@ export interface HmrcContract {
   /** Ends the practice's authorisation. Partners, with the password entered again. */
   'hmrcAgent.deauthorise': ChannelSpec<HmrcDeauthoriseInput, HmrcDeauthoriseResult>
 
+  /** The client's VAT section, from the record (no call to HMRC). Staff for their own clients. */
+  'hmrcVat.client': ChannelSpec<HmrcVatClientQuery, HmrcClientVat>
+  /** What the VAT return dialog opens with: the periods, connections and the declaration. Staff for their own clients. */
+  'hmrcVat.returnForm': ChannelSpec<HmrcVatClientQuery, HmrcVatReturnForm>
+  /** Files a VAT return. Managers and partners, with the password entered again; an override is a partner's. */
+  'hmrcVat.submit': ChannelSpec<HmrcVatSubmitInput, HmrcVatSubmitResult>
+  /** Asks HMRC whether a return it didn't answer arrived; never sends one. Managers and partners. */
+  'hmrcVat.checkReturn': ChannelSpec<HmrcVatCheckReturnInput, HmrcVatCheckReturnResult>
+  /** Checks the client's VAT number with HMRC (onboarding). Staff for their own clients. */
+  'hmrcVat.checkNumber': ChannelSpec<HmrcVatCheckNumberInput, HmrcVatNumberCheckResult>
+
+  /** The client's Pay now journeys. Staff for their own clients. */
+  'hmrcPay.journeys': ChannelSpec<HmrcClientPaymentsQuery, HmrcClientPayments>
+  /** Pay now: starts HMRC's payment journey and opens HMRC's page in the browser. Staff for their own clients. */
+  'hmrcPay.start': ChannelSpec<HmrcPayNowInput, HmrcPayNowResult>
+  /** Reads HMRC's status of a journey once and records it. Staff for their own clients. */
+  'hmrcPay.check': ChannelSpec<HmrcPaymentCheckInput, HmrcPaymentCheckResult>
+
   /** Development builds, the sandbox and partners only (07 §26.5, §30.7). */
   'hmrcSandbox.services': ChannelSpec<void, HmrcTestUserServiceInfo[]>
   'hmrcSandbox.createTestUser': ChannelSpec<HmrcCreateTestUserInput, HmrcTestUserInfo>
@@ -627,6 +965,16 @@ export const hmrcChannels = {
   'hmrcAgent.cancel': { kind: 'write' },
   'hmrcAgent.check': { kind: 'write' },
   'hmrcAgent.deauthorise': { kind: 'write' },
+
+  'hmrcVat.client': { kind: 'read' },
+  'hmrcVat.returnForm': { kind: 'read' },
+  'hmrcVat.submit': { kind: 'write' },
+  'hmrcVat.checkReturn': { kind: 'write' },
+  'hmrcVat.checkNumber': { kind: 'write' },
+
+  'hmrcPay.journeys': { kind: 'read' },
+  'hmrcPay.start': { kind: 'write' },
+  'hmrcPay.check': { kind: 'write' },
 
   'hmrcSandbox.services': { kind: 'read' },
   // Not audited: they change nothing of the practice's; the one row each adds is its call in
