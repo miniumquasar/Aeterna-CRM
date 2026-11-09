@@ -3,9 +3,10 @@
  * assistant. The rules live in src/main/integrations/; every handler names
  * the person signed in, and every write is audited there.
  *
- * Registering also: sets up the Companies House watch (the daily check two
- * minutes after start, then hourly for companies not looked at in 20 hours,
- * and the optional stream) as a background job; hears every change to a
+ * Registering also: sets up the Companies House watch (the check two
+ * minutes after start, for companies not looked at in the last hour, then
+ * hourly for those not looked at in four hours (OD-66), and the optional
+ * stream) as a background job; hears every change to a
  * client, so a new or changed company number is watched from then on;
  * registers Companies House red flags as a source of risk reasons; and
  * registers the register's dates (the last made-up-to date, the accounts
