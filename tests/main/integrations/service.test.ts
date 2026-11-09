@@ -10,7 +10,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { EventName } from '@shared/ipc/events'
 import { CompaniesHouseWatch } from '@main/integrations/companies-house/service'
-import { readLastRun, readTimepoints, saveSettings, writeTimepoints } from '@main/integrations/companies-house/settings'
+import { readLastRun, readTimepoints, saveSettings, writeLastRun, writeTimepoints } from '@main/integrations/companies-house/settings'
+import { companiesDue } from '@main/integrations/companies-house/watch'
+import { addClient } from '../../helpers/db'
 import { parseStreamLine, Streamer, type Connect, type ConnectHandlers } from '@main/integrations/companies-house/stream'
 import { createMemoryLogger } from '@main/app/logger'
 import { alphaRoutes, fakeCompaniesHouse, json, manager, NOW, practice, profileFixture, staff, type Practice } from './helpers'
@@ -69,14 +71,41 @@ describe('the daily check', () => {
     expect(r.p.db.prepare('SELECT company_status FROM clients WHERE id = 1').get()).toEqual({ company_status: 'active-proposal-to-strike-off' })
     expect(r.p.db.prepare("SELECT problem FROM ch_company_state WHERE company_number = '07654321'").get()).toEqual({ problem: 'Not found at Companies House' })
     expect(r.p.issues()).toMatchObject([{ dedupe_key: 'ch:not-found:2', status: 'open' }])
-    expect(readLastRun(r.p.db)).toMatchObject({ checked: 2, changes: 1, problems: 1, stoppedBecause: null })
-    // A company number Companies House doesn't know needs a look.
-    expect(r.watch.status()).toMatchObject({ tone: 'attention', notFound: 1, companies: 2, redFlags: 1, text: expect.stringMatching(/^Checked 2 companies at .+; 1 change found\.$/) })
+    expect(readLastRun(r.p.db)).toMatchObject({ checked: 2, changes: 1, problems: 1, clientsUpdated: 1, notFound: 1, stoppedBecause: null })
+    // A company number Companies House doesn't know needs a look; the line says what the check updated, not only what it found.
+    expect(r.watch.status()).toMatchObject({ tone: 'attention', notFound: 1, companies: 2, redFlags: 1, text: expect.stringMatching(/^Checked 2 companies at \d\d:\d\d on \d+ \w+; 1 change found; 1 client status updated; 1 not found\.$/) })
     expect(r.events.map((e) => e.event)).toContain('companiesHouse.checkProgressed')
     expect(r.events.filter((e) => e.event === 'companiesHouse.changed').length).toBeGreaterThan(0)
     expect(r.events.at(-1)).toMatchObject({ event: 'companiesHouse.changed' })
     // The profile is kept, so the client file can show it without the network.
     expect(JSON.parse((r.p.db.prepare("SELECT profile_json FROM ch_company_state WHERE company_number = '01234567'").get() as { profile_json: string }).profile_json)).toMatchObject({ company_name: 'ALPHA TRADING LTD' })
+  })
+
+  it('checks the companies due when it starts, once per number, and says both counts when the clients have changed since', async () => {
+    const r = await rig()
+    current = r.watch
+    // A second client sharing Alpha's company number (the app refuses this today; an older import may hold one) is one company to Companies House.
+    const old = addClient(r.p.db, { name: 'Alpha Trading (old file)', code: 'ALPHAOLD' })
+    r.p.db.prepare("UPDATE clients SET company_number = '01234567' WHERE id = ?").run(old)
+    const due = companiesDue(r.p.db, NOW, 0).length
+    expect(due).toBe(2)
+    expect(r.watch.checkNow()).toMatchObject({ started: true, total: due })
+    await r.watch.settled()
+    // Alpha's status is brought in line on the first look; Beta isn't found.
+    expect(readLastRun(r.p.db)).toMatchObject({ checked: due, changes: 0, clientsUpdated: 1, notFound: 1 })
+    expect(r.watch.status()).toMatchObject({ companies: due, text: expect.stringMatching(/^Checked 2 companies at .+; 0 changes found; 1 client status updated; 1 not found\.$/) })
+
+    // Beta becomes a former client after the run: the run's count stands, and the line says both.
+    r.p.db.prepare("UPDATE clients SET status = 'former_client' WHERE name = 'Beta Ltd'").run()
+    expect(r.watch.status()).toMatchObject({ companies: 1, text: expect.stringMatching(/^Checked at \d\d:\d\d on \d+ \w+: 2 checked, 1 watched now; 0 changes found; 1 client status updated; 1 not found\.$/) })
+  })
+
+  it('reads a run saved before it kept what it updated as nothing updated', async () => {
+    const r = await rig()
+    current = r.watch
+    writeLastRun(r.p.db, { finishedAt: NOW.toISOString(), checked: 2, changes: 3, problems: 0, stoppedBecause: null } as never)
+    expect(readLastRun(r.p.db)).toEqual({ finishedAt: NOW.toISOString(), checked: 2, changes: 3, problems: 0, clientsUpdated: 0, notFound: 0, stoppedBecause: null })
+    expect(r.watch.status().text).toMatch(/^Checked 2 companies at .+; 3 changes found; 0 client statuses updated; 0 not found\.$/)
   })
 
   it('stops when Companies House refuses the key, and says so', async () => {
