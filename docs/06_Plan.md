@@ -7321,10 +7321,19 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): add the HMRC feed setting and pilot list`
   - Note: Built the feed setting (off, pilot, all) with its basis and resets (environment switch in saveSettings; ARN, parser and rules checked at each read, written back to off and audited), setFeed and setPilot gated on a sign-off that counts, and the frozen-row previews for the switch, a pilot removal and the environment switch; the IPC channels and the screen are C10.13b's. Gates on cca470e: typecheck, lint, npm test 3,199 of 3,199 and electron-vite build pass; no screen changed, so no smoke.
 
+- [ ] P8.63e Leave the sync's own channels out of the client file's hmrcSync check
+  - Why: C10.13b; split from P8.63b (plan rule 2). Declaring the sync's channels (P8.63b) needs four code files to pass the gates in one commit: the contract, the handlers, `tests/main/integrations/hmrc/boundary.test.ts` (which calls every HMRC channel and proves the client-scoped ones) and `tests/main/integrations/hmrc/handlers.test.ts`, whose P8.62b check holds that every `hmrcSync.*` channel is one of the client file's five. This task names the sync's thirteen channels in that test, which P8.63c tests, so the check still fails any other new `hmrcSync.*` channel, and P8.63b then fits in three files.
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: OD-30, P8.101, P8.63a (OD-64 lifts the Phase 2 gate)
+  - Acceptance: the P8.62b check compares the client file's five channels with every declared `hmrcSync.*` channel other than the thirteen of C10.13b (`status`, `syncNow`, `refreshClient`, `shadowDiff`, `markExplained`, `signOff`, `setFeed`, `setPilot`, `held`, `acceptHeld`, `rejectHeld`, `report`, `coverage`), and none of the five is one of them; it passes before and after P8.63b declares them; nothing else in the file changes.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-shadow`
+  - Commit: `test(integrations): name the HMRC sync's own channels in the hmrcSync check`
+
 - [ ] P8.63b Declare and handle the `hmrcSync.*` channels
   - Why: C10.13b; 07 §33 (channels), §30.1, §30.7, §29.4; OD-36, OD-37, OD-42
   - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
-  - Depends on: OD-30, P8.101, P8.63a, P8.64 (OD-64 lifts the Phase 2 gate)
+  - Depends on: OD-30, P8.101, P8.63a, P8.63e, P8.64 (OD-64 lifts the Phase 2 gate)
   - Acceptance: `hmrcSync.status`, `hmrcSync.syncNow`, `hmrcSync.refreshClient`, `hmrcSync.shadowDiff`, `hmrcSync.markExplained`, `hmrcSync.signOff`, `hmrcSync.setFeed`, `hmrcSync.setPilot`, `hmrcSync.held`, `hmrcSync.acceptHeld`, `hmrcSync.rejectHeld`, `hmrcSync.report` and `hmrcSync.coverage` are declared, handled and classified; roles enforced in main as §30.7: refreshing one client is open to staff for their own clients, syncing every client to managers and partners, marking a difference explained, the feed setting, the pilot list, the sign-off and accepting or rejecting held changes to partners with password re-entry, held changes read-only for managers; every write is refused while read-only; `tests/contract.test.ts` passes unchanged and `tests/main/access-matrix.test.ts` passes.
   - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-shadow`

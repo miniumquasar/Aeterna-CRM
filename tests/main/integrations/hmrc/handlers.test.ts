@@ -1505,6 +1505,27 @@ describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 0
 // ── HMRC's suggestions, the identity and the shared VAT number (P8.62b) ──────
 
 const HMRC_SYNC: Channel[] = ['hmrcSync.identity', 'hmrcSync.suggestions', 'hmrcSync.applySuggestion', 'hmrcSync.confirmIdentity', 'hmrcSync.chooseVatFiler']
+/**
+ * The sync's own channels (C10.13b, P8.63b; 07 §33): Settings → HMRC's Sync
+ * and Coverage and the client file's refresh. Their handlers are tested in
+ * their own section (P8.63c), so the checks below leave them out by name; any
+ * other hmrcSync channel still has to be one of the client file's five.
+ */
+const SYNC_OWN: readonly string[] = [
+  'hmrcSync.status',
+  'hmrcSync.syncNow',
+  'hmrcSync.refreshClient',
+  'hmrcSync.shadowDiff',
+  'hmrcSync.markExplained',
+  'hmrcSync.signOff',
+  'hmrcSync.setFeed',
+  'hmrcSync.setPilot',
+  'hmrcSync.held',
+  'hmrcSync.acceptHeld',
+  'hmrcSync.rejectHeld',
+  'hmrcSync.report',
+  'hmrcSync.coverage'
+]
 /** The business HMRC returns for the sync kit's VAT number, made up. */
 const HMRC_BUSINESS = 'ALDER BAKERIES LIMITED'
 const SYNC_VRN = '400000004'
@@ -1591,7 +1612,8 @@ const SYNC_DECISIONS: Channel[] = ['hmrcSync.confirmIdentity', 'hmrcSync.chooseV
 
 describe('who may use the hmrcSync channels (P8.62b; 07 §30.7, OD-36, OD-49)', () => {
   it('covers every hmrcSync channel, as a look, a member of staff’s change or a manager’s decision', () => {
-    expect([...HMRC_SYNC].sort()).toEqual((Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcSync.')) as Channel[]).sort())
+    expect(HMRC_SYNC.filter((c) => SYNC_OWN.includes(c))).toEqual([])
+    expect([...HMRC_SYNC].sort()).toEqual((Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcSync.') && !SYNC_OWN.includes(c)) as Channel[]).sort())
     expect([...SYNC_STAFF_WORK, ...SYNC_DECISIONS].sort()).toEqual([...HMRC_SYNC].sort())
     expect(HMRC_SYNC.filter((c) => CHANNELS[c].kind === 'read').sort()).toEqual(['hmrcSync.identity', 'hmrcSync.suggestions'])
   })
