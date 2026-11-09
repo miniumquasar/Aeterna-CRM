@@ -10,7 +10,8 @@
  *      Night (sidebar routes by clicking the sidebar, the rest by address,
  *      each waiting for the screen the router opens for it, so an old address
  *      it sends on is checked where it goes), plus Go to… (Ctrl+K);
- *   4. every client-file tab and every settings section;
+ *   4. every client-file tab and every settings section, with Settings → HMRC's
+ *      Diagnostics and API log each scrolled into view for a screenshot;
  *
  * failing on any console error or uncaught page error. Screenshots go to
  * test-results/smoke/. They show settled screens: Home is opened afresh
@@ -223,6 +224,26 @@ try {
     await page.locator('main h2', { hasText: section.title }).first().waitFor()
     await settled(`Settings → ${section.title}`)
     visited.push(`settings:${section.id}`)
+  }
+
+  // ── Settings → HMRC shows its Diagnostics and API log ───────────────────
+  step('Settings → HMRC: Diagnostics and API log')
+  await page.locator('[data-section="hmrc"]').click()
+  await page.locator('main h2', { hasText: 'HMRC' }).first().waitFor()
+  await settled('Settings → HMRC')
+  for (const [testId, name] of [
+    ['hmrc-diagnostics', 'settings-hmrc-diagnostics'],
+    ['hmrc-api-log', 'settings-hmrc-api-log']
+  ]) {
+    const view = page.getByTestId(testId)
+    try {
+      await view.waitFor({ timeout: 8_000 })
+      // Below the fold, the main panel scrolls the view to its top before the shot.
+      await view.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      await shot(name)
+    } catch {
+      problems.push(`Settings → HMRC didn’t draw its ${testId === 'hmrc-diagnostics' ? 'Diagnostics' : 'API log'}`)
+    }
   }
 
   // ── Settings → Appearance changes the theme ─────────────────────────────
