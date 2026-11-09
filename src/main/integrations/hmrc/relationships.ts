@@ -25,18 +25,29 @@
  *               row keeps its state and counts a failure.
  *   end         deauthorise() ends the relationship and records it.
  *
+ * Every change of a request's status and every check is passed to
+ * references (applyHmrcRelationship(), the owner of `agent_authorisations`;
+ * §26.1), and the client's assignee is told (`hmrc.authorisationChanged`,
+ * notices.ts; C8.6a) when a request is accepted, rejected or runs out, and
+ * when a check finds an active authorisation lost. A status that did not
+ * change tells nobody, and nor do the practice's own cancel and de-authorise.
+ *
  * The VRN, NINO, postcode and registration date are used only to build the
  * request to HMRC. No row and no log keeps them: a relationship keeps the
  * identifier's keyed fingerprint (field-crypto's HMAC, never a plain hash),
  * and the API log keeps the path template only (HmrcClient).
  */
+import type { Actor } from '@shared/domain/roles'
+import type { SystemActor } from '../../access/audit'
 import type { Db } from '../../db/connection'
 import { nowIso } from '../../db/sql'
+import { applyHmrcRelationship } from '../../references'
 import { fingerprintField } from '../../security/field-crypto'
 import { addDays, compareDates, todayInLondon } from '@shared/domain/dates'
 import type { HmrcEnvironment } from './config'
 import { getConnection, listConnections } from './connections'
 import { HmrcCallError } from './http/client'
+import { notifyAuthorisationChanged, relationshipChange, requestChange } from './notices'
 import {
   AgentAuthorisationError,
   INVITATION_STATUSES,
@@ -76,6 +87,8 @@ export interface RelationshipDeps {
   hmrc: AgentAuthorisationClient
   environment: HmrcEnvironment
   now?: () => Date
+  /** Who references records the change as; the system when left out (a poll). */
+  actor?: Actor | SystemActor | null
 }
 
 /** The options of one call; `clientId` is filled in from the input. */
@@ -287,6 +300,28 @@ function applyInvitation(db: Db, id: number, inv: Pick<Invitation, 'status' | 'c
   )
 }
 
+/**
+ * Passes a stored request's status, if it changed from `before` (null for a
+ * new row), to references, and tells the assignee when the request was
+ * accepted, rejected or ran out.
+ */
+function passOnRequest(d: RelationshipDeps, id: number, before: InvitationStatus | null, now: Date): void {
+  const row = invitationRow(d.db, id)
+  if (row === undefined) return
+  const after = asStatus(row.status)
+  if (before === after) return
+  const service = asService(row.service)
+  const agentType = asAgentType(row.agent_type)
+  applyHmrcRelationship(
+    d.db,
+    d.actor ?? null,
+    { kind: 'request', clientId: row.client_id, service, agentType, status: after, requestedOn: todayInLondon(new Date(row.created_at)), expiresOn: row.expires_on },
+    now
+  )
+  const change = requestChange(before, after)
+  if (change !== null) notifyAuthorisationChanged(d.db, { environment: d.environment, clientId: row.client_id, service, agentType, change, eventKey: `invitation:${row.id}`, expiresOn: row.expires_on }, now)
+}
+
 const isCode = (err: unknown, ...codes: AgentAuthorisationErrorCode[]): err is AgentAuthorisationError => err instanceof AgentAuthorisationError && codes.includes(err.code)
 
 /** Reads one request, or null when HMRC's answer could not be had (the row is then kept as it is). */
@@ -333,7 +368,10 @@ export async function requestAuthorisation(d: RelationshipDeps, i: RequestAuthor
   const at = nowIso(now)
   const known = invitationByHmrcId(d.db, d.environment, invitationId)
   if (known !== undefined) {
-    if (inv !== null) applyInvitation(d.db, known.id, inv, at)
+    if (inv !== null) {
+      applyInvitation(d.db, known.id, inv, at)
+      passOnRequest(d, known.id, asStatus(known.status), now)
+    }
     return { invitation: invitationView(invitationRow(d.db, known.id) as InvitationRow), recovered }
   }
   const r = d.db
@@ -354,7 +392,9 @@ export async function requestAuthorisation(d: RelationshipDeps, i: RequestAuthor
       at,
       at
     )
-  return { invitation: invitationView(invitationRow(d.db, Number(r.lastInsertRowid)) as InvitationRow), recovered }
+  const id = Number(r.lastInsertRowid)
+  passOnRequest(d, id, null, now)
+  return { invitation: invitationView(invitationRow(d.db, id) as InvitationRow), recovered }
 }
 
 export interface RefreshInvitationsResult {
@@ -388,6 +428,7 @@ export async function refreshInvitations(d: RelationshipDeps, connectionId: numb
         continue
       }
       applyInvitation(d.db, row.id, inv, at)
+      passOnRequest(d, row.id, asStatus(row.status), now)
       result.updated++
     }
     const pending = d.db
@@ -396,6 +437,7 @@ export async function refreshInvitations(d: RelationshipDeps, connectionId: numb
     for (const row of pending) {
       if (listed.has(row.invitation_id) || compareDates(row.expires_on, today) >= 0) continue
       applyInvitation(d.db, row.id, { status: 'expired', clientActionUrl: null, expiresOn: null }, at)
+      passOnRequest(d, row.id, 'pending', now)
       result.expired++
     }
   })()
@@ -419,11 +461,18 @@ export async function refreshInvitation(d: RelationshipDeps, id: number, o: Rela
   const account = accountOf(d, row.connection_id as number)
   try {
     const inv = await getInvitation(d.hmrc, account, row.invitation_id, { ...o, clientId: row.client_id })
-    applyInvitation(d.db, row.id, inv, nowIso(clock(d)))
+    const now = clock(d)
+    d.db.transaction(() => {
+      applyInvitation(d.db, row.id, inv, nowIso(now))
+      passOnRequest(d, row.id, asStatus(row.status), now)
+    })()
   } catch (err) {
     const now = clock(d)
     if (!isCode(err, 'INVITATION_NOT_FOUND') || row.status !== 'pending' || compareDates(row.expires_on, todayInLondon(now)) >= 0) throw err
-    applyInvitation(d.db, row.id, { status: 'expired', clientActionUrl: null, expiresOn: null }, nowIso(now))
+    d.db.transaction(() => {
+      applyInvitation(d.db, row.id, { status: 'expired', clientActionUrl: null, expiresOn: null }, nowIso(now))
+      passOnRequest(d, row.id, 'pending', now)
+    })()
   }
   return invitationView(invitationRow(d.db, row.id) as InvitationRow)
 }
@@ -441,11 +490,17 @@ export async function cancelAuthorisationRequest(d: RelationshipDeps, id: number
   } catch (err) {
     if (isCode(err, 'INVALID_INVITATION_STATUS')) {
       const inv = await tryGet(d, account, row.invitation_id, row.client_id, o)
-      if (inv !== null) applyInvitation(d.db, row.id, inv, nowIso(clock(d)))
+      if (inv !== null) {
+        const now = clock(d)
+        applyInvitation(d.db, row.id, inv, nowIso(now))
+        passOnRequest(d, row.id, asStatus(row.status), now)
+      }
     }
     throw err
   }
-  applyInvitation(d.db, row.id, { status: 'cancelled', clientActionUrl: null, expiresOn: null }, nowIso(clock(d)))
+  const now = clock(d)
+  applyInvitation(d.db, row.id, { status: 'cancelled', clientActionUrl: null, expiresOn: null }, nowIso(now))
+  passOnRequest(d, row.id, asStatus(row.status), now)
   return invitationView(invitationRow(d.db, row.id) as InvitationRow)
 }
 
@@ -539,7 +594,8 @@ export async function checkAuthorisation(d: RelationshipDeps, i: CheckAuthorisat
   for (const c of connections) answers.push(await askConnection(d, { connectionId: c.id, arn: c.arn }, i, o))
 
   const authorised = answers.find((a): a is Extract<ConnectionAnswer, { answer: 'authorised' }> => a.answer === 'authorised') ?? null
-  const at = nowIso(clock(d))
+  const now = clock(d)
+  const at = nowIso(now)
   d.db.transaction(() => {
     for (const a of answers) {
       const w: RowWrite =
@@ -557,12 +613,32 @@ export async function checkAuthorisation(d: RelationshipDeps, i: CheckAuthorisat
   })()
 
   const relationships = listClientRelationships(d.db, d.environment, i.clientId).filter((r) => r.service === i.facts.service)
-  if (authorised) return { state: 'ok', connectionId: authorised.connectionId, agentType: authorised.agentType, answers, relationships }
   const refused = answers.find((a): a is Extract<ConnectionAnswer, { answer: 'refused' }> => a.answer === 'refused')
-  if (refused) return { state: refused.state, connectionId: null, agentType: null, answers, relationships }
-  if (answers.some((a) => a.answer === 'not-authorised' || a.answer === 'forbidden')) return { state: 'not_authorised', connectionId: null, agentType: null, answers, relationships }
-  const failed = answers.find((a): a is Extract<ConnectionAnswer, { answer: 'failed' }> => a.answer === 'failed')
-  throw failed?.error ?? new Error('HMRC gave no answer about this client.')
+  let result: CheckAuthorisationResult
+  if (authorised) result = { state: 'ok', connectionId: authorised.connectionId, agentType: authorised.agentType, answers, relationships }
+  else if (refused) result = { state: refused.state, connectionId: null, agentType: null, answers, relationships }
+  else if (answers.some((a) => a.answer === 'not-authorised' || a.answer === 'forbidden')) result = { state: 'not_authorised', connectionId: null, agentType: null, answers, relationships }
+  else {
+    const failed = answers.find((a): a is Extract<ConnectionAnswer, { answer: 'failed' }> => a.answer === 'failed')
+    throw failed?.error ?? new Error('HMRC gave no answer about this client.')
+  }
+  passOnRelationship(d, i.clientId, i.facts.service, result, now)
+  return result
+}
+
+/**
+ * Passes the client's state for the service to references, and tells the
+ * assignee when an active authorisation was lost. For Income Tax not
+ * authorised, the agent type is left to references (the record that was
+ * active).
+ */
+function passOnRelationship(d: RelationshipDeps, clientId: number, service: AgentService, r: Pick<CheckAuthorisationResult, 'state' | 'agentType'>, now: Date): void {
+  const agentType: AgentType | null = r.agentType ?? (service === 'MTD-VAT' ? 'main' : null)
+  const applied = applyHmrcRelationship(d.db, d.actor ?? null, { kind: 'relationship', clientId, service, agentType, state: r.state }, now)
+  const change = relationshipChange(applied)
+  if (change === null) return
+  const lostType: AgentType = service === 'MTD-VAT' ? 'main' : applied.service === 'mtd_income_tax_supporting' ? 'supporting' : 'main'
+  notifyAuthorisationChanged(d.db, { environment: d.environment, clientId, service, agentType: lostType, change, eventKey: nowIso(now) }, now)
 }
 
 // ── De-authorising ──────────────────────────────────────────────────────────
@@ -578,12 +654,20 @@ export async function deauthorise(d: RelationshipDeps, i: DeauthoriseInput, o: R
   const account = accountOf(d, i.connectionId)
   const fp = identifierFingerprint(i.client)
   const result = await deauthoriseClient(d.hmrc, account, i.client, { ...o, clientId: i.clientId })
-  const at = nowIso(clock(d))
+  const now = clock(d)
+  const at = nowIso(now)
+  const agentType = agentTypeOf(i.client)
   d.db.transaction(() => {
     writeRelationship(d.db, d.environment, i.clientId, i.client.service, i.connectionId, fp, { state: 'not_authorised', agentType: null, good: true, errorCode: null }, at)
-    d.db
-      .prepare(`UPDATE hmrc_invitations SET status = 'deauthorised', updated_at = ? WHERE environment = ? AND client_id = ? AND service = ? AND connection_id = ? AND agent_type = ? AND status IN ('accepted', 'partialauth')`)
-      .run(at, d.environment, i.clientId, i.client.service, i.connectionId, agentTypeOf(i.client))
+    const ended = d.db
+      .prepare(`SELECT id, status FROM hmrc_invitations WHERE environment = ? AND client_id = ? AND service = ? AND connection_id = ? AND agent_type = ? AND status IN ('accepted', 'partialauth')`)
+      .all(d.environment, i.clientId, i.client.service, i.connectionId, agentType) as Array<{ id: number; status: string }>
+    for (const e of ended) {
+      d.db.prepare(`UPDATE hmrc_invitations SET status = 'deauthorised', updated_at = ? WHERE id = ?`).run(at, e.id)
+      passOnRequest(d, e.id, asStatus(e.status), now)
+    }
+    // The practice ended it: references records an active authorisation as removed, and nobody is told it was lost.
+    applyHmrcRelationship(d.db, d.actor ?? null, { kind: 'relationship', clientId: i.clientId, service: i.client.service, agentType, state: 'not_authorised' }, now)
   })()
   return result
 }
