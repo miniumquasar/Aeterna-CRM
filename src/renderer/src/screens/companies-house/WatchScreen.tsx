@@ -5,8 +5,8 @@
  * last seen, each with Open client, Update from Companies House and Open
  * Risk. Under OD-27 (a) it says how many clients differ from the register,
  * each with the Update dialog to bring the rest in. The Changes tab
- * (ChangesTab.tsx) lists what was noticed; the Not found tab comes with
- * P6.15b. Visual only: every
+ * (ChangesTab.tsx) lists what was noticed, and the Not found tab
+ * (NotFoundTab.tsx) the companies the check couldn't find. Visual only: every
  * call and action is in useWatch.ts. Owned by the integrations domain.
  */
 import { AlertTriangle, ArrowRight, History, Building2, ChevronDown, ChevronRight, CircleCheck, Radar, RefreshCw, SearchX, ShieldAlert } from 'lucide-react'
@@ -16,12 +16,14 @@ import { EmptyState, GlassBadge, GlassButton, GlassTable, Loading, LoadProblem, 
 import { formatCount, formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { ChangesTab } from './ChangesTab'
 import { RedFlags } from './kit'
+import { NotFoundTab } from './NotFoundTab'
 import { UpdateFromCompaniesHouseDialog } from './UpdateFromCompaniesHouseDialog'
 import { useWatch, type WatchReady, type WatchTab } from './useWatch'
 
 const TABS: readonly { id: WatchTab; label: string; icon: typeof AlertTriangle }[] = [
   { id: 'flags', label: 'Red flags', icon: AlertTriangle },
-  { id: 'changes', label: 'Changes', icon: History }
+  { id: 'changes', label: 'Changes', icon: History },
+  { id: 'notFound', label: 'Not found', icon: SearchX }
 ]
 
 export default function WatchScreen(): JSX.Element {
@@ -61,7 +63,13 @@ export default function WatchScreen(): JSX.Element {
         <Summary w={w} />
         <Differing w={w} />
         <Tabs tabs={TABS} value={w.tab} onChange={(id) => w.setTab(id as WatchTab)} label="Companies House watch">
-          {w.tab === 'changes' ? <ChangesTab changes={w.changes} openClient={w.openClient} /> : <FlagsTab w={w} />}
+          {w.tab === 'changes' ? (
+            <ChangesTab changes={w.changes} openClient={w.openClient} />
+          ) : w.tab === 'notFound' ? (
+            <NotFoundTab notFound={w.notFound} openRegisters={w.openRegisters} registerSearchUrl={w.registerSearchUrl} />
+          ) : (
+            <FlagsTab w={w} />
+          )}
         </Tabs>
       </div>
       {w.updating && <UpdateFromCompaniesHouseDialog clientId={w.updating.clientId} clientName={w.updating.clientName} onClose={w.closeUpdate} />}

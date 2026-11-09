@@ -10,7 +10,9 @@
  * tab, update the client from Companies House (the existing dialog), open
  * Risk; and the Changes tab (`companiesHouse.changes`, read only while the
  * tab is open, red flags first and then newest first, filtered by period,
- * red flags only, kind of change and client). Every call is here;
+ * red flags only, kind of change and client); and the Not found tab
+ * (`companiesHouse.notFoundList`, read while the tab is open), each with
+ * Open client on the Registers tab and Search the register. Every call is here;
  * WatchScreen.tsx only draws what this returns. Managers and partners see
  * every client, staff their own: main scopes the rows.
  *
@@ -20,15 +22,21 @@
 import { useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import { roleAtLeast } from '@shared/domain/roles'
-import { CH_CHANGE_CATEGORIES, CH_CHANGE_CATEGORY_LABELS, type ChChange, type ChChangeCategory, type ChDifferingClient, type ChFlaggedCompany, type ChWatchStatus } from '@shared/contracts/integrations'
+import { CH_CHANGE_CATEGORIES, CH_CHANGE_CATEGORY_LABELS, type ChChange, type ChChangeCategory, type ChDifferingClient, type ChFlaggedCompany, type ChNotFoundCompany, type ChWatchStatus } from '@shared/contracts/integrations'
 import { toast } from '@renderer/components/ui'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 
-/** The screen's tabs; the Not found tab comes with P6.15b. */
-export type WatchTab = 'flags' | 'changes'
+/** The screen's tabs. */
+export type WatchTab = 'flags' | 'changes' | 'notFound'
+
+/** The public register's company search, opened outside the app. */
+const REGISTER_SEARCH = 'https://find-and-update.company-information.service.gov.uk/search/companies?q='
+
+/** The companies the check couldn't find: read only while the Not found tab is open. */
+export type WatchNotFound = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | { state: 'ready'; rows: ChNotFoundCompany[] }
 
 /** How far back the Changes tab looks, in days (07 §16.2). "Today" is the last day, as on Activity → Today. */
 export const CHANGE_PERIODS = [
@@ -108,6 +116,11 @@ export interface WatchReady {
   startUpdate: (client: { id: number; name: string }) => void
   closeUpdate: () => void
   changes: WatchChanges
+  notFound: WatchNotFound
+  /** The client's Registers tab, where the company number is corrected. */
+  openRegisters: (clientId: number) => void
+  /** The public Companies House search for the client's name, to find the right number. */
+  registerSearchUrl: (clientName: string) => string
 }
 
 export type WatchState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | WatchReady
@@ -127,11 +140,13 @@ export function useWatch(): WatchState {
     { days: Number(filters.period), redFlagsOnly: filters.redFlagsOnly || undefined, category: filters.category, limit: 1000 },
     { enabled: tab === 'changes', placeholderData: keepPreviousData }
   )
+  const notFound = useApiQuery('companiesHouse.notFoundList', undefined, { enabled: tab === 'notFound' })
   const refresh = (): void => {
     void status.refetch()
     void flagged.refetch()
     void differing.refetch()
     if (tab === 'changes') void changes.refetch()
+    if (tab === 'notFound') void notFound.refetch()
   }
   useApiEvent('companiesHouse.changed', refresh)
   useApiEvent('companiesHouse.checkProgressed', () => void status.refetch())
@@ -182,7 +197,10 @@ export function useWatch(): WatchState {
         : changes.isError && !changes.data
           ? { state: 'error', error: changes.error, retry: () => void changes.refetch(), retrying: changes.isFetching }
           : { state: 'ready', rows: changeRows(changes.data ?? [], filters.client), refreshing: changes.isFetching }
-    }
+    },
+    notFound: notFound.isPending ? { state: 'loading' } : notFound.isError ? { state: 'error', error: notFound.error, retry: () => void notFound.refetch(), retrying: notFound.isFetching } : { state: 'ready', rows: notFound.data },
+    openRegisters: (clientId) => navigate('clientFile', { clientId, tab: 'registers' }),
+    registerSearchUrl: (clientName) => `${REGISTER_SEARCH}${encodeURIComponent(clientName)}`
   }
 }
 
