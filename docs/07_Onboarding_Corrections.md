@@ -880,7 +880,7 @@ Encoding follows KB §C5: US-ASCII, values percent-encoded and separators not, t
 
 ### 26.5 Environments
 
-Sandbox and production are two separate profiles: base URLs, credentials, connections and the data they bring. **Every HMRC table has an `environment` column**, every query filters on the current one, and switching (partner, re-auth) never shows sandbox data as real. Every HMRC screen shows the environment badge and the connected agent services account. Test tools exist only in development builds and only against the sandbox (the `dev.firstUser` pattern, `src/main/ipc/auth.ts:58-59`).
+Sandbox and production are two separate profiles: base URLs, credentials, connections and the data they bring. **Every HMRC table has an `environment` column**, every query filters on the current one, and switching (partner, re-auth) never shows sandbox data as real. Every HMRC screen shows the environment badge and the connected agent services account. Test tools exist only in development builds and only against the sandbox (the `dev.firstUser` pattern, `src/main/ipc/auth.ts:58-59`); they are drawn at the end of Settings → HMRC (§30.1, *Sandbox tools*).
 
 ### 26.6 Data protection
 
@@ -1261,6 +1261,7 @@ Shadow mode for every client first (§29.4). Then `pilot` on 5 clients, then on 
 | Coverage | The tile of §29.7, with a link to the clients missing a latest or next period |
 | Diagnostics | **Test connection** (Hello World `/hello/world`, `/hello/application` and `/hello/user`), in both environments; **Check the fraud-prevention headers**: the local collector check in both environments, HMRC's Test API result in the sandbox only, and in production the link to the Developer Hub's *Fraud prevention* page (C13.8); deprecation notices with their dates; requests and 429s today |
 | API log | Filterable list (date, API, status, error code, client); export (allowed while read-only) |
+| Sandbox tools | A copy run from source only, partners only, against the sandbox only (§26.5, §30.7): last in the section, after the API log, the test scenario picker, **Create test user** and answering an authorisation request as the client would (`SandboxToolsView`, P8.18c; placed by P8.18f). An installed copy draws nothing here and calls nothing |
 | Loading / empty / error | "Reading the HMRC connection…"; "Not connected to HMRC" with what connecting gives and what it needs (an agent services account, a partner); `LoadProblem` "The HMRC settings couldn't be read" with Try again |
 
 ### 30.2 Client file → HMRC tab (`clientFile { tab: 'hmrc' }`; staff for their own clients)
