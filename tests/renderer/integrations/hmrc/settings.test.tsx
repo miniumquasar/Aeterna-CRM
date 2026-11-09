@@ -83,8 +83,8 @@ describe('the HMRC section in Settings', () => {
     const fake = bridge({ 'hmrcConnection.status': () => (fail ? refuse('unavailable', 'The database is busy.') : ok(status())) })
     const user = userEvent.setup()
     renderWithApp(<HmrcSection />)
-    const alert = within(await screen.findByRole('alert'))
-    expect(alert.getByText('The HMRC settings couldn’t be read')).toBeTruthy()
+    // The Diagnostics and API log below say their own channels aren't answered here, each in an alert of its own.
+    const alert = within((await screen.findByText('The HMRC settings couldn’t be read')).closest('[role="alert"]') as HTMLElement)
     expect(alert.getByText('The database is busy.')).toBeTruthy()
     fail = false
     await user.click(alert.getByRole('button', { name: 'Try again' }))

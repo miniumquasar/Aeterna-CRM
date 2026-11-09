@@ -6227,12 +6227,22 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 - [ ] P8.17b Place the Diagnostics and API log views in Settings → HMRC
   - Why: C7.17; 07 §30.1 (*Diagnostics*, *API log*; section `hmrc`, managers and partners); a follow-up from P8.17 and P8.17a (batch 7): `DiagnosticsView` and `ApiLogView`, with `useHmrcDiagnostics()` and `useHmrcApiLog()` (`src/renderer/src/screens/hmrc/settings/`), are built and tested but drawn nowhere, because neither `HmrcSettingsView.tsx` nor `HmrcSection.tsx` was in P8.17's files.
-  - Files: `src/renderer/src/screens/settings/HmrcSection.tsx`, `tests/renderer/integrations/hmrc/diagnostics.test.tsx`, `e2e/smoke.mjs` (only if the views sit below its screenshot's fold)
+  - Files: `src/renderer/src/screens/settings/HmrcSection.tsx`, `tests/renderer/integrations/hmrc/diagnostics.test.tsx`, `tests/renderer/integrations/hmrc/settings.test.tsx` (the smoke shot is P8.17ba; see Split)
   - Depends on: P8.17a, P8.16a
-  - Acceptance: the thin `HmrcSection` draws `DiagnosticsView` from `useHmrcDiagnostics()` and `ApiLogView` from `useHmrcApiLog()` after `HmrcSettingsView`, in 07 §30.1's order, for managers and partners (the section's `minRole: 'manager'`, `src/renderer/src/screens/settings/sections.ts`); the container keeps no state of its own. The renderer test draws the section for a manager and for a partner and finds both views. `npm run smoke`, which visits every settings section (`e2e/smoke.mjs` step 4), reaches both views in Settings → HMRC and its screenshot shows them; if they are below the fold, the script scrolls to them (its third code file).
+  - Acceptance: the thin `HmrcSection` draws `DiagnosticsView` from `useHmrcDiagnostics()` and `ApiLogView` from `useHmrcApiLog()` after `HmrcSettingsView`, in 07 §30.1's order, for managers and partners (the section's `minRole: 'manager'`, `src/renderer/src/screens/settings/sections.ts`); the container keeps no state of its own. The renderer test draws the section for a manager and for a partner and finds both views. `npm run smoke`, which visits every settings section (`e2e/smoke.mjs` step 4), reaches Settings → HMRC with both views drawn and no console error; the screenshot that shows them is P8.17ba.
+  - Split: drawing the two views under the connection makes three alerts where `tests/renderer/integrations/hmrc/settings.test.tsx` found one when nothing answers their channels, so its retry test now picks the settings' own alert, and that file is this task's third; the smoke script's settings visit takes no screenshot of any section, so the shot of Settings → HMRC that shows both views is P8.17ba.
   - Verify: `npm test -- tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-settings-screen`
   - Commit: `feat(integrations): place the HMRC diagnostics and API log in Settings`
+
+- [ ] P8.17ba Show the HMRC diagnostics and API log in the smoke screenshots
+  - Why: C7.17; 07 §30.1; split from P8.17b: `e2e/smoke.mjs` step 4 visits every settings section but screenshots none, so nothing shows that Settings → HMRC draws Diagnostics and the API log in the built app.
+  - Files: `e2e/smoke.mjs`
+  - Depends on: P8.17b
+  - Acceptance: after its visit of every settings section, `npm run smoke` opens Settings → HMRC, waits for `hmrc-diagnostics` and `hmrc-api-log` and for the section to settle, and saves a screenshot with each in view (scrolling the main panel to them when they are below the fold, for example `settings-hmrc-diagnostics.png` and `settings-hmrc-api-log.png` in `test-results/smoke/`); a view that never appears is a smoke problem, not a skipped shot.
+  - Verify: `npm run smoke`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/hmrc-settings-screen`
+  - Commit: `test(integrations): show the HMRC diagnostics and API log in the smoke screenshots`
 
 - [x] P8.18 Add the sandbox tool clients — 75f4476
   - Why: C7.18; 07 §26.2 item 5, §26.5
