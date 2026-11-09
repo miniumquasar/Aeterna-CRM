@@ -5,5 +5,6 @@
  */
 import type { Migration } from '../../migrate'
 import { migration0801Comms } from './0801_comms'
+import { migration0802HmrcAuthorisationTemplate } from './0802_hmrc_authorisation_template'
 
-export const commsMigrations: readonly Migration[] = [migration0801Comms]
+export const commsMigrations: readonly Migration[] = [migration0801Comms, migration0802HmrcAuthorisationTemplate]

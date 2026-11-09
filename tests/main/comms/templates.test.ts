@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE, MERGE_FIELDS, MERGE_VALUE_KEYS, defaultTemplate, isMergeKey, placeholdersIn } from '@shared/contracts/comms'
+import { BUILT_IN_TEMPLATES, DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE, MERGE_FIELDS, MERGE_VALUE_KEYS, defaultTemplate, isMergeKey, placeholdersIn } from '@shared/contracts/comms'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { ensureDefaultTemplates, templateForDeadline } from '@main/records/comms/templates'
 import { manager, practice, staff, type Practice } from './helpers'
@@ -16,7 +16,9 @@ describe('templates', () => {
 
   it('starts with the built-in templates, a Fee Payment Reminder among them, which reset rather than delete', async () => {
     const list = await p.ok('staff', 'templates.list', undefined)
-    expect(list.map((t) => t.key).sort()).toEqual(DEFAULT_TEMPLATES.map((t) => t.key).sort())
+    // 0801's templates and the HMRC authorisation request 0802 seeds, every one built in.
+    expect(list.map((t) => t.key).sort()).toEqual(BUILT_IN_TEMPLATES.map((t) => t.key).sort())
+    expect(list.every((t) => t.builtIn)).toBe(true)
     const fee = list.find((t) => t.key === 'fee_payment_reminder')!
     expect(fee).toMatchObject({ name: 'Fee Payment Reminder', builtIn: true, changed: false, channel: 'both' })
     expect(fee.placeholders).toContain('{invoice_number}')
@@ -157,7 +159,10 @@ describe('templates', () => {
     expect((await p.refused('staff', 'templates.merge', { clientId: alder, ...own, values: { hmrc_authorisation_link: 'javascript:alert(1)' } })).field).toBe('values')
     expect((await p.refused('staff', 'templates.merge', { clientId: alder, ...own, values: { hmrc_authorisation_expires_on: '2026-02-30' } })).field).toBe('values')
 
-    // Once a database holds it (its own migration seeds it), templates.merge fills it by key and templates.reset puts this wording back.
+    // Its own migration (0802) seeds it, built in and unchanged; a database that has lost it gets it back from templates.reset.
+    const seeded = (await p.ok('staff', 'templates.list', undefined)).find((t) => t.key === 'hmrc_authorisation_request')
+    expect(seeded).toMatchObject({ name: HMRC_AUTHORISATION_TEMPLATE.name, channel: 'email', builtIn: true, changed: false, subject: HMRC_AUTHORISATION_TEMPLATE.subject, body: HMRC_AUTHORISATION_TEMPLATE.body })
+    p.db.prepare("DELETE FROM email_templates WHERE key = 'hmrc_authorisation_request'").run()
     const first = await p.ok('manager', 'templates.reset', { key: 'hmrc_authorisation_request' })
     expect(first).toMatchObject({ key: 'hmrc_authorisation_request', builtIn: true, changed: false, subject: HMRC_AUTHORISATION_TEMPLATE.subject, body: HMRC_AUTHORISATION_TEMPLATE.body })
     expect((await p.ok('staff', 'templates.merge', { clientId: alder, templateKey: 'hmrc_authorisation_request', values })).body).toBe(m.body)

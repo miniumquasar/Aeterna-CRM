@@ -172,7 +172,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0502_tax_year_rule`, `0503_deadline_historic` (folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+2 triggers on `tax_year`) and `hmrc_submission_log` (+2 triggers on `tax_year`) in 0502; `deadlines` (+`historic`, 1 partial index) in 0503 |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
-| comms | 0800–0899 | `0800_comms/` | `0801_comms` | `communications`, `email_templates` (seeded), `documents` | — |
+| comms | 0800–0899 | `0800_comms/` | `0801_comms`, `0802_hmrc_authorisation_template` | `communications`, `email_templates` (seeded), `documents` | `email_templates` (seeds the built-in `hmrc_authorisation_request` in 0802) |
 | references | 0900–0999 | `0900_references/` | `0901_references` | `practice_identifiers`, `client_identifiers`, `agent_authorisations`, `vault_keys`, `credential_consents`, `credential_vault`, `credential_secrets` | — |
 | import | 1000–1099 | `1000_import/` | `1001_import`, `1002_plan_date_check` | `import_batches`, `import_links`, `import_changes` | `import_batches` (+2 triggers on `plan_date` in 1002) |
 | insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102) |
@@ -1659,9 +1659,9 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Practice templates with merge fields, including the built-in ones. The built-in templates are seeded by 0801 from `DEFAULT_TEMPLATES` (`src/shared/contracts/comms.ts`) with `built_in = 1`; they can be reset, not deleted. 0801 is left as released (OD-59 (b)); `tests/main/schema.test.ts` pins its seed against `tests/fixtures/email-templates-0801.json` (§3.4, GAP-SC-02). |
+| Purpose | Practice templates with merge fields, including the built-in ones. The built-in templates are seeded by 0801 from `DEFAULT_TEMPLATES` (`src/shared/contracts/comms.ts`) with `built_in = 1`; they can be reset, not deleted. 0801 is left as released (OD-59 (b)); `tests/main/schema.test.ts` pins its seed against `tests/fixtures/email-templates-0801.json` (§3.4, GAP-SC-02). `0802_hmrc_authorisation_template` adds one more built-in row, `hmrc_authorisation_request` ("HMRC authorisation request", channel `email`), the message that sends a client the link to authorise the practice with HMRC (07 §30.4). Its key, name, channel, subject and body are written out in the migration, not imported (§4.3 rule 7), and match `HMRC_AUTHORISATION_TEMPLATE` in the contract, which `templates.reset` puts back; a database that already has a template with that key keeps it as it is (`ON CONFLICT(key) DO NOTHING`). `ensureDefaultTemplates` adds only 0801's set. |
 | Grain | One row per template. |
-| Created by | `0801_comms` (`src/main/db/migrations/0800_comms/0801_comms.ts`) |
+| Created by | `0801_comms` (`src/main/db/migrations/0800_comms/0801_comms.ts`); `0802_hmrc_authorisation_template` seeds one more row |
 | Owning domain | comms |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
