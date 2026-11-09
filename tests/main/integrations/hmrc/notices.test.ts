@@ -2,7 +2,10 @@
  * `hmrc.deprecation` (P8.11a; 07 §28, §30.6): a captured `Deprecation` or
  * `Sunset` header tells partners once per API version. `hmrc.authorisationChanged`
  * (P8.26a; §30.6): the client's assignee is told when a request is accepted,
- * rejected or runs out, and when an authorisation is lost. A fake HTTP layer
+ * rejected or runs out, and when an authorisation is lost. `hmrc.vatPrompt`
+ * (P8.44a; §30.6, KB §E6): the assignee is told of a return due with points
+ * at stake and of a payment 3, 15 and 30 days late, once per obligation (or
+ * liability) and case, from rows the test writes. A fake HTTP layer
  * plays HMRC's API host and the fraud headers come from a fake header set;
  * nothing reaches HMRC.
  */
@@ -17,12 +20,14 @@ import type { AgentClient } from '../../../../src/main/integrations/hmrc/apis/ag
 import {
   AUTHORISATION_CHANGED_KIND,
   DEPRECATION_KIND,
+  VAT_PROMPT_KIND,
   HMRC_API_NAMES,
   deprecationKey,
   deprecationWords,
   headerDate,
   notifyAuthorisationChanged,
   notifyDeprecation,
+  notifyVatPrompts,
   relationshipChange,
   requestChange
 } from '../../../../src/main/integrations/hmrc/notices'
@@ -383,5 +388,161 @@ describe('hmrc.authorisationChanged', () => {
     expect(notifyAuthorisationChanged(db, e, now())).toBe(false)
     expect(notifyAuthorisationChanged(db, { ...e, clientId: 9999 }, now())).toBe(false)
     expect(changed()).toHaveLength(1)
+  })
+})
+
+// ── hmrc.vatPrompt ──────────────────────────────────────────────────────────
+
+describe('hmrc.vatPrompt', () => {
+  const STAFF = 3
+  const PERIOD_KEY = '26C3'
+  let clientId: number
+  const at = (iso: string): Date => new Date(`${iso}T10:00:00.000Z`)
+  const prompts = (): Array<Record<string, unknown>> =>
+    db
+      .prepare('SELECT audience, recipient_id, severity, title, body, subject_key, dedupe_key, client_id, route, route_params, done_reason FROM notifications WHERE kind = ? ORDER BY id')
+      .all(VAT_PROMPT_KIND) as Array<Record<string, unknown>>
+  const open = (): unknown[] => prompts().filter((n) => n.done_reason === null).map((n) => n.dedupe_key)
+
+  function obligation(o: { start: string; end: string; due: string; status?: 'open' | 'fulfilled'; key?: string; environment?: string }): number {
+    const received = o.status === 'fulfilled' ? o.due : null
+    return Number(
+      db
+        .prepare(
+          "INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, received_on, period_key, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z')"
+        )
+        .run(o.environment ?? 'production', clientId, o.start, o.end, o.due, o.status ?? 'open', received, o.key ?? PERIOD_KEY).lastInsertRowid
+    )
+  }
+  function liability(l: { due: string; outstanding: number; charge?: string }): number {
+    return Number(
+      db
+        .prepare("INSERT INTO vat_liabilities (environment, client_id, period_start, period_end, charge_type, original_pence, outstanding_pence, due_date) VALUES ('production', ?, '2026-04-01', '2026-06-30', ?, ?, ?, ?)")
+        .run(clientId, l.charge ?? 'VAT Return Debit Charge', l.outstanding, l.outstanding, l.due).lastInsertRowid
+    )
+  }
+  const points = (active: number, threshold: number | null): void => {
+    db.prepare("INSERT INTO vat_penalties (environment, client_id, active_points, threshold) VALUES ('production', ?, ?, ?)").run(clientId, active, threshold)
+  }
+
+  beforeEach(() => {
+    clientId = addClient(db, { name: 'Acme Trading Ltd', assignedTo: STAFF })
+  })
+
+  it('a return due with points at stake tells the assignee once; a second run sends nothing', () => {
+    const id = obligation({ start: '2026-07-01', end: '2026-09-30', due: '2026-11-10' })
+    points(3, 4)
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-08'))).toEqual({ raised: 1, closed: 0 })
+    expect(prompts()).toEqual([
+      {
+        audience: null,
+        recipient_id: STAFF,
+        severity: 'danger',
+        title: 'Acme Trading Ltd: VAT return due in 2 days',
+        body: expect.stringContaining('Sent late, it brings the client to 4 of 4 points and a £200 penalty.'),
+        subject_key: `hmrc.vatPrompt:production:${clientId}:obligation:${id}`,
+        dedupe_key: `hmrc.vatPrompt:production:${clientId}:obligation:${id}:return_due_points_at_stake`,
+        client_id: clientId,
+        route: 'clientFile',
+        route_params: JSON.stringify({ clientId, tab: 'hmrc' }),
+        done_reason: null
+      }
+    ])
+    // The same obligation and case again, the next day too: nothing new, and the words are not rewritten.
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-08'))).toEqual({ raised: 0, closed: 0 })
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-09'))).toEqual({ raised: 0, closed: 0 })
+    expect(prompts()).toHaveLength(1)
+    expect(prompts()[0].title).toBe('Acme Trading Ltd: VAT return due in 2 days')
+  })
+
+  it('a prompt read and dealt with is not raised again for the same obligation and case', () => {
+    const id = obligation({ start: '2026-07-01', end: '2026-09-30', due: '2026-11-10' })
+    notifyVatPrompts(db, 'production', clientId, at('2026-11-08'))
+    completeSubject(db, `hmrc.vatPrompt:production:${clientId}:obligation:${id}`, at('2026-11-08'))
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-09'))).toEqual({ raised: 0, closed: 0 })
+    expect(prompts()).toHaveLength(1)
+  })
+
+  it('each obligation is told on its own', () => {
+    obligation({ start: '2026-07-01', end: '2026-09-30', due: '2026-11-10', key: '26C3' })
+    obligation({ start: '2026-08-01', end: '2026-08-31', due: '2026-11-12', key: '26AH' })
+    // Not prompted: a period not yet ended, a return received, a period HMRC no longer returns.
+    obligation({ start: '2026-10-01', end: '2026-12-31', due: '2027-02-07', key: '26C4' })
+    obligation({ start: '2026-04-01', end: '2026-06-30', due: '2026-11-09', status: 'fulfilled', key: '26C2' })
+    const gone = obligation({ start: '2026-06-01', end: '2026-06-30', due: '2026-11-09', key: '26AF' })
+    db.prepare("UPDATE vat_obligations SET gone_since = '2026-11-02T00:00:00.000Z' WHERE id = ?").run(gone)
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-08'))).toEqual({ raised: 2, closed: 0 })
+    expect(new Set(prompts().map((n) => n.subject_key)).size).toBe(2)
+  })
+
+  it('a payment 3, 15 and 30 days late is told once at each step, the later step replacing the earlier', () => {
+    const id = liability({ due: '2026-10-07', outstanding: 125_000 })
+    const subject = `hmrc.vatPrompt:production:${clientId}:liability:${id}`
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-10-09'))).toEqual({ raised: 0, closed: 0 })
+
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-10-10'))).toEqual({ raised: 1, closed: 0 })
+    expect(prompts()[0]).toMatchObject({ severity: 'warning', title: 'Acme Trading Ltd: VAT payment 3 days late', subject_key: subject })
+    expect(prompts()[0].body).toContain('£1,250.00 of VAT for 1 April 2026 to 30 June 2026 was due on 7 October 2026')
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-10-14'))).toEqual({ raised: 0, closed: 0 })
+
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-10-22'))).toEqual({ raised: 1, closed: 1 })
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-10-30'))).toEqual({ raised: 0, closed: 0 })
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-06'))).toEqual({ raised: 1, closed: 1 })
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-20'))).toEqual({ raised: 0, closed: 0 })
+
+    expect(prompts().map((n) => [n.dedupe_key, n.severity, n.done_reason])).toEqual([
+      [`${subject}:payment_3_days_late`, 'warning', 'expired'],
+      [`${subject}:payment_15_days_late`, 'danger', 'expired'],
+      [`${subject}:payment_30_days_late`, 'danger', null]
+    ])
+  })
+
+  it('a run that starts late tells only the step reached, and paying closes the notice', () => {
+    const id = liability({ due: '2026-10-07', outstanding: 50_000 })
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-10-25'))).toEqual({ raised: 1, closed: 0 })
+    expect(open()).toEqual([`hmrc.vatPrompt:production:${clientId}:liability:${id}:payment_15_days_late`])
+    db.prepare('UPDATE vat_liabilities SET outstanding_pence = 0 WHERE id = ?').run(id)
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-10-26'))).toEqual({ raised: 0, closed: 1 })
+    expect(prompts().map((n) => n.done_reason)).toEqual(['dealt_with'])
+    // Still paid at day 30: nothing.
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-06'))).toEqual({ raised: 0, closed: 0 })
+  })
+
+  it('a return received closes its notice', () => {
+    const id = obligation({ start: '2026-07-01', end: '2026-09-30', due: '2026-11-10' })
+    notifyVatPrompts(db, 'production', clientId, at('2026-11-08'))
+    db.prepare("UPDATE vat_obligations SET status = 'fulfilled', received_on = '2026-11-08' WHERE id = ?").run(id)
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-08'))).toEqual({ raised: 0, closed: 1 })
+    expect(open()).toEqual([])
+  })
+
+  it('a penalty or interest charge gets no payment prompt', () => {
+    liability({ due: '2026-10-07', outstanding: 20_000, charge: 'VAT Late Payment Penalty' })
+    liability({ due: '2026-10-07', outstanding: 1_500, charge: 'VAT Return Interest' })
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-10-25'))).toEqual({ raised: 0, closed: 0 })
+  })
+
+  it('tells managers when nobody looks after the client, and keeps each environment apart', () => {
+    db.prepare('UPDATE clients SET assigned_to = NULL WHERE id = ?').run(clientId)
+    obligation({ start: '2026-07-01', end: '2026-09-30', due: '2026-11-20', environment: 'sandbox' })
+    expect(notifyVatPrompts(db, 'production', clientId, at('2026-11-08'))).toEqual({ raised: 0, closed: 0 })
+    expect(notifyVatPrompts(db, 'sandbox', clientId, at('2026-11-08'))).toEqual({ raised: 1, closed: 0 })
+    expect(prompts().map((n) => [n.audience, n.recipient_id, n.severity])).toEqual([['managers', null, 'warning']])
+    expect(prompts()[0].body).toContain('(Seen in the sandbox.)')
+    expect(prompts()[0].body).toContain('Sent late, it earns a late-submission penalty point.')
+  })
+
+  it('does nothing for a client that does not exist', () => {
+    expect(notifyVatPrompts(db, 'production', 9999, at('2026-11-08'))).toEqual({ raised: 0, closed: 0 })
+  })
+
+  it('holds no VRN or period key', () => {
+    db.prepare("UPDATE clients SET vat_number = 'GB123456789' WHERE id = ?").run(clientId)
+    obligation({ start: '2026-07-01', end: '2026-09-30', due: '2026-11-10', key: '#001' })
+    liability({ due: '2026-10-07', outstanding: 125_000 })
+    notifyVatPrompts(db, 'production', clientId, at('2026-11-08'))
+    expect(prompts()).toHaveLength(2)
+    const text = JSON.stringify(db.prepare('SELECT * FROM notifications WHERE kind = ?').all(VAT_PROMPT_KIND))
+    for (const secret of ['123456789', '#001']) expect(text).not.toContain(secret)
   })
 })
