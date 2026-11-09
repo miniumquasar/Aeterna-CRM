@@ -3,14 +3,15 @@
  * line, the four tiles, Check every client company now and when it last
  * ran — and the Red flags tab, every watched company with a red flag as
  * last seen, each with Open client, Update from Companies House and Open
- * Risk. The Changes and Not found tabs come with P6.15. Visual only: every
+ * Risk. Under OD-27 (a) it says how many clients differ from the register,
+ * each with the Update dialog to bring the rest in. The Changes and Not found tabs come with P6.15. Visual only: every
  * call and action is in useWatch.ts. Owned by the integrations domain.
  */
-import { AlertTriangle, Building2, CircleCheck, Radar, RefreshCw, SearchX, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Building2, ChevronDown, ChevronRight, CircleCheck, Radar, RefreshCw, SearchX, ShieldAlert } from 'lucide-react'
 import type { ChFlaggedCompany } from '@shared/contracts/integrations'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { EmptyState, GlassBadge, GlassButton, GlassTable, Loading, LoadProblem, PageHeader, Reference, StatTile, Tabs, type Column } from '@renderer/components/ui'
-import { formatCount, formatDate, formatDateTime } from '@renderer/lib/format'
+import { formatCount, formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { RedFlags } from './kit'
 import { UpdateFromCompaniesHouseDialog } from './UpdateFromCompaniesHouseDialog'
 import { useWatch, type WatchReady } from './useWatch'
@@ -52,6 +53,7 @@ export default function WatchScreen(): JSX.Element {
       {header}
       <div className="flex flex-col gap-[var(--gap-section)]">
         <Summary w={w} />
+        <Differing w={w} />
         <Tabs tabs={TABS} value="flags" onChange={() => undefined} label="Companies House watch">
           <FlagsTab w={w} />
         </Tabs>
@@ -89,6 +91,63 @@ function Summary({ w }: { w: WatchReady }): JSX.Element {
         Last check: {s.lastRun ? `${formatDateTime(s.lastRun.finishedAt)}${s.lastRun.stoppedBecause ? ` (stopped: ${s.lastRun.stoppedBecause})` : ''}` : 'not yet run'}
         {w.canChange && w.checkBlocked && !s.running ? ` · ${w.checkBlocked}` : ''}
       </p>
+    </section>
+  )
+}
+
+/** OD-27 (a): "n clients differ from the register", and under it each client with what differs and the Update dialog. */
+function Differing({ w }: { w: WatchReady }): JSX.Element | null {
+  const d = w.differing
+  if (d.state === 'loading') return null
+  if (d.state === 'error')
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-[13px] text-danger" role="alert">
+        The clients that differ from the register couldn’t be read.
+        <GlassButton size="sm" variant="ghost" onClick={d.retry} loading={d.retrying}>
+          Try again
+        </GlassButton>
+      </p>
+    )
+  if (!d.rows.length) return null
+  return (
+    <section aria-labelledby="ch-differing-heading" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <p id="ch-differing-heading" className="text-[13px] text-fg" data-testid="ch-watch-differing">
+          {plural(d.rows.length, 'client differs', 'clients differ')} from the register as last seen. The daily check brings in only the company status; the rest is brought in client by client.
+        </p>
+        <GlassButton size="sm" variant="ghost" icon={w.differingShown ? ChevronDown : ChevronRight} onClick={w.toggleDiffering} aria-expanded={w.differingShown}>
+          {w.differingShown ? 'Hide them' : 'Show them'}
+        </GlassButton>
+      </div>
+      {w.differingShown && (
+        <ul className="glass divide-y divide-line/10 rounded-2xl px-4" aria-label="Clients that differ from the register">
+          {d.rows.map((r) => (
+            <li key={r.client.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3 text-sm">
+              <span className="flex w-56 shrink-0 flex-col">
+                <span className="font-medium text-fg">{r.client.name}</span>
+                <Reference className="text-xs text-fg-muted">
+                  {r.client.code} · {r.companyNumber}
+                </Reference>
+              </span>
+              <ul className="min-w-0 flex-1 space-y-1">
+                {r.fields.map((f) => (
+                  <li key={f.field} className="flex flex-wrap items-center gap-1.5 text-[13px]">
+                    <span className="font-medium text-fg">{f.label}:</span>
+                    <span className="text-fg-muted">{f.from ?? 'not set'}</span>
+                    <ArrowRight size={12} aria-label="becomes" className="text-fg-subtle" />
+                    <span className="text-fg">{f.to ?? 'not given'}</span>
+                  </li>
+                ))}
+              </ul>
+              {w.canChange && (
+                <WriteButton size="sm" variant="ghost" onClick={() => w.startUpdate(r.client)} aria-label={`Update ${r.client.name} from Companies House`}>
+                  Update from Companies House
+                </WriteButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -131,7 +190,7 @@ function FlagsTab({ w }: { w: WatchReady }): JSX.Element {
             Open client
           </GlassButton>
           {w.canChange && (
-            <WriteButton size="sm" variant="ghost" onClick={() => w.startUpdate(r)} aria-label={`Update ${r.client.name} from Companies House`}>
+            <WriteButton size="sm" variant="ghost" onClick={() => w.startUpdate(r.client)} aria-label={`Update ${r.client.name} from Companies House`}>
               Update from Companies House
             </WriteButton>
           )}

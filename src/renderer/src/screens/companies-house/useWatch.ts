@@ -3,9 +3,12 @@
  * watch stands (`companiesHouse.status`: the status line, the four tiles,
  * the last check), the companies with a red flag as last seen
  * (`companiesHouse.flagged`), Check every client company now (the same
- * `companiesHouse.checkNow` as Settings → Companies House), and the row
- * actions: open the client's Companies House tab, update the client from
- * Companies House (the existing dialog), open Risk. Every call is here;
+ * `companiesHouse.checkNow` as Settings → Companies House), the clients
+ * whose record differs from the register as last seen
+ * (`companiesHouse.differing`; OD-27 (a): the check brings in only the
+ * company status), and the row actions: open the client's Companies House
+ * tab, update the client from Companies House (the existing dialog), open
+ * Risk. Every call is here;
  * WatchScreen.tsx only draws what this returns. Managers and partners see
  * every client, staff their own: main scopes the rows.
  *
@@ -14,7 +17,7 @@
  */
 import { useState } from 'react'
 import { roleAtLeast } from '@shared/domain/roles'
-import type { ChFlaggedCompany, ChWatchStatus } from '@shared/contracts/integrations'
+import type { ChDifferingClient, ChFlaggedCompany, ChWatchStatus } from '@shared/contracts/integrations'
 import { toast } from '@renderer/components/ui'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
@@ -29,6 +32,9 @@ export interface WatchUpdating {
   clientId: number
   clientName: string
 }
+
+/** The clients that differ from the register: read on its own, so a failure doesn't hide the rest of the screen. */
+export type WatchDiffering = { state: 'loading' } | { state: 'error'; retry: () => void; retrying: boolean } | { state: 'ready'; rows: ChDifferingClient[] }
 
 export interface WatchReady {
   state: 'ready'
@@ -46,8 +52,12 @@ export interface WatchReady {
   /** The client's Companies House tab. */
   openClient: (clientId: number) => void
   openRisk: () => void
+  differing: WatchDiffering
+  /** The differing clients are listed under their count. */
+  differingShown: boolean
+  toggleDiffering: () => void
   updating: WatchUpdating | null
-  startUpdate: (row: ChFlaggedCompany) => void
+  startUpdate: (client: { id: number; name: string }) => void
   closeUpdate: () => void
 }
 
@@ -58,10 +68,13 @@ export function useWatch(): WatchState {
   const canChange = roleAtLeast(actor?.role, 'manager')
   const status = useApiQuery('companiesHouse.status', undefined, { refetchInterval: (q) => (q.state.data?.running ? 2_000 : false) })
   const flagged = useApiQuery('companiesHouse.flagged', {})
+  const differing = useApiQuery('companiesHouse.differing', undefined)
   const [updating, setUpdating] = useState<WatchUpdating | null>(null)
+  const [differingShown, setDifferingShown] = useState(false)
   const refresh = (): void => {
     void status.refetch()
     void flagged.refetch()
+    void differing.refetch()
   }
   useApiEvent('companiesHouse.changed', refresh)
   useApiEvent('companiesHouse.checkProgressed', () => void status.refetch())
@@ -89,11 +102,15 @@ export function useWatch(): WatchState {
     refresh,
     openClient: (clientId) => navigate('clientFile', { clientId, tab: 'companiesHouse' }),
     openRisk: () => navigate('risk'),
+    differing: differing.isPending ? { state: 'loading' } : differing.isError ? { state: 'error', retry: () => void differing.refetch(), retrying: differing.isFetching } : { state: 'ready', rows: differing.data },
+    differingShown,
+    toggleDiffering: () => setDifferingShown((v) => !v),
     updating,
-    startUpdate: (row) => setUpdating({ clientId: row.client.id, clientName: row.client.name }),
+    startUpdate: (client) => setUpdating({ clientId: client.id, clientName: client.name }),
     closeUpdate: () => {
       setUpdating(null)
       void flagged.refetch()
+      void differing.refetch()
     }
   }
 }
