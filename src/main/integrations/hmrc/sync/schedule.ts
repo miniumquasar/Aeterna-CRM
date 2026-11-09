@@ -45,7 +45,11 @@
  *               completed look is more than 1 working day old, today counted
  *               only once the app has been open 2 hours; and more than 10%
  *               of fed clients amber, or a connection needing reconnecting,
- *               is stale too (§29.8). The notifications are P8.61's.
+ *               is stale too (§29.8).
+ *   notices     after every look it starts, a refused one included, the
+ *               schedule hands the result and the staleness to
+ *               notices.ts's notifyLookEnded() (P8.61, P8.61a): the
+ *               run-finished, held, reconnect and stale notifications.
  *
  *   history     the first connection's history (P8.60b): an hourly look
  *               with no client due, and not the first after start, reads
@@ -63,6 +67,7 @@ import type { DeadlineKind } from '@shared/domain/deadlines'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import type { Db } from '../../../db/connection'
 import type { HmrcEnvironment } from '../config'
+import { notifyLookEnded } from '../notices'
 import { lastCompletedRun, lastGoodSyncs } from './ledger'
 import { dueClients, type LookInput, type LookResult } from './service'
 
@@ -537,12 +542,26 @@ export class HmrcSyncSchedule {
       const db = this.deps.db()
       const environment = this.deps.environment(db)
       const i = input(db, environment)
-      return i === null ? null : await this.deps.look(db, environment, i)
+      if (i === null) return null
+      const r = await this.deps.look(db, environment, i)
+      this.tell(db, environment, r)
+      return r
     } catch (err) {
       this.deps.log?.error('The look at HMRC failed; it runs again at its next time.', err)
       return null
     } finally {
       this.busy = false
+    }
+  }
+
+  /** After a look, a refused one included: the sync's notices (notices.ts notifyLookEnded, P8.61a); a failure is logged, never the look's. */
+  private tell(db: Db, environment: HmrcEnvironment, r: LookResult): void {
+    if (this.deps.readOnly?.()) return
+    try {
+      const now = this.now()
+      notifyLookEnded(db, environment, r.runId, staleness(db, environment, now), now)
+    } catch (err) {
+      this.deps.log?.warn('The HMRC sync’s notifications couldn’t be sent; they are tried again after the next look.', err)
     }
   }
 

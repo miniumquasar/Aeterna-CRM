@@ -1,8 +1,8 @@
 /**
  * The HMRC sync's schedule (P8.60; 07 §27.4 the filing grace, §27.5, §26.7,
  * §28 "HMRC is slow to show a filing", §29.8 the staleness alarms; OD-66).
- * The first connection's history (P8.60b) runs real looks against a fake
- * fetch. Elsewhere the timers, the clock and the look are fakes; HMRC's answers are rows
+ * The first connection's history (P8.60b) and the notices after a look
+ * (P8.61a) run real looks against a fake fetch. Elsewhere the timers, the clock and the look are fakes; HMRC's answers are rows
  * written as the store would leave them, every VAT number made up. Nothing
  * here reaches HMRC.
  */
@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setSetting } from '@main/db/settings'
 import type { Db } from '@main/db/connection'
 import { INFORMATION_PATH, OBLIGATIONS_PATH, PENALTIES_PATH } from '@main/integrations/hmrc/apis/vat'
-import { saveConnection } from '@main/integrations/hmrc/connections'
+import { markNeedsReconnect, saveConnection } from '@main/integrations/hmrc/connections'
 import { FACT_KEYS, HMRC_ACTOR, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
 import { callsToday, closeRun, noTotals, openRun, writeClientResult, type SyncTrigger } from '@main/integrations/hmrc/sync/ledger'
 import { HISTORY_WINDOWS, HISTORY_WINDOW_DAYS, historyCalls, runLook, type LookInput, type LookResult, type SyncRequest, type SyncResponse } from '@main/integrations/hmrc/sync/service'
@@ -511,5 +511,87 @@ describe('the first connection’s history (P8.60b; §27.5)', () => {
     expect(r?.applied).toEqual([a])
     expect(calls.some((c) => c.query.status === 'O')).toBe(true)
     expect(historyKeys(a)).toEqual([])
+  })
+})
+
+describe('the notices after a look (P8.61a; §30.6)', () => {
+  let db: Db
+  let clock: number
+  let connection: number
+  let readOnly: boolean
+  const warnings: string[] = []
+
+  const now = (): Date => new Date(clock)
+  const fetch = async (r: SyncRequest): Promise<SyncResponse> => {
+    clock += 100
+    if (r.endpoint === OBLIGATIONS_PATH) return { body: JSON.stringify({ obligations: [] }) }
+    return { body: r.endpoint === INFORMATION_PATH ? 'null' : r.endpoint === PENALTIES_PATH ? '{}' : JSON.stringify({ liabilities: [], payments: [] }) }
+  }
+  const schedule = (look?: ScheduleDeps['look']): HmrcSyncSchedule =>
+    new HmrcSyncSchedule({
+      db: () => db,
+      environment: () => 'sandbox',
+      deviceId: () => 'device-1',
+      now,
+      readOnly: () => readOnly,
+      look: look ?? ((d, environment, input) => runLook({ db: d, environment, fetch, now, sleep: async (ms) => void (clock += ms), every: () => ({ stop: () => undefined }), pcName: 'PC-1', appVersion: '1.0.0' }, input)),
+      after: fakeTimers().after,
+      every: fakeTimers().every,
+      log: { warn: (m) => void warnings.push(m), error: () => undefined }
+    })
+  const notices = (kind: string): Array<{ audience: string | null; severity: string; title: string; done_at: string | null }> =>
+    db.prepare('SELECT audience, severity, title, done_at FROM notifications WHERE kind = ? ORDER BY id').all(kind) as Array<{
+      audience: string | null
+      severity: string
+      title: string
+      done_at: string | null
+    }>
+
+  beforeEach(() => {
+    db = createTestDb().db
+    clock = Date.parse('2026-11-09T09:00:00Z')
+    readOnly = false
+    warnings.length = 0
+    connection = saveConnection(db, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: now(), connectedBy: 1 }).id
+    const id = addClient(db, { code: 'N001' })
+    db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run('GB300000001', id)
+    db.prepare(
+      `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since) VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, 'ok', ?)`
+    ).run(id, connection, 'a'.repeat(64), now().toISOString())
+  })
+
+  it('a finished look tells managers, once', async () => {
+    const r = await schedule().tick()
+    expect(r).toMatchObject({ outcome: 'completed' })
+    expect(notices('hmrc.syncFinished')).toEqual([{ audience: 'managers', severity: 'info', title: 'HMRC sync done: 1 client, 0 changes', done_at: null }])
+    // An hour on, nobody is due: that look tells no one.
+    clock += 3_600_000
+    await schedule().syncNow()
+    expect(notices('hmrc.syncFinished')).toHaveLength(1)
+  })
+
+  it('a look refused because the connection needs reconnecting tells partners and managers, and raises the stale alarm', async () => {
+    markNeedsReconnect(db, connection, now())
+    const r = await schedule().tick()
+    expect(r).toMatchObject({ outcome: 'refused', runId: null })
+    expect(notices('hmrc.reconnect')).toEqual([{ audience: 'managers', severity: 'danger', title: 'Reconnect to HMRC', done_at: null }])
+    // A connection needing reconnecting is stale too (§29.8).
+    expect(notices('hmrc.stale')).toEqual([expect.objectContaining({ audience: 'managers', done_at: null })])
+    expect(notices('hmrc.syncFinished')).toEqual([])
+  })
+
+  it('tells nobody while read-only, or when no look started; a notice that fails never fails the look', async () => {
+    readOnly = true
+    expect(await schedule().tick()).toBeNull()
+    readOnly = false
+    expect(await schedule().afterFiling()).toBeNull()
+    expect(db.prepare('SELECT count(*) AS n FROM notifications').get()).toEqual({ n: 0 })
+    // A table the notices read is gone: they throw, and the look's result stands.
+    const r = await schedule(async () => {
+      db.exec('DROP TABLE hmrc_sync_client_results')
+      return { runId: 1, outcome: 'completed', stopReason: null, message: null, warning: null, totals: noTotals(), applied: [], held: [], putOff: [] }
+    }).tick()
+    expect(r).toMatchObject({ outcome: 'completed' })
+    expect(warnings).toEqual(['The HMRC sync’s notifications couldn’t be sent; they are tried again after the next look.'])
   })
 })
