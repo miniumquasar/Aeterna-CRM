@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `33079de`; the app's code is as at `238cc28` · **Last recorded pass:** 94, on `33079de` (the full check of `feat/hmrc-client-tab`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/date-check`, from the integration branch at `831be6d`; the app's code is as at `d721553` · **Last recorded pass:** 94, on `33079de` (the full check of `feat/hmrc-client-tab`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 43 of 83 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 44 of 83 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -44,7 +44,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 64 of 178 done |
-| **All** | | **170 of 758 done** |
+| **All** | | **171 of 758 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -173,7 +173,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 241 (131 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 241 (132 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -809,7 +809,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `fix(clients): stop offering a capital below zero`
   - Note: The member dialog's Capital account box takes no minus sign, so an amount below zero shows the box's own error before anything is sent, and the hint "Can be below zero" is gone; a capital saved below zero before OD-9 is shown as it is, with a hint that a new amount can't be below zero, and is saved unchanged (P1.40a). Gates on this tree: typecheck, lint, npm test 1,913 of 1,913, electron-vite build and smoke (50 route visits) pass; the member-dialog screenshot was not taken, as the batch was stopped for the week.
 
-- [ ] P1.40c Make `dateCheck()` refuse a month or day out of range
+- [x] P1.40c Make `dateCheck()` refuse a month or day out of range — d721553
   - Why: GAP-SC-17 (found in P1.37; reported again after batch 7). `dateCheck()` (`src/main/db/sql.ts:7-9`) builds `CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) = c))`. SQLite's `date()` is NULL for a value of the right shape whose month or day is out of range (`2024-13-01`, `2026-00-10`, `2026-01-32`), so the comparison is NULL, and a CHECK passes a NULL result: the impossible date is stored. (`2026-02-30` is refused today only because `date()` reads it as `2026-03-02`, which differs.) `date(c) IS c` is never NULL, so it refuses all of them. A data-integrity fix, so it is taken near the front of the shortest path to HMRC (OD-65), before more HMRC tables are made with the helper.
   - Files: `src/main/db/sql.ts`, `tests/main/schema.test.ts`, `src/main/db/migrations/1000_import/1002_plan_date_check.ts` (its header comment only; not released, `tests/fixtures/released-migrations.json`, so it may still change, `05_Schema.md` §4.3); `docs/05_Schema.md` §3.2 (*Civil date*) and GAP-SC-17 — the document edit is not a code file
   - Depends on: P1.37
@@ -817,6 +817,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/migrate.test.ts tests/main/migration-rules.test.ts tests/main/schema-generated.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/date-check`
   - Commit: `fix(db): refuse a month or day out of range in dateCheck()`
+  - Note: dateCheck() now compares date(c) IS c, never NULL, so a CHECK it builds refuses 2024-13-01, 2026-00-10 and 2026-01-32 as well as 2026-02-30; schema.test.ts holds it on a scratch table and on clients.vat_registered_on, and 05_Schema.md §3.2 and GAP-SC-17 say which databases have it. Gates on d721553: typecheck, lint, npm test 2,688 of 2,688, electron-vite build pass; smoke not run (no screen changed).
 
 - [ ] P1.40d Decide how the date columns 1.0.0's migrations made are covered, and record it
   - Why: GAP-SC-17; follows P1.40c. The practice's database was made by 1.0.0's migrations, which built 50 civil-date columns with the old `dateCheck()`: `0001_core` (6), `0201_licence` (3), `0410_client_registers` (8), `0501_compliance` (6), `0601_work` (6), `0701_aml_checks` (3), `0801_comms` (1), `0901_references` (13) and `1201_companies_house` (4) (``grep -rc "${dateCheck('" src/main/db/migrations``). Their CHECKs stay as made: a released migration is never edited (`CLAUDE.md`; `05_Schema.md` §4.3 rule 3), and SQLite can't change a CHECK without rebuilding the table. What was found when this task was filed: the value rules (P1.37 to P1.40b) don't cover these columns. Only `import_batches.plan_date` has triggers (`1002_plan_date_check`, which refuse a month 13 because they test `IS NOT 1`); P1.38 and P1.39 check tax years and P1.40 capital. The app's own checks do refuse such dates on the write paths read so far: the IPC input helpers `optionalDate` and `requiredDate` (`src/main/ipc/input.ts:88-99`) use `isCivilDate` (`src/shared/domain/dates.ts:53-66`), which refuses a month above 12 and a day of 0 or past the month's end; the import's `isDate` is `isCivilDate` (`src/main/import/core/normalise.ts:188`); the Companies House facts take a due date only when `parseCivilDate` reads it (`src/main/integrations/companies-house/facts.ts:87`); the licence's dates come from the signed key's day numbers (`dateFromDayNumber`, `src/main/licence/format.ts:135`), so they are always real. So no current write is known to store an impossible date; what is open is a writer not yet read, and any new one.
