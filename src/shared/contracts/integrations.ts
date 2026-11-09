@@ -685,6 +685,7 @@ export interface IntegrationsContract extends HmrcContract {
   'companiesHouse.changes': ChannelSpec<ChChangesQuery, ChChange[]>
   'companiesHouse.flagged': ChannelSpec<ChFlaggedQuery, ChFlaggedCompany[]>
   'companiesHouse.notFoundList': ChannelSpec<void, ChNotFoundCompany[]>
+  'companiesHouse.differing': ChannelSpec<void, ChDifferingClient[]>
   'companiesHouse.forClient': ChannelSpec<{ clientId: number }, ClientCompaniesHouse>
   'companiesHouse.preview': ChannelSpec<{ clientId: number }, ChUpdatePreview>
   'companiesHouse.applyToClient': ChannelSpec<ChApplyInput, ChApplyResult>
@@ -714,6 +715,7 @@ export const integrationsChannels = {
   'companiesHouse.changes': { kind: 'read' },
   'companiesHouse.flagged': { kind: 'read' },
   'companiesHouse.notFoundList': { kind: 'read' },
+  'companiesHouse.differing': { kind: 'read' },
   'companiesHouse.forClient': { kind: 'read' },
   'companiesHouse.preview': { kind: 'read' },
   'companiesHouse.applyToClient': { kind: 'write' },

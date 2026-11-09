@@ -33,7 +33,9 @@
  * too: each row names a client, so both are client-scoped, served to staff
  * for their own clients and to managers and partners for every client. The
  * company as last seen is written to ch_company_state as the daily check
- * writes it; nothing reaches Companies House.
+ * writes it; nothing reaches Companies House. So is the list of clients
+ * whose record differs from the register as last seen (P6.14b), from a
+ * stored profile.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -663,6 +665,21 @@ proveClientScoping({
   'companiesHouse.notFoundList': {
     arrange: (k) => {
       lastSeen(k, '09876543', { status: null, accountsOverdue: null, problem: 'Not found at Companies House' })
+      return undefined
+    },
+    shows: (rows, k) => rows.some((r) => r.client.id === k.clientId)
+  }
+})
+
+// ── The clients that differ from the register (P6.14b) ──────────────────────
+
+proveClientScoping({
+  'companiesHouse.differing': {
+    arrange: (k) => {
+      // The record holds no year end; the stored profile gives one, so the client differs.
+      const profile = { company_number: '01234567', company_name: 'MADE-UP TRADING LTD', company_status: 'active', accounts: { accounting_reference_date: { day: '31', month: '03' } } }
+      k.db.prepare('UPDATE clients SET company_number = ?, year_end_month = NULL, year_end_day = NULL WHERE id = ?').run('01234567', k.clientId)
+      k.db.prepare('INSERT OR REPLACE INTO ch_company_state (company_number, company_name, status, checked_at, problem, profile_json) VALUES (?, ?, ?, ?, NULL, ?)').run('01234567', 'MADE-UP TRADING LTD', 'active', k.now().toISOString(), JSON.stringify(profile))
       return undefined
     },
     shows: (rows, k) => rows.some((r) => r.client.id === k.clientId)
