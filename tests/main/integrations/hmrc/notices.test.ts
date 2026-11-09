@@ -1,6 +1,8 @@
 /**
  * `hmrc.deprecation` (P8.11a; 07 §28, §30.6): a captured `Deprecation` or
- * `Sunset` header tells partners once per API version. A fake HTTP layer
+ * `Sunset` header tells partners once per API version. `hmrc.authorisationChanged`
+ * (P8.26a; §30.6): the client's assignee is told when a request is accepted,
+ * rejected or runs out, and when an authorisation is lost. A fake HTTP layer
  * plays HMRC's API host and the fraud headers come from a fake header set;
  * nothing reaches HMRC.
  */
@@ -11,17 +13,31 @@ import { HMRC_APIS } from '../../../../src/main/integrations/hmrc/config'
 import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
 import { HmrcClient, type HmrcClientOptions } from '../../../../src/main/integrations/hmrc/http/client'
+import type { AgentClient } from '../../../../src/main/integrations/hmrc/apis/agent-authorisation'
 import {
+  AUTHORISATION_CHANGED_KIND,
   DEPRECATION_KIND,
   HMRC_API_NAMES,
   deprecationKey,
   deprecationWords,
   headerDate,
-  notifyDeprecation
+  notifyAuthorisationChanged,
+  notifyDeprecation,
+  relationshipChange,
+  requestChange
 } from '../../../../src/main/integrations/hmrc/notices'
 import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import type { HmrcResponse } from '../../../../src/main/integrations/hmrc/platform'
-import { createTestDb } from '../../../helpers/db'
+import {
+  cancelAuthorisationRequest,
+  checkAuthorisation,
+  deauthorise,
+  refreshInvitation,
+  refreshInvitations,
+  requestAuthorisation,
+  type RelationshipDeps
+} from '../../../../src/main/integrations/hmrc/relationships'
+import { addClient, createTestDb } from '../../../helpers/db'
 
 /** HMRC's answer to a read of a deprecated version: the fixture. */
 const DEPRECATED = {
@@ -179,5 +195,193 @@ describe('notifyDeprecation', () => {
 
   it('names every API the product calls', () => {
     expect(Object.keys(HMRC_API_NAMES).sort()).toEqual(Object.keys(HMRC_APIS).sort())
+  })
+})
+
+// ── hmrc.authorisationChanged ───────────────────────────────────────────────
+
+describe('hmrc.authorisationChanged', () => {
+  const ARN = 'AARN1234567'
+  const INV = 'CS5AK7O8FPC43'
+  const VRN = '101747696'
+  const NINO = 'PE938082C'
+  const POSTCODE = 'TS1 1PA'
+  const VAT: AgentClient = { service: 'MTD-VAT', vrn: VRN, vatRegistrationDate: '2007-05-18' }
+  const IT: AgentClient = { service: 'MTD-IT', nino: NINO, postcode: POSTCODE, agentType: 'main' }
+  const LINK = 'https://www.tax.service.gov.uk/agent-client-relationships/appoint-someone-to-deal-with-HMRC-for-you/12345678/agent-1/vat'
+  const STAFF = 3
+
+  const invitation = (status: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    _links: { self: { href: `/agents/${ARN}/invitations/${INV}` } },
+    created: '2026-11-08T10:00:00.000',
+    arn: ARN,
+    service: ['MTD-VAT'],
+    status,
+    agentType: 'main',
+    ...extra
+  })
+  const FIX = {
+    created: { status: 204, headers: { Location: `/agents/${ARN}/invitations/${INV}` } },
+    pending: { status: 200, body: invitation('Pending', { clientActionUrl: LINK, expiresOn: '2026-11-29T00:00:00.00' }) },
+    accepted: { status: 200, body: invitation('Accepted') },
+    rejected: { status: 200, body: invitation('Rejected') },
+    expired: { status: 200, body: invitation('Expired') },
+    noContent: { status: 204 },
+    relationshipNotFound: { status: 404, body: { code: 'RELATIONSHIP_NOT_FOUND', message: 'HMRC says no' } }
+  } satisfies Record<string, Reply>
+
+  let at: number
+  let clientId: number
+  const deps = (): RelationshipDeps => ({ db, hmrc: client(), environment: 'sandbox', now: () => new Date(at) })
+  const changed = (): Array<Record<string, unknown>> =>
+    db
+      .prepare('SELECT audience, recipient_id, kind, severity, title, body, subject_key, client_id, route, route_params FROM notifications WHERE kind = ? ORDER BY id')
+      .all(AUTHORISATION_CHANGED_KIND) as Array<Record<string, unknown>>
+  const record = (service = 'vat'): string | undefined =>
+    (db.prepare('SELECT status FROM agent_authorisations WHERE client_id = ? AND service = ?').get(clientId, service) as { status: string } | undefined)?.status
+  async function stored(): Promise<number> {
+    replies.push(FIX.created, FIX.pending)
+    return (await requestAuthorisation(deps(), { connectionId, clientId, facts: VAT })).invitation.id
+  }
+
+  beforeEach(() => {
+    at = Date.parse('2026-11-08T10:00:00.000Z')
+    clientId = addClient(db, { name: 'Acme Trading Ltd', assignedTo: STAFF })
+  })
+
+  it('a new request, and a poll that finds it still pending, tell nobody', async () => {
+    const id = await stored()
+    expect(record()).toBe('requested')
+    replies.push(FIX.pending)
+    await refreshInvitation(deps(), id)
+    replies.push({ status: 200, body: [invitation('Pending')] })
+    await refreshInvitations(deps(), connectionId)
+    expect(changed()).toEqual([])
+  })
+
+  it('an accepted request tells the assignee once, and records it on references', async () => {
+    const id = await stored()
+    replies.push(FIX.accepted)
+    await refreshInvitation(deps(), id)
+    expect(changed()).toEqual([
+      {
+        audience: null,
+        recipient_id: STAFF,
+        kind: 'hmrc.authorisationChanged',
+        severity: 'success',
+        title: 'Acme Trading Ltd: VAT authorisation accepted',
+        body: expect.stringContaining("Acme Trading Ltd accepted the practice's VAT authorisation request (in the sandbox)"),
+        subject_key: `hmrc.authorisationChanged:sandbox:${clientId}:MTD-VAT:main`,
+        client_id: clientId,
+        route: 'clientFile',
+        route_params: JSON.stringify({ clientId, tab: 'references' })
+      }
+    ])
+    expect(record()).toBe('active')
+    // HMRC says the same again, by the list or by the request: nothing new.
+    replies.push({ status: 200, body: [invitation('Accepted')] }, FIX.accepted)
+    await refreshInvitations(deps(), connectionId)
+    await refreshInvitation(deps(), id)
+    expect(changed()).toHaveLength(1)
+  })
+
+  it('a rejected request found by the poll tells the assignee', async () => {
+    await stored()
+    replies.push({ status: 200, body: [invitation('Rejected')] })
+    await refreshInvitations(deps(), connectionId)
+    expect(changed().map((n) => [n.recipient_id, n.severity, n.title])).toEqual([[STAFF, 'warning', 'Acme Trading Ltd: VAT authorisation turned down']])
+    expect(record()).toBe('not_requested')
+  })
+
+  it('a request HMRC says has expired, or that runs out unlisted, tells the assignee once each', async () => {
+    const first = await stored()
+    replies.push(FIX.expired)
+    await refreshInvitation(deps(), first)
+    expect(changed().map((n) => n.title)).toEqual(['Acme Trading Ltd: VAT authorisation request ran out'])
+    expect(changed()[0].body).toContain('ran out on 29 Nov 2026 without an answer')
+    expect(record()).toBe('expired')
+
+    // A second request, past its expiry and no longer in HMRC's list.
+    db.prepare("UPDATE hmrc_invitations SET invitation_id = 'OLD1' WHERE id = ?").run(first)
+    await stored()
+    at = Date.parse('2026-12-01T10:00:00.000Z')
+    replies.push({ status: 200, body: [] })
+    expect(await refreshInvitations(deps(), connectionId)).toMatchObject({ expired: 1 })
+    replies.push({ status: 200, body: [] })
+    await refreshInvitations(deps(), connectionId)
+    expect(changed()).toHaveLength(2)
+  })
+
+  it('an authorisation lost tells the assignee once; an unchanged check tells nobody', async () => {
+    replies.push(FIX.noContent, FIX.noContent)
+    await checkAuthorisation(deps(), { clientId, facts: VAT })
+    await checkAuthorisation(deps(), { clientId, facts: VAT })
+    expect(record()).toBe('active')
+    expect(changed()).toEqual([])
+
+    at += 60_000
+    replies.push(FIX.relationshipNotFound, FIX.relationshipNotFound)
+    await checkAuthorisation(deps(), { clientId, facts: VAT })
+    at += 60_000
+    await checkAuthorisation(deps(), { clientId, facts: VAT })
+    expect(record()).toBe('removed')
+    expect(changed().map((n) => [n.recipient_id, n.title])).toEqual([[STAFF, 'Acme Trading Ltd: VAT authorisation lost']])
+  })
+
+  it('an Income Tax authorisation lost names the agent type that was active', async () => {
+    replies.push(FIX.relationshipNotFound, FIX.noContent)
+    await checkAuthorisation(deps(), { clientId, facts: IT })
+    expect(record('mtd_income_tax_supporting')).toBe('active')
+    replies.push(FIX.relationshipNotFound, FIX.relationshipNotFound)
+    await checkAuthorisation(deps(), { clientId, facts: IT })
+    expect(changed().map((n) => n.title)).toEqual(['Acme Trading Ltd: Income Tax (supporting agent) authorisation lost'])
+  })
+
+  it('the practice’s own cancel and de-authorise tell nobody', async () => {
+    const id = await stored()
+    replies.push(FIX.noContent)
+    await cancelAuthorisationRequest(deps(), id)
+    replies.push(FIX.noContent, FIX.noContent)
+    await checkAuthorisation(deps(), { clientId, facts: VAT })
+    await deauthorise(deps(), { connectionId, clientId, client: { service: 'MTD-VAT', vrn: VRN } })
+    expect(record()).toBe('removed')
+    expect(changed()).toEqual([])
+  })
+
+  it('tells managers when nobody looks after the client', async () => {
+    db.prepare('UPDATE clients SET assigned_to = NULL WHERE id = ?').run(clientId)
+    const id = await stored()
+    replies.push(FIX.rejected)
+    await refreshInvitation(deps(), id)
+    expect(changed().map((n) => [n.audience, n.recipient_id])).toEqual([['managers', null]])
+  })
+
+  it('holds no VRN, NINO, postcode or token', async () => {
+    const id = await stored()
+    replies.push(FIX.accepted, FIX.relationshipNotFound, FIX.noContent, FIX.relationshipNotFound, FIX.relationshipNotFound)
+    await refreshInvitation(deps(), id)
+    await checkAuthorisation(deps(), { clientId, facts: IT })
+    await checkAuthorisation(deps(), { clientId, facts: IT })
+    expect(changed().length).toBeGreaterThanOrEqual(2)
+    const text = JSON.stringify(db.prepare('SELECT * FROM notifications WHERE kind = ?').all(AUTHORISATION_CHANGED_KIND))
+    for (const secret of [VRN, NINO, POSTCODE, 'at-1', 'app-token', 'rt-0']) expect(text).not.toContain(secret)
+  })
+
+  it('finds the change from the status, and raises each event once', () => {
+    expect(requestChange('pending', 'accepted')).toBe('accepted')
+    expect(requestChange('pending', 'rejected')).toBe('rejected')
+    expect(requestChange(null, 'expired')).toBe('expired')
+    expect(requestChange('accepted', 'accepted')).toBeNull()
+    expect(requestChange('pending', 'cancelled')).toBeNull()
+    expect(requestChange('accepted', 'deauthorised')).toBeNull()
+    expect(requestChange(null, 'pending')).toBeNull()
+    expect(relationshipChange({ before: 'active', after: 'removed', changed: true })).toBe('lost')
+    expect(relationshipChange({ before: 'requested', after: 'active', changed: true })).toBeNull()
+    expect(relationshipChange({ before: 'active', after: 'active', changed: false })).toBeNull()
+    const e = { environment: 'production' as const, clientId, service: 'MTD-VAT' as const, agentType: 'main' as const, change: 'lost' as const, eventKey: 'x' }
+    expect(notifyAuthorisationChanged(db, e, now())).toBe(true)
+    expect(notifyAuthorisationChanged(db, e, now())).toBe(false)
+    expect(notifyAuthorisationChanged(db, { ...e, clientId: 9999 }, now())).toBe(false)
+    expect(changed()).toHaveLength(1)
   })
 })

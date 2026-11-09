@@ -19,6 +19,10 @@
  *      sides) names none of HMRC's API hosts and no OAuth endpoint; the only
  *      HMRC addresses it may name are the few web pages a link opens in the
  *      system browser, listed below.
+ *   4. The agent authorisation channels (`hmrcAgent.*`, P8.27; 07 §30.7)
+ *      keep a member of staff to the clients assigned to them: their
+ *      proveClientScoping() fixtures are at the end, and the access matrix
+ *      (tests/main/access-matrix.test.ts) classifies them from there.
  *
  * The code is read with TypeScript's parser, so a comment doesn't count;
  * each scanner is first shown made-up code, so one that found nothing
@@ -30,7 +34,7 @@ import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
 import { hmrcChannels } from '@shared/contracts/hmrc'
 import type { Channel } from '@shared/ipc/contract'
-import { clearAllReauth } from '@main/auth/reauth'
+import { clearAllReauth, grantReauth } from '@main/auth/reauth'
 import { createSession } from '@main/auth/service'
 import type { Db } from '@main/db/connection'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
@@ -43,9 +47,10 @@ import { bindSession } from '@main/ipc/context'
 import { configureHmrcHandlers } from '@main/ipc/hmrc'
 import { setLicenceService } from '@main/licence/runtime'
 import { cleanUp, fakePlatform, scratch } from '../../backup/helpers'
-import { actorFor, createTestDb, TEST_PASSWORD } from '../../../helpers/db'
+import { actorFor, addClient, createTestDb, TEST_PASSWORD } from '../../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
 import { clock, makeService, vendor } from '../../licence/helpers'
+import { OUTSIDER, proveClientScoping, type ScopeKit } from '../../../helpers/access'
 
 const ROOT = resolve(__dirname, '../../../..')
 
@@ -275,6 +280,9 @@ const PLANTED = {
 }
 const SECRETS = Object.entries(PLANTED)
 
+/** A made-up authorisation request id, in HMRC's shape. */
+const INVITATION = 'CS5AK7O8FPC43'
+
 /**
  * A stand-in for HMRC that answers every call with success and a body full of
  * what must not come back: tokens, a client secret and period keys, in the
@@ -299,18 +307,29 @@ const LEAKY_BODY = JSON.stringify({
   vrn: '666119668',
   services: [{ key: 'mtd-vat', name: 'MTD VAT', allowedUserTypes: ['organisation'] }],
   code: 'OK',
-  errors: [{ code: 'NOTE', message: `period ${PLANTED.periodKey}` }]
+  errors: [{ code: 'NOTE', message: `period ${PLANTED.periodKey}` }],
+  // An authorisation request, so the hmrcAgent channels have one to read (HMRC's Agent Authorisation 2.0 shape).
+  _links: { self: { href: `/agents/XARN1234567/invitations/${INVITATION}` } },
+  service: ['MTD-VAT'],
+  status: 'Pending',
+  agentType: 'main',
+  clientActionUrl: 'https://test-www.tax.service.gov.uk/agent-client-relationships/appoint-someone-to-deal-with-HMRC-for-you/12345678/agent-1/vat',
+  expiresOn: '2026-11-23T00:00:00.00',
+  created: '2026-11-02T10:00:00.000'
 })
 const sentBodies: string[] = []
 const leakyHmrc: HmrcRequest = async (_url, init) => {
   sentBodies.push(String((init as { body?: unknown } | undefined)?.body ?? ''))
-  return { status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => LEAKY_BODY }
+  // A Location on every answer, as HMRC gives a new authorisation request's.
+  return { status: 200, headers: new Headers({ 'Content-Type': 'application/json', Location: `/agents/XARN1234567/invitations/${INVITATION}` }), text: async () => LEAKY_BODY }
 }
 
 interface Kit {
   ipc: TestIpc
   db: Db
   connectionId: number
+  /** A client the hmrcAgent channels work on. */
+  clientId: number
 }
 
 /** A development build on the sandbox, a partner signed in with the password just entered, and one connection holding a refresh token. */
@@ -359,9 +378,10 @@ async function practice(): Promise<Kit> {
     attempt: 1,
     connectionMethod: 'BATCH_PROCESS_DIRECT'
   })
+  const clientId = addClient(db, { name: 'Alder Boundary Ltd' })
   bindSession(ipc.senderId, createSession(db, actorFor('partner').id, c.now))
   await ipc.ok('auth.reauth', { password: TEST_PASSWORD })
-  return { ipc, db, connectionId }
+  return { ipc, db, connectionId, clientId }
 }
 
 afterEach(() => {
@@ -387,6 +407,12 @@ const ORDER: Channel[] = [
   'hmrcSandbox.answerInvitation',
   'hmrcSandbox.scenario',
   'hmrcSandbox.setScenario',
+  'hmrcAgent.request',
+  'hmrcAgent.authorisation',
+  'hmrcAgent.refresh',
+  'hmrcAgent.check',
+  'hmrcAgent.cancel',
+  'hmrcAgent.deauthorise',
   'hmrcConnection.saveSettings',
   'hmrcConnection.connect',
   'hmrcConnection.disconnect'
@@ -409,10 +435,24 @@ function inputFor(channel: Channel, k: Kit, exportPath: string): never {
       return { action: 'accept', invitationId: 'CS5AK7O8FPC43' } as never
     case 'hmrcSandbox.setScenario':
       return { vat: 'QUARTERLY_ONE_MET' } as never
+    case 'hmrcAgent.request':
+      return { clientId: k.clientId, connectionId: k.connectionId, ...VAT_FACTS } as never
+    case 'hmrcAgent.authorisation':
+    case 'hmrcAgent.refresh':
+      return { clientId: k.clientId } as never
+    case 'hmrcAgent.check':
+      return { clientId: k.clientId, ...VAT_FACTS } as never
+    case 'hmrcAgent.cancel':
+      return { id: (k.db.prepare('SELECT id FROM hmrc_invitations WHERE client_id = ?').get(k.clientId) as { id: number }).id } as never
+    case 'hmrcAgent.deauthorise':
+      return { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-VAT', vrn: VAT_FACTS.vrn } as never
     default:
       return undefined as never
   }
 }
+
+/** A VAT client's known facts, made up. */
+const VAT_FACTS = { service: 'MTD-VAT', vrn: '101747696', vatRegistrationDate: '2007-05-18' } as const
 
 /** The planted values found in some text, by name. */
 const leaksIn = (text: string): string[] => SECRETS.filter(([, value]) => text.includes(value)).map(([name]) => name)
@@ -450,6 +490,95 @@ describe('no channel result carries a token, the secret or a period key, when ca
       if (csv.length > 0) answered['hmrcApiLog.export (file)'] = csv
     }
     expect(answered).toEqual({})
+  })
+})
+
+// ── 4. Client access ─────────────────────────────────────────────────────────
+
+/**
+ * A practice for one scoping call: the sandbox's credentials, one connection,
+ * HMRC's rate limit on a clock of its own and the leaky stand-in for HMRC,
+ * which answers each Agent Authorisation call with a request in HMRC's shape.
+ */
+function agentPractice(k: ScopeKit): number {
+  saveSettings(k.db, actorFor('partner'), { sandboxClientId: 'madeUpSandboxClient01', sandboxClientSecret: PLANTED.sandboxSecret }, k.now(), { development: true })
+  let limiterMs = 0
+  setHmrcLimiter(
+    new HmrcRateLimiter({
+      now: () => limiterMs,
+      setTimer: (fn, ms) => {
+        limiterMs += ms
+        queueMicrotask(fn)
+        return null
+      },
+      clearTimer: () => undefined
+    })
+  )
+  configureHmrcHandlers({
+    request: leakyHmrc,
+    sleep: async () => undefined,
+    headerSet: async (i) => ({ method: i.method, environment: i.environment, headers: { 'Gov-Client-Connection-Method': i.method }, omissions: [], blocked: false, blockedBy: [] })
+  })
+  return saveConnection(k.db, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:sent-invitations', 'write:sent-invitations'], refreshToken: PLANTED.refreshToken, grantedAt: k.now(), connectedBy: actorFor('partner').id }).id
+}
+
+/** A request the client under test has not answered yet, sent under the connection. */
+function waitingRequest(k: ScopeKit, connectionId: number): number {
+  const at = k.now().toISOString()
+  return Number(
+    k.db
+      .prepare(
+        `INSERT INTO hmrc_invitations (environment, invitation_id, client_id, service, agent_type, connection_id, status, client_link, expires_on, created_at, updated_at)
+         VALUES ('sandbox', ?, ?, 'MTD-VAT', 'main', ?, 'pending', NULL, '2026-11-23', ?, ?)`
+      )
+      .run(INVITATION, k.clientId, connectionId, at, at).lastInsertRowid
+  )
+}
+
+/** Each caller signs in having just entered the password again, as de-authorising asks. */
+function withPasswordEntered(k: ScopeKit): void {
+  k.signInAs = (who) => {
+    const sessionId = createSession(k.db, who === 'outsider' ? OUTSIDER.id : actorFor(who).id, k.now())
+    bindSession(k.ipc.senderId, sessionId)
+    grantReauth(sessionId, k.now())
+  }
+}
+
+const showsRequest = (a: { requests: Array<{ invitationId: string }> }): boolean => a.requests.some((r) => r.invitationId === INVITATION)
+
+describe('the hmrcAgent channels and client access (P8.27; 07 §30.7)', () => {
+  proveClientScoping({
+    'hmrcAgent.authorisation': {
+      arrange: (k) => {
+        waitingRequest(k, agentPractice(k))
+        return { clientId: k.clientId }
+      },
+      shows: showsRequest
+    },
+    'hmrcAgent.request': { arrange: (k) => ({ clientId: k.clientId, connectionId: agentPractice(k), ...VAT_FACTS }), shows: 'refused' },
+    'hmrcAgent.refresh': {
+      arrange: (k) => {
+        waitingRequest(k, agentPractice(k))
+        return { clientId: k.clientId }
+      },
+      shows: 'refused'
+    },
+    'hmrcAgent.cancel': { arrange: (k) => ({ id: waitingRequest(k, agentPractice(k)) }), shows: 'refused' },
+    'hmrcAgent.check': {
+      arrange: (k) => {
+        agentPractice(k)
+        return { clientId: k.clientId, ...VAT_FACTS }
+      },
+      shows: 'refused'
+    },
+    'hmrcAgent.deauthorise': {
+      arrange: (k) => {
+        withPasswordEntered(k)
+        return { clientId: k.clientId, connectionId: agentPractice(k), service: 'MTD-VAT', vrn: VAT_FACTS.vrn }
+      },
+      shows: 'refused',
+      minRole: 'partner'
+    }
   })
 })
 

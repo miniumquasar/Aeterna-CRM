@@ -123,6 +123,8 @@ export interface HmrcResult<T = unknown> {
   deprecation: string | null
   sunset: string | null
   link: string | null
+  /** HMRC's `Location` header: where a request it created lives (Agent Authorisation's 204), or null. */
+  location: string | null
 }
 
 /** What a failed call means for the client and the run (§26.3's right-hand column). */
@@ -149,14 +151,21 @@ export class HmrcCallError extends Error {
   readonly stopsRun: boolean
   /** When the run should be tried again, for a 503. */
   readonly retryInMs: number | null
+  /** HMRC's `Location` header on a refusal that names an existing resource (Agent Authorisation's DUPLICATE_AUTHORISATION_REQUEST), or null. */
+  readonly location: string | null
 
-  constructor(outcome: HmrcCallOutcome, message: string, o: { hmrc?: HmrcError | null; cause?: unknown; stopsRun?: boolean; retryInMs?: number | null } = {}) {
+  constructor(
+    outcome: HmrcCallOutcome,
+    message: string,
+    o: { hmrc?: HmrcError | null; cause?: unknown; stopsRun?: boolean; retryInMs?: number | null; location?: string | null } = {}
+  ) {
     super(message)
     this.name = 'HmrcCallError'
     this.outcome = outcome
     this.hmrc = o.hmrc ?? null
     this.stopsRun = o.stopsRun ?? STOPS_RUN.has(outcome)
     this.retryInMs = o.retryInMs ?? null
+    this.location = o.location ?? null
     const cause = o.cause ?? o.hmrc
     if (cause) this.cause = cause
   }
@@ -303,7 +312,7 @@ export class HmrcClient {
       }
       // A write HMRC answered with a 5xx, or accepted with a body the app couldn't read: what happened is known only after obligations are read again.
       if (isWrite(c) && (status >= 500 || status < 300)) throw new HmrcCallError('outcome-unknown', error.message, { hmrc: error })
-      throw new HmrcCallError('failed', error.message, { hmrc: error })
+      throw new HmrcCallError('failed', error.message, { hmrc: error, location: a.res?.headers.get('Location') ?? null })
     }
   }
 
@@ -434,7 +443,8 @@ export class HmrcClient {
       correlationId: res?.headers.get(CORRELATION_HEADER) ?? correlationId,
       deprecation: res?.headers.get('Deprecation') ?? null,
       sunset: res?.headers.get('Sunset') ?? null,
-      link: res?.headers.get('Link') ?? null
+      link: res?.headers.get('Link') ?? null,
+      location: res?.headers.get('Location') ?? null
     }
     if (seen.deprecation !== null || seen.sunset !== null) {
       try {

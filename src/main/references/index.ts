@@ -10,6 +10,13 @@
  *       first (Risk's "missing or expiring authorisations"), and the subject
  *       ('authorisation:42') their notifications name.
  *
+ *   applyHmrcRelationship(db, actor, update, now)
+ *       The HMRC integration passes what HMRC said about a request or a
+ *       relationship (VAT; Income Tax, main or supporting) through this one
+ *       function; references records it on agent_authorisations (method
+ *       'asa_request') and returns what changed. hmrcAuthorisationStatus()
+ *       is the mapping, without the database.
+ *
  *   practiceIdentifiers(db, now), practiceIdentifierSubjectKey(id)
  *       The firm's own identifiers with their renewal countdowns (Security's
  *       and Home's "renewals due"), and the subject ('practiceIdentifier:7')
@@ -40,7 +47,8 @@
  *   (managers; route 'practice'), references.authorisationOverdue (the
  *   client's assignee; route clientFile { tab: 'references' }).
  */
-export { authorisationsProvided, waitingAuthorisations, authorisationSubjectKey, countAuthorisations } from './authorisations'
+export { authorisationsProvided, waitingAuthorisations, authorisationSubjectKey, countAuthorisations, applyHmrcRelationship, hmrcAuthorisationStatus, hmrcAuthorisationServiceKey } from './authorisations'
+export type { HmrcAuthorisationUpdate, HmrcAuthorisationApplied, HmrcAuthorisationService, HmrcAgentType, HmrcRequestStatus, HmrcRelationshipState } from './authorisations'
 export { practiceIdentifiers, practiceIdentifierSubjectKey, renewalNotices } from './practice'
 export { vaultStatus, vaultSetUp, vaultUnlocked, activeConsent, clientsWithConsent, governmentSignInAllowed, countConsents, countConsentsNaming, countLogins, setVaultKdf, resetVault } from './vault'
 export { lookupReferences, clientReferenceSheet } from './sheet'
