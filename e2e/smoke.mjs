@@ -12,6 +12,9 @@
  *      it sends on is checked where it goes), plus Go to… (Ctrl+K);
  *   4. every client-file tab and every settings section, with Settings → HMRC's
  *      Diagnostics and API log each scrolled into view for a screenshot;
+ *   5. the client's HMRC tab with a VAT number on the record, where Prepare
+ *      VAT return… opens the VAT return dialog (a dialog isn't visited by
+ *      itself, unlike a section or tab) and it closes again;
  *
  * failing on any console error or uncaught page error. Screenshots go to
  * test-results/smoke/. They show settled screens: Home is opened afresh
@@ -113,6 +116,9 @@ try {
   step('a made-up client')
   const added = await page.evaluate(() => window.aeterna.invoke('clients.quickAdd', { name: 'Smoke Test Client Ltd', type: 'company' }))
   if (!added.ok) problems.push(`clients.quickAdd failed: ${added.error.message}`)
+  // HMRC's own VAT test number, so the client's HMRC tab offers Prepare VAT return… (set before any screen reads the client).
+  const vat = await page.evaluate(() => window.aeterna.invoke('clients.update', { id: 1, values: { vatNumber: 'GB999999973' } }))
+  if (!vat.ok) problems.push(`clients.update (a VAT number) failed: ${vat.error.message}`)
   // Home read its figures before the client existed and reads them again only when it is opened,
   // so open another screen now: the first route below then opens Home afresh.
   await page.evaluate(() => {
@@ -249,8 +255,32 @@ try {
     }
   }
 
+  // ── Client file → HMRC: Prepare VAT return… opens the VAT return dialog ─
+  step('Client file → HMRC: the VAT return dialog')
+  await page.evaluate(() => {
+    window.location.hash = '#/clientFile?clientId=1&tab=hmrc'
+  })
+  await page.getByRole('tab', { name: 'HMRC', selected: true }).waitFor()
+  await settled('the client file’s HMRC tab')
+  try {
+    await page.getByTestId('client-vat-prepare-return').click()
+    const returnDialog = page.getByTestId('hmrc-vat-return')
+    await returnDialog.waitFor()
+    await page.waitForFunction(() => document.querySelector('[data-testid="hmrc-vat-return"]')?.getAttribute('data-step') !== 'loading', undefined, { timeout: 8_000 })
+    const at = await returnDialog.getAttribute('data-step')
+    if (at === 'problem') problems.push('the VAT return dialog couldn’t read the client’s VAT periods')
+    await shot('client-hmrc-vat-return')
+    visited.push('dialog:vat-return')
+    await page.getByRole('dialog').getByRole('button', { name: /^(Close|Cancel)$/ }).last().click()
+    await returnDialog.waitFor({ state: 'detached' })
+  } catch (err) {
+    await page.screenshot({ path: join(shots, 'client-hmrc-vat-return-failure.png') }).catch(() => undefined)
+    problems.push(`the VAT return dialog wasn’t reached from the HMRC tab: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+  }
+
   // ── Settings → Appearance changes the theme ─────────────────────────────
   step('Settings → Appearance')
+  await sidebar.locator('[data-nav="settings"]').click()
   await page.locator('[data-section="appearance"]').click()
   await page.locator('[data-palette-choice="sapphire"]').click()
   await page.waitForFunction(() => document.documentElement.dataset.palette === 'sapphire')
