@@ -1350,6 +1350,121 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'itsa_businesses',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'business_id', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'type_of_business', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'trading_name', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'commencement_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'cessation_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'accounting_type', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'quarterly_period_type', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'quarterly_type_tax_year', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_end_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_tax_year_1', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_indicator_1', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_tax_year_2', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_indicator_2', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_itsa_businesses_1', unique: true, origin: 'unique', columns: ['client_id', 'environment', 'business_id'], partial: false, sql: null }
+    ]
+  },
+  {
+    name: 'itsa_calculations',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'calculation_id', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'calculation_type', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'tax_year', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'requested_by', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'triggered_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'calculated_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'outcome', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'summary', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'retrieved_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['triggered_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'itsa_calculations_calculation', unique: true, origin: 'index', columns: ['environment', 'calculation_id'], partial: false, sql: 'CREATE UNIQUE INDEX itsa_calculations_calculation ON itsa_calculations(environment, calculation_id)' },
+      { name: 'itsa_calculations_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'tax_year', 'calculated_at'], partial: false, sql: 'CREATE INDEX itsa_calculations_client ON itsa_calculations(client_id, environment, tax_year, calculated_at)' },
+      { name: 'itsa_calculations_triggered_by', unique: false, origin: 'index', columns: ['triggered_by'], partial: true, sql: 'CREATE INDEX itsa_calculations_triggered_by ON itsa_calculations(triggered_by) WHERE triggered_by IS NOT NULL' }
+    ]
+  },
+  {
+    name: 'itsa_obligations',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'kind', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'tax_year', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'business_id', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'type_of_business', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'period_start', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'period_end', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'due_date', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'received_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'gone_since', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'itsa_obligations_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'period_end'], partial: false, sql: 'CREATE INDEX itsa_obligations_client ON itsa_obligations(client_id, environment, period_end)' },
+      { name: 'itsa_obligations_open', unique: false, origin: 'index', columns: ['environment', 'due_date'], partial: true, sql: "CREATE INDEX itsa_obligations_open ON itsa_obligations(environment, due_date) WHERE status = 'open'" },
+      { name: 'itsa_obligations_quarter', unique: true, origin: 'index', columns: ['client_id', 'environment', 'business_id', 'period_end'], partial: true, sql: "CREATE UNIQUE INDEX itsa_obligations_quarter ON itsa_obligations(client_id, environment, business_id, period_end) WHERE kind = 'quarterly'" },
+      { name: 'itsa_obligations_tax_return', unique: true, origin: 'index', columns: ['client_id', 'environment', 'tax_year'], partial: true, sql: "CREATE UNIQUE INDEX itsa_obligations_tax_return ON itsa_obligations(client_id, environment, tax_year) WHERE kind = 'tax_return'" }
+    ]
+  },
+  {
+    name: 'itsa_status',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'tax_year', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status_reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'submitted_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'qualifying_income_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_itsa_status_1', unique: true, origin: 'unique', columns: ['client_id', 'environment', 'tax_year'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'licence_keys',
     strict: true,
     withoutRowid: false,
@@ -1630,6 +1745,55 @@ export const SCHEMA: readonly TableDescription[] = [
     ],
     indexes: [
       { name: 'recovery_sheets_key', unique: false, origin: 'index', columns: ['key_fingerprint', 'created_at'], partial: false, sql: 'CREATE INDEX recovery_sheets_key ON recovery_sheets(key_fingerprint, created_at)' }
+    ]
+  },
+  {
+    name: 'sa_account_snapshots',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'part', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'from_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'to_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'summary', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'details', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'retrieved_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'changed_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sa_account_snapshots_client', unique: true, origin: 'index', columns: ['client_id', 'environment', 'part'], partial: false, sql: 'CREATE UNIQUE INDEX sa_account_snapshots_client ON sa_account_snapshots(client_id, environment, part)' }
+    ]
+  },
+  {
+    name: 'sa_penalties',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'active_points', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'inactive_points', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'threshold', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'charges_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'lpp_posted_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'lpp_estimated_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'details', type: 'TEXT', notNull: true, default: "'{}'", primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sa_penalties_at_stake', unique: false, origin: 'index', columns: ['environment', 'client_id'], partial: true, sql: 'CREATE INDEX sa_penalties_at_stake ON sa_penalties(environment, client_id) WHERE active_points > 0 OR lpp_estimated_pence > 0' },
+      { name: 'sqlite_autoindex_sa_penalties_1', unique: true, origin: 'unique', columns: ['client_id', 'environment'], partial: false, sql: null }
     ]
   },
   {
@@ -2864,6 +3028,79 @@ export interface InvoicesRow {
   updated_by: number | null
 }
 
+/** A row of `itsa_businesses`. */
+export interface ItsaBusinessesRow {
+  id: number
+  environment: string
+  client_id: number
+  business_id: string
+  type_of_business: string
+  trading_name: string | null
+  commencement_date: string | null
+  cessation_date: string | null
+  accounting_type: string | null
+  quarterly_period_type: string | null
+  quarterly_type_tax_year: string | null
+  latency_end_date: string | null
+  latency_tax_year_1: string | null
+  latency_indicator_1: string | null
+  latency_tax_year_2: string | null
+  latency_indicator_2: string | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
+/** A row of `itsa_calculations`. */
+export interface ItsaCalculationsRow {
+  id: number
+  environment: string
+  client_id: number
+  calculation_id: string
+  calculation_type: string
+  tax_year: string
+  requested_by: string
+  triggered_by: number | null
+  calculated_at: string
+  outcome: string | null
+  summary: string | null
+  retrieved_at: string | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
+/** A row of `itsa_obligations`. */
+export interface ItsaObligationsRow {
+  id: number
+  environment: string
+  client_id: number
+  kind: string
+  tax_year: string
+  business_id: string | null
+  type_of_business: string | null
+  period_start: string
+  period_end: string
+  due_date: string
+  status: string
+  received_on: string | null
+  first_seen_at: string
+  last_seen_at: string
+  gone_since: string | null
+}
+
+/** A row of `itsa_status`. */
+export interface ItsaStatusRow {
+  id: number
+  environment: string
+  client_id: number
+  tax_year: string
+  status: string
+  status_reason: string | null
+  submitted_on: string | null
+  qualifying_income_pence: number | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `licence_keys`. */
 export interface LicenceKeysRow {
   id: number
@@ -3024,6 +3261,36 @@ export interface RecoverySheetsRow {
   user_id: number | null
   user_name: string
   created_at: string
+}
+
+/** A row of `sa_account_snapshots`. */
+export interface SaAccountSnapshotsRow {
+  id: number
+  environment: string
+  client_id: number
+  part: string
+  from_date: string | null
+  to_date: string | null
+  summary: string
+  details: string
+  retrieved_at: string
+  changed_at: string
+}
+
+/** A row of `sa_penalties`. */
+export interface SaPenaltiesRow {
+  id: number
+  environment: string
+  client_id: number
+  active_points: number
+  inactive_points: number
+  threshold: number | null
+  charges_pence: number
+  lpp_posted_pence: number
+  lpp_estimated_pence: number
+  details: string
+  first_seen_at: string
+  last_seen_at: string
 }
 
 /** A row of `sa_registrations`. */
@@ -3302,6 +3569,10 @@ export interface Tables {
   invites: InvitesRow
   invoice_lines: InvoiceLinesRow
   invoices: InvoicesRow
+  itsa_businesses: ItsaBusinessesRow
+  itsa_calculations: ItsaCalculationsRow
+  itsa_obligations: ItsaObligationsRow
+  itsa_status: ItsaStatusRow
   licence_keys: LicenceKeysRow
   licence_state: LicenceStateRow
   notification_seen: NotificationSeenRow
@@ -3313,6 +3584,8 @@ export interface Tables {
   practice_identifiers: PracticeIdentifiersRow
   receipts: ReceiptsRow
   recovery_sheets: RecoverySheetsRow
+  sa_account_snapshots: SaAccountSnapshotsRow
+  sa_penalties: SaPenaltiesRow
   sa_registrations: SaRegistrationsRow
   schema_migrations: SchemaMigrationsRow
   sessions: SessionsRow

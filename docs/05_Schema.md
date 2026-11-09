@@ -21,7 +21,7 @@ Paths are relative to the repository root. `src/main/…` is the Electron main p
 3. Conventions and type safety
 4. Migrations
 5. Relationships and delete behaviour
-6. Table reference (all 68 tables, by data-dictionary domain)
+6. Table reference (all 74 tables, by data-dictionary domain)
 7. Data-access permissions (the Row-Level Security equivalent)
 8. Encryption at rest
 9. The audit log and its hash chain
@@ -82,21 +82,21 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 ### 3.1 STRICT tables
 
-**All 68 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (625 columns), `INTEGER` (324) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+**All 74 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (625 columns), `INTEGER` (324) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
 
 ### 3.2 Column conventions
 
 | Kind of value | Storage | Rule in the schema | Helper | Status |
 |---|---|---|---|---|
 | Money | `INTEGER`, whole pence, column named `*_pence` | Sign rules per column (`>= 0`, `<> 0` for receipts; none where negatives mean something) | — | Current (8 tables, §6). `client_members.capital_pence` may not be below zero (OD-9): triggers refuse a new capital below zero on new writes only (`0413_capital_sign`, §6.2.2), and rows written before it are not checked (GAP-SC-07) |
-| Civil date | `TEXT` `YYYY-MM-DD` | `CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) IS c))`: the right shape and a real calendar day (`2026-02-30`, `2024-13-01`, `2026-00-10` and `2026-01-32` are refused, `schema.test.ts`, *dateCheck()'s CHECK*). `IS` is never NULL, where `=` is NULL when SQLite's `date()` can't read a month or day out of range, and a CHECK passes a NULL result (GAP-SC-17, fixed in P1.40c) | `dateCheck()` `src/main/db/sql.ts` | Current. Which databases have it: a database the migrations build from P1.40c on has the `IS` condition on every civil-date column. The practice's database, migrated by 1.0.0, keeps the `= c` CHECK its tables were made with (50 columns; a CHECK passes `2026-13-01` there). Those 50 are covered by the app's checks, not by triggers or a rebuild (P1.40d, choice (b)): every writer of them checks its value is a real calendar day first, as *Who writes a civil date made by 1.0.0* below lists; a new writer of one of them must do the same, and add itself to that list. The unreleased migrations that use the helper (`0414_vat_registered_on`, `1213_hmrc_invitations`) give it the fixed check when they first run. `import_batches.plan_date` is checked by triggers on new writes only (`1002_plan_date_check`, §6.10.1): rows written before it are not (GAP-SC-06) |
-| Tax year | `TEXT` `YYYY-YY` | `GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'` (shape only; the second part is not checked to follow the first) | local `TAX_YEAR()` in 0410 and 0501 | Current. Every `TAX_YEAR()` column checks the follow-on rule, the last two digits the first year plus one (mod 100), by triggers on new writes only: the clients columns (`payroll_scheme_years.tax_year`, `sa_registrations.first_year_on_file` and `last_year_on_file`) by `0412_tax_year_rule` (§6.3.2, §6.4.2), and the compliance columns (`deadlines.tax_year`, `hmrc_submission_log.tax_year`) by `0502_tax_year_rule` (§6.3.1, §6.3.3). Rows written before them are checked for shape only (GAP-SC-06) |
+| Civil date | `TEXT` `YYYY-MM-DD` | `CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) IS c))`: the right shape and a real calendar day (`2026-02-30`, `2024-13-01`, `2026-00-10` and `2026-01-32` are refused, `schema.test.ts`, *dateCheck()'s CHECK*). `IS` is never NULL, where `=` is NULL when SQLite's `date()` can't read a month or day out of range, and a CHECK passes a NULL result (GAP-SC-17, fixed in P1.40c) | `dateCheck()` `src/main/db/sql.ts` | Current. Which databases have it: a database the migrations build from P1.40c on has the `IS` condition on every civil-date column. The practice's database, migrated by 1.0.0, keeps the `= c` CHECK its tables were made with (50 columns; a CHECK passes `2026-13-01` there). Those 50 are covered by the app's checks, not by triggers or a rebuild (P1.40d, choice (b)): every writer of them checks its value is a real calendar day first, as *Who writes a civil date made by 1.0.0* below lists; a new writer of one of them must do the same, and add itself to that list. The unreleased migrations that use the helper (`0414_vat_registered_on`, `1213_hmrc_invitations`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1228_sa_account_snapshots`) give it the fixed check when they first run. `import_batches.plan_date` is checked by triggers on new writes only (`1002_plan_date_check`, §6.10.1): rows written before it are not (GAP-SC-06) |
+| Tax year | `TEXT` `YYYY-YY` | `GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'` (shape only; the second part is not checked to follow the first) | local `TAX_YEAR()` in 0410 and 0501 | Current. Every `TAX_YEAR()` column checks the follow-on rule, the last two digits the first year plus one (mod 100), by triggers on new writes only: the clients columns (`payroll_scheme_years.tax_year`, `sa_registrations.first_year_on_file` and `last_year_on_file`) by `0412_tax_year_rule` (§6.3.2, §6.4.2), and the compliance columns (`deadlines.tax_year`, `hmrc_submission_log.tax_year`) by `0502_tax_year_rule` (§6.3.1, §6.3.3); `itsa_status.tax_year` (1224) checks it in its own CHECK (§6.3.12), and `itsa_businesses.quarterly_type_tax_year`, `latency_tax_year_1` and `latency_tax_year_2` (1225) in theirs (§6.3.13), `itsa_obligations.tax_year` (1226) in its own (§6.3.14), and `itsa_calculations.tax_year` (1227) in its own (§6.3.15). Rows written before them are checked for shape only (GAP-SC-06) |
 | Instant | `TEXT`, ISO 8601 UTC with milliseconds, `2026-10-20T15:36:18.992Z` | Default `NOW` = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`; **no CHECK on shape** | `NOW`, `nowIso()` `sql.ts:4`, `:26` | Current; unchecked (GAP-SC-06) |
 | Boolean | `INTEGER` 0/1 | `CHECK (c IN (0, 1))` | `boolCheck()` `sql.ts:12` | Current on every yes/no column |
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
 | Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
 | Vault sealed | `TEXT` `vault1:<base64>` | `CHECK (… GLOB 'vault[0-9]*:*')` | local `vaultSealed()` in 0901 | Current (2 columns) |
-| Row timestamps | `created_at` on 57 of 68 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, `hmrc_payment_journeys` and `hmrc_sync_runs`, which have `started_at`, `hmrc_sync_client_results`, which takes its time from its run, `hmrc_snapshots`, which has `fetched_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties` and `vat_customer_info`, which have `first_seen_at` and `last_seen_at`); `updated_at` on 44 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
+| Row timestamps | `created_at` on 57 of 74 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, `hmrc_payment_journeys` and `hmrc_sync_runs`, which have `started_at`, `hmrc_sync_client_results`, which takes its time from its run, `hmrc_snapshots`, which has `fetched_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations` and `sa_penalties`, which have `first_seen_at` and `last_seen_at`, or `sa_account_snapshots`, which has `retrieved_at` and `changed_at`); `updated_at` on 44 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
 | Who changed it | `created_by`, `updated_by` → `users(id) ON DELETE SET NULL` | FK | local `BY` constant per migration | Current |
 | Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; indexes `clients_name` and `sign_in_events_username` | — | Current |
 | Enumerations | `TEXT` | `CHECK (c IN (…))` with the list written out in the migration "so this migration never changes once released" (e.g. `0501_compliance.ts:21`–`:22`) | — | Current; drift risk (GAP-SC-02) |
@@ -177,7 +177,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | import | 1000–1099 | `1000_import/` | `1001_import`, `1002_plan_date_check` | `import_batches`, `import_links`, `import_changes` | `import_batches` (+2 triggers on `plan_date` in 1002) |
 | insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102) |
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
-| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns`, `1220_hmrc_payment_journeys`, `1221_hmrc_sync_runs`, `1222_hmrc_sync_client_results`, `1223_hmrc_snapshots` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
+| integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns`, `1220_hmrc_payment_journeys`, `1221_hmrc_sync_runs`, `1222_hmrc_sync_client_results`, `1223_hmrc_snapshots`, `1224_itsa_status`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1227_itsa_calculations`, `1228_sa_account_snapshots`, `1229_sa_penalties` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
@@ -201,7 +201,7 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
-| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 68 tables |
+| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 70 tables |
 | 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 156 keys. |
 | 7 | Write enum lists out in the migration rather than importing them | comments in 0501, 0601, 0701, 0801, 0802, 0901; for 0801's template seed, `tests/main/schema.test.ts` (*migration 0801's template seed*) against `tests/fixtures/email-templates-0801.json`; for 0802's, the same file (*migration 0802's template seed*) against a literal copy in the test | Convention; broken once by 0801's template seed, which still imports `DEFAULT_TEMPLATES`: 0801 is left as released (OD-59 (b)) and the test pins what it seeds, so a change to the constant fails it (P1.25; GAP-SC-02). `0802_hmrc_authorisation_template` writes its template out; the test pins it and holds it equal to `HMRC_AUTHORISATION_TEMPLATE`, the wording `templates.reset` puts back (P8.29f) |
 | 8 | Changing a core table: in your own range, by `ALTER TABLE … ADD COLUMN` or an index (as 0410 and 0702 do) | `docs/DOMAINS.md` (shared files) | Current |
@@ -220,7 +220,7 @@ There are no down-migrations. Recovery from a bad release is by restoring a back
 
 ### 5.1 The shape
 
-`clients.id` is the hub: 40 foreign keys point at it. `users.id` is the other: 93 foreign keys point at it — 70 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 20 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
+`clients.id` is the hub: 46 foreign keys point at it. `users.id` is the other: 94 foreign keys point at it — 71 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 20 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
 
 ```
 users ─┬─< sessions, notifications(recipient), assistant_conversations      (CASCADE: personal)
@@ -238,7 +238,9 @@ clients ─┬─< client_services, client_contacts, client_other_names, client_
          │   data_issues, notifications, ch_changes, hmrc_relationships,
          │   hmrc_invitations, vat_obligations, vat_liabilities, vat_payments,
          │   vat_penalties, vat_customer_info, hmrc_payment_journeys,
-         │   hmrc_sync_client_results, hmrc_snapshots                        (CASCADE: belongs to the client)
+         │   hmrc_sync_client_results, hmrc_snapshots, itsa_status,
+         │   itsa_businesses, itsa_obligations, itsa_calculations,
+         │   sa_account_snapshots, sa_penalties                              (CASCADE: belongs to the client)
          ├─< invoices ─< invoice_lines, receipts, wip_entries, hmrc_submission_log,
          │   aml_checks, documents, credential_consents, vat_returns         (NO ACTION: kept records)
          └─< assistant_conversations, hmrc_api_log                           (SET NULL)
@@ -253,8 +255,8 @@ Tables with no foreign keys at all: `app_meta`, `audit_log` (deliberately: entri
 
 | ON DELETE | Count | Meaning | Examples |
 |---|---|---|---|
-| CASCADE | 38 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties, VAT customer information, HMRC payment journeys, HMRC sync results and HMRC snapshots; a sync run's client results; a person's sessions; an invoice's lines. |
-| SET NULL | 84 | The child stays; the link is cleared. | Who-did-it stamps; a task's deadline; a VAT return's deadline and client approval document; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection; an HMRC snapshot's sync run. |
+| CASCADE | 44 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties, VAT customer information, HMRC payment journeys, HMRC sync results, HMRC snapshots, Income Tax statuses, Income Tax businesses, Income Tax obligations, Income Tax calculations, Self Assessment account snapshots and Income Tax penalties; a sync run's client results; a person's sessions; an invoice's lines. |
+| SET NULL | 85 | The child stays; the link is cleared. | Who-did-it stamps, among them who triggered an Income Tax calculation; a task's deadline; a VAT return's deadline and client approval document; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection; an HMRC snapshot's sync run. |
 | NO ACTION | 34 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, VAT returns and their obligations, AML checks, documents, consents); **attribution** of people on those records and on deadlines, tasks and communications; the import journal; vault key versions. |
 
 The code turns each NO ACTION refusal into a plain sentence *before* the database refuses: kept-record delete checks for clients (§7.4) and person-link checks for people (§7.5). The schema is the last line of defence (`tests/main/schema.test.ts:30`).
@@ -771,7 +773,7 @@ Indexes:
 
 ### 6.3 Tax and compliance
 
-What is due when, Self Assessment registrations, submissions to HMRC, onboarding marks, the VAT obligations, liabilities, payments, penalties and customer information HMRC returns, the VAT returns filed through the CRM, and the HMRC payment journeys started from it. (11 tables: `deadlines`, `sa_registrations`, `hmrc_submission_log`, `onboarding_marks`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`.)
+What is due when, Self Assessment registrations, submissions to HMRC, onboarding marks, the VAT obligations, liabilities, payments, penalties and customer information HMRC returns, the VAT returns filed through the CRM, the HMRC payment journeys started from it, the Income Tax status HMRC gives per tax year, the Income Tax businesses HMRC holds, the Income Tax obligations HMRC returns, the Income Tax calculations HMRC holds, the Self Assessment account HMRC holds, and the Income Tax penalties HMRC holds. (17 tables: `deadlines`, `sa_registrations`, `hmrc_submission_log`, `onboarding_marks`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties`.)
 
 #### 6.3.1 `deadlines` — Deadlines
 
@@ -1381,6 +1383,318 @@ Indexes:
 | `hmrc_payment_journeys_journey` | environment, journey_id | yes |  | A journey id is HMRC's and unique in its environment; the status poll finds the row by it. |
 | `hmrc_payment_journeys_in_progress` | environment, status_checked_at |  | `status = 'InProgress'` | The journeys still in progress, oldest check first, for the status poll. |
 | `hmrc_payment_journeys_started_by` | started_by |  |  | A person removal finds their journeys without scanning. |
+
+#### 6.3.12 `itsa_status` — Income Tax status from HMRC
+
+| | |
+|---|---|
+| Purpose | The Making Tax Digital for Income Tax status HMRC's Self Assessment Individual Details API (2.0, R2) last returned for a client and tax year (07 §27.2 row 1224, §25.1, §27.3 "Income Tax status per year"): the status (MTD Mandated, MTD Voluntary, Annual, MTD Exempt, Digitally Exempt, Dormant or No Status), HMRC's reason, when HMRC says the status was set, and the qualifying income (HMRC's business income two years prior). **MTD Mandated or MTD Voluntary** means HMRC's quarterly obligations are expected that year and the `mtd_income_tax` service is suggested on from 6 April; **any other status** means no quarterly updates that year and a suggestion to switch the service off. The status reaches the client record **only as a previewed suggestion applied by a person** (OD-40; `src/main/integrations/hmrc/preview.ts`); it also decides which years' tax return obligations become `self_assessment` rows under rule `sa.hmrc` (§27.3). `CLIENT_NOT_MTD_ENROLLED` is not a status: it is `hmrc_relationships.state = 'not_enrolled'`. |
+| Grain | One row per client, tax year and environment: the sync replaces a year's row with each answer. The current year is always asked for; **next year's row exists only once HMRC has set it** (`futureYears=true`; HMRC says availability after the current year varies), so a missing year means HMRC has said nothing, never *No Status*. |
+| Created by | `1224_itsa_status` (`src/main/db/migrations/1200_integrations/1224_itsa_status.ts`, P8.71) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers, as the other tables HMRC's sync fills under Tax and compliance (P8.71a). |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE; UNIQUE with `environment` and `tax_year` | HMRC data is deleted with the client (07 §26.6). |
+| `tax_year` | TEXT | yes |  | `YYYY-YY`, the second year the first plus one (`2026-27`, `2099-00`) | HMRC's tax year, as HMRC writes it. |
+| `status` | TEXT | yes |  | one of `mtd_mandated`, `mtd_voluntary`, `annual`, `mtd_exempt`, `digitally_exempt`, `dormant`, `no_status` | HMRC's status (`MTD Mandated` … `No Status`), stored as the keys of `ITSA_STATUSES` in `preview.ts`. |
+| `status_reason` | TEXT |  |  | 1 to 200 characters, not blank, when set | HMRC's `statusReason`, as HMRC words it (`Sign up - return available`); not a closed list, because HMRC adds reasons. |
+| `submitted_on` | TEXT |  |  | starts `YYYY-MM-DDT` when set | HMRC's `submittedOn`: when the status was set, an instant as given. |
+| `qualifying_income_pence` | INTEGER |  |  | 0 or more when set | HMRC's `businessIncome2YearsPrior`, in whole pence; null when HMRC gives none. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return this year's status. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw it. |
+
+Table constraints:
+
+- `CHECK (last_seen_at >= first_seen_at)`.
+- `UNIQUE (client_id, environment, tax_year)`: one status per client, year and environment, which the sync replaces.
+- **No link to deadlines.** The table never references `deadlines` (07 §27.2: integrations reference deadlines only `ON DELETE SET NULL`).
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_itsa_status_1` | client_id, environment, tax_year | yes (from UNIQUE) |  | The unique key: a client's statuses by year in one environment, for the suggestions, the HMRC tab and the tax return obligations; also serves the CASCADE on client delete. |
+
+#### 6.3.13 `itsa_businesses` — Income Tax businesses from HMRC
+
+| | |
+|---|---|
+| Purpose | The self-employment and property businesses HMRC's Business Details API (2.0 reads, R2) last returned for a client under Making Tax Digital for Income Tax (07 §27.2 row 1225, §25.1): HMRC's `businessId`, the type of business, the trading name, the start and end dates, cash or accruals, the quarterly period type (standard quarters ending on the 5th, or calendar quarters ending on the month end) and the tax year it was chosen for, and the **latency** HMRC gives a new business: until when it may report annually, and annual or quarterly for each of the two tax years it covers. The screen says "reporting annually until …", never the word *latent*. HMRC's quarterly obligations are to be kept per business in `itsa_obligations` (1226, P8.73), naming the business by HMRC's id. |
+| Grain | One row per client, HMRC business and environment: the sync replaces a business's row with each answer it accepts. |
+| Created by | `1225_itsa_businesses` (`src/main/db/migrations/1200_integrations/1225_itsa_businesses.ts`, P8.72) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers, as the other tables HMRC's sync fills under Tax and compliance (P8.72a). |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE; UNIQUE with `environment` and `business_id` | HMRC data is deleted with the client (07 §26.6). |
+| `business_id` | TEXT | yes |  | `X`, a capital letter or digit, `IS`, then 11 digits (`XAIS12345678901`) | HMRC's `businessId`, as HMRC gives it. |
+| `type_of_business` | TEXT | yes |  | one of `self_employment`, `uk_property`, `foreign_property`, `property_unspecified` | HMRC's `typeOfBusiness` (`self-employment` …), stored as a key. |
+| `trading_name` | TEXT |  |  | 1 to 105 characters, not blank, when set | HMRC's `tradingName`; HMRC gives none for a property business. |
+| `commencement_date` | TEXT |  |  | civil date (`dateCheck`) | HMRC's `commencementDate`: when the business started. |
+| `cessation_date` | TEXT |  |  | civil date (`dateCheck`); not before `commencement_date` | HMRC's `cessationDate`: when it ceased; null while it trades. |
+| `accounting_type` | TEXT |  |  | one of `cash`, `accruals` when set | Cash basis or accruals, when HMRC gives it. |
+| `quarterly_period_type` | TEXT |  |  | one of `standard`, `calendar` when set | HMRC's `quarterlyTypeChoice.quarterlyPeriodType`: standard quarters end on the 5th (5 Jul, 5 Oct, 5 Jan, 5 Apr), calendar quarters on the month end. Null when HMRC gives no choice. |
+| `quarterly_type_tax_year` | TEXT |  |  | `YYYY-YY`, the second year the first plus one; set only with `quarterly_period_type` | HMRC's `taxYearOfChoice`: the year the choice was made for. |
+| `latency_end_date` | TEXT |  |  | civil date (`dateCheck`) | HMRC's `latencyEndDate`: shown as "reporting annually until …". |
+| `latency_tax_year_1` | TEXT |  |  | `YYYY-YY`, follow-on checked | HMRC's `taxYear1`. |
+| `latency_indicator_1` | TEXT |  |  | one of `annual`, `quarterly` | HMRC's `latencyIndicator1` (`A` or `Q`). |
+| `latency_tax_year_2` | TEXT |  |  | `YYYY-YY`, follow-on checked; the year after `latency_tax_year_1` | HMRC's `taxYear2`. |
+| `latency_indicator_2` | TEXT |  |  | one of `annual`, `quarterly` | HMRC's `latencyIndicator2` (`A` or `Q`). |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return the business. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw it. |
+
+Table constraints:
+
+- `CHECK (cessation_date IS NULL OR commencement_date IS NULL OR cessation_date >= commencement_date)`.
+- `CHECK (quarterly_type_tax_year IS NULL OR quarterly_period_type IS NOT NULL)`.
+- The five latency columns are all null or all set, and `latency_tax_year_2` is the year after `latency_tax_year_1` (HMRC's `latencyDetails` comes whole or not at all).
+- `CHECK (last_seen_at >= first_seen_at)`.
+- `UNIQUE (client_id, environment, business_id)`: one row per client, business and environment, which the sync replaces.
+- **No link to deadlines.** The table never references `deadlines` (07 §27.2: integrations reference deadlines only `ON DELETE SET NULL`).
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_itsa_businesses_1` | client_id, environment, business_id | yes (from UNIQUE) |  | The unique key: a client's businesses in one environment, for the HMRC tab and matching obligations to their business; also serves the CASCADE on client delete. |
+
+#### 6.3.14 `itsa_obligations` — Income Tax obligations from HMRC
+
+| | |
+|---|---|
+| Purpose | The Making Tax Digital for Income Tax obligations HMRC's Obligations API (3.0, R2) returns for a client (07 §27.2 row 1226, §25.1, §25.2): each business's quarterly updates for the year and the year's tax return (HMRC's final declaration), with the tax year, HMRC's start, end and due dates, open or fulfilled, and the date HMRC received it. HMRC's `dueDate` is the authority (the 7th from 2026-27) and is stored as given, never derived from the period end: a calendar quarter ending 30 June is due 7 August (07 §27.3). The deadline engine reads it through `DeadlineFacts.hmrc` (one `mtd_update` row per quarter slot across the client's businesses, and the `self_assessment` row for years HMRC has as MTD Mandated or MTD Voluntary); the table never references `deadlines`. |
+| Grain | One row per obligation HMRC has returned for a client in one environment: a quarter per business and period end, or the tax return per tax year. Never deleted except with the client; an obligation HMRC stops returning inside a window fetched in full gets `gone_since`. |
+| Created by | `1226_itsa_obligations` (`src/main/db/migrations/1200_integrations/1226_itsa_obligations.ts`, P8.73) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers, as the other tables HMRC's sync fills under Tax and compliance (P8.73a). |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE | HMRC data is deleted with the client (07 §26.6). |
+| `kind` | TEXT | yes |  | one of `quarterly`, `tax_return` | A quarterly update for one business, or the year's tax return (HMRC's final declaration obligation). |
+| `tax_year` | TEXT | yes |  | `YYYY-YY`, the second year the first plus one | The tax year the obligation belongs to. |
+| `business_id` | TEXT |  |  | `X`, a capital letter or digit, `IS`, then 11 digits; set exactly when `kind = 'quarterly'` | HMRC's `businessId`. Held as HMRC's id, not a key to `itsa_businesses`, whose rows the sync replaces. |
+| `type_of_business` | TEXT |  |  | one of `self_employment`, `uk_property`, `foreign_property`, `property_unspecified`; set exactly when `kind = 'quarterly'` | HMRC's `typeOfBusiness`, stored as a key as in `itsa_businesses`. |
+| `period_start` | TEXT | yes |  | civil date (`dateCheck`) | HMRC's start, as given: 6 April, or 1 April for calendar quarters, so not checked against the tax year's bounds. |
+| `period_end` | TEXT | yes |  | civil date (`dateCheck`); not before `period_start` | HMRC's end; a quarter's key with its business. |
+| `due_date` | TEXT | yes |  | civil date (`dateCheck`) | HMRC's `dueDate`, the authority; never derived. |
+| `status` | TEXT | yes |  | one of `open`, `fulfilled` | HMRC's status. Fulfilment can show up to an hour after filing (07 §25.1). |
+| `received_on` | TEXT |  |  | civil date (`dateCheck`); only when `status = 'fulfilled'` | The date HMRC received the update or return. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return the obligation. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw it. |
+| `gone_since` | TEXT |  |  | not before `last_seen_at` | Since when HMRC has stopped returning it inside a window fetched in full (07 §27.1); null while HMRC returns it, cleared if it comes back. |
+
+Table constraints:
+
+- `CHECK (period_end >= period_start)`.
+- A quarterly update names its business (`business_id` and `type_of_business` both set); the tax return names none (both null).
+- `CHECK (status = 'fulfilled' OR received_on IS NULL)`.
+- `CHECK (last_seen_at >= first_seen_at)` and `CHECK (gone_since IS NULL OR gone_since >= last_seen_at)`.
+- One quarterly update per client, environment, business and period end, and one tax return per client, environment and tax year (the two partial unique indexes below).
+- **No link to deadlines.** The table never references `deadlines` (07 §27.2: integrations reference deadlines only `ON DELETE SET NULL`); quarters are matched to `mtd_update` rows by slot (07 §27.1).
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `itsa_obligations_client` | client_id, environment, period_end | no |  | A client's obligations by period end, for the HMRC tab, the timeline and the reconciliation; also serves the CASCADE on client delete. |
+| `itsa_obligations_quarter` | client_id, environment, business_id, period_end | yes | `kind = 'quarterly'` | One quarterly update per business and period end. |
+| `itsa_obligations_tax_return` | client_id, environment, tax_year | yes | `kind = 'tax_return'` | One tax return per tax year. |
+| `itsa_obligations_open` | environment, due_date | no | `status = 'open'` | The open obligations, by due date, across clients. |
+
+#### 6.3.15 `itsa_calculations` — Income Tax calculations from HMRC
+
+| | |
+|---|---|
+| Purpose | The Making Tax Digital for Income Tax calculations HMRC's Individual Calculations API (8.0, read and in-year, R2) lists for a client (07 §27.2 row 1227, §25.1): HMRC's calculation id, its type, the tax year, who HMRC says asked for it and, when it was triggered from the CRM, the person who did, when HMRC calculated it, its outcome, and the summary last retrieved for the calculation viewer, which shows an in-year estimate only with HMRC's disclaimer (07 §25.4). **Main agent only**: Individual Calculations is never called for a supporting agent (07 §27.3, `hmrc_relationships.agent_type`), and the gate is in the Income Tax sync (P8.81), not the schema. 9.0 (the tax return, amendments and HMRC's corrections) is not used, so nothing here files anything. |
+| Grain | One row per calculation HMRC has listed for a client in one environment; HMRC's calculation id is unique, so the sync refreshes the row when the calculation is listed again. Deleted only with the client. |
+| Created by | `1227_itsa_calculations` (`src/main/db/migrations/1200_integrations/1227_itsa_calculations.ts`, P8.74) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers, as the other tables HMRC's sync fills under Tax and compliance (P8.74a). |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE | HMRC data is deleted with the client (07 §26.6). |
+| `calculation_id` | TEXT | yes |  | a UUID (hex digits, either case) or 8 digits; unique per environment | HMRC's `calculationId`. |
+| `calculation_type` | TEXT | yes |  | one of `in_year`, `intent_to_finalise`, `intent_to_amend`, `final_declaration`, `confirm_amendment` | HMRC's `calculationType`, stored as a snake_case key of HMRC's name. |
+| `tax_year` | TEXT | yes |  | `YYYY-YY`, the second year the first plus one | The tax year calculated. |
+| `requested_by` | TEXT | yes |  | one of `customer`, `hmrc`, `agent` | HMRC's `requestedBy`. |
+| `triggered_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL; set only when `requested_by = 'agent'` | The person who triggered the calculation from the CRM; null when it was not triggered here, or that person was removed. |
+| `calculated_at` | TEXT | yes |  | an instant (`YYYY-MM-DDT…`) | HMRC's `calculationTimestamp`, as given; the in-year disclaimer's date. |
+| `outcome` | TEXT |  |  | one of `processed`, `error` | HMRC's `calculationOutcome`; null until HMRC gives one. |
+| `summary` | TEXT |  |  | a JSON object (`json_valid`, `json_type = 'object'`); set exactly when `retrieved_at` is | The figures the calculation viewer shows, amounts in whole pence. Never a NINO, a token or HMRC's whole response. Null until retrieved. |
+| `retrieved_at` | TEXT |  |  | an instant (`YYYY-MM-DDT…`); set exactly when `summary` is | When the summary was retrieved. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC list the calculation. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw it. |
+
+Table constraints:
+
+- `CHECK ((summary IS NULL) = (retrieved_at IS NULL))`.
+- `CHECK (triggered_by IS NULL OR requested_by = 'agent')`: a calculation triggered from the CRM is an agent's request.
+- `CHECK (last_seen_at >= first_seen_at)`.
+- One row per environment and calculation id (the unique index below).
+- **No link to deadlines.** The table never references `deadlines` or `hmrc_relationships`: the main-agent gate is the sync's, read from the relationship at the time of the call.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+| `triggered_by` | `users.id` | SET NULL | NO ACTION | A who-did-it stamp: the calculation stays when the person is removed. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `itsa_calculations_calculation` | environment, calculation_id | yes |  | One row per HMRC calculation; the sync's upsert. |
+| `itsa_calculations_client` | client_id, environment, tax_year, calculated_at | no |  | A client's calculations by year, latest first, for the calculation viewer; also serves the CASCADE on client delete. |
+| `itsa_calculations_triggered_by` | triggered_by | no | `triggered_by IS NOT NULL` | The SET NULL when a person is removed. |
+
+#### 6.3.16 `sa_account_snapshots` — Self Assessment account from HMRC
+
+| | |
+|---|---|
+| Purpose | The client's Self Assessment account as HMRC's Self Assessment Accounts API (4.0, reads, R2) last returned it (07 §27.2 row 1228, §25.1): the balance and transactions (overdue, payable now and pending, the next payments on account, each with its due date; the total; the coding-out amounts; and the charges and credits behind them), and the payments and allocations (each payment and how HMRC used it). HMRC holds data only since the client's MTD sign-up. **Main agent only**: Self Assessment Accounts is never called for a supporting agent (07 §27.3, `hmrc_relationships.agent_type`), and the gate is in the Income Tax sync (P8.81), not the schema. Income Tax penalties are `sa_penalties` (1229); the raw response, with its content hash, is `hmrc_snapshots` (§6.9.11). Never changes a deadline. |
+| Grain | One row per client, environment and part (`balance_and_transactions`, `payments_and_allocations`), replaced by each read. Deleted only with the client. |
+| Created by | `1228_sa_account_snapshots` (`src/main/db/migrations/1200_integrations/1228_sa_account_snapshots.ts`, P8.75) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers, as the other tables HMRC's sync fills under Tax and compliance (P8.75a). |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE | HMRC data is deleted with the client (07 §26.6). |
+| `part` | TEXT | yes |  | one of `balance_and_transactions`, `payments_and_allocations`; unique per client and environment | Which of the two reads the row holds. |
+| `from_date` | TEXT |  |  | civil date (`dateCheck()`); set exactly when `to_date` is | The start of the window asked for, as sent; null when HMRC's default was used. |
+| `to_date` | TEXT |  |  | civil date (`dateCheck()`); not before `from_date` | The end of the window asked for. |
+| `summary` | TEXT | yes |  | a JSON object (`json_valid`, `json_type = 'object'`) | The balance, or the payments' totals; amounts in whole pence, due dates as civil dates. Never a NINO, a token or HMRC's whole response. |
+| `details` | TEXT | yes |  | a JSON array (`json_valid`, `json_type = 'array'`) | The transactions, or the payments with their allocations; amounts in whole pence. |
+| `retrieved_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `changed_at` | When the CRM last read it. |
+| `changed_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When its summary or details last changed. |
+
+Table constraints:
+
+- `CHECK ((from_date IS NULL) = (to_date IS NULL))`: a window has both ends or neither.
+- `CHECK (to_date IS NULL OR to_date >= from_date)`.
+- `CHECK (retrieved_at >= changed_at)`.
+- One row per client, environment and part (the unique index below).
+- **No link to deadlines.** The table never references `deadlines` or `hmrc_relationships`: the main-agent gate is the sync's, read from the relationship at the time of the call.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sa_account_snapshots_client` | client_id, environment, part | yes |  | One row per part; the sync's upsert and the client file's HMRC tab; also serves the CASCADE on client delete. |
+
+#### 6.3.17 `sa_penalties` — Income Tax penalties from HMRC
+
+| | |
+|---|---|
+| Purpose | The client's Income Tax penalties under Making Tax Digital as HMRC's Self Assessment Accounts API (R2) last returned them (07 §27.2 row 1229, §25.1): the late-submission penalty points, active and inactive, HMRC's threshold, the late-submission penalty charges, the late-payment penalties charged and still accruing, and HMRC's details. HMRC holds data only since the client's MTD sign-up. **Main agent only**: Self Assessment Accounts is never called for a supporting agent (07 §27.3, `hmrc_relationships.agent_type`), and the gate is in the Income Tax sync (P8.81), not the schema. The balance and payments are `sa_account_snapshots` (§6.3.16); VAT's penalties are `vat_penalties` (§6.3.8); the raw response, with its content hash, is `hmrc_snapshots` (§6.9.11). Feeds the points at stake and the risk reasons; never changes a deadline. |
+| Grain | One row per client and environment: HMRC's one penalties document, replaced by each read. Deleted only with the client. |
+| Created by | `1229_sa_penalties` (`src/main/db/migrations/1200_integrations/1229_sa_penalties.ts`, P8.76) |
+| Owning domain | integrations (described under Tax and compliance in the dictionary) |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers, as the other tables HMRC's sync fills under Tax and compliance (P8.76a). |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `environment` | TEXT | yes |  | one of `sandbox`, `production`; unique with `client_id` | §26.5; the two never mix. |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE | HMRC data is deleted with the client (07 §26.6). |
+| `active_points` | INTEGER | yes | 0 | `>= 0` | Active late-submission penalty points. |
+| `inactive_points` | INTEGER | yes | 0 | `>= 0` | Inactive late-submission penalty points. |
+| `threshold` | INTEGER |  |  | null or `> 0` | The points at which a penalty is charged; null when HMRC returns no late-submission summary. |
+| `charges_pence` | INTEGER | yes | 0 | `>= 0` | Late-submission penalty charges, in whole pence. |
+| `lpp_posted_pence` | INTEGER | yes | 0 | `>= 0` | Late-payment penalties charged, in whole pence. |
+| `lpp_estimated_pence` | INTEGER | yes | 0 | `>= 0` | Late-payment penalties still accruing, in whole pence. |
+| `details` | TEXT | yes | `'{}'` | a JSON object (`json_valid`, `json_type = 'object'`) | HMRC's late-submission and late-payment penalty details, as parsed. Never a NINO, a token or HMRC's whole response. |
+| `first_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When the CRM first saw HMRC return it. |
+| `last_seen_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `first_seen_at` | When the CRM last saw HMRC return it. |
+
+Table constraints:
+
+- `UNIQUE (client_id, environment)`: one penalties document per client and environment.
+- `CHECK (last_seen_at >= first_seen_at)`.
+- **No link to deadlines.** The table never references `deadlines` or `hmrc_relationships`: a penalty never changes a deadline's status (07 §27.3), and the main-agent gate is the sync's, read from the relationship at the time of the call.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it (07 §26.6). |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_sa_penalties_1` | client_id, environment | yes |  | The UNIQUE constraint: the sync's upsert; also serves the CASCADE on client delete. |
+| `sa_penalties_at_stake` | environment, client_id | no | `active_points > 0 OR lpp_estimated_pence > 0` | The clients with points or late-payment penalties accruing: the points at stake and the risk reasons. |
 
 ### 6.4 Payroll and pensions
 
@@ -3816,6 +4130,12 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `vat_customer_info` | managers | Main process only today; the client file's HMRC tab, the previewed suggestions (registration date, Flat Rate Scheme) and the identity confirmation to come (Phase 8) | The VAT sync (Phase 8), main process only; one row per client and environment, replaced; never writes `clients` | With the client (CASCADE) only | `db/migrations/1200_integrations/1218_vat_customer_info.ts` (schema only so far) |
 | `vat_returns` | managers | Main process only today; the client file's HMRC tab and the VAT return dialog (period choice, receipt, outcome unknown) to come (Phase 8) | The VAT return service (Phase 8), main process only: a manager or partner with password re-entry; written `sending` before the POST | Never: a kept record (a client with one can't be deleted) | `db/migrations/1200_integrations/1219_vat_returns.ts` (schema only so far) |
 | `hmrc_payment_journeys` | managers | Main process only today; the client file's HMRC tab (Pay now and the journey's status) to come (Phase 8) | The Pay now flow (Phase 8), main process only: the row when HMRC starts the journey, then HMRC's status from the poll; never card or bank data | With the client (CASCADE) only | `db/migrations/1200_integrations/1220_hmrc_payment_journeys.ts` (schema only so far) |
+| `itsa_status` | managers | Main process only today; the previewed suggestion for the `mtd_income_tax` service (`preview.ts`), the client file's HMRC tab and the tax return obligations to come (Phase 8) | The Income Tax sync (Phase 8), main process only; one row per client, tax year and environment, replaced; next year only once HMRC has set it; never writes `clients` | With the client (CASCADE) only | `db/migrations/1200_integrations/1224_itsa_status.ts` (schema only so far) |
+| `itsa_businesses` | managers | Main process only today; the client file's HMRC tab (each business, its quarterly period type and "reporting annually until …") and the per-business quarterly obligations to come (Phase 8) | The Income Tax sync (Phase 8), main process only; one row per client, business and environment, replaced; never writes `clients` | With the client (CASCADE) only | `db/migrations/1200_integrations/1225_itsa_businesses.ts` (schema only so far) |
+| `itsa_obligations` | managers | Main process only today; the client file's HMRC tab (each business's quarters and the tax return, received or open) and the `mtd_update` and `self_assessment` deadlines through `DeadlineFacts.hmrc` to come (Phase 8) | The Income Tax sync (Phase 8), main process only; never deleted, `gone_since` instead; never writes `clients` or `deadlines` | With the client (CASCADE) only | `db/migrations/1200_integrations/1226_itsa_obligations.ts` (schema only so far) |
+| `itsa_calculations` | managers | Main process only today; the calculation viewer on the client file's HMRC tab (the in-year estimate with HMRC's disclaimer, main agent only) to come (Phase 8) | The Income Tax sync (Phase 8), main process only, for main agents only; never writes `clients` or `deadlines` | With the client (CASCADE) only | `db/migrations/1200_integrations/1227_itsa_calculations.ts` (schema only so far) |
+| `sa_account_snapshots` | managers | Main process only today; the Self Assessment balance, payments and allocations on the client file's HMRC tab (main agent only) to come (Phase 8) | The Income Tax sync (Phase 8), main process only, for main agents only; one row per client, part and environment, replaced; never writes `clients` or `deadlines` | With the client (CASCADE) only | `db/migrations/1200_integrations/1228_sa_account_snapshots.ts` (schema only so far) |
+| `sa_penalties` | managers | Main process only today; the Income Tax penalty points and late-payment penalties on the client file's HMRC tab and the risk reasons (main agent only) to come (Phase 8) | The Income Tax sync (Phase 8), main process only, for main agents only; one row per client and environment, replaced; never writes `clients` or `deadlines` | With the client (CASCADE) only | `db/migrations/1200_integrations/1229_sa_penalties.ts` (schema only so far) |
 | `payroll_schemes` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |
 | `payroll_scheme_years` | everyone | Client access (via the scheme's client) | Client access | Client access | `records/clients/registers.ts` |
 | `pension_schemes` | everyone | Client access | Client access | Client access | `records/clients/registers.ts` |

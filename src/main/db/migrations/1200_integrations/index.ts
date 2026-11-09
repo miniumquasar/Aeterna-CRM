@@ -21,5 +21,11 @@ import { migration1220HmrcPaymentJourneys } from './1220_hmrc_payment_journeys'
 import { migration1221HmrcSyncRuns } from './1221_hmrc_sync_runs'
 import { migration1222HmrcSyncClientResults } from './1222_hmrc_sync_client_results'
 import { migration1223HmrcSnapshots } from './1223_hmrc_snapshots'
+import { migration1224ItsaStatus } from './1224_itsa_status'
+import { migration1225ItsaBusinesses } from './1225_itsa_businesses'
+import { migration1226ItsaObligations } from './1226_itsa_obligations'
+import { migration1227ItsaCalculations } from './1227_itsa_calculations'
+import { migration1228SaAccountSnapshots } from './1228_sa_account_snapshots'
+import { migration1229SaPenalties } from './1229_sa_penalties'
 
-export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog, migration1212HmrcRelationships, migration1213HmrcInvitations, migration1214VatObligations, migration1215VatLiabilities, migration1216VatPayments, migration1217VatPenalties, migration1218VatCustomerInfo, migration1219VatReturns, migration1220HmrcPaymentJourneys, migration1221HmrcSyncRuns, migration1222HmrcSyncClientResults, migration1223HmrcSnapshots]
+export const integrationsMigrations: readonly Migration[] = [migration1201CompaniesHouse, migration1202Assistant, migration1203ConversationClient, migration1210HmrcConnections, migration1211HmrcApiLog, migration1212HmrcRelationships, migration1213HmrcInvitations, migration1214VatObligations, migration1215VatLiabilities, migration1216VatPayments, migration1217VatPenalties, migration1218VatCustomerInfo, migration1219VatReturns, migration1220HmrcPaymentJourneys, migration1221HmrcSyncRuns, migration1222HmrcSyncClientResults, migration1223HmrcSnapshots, migration1224ItsaStatus, migration1225ItsaBusinesses, migration1226ItsaObligations, migration1227ItsaCalculations, migration1228SaAccountSnapshots, migration1229SaPenalties]

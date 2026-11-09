@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `d764d9f`; the app's code is as at `f6ee663` · **Last recorded pass:** 131, on `d764d9f` (the full check of `feat/ch-watch-cadence`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-itsa-schema`, from the integration branch at `e3810a4`; the app's code is as at `496813d` · **Last recorded pass:** 131, on `d764d9f` (the full check of `feat/ch-watch-cadence`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 34 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 165 of 209 done |
-| **All** | | **292 of 798 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 177 of 209 done |
+| **All** | | **304 of 798 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -188,7 +188,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 280 (253 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 280 (265 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7638,7 +7638,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 ### 8E. MTD Income Tax, read-only (C11)
 
-- [ ] P8.71 Add the `itsa_status` table (integrations migration 1224)
+- [x] P8.71 Add the `itsa_status` table (integrations migration 1224) — 12edafb
   - Why: C11.1; 07 §27.2 (1224), §25.1 (Self Assessment Individual Details 2.0, R2), §27.3 (Income Tax status per year)
   - Files: `src/main/db/migrations/1200_integrations/1224_itsa_status.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.53a (OD-64 lifts the Phase 2 gate)
@@ -7646,8 +7646,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): add the itsa_status table`
+  - Note: Migration 1224 adds the STRICT itsa_status table: the MTD for Income Tax status per client, tax year ('2026-27', follow-on checked) and environment (the seven statuses as preview.ts's keys), HMRC's reason, submitted on and qualifying income in pence, first and last seen; unique per client, environment and year (also the cascade's index); client_id cascades, nothing references deadlines; next year written only when HMRC has set it; schema.generated.ts regenerated. Built as one unit with P8.71a. Gates on 9a53e00: typecheck, lint, npm test 3,485 of 3,485 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.71a Describe `itsa_status` in the data dictionary
+- [x] P8.71a Describe `itsa_status` in the data dictionary — 9a53e00
   - Why: C11.1a; 07 §27.2 (the migration pair), §33; `tests/main/import/explorer.test.ts:14-19`
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
   - Depends on: P8.71
@@ -7655,8 +7656,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): describe itsa_status in the data dictionary`
+  - Note: The dictionary describes itsa_status under Tax and compliance (browse managers, ordered by tax year, labelled columns); 05_Schema.md gains section 6.3.12 in the per-table form, plus the range, relationship, cascade, timestamp, tax-year and access-matrix rows and the updated counts. Built as one unit with P8.71. Gates on 9a53e00: typecheck, lint, npm test 3,485 of 3,485 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.72 Add the `itsa_businesses` table (integrations migration 1225)
+- [x] P8.72 Add the `itsa_businesses` table (integrations migration 1225) — 549c130
   - Why: C11.2; 07 §27.2 (1225), §25.1 (Business Details 2.0 reads)
   - Files: `src/main/db/migrations/1200_integrations/1225_itsa_businesses.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.71a (OD-64 lifts the Phase 2 gate)
@@ -7664,8 +7666,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): add the itsa_businesses table`
+  - Note: Migration 1225 adds the STRICT itsa_businesses table: per client, HMRC business and environment, HMRC's businessId (X?IS plus 11 digits), the type of business as a key, trading name, commencement and cessation dates, cash or accruals, the quarterly period type (standard or calendar) and the year chosen for, and the latency details (end date and annual or quarterly for two following tax years, whole or not at all), first and last seen; unique per client, environment and business (also the cascade's index); client_id cascades, nothing references deadlines; schema.generated.ts regenerated. Built as one unit with P8.72a. Gates on e469010: typecheck, lint, npm test 3,485 of 3,485 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.72a Describe `itsa_businesses` in the data dictionary
+- [x] P8.72a Describe `itsa_businesses` in the data dictionary — e469010
   - Why: C11.2a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
   - Depends on: P8.72
@@ -7673,8 +7676,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): describe itsa_businesses in the data dictionary`
+  - Note: A TableSpec for itsa_businesses under Tax and compliance, browsed by managers, with labels for each HMRC field; 05_Schema.md gains section 6.3.13 and the range, relationship, cascade, timestamp, tax-year, civil-date and access-matrix rows (70 tables, 42 keys to clients, 40 cascades). Ticked with P8.72 after npm test passed (gates as in P8.72's note).
 
-- [ ] P8.73 Add the `itsa_obligations` table (integrations migration 1226)
+- [x] P8.73 Add the `itsa_obligations` table (integrations migration 1226) — 81d921e
   - Why: C11.3; 07 §27.2 (1226), §25.1 (Obligations 3.0), §25.2 (MTD Income Tax quarterly updates and tax return)
   - Files: `src/main/db/migrations/1200_integrations/1226_itsa_obligations.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.72a (OD-64 lifts the Phase 2 gate)
@@ -7682,8 +7686,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): add the itsa_obligations table`
+  - Note: Migration 1226 adds the STRICT itsa_obligations table: per client and environment, a quarterly update for one business (HMRC's businessId and type, required together) or the year's tax return (no business), with the tax year (follow-on checked), HMRC's start, end and due dates as given, open or fulfilled, received date (fulfilled only), first and last seen and gone_since; partial unique indexes give one quarter per business and period end and one tax return per year; indexed by client and period end (also the cascade's index) and open by due date; client_id cascades, nothing references deadlines or itsa_businesses; schema.generated.ts regenerated. Built as one unit with P8.73a. Gates on 2b326fc: typecheck, lint, npm test 3,485 of 3,485 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.73a Describe `itsa_obligations` in the data dictionary
+- [x] P8.73a Describe `itsa_obligations` in the data dictionary — 2b326fc
   - Why: C11.3a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
   - Depends on: P8.73
@@ -7691,8 +7696,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): describe itsa_obligations in the data dictionary`
+  - Note: A TableSpec for itsa_obligations under Tax and compliance, browsed by managers, ordered by period end, with labels for each HMRC field; 05_Schema.md gains section 6.3.14 and the range, relationship, cascade, timestamp, tax-year, civil-date and access-matrix rows (71 tables, 43 keys to clients, 41 cascades). Ticked with P8.73 after npm test passed (gates as in P8.73's note).
 
-- [ ] P8.74 Add the `itsa_calculations` table (integrations migration 1227)
+- [x] P8.74 Add the `itsa_calculations` table (integrations migration 1227) — 8a99aee
   - Why: C11.4; 07 §27.2 (1227), §25.1 (Individual Calculations 8.0, main agent only)
   - Files: `src/main/db/migrations/1200_integrations/1227_itsa_calculations.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.73a (OD-64 lifts the Phase 2 gate)
@@ -7700,8 +7706,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): add the itsa_calculations table`
+  - Note: Migration 1227 adds the STRICT itsa_calculations table: per client and environment, each Income Tax calculation HMRC lists (Individual Calculations 8.0, main agent only, the gate in the sync), with HMRC's calculation id (UUID or 8 digits, unique per environment), type (in-year, intent to finalise or amend, final declaration, confirmed amendment), tax year (follow-on checked), requestedBy, the person who triggered it from the CRM (users SET NULL, agent requests only, partially indexed), calculated at, outcome, and the summary (a JSON object) with its retrieved time, set together; indexed by client, year and calculated at (also the cascade's index); client_id cascades; schema.generated.ts regenerated. Built as one unit with P8.74a. Gates on c5d3164: typecheck, lint, npm test 3,485 of 3,485 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.74a Describe `itsa_calculations` in the data dictionary
+- [x] P8.74a Describe `itsa_calculations` in the data dictionary — c5d3164
   - Why: C11.4a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
   - Depends on: P8.74
@@ -7709,8 +7716,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): describe itsa_calculations in the data dictionary`
+  - Note: A TableSpec for itsa_calculations under Tax and compliance, browsed by managers, ordered by calculated at, with labels for each HMRC field; 05_Schema.md gains section 6.3.15 and the range, relationship, cascade, SET NULL, timestamp, tax-year and access-matrix rows (72 tables, 44 keys to clients, 42 cascades, 94 keys to users). Ticked with P8.74 after npm test passed (gates as in P8.74's note).
 
-- [ ] P8.75 Add the `sa_account_snapshots` table (integrations migration 1228)
+- [x] P8.75 Add the `sa_account_snapshots` table (integrations migration 1228) — 442aaf4
   - Why: C11.5; 07 §27.2 (1228), §25.1 (Self Assessment Accounts 4.0 reads, main agent only)
   - Files: `src/main/db/migrations/1200_integrations/1228_sa_account_snapshots.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.74a (OD-64 lifts the Phase 2 gate)
@@ -7718,8 +7726,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): add the sa_account_snapshots table`
+  - Note: Migration 1228 adds the STRICT sa_account_snapshots table: per client, environment and part (balance and transactions, or payments and allocations), the Self Assessment account HMRC last returned (Self Assessment Accounts 4.0 reads, main agent only, the gate in the sync), with the window read (both civil dates or neither, in order), the summary (a JSON object) and the details (a JSON array), amounts in whole pence, and when it was read and last changed; unique by client, environment and part (also the cascade's index); client_id cascades; schema.generated.ts regenerated. Built as one unit with P8.75a. Gates on f42086f: typecheck, lint, npm test 3,485 of 3,485 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.75a Describe `sa_account_snapshots` in the data dictionary
+- [x] P8.75a Describe `sa_account_snapshots` in the data dictionary — f42086f
   - Why: C11.5a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
   - Depends on: P8.75
@@ -7727,8 +7736,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): describe sa_account_snapshots in the data dictionary`
+  - Note: A TableSpec for sa_account_snapshots under Tax and compliance, browsed by managers, ordered by last read, with labels for each column; 05_Schema.md gains section 6.3.16 and the range, relationship, cascade, timestamp, civil-date and access-matrix rows (73 tables, 45 keys to clients, 43 cascades). Ticked with P8.75 after npm test passed (gates as in P8.75's note).
 
-- [ ] P8.76 Add the `sa_penalties` table (integrations migration 1229)
+- [x] P8.76 Add the `sa_penalties` table (integrations migration 1229) — 1b32fb2
   - Why: C11.6; 07 §27.2 (1229), §25.1 (Self Assessment Accounts: Income Tax penalties)
   - Files: `src/main/db/migrations/1200_integrations/1229_sa_penalties.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.75a (OD-64 lifts the Phase 2 gate)
@@ -7736,8 +7746,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): add the sa_penalties table`
+  - Note: Migration 1229 adds the STRICT sa_penalties table: per client and environment, the Income Tax penalties HMRC last returned under Making Tax Digital (Self Assessment Accounts, main agent only, the gate in the sync): active and inactive late-submission points, the threshold, the late-submission charges, the late-payment penalties posted and estimated in whole pence, and HMRC's details (a JSON object), with first and last seen; unique by client and environment (also the cascade's index), a partial index for the points at stake; client_id cascades; schema.generated.ts regenerated. Built as one unit with P8.76a. Gates on 496813d: typecheck, lint, npm test 3,485 of 3,485 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.76a Describe `sa_penalties` in the data dictionary
+- [x] P8.76a Describe `sa_penalties` in the data dictionary — 496813d
   - Why: C11.6a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
   - Depends on: P8.76
@@ -7745,6 +7756,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): describe sa_penalties in the data dictionary`
+  - Note: A TableSpec for sa_penalties under Tax and compliance, browsed by managers, ordered by last seen, with labels for each column; 05_Schema.md gains section 6.3.17 and the range, relationship, cascade, timestamp and access-matrix rows (74 tables, 46 keys to clients, 44 cascades). Ticked with P8.76 after npm test passed (gates as in P8.76's note).
 
 - [ ] P8.77 Write the Individual Details and Business Details clients
   - Why: C11.7; 07 §25.1 (Self Assessment Individual Details 2.0, Business Details 2.0 reads; R2)
