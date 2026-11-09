@@ -60,6 +60,13 @@
  *       and the deadline it files marked filed, so compliance stays the only
  *       writer of deadlines and never imports integrations (07 §26.1).
  *
+ *   deadlineCoverage(db, now)
+ *       Every live client's latest and next period of each kind its
+ *       services and registers give, labelled HMRC, rule, import or manual,
+ *       with the plan problems' reason when one is missing (07 §29.7). Reads
+ *       only; it names clients, so it stays in main: integrations' HMRC
+ *       report and coverage tile read it (P8.64).
+ *
  *   REQUIREMENTS, requirementLabel(key)
  *       The onboarding requirements, as data.
  */
@@ -90,3 +97,4 @@ export {
 export { registerDeadlineFactSource, clearDeadlineFactSources, type DeadlineFactSource, type SuppliedDeadlineFacts } from './facts'
 export { registerOnboardingEvidence, clearOnboardingEvidence, gapsWorklist, REQUIREMENTS, requirementLabel, type OnboardingEvidence } from './onboarding'
 export { recordApiSubmission, type ApiSubmission } from './hmrc'
+export { deadlineCoverage, type CoverageLine, type CoverageOrigin, type CoveragePeriod, type DeadlineCoverage } from './health'
