@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-vat-return-dialog`, from the integration branch at `a7e2f78`; the app's code is as at `0a6c77e` · **Last recorded pass:** 110, on `a58da33` (the full check of `feat/hmrc-vat-section`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c5eda5a`; the app's code is as at `0a6c77e` · **Last recorded pass:** 111, on `c5eda5a` (the full check of `feat/hmrc-vat-return-dialog`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
