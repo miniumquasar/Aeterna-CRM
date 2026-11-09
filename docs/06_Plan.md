@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `87467a1`; the app's code is as at `a94c8d3` · **Last recorded pass:** 119, on `87467a1` (the full check of `feat/hmrc-report`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-shadow`, from the integration branch at `53a2274`; the app's code is as at `217aecd` · **Last recorded pass:** 119, on `87467a1` (the full check of `feat/hmrc-report`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 144 of 198 done |
-| **All** | | **253 of 779 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 150 of 199 done |
+| **All** | | **259 of 780 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -183,7 +183,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 262 (214 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 263 (220 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7301,7 +7301,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): show HMRC suggestions and the identity confirmation`
   - Note: Visual-only SuggestionsView (each previewed change with its apply action, held until the identity is confirmed) and IdentityView (HMRC's business name beside the record with This is the client), rendered from props in the new renderer test; not mounted yet, as 07 names no hook or container for them. Gates on e898daf: typecheck, lint, npm test 3,162 of 3,162, electron-vite build and smoke pass.
 
-- [ ] P8.63 Add shadow mode, the sign-off and held changes
+- [x] P8.63 Add shadow mode, the sign-off and held changes — 1bbf0a1
   - Why: C10.13; 07 §29.4, §27.1 (the circuit breaker), §29.11; OD-42
   - Files: `src/main/integrations/hmrc/sync/shadow.ts` (new, proposed name), `tests/main/integrations/hmrc/shadow.test.ts` (new, proposed name)
   - Depends on: OD-30, P8.101, P8.58, OD-42 (OD-64 lifts the Phase 2 gate)
@@ -7309,8 +7309,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/shadow.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-shadow`
   - Commit: `feat(integrations): add HMRC shadow mode, sign-off and held changes`
+  - Note: Shadow mode: while the feed is off each look stores, per client HMRC would feed, the plan with HMRC's facts against the plan without them as a `shadow` result (the run still ends completed; backfill looks are not shadow looks), and sync/shadow.ts adds the diff, the partner's explained marks kept on each entry, the 14-day and 10-look sign-off enforced in main and kept in the settings (key shadow_sign_offs) for P8.63a, and held changes (managers read, partners accept or reject with password re-entry). Gates on 1bbf0a1: typecheck, lint, npm test 3,191 of 3,191 and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.63a Add the feed setting and the pilot list
+- [x] P8.63a Add the feed setting and the pilot list — cca470e
   - Why: C10.13a; 07 §27.1 (what the engine is given), §28 (sandbox and production mixed up, rules or parser version changes), §29.4, §29.11; OD-47
   - Files: `src/main/integrations/hmrc/settings.ts`, `src/main/integrations/hmrc/sync/facts.ts`, `tests/main/integrations/hmrc/feed-setting.test.ts` (new, proposed name)
   - Depends on: OD-30, P8.101, P8.59, P8.63, OD-47 (OD-64 lifts the Phase 2 gate)
@@ -7318,17 +7319,29 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/feed-setting.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-shadow`
   - Commit: `feat(integrations): add the HMRC feed setting and pilot list`
+  - Note: Built the feed setting (off, pilot, all) with its basis and resets (environment switch in saveSettings; ARN, parser and rules checked at each read, written back to off and audited), setFeed and setPilot gated on a sign-off that counts, and the frozen-row previews for the switch, a pilot removal and the environment switch; the IPC channels and the screen are C10.13b's. Gates on cca470e: typecheck, lint, npm test 3,199 of 3,199 and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.63b Declare and handle the `hmrcSync.*` channels
+- [x] P8.63e Leave the sync's own channels out of the client file's hmrcSync check — 4cb79f2
+  - Why: C10.13b; split from P8.63b (plan rule 2). Declaring the sync's channels (P8.63b) needs four code files to pass the gates in one commit: the contract, the handlers, `tests/main/integrations/hmrc/boundary.test.ts` (which calls every HMRC channel and proves the client-scoped ones) and `tests/main/integrations/hmrc/handlers.test.ts`, whose P8.62b check holds that every `hmrcSync.*` channel is one of the client file's five. This task names the sync's thirteen channels in that test, which P8.63c tests, so the check still fails any other new `hmrcSync.*` channel, and P8.63b then fits in three files.
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: OD-30, P8.101, P8.63a (OD-64 lifts the Phase 2 gate)
+  - Acceptance: the P8.62b check compares the client file's five channels with every declared `hmrcSync.*` channel other than the thirteen of C10.13b (`status`, `syncNow`, `refreshClient`, `shadowDiff`, `markExplained`, `signOff`, `setFeed`, `setPilot`, `held`, `acceptHeld`, `rejectHeld`, `report`, `coverage`), and none of the five is one of them; it passes before and after P8.63b declares them; nothing else in the file changes.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/hmrc-shadow`
+  - Commit: `test(integrations): name the HMRC sync's own channels in the hmrcSync check`
+  - Note: handlers.test.ts's P8.62b check now names the sync's thirteen hmrcSync channels (C10.13b, tested by P8.63c) and compares the client file's five with every other declared hmrcSync channel, so P8.63b fits in three code files. Gates on 4cb79f2: typecheck, lint, npm test 3,199 of 3,199 and electron-vite build pass; no screen changed, so no smoke.
+
+- [x] P8.63b Declare and handle the `hmrcSync.*` channels — 1a408e1
   - Why: C10.13b; 07 §33 (channels), §30.1, §30.7, §29.4; OD-36, OD-37, OD-42
-  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/access-matrix.test.ts`
-  - Depends on: OD-30, P8.101, P8.63a, P8.64 (OD-64 lifts the Phase 2 gate)
+  - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/boundary.test.ts` (every new channel names clients, so the access matrix classifies each from its proveClientScoping() fixture there, P1.47a, and `tests/main/access-matrix.test.ts` passes unchanged; the boundary test also calls every HMRC channel)
+  - Depends on: OD-30, P8.101, P8.63a, P8.63e, P8.64 (OD-64 lifts the Phase 2 gate)
   - Acceptance: `hmrcSync.status`, `hmrcSync.syncNow`, `hmrcSync.refreshClient`, `hmrcSync.shadowDiff`, `hmrcSync.markExplained`, `hmrcSync.signOff`, `hmrcSync.setFeed`, `hmrcSync.setPilot`, `hmrcSync.held`, `hmrcSync.acceptHeld`, `hmrcSync.rejectHeld`, `hmrcSync.report` and `hmrcSync.coverage` are declared, handled and classified; roles enforced in main as §30.7: refreshing one client is open to staff for their own clients, syncing every client to managers and partners, marking a difference explained, the feed setting, the pilot list, the sign-off and accepting or rejecting held changes to partners with password re-entry, held changes read-only for managers; every write is refused while read-only; `tests/contract.test.ts` passes unchanged and `tests/main/access-matrix.test.ts` passes.
   - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-shadow`
   - Commit: `feat(integrations): add the HMRC sync channels`
+  - Note: Declared, handled and classified the thirteen hmrcSync channels: status, shadowDiff, held, report and coverage for managers and partners; syncNow (managers, partners) and refreshClient (staff on their own clients, once every 5 minutes) through the running schedule or one made for the database, audited; markExplained, signOff, setFeed, setPilot, acceptHeld and rejectHeld for partners with the password entered again; each proved client-scoped by a fixture in boundary.test.ts, so the access matrix passes unchanged (P8.63e took handlers.test.ts's check). Gates on 1a408e1: typecheck, lint, npm test 3,212 of 3,212 and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.63c Test the `hmrcSync.*` handlers
+- [x] P8.63c Test the `hmrcSync.*` handlers — 4bc2281
   - Why: C10.13c; 07 §33, §30.7
   - Files: `tests/main/integrations/hmrc/handlers.test.ts`
   - Depends on: OD-30, P8.101, P8.63b (OD-64 lifts the Phase 2 gate)
@@ -7336,8 +7349,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-shadow`
   - Commit: `test(integrations): cover the HMRC sync handlers`
+  - Note: handlers.test.ts now covers the sync's thirteen hmrcSync channels: roles and the password re-entry (a manager refused the six partner decisions, staff refused syncNow, the views and another person's client's refresh), each input refused on its field with nothing recorded, every write refused while read-only, and refreshClient returning the diff and refusing a second call within 5 minutes, with the look a fake given through the handlers' wiring. Gates on 4bc2281: typecheck, lint, npm test 3,226 of 3,226 and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.63d Show shadow differences, the pilot and held changes in Settings → HMRC
+- [x] P8.63d Show shadow differences, the pilot and held changes in Settings → HMRC — 217aecd
   - Why: C10.13d; 07 §30.1 (Sync), §29.4; `CLAUDE.md` *State Separation*
   - Files: `src/renderer/src/screens/hmrc/settings/useHmrcShadow.ts` (new, proposed name), `src/renderer/src/screens/hmrc/settings/ShadowView.tsx` (new, proposed name), `tests/renderer/integrations/hmrc/shadow.test.tsx` (new, proposed name)
   - Depends on: OD-30, P8.101, P8.63c (OD-64 lifts the Phase 2 gate)
@@ -7346,6 +7360,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/renderer/integrations/hmrc/shadow.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-shadow`
   - Commit: `feat(integrations): show HMRC shadow differences and held changes`
+  - Note: useHmrcShadow.ts reads hmrcSync.status, shadowDiff and held and makes a partner's decisions with the password (mark explained, sign off chosen clients then add them to the pilot, or every client; the feed setting; take a client off the pilot; accept or reject held changes); ShadowView.tsx, visual only, draws HMRC may update deadlines with pilot and all enabled only after the sign-off, the shadow ledger and sign-offs, What HMRC would change client by client with explained per difference, and Held changes, read-only for managers; shadow.test.tsx covers the partner and manager views. Gates on 217aecd: typecheck, lint, npm test 3,237 of 3,237, electron-vite build and smoke pass. ShadowView is not yet mounted in Settings → HMRC (HmrcSection.tsx), which 07 does not list; that needs a follow-up task.
 
 - [x] P8.64 Add the reconciliation report and coverage — a94c8d3
   - Why: C10.14; 07 §29.5, §29.7, §29.8 (the status line); DC-5, DC-6; GAP-20

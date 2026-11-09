@@ -114,6 +114,26 @@
  * Every one of the writes is refused while the practice is read-only and is
  * recorded in the audit log.
  *
+ * `hmrcSync.*`, the sync's own part (P8.63b; 07 §29.4, §29.5, §29.7, §30.1,
+ * §30.7, OD-36, OD-37, OD-42), through integrations/hmrc/sync/ (schedule.ts,
+ * shadow.ts, facts.ts and report.ts), as §30.7 has it:
+ *
+ *   look        status, shadowDiff, held (read only for managers), report and
+ *               coverage: managers and partners.
+ *   sync        syncNow (every client due, now): managers and partners;
+ *               refreshClient (one client now, at most once every 5
+ *               minutes): staff for their own clients. Each runs a look
+ *               through the running schedule (a stand-in for this database
+ *               before the job starts and in tests), so two never overlap,
+ *               and is recorded in the audit log.
+ *   decide      markExplained, signOff (14 days and 10 looks with every
+ *               difference explained, enforced in shadow.ts), setFeed,
+ *               setPilot, acceptHeld and rejectHeld: partners, with the
+ *               password entered again in the last few minutes; each is
+ *               audited where it changes something.
+ *
+ * Every write is refused while the practice is read-only (the registry).
+ *
  * Removing a person (P8.46b; C9.6, C9.16): `vat_returns.confirmed_by` and
  * `hmrc_payment_journeys.started_by` name a person with no ON DELETE action,
  * so two person-link checks name those rows, in either environment, in the
@@ -133,6 +153,8 @@ import {
   HMRC_VAT_SCENARIOS,
   HMRC_PAYMENT_REGIMES,
   HMRC_SUGGESTION_IDS,
+  HMRC_FEED_MODES,
+  HMRC_SIGN_OFF_SCOPES,
   type HmrcApiLogEntryInfo,
   type HmrcApiLogExportResult,
   type HmrcApiLogPage,
@@ -140,7 +162,18 @@ import {
   type HmrcAuthorisationRequestInfo,
   type HmrcClientAuthorisation,
   type HmrcClientIdentity,
+  type HmrcClientRef,
   type HmrcClientSuggestions,
+  type HmrcHeldChanges,
+  type HmrcInvariantFindingInfo,
+  type HmrcShadowDiffEntry,
+  type HmrcRefreshClientResult,
+  type HmrcShadowResultInfo,
+  type HmrcSignOffInfo,
+  type HmrcSyncCounts,
+  type HmrcSyncDiffEntry,
+  type HmrcSyncRunInfo,
+  type HmrcSyncStatus,
   type HmrcClientPayments,
   type HmrcClientVat,
   type HmrcConnectionInfo,
@@ -221,8 +254,26 @@ import { checkClientVatNumber } from '../integrations/hmrc/vat-check-run'
 import { nameVatFilingClient, registerHmrcDeadlineFacts } from '../integrations/hmrc'
 import { applyHmrcSuggestion, confirmPreviewedIdentity, previewHmrcIdentity, previewHmrcUpdates, type HmrcIdentityPreview, type HmrcUpdatePreview } from '../integrations/hmrc/preview'
 import { hmrcPlatform } from '../integrations/hmrc/platform'
-import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcSyncSchedule } from '../integrations/hmrc/sync/schedule'
-import { hmrcSyncFetch, leaseGuard, runLook } from '../integrations/hmrc/sync/service'
+import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcRefreshTooSoon, HmrcSyncSchedule, lastRefresh, REFRESH_EVERY_MS, staleness, type ScheduleDeps } from '../integrations/hmrc/sync/schedule'
+import { hmrcSyncFetch, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
+import { pilotClients, previewFeedChange, readFeedSetting, setFeed, setPilot, signOffsThatCount, type FactOptions } from '../integrations/hmrc/sync/facts'
+import {
+  acceptHeld,
+  heldChanges,
+  markExplained,
+  NOTE_MAX,
+  rejectHeld,
+  SHADOW_MIN_DAYS,
+  SHADOW_MIN_RUNS,
+  shadowDiff,
+  shadowLedger,
+  signOffShadow,
+  type ShadowDiffEntry,
+  type ShadowResult,
+  type ShadowSignOff
+} from '../integrations/hmrc/sync/shadow'
+import { hmrcCoverage, reconciliationReport, type InvariantFinding } from '../integrations/hmrc/sync/report'
+import type { DiffEntry, StepCounts } from '../integrations/hmrc/sync/ledger'
 import {
   VAT_AGENT_DECLARATION,
   VAT_AGENT_DECLARATION_VERSION,
@@ -234,7 +285,7 @@ import {
   type SubmissionBlock,
   type VatReturnDeps
 } from '../integrations/hmrc/vat-return'
-import { conflict, invalid, isUserFacingError, UserFacingError } from './errors'
+import { conflict, invalid, isUserFacingError, notFound, UserFacingError } from './errors'
 import { oneOf, optionalBoolean, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredDate, requiredId, requiredInteger, requiredText } from './input'
 import { handle } from './registry'
 
@@ -270,6 +321,8 @@ export interface HmrcHandlerWiring {
   openBrowser?: (url: string) => Promise<void>
   /** Tests only: the documents folder a filed return's receipt is kept in (the data folder's when left out; null for none). */
   documentsRoot?: string | null
+  /** Tests only: one look at HMRC for syncNow and refreshClient (service.ts runLook through the HTTP client when left out). */
+  syncLook?: ScheduleDeps['look']
 }
 
 let wiring: HmrcHandlerWiring = {}
@@ -1129,8 +1182,7 @@ function leaseCheck(now: () => Date): (() => boolean) | null {
 let powerMonitor: { on(e: 'resume', l: () => void): unknown; off(e: 'resume', l: () => void): unknown } | null = null
 
 /** The schedule wired to this database: HMRC through the HTTP client, the licence gate, the lease and powerMonitor's resume. */
-function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m: string, d?: unknown): void }): HmrcSyncSchedule {
-  const now = (): Date => new Date()
+function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m: string, d?: unknown): void }, now: () => Date = () => new Date()): HmrcSyncSchedule {
   const lease = leaseCheck(now)
   return new HmrcSyncSchedule({
     db: () => db,
@@ -1139,7 +1191,9 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
     readOnly: isReadOnly,
     now,
     log,
-    look: (d, environment, input) =>
+    look:
+      wiring.syncLook ??
+      ((d, environment, input) =>
       runLook(
         {
           db: d,
@@ -1147,6 +1201,7 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
           fetch: hmrcSyncFetch(clientFor(d, environment)),
           tokens: runtimeFor(d).userTokens,
           now,
+          ...(wiring.sleep ? { sleep: wiring.sleep } : {}),
           readOnly: isReadOnly,
           ...(lease ? { lease } : {}),
           onResume: (listener) => {
@@ -1157,7 +1212,7 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
           appVersion: runtimeInfo().version
         },
         input
-      )
+      ))
   })
 }
 
@@ -1214,6 +1269,173 @@ const identityInfo = (p: HmrcIdentityPreview): HmrcClientIdentity => ({
 
 /** nameVatFilingClient's refusals, which it raises as plain errors, as their sentence. */
 const VAT_FILER_REFUSALS = new Set(['The client has no VAT number HMRC’s VAT (MTD) service takes.', 'Only a client the practice acts for now can file.', 'That client does not exist.'])
+
+// ── The sync's own channels (P8.63b) ─────────────────────────────────────────
+
+const SYNC_VIEW = 'see HMRC’s sync'
+const SYNC_ALL = 'sync every client with HMRC now'
+/** What a sync channel is told when its look couldn't start: one is running, or it failed (the log says why). */
+export const LOOK_NOT_STARTED = 'A look at HMRC is already running, or it couldn’t start. Try again in a few minutes.'
+
+/** The facts' options the handlers work under: an installed copy never takes the sandbox's (as registerHmrcDeadlineFacts). */
+const factOptions = (now: Date): FactOptions => ({ packaged: !isDevelopment(), now })
+
+/** Names clients by id for the sync's answers. */
+function clientRefs(db: Db): (id: number) => HmrcClientRef {
+  const get = db.prepare('SELECT id, code, name FROM clients WHERE id = ?')
+  return (id) => (get.get(id) as HmrcClientRef | undefined) ?? { id, code: '', name: `Client ${id}` }
+}
+
+/** The running schedule, or one for this database when the job hasn't started (and in tests): looks never overlap either way (openRun). */
+function scheduleFor(ctx: { db: Db; now(): Date; log: { warn(m: string, d?: unknown): void; error(m: string, d?: unknown): void } }): HmrcSyncSchedule {
+  return schedule ?? makeSchedule(ctx.db, ctx.log, () => ctx.now())
+}
+
+const countsOf = (c: StepCounts): HmrcSyncCounts => ({
+  added: c.added,
+  closed: c.closed,
+  moved: c.moved,
+  reversioned: c.reversioned,
+  superseded: c.superseded,
+  removed: c.removed,
+  flagged: c.flagged,
+  held: c.held
+})
+
+const diffEntry = (e: DiffEntry): HmrcSyncDiffEntry => ({
+  kind: e.kind,
+  periodEnd: e.periodEnd as CivilDate,
+  change: e.change,
+  dueBefore: (e.dueBefore as CivilDate | null) ?? null,
+  dueAfter: (e.dueAfter as CivilDate | null) ?? null,
+  statusBefore: e.statusBefore ?? null,
+  statusAfter: e.statusAfter ?? null
+})
+
+const shadowEntry = (e: ShadowDiffEntry): HmrcShadowDiffEntry => ({
+  ...diffEntry(e),
+  explained: e.explained ? { by: { id: e.explained.by, name: e.explained.byName }, at: e.explained.at, note: e.explained.note } : null
+})
+
+const shadowResultInfo = (ref: (id: number) => HmrcClientRef, r: ShadowResult): HmrcShadowResultInfo => ({
+  resultId: r.resultId,
+  runId: r.runId,
+  client: ref(r.clientId),
+  startedAt: r.startedAt,
+  diff: r.diff.map(shadowEntry)
+})
+
+const signOffInfo = (ref: (id: number) => HmrcClientRef, s: ShadowSignOff): HmrcSignOffInfo => ({
+  environment: s.environment,
+  scope: s.scope,
+  clients: s.clientIds.map(ref),
+  runIds: [...s.runIds],
+  by: { id: s.by, name: s.byName },
+  at: s.at
+})
+
+/** Settings → HMRC's Sync section: the status line, staleness, the feed setting, the shadow ledger and the sign-offs that count. */
+function syncStatus(db: Db, actor: Actor, now: Date): HmrcSyncStatus {
+  const environment = currentEnvironment(db)
+  const ref = clientRefs(db)
+  const o = factOptions(now)
+  const feed = readFeedSetting(db, now)
+  const stale = staleness(db, environment, now)
+  const shadowed = (
+    db.prepare(`SELECT DISTINCT client_id AS id FROM hmrc_sync_client_results WHERE environment = ? AND outcome = 'shadow' ORDER BY client_id`).all(environment) as Array<{ id: number }>
+  ).map((r) => r.id)
+  const ledgerIds = [...new Set([...shadowed, ...pilotClients(db, environment)])].sort((a, b) => a - b)
+  return {
+    environment,
+    asAt: now.toISOString(),
+    statusLine: reconciliationReport(db, null, now, o)?.statusLine ?? null,
+    lastCompletedAt: stale.lastCompletedAt,
+    runStale: stale.runStale,
+    fed: stale.fed,
+    amber: stale.amber.map(ref),
+    needsReconnect: stale.needsReconnect,
+    stale: stale.stale,
+    feed: {
+      mode: feed.mode,
+      pilot: feed.pilot.map(ref),
+      resetAt: feed.resetAt,
+      frozenIf: {
+        off: previewFeedChange(db, 'off', o).frozen,
+        pilot: previewFeedChange(db, 'pilot', o).frozen,
+        all: previewFeedChange(db, 'all', o).frozen
+      }
+    },
+    ledger: shadowLedger(db, environment, ledgerIds, now).map((l) => ({
+      client: ref(l.clientId),
+      looks: l.runIds.length,
+      since: l.since,
+      days: l.days,
+      differences: l.differences,
+      unexplained: l.unexplained,
+      ready: l.ready,
+      why: l.why
+    })),
+    needs: { days: SHADOW_MIN_DAYS, looks: SHADOW_MIN_RUNS },
+    signOffs: signOffsThatCount(db, environment).map((s) => signOffInfo(ref, s)),
+    canSyncAll: roleAtLeast(actor.role, 'manager'),
+    canDecide: roleAtLeast(actor.role, 'partner')
+  }
+}
+
+/** A look's outcome in words, for the audit log. */
+const lookWords = (r: LookResult): string =>
+  r.outcome === 'refused' ? `not started: ${r.message ?? 'refused'}` : `${r.outcome}; ${r.totals.added} added, ${r.totals.closed} closed as received, ${r.totals.moved} moved`
+
+const runInfoOf = (r: LookResult): Omit<HmrcSyncRunInfo, 'status'> => ({
+  runId: r.runId,
+  outcome: r.outcome,
+  message: r.message,
+  warning: r.warning,
+  counts: countsOf(r.totals),
+  clientsDue: r.totals.clientsDue,
+  clientsDone: r.totals.clientsDone,
+  putOff: r.putOff.length
+})
+
+/** Places in a shadow result's diff: whole numbers from 0, or null for every one. */
+function entryList(value: unknown): number[] | null {
+  if (value === null || value === undefined) return null
+  if (!Array.isArray(value) || value.length > 1000) throw invalid('Choose the differences from the list.', 'entries')
+  return value.map((v) => requiredInteger(v, 'entries', 'A difference', { min: 0 }))
+}
+
+/** Client ids, or null for none. */
+function clientIdList(value: unknown, field: string): number[] | null {
+  if (value === null || value === undefined) return null
+  if (!Array.isArray(value) || value.length > 10_000) throw invalid('Choose clients from the list.', field)
+  return value.map((v) => requiredId(v, field, 'A client'))
+}
+
+const optionalNote = (value: unknown): string | null => optionalText(value, 'note', 'The note', { max: NOTE_MAX })
+
+function heldInfo(db: Db, actor: Actor): HmrcHeldChanges {
+  const ref = clientRefs(db)
+  return {
+    environment: currentEnvironment(db),
+    clients: heldChanges(db, actor).map((h) => ({
+      client: ref(h.clientId),
+      answers: h.snapshots,
+      runIds: [...h.runIds],
+      diff: h.diff.map(diffEntry),
+      steps: h.steps.map((s) => ({ deadlineId: s.deadlineId, detail: s.detail }))
+    })),
+    canDecide: roleAtLeast(actor.role, 'partner')
+  }
+}
+
+const findingInfo = (ref: (id: number) => HmrcClientRef, f: InvariantFinding): HmrcInvariantFindingInfo => ({
+  client: ref(f.clientId),
+  periodStart: f.periodStart,
+  periodEnd: f.periodEnd,
+  hmrcStatus: f.hmrcStatus,
+  problem: f.problem,
+  deadlineIds: [...f.deadlineIds]
+})
 
 // ── The handlers ─────────────────────────────────────────────────────────────
 
@@ -1831,5 +2053,210 @@ export function registerHmrcHandlers(): void {
     const id = oneOf(body.id, HMRC_SUGGESTION_IDS, 'id', 'The suggestion')
     const value = suggestionValue(body.value)
     return suggestionsInfo(applyHmrcSuggestion(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, now: ctx.now(), id, value }))
+  })
+
+  handle('hmrcSync.status', (_req, ctx) => syncStatus(ctx.db, requireRole(ctx.actor, 'manager', SYNC_VIEW), ctx.now()))
+
+  handle('hmrcSync.syncNow', async (_req, ctx): Promise<HmrcSyncRunInfo> => {
+    const actor = requireRole(ctx.actor, 'manager', SYNC_ALL)
+    const r = await scheduleFor(ctx).syncNow()
+    if (r === null) throw conflict(LOOK_NOT_STARTED)
+    const now = ctx.now()
+    recordChange(
+      ctx.db,
+      actor,
+      {
+        action: 'hmrcSync.syncNow',
+        entity: 'settings',
+        entityId: 'hmrc.sync',
+        summary: `Asked HMRC about every client due now: ${lookWords(r)}`,
+        after: { environment: currentEnvironment(ctx.db), runId: r.runId, outcome: r.outcome, clientsDue: r.totals.clientsDue, clientsDone: r.totals.clientsDone }
+      },
+      now
+    )
+    return { ...runInfoOf(r), status: syncStatus(ctx.db, actor, now) }
+  })
+
+  handle('hmrcSync.refreshClient', async (req, ctx) => {
+    const { actor, clientId: client } = syncClient(ctx, record(req).clientId)
+    let r: LookResult | null
+    try {
+      r = await scheduleFor(ctx).refreshClient(client)
+    } catch (err) {
+      if (err instanceof HmrcRefreshTooSoon) throw conflict(err.message, 'clientId')
+      throw err
+    }
+    if (r === null) throw conflict(LOOK_NOT_STARTED)
+    const environment = currentEnvironment(ctx.db)
+    const now = ctx.now()
+    const row =
+      r.runId === null
+        ? undefined
+        : (ctx.db.prepare(`SELECT outcome, diff FROM hmrc_sync_client_results WHERE run_id = ? AND client_id = ? AND service = 'MTD-VAT'`).get(r.runId, client) as
+            | { outcome: NonNullable<HmrcRefreshClientResult['clientOutcome']>; diff: string }
+            | undefined)
+    let diff: DiffEntry[] = []
+    try {
+      const parsed: unknown = row ? JSON.parse(row.diff) : []
+      if (Array.isArray(parsed)) diff = parsed as DiffEntry[]
+    } catch {
+      diff = []
+    }
+    recordChange(
+      ctx.db,
+      actor,
+      {
+        action: 'hmrcSync.refreshClient',
+        entity: 'client',
+        entityId: client,
+        clientId: client,
+        summary: `Refreshed ${clientLabel(ctx.db, client)} from HMRC: ${lookWords(r)}`,
+        after: { environment, runId: r.runId, outcome: r.outcome, clientOutcome: row?.outcome ?? null }
+      },
+      now
+    )
+    const last = lastRefresh(ctx.db, environment, client)
+    return {
+      clientId: client,
+      runId: r.runId,
+      outcome: r.outcome,
+      message: r.message,
+      warning: r.warning,
+      clientOutcome: row?.outcome ?? null,
+      diff: diff.map(diffEntry),
+      nextRefreshAt: last === null ? now.toISOString() : new Date(Math.max(now.getTime(), Date.parse(last) + REFRESH_EVERY_MS)).toISOString()
+    }
+  })
+
+  handle('hmrcSync.shadowDiff', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'manager', 'see what HMRC would change')
+    const body = req === undefined || req === null ? {} : record(req)
+    const clientId = body.clientId === undefined || body.clientId === null ? null : requiredId(body.clientId, 'clientId', 'The client')
+    const unexplainedOnly = optionalBoolean(body.unexplainedOnly, 'unexplainedOnly', 'Only the differences not explained') ?? false
+    const ref = clientRefs(ctx.db)
+    return {
+      environment: currentEnvironment(ctx.db),
+      results: shadowDiff(ctx.db, actor, { clientId, unexplainedOnly }).map((r) => shadowResultInfo(ref, r)),
+      canExplain: roleAtLeast(actor.role, 'partner')
+    }
+  })
+
+  handle('hmrcSync.markExplained', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'partner', 'mark a difference explained')
+    const body = record(req)
+    const resultId = requiredId(body.resultId, 'resultId', 'The shadow result')
+    const entries = entryList(body.entries)
+    const note = optionalNote(body.note)
+    const { explained } = markExplained(ctx.db, actor, ctx, { resultId, entries, note, now: ctx.now() })
+    const owner = ctx.db.prepare('SELECT client_id AS clientId FROM hmrc_sync_client_results WHERE id = ?').get(resultId) as { clientId: number }
+    const result = shadowDiff(ctx.db, actor, { clientId: owner.clientId }).find((r) => r.resultId === resultId)
+    if (!result) throw notFound('That shadow result no longer exists.')
+    return { explained, result: shadowResultInfo(clientRefs(ctx.db), result) }
+  })
+
+  handle('hmrcSync.signOff', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'partner', 'sign off shadow mode')
+    const body = record(req)
+    const scope = oneOf(body.scope, HMRC_SIGN_OFF_SCOPES, 'scope', 'The pilot clients or every client')
+    const clientIds = clientIdList(body.clientIds, 'clientIds')
+    return signOffInfo(clientRefs(ctx.db), signOffShadow(ctx.db, actor, ctx, { scope, clientIds, now: ctx.now() }))
+  })
+
+  handle('hmrcSync.setFeed', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'partner', 'change who HMRC feeds the deadlines of')
+    const mode = oneOf(record(req).mode, HMRC_FEED_MODES, 'mode', 'Off, the pilot clients or every client')
+    const now = ctx.now()
+    const r = setFeed(ctx.db, actor, ctx, { mode, now }, factOptions(now))
+    return { mode: r.mode, frozen: r.frozen, status: syncStatus(ctx.db, actor, now) }
+  })
+
+  handle('hmrcSync.setPilot', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'partner', 'change the pilot clients')
+    const body = record(req)
+    const add = clientIdList(body.add, 'add')
+    const remove = clientIdList(body.remove, 'remove')
+    const now = ctx.now()
+    const r = setPilot(ctx.db, actor, ctx, { add, remove, now }, factOptions(now))
+    return { added: r.added, removed: r.removed, frozen: r.frozen, status: syncStatus(ctx.db, actor, now) }
+  })
+
+  handle('hmrcSync.held', (_req, ctx) => heldInfo(ctx.db, requireRole(ctx.actor, 'manager', 'see the changes held for a partner')))
+
+  handle('hmrcSync.acceptHeld', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'partner', 'accept changes held for a partner')
+    const client = requiredId(record(req).clientId, 'clientId', 'The client')
+    const r = acceptHeld(ctx.db, actor, ctx, { clientId: client, now: ctx.now() })
+    return { answers: r.snapshots, steps: r.steps, held: heldInfo(ctx.db, actor) }
+  })
+
+  handle('hmrcSync.rejectHeld', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'partner', 'reject changes held for a partner')
+    const body = record(req)
+    const client = requiredId(body.clientId, 'clientId', 'The client')
+    const note = optionalNote(body.note)
+    const r = rejectHeld(ctx.db, actor, ctx, { clientId: client, note, now: ctx.now() })
+    return { answers: r.snapshots, steps: r.steps, held: heldInfo(ctx.db, actor) }
+  })
+
+  handle('hmrcSync.report', (req, ctx) => {
+    requireRole(ctx.actor, 'manager', 'see HMRC’s reconciliation report')
+    const body = req === undefined || req === null ? {} : record(req)
+    const runId = body.runId === undefined || body.runId === null ? null : requiredId(body.runId, 'runId', 'The look')
+    const now = ctx.now()
+    const r = reconciliationReport(ctx.db, runId, now, factOptions(now))
+    if (r === null) return { report: null }
+    const ref = clientRefs(ctx.db)
+    return {
+      report: {
+        runId: r.runId,
+        environment: r.environment,
+        trigger: r.trigger,
+        startedAt: r.startedAt,
+        finishedAt: r.finishedAt,
+        outcome: r.outcome,
+        stopReason: r.stopReason,
+        counts: countsOf(r.counts),
+        clients: r.clients.map((c) => ({
+          client: ref(c.clientId),
+          service: c.service,
+          outcome: c.outcome,
+          errorCode: c.errorCode,
+          calls: c.calls,
+          obligationsSeen: c.obligationsSeen,
+          counts: countsOf(c.counts),
+          diff: c.diff.map(diffEntry)
+        })),
+        clientsDue: r.clientsDue,
+        clientsDone: r.clientsDone,
+        stillDue: r.stillDue,
+        mismatched: [...r.mismatched],
+        clientsAddUp: r.clientsAddUp,
+        invariant: {
+          today: r.invariant.today,
+          historyStart: r.invariant.historyStart,
+          clientsChecked: r.invariant.clientsChecked,
+          obligationsChecked: r.invariant.obligationsChecked,
+          violations: r.invariant.violations.map((f) => findingInfo(ref, f)),
+          explained: r.invariant.explained.map((f) => ({ ...findingInfo(ref, f), because: f.because }))
+        },
+        pass: r.pass,
+        statusLine: r.statusLine
+      }
+    }
+  })
+
+  handle('hmrcSync.coverage', (_req, ctx) => {
+    requireRole(ctx.actor, 'manager', 'see HMRC’s coverage')
+    const now = ctx.now()
+    const c = hmrcCoverage(ctx.db, now, factOptions(now))
+    const ref = clientRefs(ctx.db)
+    return {
+      today: c.today,
+      clients: c.clients,
+      lines: c.lines.map((l) => ({ client: ref(l.clientId), kind: l.kind, latest: l.latest, next: l.next, reason: l.reason })),
+      unexplained: c.unexplained.map(ref),
+      fedVat: c.fedVat.map((f) => ({ client: ref(f.clientId), latest: f.latest, next: f.next, ok: f.ok })),
+      pass: c.pass
+    }
   })
 }

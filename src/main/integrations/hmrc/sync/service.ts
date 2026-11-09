@@ -68,8 +68,24 @@
  * start, which clients get their history) is schedule.ts's (P8.60, P8.60b);
  * a `backfill` look reads only the first connection's history windows
  * (historyCalls), outside the 8 calls a client a day; the fact source that hands accepted
- * obligations to the deadline rules is facts.ts's (P8.59). Shadow mode
- * (§29.4) is P8.63's.
+ * obligations to the deadline rules is facts.ts's (P8.59).
+ *
+ *   shadow      while `hmrc.feedsDeadlines` is `off` (07 §29.4, OD-42,
+ *               P8.63), phase 2 still accepts the snapshots and works the
+ *               deadlines out without HMRC (what applies), then, in a
+ *               savepoint rolled back, works them out again as if HMRC fed
+ *               the client (shadowPlan()) and stores the difference as the
+ *               client's result, outcome `shadow`: every insert, close,
+ *               supersede, remove, rekey and due-date move HMRC would make.
+ *               The counts are what applied, so the run's totals still add
+ *               up; the run itself ends `completed`, since the look did
+ *               everything it set out to. A client HMRC would not feed even
+ *               at `all` (its identity unconfirmed, a shared VRN, a refused
+ *               relationship) is recorded as before. The first connection's
+ *               history (`backfill`) is not a shadow look: the next look
+ *               plans from every accepted obligation, history included. The
+ *               ledger, the *explained* marks, the sign-off and the held
+ *               changes are shadow.ts's.
  */
 import type { SystemActor } from '../../../access/audit'
 import { raiseIssue, resolveIssue } from '../../../access/issues'
@@ -80,11 +96,14 @@ import { MIGRATIONS } from '../../../db/migrations'
 import { addDays, daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { readLease, LEASE_REFRESH_MS, type DataLease, type LeaseHolder } from '../../../app/lease'
+import { setSetting } from '../../../db/settings'
 import { regenerateDeadlines } from '../../../records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH, type VatApiClient } from '../apis/vat'
 import type { HmrcEnvironment } from '../config'
 import { HmrcCallError } from '../http/client'
 import { historicOpenDeadlines, notifyStillOpen, notifyVatPrompts } from '../notices'
+import { GROUP } from '../settings'
+import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts } from './facts'
 import {
   HEARTBEAT_MS,
   beat,
@@ -562,6 +581,32 @@ export function dryRun(db: Db, environment: HmrcEnvironment, clientId: number, r
   return out!
 }
 
+/**
+ * Shadow mode (07 §29.4, P8.63): the client's deadlines worked out again as
+ * if HMRC fed it (the setting at `all`, the plan applied whole, the breaker
+ * not splitting it), measured against the deadlines as they stand (the plan
+ * without HMRC), in a savepoint that is rolled back: nothing is written. The
+ * difference, one entry per step HMRC would take; null when HMRC would not
+ * feed the client even at `all`, or would feed it only frozen.
+ */
+export function shadowPlan(db: Db, environment: HmrcEnvironment, clientId: number, now: Date): DiffEntry[] | null {
+  let out: DiffEntry[] | null = null
+  try {
+    db.transaction(() => {
+      setSetting(db, GROUP, FACT_KEYS.feedsDeadlines, 'all')
+      const feed = hmrcDeadlineFacts(db, [clientId], todayInLondon(now)).get(clientId)?.hmrc?.vat
+      if (feed === undefined || feed === null || feed.state === 'stopped') throw ROLLBACK
+      const before = capture(db, clientId)
+      regenerateDeadlines(db, clientId, { actor: HMRC_ACTOR, now, trigger: 'sync', whole: true })
+      out = compare(before, capture(db, clientId)).diff
+      throw ROLLBACK
+    })()
+  } catch (err) {
+    if (err !== ROLLBACK) throw err
+  }
+  return out
+}
+
 // ── One look ────────────────────────────────────────────────────────────────
 
 export interface SyncDeps {
@@ -1016,6 +1061,8 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
     }
 
     // ── Phase 2: per client, one short transaction ──
+    // Shadow mode (§29.4): HMRC's plan is measured, never applied, while the setting is off.
+    const shadow = input.trigger !== 'backfill' && feedsDeadlines(db) === 'off'
     for (let i = 0; i < staged.length; i++) {
       const s = staged[i]
       if (halted()) {
@@ -1037,16 +1084,17 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
           const m = applyClient(db, environment, id, s.results, now(), true)
           resolveReadable(db, id, s.results, now())
           const unchanged = s.results.every((r) => r.outcome === 'unchanged') && m.diff.length === 0 && Object.values(m.counts).every((n) => n === 0)
+          const differences = shadow ? shadowPlan(db, environment, id, now()) : null
           writeClientResult(db, {
             runId,
             environment,
             clientId: id,
             service: 'MTD-VAT',
-            outcome: unchanged ? 'unchanged' : 'applied',
+            outcome: differences !== null ? 'shadow' : unchanged ? 'unchanged' : 'applied',
             calls: s.calls,
             obligationsSeen: s.obligationsSeen,
             counts: m.counts,
-            diff: m.diff
+            diff: differences ?? m.diff
           })
           return m
         })()

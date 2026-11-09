@@ -54,6 +54,38 @@
  *                                    VAT number is no longer the one confirmed;
  *                                    left for a person to resolve
  *
+ *   The feed setting (OD-47; 07 §27.1, §28, §29.4; C10.13a, P8.63a)
+ *       feedsDeadlines(db)   `off`, `pilot` or `all`, as stored in Settings →
+ *                            HMRC (settings.ts), with its resets checked:
+ *                            the setting is kept with the basis it was moved
+ *                            on under (environment, the connections' ARNs,
+ *                            PARSER_VERSION, DEADLINE_RULES_VERSION). When any
+ *                            of them differs now it goes back to `off`,
+ *                            written and audited, until the next sign-off.
+ *                            The environment switch resets it in settings.ts.
+ *                            A mode written with no basis (only the shadow
+ *                            look's rolled-back savepoint, shadowPlan()) is
+ *                            taken as written.
+ *       setFeed()            a partner, with the password just entered, moves
+ *                            the setting. Moving on (to `pilot` from `off`,
+ *                            or to `all`) needs a recorded sign-off
+ *                            (shadow.ts, signOffShadow()) that counts now:
+ *                            this environment, the rules and parser in use,
+ *                            after the last reset and after every current
+ *                            ARN was first connected; for `pilot` it covers
+ *                            every client on the pilot list, for `all` it is
+ *                            one for every client.
+ *       setPilot()           the pilot list, `hmrc_relationships.
+ *                            feeds_deadlines` (a client's confirmed VAT rows
+ *                            in the environment): adding a client needs a
+ *                            sign-off that counts and covers it; removing
+ *                            does not.
+ *       previewFeedChange(), previewPilotChange(), previewEnvironmentSwitch()
+ *                            the count of rows that would be frozen (open
+ *                            rows HMRC made, rule `vat.hmrc@…`, of clients
+ *                            fed now and not after), shown before the switch;
+ *                            setFeed() and setPilot() return it too.
+ *
  *   HMRC_FACT_SOURCE     the source compliance reads ('integrations.hmrc'),
  *                        registered from index.ts (registerHmrcDeadlineFacts).
  *
@@ -61,32 +93,34 @@
  */
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { clientDisplayName, liveClientsSql } from '@shared/domain/client-status'
-import { instantToLondonDate, type CivilDate } from '@shared/domain/dates'
-import type { HmrcFeed, HmrcFeedState, HmrcObligation } from '@shared/domain/deadlines'
+import { instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { DEADLINE_RULES_VERSION, type HmrcFeed, type HmrcFeedState, type HmrcObligation } from '@shared/domain/deadlines'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { recordChange } from '../../../access/audit'
 import { raiseIssue, resolveIssuesNotIn } from '../../../access/issues'
 import { runtimeInfo } from '../../../app/runtime'
+import { requireRecentReauth, type ReauthContext } from '../../../auth/reauth'
 import type { Db } from '../../../db/connection'
 import { getSetting, setSetting } from '../../../db/settings'
 import type { DeadlineFactSource, SuppliedDeadlineFacts } from '../../../records/compliance'
+import { conflict, forbidden, invalid } from '../../../ipc/errors'
 import { fingerprintField } from '../../../security/field-crypto'
 import { OBLIGATIONS_PATH } from '../apis/vat'
 import type { HmrcEnvironment } from '../config'
 import { FINGERPRINT_CONTEXT } from '../relationships'
-import { currentEnvironment, GROUP } from '../settings'
+import { currentEnvironment, feedResetAt, GROUP, isFeedMode, KEYS, storedFeedMode, type FeedMode } from '../settings'
 import { lastGoodSyncs } from './ledger'
+import { signOffs, type ShadowSignOff } from './shadow'
+import { PARSER_VERSION } from './store'
 
 export const HMRC_FACT_SOURCE_ID = 'integrations.hmrc'
 
-/** `hmrc.feedsDeadlines` (OD-47): who HMRC's obligations feed. */
-export const FEED_MODES = ['off', 'pilot', 'all'] as const
-export type FeedMode = (typeof FEED_MODES)[number]
+export { FEED_MODES, type FeedMode } from '../settings'
 
 /** The settings keys, in the 'hmrc' group. */
 export const FACT_KEYS = {
-  /** 'off', 'pilot' or 'all'; off until a recorded sign-off (P8.63a). */
-  feedsDeadlines: 'feeds_deadlines',
+  /** 'off', 'pilot' or 'all'; off until a recorded sign-off (P8.63a). Kept by settings.ts. */
+  feedsDeadlines: KEYS.feedsDeadlines,
   /** `{ "<environment>:<clientId>:MTD-VAT": "<fingerprint>" }`: the number each confirmation was for. */
   identities: 'identity_confirmations',
   /** `{ "<fingerprint>": clientId }`: the client that files for a VRN on more than one client. */
@@ -111,10 +145,298 @@ const FEED_STATE_OF: Readonly<Record<string, HmrcFeedState>> = {
 const IDS = 'SELECT value FROM json_each(?)'
 const HMRC_VAT_RULE = 'vat.hmrc@*'
 
-/** Who HMRC feeds now; `off` when nothing (or nothing valid) is saved. */
-export function feedsDeadlines(db: Db): FeedMode {
-  const v = getSetting<unknown>(db, GROUP, FACT_KEYS.feedsDeadlines)
-  return typeof v === 'string' && (FEED_MODES as readonly string[]).includes(v) ? (v as FeedMode) : 'off'
+/** Who HMRC feeds now, its resets checked (see the header); `off` when nothing (or nothing valid) is saved. */
+export function feedsDeadlines(db: Db, now: Date = new Date()): FeedMode {
+  const mode = storedFeedMode(db)
+  if (mode === 'off') return mode
+  const basis = storedBasis(db)
+  if (basis === null) return mode
+  const reason = staleReason(basis, feedBasis(db, currentEnvironment(db)))
+  if (reason === null) return mode
+  const reset = (): void => {
+    setSetting(db, GROUP, KEYS.feedsDeadlines, 'off')
+    setSetting(db, GROUP, KEYS.feedBasis, null)
+    setSetting(db, GROUP, KEYS.feedResetAt, now.toISOString())
+    recordChange(
+      db,
+      null,
+      {
+        action: 'hmrc.feedReset',
+        entity: 'settings',
+        entityId: `${GROUP}.${KEYS.feedsDeadlines}`,
+        summary: `HMRC stopped feeding the deadlines until the next sign-off: ${RESET_WORDS[reason]}`,
+        before: { mode, basis },
+        after: { mode: 'off', reason }
+      },
+      now
+    )
+  }
+  if (db.inTransaction) reset()
+  else db.transaction(reset)()
+  return 'off'
+}
+
+// ── The feed setting (OD-47, P8.63a) ────────────────────────────────────────
+
+/** What the feed setting was moved on under; a change in any of it returns the setting to `off`. */
+export interface FeedBasis {
+  environment: HmrcEnvironment
+  /** The ARNs of the environment's connections (not disconnected), sorted. */
+  arns: string[]
+  parserVersion: string
+  rulesVersion: string
+}
+
+export type FeedResetReason = 'environment' | 'arn' | 'parser' | 'rules'
+
+const RESET_WORDS: Readonly<Record<FeedResetReason, string>> = {
+  environment: 'the HMRC environment changed',
+  arn: 'the agent services account (ARN) changed',
+  parser: 'the way HMRC’s answers are read changed',
+  rules: 'the deadline rules changed'
+}
+
+/** The basis the setting would be moved on under now. */
+export function feedBasis(db: Db, environment: HmrcEnvironment): FeedBasis {
+  return { environment, arns: currentArns(db, environment).map((a) => a.arn), parserVersion: PARSER_VERSION, rulesVersion: DEADLINE_RULES_VERSION }
+}
+
+function storedBasis(db: Db): FeedBasis | null {
+  const v = getSetting<unknown>(db, GROUP, KEYS.feedBasis)
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null
+  const b = v as Partial<FeedBasis>
+  return {
+    environment: b.environment as HmrcEnvironment,
+    arns: Array.isArray(b.arns) ? b.arns.map(String) : [],
+    parserVersion: String(b.parserVersion ?? ''),
+    rulesVersion: String(b.rulesVersion ?? '')
+  }
+}
+
+/** Why the stored basis no longer holds, or null when it does. */
+function staleReason(stored: FeedBasis, now: FeedBasis): FeedResetReason | null {
+  if (stored.environment !== now.environment) return 'environment'
+  if (JSON.stringify([...stored.arns].sort()) !== JSON.stringify(now.arns)) return 'arn'
+  if (stored.parserVersion !== now.parserVersion) return 'parser'
+  if (stored.rulesVersion !== now.rulesVersion) return 'rules'
+  return null
+}
+
+/** The environment's connections that are not disconnected: their ARN and when it was first connected. */
+function currentArns(db: Db, environment: HmrcEnvironment): Array<{ arn: string; since: string }> {
+  return db
+    .prepare(`SELECT arn, created_at AS since FROM hmrc_connections WHERE environment = ? AND status <> 'disconnected' ORDER BY arn`)
+    .all(environment) as Array<{ arn: string; since: string }>
+}
+
+/** The sign-offs that count now (see the header), oldest first. */
+export function signOffsThatCount(db: Db, environment: HmrcEnvironment = currentEnvironment(db)): ShadowSignOff[] {
+  const resetAt = feedResetAt(db)
+  const arns = currentArns(db, environment)
+  return signOffs(db, environment).filter(
+    (s) =>
+      s.rulesVersion === DEADLINE_RULES_VERSION &&
+      s.parserVersion === PARSER_VERSION &&
+      (resetAt === null || Date.parse(s.at) > Date.parse(resetAt)) &&
+      arns.every((a) => Date.parse(a.since) <= Date.parse(s.at))
+  )
+}
+
+/** The pilot list: the clients with a VAT relationship in the environment that may feed (`feeds_deadlines = 1`), in id order. */
+export function pilotClients(db: Db, environment: HmrcEnvironment = currentEnvironment(db)): number[] {
+  return (
+    db
+      .prepare(`SELECT DISTINCT client_id AS id FROM hmrc_relationships WHERE environment = ? AND service = 'MTD-VAT' AND feeds_deadlines = 1 ORDER BY client_id`)
+      .all(environment) as Array<{ id: number }>
+  ).map((r) => r.id)
+}
+
+export interface FeedSettingView {
+  mode: FeedMode
+  environment: HmrcEnvironment
+  pilot: number[]
+  basis: FeedBasis | null
+  resetAt: string | null
+}
+
+/** The feed setting as Settings → HMRC shows it (resets checked first). */
+export function readFeedSetting(db: Db, now: Date = new Date()): FeedSettingView {
+  const mode = feedsDeadlines(db, now)
+  const environment = currentEnvironment(db)
+  return { mode, environment, pilot: pilotClients(db, environment), basis: mode === 'off' ? null : storedBasis(db), resetAt: feedResetAt(db) }
+}
+
+export interface FeedChangeOptions extends FactOptions {
+  now?: Date
+}
+
+/** The open rows HMRC made for clients fed now that would not be fed after: the rows that would be frozen. */
+function frozenCount(db: Db, after: { mode: FeedMode; pilot?: ReadonlySet<number> }, o: FeedChangeOptions): number {
+  const now = o.now ?? new Date()
+  const candidates = (
+    db.prepare(`SELECT DISTINCT client_id AS id FROM deadlines WHERE kind = 'vat_return' AND status = 'open' AND rule GLOB ? ORDER BY client_id`).all(HMRC_VAT_RULE) as Array<{ id: number }>
+  ).map((r) => r.id)
+  if (candidates.length === 0) return 0
+  const today = todayInLondon(now)
+  const live = (f: SuppliedDeadlineFacts | undefined): boolean => {
+    const vat = f?.hmrc?.vat
+    return vat !== undefined && vat !== null && vat.state !== 'stopped'
+  }
+  const before = hmrcDeadlineFacts(db, candidates, today, { packaged: o.packaged, now })
+  const later = after.mode === 'off' ? new Map<number, SuppliedDeadlineFacts>() : hmrcDeadlineFacts(db, candidates, today, { packaged: o.packaged, mode: after.mode, pilot: after.pilot, now })
+  const frozen = candidates.filter((id) => live(before.get(id)) && !live(later.get(id)))
+  if (frozen.length === 0) return 0
+  return (
+    db.prepare(`SELECT COUNT(*) AS n FROM deadlines WHERE kind = 'vat_return' AND status = 'open' AND rule GLOB ? AND client_id IN (${IDS})`).get(HMRC_VAT_RULE, JSON.stringify(frozen)) as {
+      n: number
+    }
+  ).n
+}
+
+/** How many rows would be frozen if the setting moved to `mode` (shown before the switch). */
+export function previewFeedChange(db: Db, mode: FeedMode, o: FeedChangeOptions = {}): { frozen: number } {
+  if (!isFeedMode(mode)) throw invalid('Choose off, the pilot clients or every client.', 'mode')
+  return { frozen: frozenCount(db, { mode }, o) }
+}
+
+/** How many rows would be frozen if these clients left the pilot list. */
+export function previewPilotChange(db: Db, remove: readonly number[], o: FeedChangeOptions = {}): { frozen: number } {
+  const mode = feedsDeadlines(db, o.now)
+  if (mode !== 'pilot') return { frozen: 0 }
+  const gone = new Set(remove)
+  return { frozen: frozenCount(db, { mode, pilot: new Set(pilotClients(db).filter((id) => !gone.has(id))) }, o) }
+}
+
+/** How many rows would be frozen by a switch of environment (every feed stops; the setting goes back to `off`). */
+export function previewEnvironmentSwitch(db: Db, o: FeedChangeOptions = {}): { frozen: number } {
+  return { frozen: frozenCount(db, { mode: 'off' }, o) }
+}
+
+const assertPartner = (actor: Actor, ctx: ReauthContext, what: string): void => {
+  if (!roleAtLeast(actor.role, 'partner')) throw forbidden(`Only a partner can ${what}.`)
+  requireRecentReauth(ctx, what)
+}
+
+const MODE_WORDS: Readonly<Record<FeedMode, string>> = { off: 'off (shadow mode)', pilot: 'the pilot clients', all: 'every client' }
+const RANK: Readonly<Record<FeedMode, number>> = { off: 0, pilot: 1, all: 2 }
+
+/** The clients on `wanted` no sign-off that counts covers. */
+function uncovered(db: Db, environment: HmrcEnvironment, wanted: readonly number[]): number[] {
+  const covered = new Set(signOffsThatCount(db, environment).flatMap((s) => s.clientIds))
+  return wanted.filter((id) => !covered.has(id))
+}
+
+function clientNames(db: Db, ids: readonly number[]): string {
+  const name = db.prepare('SELECT code, name FROM clients WHERE id = ?')
+  const words = ids.slice(0, 3).map((id) => {
+    const c = name.get(id) as { code: string; name: string } | undefined
+    return c ? clientDisplayName(c) : `Client ${id}`
+  })
+  return `${words.join(', ')}${ids.length > 3 ? ` and ${ids.length - 3} more` : ''}`
+}
+
+/**
+ * A partner, with the password just entered, moves the feed setting (see the
+ * header). Returns the count of rows frozen by the move, worked out before it.
+ */
+export function setFeed(db: Db, actor: Actor, ctx: ReauthContext, i: { mode: FeedMode; now: Date }, o: FactOptions = {}): { mode: FeedMode; frozen: number } {
+  assertPartner(actor, ctx, 'change who HMRC feeds the deadlines of')
+  if (!isFeedMode(i.mode)) throw invalid('Choose off, the pilot clients or every client.', 'mode')
+  return db.transaction(() => {
+    const environment = currentEnvironment(db)
+    const before = feedsDeadlines(db, i.now)
+    if (before === i.mode) return { mode: before, frozen: 0 }
+    if (RANK[i.mode] > RANK[before]) {
+      if (i.mode === 'all') {
+        if (!signOffsThatCount(db, environment).some((s) => s.scope === 'all'))
+          throw conflict('HMRC can feed every client’s deadlines only after shadow mode is signed off for every client, with the rules and HMRC connection in use now.', 'mode')
+      } else {
+        const pilot = pilotClients(db, environment)
+        if (pilot.length === 0) throw invalid('Add clients to the pilot first.', 'mode')
+        const missing = uncovered(db, environment, pilot)
+        if (missing.length > 0)
+          throw conflict(`Shadow mode isn’t signed off for ${clientNames(db, missing)} with the rules and HMRC connection in use now. Sign it off first.`, 'mode')
+      }
+    }
+    const frozen = frozenCount(db, { mode: i.mode }, { ...o, now: i.now })
+    const basis = i.mode === 'off' ? null : feedBasis(db, environment)
+    setSetting(db, GROUP, KEYS.feedsDeadlines, i.mode, actor.id)
+    setSetting(db, GROUP, KEYS.feedBasis, basis, actor.id)
+    recordChange(
+      db,
+      actor,
+      {
+        action: 'hmrc.setFeed',
+        entity: 'settings',
+        entityId: `${GROUP}.${KEYS.feedsDeadlines}`,
+        summary: `HMRC now feeds the deadlines of ${MODE_WORDS[i.mode]}${frozen > 0 ? `; ${frozen} ${frozen === 1 ? 'row' : 'rows'} HMRC made frozen` : ''}`,
+        before: { mode: before },
+        after: { mode: i.mode, basis, frozen }
+      },
+      i.now
+    )
+    return { mode: i.mode, frozen }
+  })()
+}
+
+/**
+ * A partner, with the password just entered, adds clients to the pilot list
+ * or removes them (see the header). Returns how many were added and removed,
+ * and the count of rows the removal froze, worked out before it.
+ */
+export function setPilot(
+  db: Db,
+  actor: Actor,
+  ctx: ReauthContext,
+  i: { add?: readonly number[] | null; remove?: readonly number[] | null; now: Date },
+  o: FactOptions = {}
+): { added: number; removed: number; frozen: number } {
+  assertPartner(actor, ctx, 'change the pilot clients')
+  const add = [...new Set(i.add ?? [])]
+  const remove = [...new Set(i.remove ?? [])]
+  for (const id of [...add, ...remove]) if (!Number.isInteger(id) || id <= 0) throw invalid('Choose clients from the list.', 'clientIds')
+  if (add.some((id) => remove.includes(id))) throw invalid('A client can’t be added to the pilot and removed from it at once.', 'clientIds')
+  return db.transaction(() => {
+    const environment = currentEnvironment(db)
+    const onList = new Set(pilotClients(db, environment))
+    const toAdd = add.filter((id) => !onList.has(id))
+    const toRemove = remove.filter((id) => onList.has(id))
+    if (toAdd.length > 0) {
+      const confirmed = db.prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identity_confirmed_at IS NOT NULL LIMIT 1`)
+      const unconfirmed = toAdd.filter((id) => confirmed.get(environment, id) === undefined)
+      if (unconfirmed.length > 0) throw invalid(`Confirm the business HMRC returns for ${clientNames(db, unconfirmed)} first.`, 'clientIds')
+      const missing = uncovered(db, environment, toAdd)
+      if (missing.length > 0)
+        throw conflict(`Shadow mode isn’t signed off for ${clientNames(db, missing)} with the rules and HMRC connection in use now. Sign it off first.`, 'clientIds')
+    }
+    const frozen = toRemove.length > 0 ? previewPilotChange(db, toRemove, { ...o, now: i.now }).frozen : 0
+    const at = i.now.toISOString()
+    const set = db.prepare(
+      `UPDATE hmrc_relationships SET feeds_deadlines = ?, updated_at = ? WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND (? = 0 OR identity_confirmed_at IS NOT NULL)`
+    )
+    for (const id of toAdd) set.run(1, at, environment, id, 1)
+    for (const id of toRemove) set.run(0, at, environment, id, 0)
+    if (toAdd.length + toRemove.length > 0)
+      recordChange(
+        db,
+        actor,
+        {
+          action: 'hmrc.setPilot',
+          entity: 'settings',
+          entityId: `${GROUP}.pilot`,
+          summary: [
+            toAdd.length ? `Added ${clientNames(db, toAdd)} to HMRC’s pilot` : null,
+            toRemove.length ? `Removed ${clientNames(db, toRemove)} from HMRC’s pilot` : null,
+            frozen > 0 ? `${frozen} ${frozen === 1 ? 'row' : 'rows'} HMRC made frozen` : null
+          ]
+            .filter((w): w is string => w !== null)
+            .join('; '),
+          after: { environment, added: toAdd, removed: toRemove, frozen }
+        },
+        i.now
+      )
+    return { added: toAdd.length, removed: toRemove.length, frozen }
+  })()
 }
 
 /** The keyed fingerprint of a VAT number as the relationships keep it, or null when it is not one HMRC's VAT (MTD) takes. */
@@ -180,6 +502,12 @@ interface ObligationRow {
 export interface FactOptions {
   /** Whether this is an installed copy, or how to tell at each read; runtimeInfo().packaged unless the caller says. */
   packaged?: boolean | (() => boolean)
+  /** The feed setting to work out the facts under instead of the one saved (the count of rows a switch would freeze). */
+  mode?: FeedMode
+  /** With `mode`: the pilot list to use instead of the one saved. */
+  pilot?: ReadonlySet<number>
+  /** When the setting's resets are checked; now unless the caller says. */
+  now?: Date
 }
 
 /** One obligation as the rules take it: no period key, only its meaning. */
@@ -250,7 +578,8 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
   const numbers = new Map(
     (db.prepare(`SELECT id, vat_number FROM clients WHERE id IN (${IDS})`).all(ids) as Array<{ id: number; vat_number: string | null }>).map((c) => [c.id, vatFingerprint(c.vat_number)])
   )
-  const mode = feedsDeadlines(db)
+  const mode = o.mode ?? feedsDeadlines(db, o.now)
+  const onPilot = (clientId: number, r: RelationshipFacts): boolean => (o.mode !== undefined && o.pilot !== undefined ? o.pilot.has(clientId) : r.feeds_deadlines === 1)
   const confirmed = readMap<string>(db, FACT_KEYS.identities)
   const filers = readMap<number>(db, FACT_KEYS.vatFilers)
   const groups = liveByFingerprint(db)
@@ -267,7 +596,7 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
     const fp = numbers.get(clientId) ?? null
     if (mode !== 'off' && fp !== null && confirmed[identityKey(environment, clientId)] === fp && filesFor(groups, filers, fp, clientId)) {
       // Rows for the number it has now, confirmed; on the pilot list unless every client is fed. An authorised row first.
-      const rows = (relationships.get(clientId) ?? []).filter((r) => r.identifier_fp === fp && r.identity_confirmed_at !== null && (mode === 'all' || r.feeds_deadlines === 1))
+      const rows = (relationships.get(clientId) ?? []).filter((r) => r.identifier_fp === fp && r.identity_confirmed_at !== null && (mode === 'all' || onPilot(clientId, r)))
       const row = rows.find((r) => r.state === 'ok') ?? rows.find((r) => FEED_STATE_OF[r.state] !== undefined)
       const state = row ? FEED_STATE_OF[row.state] : undefined
       if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, obligations: list, asAt: asAtOf(clientId) }
@@ -279,8 +608,8 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
 }
 
 /** HMRC's obligations, as a source of facts for compliance's deadline rules. */
-export function hmrcFactSource(o: FactOptions = {}): DeadlineFactSource {
-  return { id: HMRC_FACT_SOURCE_ID, supply: (db, clientIds, today) => hmrcDeadlineFacts(db, clientIds, today, o) }
+export function hmrcFactSource(o: Pick<FactOptions, 'packaged'> = {}): DeadlineFactSource {
+  return { id: HMRC_FACT_SOURCE_ID, supply: (db, clientIds, today) => hmrcDeadlineFacts(db, clientIds, today, { packaged: o.packaged }) }
 }
 
 export const HMRC_FACT_SOURCE: DeadlineFactSource = hmrcFactSource()
