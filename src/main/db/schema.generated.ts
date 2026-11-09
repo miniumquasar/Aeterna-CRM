@@ -1065,6 +1065,43 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'hmrc_sync_runs',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'trigger_kind', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'pc_name', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'started_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'heartbeat_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'finished_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'outcome', type: 'TEXT', notNull: true, default: "'running'", primaryKey: 0 },
+      { name: 'stop_reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'clients_due', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'clients_done', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'calls', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'throttled', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'server_errors', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'added', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'closed', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'moved', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'reversioned', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'superseded', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'removed', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'flagged', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'held', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'rules_version', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'parser_version', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'app_version', type: 'TEXT', notNull: true, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [],
+    indexes: [
+      { name: 'hmrc_sync_runs_running', unique: false, origin: 'index', columns: ['environment', 'heartbeat_at'], partial: true, sql: "CREATE INDEX hmrc_sync_runs_running ON hmrc_sync_runs(environment, heartbeat_at) WHERE outcome = 'running'" },
+      { name: 'hmrc_sync_runs_started', unique: false, origin: 'index', columns: ['environment', 'started_at'], partial: false, sql: 'CREATE INDEX hmrc_sync_runs_started ON hmrc_sync_runs(environment, started_at)' }
+    ]
+  },
+  {
     name: 'import_batches',
     strict: true,
     withoutRowid: false,
@@ -2582,6 +2619,35 @@ export interface HmrcSubmissionLogRow {
   updated_by: number | null
 }
 
+/** A row of `hmrc_sync_runs`. */
+export interface HmrcSyncRunsRow {
+  id: number
+  environment: string
+  trigger_kind: string
+  pc_name: string
+  started_at: string
+  heartbeat_at: string
+  finished_at: string | null
+  outcome: string
+  stop_reason: string | null
+  clients_due: number
+  clients_done: number
+  calls: number
+  throttled: number
+  server_errors: number
+  added: number
+  closed: number
+  moved: number
+  reversioned: number
+  superseded: number
+  removed: number
+  flagged: number
+  held: number
+  rules_version: string
+  parser_version: string
+  app_version: string
+}
+
 /** A row of `import_batches`. */
 export interface ImportBatchesRow {
   id: number
@@ -3120,6 +3186,7 @@ export interface Tables {
   hmrc_payment_journeys: HmrcPaymentJourneysRow
   hmrc_relationships: HmrcRelationshipsRow
   hmrc_submission_log: HmrcSubmissionLogRow
+  hmrc_sync_runs: HmrcSyncRunsRow
   import_batches: ImportBatchesRow
   import_changes: ImportChangesRow
   import_links: ImportLinksRow
