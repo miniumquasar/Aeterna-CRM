@@ -97,6 +97,7 @@ import {
   deadlineOccurrences,
   deadlinePeriod,
   doneWord,
+  hmrcOutsideService,
   inferVatCadence,
   type DeadlineFacts,
   type DeadlineKind,
@@ -292,12 +293,15 @@ export type HmrcFlagCode =
   | 'hmrc_no_obligation'
   | 'hmrc_obligation_withdrawn'
   | 'hmrc_feed_stopped'
+  | 'hmrc_before_service'
+  | 'hmrc_after_service'
+  | 'hmrc_after_stop'
 
 export interface HmrcFlag {
   code: HmrcFlagCode
   severity: 'info' | 'warning' | 'error'
-  /** The stored row it is about. */
-  deadlineId: number
+  /** The stored row it is about; null for a period this plan inserts or one with no stored row, which `kind` and `periodEnd` name. */
+  deadlineId: number | null
   kind: DeadlineKind
   periodEnd: CivilDate
   /** What the person sees, from 07 §27.4. */
@@ -590,6 +594,14 @@ const filedBy =
     c.filed += 1
   }
 
+/** '1 Jul 2026 to 30 Sep 2026': an HMRC period in a flag's words. */
+const periodWords = (o: DeadlineOccurrence): string => `${formatCivilDate(o.periodStart ?? o.opensOn)} to ${formatCivilDate(o.periodEnd)}`
+
+/** What a frozen feed's open HMRC row adds to its basis (07 §27.1, *When the feed stops*). */
+export const staleSuffix = (asAt: CivilDate | null): string => (asAt ? ` (HMRC’s record as at ${formatCivilDate(asAt)}; no longer updated)` : ' (HMRC’s record; no longer updated)')
+/** A basis without the stale suffix it was given while the feed was stopped. */
+const withoutStaleSuffix = (basis: string): string => basis.replace(/ \(HMRC’s record(?: as at [^;)]*)?; no longer updated\)$/, '')
+
 /** The values of a stored row the rules' values are compared with. */
 const storedValues = (s: StoredDeadline): RuleValues => ({ dueDate: s.dueDate, basis: s.basis, rule: s.rule, periodStart: s.periodStart, taxYear: s.taxYear })
 
@@ -633,21 +645,54 @@ function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: reado
   const flag = (s: StoredDeadline, code: HmrcFlagCode, severity: HmrcFlag['severity'], message: string): void => {
     out.flags.push({ code, severity, deadlineId: s.id, kind: s.kind, periodEnd: s.periodEnd, message })
   }
+  /** A flag on HMRC's period: on the stored row in its slot, or on the period itself (no row yet, or one this plan inserts). */
+  const flagPeriod = (o: DeadlineOccurrence, s: StoredDeadline | undefined, code: HmrcFlagCode, message: string): void => {
+    if (s) flag(s, code, 'warning', message)
+    else out.flags.push({ code, severity: 'warning', deadlineId: null, kind: o.kind, periodEnd: o.periodEnd, message })
+  }
   const upToHorizon = (s: StoredDeadline): boolean => horizon !== null && compareDates(s.periodEnd, horizon) <= 0
 
   if (frozen) {
-    // OD-48: HMRC rows, and every row up to the horizon, are kept as they are.
+    // OD-48: HMRC rows, and every row up to the horizon, are kept as they are; an open HMRC row's basis says it is no longer updated.
+    const suffix = staleSuffix(feed.asAt ?? null)
     for (const s of rows) {
       if (!isHmrcRule(s.rule) && !upToHorizon(s)) continue
       if (isRetired(s)) continue
       out.handled.add(s.id)
-      if (s.status === 'open' && isHmrcRule(s.rule)) flag(s, 'hmrc_feed_stopped', 'warning', 'HMRC is no longer updating this client. Keep, file or mark each period not needed.')
+      if (s.status !== 'open' || !isHmrcRule(s.rule)) continue
+      flag(s, 'hmrc_feed_stopped', 'warning', 'HMRC is no longer updating this client. Keep, file or mark each period not needed.')
+      if (s.basis.endsWith(suffix)) continue
+      out.steps.push({
+        step: { action: 'adopt', id: s.id, clearHistoric: false, ...storedValues(s), basis: `${withoutStaleSuffix(s.basis)}${suffix}` },
+        record: (_a, c) => {
+          c.reversioned += 1
+        }
+      })
     }
     return out
   }
 
+  // HMRC's open periods outside the VAT service (OD-50): one due before it starts is planned like the rest and flagged; one ending after it ends is only flagged.
+  const outside = hmrcOutsideService(facts).filter((o) => o.open)
+  const before = new Set<DeadlineOccurrence>(outside.filter((o) => o.outside === 'before'))
+  const after = outside.filter((o) => o.outside === 'after')
+  for (const o of before) {
+    periods.push(o)
+    out.periods.add(o)
+  }
+  periods.sort((a, b) => compareDates(a.periodEnd, b.periodEnd))
+  const ceasedOn = input.client.ceasedOn ?? null
+  /** An open HMRC period that opens after the day the business stopped (§36.5): kept as it is, never removed, retired or superseded. */
+  const afterStop = (o: DeadlineOccurrence): boolean => !o.doneOn && ceasedOn !== null && compareDates(o.opensOn, ceasedOn) > 0
+
   const historyStart = addMonths(today, -HMRC_HISTORY_MONTHS)
-  const slots = matchSlots(periods, rows)
+  const slots = matchSlots([...periods, ...after], rows)
+  after.forEach((o, i) => {
+    const index = slots.get(periods.length + i)
+    const s = index === undefined ? undefined : rows[index]
+    if (s) out.handled.add(s.id)
+    flagPeriod(o, s, 'hmrc_after_service', `HMRC expects a return for ${periodWords(o)}, after the VAT service ended. Check the service dates.`)
+  })
   const matchedRows = new Set<number>()
   const add = (o: DeadlineOccurrence): void => {
     const received = o.doneOn ?? null
@@ -695,6 +740,9 @@ function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: reado
     const index = slots.get(i)
     const s = index === undefined ? undefined : rows[index]
     flagManualBeside(o)
+    if (before.has(o)) flagPeriod(o, s, 'hmrc_before_service', `HMRC expects a return for ${periodWords(o)}, due before the VAT service started. Check the service dates.`)
+    const stopped = afterStop(o)
+    if (stopped) flagPeriod(o, s, 'hmrc_after_stop', `HMRC still expects a return for ${periodWords(o)}, after the date this business stopped. Check it.`)
     if (!s) {
       add(o)
       return
@@ -754,6 +802,8 @@ function decideHmrc(input: DeadlinePlanInput, feed: HmrcFeed, occurrences: reado
       })
       return
     }
+    // After the business stopped, a row on another end is left as it is: never moved or superseded.
+    if (stopped) return
     if (s.origin === 'generated') {
       out.steps.push({
         step: { action: 'rekey', id: s.id, periodEnd: o.periodEnd, clearHistoric: !!s.historic, ...v },
