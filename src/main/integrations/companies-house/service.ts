@@ -357,7 +357,10 @@ export class CompaniesHouseWatch {
       text = `The last check stopped: ${last.stoppedBecause}`
     } else if (last) {
       const when = new Date(last.finishedAt)
-      text = `Checked ${n(last.checked, 'company', 'companies')} at ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} on ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}; ${n(last.changes, 'change', 'changes')} found.`
+      const at = `at ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} on ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+      // The run counted the companies due when it started; the client list may have changed since (07 §16.1), so say both when they differ.
+      const checked = last.checked === counts.companies ? `Checked ${n(last.checked, 'company', 'companies')} ${at}` : `Checked ${at}: ${last.checked} checked, ${counts.companies} watched now`
+      text = `${checked}; ${n(last.changes, 'change', 'changes')} found; ${n(last.clientsUpdated, 'client status', 'client statuses')} updated; ${last.notFound} not found.`
     } else {
       text = counts.companies ? `${n(counts.companies, 'client company', 'client companies')} to check; the first check starts a couple of minutes after the app opens.` : 'No current client has a company number yet.'
     }
