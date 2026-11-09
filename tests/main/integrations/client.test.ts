@@ -82,6 +82,24 @@ describe('reading a profile', () => {
     expect(troubled.accounts.referenceDate).toBeNull()
   })
 
+  it('reads a date only when it is a real calendar day, as the columns made by 1.0.0 don’t refuse a month or day out of range (P1.40e)', () => {
+    const impossible = parseProfile(
+      profileFixture({
+        date_of_creation: '2026-13-01',
+        accounts: { next_due: '2026-00-10', overdue: true, last_accounts: { made_up_to: '2026-01-32' } },
+        confirmation_statement: { next_due: '2026-02-30', overdue: false, last_made_up_to: '2025-02-29' }
+      }),
+      '01234567'
+    )
+    expect(impossible.incorporatedOn).toBeNull()
+    expect(impossible.accounts).toMatchObject({ nextDue: null, lastMadeUpTo: null, overdue: true })
+    expect(impossible.confirmationStatement).toMatchObject({ nextDue: null, lastMadeUpTo: null })
+    expect(impossible.redFlags).toEqual(['Accounts overdue at Companies House'])
+    const real = parseProfile(profileFixture({ date_of_creation: '2024-02-29', confirmation_statement: { next_due: '2027-03-26T00:00:00', last_made_up_to: '2026-03-12' } }), '01234567')
+    expect(real.incorporatedOn).toBe('2024-02-29')
+    expect(real.confirmationStatement).toMatchObject({ nextDue: '2027-03-26', lastMadeUpTo: '2026-03-12' })
+  })
+
   it('describes filings in words', () => {
     const [accounts, cs, tm, inc] = filingsFixture.items.map((f) => filingDescription(f as Record<string, unknown>))
     expect(accounts).toBe('Accounts for a micro-entity, made up to 31 March 2026')

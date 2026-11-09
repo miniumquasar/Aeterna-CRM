@@ -248,7 +248,7 @@ describe("an import's plan date", () => {
     )
   }
 
-  /** dateCheck()'s condition on one value: 1, 0, or null when SQLite's date() can't read it. */
+  /** dateCheck()'s condition on one value: 1 or 0. */
   function dateCheckSays(db: Db, value: string): number | null {
     const condition = dateCheck('v').replace(/^CHECK /, '')
     return db.prepare(`SELECT ${condition} FROM (SELECT ? AS v)`).pluck().get(value) as number | null
@@ -263,8 +263,8 @@ describe("an import's plan date", () => {
       if (real) expect(() => addBatch(db, value), value).not.toThrow()
       else expect(() => addBatch(db, value), value).toThrow(REFUSED)
     }
-    // dateCheck()'s CHECK would pass a month or day out of range (its condition is NULL there); the triggers don't.
-    expect(dateCheckSays(db, '2026-13-01')).toBeNull()
+    // dateCheck()'s condition is never NULL, so a month or day out of range is a plain 0.
+    expect(dateCheckSays(db, '2026-13-01')).toBe(0)
     expect(db.prepare('SELECT plan_date FROM import_batches ORDER BY id').pluck().all()).toEqual(['2026-10-20', '2024-02-29', '0001-01-01', '9999-12-31'])
   })
 
@@ -620,5 +620,39 @@ describe('the VAT registration date on a client', () => {
     migrate(db, MIGRATIONS)
     expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '0414_vat_registered_on'").pluck().get()).toBe(1)
     expect(db.prepare('SELECT vat_registered_on FROM clients WHERE id = ?').pluck().get(client)).toBeNull()
+  })
+})
+
+/**
+ * GAP-SC-17: SQLite's date() is NULL for a month or day out of range, and a
+ * CHECK passes a NULL result, so dateCheck() compares with IS, which is never
+ * NULL. A CHECK it builds refuses every impossible date of the right shape.
+ */
+describe("dateCheck()'s CHECK", () => {
+  const IMPOSSIBLE = ['2024-13-01', '2026-00-10', '2026-01-32', '2026-02-30']
+  const TAKEN = ['2024-02-29', null]
+
+  it('compares with IS, so its condition is never NULL', () => {
+    expect(dateCheck('c')).toBe("CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) IS c))")
+  })
+
+  it('refuses a month or day out of range on a table it is built into, and takes a real date or NULL', () => {
+    const db = openMemoryDatabase()
+    db.exec(`CREATE TABLE scratch (c TEXT ${dateCheck('c')})`)
+    const insert = db.prepare('INSERT INTO scratch (c) VALUES (?)')
+    for (const value of IMPOSSIBLE) expect(() => insert.run(value), value).toThrow(/CHECK constraint/)
+    for (const value of TAKEN) insert.run(value)
+    expect(db.prepare('SELECT c FROM scratch ORDER BY rowid').pluck().all()).toEqual(TAKEN)
+  })
+
+  it('refuses them on a civil-date column of a freshly migrated database', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    const set = (value: string | null): unknown => db.prepare('UPDATE clients SET vat_registered_on = ? WHERE id = ?').run(value, client)
+    for (const value of IMPOSSIBLE) expect(() => set(value), value).toThrow(/CHECK constraint/)
+    for (const value of TAKEN) {
+      set(value)
+      expect(db.prepare('SELECT vat_registered_on FROM clients WHERE id = ?').pluck().get(client)).toBe(value)
+    }
   })
 })

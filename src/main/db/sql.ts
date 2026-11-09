@@ -3,9 +3,17 @@
 /** The current instant as stored: ISO 8601 UTC with milliseconds, '2026-10-20T15:36:18.992Z'. */
 export const NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
 
-/** A CHECK that `column` is null or a real calendar date, 'YYYY-MM-DD'. */
+/**
+ * A CHECK that `column` is null or a real calendar date, 'YYYY-MM-DD'.
+ *
+ * The comparison is `IS`, not `=`: SQLite's date() is NULL for a value of the
+ * right shape whose month or day is out of range ('2024-13-01', '2026-00-10',
+ * '2026-01-32'), so `=` would be NULL there, and a CHECK passes a NULL
+ * result. `IS` is never NULL, so the condition is always 1 or 0 (GAP-SC-17).
+ * Tables made before this fix keep the CHECK text they were made with.
+ */
 export function dateCheck(column: string): string {
-  return `CHECK (${column} IS NULL OR (${column} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(${column}) = ${column}))`
+  return `CHECK (${column} IS NULL OR (${column} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(${column}) IS ${column}))`
 }
 
 /** A CHECK that `column` is 0 or 1. */

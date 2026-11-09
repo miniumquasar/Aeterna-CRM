@@ -13,9 +13,10 @@
  *
  * The triggers refuse a value unless dateCheck()'s condition is true. A
  * CHECK passes a NULL result, and SQLite's date() is NULL for a month or day
- * out of range, so a dateCheck() CHECK lets '2026-13-01' through; these
- * triggers refuse it. A NULL plan date passes them and is refused by the
- * column's NOT NULL.
+ * out of range, so a dateCheck() CHECK made before the helper compared with
+ * IS (GAP-SC-17) lets '2026-13-01' through; these triggers refuse it, with
+ * either form of the condition. A NULL plan date passes them and is refused
+ * by the column's NOT NULL.
  */
 import type { Migration } from '../../migrate'
 import { dateCheck } from '../../sql'
