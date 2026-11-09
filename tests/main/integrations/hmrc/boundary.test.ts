@@ -21,7 +21,9 @@
  *      system browser, listed below.
  *   4. The agent authorisation channels (`hmrcAgent.*`, P8.27) and the VAT
  *      and payment channels (`hmrcVat.*`, `hmrcPay.*`, P8.42; 07 §30.7)
- *      keep a member of staff to the clients assigned to them: their
+ *      keep a member of staff to the clients assigned to them, and so do the
+ *      client file's `hmrcSync.*` channels (the identity, the shared VAT
+ *      number's filing client and HMRC's suggestions, P8.62a): their
  *      proveClientScoping() fixtures are at the end, and the access matrix
  *      (tests/main/access-matrix.test.ts) classifies them from there.
  *
@@ -41,6 +43,8 @@ import type { Db } from '@main/db/connection'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { HMRC_PROFILES } from '@main/integrations/hmrc/config'
 import { saveConnection } from '@main/integrations/hmrc/connections'
+import { confirmHmrcIdentity, vatFingerprint } from '@main/integrations/hmrc'
+import { previewHmrcUpdates } from '@main/integrations/hmrc/preview'
 import { VAT_AGENT_DECLARATION_VERSION } from '@main/integrations/hmrc/vat-return'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
@@ -301,6 +305,9 @@ const SECRETS = Object.entries(PLANTED)
 const INVITATION = 'CS5AK7O8FPC43'
 
 /** A made-up Pay now journey id, in HMRC's shape (a version 4 UUID). */
+/** The business name HMRC's stand-in returns for the VAT number, made up. */
+const BUSINESS_NAME = 'ALDER BOUNDARY LIMITED'
+
 const JOURNEY = '2d8f6c1a-4b7e-4c3d-9a5f-0e1b2c3d4e5f'
 
 /**
@@ -464,6 +471,32 @@ function payJourney(db: Db, clientId: number, at: Date): number {
   return (db.prepare("SELECT id FROM hmrc_payment_journeys WHERE environment = 'sandbox' AND journey_id = ?").get(JOURNEY) as { id: number }).id
 }
 
+/** HMRC's side of the client's identity: a VAT relationship for its number and the business name HMRC returned (P8.62a). */
+function identityShown(db: Db, clientId: number, at: Date): { clientId: number; businessName: string } {
+  vatPeriod(db, clientId)
+  const fp = vatFingerprint(VAT_FACTS.vrn)
+  const when = at.toISOString()
+  if (!db.prepare("SELECT 1 FROM hmrc_relationships WHERE environment = 'sandbox' AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ?").get(clientId, fp)) {
+    db.prepare(
+      `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at)
+       VALUES ('sandbox', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?, ?)`
+    ).run(clientId, fp, when, when, when)
+  }
+  db.prepare(
+    `INSERT OR IGNORE INTO vat_customer_info (environment, client_id, effective_registration_date, business_name, first_seen_at, last_seen_at) VALUES ('sandbox', ?, NULL, ?, ?, ?)`
+  ).run(clientId, BUSINESS_NAME, when, when)
+  return { clientId, businessName: BUSINESS_NAME }
+}
+
+/** The identity confirmed by a partner, and the first of HMRC's suggestions a person may apply, as the screen would send it back. */
+function suggestionShown(db: Db, clientId: number, at: Date): { clientId: number; id: string; value: string | number | null } {
+  identityShown(db, clientId, at)
+  confirmHmrcIdentity(db, actorFor('partner'), { environment: 'sandbox', clientId, now: at })
+  const s = previewHmrcUpdates(db, actorFor('partner'), { environment: 'sandbox', clientId, now: at }).suggestions.find((x) => x.action !== null)
+  if (!s) throw new Error('HMRC’s stand-in record suggests nothing to apply.')
+  return { clientId, id: s.id, value: s.value }
+}
+
 /** The writes that change the sandbox's connection, called last (Disconnect forgets the connection). */
 const LAST: Channel[] = ['hmrcConnection.saveSettings', 'hmrcConnection.connect', 'hmrcConnection.disconnect']
 
@@ -514,7 +547,18 @@ const INPUTS: Readonly<Record<string, (k: Kit, exportPath: string) => unknown>> 
     return { clientId: k.clientId, regime: 'Vat' }
   },
   // The journey hmrcPay.start, called before it, began (HMRC's stand-in gives every start the same id).
-  'hmrcPay.check': (k) => ({ id: payJourney(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')) })
+  'hmrcPay.check': (k) => ({ id: payJourney(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')) }),
+  'hmrcSync.identity': (k) => identityShown(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')),
+  'hmrcSync.confirmIdentity': (k) => identityShown(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')),
+  'hmrcSync.chooseVatFiler': (k) => {
+    vatPeriod(k.db, k.clientId)
+    return { clientId: k.clientId }
+  },
+  'hmrcSync.suggestions': (k) => {
+    vatPeriod(k.db, k.clientId)
+    return { clientId: k.clientId }
+  },
+  'hmrcSync.applySuggestion': (k) => suggestionShown(k.db, k.clientId, new Date('2026-11-02T09:00:00Z'))
 }
 
 const inputFor = (channel: string, k: Kit, exportPath: string): never => (Object.hasOwn(INPUTS, channel) ? INPUTS[channel](k, exportPath) : undefined) as never
@@ -721,6 +765,51 @@ describe('the hmrcVat and hmrcPay channels and client access (P8.42; 07 §30.7)'
       arrange: (k) => {
         agentPractice(k)
         return { id: payJourney(k.db, k.clientId, k.now()) }
+      },
+      shows: 'refused'
+    }
+  })
+})
+
+describe('the client file’s hmrcSync channels and client access (P8.62a; 07 §27.1, §27.3, §30.7, OD-36, OD-49)', () => {
+  proveClientScoping({
+    'hmrcSync.identity': {
+      arrange: (k) => {
+        agentPractice(k)
+        return { clientId: identityShown(k.db, k.clientId, k.now()).clientId }
+      },
+      shows: (i, k) => i.clientId === k.clientId && i.hmrcBusinessName === BUSINESS_NAME
+    },
+    'hmrcSync.confirmIdentity': {
+      arrange: (k) => {
+        agentPractice(k)
+        return identityShown(k.db, k.clientId, k.now())
+      },
+      shows: 'refused',
+      minRole: 'manager'
+    },
+    'hmrcSync.chooseVatFiler': {
+      arrange: (k) => {
+        agentPractice(k)
+        vatPeriod(k.db, k.clientId)
+        return { clientId: k.clientId }
+      },
+      shows: 'refused',
+      minRole: 'manager'
+    },
+    'hmrcSync.suggestions': {
+      arrange: (k) => {
+        agentPractice(k)
+        vatPeriod(k.db, k.clientId)
+        return { clientId: k.clientId }
+      },
+      shows: (s, k) => s.clientId === k.clientId && s.suggestions.length > 0
+    },
+    'hmrcSync.applySuggestion': {
+      arrange: (k) => {
+        agentPractice(k)
+        const s = suggestionShown(k.db, k.clientId, k.now())
+        return { clientId: s.clientId, id: s.id as 'mtdVat', value: s.value }
       },
       shows: 'refused'
     }

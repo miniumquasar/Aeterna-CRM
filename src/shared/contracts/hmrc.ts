@@ -73,6 +73,20 @@
  * `Gov-Test-Scenario` the next VAT obligations read sends (§29.9's
  * scenarios). The scenario is held in memory only and is forgotten when the
  * app closes.
+ *
+ * `hmrcSync.*`, the client file's part (P8.62a; 07 §27.1, §27.3, §30.2,
+ * §30.7, OD-36, OD-40, OD-49): `identity` shows the business name HMRC
+ * returns for the client's VAT number beside the record, and
+ * `confirmIdentity` confirms it is this client, only for the name the person
+ * was shown, and never writes the name to the record; `chooseVatFiler` names
+ * the client that files for a VAT number more than one live client holds
+ * (the others are flagged as VAT group members). Confirming and choosing are
+ * a manager's or a partner's. `suggestions` previews what HMRC's record
+ * suggests for the client's file and writes nothing; `applySuggestion`
+ * applies one previewed change, only once the identity is confirmed and only
+ * for the value shown, as the person's own change. Staff see and apply for
+ * the clients assigned to them. Every write is refused while the practice is
+ * read-only. The sync's own channels (P8.63b) join this area.
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
@@ -885,6 +899,97 @@ export interface HmrcPaymentCheckResult {
   changed: boolean
 }
 
+// ── HMRC's suggestions, the identity confirmation and the shared VAT number ──
+
+/** What a suggestion is about (07 §27.3). */
+export type HmrcSuggestionId = 'vatStagger' | 'vatRegisteredOn' | 'vatScheme' | 'mtdVat' | 'vatService' | 'mtdIncomeTax'
+export const HMRC_SUGGESTION_IDS: readonly HmrcSuggestionId[] = ['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat', 'vatService', 'mtdIncomeTax']
+
+/**
+ * fill      the record is blank; HMRC's value is offered
+ * change    the record differs, and the change is offered
+ * warning   the record differs from HMRC; HMRC's value is offered, and the difference is the point
+ * flag      something to check; nothing can be applied from here
+ */
+export type HmrcSuggestionKind = 'fill' | 'change' | 'warning' | 'flag'
+
+/** One change HMRC's record suggests for the client's file, previewed and never applied unseen. */
+export interface HmrcSuggestionInfo {
+  id: HmrcSuggestionId
+  /** What it is about: 'VAT periods'. */
+  label: string
+  kind: HmrcSuggestionKind
+  /** The plan problem it stands for, if any. */
+  problem: 'vat_stagger_conflict' | 'vat_service_off' | null
+  /** What the record holds now, in words; null when blank. */
+  from: string | null
+  /** What HMRC's record suggests, in words. */
+  to: string | null
+  message: string
+  /** The button that applies it ('Set VAT periods to stagger 1'); null when nothing can be applied. */
+  action: string | null
+  /** The value applying it writes, sent back with the apply. */
+  value: string | number | null
+  /** The Flat Rate Scheme's first-year 1% discount; null elsewhere. */
+  reminder: string | null
+}
+
+/** What HMRC's record suggests for one client's file (07 §27.3, §30.2). */
+export interface HmrcClientSuggestions {
+  environment: HmrcEnvironmentName
+  clientId: number
+  /** Nothing applies until a manager or partner confirms the business HMRC returns is this client. */
+  identityConfirmed: boolean
+  suggestions: HmrcSuggestionInfo[]
+}
+
+export interface HmrcClientQuery {
+  clientId: number
+}
+
+export interface HmrcApplySuggestionInput {
+  clientId: number
+  id: HmrcSuggestionId
+  /** The suggestion's `value` as the person saw it. */
+  value: string | number | null
+}
+
+/** The business HMRC returns for the client's VAT number beside the client's record (07 §27.1). */
+export interface HmrcClientIdentity {
+  environment: HmrcEnvironmentName
+  clientId: number
+  /** 'Alder Bakeries Ltd (ALD001)'. */
+  clientName: string
+  /** Shown, never written to the record. */
+  hmrcBusinessName: string | null
+  seenAt: string | null
+  /** A hint, not a check. */
+  namesMatch: boolean
+  confirmed: boolean
+  confirmedAt: string | null
+  /** Whether this person may confirm it now (managers and partners). */
+  canConfirm: boolean
+  /** Why it can't be confirmed now; null when it can, or is confirmed already. */
+  reason: string | null
+}
+
+export interface HmrcConfirmIdentityInput {
+  clientId: number
+  /** The business name the person was shown; refused if HMRC now returns another. */
+  businessName: string
+}
+
+/** Names the client that files for a VAT number more than one live client holds (OD-49). */
+export interface HmrcChooseVatFilerInput {
+  clientId: number
+}
+
+export interface HmrcChooseVatFilerResult {
+  /** The client now fed for the VAT number; the others are flagged as VAT group members. */
+  filingClientId: number
+  message: string
+}
+
 // ── The channels ─────────────────────────────────────────────────────────────
 
 export interface HmrcContract {
@@ -941,6 +1046,17 @@ export interface HmrcContract {
   'hmrcSandbox.answerInvitation': ChannelSpec<HmrcAnswerInvitationInput, HmrcInvitationAnswerInfo>
   'hmrcSandbox.scenario': ChannelSpec<void, HmrcSandboxScenarioInfo>
   'hmrcSandbox.setScenario': ChannelSpec<HmrcSetScenarioInput, HmrcSandboxScenarioInfo>
+
+  /** The business HMRC returns for the client's VAT number, beside the record. Staff for their own clients. */
+  'hmrcSync.identity': ChannelSpec<HmrcClientQuery, HmrcClientIdentity>
+  /** Confirms the business HMRC returns is this client, only for the name shown. Managers and partners. */
+  'hmrcSync.confirmIdentity': ChannelSpec<HmrcConfirmIdentityInput, HmrcClientIdentity>
+  /** Chooses the client that files for a shared VAT number. Managers and partners. */
+  'hmrcSync.chooseVatFiler': ChannelSpec<HmrcChooseVatFilerInput, HmrcChooseVatFilerResult>
+  /** What HMRC's record suggests for the client's file; writes nothing. Staff for their own clients. */
+  'hmrcSync.suggestions': ChannelSpec<HmrcClientQuery, HmrcClientSuggestions>
+  /** Applies one previewed suggestion, once the identity is confirmed. Staff for their own clients. */
+  'hmrcSync.applySuggestion': ChannelSpec<HmrcApplySuggestionInput, HmrcClientSuggestions>
 }
 
 export const hmrcChannels = {
@@ -982,5 +1098,11 @@ export const hmrcChannels = {
   'hmrcSandbox.createTestUser': { kind: 'write', audited: false },
   'hmrcSandbox.answerInvitation': { kind: 'write', audited: false },
   'hmrcSandbox.scenario': { kind: 'read' },
-  'hmrcSandbox.setScenario': { kind: 'write' }
+  'hmrcSandbox.setScenario': { kind: 'write' },
+
+  'hmrcSync.identity': { kind: 'read' },
+  'hmrcSync.confirmIdentity': { kind: 'write' },
+  'hmrcSync.chooseVatFiler': { kind: 'write' },
+  'hmrcSync.suggestions': { kind: 'read' },
+  'hmrcSync.applySuggestion': { kind: 'write' }
 } as const satisfies ChannelTable<HmrcContract>
