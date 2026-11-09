@@ -24,7 +24,8 @@
  *               (http/limiter.ts), which keeps a token for a person.
  *   phase 1     per due client, all its calls, then one short transaction
  *               that stores its responses as pending snapshots (store.ts).
- *               Nothing else is written, and nothing is applied.
+ *               Nothing else is written but the data issue of an
+ *               answer that can't be read, and nothing is applied.
  *   breaker     every staged client's plan is worked out in a transaction
  *               that is rolled back (dryRun): the destructive steps (close,
  *               supersede, remove, rekey, a due date moved later by more
@@ -55,6 +56,12 @@
  *               stopped. `SQLITE_BUSY` puts the client off to the next look.
  *   the clock   HMRC's `Date` more than 5 minutes from this computer's
  *               warns; more than 24 hours refuses, and nothing is applied.
+ *   unreadable  an answer the parser refuses is stored `rejected` and the
+ *               last good one is still used; in the transaction that stores
+ *               it, the client gets one data issue per endpoint
+ *               (`hmrc-sync:<clientId>:rejected:<endpoint>`, §28 *Partial or
+ *               malformed data*; P8.58b), resolved in phase 2 when an answer
+ *               for that endpoint is accepted again.
  *
  * The schedule (the hourly job, after-filing checks, the catch-up at
  * start, which clients get their history) is schedule.ts's (P8.60, P8.60b);
@@ -64,6 +71,7 @@
  * (§29.4) is P8.63's.
  */
 import type { SystemActor } from '../../../access/audit'
+import { raiseIssue, resolveIssue } from '../../../access/issues'
 import { notify } from '../../../access/notify'
 import { isBusyError, type Db } from '../../../db/connection'
 import { appliedMigrations } from '../../../db/migrate'
@@ -174,7 +182,7 @@ export interface SyncResponse {
 
 export type SyncFetch = (r: SyncRequest) => Promise<SyncResponse>
 
-/** The sync's fetch through the HTTP client (a batch call, logged, paced by the shared bucket). The client does not surface `Date`, so no skew is read from it yet. */
+/** The sync's fetch through the HTTP client (a batch call, logged, paced by the shared bucket); HMRC's `Date` header is passed on for the look's clock check. */
 export function hmrcSyncFetch(client: VatApiClient): SyncFetch {
   return async (r) => {
     const res = await client.call({
@@ -192,7 +200,7 @@ export function hmrcSyncFetch(client: VatApiClient): SyncFetch {
     })
     return {
       body: res.nothingHeld || res.body === null ? 'null' : JSON.stringify(res.body),
-      date: null
+      date: res.date ?? null
     }
   }
 }
@@ -631,6 +639,66 @@ function obligationsSeen(bodies: ReadonlyArray<{ endpoint: StoredEndpoint; body:
   return keys.size
 }
 
+/** The kind of the data issue an unreadable answer raises (07 §28, P8.58b). */
+export const REJECTED_KIND = 'hmrc_response_rejected'
+
+/** What each stored endpoint is called, in a key and to a person. Never an identifier. */
+const ENDPOINT_NAMES: Record<StoredEndpoint, { key: string; label: string }> = {
+  [OBLIGATIONS_PATH]: { key: 'obligations', label: 'VAT obligations' },
+  [LIABILITIES_PATH]: { key: 'liabilities', label: 'liabilities' },
+  [PAYMENTS_PATH]: { key: 'payments', label: 'payments' },
+  [PENALTIES_PATH]: { key: 'penalties', label: 'penalties' },
+  [INFORMATION_PATH]: { key: 'information', label: 'customer information' }
+}
+
+/** The dedupe key of a client's unreadable-answer issue for one endpoint; outside the `hmrc:<clientId>:` prefix applyFacts resolves. */
+export const rejectedIssueKey = (clientId: number, endpoint: StoredEndpoint): string => `hmrc-sync:${clientId}:rejected:${ENDPOINT_NAMES[endpoint].key}`
+
+/** The issue's title: no VRN, period key, amount or body (07 §29.9). */
+export const rejectedIssueTitle = (endpoint: StoredEndpoint): string =>
+  `HMRC’s ${ENDPOINT_NAMES[endpoint].label} for this client couldn’t be read, so the last good answer is still used. It is tried again at the next look.`
+
+/** Raises one issue per endpoint whose answer this look stored rejected; inside the caller's transaction. */
+function raiseRejected(db: Db, clientId: number, results: readonly StageResult[], now: Date): void {
+  const seen = new Set<StoredEndpoint>()
+  for (const r of results) {
+    if (r.outcome !== 'rejected' || seen.has(r.endpoint)) continue
+    seen.add(r.endpoint)
+    raiseIssue(
+      db,
+      {
+        dedupeKey: rejectedIssueKey(clientId, r.endpoint),
+        source: 'hmrc',
+        kind: REJECTED_KIND,
+        severity: 'warning',
+        title: rejectedIssueTitle(r.endpoint),
+        detail: r.reason,
+        clientId,
+        entity: 'client',
+        entityId: clientId
+      },
+      now
+    )
+  }
+}
+
+/**
+ * Resolves the issue of each endpoint whose answer phase 2 accepted (or found
+ * unchanged from the accepted one) with none of its answers in this look
+ * rejected; inside the caller's transaction.
+ */
+function resolveReadable(db: Db, clientId: number, results: readonly StageResult[], now: Date): void {
+  const rejected = new Set(results.filter((r) => r.outcome === 'rejected').map((r) => r.endpoint))
+  const state = db.prepare('SELECT state FROM hmrc_snapshots WHERE id = ?')
+  const done = new Set<StoredEndpoint>()
+  for (const r of results) {
+    if (r.outcome === 'rejected' || rejected.has(r.endpoint) || done.has(r.endpoint)) continue
+    if ((state.get(r.snapshotId) as { state: string } | undefined)?.state !== 'accepted') continue
+    done.add(r.endpoint)
+    resolveIssue(db, rejectedIssueKey(clientId, r.endpoint), null, now)
+  }
+}
+
 const errorCodeOf = (err: HmrcCallError): string => (err.hmrc?.code ?? err.outcome.toUpperCase().replace(/-/g, '_')).slice(0, 100)
 
 /** One look of the sync. Never throws for HMRC's or the network's sake: the result says what happened. */
@@ -859,8 +927,8 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       }
       try {
         const at = now()
-        const results = db.transaction(() =>
-          bodies.map((b) =>
+        const results = db.transaction(() => {
+          const stored = bodies.map((b) =>
             stageResponse(
               db,
               {
@@ -876,7 +944,9 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               at
             )
           )
-        )()
+          raiseRejected(db, c.clientId, stored, at)
+          return stored
+        })()
         staged.push({
           client: c,
           results,
@@ -959,6 +1029,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       try {
         const m = db.transaction(() => {
           const m = applyClient(db, environment, id, s.results, now(), true)
+          resolveReadable(db, id, s.results, now())
           const unchanged = s.results.every((r) => r.outcome === 'unchanged') && m.diff.length === 0 && Object.values(m.counts).every((n) => n === 0)
           writeClientResult(db, {
             runId,

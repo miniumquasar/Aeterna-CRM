@@ -9,7 +9,7 @@
  * §26.3's table is the retry policy, and nothing else in the module retries
  * an API call:
  *
- *   2xx           parsed; `Deprecation`, `Sunset` and `Link` captured.
+ *   2xx           parsed; `Deprecation`, `Sunset`, `Link` and `Date` captured.
  *   401           the token is dropped, refreshed once under the lock and the
  *                 call retried once. A second 401 probes the same token with
  *                 Hello World `/hello/user`, which names no client: a 401
@@ -125,6 +125,8 @@ export interface HmrcResult<T = unknown> {
   link: string | null
   /** HMRC's `Location` header: where a request it created lives (Agent Authorisation's 204), or null. */
   location: string | null
+  /** HMRC's `Date` header as sent, or null when absent: the sync reads clock skew from it (07 §28). */
+  date?: string | null
 }
 
 /** What a failed call means for the client and the run (§26.3's right-hand column). */
@@ -444,7 +446,8 @@ export class HmrcClient {
       deprecation: res?.headers.get('Deprecation') ?? null,
       sunset: res?.headers.get('Sunset') ?? null,
       link: res?.headers.get('Link') ?? null,
-      location: res?.headers.get('Location') ?? null
+      location: res?.headers.get('Location') ?? null,
+      date: res?.headers.get('Date') ?? null
     }
     if (seen.deprecation !== null || seen.sunset !== null) {
       try {

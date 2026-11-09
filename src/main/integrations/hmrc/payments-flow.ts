@@ -11,7 +11,9 @@
  *            record (the VAT number for VAT, the UTR for Self Assessment),
  *            asks HMRC to start a journey, checks the page HMRC answered
  *            with against the browser allow-list (platform.ts's
- *            mayOpenInBrowser: HMRC's own `/pay/` page and nothing else),
+ *            mayOpenInBrowser: HMRC's payment page,
+ *            `https://tax.gov.uk/payments/start/…` (PAYMENT_PAGE), and
+ *            nothing else is opened for a payment),
  *            records an `hmrc_payment_journeys` row and audits it, then
  *            opens that page in the system browser. A page that fails the
  *            check is never opened and nothing is recorded; nothing has been

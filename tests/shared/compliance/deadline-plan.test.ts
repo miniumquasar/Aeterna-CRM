@@ -27,13 +27,15 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  HMRC_FILING_DATE_NOTE,
   WITHIN_YEAR_ONLY,
   filingGraceEnds,
   insideWindow,
   matchSlots,
   planDeadlineChanges,
+  staleSuffix,
   type DeadlinePlan, type DeadlinePlanCounts, type DeadlinePlanInput, type DeadlineStep, type NewDeadline, type StoredDeadline } from '@shared/domain/deadline-plan'
-import { DEADLINE_RULES_VERSION, deadlineOccurrences, type DeadlineFacts, type DeadlineKind, type DeadlineOccurrence, type HmrcFeed, type HmrcObligation } from '@shared/domain/deadlines'
+import { DEADLINE_RULES_VERSION, deadlineOccurrences, hmrcOutsideService, type DeadlineFacts, type DeadlineKind, type DeadlineOccurrence, type HmrcFeed, type HmrcObligation } from '@shared/domain/deadlines'
 
 // ── What applyFacts did, and the plan in the same terms ─────────────────────
 
@@ -114,7 +116,7 @@ function carriedOut(plan: DeadlinePlan, clientName: string): Golden {
 
 // ── Building the cases ──────────────────────────────────────────────────────
 
-type RowExtra = Partial<Pick<StoredDeadline, 'periodStart' | 'taxYear' | 'source' | 'origin' | 'status' | 'assigneeId' | 'note' | 'linkedBy' | 'historic' | 'rule' | 'doneOn'>>
+type RowExtra = Partial<Pick<StoredDeadline, 'periodStart' | 'taxYear' | 'source' | 'origin' | 'status' | 'assigneeId' | 'note' | 'linkedBy' | 'historic' | 'rule' | 'doneOn' | 'sweptFiled'>>
 
 /** A stored row: no period start, tax year or source, generated and open, given to nobody, with no note and nothing linked, unless `extra` says otherwise. */
 const row = (id: number, kind: DeadlineKind, periodEnd: string, dueDate: string, rule: string, basis: string, extra: RowExtra = {}): StoredDeadline => ({
@@ -942,6 +944,7 @@ const brief = (step: DeadlineStep): Array<string | number | null> => {
     case 'supersede':
       return [step.action, step.id]
     case 'file':
+    case 'refile':
       return [step.action, step.id, step.doneOn]
   }
 }
@@ -1092,6 +1095,7 @@ function storedAfter(rows: readonly StoredDeadline[], plan: DeadlinePlan): Store
     else if (step.action === 'close') out.set(step.id, { ...r, status: 'filed', note: r.note ?? step.note })
     else if (step.action === 'reinstate') out.set(step.id, { ...r, historic: false })
     else if (step.action === 'supersede') out.set(step.id, { ...r, status: 'not_needed' })
+    else if (step.action === 'refile') out.set(step.id, { ...r, doneOn: step.doneOn, note: step.note, sweptFiled: false })
     else if (step.action === 'file') out.set(step.id, { ...r, status: 'filed', doneOn: step.doneOn, note: r.note ?? step.note, historic: step.clearHistoric ? false : r.historic })
     else if (step.action === 'adopt' || step.action === 'rekey') {
       const { action: _, id: __, clearHistoric, ...values } = step
@@ -1289,7 +1293,7 @@ const hmrcRow = (id: number, facts: DeadlineFacts, end: string, extra: RowExtra 
   return row(id, 'vat_return', o.periodEnd, o.dueDate, o.rule, o.basis, { periodStart: o.periodStart, assigneeId: SAM, ...extra })
 }
 
-const flagsOf = (plan: DeadlinePlan): Array<[string, number]> => (plan.hmrc?.flags ?? []).map((f) => [f.code, f.deadlineId])
+const flagsOf = (plan: DeadlinePlan): Array<[string, number | null]> => (plan.hmrc?.flags ?? []).map((f) => [f.code, f.deadlineId])
 
 describe('matchSlots (P8.55)', () => {
   const period = (end: string, kind: DeadlineKind = 'vat_return', taxYear: string | null = null) => ({ kind, periodEnd: end, source: '', taxYear })
@@ -1510,14 +1514,17 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
     })
   })
 
-  it('plans nothing for HMRC’s rows while the feed is stopped: frozen, flagged, and the rules only beyond the last period end', () => {
+  it('plans nothing for HMRC’s rows while the feed is stopped but the stale basis: frozen, flagged, and the rules only beyond the last period end', () => {
     // HMRC's due date for Q3 moved and Q4 was received since the rows were stored: neither is applied.
     const before = withFeed(feed(ALDER_2026))
     const stored = [hmrcRow(1, before, '2026-09-30'), hmrcRow(2, before, '2026-12-31'), ruleRow(3, '2026-03-31', { periodStart: '2026-01-01', rule: 'vat.1m7d@2026.01' })]
     const changedFeed = [ALDER_2026[0]!, ALDER_2026[1]!, ob('2026-07-01', '2026-09-30', '2026-11-20'), ob('2026-10-01', '2026-12-31', '2027-02-07', '2027-01-15')]
     const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: withFeed(feed(changedFeed, { state: 'stopped' })), stored, today: '2026-11-10' })
-    expect(plan.steps.filter((s) => s.action !== 'insert')).toEqual([])
-    expect(plan.steps.every((s) => s.action === 'insert' && !s.rule.includes('.hmrc@') && s.periodEnd > '2026-12-31')).toBe(true)
+    // P8.56c: each open HMRC row keeps its dates and gains only the stale suffix.
+    expect(plan.steps.filter((s) => s.action !== 'insert')).toEqual(
+      [stored[0]!, stored[1]!].map((r) => ({ action: 'adopt', id: r.id, clearHistoric: false, dueDate: r.dueDate, basis: `${r.basis} (HMRC’s record; no longer updated)`, rule: r.rule, periodStart: r.periodStart, taxYear: r.taxYear }))
+    )
+    expect(plan.steps.filter((s) => s.action === 'insert').every((s) => s.action === 'insert' && !s.rule.includes('.hmrc@') && s.periodEnd > '2026-12-31')).toBe(true)
     expect(plan.hmrc?.frozen).toBe(true)
     expect(flagsOf(plan)).toEqual([
       ['hmrc_feed_stopped', 1],
@@ -1562,5 +1569,175 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
     it('leaves a client with no HMRC feed out of it', () => {
       expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_VAT_ONLY, stored: [], today: '2026-10-01' }).hmrc).toBeNull()
     })
+  })
+})
+
+// ── HMRC's service and stop flags, and the stale basis (P8.56c) ────────────
+
+describe('planDeadlineChanges: HMRC’s periods outside the VAT service, after the stop, and a frozen feed’s basis (P8.56c)', () => {
+  const withService = (dates: { startsOn?: string; endsOn?: string }, obligations: HmrcObligation[] = ALDER_2026): DeadlineFacts => ({ ...ALDER_VAT_ONLY, services: [service('vat', dates)], hmrc: { vat: feed(obligations) } })
+  const nonInsert = (plan: DeadlinePlan): DeadlineStep[] => plan.steps.filter((s) => s.action !== 'insert')
+  const hmrcInserts = (plan: DeadlinePlan): Array<[string, string, string]> => additionsOf(plan).filter(([, , reason]) => reason.startsWith('hmrc_'))
+
+  it('gives HMRC’s periods the service refuses, marked before or after it, as deadlineOccurrences() builds them', () => {
+    const before = withService({ startsOn: '2026-12-01' })
+    expect(hmrcOutsideService(before).map((o) => [o.periodEnd, o.outside, o.open, o.rule, o.doneOn ?? null])).toEqual([
+      ['2026-03-31', 'before', false, `vat.hmrc@${V}`, '2026-05-02'],
+      ['2026-06-30', 'before', false, `vat.hmrc@${V}`, '2026-08-05'],
+      ['2026-09-30', 'before', true, `vat.hmrc@${V}`, null]
+    ])
+    expect(hmrcOutsideService(before)[2]!.basis).toBe(vatPeriod(withFeed(feed(ALDER_2026)), '2026-09-30').basis)
+    expect(hmrcOutsideService(withService({ endsOn: '2026-09-30' })).map((o) => [o.periodEnd, o.outside])).toEqual([['2026-12-31', 'after']])
+    // deadlineOccurrences() still leaves them out.
+    expect(deadlineOccurrences(before, { from: '2026-01-01', to: '2026-12-31' }).map((o) => o.periodEnd)).toEqual(['2026-12-31'])
+    expect(hmrcOutsideService(ALDER_VAT_ONLY)).toEqual([])
+  })
+
+  it('inserts an open obligation due before the VAT service’s start with hmrc_before_service, on no row and then on the row it made', () => {
+    const facts = withService({ startsOn: '2026-12-01' })
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts, stored: [], today: '2026-11-10' })
+    // The received returns before the service are left to OD-50's rule, as before.
+    expect(hmrcInserts(plan)).toEqual([
+      ['vat_return|2026-09-30', '2026-11-07', 'hmrc_outstanding'],
+      ['vat_return|2026-12-31', '2027-02-07', 'hmrc_outstanding']
+    ])
+    expect(plan.hmrc?.flags).toEqual([
+      {
+        code: 'hmrc_before_service',
+        severity: 'warning',
+        deadlineId: null,
+        kind: 'vat_return',
+        periodEnd: '2026-09-30',
+        message: 'HMRC expects a return for 1 Jul 2026 to 30 Sep 2026, due before the VAT service started. Check the service dates.'
+      }
+    ])
+    const after = storedAfter([], plan)
+    const again = planDeadlineChanges({ client: ALDER_CLIENT, facts, stored: after, today: '2026-11-10' })
+    expect(again.steps).toEqual([])
+    expect(flagsOf(again)).toEqual([['hmrc_before_service', after.find((r) => r.periodEnd === '2026-09-30')!.id]])
+  })
+
+  it('never inserts an obligation ending after the VAT service’s end: flagged hmrc_after_service, with no row, or on the row in its slot, which is kept', () => {
+    const facts = withService({ endsOn: '2026-09-30' })
+    const message = 'HMRC expects a return for 1 Oct 2026 to 31 Dec 2026, after the VAT service ended. Check the service dates.'
+    const bare = planDeadlineChanges({ client: ALDER_CLIENT, facts, stored: [], today: '2026-11-10' })
+    expect(additionsOf(bare).map(([key]) => key)).not.toContain('vat_return|2026-12-31')
+    expect(bare.hmrc?.flags.filter((f) => f.code === 'hmrc_after_service')).toEqual([{ code: 'hmrc_after_service', severity: 'warning', deadlineId: null, kind: 'vat_return', periodEnd: '2026-12-31', message }])
+    expect(planDeadlineChanges({ client: ALDER_CLIENT, facts, stored: storedAfter([], bare), today: '2026-11-10' }).steps).toEqual([])
+
+    // A rule-made row in its slot, a few days off, that the rules no longer give: kept, not removed or moved.
+    const stored = [ruleRow(7, '2026-12-31'), hmrcRow(8, withFeed(feed(ALDER_2026)), '2026-09-30')]
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts, stored, today: '2026-11-10' })
+    expect(nonInsert(plan)).toEqual([])
+    // Only the returns HMRC received within the service are added.
+    expect(additionsOf(plan)).toEqual([
+      ['vat_return|2026-03-31', '2026-05-07', 'hmrc_received'],
+      ['vat_return|2026-06-30', '2026-08-07', 'hmrc_received']
+    ])
+    expect(flagsOf(plan)).toEqual([['hmrc_after_service', 7]])
+    expect(planDeadlineChanges({ client: ALDER_CLIENT, facts, stored: storedAfter(stored, plan), today: '2026-11-10' }).steps).toEqual([])
+  })
+
+  it('keeps an open obligation that opens after the business stopped, flagged hmrc_after_stop: inserted, adopted or left as it is, never removed or superseded', () => {
+    const client = { ...ALDER_CLIENT, ceasedOn: '2026-09-15' }
+    const facts = withFeed(feed(ALDER_2026))
+    const message = 'HMRC still expects a return for 1 Oct 2026 to 31 Dec 2026, after the date this business stopped. Check it.'
+    const cases: Array<{ stored: StoredDeadline[]; steps: Array<Array<string | number | null>>; on: number | null }> = [
+      // No row: inserted, and the rules add nothing after the stop.
+      { stored: [hmrcRow(1, facts, '2026-09-30')], steps: [], on: null },
+      // A rule-made row on HMRC's key: adopted.
+      { stored: [hmrcRow(1, facts, '2026-09-30'), ruleRow(2, '2026-12-31', { periodStart: '2026-10-01' })], steps: [['adopt', 2]], on: 2 },
+      // An imported row on another end: left as it is, not superseded.
+      { stored: [hmrcRow(1, facts, '2026-09-30'), row(2, 'vat_return', '2026-12-28', '2027-02-04', '', 'From the workbook', { origin: 'imported' })], steps: [], on: 2 },
+      // A rule-made row on another end: left as it is, not moved.
+      { stored: [hmrcRow(1, facts, '2026-09-30'), row(2, 'vat_return', '2026-12-28', '2027-02-04', `vat.1m7d@${V}`, 'Rules', { assigneeId: SAM })], steps: [], on: 2 }
+    ]
+    for (const c of cases) {
+      const plan = planDeadlineChanges({ client, facts, stored: c.stored, today: '2026-11-10' })
+      expect(nonInsert(plan).map((s) => [s.action, 'id' in s ? s.id : null])).toEqual(c.steps)
+      expect(hmrcInserts(plan).filter(([, , reason]) => reason === 'hmrc_outstanding')).toEqual(c.on === null ? [['vat_return|2026-12-31', '2027-02-07', 'hmrc_outstanding']] : [])
+      expect(additionsOf(plan).filter(([, , reason]) => !reason.startsWith('hmrc_'))).toEqual([])
+      // On a stored row, the flag names the row's own period end.
+      const periodEnd = c.stored.find((r) => r.id === c.on)?.periodEnd ?? '2026-12-31'
+      expect(plan.hmrc?.flags).toEqual([{ code: 'hmrc_after_stop', severity: 'warning', deadlineId: c.on, kind: 'vat_return', periodEnd, message }])
+      // A second plan removes none of it, and flags the stored row.
+      const after = storedAfter(c.stored, plan)
+      const again = planDeadlineChanges({ client, facts, stored: after, today: '2026-11-10' })
+      expect(again.steps).toEqual([])
+      expect(after.filter((r) => r.status === 'open').length).toBe(c.stored.length + (c.on === null ? 1 : 0))
+      expect(flagsOf(again)).toEqual([['hmrc_after_stop', c.on ?? after.find((r) => r.periodEnd === '2026-12-31')!.id]])
+    }
+  })
+
+  describe('a frozen feed’s basis', () => {
+    const live = withFeed(feed(ALDER_2026))
+    const stored = [hmrcRow(1, live, '2026-09-30'), hmrcRow(2, live, '2026-06-30', { status: 'filed', doneOn: '2026-08-05' }), ruleRow(3, '2027-03-31')]
+    const frozen = (asAt?: string | null): DeadlineFacts => withFeed(feed(ALDER_2026, { state: 'stopped', complete: null, ...(asAt === undefined ? {} : { asAt }) }))
+
+    it('gives each open HMRC row the suffix once, with the day of the last good sync or without it, never destructively', () => {
+      for (const [asAt, suffix] of [
+        ['2026-11-01', ' (HMRC’s record as at 1 Nov 2026; no longer updated)'],
+        [null, ' (HMRC’s record; no longer updated)'],
+        [undefined, ' (HMRC’s record; no longer updated)']
+      ] as const) {
+        expect(staleSuffix(asAt ?? null)).toBe(suffix)
+        const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen(asAt), stored, today: '2026-11-10' })
+        expect(nonInsert(plan)).toEqual([{ action: 'adopt', id: 1, clearHistoric: false, dueDate: '2026-11-07', basis: `${stored[0]!.basis}${suffix}`, rule: stored[0]!.rule, periodStart: '2026-07-01', taxYear: null }])
+        // Counted as reversioned: no change in the client's history (the rules beyond the last period end add as before).
+        expect(plan.counts).toMatchObject({ reversioned: 1, updated: 0, removed: 0 })
+        expect(plan.audit?.changed).toEqual([])
+        expect(plan.hmrc?.breaker).toMatchObject({ destructive: 0, held: false })
+        expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen(asAt), stored: storedAfter(stored, plan), today: '2026-11-10' }).steps).toEqual([])
+      }
+    })
+
+    it('replaces an earlier stale suffix rather than adding a second', () => {
+      const stale = [{ ...stored[0]!, basis: `${stored[0]!.basis} (HMRC’s record; no longer updated)` }]
+      const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen('2026-11-01'), stored: stale, today: '2026-11-10' })
+      expect(nonInsert(plan)).toMatchObject([{ action: 'adopt', id: 1, basis: `${stored[0]!.basis} (HMRC’s record as at 1 Nov 2026; no longer updated)` }])
+    })
+
+    it('restores HMRC’s basis once the feed is back', () => {
+      const first = planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen('2026-11-01'), stored, today: '2026-11-10' })
+      const stale = storedAfter(stored, first)
+      const back = planDeadlineChanges({ client: ALDER_CLIENT, facts: live, stored: stale, today: '2026-11-10' })
+      expect(nonInsert(back)).toMatchObject([{ action: 'adopt', id: 1, basis: stored[0]!.basis, dueDate: '2026-11-07' }])
+      expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: live, stored: storedAfter(stale, back), today: '2026-11-10' }).steps.filter((s) => s.action !== 'insert')).toEqual([])
+    })
+  })
+})
+
+// ── HMRC's filing date over the sweep's (P8.56d) ────────────────────────────
+
+describe('planDeadlineChanges: HMRC’s received date over a filing date the sweep guessed (P8.56d)', () => {
+  const facts = withFeed(feed(ALDER_2026))
+  /** The quarter to 30 Jun 2026 as the import left it and Part A's sweep marked it: filed on its due date. */
+  const swept = (extra: Partial<StoredDeadline> = {}): StoredDeadline =>
+    row(1, 'vat_return', '2026-06-30', '2026-08-07', '', 'From the workbook', { origin: 'imported', status: 'filed', doneOn: '2026-08-07', sweptFiled: true, assigneeId: SAM, ...extra })
+  const others = (): StoredDeadline[] => [hmrcRow(2, facts, '2026-03-31', { status: 'filed', doneOn: '2026-05-02' }), hmrcRow(3, facts, '2026-09-30'), hmrcRow(4, facts, '2026-12-31')]
+  const nonInsert = (plan: DeadlinePlan): DeadlineStep[] => plan.steps.filter((s) => s.action !== 'insert')
+
+  it('gives a swept row HMRC’s received date with its note, once, never destructively, in the counts and the audit entry', () => {
+    const stored = [swept(), ...others()]
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts, stored, today: '2026-11-10' })
+    expect(nonInsert(plan)).toEqual([{ action: 'refile', id: 1, doneOn: '2026-08-05', note: HMRC_FILING_DATE_NOTE }])
+    expect(HMRC_FILING_DATE_NOTE).toBe('Filing date from HMRC')
+    expect(plan.hmrc).toMatchObject({ refiled: 1, filed: 0, breaker: { destructive: 0, counted: [], held: false } })
+    expect(plan.audit?.refiled).toEqual(['VAT return · Period ending 30 Jun 2026 · due 7 Aug 2026'])
+    expect(plan.audit?.summary).toContain('took HMRC’s filing date for 1 marked filed on the due date')
+    expect(plan.hmrc?.flags).toEqual([])
+    const again = planDeadlineChanges({ client: ALDER_CLIENT, facts, stored: storedAfter(stored, plan), today: '2026-11-10' })
+    expect(nonInsert(again)).toEqual([])
+    expect(again.hmrc?.refiled).toBe(0)
+  })
+
+  it('leaves a row filed by a person, a swept row HMRC received on its due date, and every row of a frozen feed as they are', () => {
+    for (const s of [swept({ sweptFiled: false }), swept({ sweptFiled: undefined }), swept({ doneOn: '2026-08-05', dueDate: '2026-08-05' })]) {
+      const facts2 = s.dueDate === '2026-08-05' ? withFeed(feed(ALDER_2026.map((o) => (o.end === '2026-06-30' ? { ...o, due: '2026-08-05' } : o)))) : facts
+      const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: facts2, stored: [s, ...others()], today: '2026-11-10' })
+      expect(plan.steps.filter((x) => x.action === 'refile')).toEqual([])
+    }
+    const frozen = withFeed(feed(ALDER_2026, { state: 'stopped', complete: null }))
+    expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen, stored: [swept(), ...others()], today: '2026-11-10' }).steps.filter((x) => x.action === 'refile')).toEqual([])
   })
 })

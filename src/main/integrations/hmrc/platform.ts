@@ -10,8 +10,10 @@
  *     the main process, never from the renderer (no CORS, TLS 1.2+ and no
  *     certificate pinning, which Chromium gives);
  *   - the system browser, opened only at HMRC's two authorise URLs and at a
- *     checked payment redirect (HMRC's own `/pay/` page), and refused
- *     anything else; HMRC's sign-in pages are never automated;
+ *     checked payment redirect, HMRC's payment page
+ *     `https://tax.gov.uk/payments/start/…` (PAYMENT_PAGE; nothing else is
+ *     opened for a payment), and refused anything else; HMRC's sign-in
+ *     pages are never automated;
  *   - the facts the fraud-prevention headers are built from (§26.4): the
  *     displays and the main window's size, the network interfaces, the
  *     system offset, the OS user and the OS with the PC's maker and model

@@ -6,6 +6,7 @@
  * database (P8.56a).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { recordChange } from '@main/access/audit'
 import {
   clearDeadlineFactSources,
   clearHeldPlanRecorders,
@@ -519,6 +520,85 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
         expect(openFlags(alder)).toEqual([['hmrc_manual_slot', 'warning', manual]])
       }
     )
+  })
+
+  describe('HMRC’s filing date over the sweep’s (P8.56d)', () => {
+    /** The quarter to 30 Jun 2026 as the import left it, marked filed on its due date by a partner (`doneOn`), and, when `swept`, by Part A's sweep with its audit entry. */
+    const sweptRow = (doneOn: string, swept: boolean): number => {
+      const id = put(alder, { end: '2026-06-30', start: '2026-04-01', due: '2026-08-07', origin: 'imported', status: 'filed', doneOn, note: 'From the workbook' })
+      p.db.prepare('UPDATE deadlines SET done_by = ? WHERE id = ?').run(partner.id, id)
+      if (swept) recordChange(p.db, partner, { action: 'deadlines.sweep', entity: 'deadline', entityId: id, clientId: alder, summary: 'Marked filed on its due date' }, now)
+      return id
+    }
+    const filing = (id: number) => p.db.prepare('SELECT status, done_on, done_by, note, assignee_id FROM deadlines WHERE id = ?').get(id)
+
+    it('replaces a swept row’s filing date with HMRC’s received date, with the note and one audit line, then plans nothing', () => {
+      clearVat(alder)
+      const id = sweptRow('2026-08-07', true)
+      feeds.set(alder, feed([Q2_RECEIVED, Q3]))
+      run(alder)
+      expect(filing(id)).toEqual({ status: 'filed', done_on: '2026-08-05', done_by: partner.id, note: 'From the workbook\nFiling date from HMRC', assignee_id: staff.id })
+      expect(p.audit('deadlines.hmrcFilingDate').map((a) => [a.summary, a.client_id])).toEqual([['Filing date from HMRC: 5 Aug 2026; it was 7 Aug 2026', alder]])
+      expect(p.audit('deadlines.regenerate').at(-1)!.after).toMatchObject({ refiled: ['VAT return · Period ending 30 Jun 2026 · due 7 Aug 2026'] })
+      expect(openFlags(alder)).toEqual([])
+
+      const audited = audits()
+      run(alder)
+      run(alder, 'six_hourly_check')
+      expect(filing(id)).toMatchObject({ done_on: '2026-08-05' })
+      expect(p.audit('deadlines.hmrcFilingDate')).toHaveLength(1)
+      expect(audits()).toBe(audited)
+    })
+
+    it('leaves a row a person filed on its due date, and a swept row whose filing date a person changed, as they are', () => {
+      for (const [doneOn, swept] of [
+        ['2026-08-07', false],
+        ['2026-08-03', true]
+      ] as const) {
+        clearVat(alder)
+        const id = sweptRow(doneOn, swept)
+        feeds.set(alder, feed([Q2_RECEIVED, Q3]))
+        run(alder)
+        expect(filing(id)).toEqual({ status: 'filed', done_on: doneOn, done_by: partner.id, note: 'From the workbook', assignee_id: staff.id })
+      }
+      expect(p.audit('deadlines.hmrcFilingDate')).toEqual([])
+    })
+  })
+
+  describe('HMRC’s flags on a period with no stored row (P8.56d)', () => {
+    const vatDates = (startsOn: string | null, endsOn: string | null): void => {
+      p.db.prepare("UPDATE client_services SET starts_on = ?, ends_on = ? WHERE client_id = ? AND service = 'vat'").run(startsOn, endsOn, alder)
+    }
+
+    it('inserts an obligation due before the VAT service’s start and raises hmrc_before_service on the new row, in the same run, and the same issue on the next', () => {
+      clearVat(alder)
+      vatDates('2026-12-01', null)
+      feeds.set(alder, feed(ALDER_2026))
+      run(alder)
+      const q3 = one(alder, '2026-09-30')
+      expect(state(q3)).toEqual({ status: 'open', rule: HMRC_RULE, historic: 0, done_on: null })
+      const expected = [{ dedupe_key: `hmrc:${alder}:hmrc_before_service:${q3.id}`, kind: 'hmrc_before_service', severity: 'warning', status: 'open', entity_id: String(q3.id) }]
+      expect(issues(alder)).toEqual(expected)
+      run(alder)
+      expect(issues(alder)).toEqual(expected)
+    })
+
+    it('flags an obligation ending after the VAT service’s end on the period, with no row, and resolves the flag once the service’s dates cover it', () => {
+      clearVat(alder)
+      vatDates(null, '2026-09-30')
+      feeds.set(alder, feed(ALDER_2026))
+      run(alder)
+      expect(at(alder, '2026-12-31')).toEqual([])
+      const key = `hmrc:${alder}:hmrc_after_service:vat_return:2026-12-31`
+      expect(issues(alder)).toEqual([{ dedupe_key: key, kind: 'hmrc_after_service', severity: 'warning', status: 'open', entity_id: null }])
+      run(alder)
+      expect(issues(alder)).toEqual([{ dedupe_key: key, kind: 'hmrc_after_service', severity: 'warning', status: 'open', entity_id: null }])
+
+      vatDates(null, null)
+      run(alder)
+      expect(state(one(alder, '2026-12-31'))).toEqual({ status: 'open', rule: HMRC_RULE, historic: 0, done_on: null })
+      expect(issues(alder)).toEqual([{ dedupe_key: key, kind: 'hmrc_after_service', severity: 'warning', status: 'resolved', entity_id: null }])
+    })
   })
 
   describe('the breaker, for every trigger (07 §27.1, §28)', () => {

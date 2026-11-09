@@ -26,6 +26,7 @@
  *   deadlineOccurrences(facts, range)           every deadline a client's services and registers give, with its basis
  *                                               and the day its period opens (opensOn, worked out, never stored);
  *                                               VAT from HMRC's periods up to HMRC's horizon, the rules beyond it
+ *   hmrcOutsideService(facts)                   HMRC's VAT periods the VAT service's dates refuse, each marked before or after it
  *   inferVatCadence(obligations)                the VAT periods HMRC's obligations show: a stagger, monthly, annual,
  *                                               irregular, or null when they can't tell
  *   deadlinePlanProblems(facts)                 what's missing before a service's deadlines can be worked out
@@ -424,6 +425,13 @@ export interface HmrcFeed {
   /** The window fetched in full in one accepted run; null means never remove anything for lack of an obligation. */
   complete: DateRange | null
   obligations: readonly HmrcObligation[]
+  /**
+   * The London day of the client's last good sync: a day, not a timestamp,
+   * so the facts stay pure. A frozen feed's open rows name it in their basis
+   * (07 §27.1, *When the feed stops*). Left out or null, they say only that
+   * HMRC's record is no longer updated (P8.59b supplies it).
+   */
+  asAt?: CivilDate | null
 }
 
 /** HMRC's feeds by service. Income Tax joins with P8.80. */
@@ -711,6 +719,48 @@ function hmrcVatBasis(o: HmrcObligation): string {
   return `${what} for ${d(o.start)} to ${d(o.end)}: due ${d(o.due)} (HMRC’s record)${differs}`
 }
 
+/** Which side of the VAT service an HMRC period falls: due before the service started, or ending after it ended. */
+export type HmrcServiceSide = 'before' | 'after'
+
+/** A VAT period HMRC's obligations give outside the VAT service: built as deadlineOccurrences() builds it, marked with its side, and whether HMRC still shows it open. */
+export type HmrcOutsideService = DeadlineOccurrence & { outside: HmrcServiceSide; open: boolean }
+
+/** The VAT occurrence HMRC's obligation gives (rule `vat.hmrc`, HMRC's basis; filed on the received date when fulfilled). */
+function hmrcVatOccurrence(o: HmrcObligation): DeadlineOccurrence {
+  return {
+    kind: 'vat_return',
+    periodEnd: o.end,
+    periodStart: o.start,
+    taxYear: null,
+    source: '',
+    dueDate: o.due,
+    opensOn: o.start,
+    basis: hmrcVatBasis(o),
+    rule: rule('vat.hmrc'),
+    ...(o.status === 'fulfilled' && o.received && parseCivilDate(o.received) ? { doneOn: o.received } : {})
+  }
+}
+
+/**
+ * The VAT periods HMRC's obligations give that the VAT service's dates
+ * refuse (07 §27.4, OD-50), which deadlineOccurrences() leaves out: each
+ * marked `after` when it ends after the service ended, otherwise `before`
+ * (due before the service started). Empty without a VAT service or an HMRC
+ * feed. The planner inserts an open one before the service with a flag, and
+ * only flags one after it.
+ */
+export function hmrcOutsideService(f: DeadlineFacts): HmrcOutsideService[] {
+  const vat = serviceOf(f, 'vat')
+  if (!vat) return []
+  const out: HmrcOutsideService[] = []
+  for (const o of hmrcPeriods(f.hmrc?.vat)) {
+    if (withinService(vat, o.end, o.due)) continue
+    const outside: HmrcServiceSide = vat.endsOn && compareDates(o.end, vat.endsOn) > 0 ? 'after' : 'before'
+    out.push({ ...hmrcVatOccurrence(o), outside, open: o.status === 'open' })
+  }
+  return out
+}
+
 /**
  * Every deadline a client's services and registers give, for periods ending
  * within `range`: the period, the day it opens, the due date and the
@@ -850,21 +900,7 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
   const finalEnd = hmrc.find((o) => o.marker === 'final')?.end ?? null
   for (const o of hmrc) {
     if (!inRange(o.end, range)) continue
-    push(
-      {
-        kind: 'vat_return',
-        periodEnd: o.end,
-        periodStart: o.start,
-        taxYear: null,
-        source: '',
-        dueDate: o.due,
-        opensOn: o.start,
-        basis: hmrcVatBasis(o),
-        rule: rule('vat.hmrc'),
-        ...(o.status === 'fulfilled' && o.received && parseCivilDate(o.received) ? { doneOn: o.received } : {})
-      },
-      vat
-    )
+    push(hmrcVatOccurrence(o), vat)
   }
   /**
    * Whether the rules may give the VAT period ending `end` (opening on
