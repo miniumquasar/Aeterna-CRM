@@ -5,14 +5,16 @@
  * client company now), the clients that differ from the register (OD-27 (a)),
  * and each tab — Red flags, Changes and Not found — with its rows, its empty,
  * error and loading states and its row actions. Staff see no write actions.
+ * The screen opens on the tab its route names, and switches when a later
+ * visit names another (P6.16a).
  * Made-up data only, and never a call to Companies House.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ChChange, ChDifferingClient, ChFlaggedCompany, ChNotFoundCompany, ChWatchStatus } from '@shared/contracts/integrations'
 import WatchScreen from '@renderer/screens/companies-house/WatchScreen'
-import { useRouter } from '@renderer/stores/router'
+import { navigate, useRouter } from '@renderer/stores/router'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer, type FakeBridge } from '../clients/kit'
 
 const BIRCH = { id: 12, code: 'CL0012', name: 'Birch Joinery Ltd' }
@@ -383,5 +385,66 @@ describe('the Not found tab', () => {
     await user.click(alert.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Ash Florists Ltd')).toBeTruthy()
     expect(callsTo(fake, 'companiesHouse.notFoundList').length).toBe(2)
+  })
+})
+
+/** The screen as the app shell draws it: the route's parameters from the router, kept mounted while only they change. */
+function Routed(): JSX.Element {
+  const params = useRouter((r) => r.location.params)
+  return <WatchScreen params={params} />
+}
+
+describe('the tab the route names', () => {
+  const selected = (): string[] => screen.getAllByRole('tab', { selected: true }).map((t) => t.textContent ?? '')
+
+  it('opens on Not found when the route asks for it, and reads only that tab’s list', async () => {
+    const fake = bridge()
+    renderWithApp(<WatchScreen params={{ tab: 'notFound' }} />)
+    await ready()
+    expect(await screen.findByRole('table', { name: 'Client companies the check couldn’t find at Companies House' })).toBeTruthy()
+    expect(selected()).toEqual(['Not found'])
+    expect(callsTo(fake, 'companiesHouse.notFoundList').length).toBe(1)
+    expect(callsTo(fake, 'companiesHouse.changes')).toEqual([])
+  })
+
+  it('opens on Changes when the route asks for it, and reads only that tab’s list', async () => {
+    const fake = bridge()
+    renderWithApp(<WatchScreen params={{ tab: 'changes' }} />)
+    await ready()
+    expect(await screen.findByText('A director was appointed')).toBeTruthy()
+    expect(selected()).toEqual(['Changes'])
+    expect(callsTo(fake, 'companiesHouse.changes').length).toBe(1)
+    expect(callsTo(fake, 'companiesHouse.notFoundList')).toEqual([])
+  })
+
+  it('opens on Red flags when the route names no tab, or one it doesn’t have', async () => {
+    const asked: (Record<string, string> | undefined)[] = [{}, { tab: 'everything' }, undefined]
+    for (const params of asked) {
+      const fake = bridge()
+      renderWithApp(<WatchScreen params={params} />)
+      await ready()
+      expect(await screen.findByRole('table', { name: 'Companies with a red flag as last seen' })).toBeTruthy()
+      expect(selected()).toEqual(['Red flags'])
+      expect(callsTo(fake, 'companiesHouse.changes')).toEqual([])
+      expect(callsTo(fake, 'companiesHouse.notFoundList')).toEqual([])
+      cleanup()
+    }
+  })
+
+  it('switches when a later visit names another tab, and keeps the tab a person then picks', async () => {
+    const fake = bridge()
+    const user = userEvent.setup()
+    act(() => navigate('companiesHouseWatch', { tab: 'notFound' }))
+    renderWithApp(<Routed />)
+    await ready()
+    expect(selected()).toEqual(['Not found'])
+    await openTab(user, 'Red flags')
+    expect(selected()).toEqual(['Red flags'])
+    act(() => navigate('companiesHouseWatch', { tab: 'changes' }))
+    await waitFor(() => expect(selected()).toEqual(['Changes']))
+    expect(await screen.findByText('A director was appointed')).toBeTruthy()
+    expect(callsTo(fake, 'companiesHouse.changes').length).toBe(1)
+    await openTab(user, 'Not found')
+    expect(selected()).toEqual(['Not found'])
   })
 })

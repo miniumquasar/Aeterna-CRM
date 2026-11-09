@@ -14,9 +14,12 @@
  * (`companiesHouse.notFoundList`, read while the tab is open), each with
  * Open client on the Registers tab and Search the register. Every call is here;
  * WatchScreen.tsx only draws what this returns. Managers and partners see
- * every client, staff their own: main scopes the rows.
+ * every client, staff their own: main scopes the rows. The screen opens on
+ * the tab its route names (`params.tab`: `flags`, `changes` or `notFound`;
+ * anything else is Red flags), a later visit naming another tab switches to
+ * it, and the tab a person then picks is theirs.
  *
- *   const w = useWatch()
+ *   const w = useWatch(params.tab)
  *   if (w.state === 'ready' && w.flagged.length) w.openClient(w.flagged[0].client.id)
  */
 import { useState } from 'react'
@@ -31,6 +34,11 @@ import { useActor } from '@renderer/stores/session'
 
 /** The screen's tabs. */
 export type WatchTab = 'flags' | 'changes' | 'notFound'
+
+/** The tab a route's `tab` parameter names, or Red flags for a missing or unknown one. */
+export function watchTab(value: unknown): WatchTab {
+  return value === 'changes' || value === 'notFound' ? value : 'flags'
+}
 
 /** The public register's company search, opened outside the app. */
 const REGISTER_SEARCH = 'https://find-and-update.company-information.service.gov.uk/search/companies?q='
@@ -125,7 +133,7 @@ export interface WatchReady {
 
 export type WatchState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | WatchReady
 
-export function useWatch(): WatchState {
+export function useWatch(initialTab?: unknown): WatchState {
   const actor = useActor()
   const canChange = roleAtLeast(actor?.role, 'manager')
   const status = useApiQuery('companiesHouse.status', undefined, { refetchInterval: (q) => (q.state.data?.running ? 2_000 : false) })
@@ -133,7 +141,13 @@ export function useWatch(): WatchState {
   const differing = useApiQuery('companiesHouse.differing', undefined)
   const [updating, setUpdating] = useState<WatchUpdating | null>(null)
   const [differingShown, setDifferingShown] = useState(false)
-  const [tab, setTab] = useState<WatchTab>('flags')
+  const [tab, setTab] = useState<WatchTab>(() => watchTab(initialTab))
+  // A later visit to the screen naming another tab (the route's parameter changed) switches to it.
+  const [askedTab, setAskedTab] = useState(initialTab)
+  if (initialTab !== askedTab) {
+    setAskedTab(initialTab)
+    setTab(watchTab(initialTab))
+  }
   const [filters, setFilterState] = useState<WatchChangeFilters>(CHANGE_FILTERS)
   const changes = useApiQuery(
     'companiesHouse.changes',
