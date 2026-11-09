@@ -33,8 +33,13 @@
  *                change to a client (listeners.ts), and once every few hours
  *                for the whole practice. What changes is planned by
  *                planDeadlineChanges() (src/shared/domain/deadline-plan.ts);
- *                applyFacts here is the one writer, and only carries the
- *                plan out.
+ *                applyFacts here is the one writer, whatever runs it (the
+ *                HMRC sync included), and only carries the plan out. For a
+ *                client HMRC feeds, the breaker's per-client test runs for
+ *                every trigger: the destructive steps it counts wait for a
+ *                partner when it holds the client, the rest of the plan
+ *                applies, and HMRC's flags are raised and resolved as data
+ *                issues (`hmrc:<clientId>:`; 07 §27.1, §27.4).
  *   one list     openDeadlines(db, actor, { withinDays, assignee,
  *                includeOverdue }) is the one open-deadline list: Home,
  *                notifications, the forecast and reports all use it (or
@@ -87,7 +92,16 @@ import {
 } from '@shared/contracts/compliance'
 import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
 import { MONTHS_SHORT, addDays, addMonths, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { RETIRED_RULE_PREFIX, planDeadlineChanges, type DeadlinePlanCounts, type JustClosed, type StoredDeadline } from '@shared/domain/deadline-plan'
+import {
+  RETIRED_RULE_PREFIX,
+  planDeadlineChanges,
+  type DeadlinePlanCounts,
+  type DeadlineStep,
+  type HmrcFlag,
+  type HmrcPlan,
+  type JustClosed,
+  type StoredDeadline
+} from '@shared/domain/deadline-plan'
 import {
   DEADLINE_KINDS,
   DEADLINE_KIND_INFO,
@@ -103,6 +117,7 @@ import {
 } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
+import { raiseIssue, resolveIssue, resolveIssuesNotIn } from '../../access/issues'
 import { completeSubject } from '../../access/notify'
 import { assertClientAccess, clientScopeSql, requireRole } from '../../access/policy'
 import type { Db } from '../../db/connection'
@@ -121,9 +136,26 @@ export const deadlineSubjectKey = (id: number): string => `deadline:${id}`
 
 type ChangeActor = Actor | SystemActor | null
 
+/**
+ * What made the rules run (07 §27.1): the HMRC sync, or one of the other
+ * triggers the breaker's per-client test also runs for. Their names are the
+ * ledger's (`hmrc_sync_runs.trigger_kind`), so a held plan is recorded with
+ * the trigger that ran it.
+ */
+export type DeadlineTrigger = 'sync' | 'six_hourly_check' | 'client_change' | 'import' | 'feed_setting' | 'environment_switch' | 'parser_upgrade' | 'rules_bump'
+
 export interface ChangeContext {
   actor: ChangeActor
   now: Date
+  /** What made the rules run; left out, a change to one client (regenerateDeadlines) or the six-hourly check (regenerateAllDeadlines). */
+  trigger?: DeadlineTrigger
+  /**
+   * A stop, an undo or an accounting-period change a person has previewed
+   * (and a partner confirmed, when its count would hold the client), or a
+   * held change a partner accepted: the plan applies whole, never split by
+   * the breaker (07 §27.1, §36.8).
+   */
+  whole?: boolean
 }
 
 const isPerson = (a: ChangeActor): a is Actor => !!a && (a as SystemActor).kind !== 'system'
@@ -581,6 +613,159 @@ export type RegenerateResult = DeadlinePlanCounts
 
 const NOTHING: RegenerateResult = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 }
 
+// ── HMRC's flags and the breaker (07 §27.1, §27.4) ──────────────────────────
+
+/** Every data issue HMRC's feed raises for a client starts with this ('hmrc:12:'), so a recheck resolves the ones no longer true. */
+export const hmrcIssuePrefix = (clientId: number): string => `hmrc:${clientId}:`
+
+/** The data issue that holds one deadline's change for a partner: open while it is held. */
+export const heldIssueKey = (clientId: number, deadlineId: number): string => `${hmrcIssuePrefix(clientId)}held:${deadlineId}`
+
+const flagIssueKey = (clientId: number, flag: HmrcFlag): string => `${hmrcIssuePrefix(clientId)}${flag.code}:${flag.deadlineId}`
+
+/** What a plan the breaker held tells the ledger: the client, the trigger, how many steps it held now, why, and each step in words. */
+export interface HeldDeadlinePlan {
+  clientId: number
+  trigger: Exclude<DeadlineTrigger, 'sync'>
+  held: number
+  why: string
+  steps: string[]
+}
+
+export type HeldPlanRecorder = (db: Db, plan: HeldDeadlinePlan, now: Date) => void
+
+const heldRecorders = new Map<string, HeldPlanRecorder>()
+
+/**
+ * Lets another domain record a plan the breaker held for a trigger that is
+ * not the sync (07 §27.1: "recorded in the ledger with its trigger"): the
+ * ledger, `hmrc_sync_runs`, is integrations', and compliance never imports
+ * integrations, so integrations registers its writer here. Called inside
+ * the transaction that applied the rest of the plan. Registering the same
+ * id again replaces it.
+ */
+export function registerHeldPlanRecorder(id: string, record: HeldPlanRecorder): void {
+  heldRecorders.set(id, record)
+}
+
+/** Forgets every held-plan recorder (tests). */
+export function clearHeldPlanRecorders(): void {
+  heldRecorders.clear()
+}
+
+/** The ids of the client's deadlines whose change is held for a partner (an open `held` issue). */
+function heldDeadlineIds(db: Db, clientId: number): Set<number> {
+  const prefix = `${hmrcIssuePrefix(clientId)}held:`
+  const rows = db
+    .prepare("SELECT dedupe_key FROM data_issues WHERE substr(dedupe_key, 1, ?) = ? AND status IN ('open', 'in_progress')")
+    .all(prefix.length, prefix) as Array<{ dedupe_key: string }>
+  return new Set(rows.map((r) => Number(r.dedupe_key.slice(prefix.length))).filter((id) => Number.isInteger(id) && id > 0))
+}
+
+const deadlineWords = (s: Pick<StoredDeadline, 'kind' | 'periodEnd'>): string => `${DEADLINE_KIND_INFO[s.kind].label} for the period ending ${formatCivilDate(s.periodEnd)}`
+
+/** What a held step would do, in words, after the deadline's own name. */
+function stepWords(step: DeadlineStep): string {
+  switch (step.action) {
+    case 'remove':
+      return 'remove it'
+    case 'retire':
+      return 'keep it as not needed'
+    case 'supersede':
+      return 'replace it with HMRC’s record of the period'
+    case 'close':
+    case 'file':
+      return `close it as done on ${formatCivilDate(step.doneOn)}`
+    case 'move':
+    case 'rekey':
+      return `move it onto the period ending ${formatCivilDate(step.periodEnd)}, due ${formatCivilDate(step.dueDate)}`
+    case 'update':
+    case 'adopt':
+    case 'revive':
+      return `move its due date to ${formatCivilDate(step.dueDate)}`
+    case 'reinstate':
+      return 'put it back on the worklist'
+    case 'insert':
+      return 'add it'
+  }
+}
+
+/** Takes a step the breaker held out of the counts it was planned under (see planDeadlineChanges). */
+function uncount(counts: RegenerateResult, step: DeadlineStep, before: StoredDeadline | undefined): void {
+  switch (step.action) {
+    case 'remove':
+      counts.removed -= 1
+      break
+    case 'retire':
+      counts.removed -= 1
+      counts.retired -= 1
+      break
+    case 'move':
+    case 'rekey':
+      counts.updated -= 1
+      counts.moved -= 1
+      break
+    case 'update':
+    case 'adopt':
+      if (before && step.dueDate === before.dueDate && step.basis === before.basis && step.periodStart === before.periodStart && step.taxYear === before.taxYear) counts.reversioned -= 1
+      else counts.updated -= 1
+      if (step.action === 'adopt' && step.clearHistoric) {
+        counts.added -= 1
+        counts.reinstated -= 1
+      }
+      break
+    case 'revive':
+      counts.added -= 1
+      counts.revived -= 1
+      break
+    case 'reinstate':
+      counts.added -= 1
+      counts.reinstated -= 1
+      break
+    case 'close':
+      counts.closedByRegister -= 1
+      break
+    case 'file':
+    case 'supersede':
+    case 'insert':
+      break
+  }
+}
+
+/**
+ * Raises the plan's HMRC flags and resolves the ones no longer true, all
+ * with the prefix `hmrc:<clientId>:`; a held change's issue stays open until
+ * a partner accepts or rejects it. While the feed is frozen only
+ * `hmrc_feed_stopped` is raised, and every existing flag is kept as it is
+ * (07 §27.1, when the feed stops).
+ */
+function syncHmrcIssues(db: Db, clientId: number, hmrc: HmrcPlan, held: ReadonlySet<number>, now: Date): void {
+  const raised = new Set<string>()
+  for (const flag of hmrc.flags) {
+    if (hmrc.frozen && flag.code !== 'hmrc_feed_stopped') continue
+    const dedupeKey = flagIssueKey(clientId, flag)
+    raised.add(dedupeKey)
+    raiseIssue(
+      db,
+      {
+        dedupeKey,
+        source: 'hmrc',
+        kind: flag.code,
+        severity: flag.severity,
+        title: flag.message,
+        detail: deadlineWords(flag),
+        clientId,
+        entity: 'deadline',
+        entityId: flag.deadlineId
+      },
+      now
+    )
+  }
+  if (hmrc.frozen) return
+  for (const id of held) raised.add(heldIssueKey(clientId, id))
+  resolveIssuesNotIn(db, hmrcIssuePrefix(clientId), raised, now)
+}
+
 /** The SQL condition for a row the rules retired: kept as not needed, and brought back if they give it again. */
 const RETIRED_SQL = `status = 'not_needed' AND origin = 'generated' AND substr(rule, 1, ${RETIRED_RULE_PREFIX.length}) = '${RETIRED_RULE_PREFIX}'`
 
@@ -592,6 +777,18 @@ const RETIRED_SQL = `status = 'not_needed' AND origin = 'generated' AND substr(r
  * carries out the plan's steps, in order, and records its audit entry.
  * `closed` is the row a person or HMRC has just closed, when this runs
  * straight after it.
+ *
+ * For a client HMRC feeds (the plan's `hmrc` part; 07 §27.1), whatever
+ * the trigger: the steps the breaker counts are held when it holds the
+ * client, each as an open data issue `hmrc:<clientId>:held:<deadlineId>`,
+ * and every other step, every insert included, applies here; a step on a
+ * deadline whose change is already held is not carried out again until a
+ * partner accepts (a run with `ctx.whole`) or rejects it. A plan a person
+ * has previewed (`ctx.whole`) applies whole. A held plan from a trigger
+ * that is not the sync goes to the registered recorders (the ledger). The
+ * plan's flags are raised and resolved with the prefix `hmrc:<clientId>:`,
+ * and kept as they are while the feed is frozen. Clients HMRC does not feed
+ * never pass through the breaker.
  */
 function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: JustClosed | null = null): RegenerateResult {
   const client = facts.client
@@ -599,7 +796,8 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
     db
       .prepare(
         `SELECT d.id, d.kind, d.period_end AS periodEnd, d.period_start AS periodStart, d.tax_year AS taxYear, d.source, d.due_date AS dueDate, d.basis, d.rule,
-           d.origin, d.status, d.assignee_id AS assigneeId, d.note, d.historic, EXISTS (SELECT 1 FROM hmrc_submission_log s WHERE s.deadline_id = d.id) AS hmrc
+           d.origin, d.status, d.assignee_id AS assigneeId, d.note, d.historic, d.done_on AS doneOn,
+           EXISTS (SELECT 1 FROM hmrc_submission_log s WHERE s.deadline_id = d.id) AS hmrc
          FROM deadlines d WHERE d.client_id = ?`
       )
       .all(client.id) as Array<Omit<StoredDeadline, 'linkedBy' | 'historic'> & { historic: 0 | 1; hmrc: number }>
@@ -611,10 +809,29 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
     today: todayInLondon(ctx.now),
     closed
   })
-  if (plan.steps.length === 0) return { ...plan.counts }
+  // What applied: the plan's counts less the steps the breaker held (which the audit entry and the ledger report).
+  const result: RegenerateResult = { ...plan.counts }
+  const hmrc = plan.hmrc
+
+  // The breaker (07 §27.1): which steps wait for a partner.
+  const byId = new Map(stored.map((s) => [s.id, s]))
+  const heldBefore = hmrc ? heldDeadlineIds(db, client.id) : new Set<number>()
+  const holdNow = new Set<number>()
+  if (hmrc && hmrc.breaker.held && !ctx.whole) for (const i of hmrc.breaker.counted) holdNow.add(i)
+  const stillHeld = (step: DeadlineStep): boolean => !ctx.whole && step.action !== 'insert' && heldBefore.has(step.id)
+  const skipped = new Set<number>()
+  plan.steps.forEach((step, i) => {
+    if (!holdNow.has(i) && !stillHeld(step)) return
+    skipped.add(i)
+    uncount(result, step, step.action === 'insert' ? undefined : byId.get(step.id))
+  })
+  const newlyHeld = [...holdNow].filter((i) => {
+    const step = plan.steps[i]
+    return step.action !== 'insert' && !heldBefore.has(step.id)
+  })
+
   const at = ctx.now.toISOString()
   const by = actorId(ctx.actor)
-
   const remove = db.prepare('DELETE FROM deadlines WHERE id = ?')
   const retire = db.prepare(
     "UPDATE deadlines SET status = 'not_needed', rule = ?, not_needed_reason = ?, done_on = NULL, done_by = NULL, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'"
@@ -627,13 +844,28 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
   )
   const close = db.prepare("UPDATE deadlines SET status = 'filed', done_on = ?, done_at = ?, done_by = NULL, note = coalesce(note, ?), updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'")
   const reinstate = db.prepare("UPDATE deadlines SET historic = 0, updated_at = ?, updated_by = ? WHERE id = ? AND historic = 1 AND status = 'open'")
+  const adopt = db.prepare(
+    "UPDATE deadlines SET due_date = ?, basis = ?, rule = ?, period_start = ?, tax_year = ?, historic = CASE WHEN ? THEN 0 ELSE historic END, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'"
+  )
+  const rekey = db.prepare(
+    "UPDATE deadlines SET period_end = ?, due_date = ?, basis = ?, rule = ?, period_start = ?, tax_year = ?, historic = CASE WHEN ? THEN 0 ELSE historic END, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'"
+  )
+  const supersede = db.prepare(
+    "UPDATE deadlines SET status = 'not_needed', not_needed_reason = ?, done_on = NULL, done_by = NULL, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'"
+  )
+  const file = db.prepare(
+    `UPDATE deadlines SET status = 'filed', done_on = ?, done_at = ?, done_by = NULL, note = coalesce(note, ?), historic = CASE WHEN ? THEN 0 ELSE historic END,
+       updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'`
+  )
   const insert = db.prepare(
     `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, due_date, basis, rule, origin, status, assignee_id,
        done_on, done_at, note, created_at, updated_at, created_by, updated_by)
      VALUES (@client_id, @kind, @period_end, @period_start, @tax_year, @source, @due_date, @basis, @rule, 'generated', @status, @assignee_id,
        @done_on, @done_at, @note, @at, @at, @by, @by)`
   )
-  for (const step of plan.steps) {
+  const applied = new Set<number>()
+  plan.steps.forEach((step, i) => {
+    if (skipped.has(i)) return
     switch (step.action) {
       case 'remove':
         remove.run(step.id)
@@ -659,6 +891,20 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
       case 'reinstate':
         reinstate.run(at, by, step.id)
         break
+      case 'adopt':
+        adopt.run(step.dueDate, step.basis, step.rule, step.periodStart, step.taxYear, step.clearHistoric ? 1 : 0, at, by, step.id)
+        break
+      case 'rekey':
+        rekey.run(step.periodEnd, step.dueDate, step.basis, step.rule, step.periodStart, step.taxYear, step.clearHistoric ? 1 : 0, at, by, step.id)
+        break
+      case 'supersede':
+        supersede.run(step.reason, at, at, by, step.id)
+        completeSubject(db, deadlineSubjectKey(step.id), ctx.now)
+        break
+      case 'file':
+        file.run(step.doneOn, at, step.note, step.clearHistoric ? 1 : 0, at, by, step.id)
+        completeSubject(db, deadlineSubjectKey(step.id), ctx.now)
+        break
       case 'insert':
         insert.run({
           client_id: client.id,
@@ -678,12 +924,59 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
           at,
           by
         })
-        break
+        return
+    }
+    applied.add(step.id)
+  })
+
+  if (hmrc) {
+    // A held change a partner accepted (the whole plan applied) is no longer held.
+    for (const id of heldBefore) if (ctx.whole && applied.has(id)) resolveIssue(db, heldIssueKey(client.id, id), null, ctx.now)
+    const why = hmrc.breaker.why ?? 'held for a partner'
+    const heldSteps: string[] = []
+    for (const i of newlyHeld) {
+      const step = plan.steps[i]
+      if (step.action === 'insert') continue
+      const before = byId.get(step.id)
+      const words = before ? `${deadlineWords(before)}: ${stepWords(step)}` : stepWords(step)
+      heldSteps.push(words)
+      raiseIssue(
+        db,
+        {
+          dedupeKey: heldIssueKey(client.id, step.id),
+          source: 'hmrc',
+          kind: 'hmrc_change_held',
+          severity: 'warning',
+          title: 'A change to this deadline is held for a partner to accept or reject.',
+          detail: `${words}. Held because ${why}.`,
+          clientId: client.id,
+          entity: 'deadline',
+          entityId: step.id
+        },
+        ctx.now
+      )
+    }
+    const stillOpen = new Set([...heldBefore].filter((id) => !(ctx.whole && applied.has(id))))
+    for (const i of newlyHeld) {
+      const step = plan.steps[i]
+      if (step.action !== 'insert') stillOpen.add(step.id)
+    }
+    syncHmrcIssues(db, client.id, hmrc, stillOpen, ctx.now)
+    const trigger = ctx.trigger ?? 'client_change'
+    if (heldSteps.length && trigger !== 'sync') {
+      for (const recordHeld of heldRecorders.values()) recordHeld(db, { clientId: client.id, trigger, held: heldSteps.length, why, steps: heldSteps }, ctx.now)
     }
   }
 
+  // Nothing written: no audit entry (a change held at an earlier run is not planned again).
+  if (applied.size === 0 && !plan.steps.some((s, i) => s.action === 'insert' && !skipped.has(i)) && newlyHeld.length === 0) return result
   if (plan.audit) {
     const { summary, ...after } = plan.audit
+    const waiting = skipped.size - newlyHeld.length
+    const heldWords = [
+      newlyHeld.length ? `; held ${newlyHeld.length} of these changes for a partner to accept or reject (${hmrc?.breaker.why ?? 'the breaker'})` : '',
+      waiting > 0 ? `; ${waiting} of these changes still held for a partner from an earlier check` : ''
+    ].join('')
     recordChange(
       db,
       ctx.actor,
@@ -692,13 +985,13 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
         entity: 'client',
         entityId: client.id,
         clientId: client.id,
-        summary: `Worked out ${client.name}’s deadlines again: ${summary}`,
-        after
+        summary: `Worked out ${client.name}’s deadlines again: ${summary}${heldWords}`,
+        after: skipped.size ? { ...after, held: skipped.size } : after
       },
       ctx.now
     )
   }
-  return { ...plan.counts }
+  return result
 }
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
@@ -847,7 +1140,7 @@ export function regenerateAllDeadlines(db: Db, ctx: ChangeContext, onlyFor?: (ro
     const total: RecheckDeadlinesResult = { clients: rows.length, added: 0, removed: 0, updated: 0 }
     const reversioned = { rows: 0, clients: 0 }
     for (const row of rows) {
-      const r = applyFacts(db, facts.get(row.id)!, ctx)
+      const r = applyFacts(db, facts.get(row.id)!, { ...ctx, trigger: ctx.trigger ?? 'six_hourly_check' })
       total.added += r.added
       total.removed += r.removed
       total.updated += r.updated + r.closedByRegister
