@@ -116,6 +116,7 @@ export function client(over: Partial<Client> = {}): Client {
     vatNumber: 'GB999999973',
     vatStagger: '1',
     vatScheme: null,
+    vatRegisteredOn: null,
     mtdVat: false,
     payeRef: null,
     accountsOfficeRef: null,

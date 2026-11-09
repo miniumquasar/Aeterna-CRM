@@ -4,12 +4,13 @@
  * matches, ticking and the bulk bar, opening a client), quick add (the
  * type from the name, a client of that name already), the edit dialog
  * (only what changed is sent, a failing reference warned about but saved,
- * a refusal shown under its field) and the client file (references, a
+ * the VAT registration date entered and cleared, a refusal shown under its
+ * field) and the client file (references, a
  * sealed value shown on request, a missing client), and every save held
  * back with a reason while AETERNA CRM is read-only. Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ClientFileScreen from '@renderer/screens/clients/ClientFileScreen'
 import ClientsScreen from '@renderer/screens/clients/ClientsScreen'
@@ -123,6 +124,23 @@ describe('the edit dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(callsTo(bridge, 'clients.update')).toEqual([{ id: 1, values: { utr: '2234567802' } }]))
     await waitFor(() => expect(closed).toBe(true))
+  })
+
+  it('sends the VAT registration date when entered, and null when cleared', async () => {
+    const bridge = installBridge({ 'clients.update': (req) => ok({ client: client({ vatRegisteredOn: (req as { values: { vatRegisteredOn: string | null } }).values.vatRegisteredOn }), notes: [] }) })
+    const user = userEvent.setup()
+    renderWithApp(<ClientEditDialog client={client()} startAt="references" onClose={() => undefined} />)
+    fireEvent.change(screen.getByLabelText(/^VAT registration date/), { target: { value: '2027-04-01' } })
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(callsTo(bridge, 'clients.update')).toEqual([{ id: 1, values: { vatRegisteredOn: '2027-04-01' } }]))
+    cleanup()
+
+    renderWithApp(<ClientEditDialog client={client({ vatRegisteredOn: '2019-06-01' })} startAt="references" onClose={() => undefined} />)
+    const field = screen.getByLabelText(/^VAT registration date/) as HTMLInputElement
+    expect(field.value).toBe('2019-06-01')
+    fireEvent.change(field, { target: { value: '' } })
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(callsTo(bridge, 'clients.update')).toEqual([{ id: 1, values: { vatRegisteredOn: '2027-04-01' } }, { id: 1, values: { vatRegisteredOn: null } }]))
   })
 
   it('shows a refusal under the field it names, on that field’s tab', async () => {

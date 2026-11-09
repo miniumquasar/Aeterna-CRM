@@ -57,6 +57,8 @@ describe('the data dictionary', () => {
     expect(columnLabel('payroll_schemes', 'accounts_office_ref')).toBe('Accounts Office reference')
     expect(columnLabel('clients', 'ct_utr')).toBe('Corporation Tax UTR')
     expect(columnLabel('clients', 'vat_number')).toBe('VAT number')
+    expect(columnLabel('clients', 'vat_registered_on')).toBe('VAT registration date')
+    expect(columnTreatment('clients', 'vat_registered_on')).toBe('date')
     expect(columnLabel('deadlines', 'client_id')).toBe('Client')
     expect(columnLabel('invoices', 'gross_pence')).toBe('Total')
     expect(columnLabel('tasks', 'due_date')).toBe('Due date')

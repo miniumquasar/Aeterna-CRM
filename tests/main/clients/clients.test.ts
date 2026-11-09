@@ -73,6 +73,20 @@ describe('seeing and changing a client', () => {
     expect(await p.refused('partner', 'clients.update', { id, values: { incorporationDate: '2030-01-01' } })).toMatchObject({ field: 'incorporationDate', message: 'The incorporation date can’t be in the future.' })
   })
 
+  it('stores a VAT registration date, even one still to come, refuses one that isn’t a date, and clears it', async () => {
+    const p = practice()
+    const { id } = await p.ok('partner', 'clients.quickAdd', { name: 'Lime Ltd', type: 'company' })
+    expect((await p.ok('partner', 'clients.get', { id })).vatRegisteredOn).toBeNull()
+    const saved = await p.ok('partner', 'clients.update', { id, values: { vatRegisteredOn: '2030-04-01' } })
+    expect(saved.client.vatRegisteredOn).toBe('2030-04-01')
+    expect(p.audit('clients.update').map((e) => e.summary)).toEqual(['Changed the VAT registration date'])
+    expect(await p.refused('partner', 'clients.update', { id, values: { vatRegisteredOn: '2026-02-30' } })).toMatchObject({ code: 'invalid', field: 'vatRegisteredOn' })
+    expect(await p.refused('partner', 'clients.update', { id, values: { vatRegisteredOn: 'next April' } })).toMatchObject({ field: 'vatRegisteredOn' })
+    expect((await p.ok('partner', 'clients.get', { id })).vatRegisteredOn).toBe('2030-04-01')
+    const cleared = await p.ok('partner', 'clients.update', { id, values: { vatRegisteredOn: null } })
+    expect(cleared.client.vatRegisteredOn).toBeNull()
+  })
+
   it('keeps codes and assignment to managers and partners, and never removes a code', async () => {
     const p = practice()
     const { id } = await p.ok('manager', 'clients.quickAdd', { name: 'Kale Ltd', type: 'company', assignedToId: 3 })

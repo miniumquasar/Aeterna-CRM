@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `8e97c32`; the app's code is as at `c205bc7` · **Last recorded pass:** 91, on `8e97c32` (the full check of `feat/hmrc-agent-schema`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/vat-registration-date`, from the integration branch at `899fc5f`; the app's code is as at `78975ce` · **Last recorded pass:** 91, on `8e97c32` (the full check of `feat/hmrc-agent-schema`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 3 of 26 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 48 of 166 done |
-| **All** | | **154 of 744 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 54 of 167 done |
+| **All** | | **160 of 745 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -164,7 +164,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 227 (115 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 228 (121 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -6274,7 +6274,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): describe hmrc_invitations in the data dictionary`
   - Note: The dictionary describes hmrc_invitations under References and access, browsed by managers, linked to the client; 05_Schema.md gains section 6.8.8, the range and access-matrix rows and the updated counts. Ticked with P8.22, the migration pair: gates on c205bc7: typecheck, lint, npm test 2,574 of 2,574, electron-vite build pass.
 
-- [ ] P8.23 Add `clients.vat_registered_on` (clients migration 0414)
+- [x] P8.23 Add `clients.vat_registered_on` (clients migration 0414) — de473a9
   - Why: C8.3; 07 §27.2 (outside the range), §30.4 (the VAT known fact), §31 item 9; OD-35 (a)
   - Files: `src/main/db/migrations/0400_clients/0414_vat_registered_on.ts` (new, proposed name), `src/main/db/migrations/0400_clients/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, OD-35, P1.40 (OD-64 lifts the Phase 2 gate)
@@ -6282,8 +6282,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/vat-registration-date`
   - Commit: `feat(clients): add the VAT registration date to clients`
+  - Note: Clients migration 0414_vat_registered_on adds the nullable civil date vat_registered_on with dateCheck(); existing rows read null, the generated types carry it, and schema.test.ts proves both. Gates on de473a9: typecheck, lint, npm test 2,576 of 2,576 and electron-vite build pass (no screen changed, so no smoke). Found in passing: dateCheck() lets an impossible month such as 2024-13-01 through, because date() returns NULL for it; not fixed here.
 
-- [ ] P8.23a Describe `clients.vat_registered_on` in the data dictionary
+- [x] P8.23a Describe `clients.vat_registered_on` in the data dictionary — a6da55a
   - Why: C8.3a; 07 §33 (migration pairs); `tests/main/import/explorer.test.ts:14-19`
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
   - Depends on: P8.23
@@ -6291,8 +6292,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/vat-registration-date`
   - Commit: `feat(clients): describe the VAT registration date in the data dictionary`
+  - Note: The clients entry in the data dictionary labels vat_registered_on "VAT registration date" (a date by its _on suffix, proved in explorer.test.ts), and 05_Schema.md describes the column and 0414 in the clients range. Ticked with P8.23, the migration pair: gates on a6da55a: typecheck, lint, npm test 2,576 of 2,576 and electron-vite build pass (no screen changed, so no smoke).
 
-- [ ] P8.23b Raise the onboarding gap "VAT registration date" when the VAT service is on
+- [x] P8.23b Raise the onboarding gap "VAT registration date" when the VAT service is on — d2fa947
   - Why: C8.3b; 07 §32 OD-35 (a) (an onboarding gap when the VAT service is on)
   - Files: `src/main/records/compliance/facts.ts`, `src/main/records/compliance/onboarding.ts`, `tests/main/compliance/onboarding.test.ts`
   - Depends on: OD-30, P8.101, P8.23a (OD-64 lifts the Phase 2 gate)
@@ -6300,24 +6302,37 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/compliance/onboarding.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/vat-registration-date`
   - Commit: `feat(compliance): show a missing VAT registration date as an onboarding gap`
+  - Note: CLIENT_FACT_COLUMNS reads vat_registered_on and a client with the VAT service on and no VAT registration date shows the onboarding gap "VAT registration date"; onboarding.test.ts proves both ways (the column is set directly until P8.23c carries it on the contract). Gates on d2fa947: typecheck, lint, npm test 2,577 of 2,577 and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.23c Carry the VAT registration date on the client record
+- [x] P8.23c Carry the VAT registration date on the client record — 8ec2137
   - Why: C8.3c; 07 §32 OD-35 (a), §30.4 (the date is read from the record)
-  - Files: `src/shared/contracts/clients.ts`, `src/main/records/clients/clients.ts`, `src/main/records/clients/rows.ts`
+  - Files: `src/shared/contracts/clients.ts`, `src/main/records/clients/rows.ts`, `tests/renderer/clients/kit.tsx` (split at build time: the renderer kit builds a whole `Client`, so a required field on the contract needs the fixture in the same commit for typecheck to pass; create and update moved to P8.23e)
   - Depends on: OD-30, P8.101, P8.23a (OD-64 lifts the Phase 2 gate)
-  - Acceptance: the client contract carries the field for `vat_registered_on`; create and update accept it as a civil date or null and refuse anything else with the existing civil-date validation; the row mapping reads and writes the column; typecheck passes.
+  - Acceptance: the client contract carries `vatRegisteredOn` (a civil date or null) for `vat_registered_on` on `Client`, and as an optional field on `ClientInput`; `ClientRow` has the column and `toClient()` reads it; the renderer kit's `client()` fixture sets it to null; typecheck passes.
   - Verify: `npm test -- tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/vat-registration-date`
   - Commit: `feat(clients): carry the VAT registration date on the client record`
+  - Note: The client contract carries vatRegisteredOn on Client and ClientInput, ClientRow has vat_registered_on and toClient() reads it, and the renderer kit's fixture sets it to null; create and update were split into P8.23e because the fixture made a fourth file. Gates on 8ec2137: typecheck, lint, npm test 2,577 of 2,577 and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.23d Add the VAT registration date field to the client form, with tests
+- [x] P8.23e Accept the VAT registration date when a client is added or changed — 6805ffc
+  - Why: C8.3c; 07 §32 OD-35 (a), §30.4 (the date is read from the record); split from P8.23c, which needed a fourth file
+  - Files: `src/main/records/clients/clients.ts`
+  - Depends on: P8.23c
+  - Acceptance: create and update read `vatRegisteredOn` and write `vat_registered_on`, accepting a civil date or null and refusing anything else with the existing civil-date validation (`dateIf()`, not `pastDateIf()`: HMRC can give a registration date that is still to come); the audit summary names it "VAT registration date"; typecheck passes.
+  - Verify: `npm test -- tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/vat-registration-date`
+  - Commit: `feat(clients): accept the VAT registration date when a client is saved`
+  - Note: Create and update read vatRegisteredOn through dateIf() (a civil date or null; a date still to come is allowed) and write vat_registered_on, and the audit summary names it VAT registration date; a scratch run through the registry stored, refused 2026-02-30 and cleared it (P8.23d adds the committed tests). Gates on 6805ffc: typecheck, lint, npm test 2,577 of 2,577 and electron-vite build pass; no screen changed, so no smoke.
+
+- [x] P8.23d Add the VAT registration date field to the client form, with tests — 78975ce
   - Why: C8.3d; 07 §32 OD-35 (a) (a field on the client form)
   - Files: `src/renderer/src/screens/clients/ClientEditDialog.tsx`, `tests/renderer/clients/screens.test.tsx`, `tests/main/clients/clients.test.ts`
-  - Depends on: P8.23c
+  - Depends on: P8.23c, P8.23e
   - Acceptance: the client form shows a "VAT registration date" field; saving sends it; the renderer test enters and clears it; `clients.test.ts` proves a valid date is stored, an invalid one refused and null accepted.
   - Verify: `npm test -- tests/renderer/clients/screens.test.tsx tests/main/clients/clients.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/vat-registration-date`
   - Commit: `feat(clients): add the VAT registration date to the client form`
+  - Note: The client form's References tab shows a VAT registration date field (no upper limit, as HMRC can give a date still to come) and saving sends it, null when cleared; screens.test.tsx enters and clears it, and clients.test.ts proves a valid date stored, 2026-02-30 and a non-date refused, and null accepted. Gates on 78975ce: typecheck, lint, npm test 2,579 of 2,579, electron-vite build and smoke pass.
 
 - [ ] P8.24 Write the Agent Authorisation 2.0 client against fixtures
   - Why: C8.4; 07 §25.1 (Agent Authorisation 2.0, R1)

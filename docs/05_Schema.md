@@ -141,7 +141,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | auth | 0100–0199 | `0100_auth/` | `0101_people` | — | `users` (+`idle_minutes`); indexes on `sign_in_events`, `invites` |
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
 | backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
-| clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index`, `0412_tax_year_rule`, `0413_capital_sign` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411); `payroll_scheme_years` (+2 triggers on `tax_year`) and `sa_registrations` (+4 triggers on `first_year_on_file` and `last_year_on_file`) in 0412; `client_members` (+2 triggers on `capital_pence`) in 0413 |
+| clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index`, `0412_tax_year_rule`, `0413_capital_sign`, `0414_vat_registered_on` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411); `payroll_scheme_years` (+2 triggers on `tax_year`) and `sa_registrations` (+4 triggers on `first_year_on_file` and `last_year_on_file`) in 0412; `client_members` (+2 triggers on `capital_pence`) in 0413; `clients.vat_registered_on` in 0414 |
 | compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0502_tax_year_rule`, `0503_deadline_historic` (folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+2 triggers on `tax_year`) and `hmrc_submission_log` (+2 triggers on `tax_year`) in 0502; `deadlines` (+`historic`, 1 partial index) in 0503 |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes` | `aml_checks` | `data_issues` (+3 columns, 1 index) |
@@ -245,7 +245,7 @@ Who the practice acts for: the client record, its services, sources of income, o
 |---|---|
 | Purpose | The client record: identity, status, core tax references, address and the people who look after it. `id` is the key every client-linked table references; `code` (`CL0001`) is the human-facing code, changeable but never empty. `assigned_to` drives staff scoping (`src/main/access/policy.ts:44`). |
 | Grain | One row per client. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0410_client_registers` (adds `date_of_birth`, `charity_number`, `website`, indexes `clients_type`, `clients_updated`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0410_client_registers` (adds `date_of_birth`, `charity_number`, `website`, indexes `clients_type`, `clients_updated`) and `0414_vat_registered_on` (adds `vat_registered_on`) |
 | Owning domain | clients |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -299,6 +299,7 @@ Columns:
 | `date_of_birth` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) | Added by `0410_client_registers`. |
 | `charity_number` | TEXT |  |  |  | Added by `0410_client_registers`. |
 | `website` | TEXT |  |  |  | Added by `0410_client_registers`. |
+| `vat_registered_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) | VAT registration date: the date from which the client is registered for VAT, the VAT known fact HMRC's agent services ask for (OD-35 (a)). Data explorer: a date labelled "VAT registration date". Added by `0414_vat_registered_on` (`src/main/db/migrations/0400_clients/0414_vat_registered_on.ts`). |
 
 Table constraints:
 
