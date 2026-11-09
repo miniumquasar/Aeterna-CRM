@@ -183,6 +183,7 @@ import {
 } from '../integrations/hmrc/relationships'
 import { clientId, clientSecret, currentEnvironment, enterLicenceSecret, readSettings, saveSettings } from '../integrations/hmrc/settings'
 import { checkClientVatNumber } from '../integrations/hmrc/vat-check-run'
+import { registerHmrcDeadlineFacts } from '../integrations/hmrc'
 import {
   VAT_AGENT_DECLARATION,
   VAT_AGENT_DECLARATION_VERSION,
@@ -1066,6 +1067,8 @@ const REGIME_LABEL = { Vat: 'VAT', SelfAssessment: 'Self Assessment' } as const
 // ── The handlers ─────────────────────────────────────────────────────────────
 
 export function registerHmrcHandlers(): void {
+  // HMRC's obligations reach the deadline rules only through compliance's fact source registry (07 §27.1, P8.59); a packaged build never takes the sandbox's.
+  registerHmrcDeadlineFacts({ packaged: () => !isDevelopment() })
   registerPersonLinkCheck({
     id: 'hmrc.vatReturns',
     count: (db, userId) => countFor(db, 'SELECT count(*) AS n FROM vat_returns WHERE confirmed_by = ?', userId),

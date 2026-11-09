@@ -1,0 +1,294 @@
+/**
+ * The HMRC sync's run ledger (07 §27.1, §27.2 rows 1221 and 1222, §27.5,
+ * §28 "the app quits mid-run" and "two PCs sync one database"; OD-44;
+ * C10.8, P8.58).
+ *
+ *   start       openRun() writes the look's `hmrc_sync_runs` row as
+ *               `running` before the first call. In the same transaction it
+ *               marks every run of the environment still `running` whose
+ *               heartbeat is older than STALE_HEARTBEAT_MS `interrupted`
+ *               (the app quit mid-run; not reported as a problem), and it
+ *               refuses, writing nothing, while another run of the
+ *               environment is `running` with a fresh heartbeat: a second
+ *               instance on the same database never starts a second look.
+ *   heartbeat   beat() moves the heartbeat on (every HEARTBEAT_MS while the
+ *               look runs); it is one short statement, never a transaction
+ *               held across an `await`.
+ *   finish      closeRun() is called from the service's `finally`: the
+ *               outcome (`completed`, `stopped` with why, `interrupted`,
+ *               `held`), the totals and the finish time.
+ *   per client  writeClientResult() writes one `hmrc_sync_client_results`
+ *               row: the outcome, HMRC's error code, the calls, the
+ *               obligations seen, the counts and the diff (kind, period
+ *               end, change, due and status before and after; never a
+ *               period key).
+ *   reading     lastGoodSync() is a client's last look with a usable answer
+ *               (applied, unchanged, held or shadow), callsToday() the batch
+ *               calls made for a client today in London (the first
+ *               connection's history, `backfill`, is not counted), and
+ *               lastCompletedRun() the catch-up at start's question.
+ *
+ * Nothing here calls HMRC or touches deadlines.
+ */
+import { instantToLondonDate, todayInLondon } from '@shared/domain/dates'
+import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
+import type { Db } from '../../../db/connection'
+import type { HmrcEnvironment } from '../config'
+import { PARSER_VERSION, type HmrcService } from './store'
+
+/** How often a running look moves its heartbeat on. */
+export const HEARTBEAT_MS = 30_000
+/** A `running` look whose heartbeat is older than this was left by an app that stopped: it is marked interrupted. */
+export const STALE_HEARTBEAT_MS = 3 * HEARTBEAT_MS
+
+/** What started a look (the ledger's trigger_kind values for the sync). */
+export type SyncTrigger = 'startup' | 'daily' | 'manual_all' | 'manual_client' | 'after_filing' | 'reconnect' | 'backfill'
+export type RunOutcome = 'completed' | 'stopped' | 'interrupted' | 'held' | 'shadow'
+export type StopReason = 'read_only' | 'lease_lost' | 'resumed' | 'call_limit' | 'time_limit' | 'needs_reconnect' | 'health_gate' | 'error'
+export type ClientOutcome = 'unchanged' | 'applied' | 'held' | 'shadow' | 'failed' | 'stopped'
+
+/** What a plan did to deadlines, as the ledger counts it. */
+export interface StepCounts {
+  added: number
+  closed: number
+  moved: number
+  reversioned: number
+  superseded: number
+  removed: number
+  flagged: number
+  held: number
+}
+
+export const noSteps = (): StepCounts => ({
+  added: 0,
+  closed: 0,
+  moved: 0,
+  reversioned: 0,
+  superseded: 0,
+  removed: 0,
+  flagged: 0,
+  held: 0
+})
+
+/** One planned step, named by kind and period end; never a period key. */
+export interface DiffEntry {
+  kind: string
+  periodEnd: string
+  change: 'added' | 'closed' | 'moved' | 'reversioned' | 'superseded' | 'removed' | 'held'
+  dueBefore: string | null
+  dueAfter: string | null
+  statusBefore: string | null
+  statusAfter: string | null
+}
+
+export interface RunTotals extends StepCounts {
+  clientsDue: number
+  clientsDone: number
+  calls: number
+  throttled: number
+  serverErrors: number
+}
+
+export const noTotals = (): RunTotals => ({
+  ...noSteps(),
+  clientsDue: 0,
+  clientsDone: 0,
+  calls: 0,
+  throttled: 0,
+  serverErrors: 0
+})
+
+export interface OpenRunInput {
+  environment: HmrcEnvironment
+  trigger: SyncTrigger
+  pcName: string
+  appVersion: string
+  now: Date
+}
+
+/** Marks the environment's stale `running` looks interrupted; returns how many. */
+export function markStaleRuns(db: Db, environment: HmrcEnvironment, now: Date): number {
+  const cutoff = new Date(now.getTime() - STALE_HEARTBEAT_MS).toISOString()
+  return db
+    .prepare(`UPDATE hmrc_sync_runs SET outcome = 'interrupted', finished_at = heartbeat_at WHERE environment = ? AND outcome = 'running' AND heartbeat_at < ?`)
+    .run(environment, cutoff).changes
+}
+
+/**
+ * Starts a look: stale runs are marked interrupted, and the new run is
+ * written `running`. Null, with nothing written, while another look of the
+ * environment is running with a fresh heartbeat.
+ */
+export function openRun(db: Db, i: OpenRunInput): { runId: number; interrupted: number } | null {
+  return db.transaction(() => {
+    const interrupted = markStaleRuns(db, i.environment, i.now)
+    const busy = db.prepare(`SELECT 1 FROM hmrc_sync_runs WHERE environment = ? AND outcome = 'running'`).get(i.environment)
+    if (busy) return null
+    const at = i.now.toISOString()
+    const r = db
+      .prepare(
+        `INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, outcome, rules_version, parser_version, app_version)
+         VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?)`
+      )
+      .run(i.environment, i.trigger, i.pcName.slice(0, 255) || 'this PC', at, at, DEADLINE_RULES_VERSION, PARSER_VERSION, i.appVersion || '0.0.0')
+    return { runId: Number(r.lastInsertRowid), interrupted }
+  })()
+}
+
+/** Moves a running look's heartbeat on; false when the run is no longer running (another start marked it interrupted). */
+export function beat(db: Db, runId: number, now: Date): boolean {
+  return db.prepare(`UPDATE hmrc_sync_runs SET heartbeat_at = max(heartbeat_at, ?) WHERE id = ? AND outcome = 'running'`).run(now.toISOString(), runId).changes === 1
+}
+
+/** Finishes a look. A run another start has already marked interrupted keeps that outcome, with the totals. */
+export function closeRun(db: Db, runId: number, f: { outcome: RunOutcome; stopReason?: StopReason | null; totals: RunTotals }, now: Date): void {
+  const t = f.totals
+  const at = now.toISOString()
+  db.prepare(
+    `UPDATE hmrc_sync_runs SET
+       outcome = CASE WHEN outcome = 'running' THEN @outcome ELSE outcome END,
+       stop_reason = CASE WHEN outcome = 'running' THEN @reason ELSE stop_reason END,
+       finished_at = CASE WHEN outcome = 'running' THEN max(started_at, @at) ELSE finished_at END,
+       heartbeat_at = CASE WHEN outcome = 'running' THEN max(heartbeat_at, @at) ELSE heartbeat_at END,
+       clients_due = @due, clients_done = @done, calls = @calls, throttled = @throttled, server_errors = @serverErrors,
+       added = @added, closed = @closed, moved = @moved, reversioned = @reversioned, superseded = @superseded, removed = @removed, flagged = @flagged, held = @held
+     WHERE id = @id`
+  ).run({
+    id: runId,
+    outcome: f.outcome,
+    reason: f.outcome === 'stopped' ? (f.stopReason ?? 'error') : null,
+    at,
+    due: t.clientsDue,
+    done: Math.min(t.clientsDone, t.clientsDue),
+    calls: t.calls,
+    throttled: t.throttled,
+    serverErrors: t.serverErrors,
+    added: t.added,
+    closed: t.closed,
+    moved: t.moved,
+    reversioned: t.reversioned,
+    superseded: t.superseded,
+    removed: t.removed,
+    flagged: t.flagged,
+    held: t.held
+  })
+}
+
+export interface ClientResultInput {
+  runId: number
+  environment: HmrcEnvironment
+  clientId: number
+  service: HmrcService
+  outcome: ClientOutcome
+  errorCode?: string | null
+  calls: number
+  obligationsSeen: number
+  counts?: StepCounts
+  diff?: readonly DiffEntry[]
+}
+
+/** Writes (or replaces) one client's result row for a look. */
+export function writeClientResult(db: Db, r: ClientResultInput): void {
+  const c = r.outcome === 'unchanged' || r.outcome === 'failed' || r.outcome === 'stopped' ? noSteps() : (r.counts ?? noSteps())
+  const diff = r.outcome === 'unchanged' ? [] : (r.diff ?? [])
+  const code = r.errorCode ?? (r.outcome === 'failed' ? 'FAILED' : null)
+  db.prepare(
+    `INSERT INTO hmrc_sync_client_results (run_id, environment, client_id, service, outcome, error_code, calls, obligations_seen, added, closed, moved, reversioned, superseded, removed, flagged, held, diff)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (run_id, client_id, service) DO UPDATE SET outcome = excluded.outcome, error_code = excluded.error_code, calls = excluded.calls,
+       obligations_seen = excluded.obligations_seen, added = excluded.added, closed = excluded.closed, moved = excluded.moved, reversioned = excluded.reversioned,
+       superseded = excluded.superseded, removed = excluded.removed, flagged = excluded.flagged, held = excluded.held, diff = excluded.diff`
+  ).run(
+    r.runId,
+    r.environment,
+    r.clientId,
+    r.service,
+    r.outcome,
+    code === null ? null : code.slice(0, 100),
+    r.calls,
+    r.obligationsSeen,
+    c.added,
+    c.closed,
+    c.moved,
+    c.reversioned,
+    c.superseded,
+    c.removed,
+    c.flagged,
+    c.held,
+    JSON.stringify(diff)
+  )
+}
+
+/** When each of these clients last had a look with a usable answer (applied, unchanged, held or shadow), or no entry when never. */
+export function lastGoodSyncs(db: Db, environment: HmrcEnvironment, service: HmrcService): Map<number, string> {
+  const rows = db
+    .prepare(
+      `SELECT r.client_id AS clientId, max(s.started_at) AS at FROM hmrc_sync_client_results r JOIN hmrc_sync_runs s ON s.id = r.run_id
+       WHERE r.environment = ? AND r.service = ? AND r.outcome IN ('applied', 'unchanged', 'held', 'shadow') GROUP BY r.client_id`
+    )
+    .all(environment, service) as Array<{ clientId: number; at: string }>
+  return new Map(rows.map((r) => [r.clientId, r.at]))
+}
+
+/** One client's last good sync, or null when never. */
+export function lastGoodSync(db: Db, environment: HmrcEnvironment, clientId: number, service: HmrcService = 'MTD-VAT'): string | null {
+  const r = db
+    .prepare(
+      `SELECT max(s.started_at) AS at FROM hmrc_sync_client_results r JOIN hmrc_sync_runs s ON s.id = r.run_id
+       WHERE r.environment = ? AND r.client_id = ? AND r.service = ? AND r.outcome IN ('applied', 'unchanged', 'held', 'shadow')`
+    )
+    .get(environment, clientId, service) as { at: string | null }
+  return r.at
+}
+
+/** The batch calls made for each client today in London, the first connection's history left out (§27.5). */
+export function callsToday(db: Db, environment: HmrcEnvironment, now: Date): Map<number, number> {
+  const today = todayInLondon(now)
+  const since = new Date(now.getTime() - 27 * 3_600_000).toISOString()
+  const rows = db
+    .prepare(
+      `SELECT r.client_id AS clientId, r.calls, s.started_at AS at FROM hmrc_sync_client_results r JOIN hmrc_sync_runs s ON s.id = r.run_id
+       WHERE r.environment = ? AND s.started_at >= ? AND s.trigger_kind <> 'backfill'`
+    )
+    .all(environment, since) as Array<{
+    clientId: number
+    calls: number
+    at: string
+  }>
+  const out = new Map<number, number>()
+  for (const r of rows) if (instantToLondonDate(r.at) === today) out.set(r.clientId, (out.get(r.clientId) ?? 0) + r.calls)
+  return out
+}
+
+export interface RunRow {
+  id: number
+  trigger: string
+  startedAt: string
+  heartbeatAt: string
+  finishedAt: string | null
+  outcome: RunOutcome | 'running'
+  stopReason: StopReason | null
+}
+
+const RUN_COLUMNS = 'id, trigger_kind AS trigger, started_at AS startedAt, heartbeat_at AS heartbeatAt, finished_at AS finishedAt, outcome, stop_reason AS stopReason'
+
+/** The environment's latest completed look, or null. */
+export function lastCompletedRun(db: Db, environment: HmrcEnvironment): RunRow | null {
+  return (
+    (db.prepare(`SELECT ${RUN_COLUMNS} FROM hmrc_sync_runs WHERE environment = ? AND outcome = 'completed' ORDER BY started_at DESC, id DESC LIMIT 1`).get(environment) as
+      | RunRow
+      | undefined) ?? null
+  )
+}
+
+/** One run as the ledger holds it. */
+export function getRun(db: Db, runId: number): (RunRow & RunTotals) | null {
+  return (
+    (db
+      .prepare(
+        `SELECT ${RUN_COLUMNS}, clients_due AS clientsDue, clients_done AS clientsDone, calls, throttled, server_errors AS serverErrors,
+           added, closed, moved, reversioned, superseded, removed, flagged, held FROM hmrc_sync_runs WHERE id = ?`
+      )
+      .get(runId) as (RunRow & RunTotals) | undefined) ?? null
+  )
+}
