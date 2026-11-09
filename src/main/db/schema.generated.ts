@@ -1065,6 +1065,39 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'hmrc_sync_client_results',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'run_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'service', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'outcome', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'error_code', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'calls', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'obligations_seen', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'added', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'closed', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'moved', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'reversioned', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'superseded', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'removed', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'flagged', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'held', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'diff', type: 'TEXT', notNull: true, default: "'[]'", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['run_id'], table: 'hmrc_sync_runs', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'hmrc_sync_client_results_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'run_id'], partial: false, sql: 'CREATE INDEX hmrc_sync_client_results_client ON hmrc_sync_client_results(client_id, environment, run_id)' },
+      { name: 'sqlite_autoindex_hmrc_sync_client_results_1', unique: true, origin: 'unique', columns: ['run_id', 'client_id', 'service'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'hmrc_sync_runs',
     strict: true,
     withoutRowid: false,
@@ -2619,6 +2652,28 @@ export interface HmrcSubmissionLogRow {
   updated_by: number | null
 }
 
+/** A row of `hmrc_sync_client_results`. */
+export interface HmrcSyncClientResultsRow {
+  id: number
+  run_id: number
+  environment: string
+  client_id: number
+  service: string
+  outcome: string
+  error_code: string | null
+  calls: number
+  obligations_seen: number
+  added: number
+  closed: number
+  moved: number
+  reversioned: number
+  superseded: number
+  removed: number
+  flagged: number
+  held: number
+  diff: string
+}
+
 /** A row of `hmrc_sync_runs`. */
 export interface HmrcSyncRunsRow {
   id: number
@@ -3186,6 +3241,7 @@ export interface Tables {
   hmrc_payment_journeys: HmrcPaymentJourneysRow
   hmrc_relationships: HmrcRelationshipsRow
   hmrc_submission_log: HmrcSubmissionLogRow
+  hmrc_sync_client_results: HmrcSyncClientResultsRow
   hmrc_sync_runs: HmrcSyncRunsRow
   import_batches: ImportBatchesRow
   import_changes: ImportChangesRow
