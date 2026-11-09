@@ -963,6 +963,35 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'hmrc_payment_journeys',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'regime', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'reference_kind', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'amount_pence', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'journey_id', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: "'InProgress'", primaryKey: 0 },
+      { name: 'started_by', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'started_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'status_checked_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['started_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'NO ACTION' }
+    ],
+    indexes: [
+      { name: 'hmrc_payment_journeys_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'started_at'], partial: false, sql: 'CREATE INDEX hmrc_payment_journeys_client ON hmrc_payment_journeys(client_id, environment, started_at)' },
+      { name: 'hmrc_payment_journeys_in_progress', unique: false, origin: 'index', columns: ['environment', 'status_checked_at'], partial: true, sql: "CREATE INDEX hmrc_payment_journeys_in_progress ON hmrc_payment_journeys(environment, status_checked_at) WHERE status = 'InProgress'" },
+      { name: 'hmrc_payment_journeys_journey', unique: true, origin: 'index', columns: ['environment', 'journey_id'], partial: false, sql: 'CREATE UNIQUE INDEX hmrc_payment_journeys_journey ON hmrc_payment_journeys(environment, journey_id)' },
+      { name: 'hmrc_payment_journeys_started_by', unique: false, origin: 'index', columns: ['started_by'], partial: false, sql: 'CREATE INDEX hmrc_payment_journeys_started_by ON hmrc_payment_journeys(started_by)' }
+    ]
+  },
+  {
     name: 'hmrc_relationships',
     strict: true,
     withoutRowid: false,
@@ -2494,6 +2523,22 @@ export interface HmrcInvitationsRow {
   updated_at: string
 }
 
+/** A row of `hmrc_payment_journeys`. */
+export interface HmrcPaymentJourneysRow {
+  id: number
+  environment: string
+  client_id: number
+  regime: string
+  reference_kind: string
+  amount_pence: number
+  journey_id: string
+  status: string
+  started_by: number
+  started_at: string
+  status_checked_at: string | null
+  updated_at: string
+}
+
 /** A row of `hmrc_relationships`. */
 export interface HmrcRelationshipsRow {
   id: number
@@ -3072,6 +3117,7 @@ export interface Tables {
   hmrc_api_log: HmrcApiLogRow
   hmrc_connections: HmrcConnectionsRow
   hmrc_invitations: HmrcInvitationsRow
+  hmrc_payment_journeys: HmrcPaymentJourneysRow
   hmrc_relationships: HmrcRelationshipsRow
   hmrc_submission_log: HmrcSubmissionLogRow
   import_batches: ImportBatchesRow
