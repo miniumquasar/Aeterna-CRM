@@ -359,6 +359,7 @@ const ACCESS = {
   // HMRC: the practice's own connection, settings and diagnostics (P8.14)
   'hmrcConnection.settings': 'no client data',
   'hmrcConnection.saveSettings': 'no client data',
+  'hmrcConnection.enterLicenceSecret': 'no client data', // the practice's HMRC application secret
   'hmrcConnection.status': 'no client data',
   'hmrcConnection.connect': 'no client data',
   'hmrcConnection.disconnect': 'no client data',
