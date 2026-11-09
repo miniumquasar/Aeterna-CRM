@@ -1,17 +1,18 @@
 /**
  * Settings → HMRC, drawn (07 §30.1): the environment badge and the connected
  * agent services account, one card per connection, connecting with the
- * agent services account notice of §25.4 above the button, the credentials,
- * and the loading, empty and error states. Visual only (CLAUDE.md, State
+ * agent services account notice of §25.4 above the button, the credentials
+ * with the box for the HMRC block that came with the licence key, and the
+ * loading, empty and error states. Visual only (CLAUDE.md, State
  * Separation): everything it shows and does comes from useHmrcSettings().
  */
-import { ExternalLink, KeyRound, Landmark, Link2, Link2Off, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ExternalLink, FileKey, KeyRound, Landmark, Link2, Link2Off, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { HMRC_CONNECT_NOTICE, type HmrcConnectionInfo, type HmrcConnectionState, type HmrcCredentialsInfo, type HmrcEnvironmentName } from '@shared/contracts/hmrc'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Banner } from '@renderer/components/system/Banner'
-import { EmptyState, Field, GlassBadge, GlassButton, GlassCard, Loading, LoadProblem, Segmented, TextInput, type Tone } from '@renderer/components/ui'
+import { EmptyState, Field, GlassBadge, GlassButton, GlassCard, Loading, LoadProblem, Segmented, TextArea, TextInput, type Tone } from '@renderer/components/ui'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
 import { HMRC_ENVIRONMENT_LABELS, type HmrcSettingsReady, type HmrcSettingsState } from './useHmrcSettings'
 
@@ -234,6 +235,32 @@ function Credentials({ s }: { s: HmrcSettingsReady }): JSX.Element {
             Replace…
           </WriteButton>
         ))}
+      {s.settings.canChange && <LicenceBlock s={s} />}
     </section>
+  )
+}
+
+/** The box a partner pastes the HMRC block into, the one that came with the licence key (OD-32 (a)). */
+function LicenceBlock({ s }: { s: HmrcSettingsReady }): JSX.Element {
+  if (!s.blockOpen)
+    return (
+      <WriteButton size="sm" icon={FileKey} onClick={() => s.setBlockOpen(true)} className="self-start" data-testid="hmrc-enter-block">
+        Enter the HMRC block…
+      </WriteButton>
+    )
+  return (
+    <div className="flex max-w-xl flex-col gap-3" data-print="hide">
+      <Field label="The HMRC block" hint="Paste the HMRC block that came with your licence key, all of it." error={s.blockError}>
+        <TextArea value={s.block} onChange={(e) => s.setBlock(e.target.value)} rows={5} autoComplete="off" spellCheck={false} className="ref-figures" data-testid="hmrc-block" />
+      </Field>
+      <div className="flex flex-wrap items-center gap-2">
+        <WriteButton variant="primary" size="sm" icon={KeyRound} onClick={s.saveBlock} loading={s.savingBlock} disabled={!s.block.trim()} data-testid="hmrc-save-block">
+          Save
+        </WriteButton>
+        <GlassButton size="sm" variant="ghost" onClick={() => s.setBlockOpen(false)}>
+          Cancel
+        </GlassButton>
+      </div>
+    </div>
   )
 }

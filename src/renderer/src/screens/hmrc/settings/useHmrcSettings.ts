@@ -2,7 +2,8 @@
  * Settings → HMRC's state and actions (07 §30.1, §26.2, §26.5): the settings
  * and the connections of the current environment, read through the
  * `hmrcConnection.*` channels, and the partner's actions on them (connect,
- * reconnect, disconnect, replace the credentials, switch the environment).
+ * reconnect, disconnect, replace the credentials, enter the HMRC block that
+ * came with the licence key, switch the environment).
  * Each action asks for the password again when it wasn't confirmed in the
  * last few minutes (withReauth) and says how it went. HmrcSettingsView.tsx
  * draws what this returns; HmrcSection.tsx joins the two.
@@ -64,6 +65,18 @@ export interface HmrcSettingsReady {
   setCredentialsDraft: (draft: HmrcCredentialsDraft) => void
   saveCredentials: () => void
   savingCredentials: boolean
+  /**
+   * The box for the HMRC block delivered with the licence key (OD-32 (a)):
+   * whether it is open, the block pasted in it (held only here, and emptied
+   * after a save or a cancel), and the refusal's sentence shown under it.
+   */
+  blockOpen: boolean
+  setBlockOpen: (open: boolean) => void
+  block: string
+  setBlock: (block: string) => void
+  blockError: string | null
+  saveBlock: () => void
+  savingBlock: boolean
   switchEnvironment: (to: HmrcEnvironmentName) => void
   switchingEnvironment: boolean
 }
@@ -81,11 +94,15 @@ export function useHmrcSettings(): HmrcSettingsState {
   const connectMutation = useApiMutation('hmrcConnection.connect', { invalidates })
   const disconnectMutation = useApiMutation('hmrcConnection.disconnect', { invalidates })
   const saveMutation = useApiMutation('hmrcConnection.saveSettings', { invalidates })
+  const blockMutation = useApiMutation('hmrcConnection.enterLicenceSecret', { invalidates })
   const [arn, setArn] = useState('')
   const [connectingArn, setConnectingArn] = useState<string | null>(null)
   const [disconnectingId, setDisconnectingId] = useState<number | null>(null)
   const [credentialsOpen, setCredentialsOpen] = useState(false)
   const [credentialsDraft, setCredentialsDraft] = useState<HmrcCredentialsDraft>(EMPTY_DRAFT)
+  const [blockOpen, setBlockOpen] = useState(false)
+  const [block, setBlock] = useState('')
+  const [blockError, setBlockError] = useState<string | null>(null)
 
   if (settings.isPending || status.isPending) return { state: 'loading' }
   if (settings.isError || status.isError) {
@@ -163,6 +180,22 @@ export function useHmrcSettings(): HmrcSettingsState {
     }
   }
 
+  const saveBlock = async (): Promise<void> => {
+    const pasted = block.trim()
+    if (!pasted) return
+    setBlockError(null)
+    try {
+      const taken = await withReauth(() => blockMutation.mutateAsync({ block: pasted }), { action: 'change the HMRC settings' })
+      setBlock('')
+      setBlockOpen(false)
+      if (taken.outcome === 'replaced') toast.success('The HMRC secret is taken in', { description: `The block’s secret, generation ${taken.generation}, is now the production secret.` })
+      else toast.info('This HMRC block is already in use', { description: `Its secret, generation ${taken.generation}, was already the production secret. Nothing changed.` })
+    } catch (err) {
+      if (err instanceof ReauthCancelled) return
+      setBlockError(errorMessage(err))
+    }
+  }
+
   const switchEnvironment = async (to: HmrcEnvironmentName): Promise<void> => {
     if (to === environment) return
     const ok = await confirmAction({
@@ -199,6 +232,22 @@ export function useHmrcSettings(): HmrcSettingsState {
     setCredentialsDraft,
     saveCredentials: () => void saveCredentials(),
     savingCredentials: saveMutation.isPending && saveMutation.variables?.environment === undefined,
+    blockOpen,
+    setBlockOpen: (open) => {
+      setBlockOpen(open)
+      if (!open) {
+        setBlock('')
+        setBlockError(null)
+      }
+    },
+    block,
+    setBlock: (value) => {
+      setBlock(value)
+      setBlockError(null)
+    },
+    blockError,
+    saveBlock: () => void saveBlock(),
+    savingBlock: blockMutation.isPending,
     switchEnvironment: (to) => void switchEnvironment(to),
     switchingEnvironment: saveMutation.isPending && saveMutation.variables?.environment !== undefined
   }
