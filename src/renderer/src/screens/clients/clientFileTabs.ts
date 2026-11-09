@@ -3,10 +3,10 @@
  * domain fills in its own tab's component, which gets the client's id:
  * overview, contacts and registers (clients), deadlines (compliance), work
  * (work), aml and issues (aml), communications and documents (comms),
- * references (references), companiesHouse (integrations).
+ * references (references), companiesHouse and hmrc (integrations).
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { CalendarClock, FileText, FolderKanban, IdCard, Landmark, LayoutDashboard, ListTree, MessagesSquare, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
+import { Building2, CalendarClock, FileText, FolderKanban, IdCard, Landmark, LayoutDashboard, ListTree, MessagesSquare, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
 
 export interface ClientFileTabProps {
@@ -24,6 +24,7 @@ export type ClientFileTabId =
   | 'documents'
   | 'references'
   | 'companiesHouse'
+  | 'hmrc'
   | 'issues'
 
 export interface ClientFileTab {
@@ -48,5 +49,6 @@ export const CLIENT_FILE_TABS: readonly ClientFileTab[] = [
   { id: 'documents', title: 'Documents', icon: FileText, minRole: 'staff', component: tab(() => import('../comms/ClientDocumentsTab')) },
   { id: 'references', title: 'References', icon: IdCard, minRole: 'staff', component: tab(() => import('../practice/ClientReferencesTab')) },
   { id: 'companiesHouse', title: 'Companies House', icon: Landmark, minRole: 'staff', component: tab(() => import('../companies-house/ClientCompaniesHouseTab')) },
+  { id: 'hmrc', title: 'HMRC', icon: Building2, minRole: 'staff', component: tab(() => import('../hmrc/ClientHmrcTab')) },
   { id: 'issues', title: 'Issues', icon: TriangleAlert, minRole: 'staff', component: tab(() => import('../data/ClientIssuesTab')) }
 ]
