@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-itsa-schema`, from the integration branch at `e3810a4`; the app's code is as at `e469010` · **Last recorded pass:** 131, on `d764d9f` (the full check of `feat/ch-watch-cadence`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/hmrc-itsa-schema`, from the integration branch at `e3810a4`; the app's code is as at `2b326fc` · **Last recorded pass:** 131, on `d764d9f` (the full check of `feat/ch-watch-cadence`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 34 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 169 of 209 done |
-| **All** | | **296 of 798 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 171 of 209 done |
+| **All** | | **298 of 798 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -188,7 +188,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 280 (257 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 280 (259 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7678,7 +7678,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): describe itsa_businesses in the data dictionary`
   - Note: A TableSpec for itsa_businesses under Tax and compliance, browsed by managers, with labels for each HMRC field; 05_Schema.md gains section 6.3.13 and the range, relationship, cascade, timestamp, tax-year, civil-date and access-matrix rows (70 tables, 42 keys to clients, 40 cascades). Ticked with P8.72 after npm test passed (gates as in P8.72's note).
 
-- [ ] P8.73 Add the `itsa_obligations` table (integrations migration 1226)
+- [x] P8.73 Add the `itsa_obligations` table (integrations migration 1226) — 81d921e
   - Why: C11.3; 07 §27.2 (1226), §25.1 (Obligations 3.0), §25.2 (MTD Income Tax quarterly updates and tax return)
   - Files: `src/main/db/migrations/1200_integrations/1226_itsa_obligations.ts` (new, proposed name), `src/main/db/migrations/1200_integrations/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: OD-30, P8.101, P8.72a (OD-64 lifts the Phase 2 gate)
@@ -7686,8 +7686,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): add the itsa_obligations table`
+  - Note: Migration 1226 adds the STRICT itsa_obligations table: per client and environment, a quarterly update for one business (HMRC's businessId and type, required together) or the year's tax return (no business), with the tax year (follow-on checked), HMRC's start, end and due dates as given, open or fulfilled, received date (fulfilled only), first and last seen and gone_since; partial unique indexes give one quarter per business and period end and one tax return per year; indexed by client and period end (also the cascade's index) and open by due date; client_id cascades, nothing references deadlines or itsa_businesses; schema.generated.ts regenerated. Built as one unit with P8.73a. Gates on 2b326fc: typecheck, lint, npm test 3,485 of 3,485 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.73a Describe `itsa_obligations` in the data dictionary
+- [x] P8.73a Describe `itsa_obligations` in the data dictionary — 2b326fc
   - Why: C11.3a; 07 §27.2, §33; `tests/main/import/explorer.test.ts:14-19`
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` §6 — the document edit is not a code file
   - Depends on: P8.73
@@ -7695,6 +7696,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/hmrc-itsa-schema`
   - Commit: `feat(integrations): describe itsa_obligations in the data dictionary`
+  - Note: A TableSpec for itsa_obligations under Tax and compliance, browsed by managers, ordered by period end, with labels for each HMRC field; 05_Schema.md gains section 6.3.14 and the range, relationship, cascade, timestamp, tax-year, civil-date and access-matrix rows (71 tables, 43 keys to clients, 41 cascades). Ticked with P8.73 after npm test passed (gates as in P8.73's note).
 
 - [ ] P8.74 Add the `itsa_calculations` table (integrations migration 1227)
   - Why: C11.4; 07 §27.2 (1227), §25.1 (Individual Calculations 8.0, main agent only)
