@@ -1350,6 +1350,37 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'itsa_businesses',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'business_id', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'type_of_business', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'trading_name', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'commencement_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'cessation_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'accounting_type', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'quarterly_period_type', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'quarterly_type_tax_year', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_end_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_tax_year_1', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_indicator_1', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_tax_year_2', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'latency_indicator_2', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_itsa_businesses_1', unique: true, origin: 'unique', columns: ['client_id', 'environment', 'business_id'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'itsa_status',
     strict: true,
     withoutRowid: false,
@@ -2887,6 +2918,28 @@ export interface InvoicesRow {
   updated_by: number | null
 }
 
+/** A row of `itsa_businesses`. */
+export interface ItsaBusinessesRow {
+  id: number
+  environment: string
+  client_id: number
+  business_id: string
+  type_of_business: string
+  trading_name: string | null
+  commencement_date: string | null
+  cessation_date: string | null
+  accounting_type: string | null
+  quarterly_period_type: string | null
+  quarterly_type_tax_year: string | null
+  latency_end_date: string | null
+  latency_tax_year_1: string | null
+  latency_indicator_1: string | null
+  latency_tax_year_2: string | null
+  latency_indicator_2: string | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `itsa_status`. */
 export interface ItsaStatusRow {
   id: number
@@ -3339,6 +3392,7 @@ export interface Tables {
   invites: InvitesRow
   invoice_lines: InvoiceLinesRow
   invoices: InvoicesRow
+  itsa_businesses: ItsaBusinessesRow
   itsa_status: ItsaStatusRow
   licence_keys: LicenceKeysRow
   licence_state: LicenceStateRow
