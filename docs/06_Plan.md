@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `ebc8cb3`; the app's code is as at `5c6f453` · **Last recorded pass:** 126, on `ebc8cb3` (the full check of `feat/ch-check-finished`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/ch-finish-toast`, from the integration branch at `06e5b47`; the app's code is as at `2f18c45` · **Last recorded pass:** 126, on `ebc8cb3` (the full check of `feat/ch-check-finished`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -41,10 +41,10 @@
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
-| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 16 of 31 done |
+| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 17 of 31 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 154 of 200 done |
-| **All** | | **276 of 786 done** |
+| **All** | | **277 of 786 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -183,7 +183,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 269 (237 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 269 (238 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -4792,7 +4792,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Commit: `feat(integrations): link to the Companies House watch screen`
   - Note: Settings → Companies House's Red flags and Not found tiles are buttons to the watch screen, with See the red flags under the status line; Activity → Today's Companies House panel has a See every change footer; Go to… finds the screen by keywords (red flags, company check, company register, watch, not found, changes). The links show to managers and partners only, as the route's minimum role. Both tiles open the screen on its default Red flags tab: opening Not found on its own tab needs a route parameter read in useWatch.ts, a fourth file. Gates on 034302e: typecheck, lint, npm test 3,287 of 3,287, electron-vite build and smoke pass.
 
-- [ ] P6.17 Toast when a Companies House check finishes
+- [x] P6.17 Toast when a Companies House check finishes — 2f18c45
   - Why: C2.7; 07 §16.3 item 2; GAP-17; a state fix (07 §20: the start already toasts)
   - Files: `src/renderer/src/screens/settings/CompaniesHouseSection.tsx`, `src/renderer/src/screens/activity/TodayTab.tsx`, `tests/renderer/references/screens.test.tsx`
   - Depends on: P6.11 (OD-64 lifts the Phase 2 gate)
@@ -4801,6 +4801,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Branch: `fix/ch-finish-toast`
   - Commit: `fix(integrations): toast when the Companies House check finishes`
   - Note: 07 names no test file. Only the Settings toast is covered by a renderer test; a Today test would be a fourth code file, so the Today toast is checked in the smoke run or split into a lettered task.
+  - Note: Settings → Companies House and Activity → Today show toast.success('The check finished') with the status line's text when checkProgressed goes from running to null, and nothing when no check was seen running. The test went in tests/renderer/integrations/ch-finish-toast.test.tsx instead of the references screens test (the integrations domain's), so both the Settings and Today toasts are covered within three code files. Gates on 2f18c45: typecheck, lint, npm test 3,294 of 3,294, electron-vite build and smoke pass.
 
 - [ ] P6.17a Check every client company at each start and every four hours
   - Why: OD-66 (the owner, 2 Nov 2026: Companies House is read "on every run"). The check looks once an hour but takes only companies not checked in the last 20 hours (`src/main/integrations/companies-house/watch.ts:96-97`, `service.ts:52-53`), so a restart within a day fetches nothing

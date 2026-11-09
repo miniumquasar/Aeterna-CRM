@@ -7,7 +7,7 @@
  * watch screen from here: the Red flags and Not found tiles and See the red
  * flags (07 §16.2, entry points). Owned by the integrations domain.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, KeyRound, Landmark, Radar, RefreshCw, Radio } from 'lucide-react'
 import { CH_STREAM_ENDPOINTS, CH_STREAM_LABELS, type ChStreamEndpoint, type ChSettings, type ChWatchStatus } from '@shared/contracts/integrations'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
@@ -27,7 +27,13 @@ export default function CompaniesHouseSection(): JSX.Element {
   const settings = useApiQuery('companiesHouse.settings', undefined)
   const status = useApiQuery('companiesHouse.status', undefined, { refetchInterval: (q) => (q.state.data?.running ? 2_000 : false) })
   useApiEvent('companiesHouse.changed', () => void status.refetch())
-  useApiEvent('companiesHouse.checkProgressed', () => void status.refetch())
+  // When the check goes from running to finished, say so with the status line's counts (C2.7); never for a check that wasn't seen running.
+  const wasRunning = useRef(false)
+  useApiEvent('companiesHouse.checkProgressed', (progress) => {
+    const finished = progress === null && (wasRunning.current || !!status.data?.running)
+    wasRunning.current = progress !== null
+    void status.refetch().then((r) => finished && r.data && toast.success('The check finished', { description: r.data.text }))
+  })
   if (settings.isPending || status.isPending) return <Loading label="Reading the Companies House settings…" />
   if (settings.isError) return <LoadProblem size="sm" title="The Companies House settings couldn’t be read" error={settings.error} onRetry={() => void settings.refetch()} retrying={settings.isFetching} />
   if (status.isError) return <LoadProblem size="sm" title="The Companies House watch couldn’t be read" error={status.error} onRetry={() => void status.refetch()} retrying={status.isFetching} />
