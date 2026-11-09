@@ -1,13 +1,17 @@
 /**
- * The `hmrcConnection.*`, `hmrcApiLog.*` and `hmrcSandbox.*` channels
- * through the real registry (P8.14a, P8.16c, P8.18b; 07 §26.5, §30.7, OD-36,
- * OD-37): who may use each one, the sandbox tools refused in a packaged
+ * The `hmrcConnection.*`, `hmrcApiLog.*`, `hmrcSandbox.*` and `hmrcAgent.*`
+ * channels through the real registry (P8.14a, P8.16c, P8.18b, P8.27a; 07
+ * §26.5, §30.7, OD-36, OD-37): who may use each one, the sandbox tools refused in a packaged
  * build and against production,
  * the password asked for again before a partner connects, disconnects or
  * changes the settings, a production connect refused on the trial, and what
  * stays open while the practice is read-only (Disconnect and the API log's
- * export; every other HMRC write is refused). HMRC's sign-in and transport
- * and the save dialog are fakes: nothing reaches HMRC.
+ * export; every other HMRC write is refused). For the agent authorisation
+ * channels: staff on their own clients only, de-authorise a partner's with
+ * the password entered again, every write refused while read-only, and no
+ * result carrying a token, the secret, a VRN, a NINO or a fingerprint.
+ * HMRC's sign-in and transport and the save dialog are fakes: nothing
+ * reaches HMRC.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -29,7 +33,7 @@ import { configureHmrcHandlers, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_
 import { isReadOnly } from '@main/licence/gate'
 import { setLicenceService } from '@main/licence/runtime'
 import { cleanUp, fakePlatform, scratch } from '../../backup/helpers'
-import { actorFor, createTestDb, TEST_PASSWORD } from '../../../helpers/db'
+import { actorFor, addClient, createTestDb, TEST_PASSWORD } from '../../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
 import { clock, makeService, vendor, type Clock, type Vendor } from '../../licence/helpers'
 
@@ -577,5 +581,291 @@ describe('the hmrcSandbox channels (07 §26.5, §30.7)', () => {
     await k.ipc.ok('hmrcSandbox.setScenario', { vat: 'QUARTERLY_ONE_MET' })
     configureHmrcHandlers({ request, development: false })
     expect(sandboxVatScenario(k.db)).toBeNull()
+  })
+})
+
+// ── The agent authorisation channels ─────────────────────────────────────────
+
+const HMRC_AGENT = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcAgent.')) as Channel[]
+
+/** A made-up client's identifiers, in HMRC's shapes; the NINO as a person might type it. */
+const VRN = '101747696'
+const NINO = 'PE938082C'
+const NINO_TYPED = 'pe 93 80 82 c'
+const VAT_FACTS = { service: 'MTD-VAT', vrn: VRN, vatRegistrationDate: '2007-05-18' } as const
+const IT_FACTS = { service: 'MTD-IT', nino: NINO_TYPED, postcode: 'TS1 1PA' } as const
+
+/** The tokens HMRC's token endpoint hands back in these tests, made up. */
+const HMRC_ACCESS_TOKEN = 'made-up-hmrc-access-token-4c7e19a0d2'
+const HMRC_REFRESH_TOKEN = 'made-up-hmrc-refresh-token-b83f6e2c51'
+/** The refresh token the agent connection holds. */
+const AGENT_REFRESH_TOKEN = 'made-up-agent-refresh-token-7d02a95e3f'
+
+/** A request HMRC holds, in Agent Authorisation 2.0's shape, with the client's identifier echoed back as HMRC's other APIs do. */
+const invitationBody = (id: string): Record<string, unknown> => ({
+  _links: { self: { href: `/agents/${ARN}/invitations/${id}` } },
+  created: '2026-11-02T10:00:00.000',
+  arn: ARN,
+  service: ['MTD-VAT'],
+  status: 'Pending',
+  agentType: 'main',
+  clientId: VRN,
+  clientIdType: 'vrn',
+  clientActionUrl: 'https://test-www.tax.service.gov.uk/agent-client-relationships/appoint-someone-to-deal-with-HMRC-for-you/12345678/agent-1/vat',
+  expiresOn: '2026-11-23T00:00:00.00'
+})
+
+/** HMRC's sandbox for the Agent Authorisation API and the token endpoint: every call succeeds, and every answer is made up. */
+const AGENT_ANSWERS: HmrcRequest = async (url, init) => {
+  const reply = (status: number, body?: unknown, headers: Record<string, string> = {}) => ({
+    status,
+    headers: new Headers({ 'Content-Type': 'application/json', ...headers }),
+    text: async () => (body === undefined ? '' : JSON.stringify(body))
+  })
+  const path = new URL(url).pathname
+  const method = init.method
+  if (path === '/oauth/token') return reply(200, { access_token: HMRC_ACCESS_TOKEN, refresh_token: HMRC_REFRESH_TOKEN, token_type: 'bearer', expires_in: 14_400, scope: AGENT_SCOPES.join(' ') })
+  if (path === `/agents/${ARN}/invitations` && method === 'POST') return reply(204, undefined, { Location: `/agents/${ARN}/invitations/${INVITATION}` })
+  const one = /^\/agents\/[A-Z0-9]+\/invitations\/([A-Z0-9]+)$/.exec(path)
+  if (one && method === 'GET') return reply(200, invitationBody(one[1]))
+  if (one && method === 'DELETE') return reply(204)
+  if (path === `/agents/${ARN}/relationships` && method === 'POST') return reply(204)
+  if (path === `/agents/${ARN}/deauthorise-client` && method === 'PUT') return reply(204)
+  return reply(404, { code: 'MATCHING_RESOURCE_NOT_FOUND', message: 'A resource with the name in the request can not be found in the API' })
+}
+
+const AGENT_SCOPES = ['read:sent-invitations', 'write:sent-invitations', 'read:vat', 'write:vat']
+
+interface AgentKit extends Kit {
+  clientId: number
+  connectionId: number
+  /** A stored request the client has not answered, sent under the connection. */
+  waitingId: number
+}
+
+/** A practice connected to the sandbox, with one client (assigned as given) and a request waiting for it. */
+function agentPractice(assignedTo: Role | null): AgentKit {
+  const k = practice()
+  hmrc = AGENT_ANSWERS
+  const clientId = addClient(k.db, { name: 'Birch Agent Ltd', assignedTo: assignedTo === null ? null : actorFor(assignedTo).id })
+  const connectionId = saveConnection(k.db, { environment: 'sandbox', arn: ARN, scopes: AGENT_SCOPES, refreshToken: AGENT_REFRESH_TOKEN, grantedAt: k.clock.now, connectedBy: actorFor('partner').id }).id
+  const at = k.clock.now.toISOString()
+  const waitingId = Number(
+    k.db
+      .prepare(
+        `INSERT INTO hmrc_invitations (environment, invitation_id, client_id, service, agent_type, connection_id, status, client_link, expires_on, created_at, updated_at)
+         VALUES ('sandbox', 'B9SCS2T4NZBAX', ?, 'MTD-VAT', 'main', ?, 'pending', NULL, '2026-11-23', ?, ?)`
+      )
+      .run(clientId, connectionId, at, at).lastInsertRowid
+  )
+  return Object.assign(k, { clientId, connectionId, waitingId })
+}
+
+/** What each hmrcAgent channel is sent: a VAT client's facts. */
+function agentInput(channel: Channel, k: AgentKit): never {
+  switch (channel) {
+    case 'hmrcAgent.authorisation':
+    case 'hmrcAgent.refresh':
+      return { clientId: k.clientId } as never
+    case 'hmrcAgent.request':
+      return { clientId: k.clientId, connectionId: k.connectionId, ...VAT_FACTS } as never
+    case 'hmrcAgent.check':
+      return { clientId: k.clientId, ...VAT_FACTS } as never
+    case 'hmrcAgent.cancel':
+      return { id: k.waitingId } as never
+    case 'hmrcAgent.deauthorise':
+      return { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-VAT', vrn: VRN } as never
+    default:
+      throw new Error(`no input for ${channel}`)
+  }
+}
+
+/** How one hmrcAgent channel answers a person, on a practice of its own: 'served', or the refusal's code (with `reauth`). */
+async function agentAnswer(o: { role: Role; assignedTo: Role | null; channel: Channel; reauth: boolean }): Promise<{ answer: string; sent: number }> {
+  const k = agentPractice(o.assignedTo)
+  k.signIn(o.role)
+  if (o.reauth) await k.reauth()
+  sentTo = []
+  const r = await k.ipc.call(o.channel, agentInput(o.channel, k))
+  const answer = r.ok ? 'served' : r.error.field === REAUTH_REQUIRED_FIELD ? `${r.error.code}:reauth` : r.error.code
+  const sent = sentTo.length
+  configureHmrcHandlers({})
+  setHmrcLimiter(null)
+  setLicenceService(null)
+  clearAllReauth()
+  return { answer, sent }
+}
+
+const DEAUTHORISE: Channel = 'hmrcAgent.deauthorise'
+const WORK: Channel[] = ['hmrcAgent.authorisation', 'hmrcAgent.request', 'hmrcAgent.refresh', 'hmrcAgent.cancel', 'hmrcAgent.check']
+
+describe('who may use the hmrcAgent channels (07 §30.7)', () => {
+  it('covers every hmrcAgent channel, as work on a client or a partner’s de-authorise', () => {
+    expect([...WORK, DEAUTHORISE].sort()).toEqual([...HMRC_AGENT].sort())
+  })
+
+  it('serves staff on their own clients, without the password asked for again', async () => {
+    for (const channel of WORK) {
+      const a = await agentAnswer({ role: 'staff', assignedTo: 'staff', channel, reauth: false })
+      expect(a.answer, channel).toBe('served')
+      // Each write asked HMRC; the authorisation section is read from the record alone.
+      if (channel === 'hmrcAgent.authorisation') expect(a.sent, channel).toBe(0)
+      else expect(a.sent, channel).toBeGreaterThan(0)
+    }
+  })
+
+  it('refuses staff a client that isn’t theirs, or no one’s, before anything reaches HMRC', async () => {
+    for (const assignedTo of ['manager', null] as const) {
+      for (const channel of HMRC_AGENT) {
+        expect(await agentAnswer({ role: 'staff', assignedTo, channel, reauth: true }), `${String(assignedTo)} ${channel}`).toEqual({ answer: 'forbidden', sent: 0 })
+      }
+    }
+  })
+
+  for (const role of ['manager', 'partner'] as const) {
+    it(`serves a ${role} on every client, without the password asked for again`, async () => {
+      for (const assignedTo of ['staff', null] as const) {
+        for (const channel of WORK) expect(await agentAnswer({ role, assignedTo, channel, reauth: false }), `${String(assignedTo)} ${channel}`).toMatchObject({ answer: 'served' })
+      }
+    })
+  }
+
+  it('keeps de-authorise a partner’s: staff on their own client and managers are refused, even with the password just entered', async () => {
+    expect(await agentAnswer({ role: 'staff', assignedTo: 'staff', channel: DEAUTHORISE, reauth: true })).toEqual({ answer: 'forbidden', sent: 0 })
+    expect(await agentAnswer({ role: 'manager', assignedTo: 'manager', channel: DEAUTHORISE, reauth: true })).toEqual({ answer: 'forbidden', sent: 0 })
+  })
+
+  it('asks a partner for the password again before de-authorising, and sends nothing until then', async () => {
+    expect(await agentAnswer({ role: 'partner', assignedTo: null, channel: DEAUTHORISE, reauth: false })).toEqual({ answer: 'forbidden:reauth', sent: 0 })
+    const done = await agentAnswer({ role: 'partner', assignedTo: null, channel: DEAUTHORISE, reauth: true })
+    expect(done.answer).toBe('served')
+    expect(done.sent).toBeGreaterThan(0)
+  })
+
+  it('asks again once the proof has run out', async () => {
+    const k = agentPractice(null)
+    k.signIn('partner')
+    await k.reauth()
+    k.clock.set(new Date(k.clock.now.getTime() + (REAUTH_MINUTES + 1) * 60_000).toISOString())
+    sentTo = []
+    expect(await k.ipc.call(DEAUTHORISE, agentInput(DEAUTHORISE, k))).toMatchObject({ ok: false, error: { code: 'forbidden', field: REAUTH_REQUIRED_FIELD } })
+    expect(sentTo).toEqual([])
+  })
+
+  it('tells the screen who may de-authorise', async () => {
+    const k = agentPractice('staff')
+    for (const [role, can] of [['staff', false], ['manager', false], ['partner', true]] as const) {
+      k.signIn(role)
+      expect(await k.ipc.ok('hmrcAgent.authorisation', { clientId: k.clientId }), role).toMatchObject({ canDeauthorise: can, connected: true })
+    }
+  })
+})
+
+describe('the hmrcAgent channels while read-only (07 §30.7, OD-37)', () => {
+  it('flags none of the hmrcAgent writes as allowed', () => {
+    const writes = HMRC_AGENT.filter((c) => CHANNELS[c].kind === 'write')
+    expect(writes.sort()).toEqual(['hmrcAgent.cancel', 'hmrcAgent.check', 'hmrcAgent.deauthorise', 'hmrcAgent.refresh', 'hmrcAgent.request'])
+    expect(writes.filter((c) => CHANNELS[c].allowWhenReadOnly)).toEqual([])
+  })
+
+  for (const role of ['staff', 'manager', 'partner'] as const) {
+    it(`refuses a ${role} every write, with the password just entered, sends nothing and records nothing; the authorisation still shows`, async () => {
+      const k = agentPractice('staff')
+      k.clock.days(61) // the trial has ended
+      k.signIn(role)
+      await k.reauth()
+      expect(isReadOnly()).toBe(true)
+      sentTo = []
+      const before = k.ipc.auditCount()
+      for (const channel of HMRC_AGENT.filter((c) => CHANNELS[c].kind === 'write')) {
+        expect(await k.ipc.call(channel, agentInput(channel, k)), channel).toMatchObject({ ok: false, error: { code: 'read_only' } })
+      }
+      expect(sentTo).toEqual([])
+      expect(k.ipc.auditCount()).toBe(before)
+      expect(k.db.prepare('SELECT status FROM hmrc_invitations WHERE id = ?').get(k.waitingId)).toEqual({ status: 'pending' })
+      expect(await k.ipc.ok('hmrcAgent.authorisation', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, requests: [{ id: k.waitingId, status: 'pending' }] })
+    })
+  }
+})
+
+describe('what the hmrcAgent channels give back (07 §26.6, §30.2)', () => {
+  /** What must never come back: the tokens, the secret, the client's identifiers and their fingerprints. */
+  const withheld = (k: AgentKit): Array<[string, string]> => {
+    const fps = (k.db.prepare('SELECT identifier_fp FROM hmrc_relationships').all() as Array<{ identifier_fp: string }>).map((r, i): [string, string] => [`fingerprint ${i}`, r.identifier_fp])
+    return [
+      ['secret', CREDENTIALS.sandboxClientSecret],
+      ['connection refresh token', AGENT_REFRESH_TOKEN],
+      ['access token', HMRC_ACCESS_TOKEN],
+      ['refresh token', HMRC_REFRESH_TOKEN],
+      ['VRN', VRN],
+      ['NINO', NINO],
+      ['NINO as typed', NINO_TYPED],
+      ...fps
+    ]
+  }
+  const found = (text: string, values: Array<[string, string]>): string[] => values.filter(([, v]) => text.toLowerCase().includes(v.toLowerCase())).map(([name]) => name)
+
+  it('sends the identifiers and the secret where they belong, so a scan that finds nothing means something', async () => {
+    const k = agentPractice(null)
+    k.signIn('partner')
+    const bodies: string[] = []
+    hmrc = async (url, init) => {
+      bodies.push(`${url}\n${init.body ?? ''}`)
+      return AGENT_ANSWERS(url, init)
+    }
+    await k.ipc.ok('hmrcAgent.check', { clientId: k.clientId, ...VAT_FACTS })
+    await k.ipc.ok('hmrcAgent.check', { clientId: k.clientId, ...IT_FACTS })
+    const sent = bodies.join('\n')
+    expect(sent).toContain(VRN)
+    expect(sent).toContain(NINO)
+    expect(sent).toContain(CREDENTIALS.sandboxClientSecret)
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM hmrc_relationships WHERE client_id = ?').get(k.clientId)).toEqual({ n: 2 })
+  })
+
+  it('returns no token, secret, VRN, NINO or fingerprint from any channel, for VAT or Income Tax, nor writes one into the audit log', async () => {
+    const k = agentPractice(null)
+    k.signIn('partner')
+    await k.reauth()
+    const results: Record<string, unknown> = {}
+    const calls: Array<[string, Channel, unknown]> = [
+      ['request VAT', 'hmrcAgent.request', { clientId: k.clientId, connectionId: k.connectionId, ...VAT_FACTS }],
+      ['request Income Tax', 'hmrcAgent.request', { clientId: k.clientId, connectionId: k.connectionId, ...IT_FACTS, agentType: 'supporting' }],
+      ['refresh', 'hmrcAgent.refresh', { clientId: k.clientId }],
+      ['check VAT', 'hmrcAgent.check', { clientId: k.clientId, ...VAT_FACTS }],
+      ['check Income Tax', 'hmrcAgent.check', { clientId: k.clientId, ...IT_FACTS }],
+      ['cancel', 'hmrcAgent.cancel', { id: k.waitingId }],
+      ['de-authorise VAT', 'hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-VAT', vrn: VRN }],
+      ['de-authorise Income Tax', 'hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', nino: NINO_TYPED, agentType: 'main' }],
+      ['authorisation', 'hmrcAgent.authorisation', { clientId: k.clientId }]
+    ]
+    for (const [name, channel, input] of calls) {
+      const r = await k.ipc.call(channel, input as never)
+      expect(r, name).toMatchObject({ ok: true })
+      results[name] = r
+    }
+    const values = withheld(k)
+    expect(values.filter(([name]) => name.startsWith('fingerprint')).length).toBe(2)
+    const leaks: Record<string, string[]> = {}
+    for (const [name, r] of Object.entries(results)) {
+      const l = found(JSON.stringify(r), values)
+      if (l.length > 0) leaks[name] = l
+    }
+    const events = found(JSON.stringify(k.ipc.events), values)
+    if (events.length > 0) leaks.events = events
+    const audit = found(JSON.stringify(k.db.prepare("SELECT * FROM audit_log WHERE action LIKE 'hmrcAgent.%'").all()), values)
+    if (audit.length > 0) leaks.audit = audit
+    expect(leaks).toEqual({})
+  })
+
+  it('refuses an identifier that is not HMRC’s shape on its field, before anything is sent, and does not repeat it', async () => {
+    const k = agentPractice(null)
+    k.signIn('partner')
+    sentTo = []
+    const badVrn = await k.ipc.call('hmrcAgent.check', { clientId: k.clientId, service: 'MTD-VAT', vrn: '12345', vatRegistrationDate: '2007-05-18' })
+    expect(badVrn).toMatchObject({ ok: false, error: { code: 'invalid', field: 'vrn' } })
+    const badNino = await k.ipc.call('hmrcAgent.check', { clientId: k.clientId, service: 'MTD-IT', nino: 'QQ123', postcode: 'TS1 1PA' })
+    expect(badNino).toMatchObject({ ok: false, error: { code: 'invalid', field: 'nino' } })
+    expect(JSON.stringify([badVrn, badNino])).not.toMatch(/12345|QQ123/)
+    expect(sentTo).toEqual([])
   })
 })
