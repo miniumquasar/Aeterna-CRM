@@ -4753,17 +4753,26 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
 
 - [ ] P6.15 Add the Changes and Not found tabs
   - Why: C2.5; 07 §16.2
-  - Files: `src/renderer/src/screens/companies-house/ChangesTab.tsx` (new, proposed name), `src/renderer/src/screens/companies-house/NotFoundTab.tsx` (new, proposed name), `src/renderer/src/screens/companies-house/WatchScreen.tsx`
+  - Files: `src/renderer/src/screens/companies-house/ChangesTab.tsx` (new), `src/renderer/src/screens/companies-house/useWatch.ts`, `src/renderer/src/screens/companies-house/WatchScreen.tsx`. Split when built: each tab's calls belong in `useWatch.ts` (`CLAUDE.md`, state separation), a fourth file, so the Not found tab moved to P6.15b.
   - Depends on: P6.14, OD-27 (OD-64 lifts the Phase 2 gate)
-  - Acceptance: Changes lists `ch_changes` newest first with red flags first through the existing `companiesHouse.changes`, with filters for period (today, 7, 30, 90, 365 days), red flags only, category and client, and **Open client**; Not found lists `companiesHouse.notFoundList` with **Open client** (Registers tab) and **Search the register**; empty states "No changes in this period" and "Every client company was found".
+  - Acceptance: Changes lists `ch_changes` newest first with red flags first through the existing `companiesHouse.changes`, with filters for period (today, 7, 30, 90, 365 days), red flags only, category and client, and **Open client**; empty state "No changes in this period". (The Not found tab is P6.15b.)
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): add the Changes and Not found tabs`
 
+- [ ] P6.15b Add the Not found tab
+  - Why: C2.5; 07 §16.2 (split from P6.15: the tab's calls go in `useWatch.ts`, so the three files are the tab, the hook and the screen)
+  - Files: `src/renderer/src/screens/companies-house/NotFoundTab.tsx` (new), `src/renderer/src/screens/companies-house/useWatch.ts`, `src/renderer/src/screens/companies-house/WatchScreen.tsx`
+  - Depends on: P6.15, OD-27 (OD-64 lifts the Phase 2 gate)
+  - Acceptance: Not found lists `companiesHouse.notFoundList` (client, the number as held, the number as looked up, the problem, when checked) with **Open client** (the client file's Registers tab, to fix the number) and **Search the register** (the public Companies House search for the client's name, opened outside the app); empty state "Every client company was found"; loading and error states as the other tabs.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): add the Not found tab`
+
 - [ ] P6.15a Test the watch screen and visit every tab in the smoke run
   - Why: C2.5a; 07 §16.2
   - Files: `tests/renderer/integrations/watch.test.tsx` (new, proposed name), `e2e/smoke.mjs`
-  - Depends on: P6.15, OD-27 (OD-64 lifts the Phase 2 gate)
+  - Depends on: P6.15, P6.15b, OD-27 (OD-64 lifts the Phase 2 gate)
   - Acceptance: tests cover each tab's rows, empty, error and loading states and the row actions; the smoke run reaches `main[data-route] h1` on `companiesHouseWatch` and opens every tab.
   - Verify: `npm test -- tests/renderer/integrations/watch.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-watch`

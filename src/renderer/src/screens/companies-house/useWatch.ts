@@ -8,7 +8,9 @@
  * (`companiesHouse.differing`; OD-27 (a): the check brings in only the
  * company status), and the row actions: open the client's Companies House
  * tab, update the client from Companies House (the existing dialog), open
- * Risk. Every call is here;
+ * Risk; and the Changes tab (`companiesHouse.changes`, read only while the
+ * tab is open, red flags first and then newest first, filtered by period,
+ * red flags only, kind of change and client). Every call is here;
  * WatchScreen.tsx only draws what this returns. Managers and partners see
  * every client, staff their own: main scopes the rows.
  *
@@ -16,16 +18,60 @@
  *   if (w.state === 'ready' && w.flagged.length) w.openClient(w.flagged[0].client.id)
  */
 import { useState } from 'react'
+import { keepPreviousData } from '@tanstack/react-query'
 import { roleAtLeast } from '@shared/domain/roles'
-import type { ChDifferingClient, ChFlaggedCompany, ChWatchStatus } from '@shared/contracts/integrations'
+import { CH_CHANGE_CATEGORIES, CH_CHANGE_CATEGORY_LABELS, type ChChange, type ChChangeCategory, type ChDifferingClient, type ChFlaggedCompany, type ChWatchStatus } from '@shared/contracts/integrations'
 import { toast } from '@renderer/components/ui'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 
-/** The screen's tabs; the Changes and Not found tabs come with P6.15. */
-export type WatchTab = 'flags'
+/** The screen's tabs; the Not found tab comes with P6.15b. */
+export type WatchTab = 'flags' | 'changes'
+
+/** How far back the Changes tab looks, in days (07 §16.2). "Today" is the last day, as on Activity → Today. */
+export const CHANGE_PERIODS = [
+  { value: '1', label: 'Today' },
+  { value: '7', label: '7 days' },
+  { value: '30', label: '30 days' },
+  { value: '90', label: '90 days' },
+  { value: '365', label: '365 days' }
+] as const
+export type ChangePeriod = (typeof CHANGE_PERIODS)[number]['value']
+
+/** Every kind of change, for the Changes tab's filter. */
+export const CHANGE_CATEGORY_OPTIONS: readonly { value: ChChangeCategory; label: string }[] = CH_CHANGE_CATEGORIES.map((c) => ({ value: c, label: CH_CHANGE_CATEGORY_LABELS[c] }))
+
+/** The client a change belongs to, as the client filter offers it. */
+export interface WatchChangeClient {
+  id: number
+  code: string
+  name: string
+}
+
+export interface WatchChangeFilters {
+  period: ChangePeriod
+  redFlagsOnly: boolean
+  category: ChChangeCategory | null
+  client: WatchChangeClient | null
+}
+
+const CHANGE_FILTERS: WatchChangeFilters = { period: '30', redFlagsOnly: false, category: null, client: null }
+
+/** The changes in the chosen period: read only while the Changes tab is open. */
+export type WatchChangeRows = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | { state: 'ready'; rows: ChChange[]; refreshing: boolean }
+
+export interface WatchChanges {
+  filters: WatchChangeFilters
+  setFilters: (patch: Partial<WatchChangeFilters>) => void
+  /** A filter other than the period is set. */
+  filtered: boolean
+  clearFilters: () => void
+  /** The clients with a change in the period (and kind, and red flags only), by name, for the client filter. */
+  clients: WatchChangeClient[]
+  list: WatchChangeRows
+}
 
 /** The client whose record is being brought in line with the register, for the Update dialog. */
 export interface WatchUpdating {
@@ -38,6 +84,8 @@ export type WatchDiffering = { state: 'loading' } | { state: 'error'; retry: () 
 
 export interface WatchReady {
   state: 'ready'
+  tab: WatchTab
+  setTab: (tab: WatchTab) => void
   status: ChWatchStatus
   /** Every watched company with a red flag as last seen, in client order. */
   flagged: ChFlaggedCompany[]
@@ -59,6 +107,7 @@ export interface WatchReady {
   updating: WatchUpdating | null
   startUpdate: (client: { id: number; name: string }) => void
   closeUpdate: () => void
+  changes: WatchChanges
 }
 
 export type WatchState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | WatchReady
@@ -71,10 +120,18 @@ export function useWatch(): WatchState {
   const differing = useApiQuery('companiesHouse.differing', undefined)
   const [updating, setUpdating] = useState<WatchUpdating | null>(null)
   const [differingShown, setDifferingShown] = useState(false)
+  const [tab, setTab] = useState<WatchTab>('flags')
+  const [filters, setFilterState] = useState<WatchChangeFilters>(CHANGE_FILTERS)
+  const changes = useApiQuery(
+    'companiesHouse.changes',
+    { days: Number(filters.period), redFlagsOnly: filters.redFlagsOnly || undefined, category: filters.category, limit: 1000 },
+    { enabled: tab === 'changes', placeholderData: keepPreviousData }
+  )
   const refresh = (): void => {
     void status.refetch()
     void flagged.refetch()
     void differing.refetch()
+    if (tab === 'changes') void changes.refetch()
   }
   useApiEvent('companiesHouse.changed', refresh)
   useApiEvent('companiesHouse.checkProgressed', () => void status.refetch())
@@ -111,6 +168,34 @@ export function useWatch(): WatchState {
       setUpdating(null)
       void flagged.refetch()
       void differing.refetch()
+    },
+    tab,
+    setTab,
+    changes: {
+      filters,
+      setFilters: (patch) => setFilterState((f) => ({ ...f, ...patch })),
+      filtered: filters.redFlagsOnly || filters.category !== null || filters.client !== null,
+      clearFilters: () => setFilterState((f) => ({ ...CHANGE_FILTERS, period: f.period })),
+      clients: changeClients(changes.data ?? [], filters.client),
+      list: changes.isPending
+        ? { state: 'loading' }
+        : changes.isError && !changes.data
+          ? { state: 'error', error: changes.error, retry: () => void changes.refetch(), retrying: changes.isFetching }
+          : { state: 'ready', rows: changeRows(changes.data ?? [], filters.client), refreshing: changes.isFetching }
     }
   }
+}
+
+/** The changes for the chosen client (or every client), red flags first, then newest first as main returns them. */
+function changeRows(rows: readonly ChChange[], client: WatchChangeClient | null): ChChange[] {
+  const mine = client ? rows.filter((r) => r.client?.id === client.id) : [...rows]
+  return mine.sort((a, b) => Number(b.redFlag) - Number(a.redFlag))
+}
+
+/** The clients with a change in the rows, by name; the chosen client stays on the list when it has none. */
+function changeClients(rows: readonly ChChange[], chosen: WatchChangeClient | null): WatchChangeClient[] {
+  const byId = new Map<number, WatchChangeClient>()
+  for (const r of rows) if (r.client) byId.set(r.client.id, { id: r.client.id, code: r.client.code, name: r.client.name })
+  if (chosen) byId.set(chosen.id, chosen)
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
 }

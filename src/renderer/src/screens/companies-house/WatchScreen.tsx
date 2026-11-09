@@ -4,19 +4,25 @@
  * ran — and the Red flags tab, every watched company with a red flag as
  * last seen, each with Open client, Update from Companies House and Open
  * Risk. Under OD-27 (a) it says how many clients differ from the register,
- * each with the Update dialog to bring the rest in. The Changes and Not found tabs come with P6.15. Visual only: every
+ * each with the Update dialog to bring the rest in. The Changes tab
+ * (ChangesTab.tsx) lists what was noticed; the Not found tab comes with
+ * P6.15b. Visual only: every
  * call and action is in useWatch.ts. Owned by the integrations domain.
  */
-import { AlertTriangle, ArrowRight, Building2, ChevronDown, ChevronRight, CircleCheck, Radar, RefreshCw, SearchX, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ArrowRight, History, Building2, ChevronDown, ChevronRight, CircleCheck, Radar, RefreshCw, SearchX, ShieldAlert } from 'lucide-react'
 import type { ChFlaggedCompany } from '@shared/contracts/integrations'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { EmptyState, GlassBadge, GlassButton, GlassTable, Loading, LoadProblem, PageHeader, Reference, StatTile, Tabs, type Column } from '@renderer/components/ui'
 import { formatCount, formatDate, formatDateTime, plural } from '@renderer/lib/format'
+import { ChangesTab } from './ChangesTab'
 import { RedFlags } from './kit'
 import { UpdateFromCompaniesHouseDialog } from './UpdateFromCompaniesHouseDialog'
-import { useWatch, type WatchReady } from './useWatch'
+import { useWatch, type WatchReady, type WatchTab } from './useWatch'
 
-const TABS = [{ id: 'flags', label: 'Red flags', icon: AlertTriangle }] as const
+const TABS: readonly { id: WatchTab; label: string; icon: typeof AlertTriangle }[] = [
+  { id: 'flags', label: 'Red flags', icon: AlertTriangle },
+  { id: 'changes', label: 'Changes', icon: History }
+]
 
 export default function WatchScreen(): JSX.Element {
   const w = useWatch()
@@ -54,8 +60,8 @@ export default function WatchScreen(): JSX.Element {
       <div className="flex flex-col gap-[var(--gap-section)]">
         <Summary w={w} />
         <Differing w={w} />
-        <Tabs tabs={TABS} value="flags" onChange={() => undefined} label="Companies House watch">
-          <FlagsTab w={w} />
+        <Tabs tabs={TABS} value={w.tab} onChange={(id) => w.setTab(id as WatchTab)} label="Companies House watch">
+          {w.tab === 'changes' ? <ChangesTab changes={w.changes} openClient={w.openClient} /> : <FlagsTab w={w} />}
         </Tabs>
       </div>
       {w.updating && <UpdateFromCompaniesHouseDialog clientId={w.updating.clientId} clientName={w.updating.clientName} onClose={w.closeUpdate} />}
