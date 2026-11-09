@@ -58,7 +58,10 @@ function StatusPanel({ s, canChange }: { s: ChWatchStatus; canChange: boolean })
   const tone = s.tone === 'ok' ? 'success' : s.tone === 'attention' ? 'warning' : 'neutral'
   // The watch screen is for managers and partners (routes.ts), so only they get the way there.
   const actor = useActor()
-  const openWatch = roleAtLeast(actor?.role, 'manager') ? (): void => navigate('companiesHouseWatch') : undefined
+  // The Not found tile opens the watch on its Not found tab (C2.6); the Red flags tile and See the red flags open it on Red flags, its default.
+  const canOpen = roleAtLeast(actor?.role, 'manager')
+  const openWatch = canOpen ? (): void => navigate('companiesHouseWatch') : undefined
+  const openNotFound = canOpen ? (): void => navigate('companiesHouseWatch', { tab: 'notFound' }) : undefined
   return (
     <section aria-labelledby="ch-status-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -75,7 +78,7 @@ function StatusPanel({ s, canChange }: { s: ChWatchStatus; canChange: boolean })
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-4">
         <Stat label="Client companies" value={s.companies.toLocaleString('en-GB')} />
         <Stat label="Red flags" value={s.redFlags.toLocaleString('en-GB')} tone={s.redFlags ? 'danger' : undefined} onOpen={openWatch} testId="ch-tile-red-flags" />
-        <Stat label="Not found" value={s.notFound.toLocaleString('en-GB')} tone={s.notFound ? 'warning' : undefined} onOpen={openWatch} testId="ch-tile-not-found" />
+        <Stat label="Not found" value={s.notFound.toLocaleString('en-GB')} tone={s.notFound ? 'warning' : undefined} onOpen={openNotFound} testId="ch-tile-not-found" />
         <Stat label="Last check" value={s.lastRun ? formatDateTime(s.lastRun.finishedAt) : 'Not yet'} />
       </dl>
       {s.running && (

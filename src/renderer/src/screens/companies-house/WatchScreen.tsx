@@ -6,13 +6,15 @@
  * Risk. Under OD-27 (a) it says how many clients differ from the register,
  * each with the Update dialog to bring the rest in. The Changes tab
  * (ChangesTab.tsx) lists what was noticed, and the Not found tab
- * (NotFoundTab.tsx) the companies the check couldn't find. Visual only: every
- * call and action is in useWatch.ts. Owned by the integrations domain.
+ * (NotFoundTab.tsx) the companies the check couldn't find. It opens on the
+ * tab its route names (`params.tab`). Visual only: every call and action is in
+ * useWatch.ts. Owned by the integrations domain.
  */
 import { AlertTriangle, ArrowRight, History, Building2, ChevronDown, ChevronRight, CircleCheck, Radar, RefreshCw, SearchX, ShieldAlert } from 'lucide-react'
 import type { ChFlaggedCompany } from '@shared/contracts/integrations'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { EmptyState, GlassBadge, GlassButton, GlassTable, Loading, LoadProblem, PageHeader, Reference, StatTile, Tabs, type Column } from '@renderer/components/ui'
+import type { ScreenProps } from '@renderer/navigation/routes'
 import { formatCount, formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { ChangesTab } from './ChangesTab'
 import { RedFlags } from './kit'
@@ -26,8 +28,8 @@ const TABS: readonly { id: WatchTab; label: string; icon: typeof AlertTriangle }
   { id: 'notFound', label: 'Not found', icon: SearchX }
 ]
 
-export default function WatchScreen(): JSX.Element {
-  const w = useWatch()
+export default function WatchScreen({ params }: Partial<ScreenProps>): JSX.Element {
+  const w = useWatch(params?.tab)
   const header = (
     <PageHeader
       title="Companies House"
