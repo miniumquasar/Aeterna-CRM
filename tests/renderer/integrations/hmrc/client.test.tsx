@@ -6,9 +6,10 @@
  * the client's link, or to HMRC's refusal as a sentence. Made-up data only,
  * and never a call to HMRC.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { HMRC_AUTHORISATION_TEMPLATE, fillMergeFields, type MergeInput, type MergeResult } from '@shared/contracts/comms'
 import type { CivilDate } from '@shared/domain/dates'
 import type { HmrcAuthorisationRequestInfo, HmrcClientAuthorisation, HmrcRelationshipInfo, HmrcRequestAuthorisationResult } from '@shared/contracts/hmrc'
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
@@ -78,6 +79,7 @@ function renderTab(): ReturnType<typeof renderWithApp> {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   delete window.aeterna
 })
 
@@ -237,5 +239,73 @@ describe('the Request authorisation dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Send to HMRC' }))
     expect(await screen.findByTestId('hmrc-request-result')).toBeTruthy()
     expect(callsTo(fake, 'hmrcAgent.request')).toEqual([{ service: 'MTD-IT', nino: 'AB123456C', postcode: 'LS1 4AB', agentType: 'main', clientId: 1, connectionId: 7 }])
+  })
+})
+
+describe('emailing the client’s link', () => {
+  const FIRM = { firm_name: 'Alder & Birch LLP', firm_phone: '0113 496 0000', greeting: 'Dear Alder Bakeries Ltd,', your_name: 'Pat Partner' }
+
+  /** A fake templates.merge that fills `template` the way main does, with the long expiry date. */
+  function merge(template: { subject: string; body: string }): (req: unknown) => unknown {
+    return (req) => {
+      const r = req as MergeInput
+      const values: Record<string, string> = { ...FIRM, hmrc_authorisation_link: r.values?.hmrc_authorisation_link ?? '', hmrc_authorisation_expires_on: r.values?.hmrc_authorisation_expires_on === '2026-12-09' ? '9 December 2026' : '' }
+      const result: MergeResult = { subject: fillMergeFields(template.subject, values), body: fillMergeFields(template.body, values), unfilled: [], values }
+      return ok(result)
+    }
+  }
+
+  async function walkToLink(table: Record<string, Answer>): Promise<ReturnType<typeof installBridge>> {
+    const sent: HmrcRequestAuthorisationResult = { request: request(), recovered: false, authorisation: authorisation({ requests: [request()] }) }
+    const fake = bridge({ 'hmrcAgent.authorisation': () => ok(authorisation()), 'hmrcAgent.request': () => ok(sent), ...table })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await screen.findByRole('button', { name: 'Request authorisation' }))
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await user.click(await screen.findByRole('button', { name: 'Send to HMRC' }))
+    await screen.findByTestId('hmrc-request-result')
+    await user.click(screen.getByRole('button', { name: 'Email it to the client' }))
+    return fake
+  }
+
+  const opened = (open: { mock: { calls: unknown[][] } }): { to: string; subject: string; body: string } => {
+    const url = String(open.mock.calls[0]?.[0])
+    const [to, query] = url.replace(/^mailto:/, '').split('?')
+    const params = new URLSearchParams(query?.replace(/\+/g, '%2B'))
+    return { to: decodeURIComponent(to ?? ''), subject: params.get('subject') ?? '', body: params.get('body') ?? '' }
+  }
+
+  it('fills the saved template with the client, the link and the expiry, and opens the mail app with it', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const fake = await walkToLink({ 'templates.merge': merge(HMRC_AUTHORISATION_TEMPLATE) })
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
+    expect(callsTo(fake, 'templates.merge')).toEqual([{ clientId: 1, templateKey: 'hmrc_authorisation_request', values: { hmrc_authorisation_link: LINK, hmrc_authorisation_expires_on: '2026-12-09' } }])
+    const mail = opened(open)
+    expect(mail.to).toBe(record.email)
+    expect(mail.subject).toBe('Please authorise Alder & Birch LLP with HMRC')
+    expect(mail.body.startsWith('Dear Alder Bakeries Ltd,')).toBe(true)
+    expect(mail.body).toContain(LINK)
+    expect(mail.body).toContain('The link works until 9 December 2026.')
+    expect(mail.body).toContain('0113 496 0000')
+    expect(mail.body).not.toContain('{')
+  })
+
+  it('uses the practice’s own wording when it has changed the template', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const changed = { subject: 'HMRC: one click from you, please', body: 'Hello from {firm_name}. Click {hmrc_authorisation_link} before {hmrc_authorisation_expires_on}.' }
+    await walkToLink({ 'templates.merge': merge(changed) })
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
+    const mail = opened(open)
+    expect(mail.subject).toBe('HMRC: one click from you, please')
+    expect(mail.body).toBe(`Hello from Alder & Birch LLP. Click ${LINK} before 9 December 2026.`)
+  })
+
+  it('shows the merge’s sentence and opens nothing when the template can’t be filled', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    await walkToLink({ 'templates.merge': () => refuse('not_found', 'There’s no template called hmrc_authorisation_request.') })
+    expect(await screen.findByText('The email couldn’t be written')).toBeTruthy()
+    expect(screen.getByText('There’s no template called hmrc_authorisation_request.')).toBeTruthy()
+    expect(open).not.toHaveBeenCalled()
+    expect(screen.getByTestId('hmrc-request-result')).toBeTruthy()
   })
 })
