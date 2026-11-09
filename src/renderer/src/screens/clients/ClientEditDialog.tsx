@@ -69,6 +69,7 @@ const GROUP_OF: Record<string, Group> = {
   vatNumber: 'references',
   vatStagger: 'references',
   vatScheme: 'references',
+  vatRegisteredOn: 'references',
   mtdVat: 'references',
   payeRef: 'references',
   accountsOfficeRef: 'references',
@@ -99,6 +100,7 @@ interface Draft {
   vatNumber: string
   vatStagger: VatStagger | ''
   vatScheme: VatScheme | ''
+  vatRegisteredOn: string | null
   mtdVat: boolean
   payeRef: string
   accountsOfficeRef: string
@@ -138,6 +140,7 @@ function draftOf(c: Client): Draft {
     vatNumber: c.vatNumber ?? '',
     vatStagger: c.vatStagger ?? '',
     vatScheme: c.vatScheme ?? '',
+    vatRegisteredOn: c.vatRegisteredOn,
     mtdVat: c.mtdVat,
     payeRef: c.payeRef ?? '',
     accountsOfficeRef: c.accountsOfficeRef ?? '',
@@ -183,6 +186,7 @@ function changes(c: Client, d: Draft): ClientInput {
   text('vatNumber', d.vatNumber, c.vatNumber)
   if ((d.vatStagger || null) !== c.vatStagger) out.vatStagger = d.vatStagger || null
   if ((d.vatScheme || null) !== c.vatScheme) out.vatScheme = d.vatScheme || null
+  if (d.vatRegisteredOn !== c.vatRegisteredOn) out.vatRegisteredOn = d.vatRegisteredOn
   if (d.mtdVat !== c.mtdVat) out.mtdVat = d.mtdVat
   text('payeRef', d.payeRef, c.payeRef)
   text('accountsOfficeRef', d.accountsOfficeRef, c.accountsOfficeRef)
@@ -406,13 +410,17 @@ export function ClientEditDialog({ client, onClose, startAt = 'details' }: { cli
                 <SealedField label="National Insurance number" held={client.nino.set} value={d.nino} onChange={(v) => set('nino', v)} check={checkNino} shape="2 letters, 6 digits and a letter A to D" error={err('nino')} />
               )}
               <ReferenceField label="VAT number" value={d.vatNumber} onChange={(v) => set('vatNumber', v)} check={checkVatNumber} format={formatVatNumber} shape="9 digits; the GB prefix is optional" error={err('vatNumber')} />
-              {(d.vatNumber.trim() || d.vatStagger || d.vatScheme || d.mtdVat) && (
+              {(d.vatNumber.trim() || d.vatStagger || d.vatScheme || d.vatRegisteredOn || d.mtdVat) && (
                 <>
                   <Field label="VAT periods" optional error={err('vatStagger')}>
                     <Select value={d.vatStagger} onChange={(v) => set('vatStagger', v)} options={STAGGER_OPTIONS} placeholder="Not set" />
                   </Field>
                   <Field label="VAT scheme" optional error={err('vatScheme')}>
                     <Select value={d.vatScheme} onChange={(v) => set('vatScheme', v)} options={SCHEME_OPTIONS} placeholder="Not set" />
+                  </Field>
+                  {/* No upper limit: HMRC can give a registration date still to come. */}
+                  <Field label="VAT registration date" optional hint="As on the VAT registration certificate" error={err('vatRegisteredOn')}>
+                    <DateInput value={d.vatRegisteredOn} onChange={(v) => set('vatRegisteredOn', v)} />
                   </Field>
                   <div className="sm:pt-6">
                     <Toggle label="Making Tax Digital for VAT" description="Returns go through MTD-compatible software" checked={d.mtdVat} onChange={(v) => set('mtdVat', v)} />
