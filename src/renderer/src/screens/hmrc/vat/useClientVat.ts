@@ -15,6 +15,12 @@
  * Pay now asks main to open HMRC's own payment page in the system browser
  * (main checks the page and never returns its address), then looks at
  * HMRC's status on the schedule main gives, until it is final.
+ *
+ * The penalties card's summary and HMRC's prompts are worked out here with
+ * the pure rules of `@shared/domain/hmrc/hints` (KB §E6), for PenaltiesView.
+ * **Prepare VAT return…** (on an open, ended HMRC period, or on the card)
+ * records which period the VAT return dialog is open for; ClientHmrcTab.tsx
+ * opens the dialog on it and closes it with closeReturn.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -22,8 +28,10 @@ import type { CivilDate } from '@shared/domain/dates'
 import { compareDates, todayInLondon } from '@shared/domain/dates'
 import type { HmrcEnvironmentName, HmrcPaymentJourneyInfo, HmrcPaymentStatus, HmrcVatLiabilityInfo, HmrcVatObligationInfo, HmrcVatPaymentInfo } from '@shared/contracts/hmrc'
 import type { DeadlineRow } from '@shared/contracts/compliance'
+import { vatPenaltiesSummary, vatPrompts } from '@shared/domain/hmrc/hints'
 import { toast } from '@renderer/components/ui'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import type { PenaltiesViewProps } from './PenaltiesView'
 
 /** The queries a change to the client's HMRC data refreshes. */
 export const CLIENT_VAT_QUERIES = ['hmrcVat.client', 'hmrcPay.journeys'] as const
@@ -49,6 +57,10 @@ export interface VatPeriodRow {
   ended: boolean
   /** Since when HMRC has stopped returning it; null while HMRC returns it. */
   goneSince: string | null
+  /** HMRC's obligation the row is (null for a projected period). */
+  obligationId: number | null
+  /** Prepare VAT return… is offered: an open HMRC period that has ended, for a client with a usable VAT number. */
+  canPrepare: boolean
 }
 
 /** One liability, with what the list says about it. */
@@ -91,6 +103,14 @@ export interface ClientVatReady {
   followingJourneyId: number | null
   refresh: () => void
   refreshing: boolean
+  /** The penalties card, worked out from the record (PenaltiesView). */
+  penalties: PenaltiesViewProps
+  /** Prepare VAT return… can be offered on the card: the record holds a usable VAT number. */
+  canPrepare: boolean
+  /** The VAT return dialog is open, for this period (null: the person chooses it there); null when closed. */
+  returnFor: { obligationId: number | null } | null
+  prepareReturn: (obligationId: number | null) => void
+  closeReturn: () => void
 }
 
 export type ClientVatState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | ClientVatReady
@@ -111,7 +131,9 @@ function hmrcPeriod(o: HmrcVatObligationInfo): VatPeriodRow {
     receivedOn: o.status === 'fulfilled' ? o.receivedOn : null,
     late: o.late,
     ended: o.ended,
-    goneSince: o.goneSince
+    goneSince: o.goneSince,
+    obligationId: o.id,
+    canPrepare: o.status === 'open' && o.ended
   }
 }
 
@@ -139,7 +161,9 @@ export function vatPeriods(obligations: HmrcVatObligationInfo[], deadlines: Dead
             receivedOn: null,
             late: compareDates(d.dueDate, today) < 0,
             ended: compareDates(d.periodEnd, today) < 0,
-            goneSince: null
+            goneSince: null,
+            obligationId: null,
+            canPrepare: false
           }))
   return [...projected, ...confirmed].sort((a, b) => compareDates(b.periodEnd, a.periodEnd))
 }
@@ -172,6 +196,7 @@ export function useClientVat(clientId: number): ClientVatState {
   const checkMutation = useApiMutation('hmrcPay.check', { invalidates: ['hmrcPay.journeys'] })
   const [payingFor, setPayingFor] = useState<number | null>(null)
   const [followingJourneyId, setFollowingJourneyId] = useState<number | null>(null)
+  const [returnFor, setReturnFor] = useState<{ obligationId: number | null } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const mounted = useRef(true)
 
@@ -201,6 +226,7 @@ export function useClientVat(clientId: number): ClientVatState {
   const p = pay.data
   const today = deadlines.data?.today ?? todayInLondon()
   const canPay = v.vatNumber.usable
+  const canPrepare = v.vatNumber.usable
 
   /** Looks at HMRC's status on main's schedule until it is final, or the schedule runs out. */
   const follow = (journeyId: number, schedule: readonly number[], step = 0): void => {
@@ -254,7 +280,7 @@ export function useClientVat(clientId: number): ClientVatState {
     asAt: latest([...v.obligations.map((o) => o.lastSeenAt), ...v.liabilities.map((l) => l.lastSeenAt), ...v.payments.map((x) => x.lastSeenAt)]),
     vatNumberProblem: v.vatNumber.usable ? null : v.vatNumber.problem,
     connected: v.connected,
-    periods: vatPeriods(v.obligations, deadlines.data?.open ?? [], today),
+    periods: vatPeriods(v.obligations, deadlines.data?.open ?? [], today).map((row) => (row.canPrepare && !canPrepare ? { ...row, canPrepare: false } : row)),
     liabilities: vatLiabilityRows(v.liabilities, today, canPay),
     payments: v.payments,
     journeys: p.journeys,
@@ -268,6 +294,18 @@ export function useClientVat(clientId: number): ClientVatState {
       void pay.refetch()
       void deadlines.refetch()
     },
-    refreshing: vat.isFetching || pay.isFetching
+    refreshing: vat.isFetching || pay.isFetching,
+    penalties: {
+      state: 'ready',
+      summary: vatPenaltiesSummary(v.penalties),
+      prompts: vatPrompts({ obligations: v.obligations, liabilities: v.liabilities, penalties: v.penalties, today }),
+      asAt: v.penalties?.lastSeenAt ?? null
+    },
+    canPrepare,
+    returnFor,
+    prepareReturn: (obligationId) => {
+      if (canPrepare) setReturnFor({ obligationId })
+    },
+    closeReturn: () => setReturnFor(null)
   }
 }
