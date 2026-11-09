@@ -10,6 +10,12 @@
  * channels: staff on their own clients only, de-authorise a partner's with
  * the password entered again, every write refused while read-only, and no
  * result carrying a token, the secret, a VRN, a NINO or a fingerprint.
+ * For the HMRC block channel (hmrcConnection.enterLicenceSecret, P8.1g):
+ * a partner's, with the password entered again before the block is read;
+ * a new block replaces the secret and the same one leaves it; a stale
+ * block, another licence's and a forged one are refused on `block`, as is
+ * any block on the trial before a licence key is entered; and no reply,
+ * audit entry or log line holds the secret or the block.
  * HMRC's sign-in and transport and the save dialog are fakes: nothing
  * reaches HMRC.
  */
@@ -27,7 +33,7 @@ import { saveConnection, getConnection } from '@main/integrations/hmrc/connectio
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
-import { currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
+import { clientSecret, currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
 import { configureHmrcHandlers, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
 import { isReadOnly } from '@main/licence/gate'
@@ -36,6 +42,7 @@ import { cleanUp, fakePlatform, scratch } from '../../backup/helpers'
 import { actorFor, addClient, createTestDb, TEST_PASSWORD } from '../../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
 import { clock, makeService, vendor, type Clock, type Vendor } from '../../licence/helpers'
+import { issueHmrcSecret } from '../../../../tools/licence-generator/issue'
 
 const ARN = 'XARN1234567'
 const SCOPES = ['read:vat', 'write:vat', 'hello']
@@ -70,15 +77,26 @@ interface Kit {
   reauth(): Promise<void>
   /** A connection held in the environment, as a sign-in would leave it. */
   connected(environment?: 'sandbox' | 'production'): number
+  /** The practice's licence key, made up: the one the handlers are given unless the practice says otherwise. */
+  licenceKey: string
+  /** An HMRC block for a licence key (the practice's by default), signed with the vendor's key unless another is given. */
+  block(generation: number, o?: { secret?: string; licenceKey?: string; signer?: Vendor }): string
 }
+
+/** The production secret inside the HMRC blocks these tests make, made up. */
+const BLOCK_SECRET = 'made-up-licence-block-secret-3e91c06d4a'
 
 /**
  * A practice on the trial with the licence service running, the gate asked
  * for real, and HMRC's sign-in and transport replaced; a packaged build
- * unless `development` is set.
+ * unless `development` is set. The handlers are given the practice's licence
+ * key and the vendor's signing key (P8.1i's options) for the HMRC block;
+ * `licenceKey: null` gives them none, as on the trial, and `'gate'` leaves
+ * the option out, so the licence service answers.
  */
-function practice(o: { development?: boolean } = {}): Kit {
+function practice(o: { development?: boolean; licenceKey?: null | 'gate' } = {}): Kit {
   const v = vendor()
+  const licenceKey = v.key({ serial: 7201, issuedOn: '2026-11-02' })
   const { db } = createTestDb()
   const c = clock('2026-11-02')
   setLicenceService(makeService({ db, trusted: { 0: v.publicKey }, clock: c }).service)
@@ -94,7 +112,10 @@ function practice(o: { development?: boolean } = {}): Kit {
     signIn: (role) => bindSession(ipc.senderId, createSession(db, actorFor(role).id, c.now)),
     reauth: async () => void (await ipc.ok('auth.reauth', { password: TEST_PASSWORD })),
     connected: (environment = 'sandbox') =>
-      saveConnection(db, { environment, arn: ARN, scopes: SCOPES, refreshToken: 'made-up-refresh-token', grantedAt: c.now, connectedBy: actorFor('partner').id }).id
+      saveConnection(db, { environment, arn: ARN, scopes: SCOPES, refreshToken: 'made-up-refresh-token', grantedAt: c.now, connectedBy: actorFor('partner').id }).id,
+    licenceKey,
+    block: (generation, b = {}) =>
+      issueHmrcSecret({ privateKey: (b.signer ?? v).privateKey, licenceKey: b.licenceKey ?? licenceKey, generation, issuedOn: '2026-11-02', secret: b.secret ?? BLOCK_SECRET })
   }
   // HMRC's rate limit on a clock of its own that jumps ahead to each wait, so a check takes no real time.
   let limiterMs = 0
@@ -113,6 +134,8 @@ function practice(o: { development?: boolean } = {}): Kit {
     request,
     sleep: async () => undefined,
     development: o.development ?? false,
+    ...(o.licenceKey === 'gate' ? {} : { licenceKey: () => (o.licenceKey === null ? null : licenceKey) }),
+    trustedKeys: { 0: v.publicKey },
     signIn: async () => {
       kit.signIns++
       return { accessToken: 'made-up-access-token', refreshToken: 'made-up-refresh-token', expiresAt: new Date(c.now.getTime() + 4 * 3_600_000), scopes: SCOPES }
@@ -172,6 +195,7 @@ const INPUTS: Partial<Record<Channel, (k: Kit) => unknown>> = {
   'hmrcConnection.saveSettings': () => ({ environment: 'sandbox' }),
   'hmrcConnection.connect': () => ({ arn: ARN }),
   'hmrcConnection.disconnect': (k) => ({ id: k.connected() }),
+  'hmrcConnection.enterLicenceSecret': (k) => ({ block: k.block(1) }),
   'hmrcApiLog.export': () => {
     saveTo('export.csv')
     return {}
@@ -257,6 +281,117 @@ describe('who may use the hmrcConnection channels (07 §30.7)', () => {
     k.signIn('partner')
     expect(await k.ipc.ok('hmrcConnection.status', undefined)).toMatchObject({ canConnect: true })
     expect(await k.ipc.ok('hmrcConnection.settings', undefined)).toMatchObject({ canChange: true })
+  })
+})
+
+describe('the HMRC block channel (P8.1g; C7.1a, OD-32 (a), 07 §30.7)', () => {
+  const CHANNEL: Channel = 'hmrcConnection.enterLicenceSecret'
+  /** The production secret saved now, opened. */
+  const saved = (k: Kit): string | null => clientSecret(k.db, 'production')
+
+  it('refuses a member of staff and a manager, even with the password just entered, and keeps the saved secret', async () => {
+    const k = practice()
+    for (const role of ['staff', 'manager'] as const) {
+      k.signIn(role)
+      await k.reauth()
+      const before = k.ipc.auditCount()
+      expect(await k.ipc.call(CHANNEL, { block: k.block(1) }), role).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+      expect(k.ipc.auditCount(), role).toBe(before)
+    }
+    expect(saved(k)).toBe(CREDENTIALS.productionClientSecret)
+  })
+
+  it('asks a partner for the password again before the block is read', async () => {
+    const k = practice()
+    k.signIn('partner')
+    // Not a block at all: the password is asked for first, so the block's own refusal never comes.
+    for (const block of ['not a block at all', k.block(1)]) {
+      expect(await k.ipc.call(CHANNEL, { block })).toMatchObject({ ok: false, error: { code: 'forbidden', field: REAUTH_REQUIRED_FIELD } })
+    }
+    expect(saved(k)).toBe(CREDENTIALS.productionClientSecret)
+  })
+
+  it('takes a partner’s block in, replacing the secret, then leaves it for the same block again', async () => {
+    const k = practice()
+    k.signIn('partner')
+    await k.reauth()
+    const block = k.block(1)
+    const before = k.ipc.auditCount()
+    expect(await k.ipc.ok(CHANNEL, { block })).toMatchObject({ outcome: 'replaced', generation: 1, settings: { production: { clientSecret: { set: true } } } })
+    expect(saved(k)).toBe(BLOCK_SECRET)
+    expect(k.ipc.auditCount()).toBe(before + 1)
+    expect(await k.ipc.ok(CHANNEL, { block })).toMatchObject({ outcome: 'same', generation: 1 })
+    expect(saved(k)).toBe(BLOCK_SECRET)
+    expect(k.ipc.auditCount()).toBe(before + 1)
+  })
+
+  it('refuses a stale block, another licence’s and a forged one, each with its sentence on the block, and keeps the secret', async () => {
+    const k = practice()
+    k.signIn('partner')
+    await k.reauth()
+    await k.ipc.ok(CHANNEL, { block: k.block(2) })
+    const refusals: Array<[string, string, RegExp]> = [
+      ['stale', k.block(1, { secret: 'made-up-older-licence-block-secret-01' }), /^That HMRC block is an older one \(generation 1\); this practice already has generation 2\./],
+      ['another licence', k.block(3, { licenceKey: k.v.key({ serial: 7299, issuedOn: '2026-11-02' }) }), /^That HMRC block goes with another licence key\./],
+      ['forged', k.block(3, { signer: vendor() }), /^That HMRC block wasn’t issued by Bitopi, or it has been changed since\./]
+    ]
+    const before = k.ipc.auditCount()
+    for (const [name, block, sentence] of refusals) {
+      const r = await k.ipc.call(CHANNEL, { block })
+      expect(r, name).toMatchObject({ ok: false, error: { code: 'invalid', field: 'block' } })
+      if (!r.ok) expect(r.error.message, name).toMatch(sentence)
+    }
+    expect(k.ipc.auditCount()).toBe(before)
+    expect(saved(k)).toBe(BLOCK_SECRET)
+  })
+
+  it('refuses any block on the trial, before a licence key is entered', async () => {
+    const k = practice({ licenceKey: null })
+    k.signIn('partner')
+    await k.reauth()
+    expect(await k.ipc.call(CHANNEL, { block: k.block(1) })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'block', message: 'Enter your licence key in Settings → Licence first, then the HMRC block that came with it.' } })
+    expect(saved(k)).toBe(CREDENTIALS.productionClientSecret)
+  })
+
+  it('opens the block against the licence key the licence service holds, when the handlers are given none', async () => {
+    const k = practice({ licenceKey: 'gate' })
+    k.signIn('partner')
+    await k.reauth()
+    // The trial: no key yet.
+    expect(await k.ipc.call(CHANNEL, { block: k.block(1) })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'block', message: /^Enter your licence key/ } })
+    await k.ipc.ok('licence.activate', { key: k.licenceKey })
+    expect(await k.ipc.ok(CHANNEL, { block: k.block(1) })).toMatchObject({ outcome: 'replaced', generation: 1 })
+    expect(saved(k)).toBe(BLOCK_SECRET)
+  })
+
+  it('holds neither the secret nor the block in a reply, an audit entry, an event or a log line', async () => {
+    const k = practice()
+    const replies: unknown[] = []
+    const send = async (block: string): Promise<void> => void replies.push(await k.ipc.call(CHANNEL, { block }))
+    const first = k.block(1)
+    const second = k.block(2, { secret: 'made-up-second-licence-block-secret-7f' })
+    k.signIn('manager')
+    await send(first)
+    k.signIn('partner')
+    await send(first)
+    await k.reauth()
+    await send(first)
+    await send(first)
+    await send(second)
+    await send(first)
+    await send(k.block(3, { signer: vendor() }))
+    // Taken in, so a scan that finds nothing means something.
+    expect(saved(k)).toBe('made-up-second-licence-block-secret-7f')
+    expect(replies.filter((r) => (r as { ok: boolean }).ok).length).toBe(3)
+    const withheld = [BLOCK_SECRET, 'made-up-second-licence-block-secret-7f', first, second]
+    const places: Record<string, string> = {
+      replies: JSON.stringify(replies),
+      audit: JSON.stringify(k.db.prepare('SELECT * FROM audit_log').all()),
+      events: JSON.stringify(k.ipc.events),
+      log: k.ipc.log.lines.join('\n')
+    }
+    const leaks = Object.entries(places).filter(([, text]) => withheld.some((value) => text.includes(value))).map(([place]) => place)
+    expect(leaks).toEqual([])
   })
 })
 

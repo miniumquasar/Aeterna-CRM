@@ -421,13 +421,14 @@ const ORDER: Channel[] = [...(Object.keys(hmrcChannels) as Channel[]).filter((c)
 
 /**
  * Each channel's input, by name; a channel with no entry is called with none.
- * Keyed by plain text, so an entry can be written before its channel is declared.
+ * Keyed by plain text, so an entry can be written before its channel is
+ * declared; the first test below holds that every entry names one (P8.1g).
  */
 const INPUTS: Readonly<Record<string, (k: Kit, exportPath: string) => unknown>> = {
   'hmrcConnection.saveSettings': () => ({ environment: 'sandbox' }),
   'hmrcConnection.connect': () => ({ arn: 'XARN1234567' }),
   'hmrcConnection.disconnect': (k) => ({ id: k.connectionId }),
-  // P8.1f declares this channel; P8.1g checks that every entry here names a channel in hmrcChannels.
+  // The HMRC block channel (P8.1f): the block delivered with the run's licence key.
   'hmrcConnection.enterLicenceSecret': () => ({ block: LICENCE_BLOCK }),
   'hmrcApiLog.export': (_k, exportPath) => {
     fakePlatform().savePath = exportPath
@@ -453,6 +454,8 @@ describe('no channel result carries a token, the secret or a period key, when ca
   it('calls every HMRC channel, once each', () => {
     expect([...ORDER].sort()).toEqual(Object.keys(hmrcChannels).sort())
     expect(LAST.every((c) => c in hmrcChannels)).toBe(true)
+    // Every input is for a channel the contract declares, so none is left over from a renamed or removed one.
+    expect(Object.keys(INPUTS).filter((c) => !Object.hasOwn(hmrcChannels, c))).toEqual([])
   })
 
   it('finds the planted values where they belong, so a scan that found nothing means something', async () => {
