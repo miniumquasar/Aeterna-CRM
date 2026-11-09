@@ -18,6 +18,11 @@
  *   change      saveSettings (the credentials and the environment), connect
  *               (and reconnect) and disconnect: partners, with the password
  *               entered again in the last few minutes (requireRecentReauth).
+ *               enterLicenceSecret (the HMRC block delivered with the
+ *               licence, OD-32 (a), C7.1a) the same way: opened against the
+ *               licence key that applies now, its secret sealed; the reply,
+ *               the audit entry (a fingerprint) and the log never hold the
+ *               secret or the block.
  *   licence     a production connect is refused on the trial, before any key
  *               is entered (OD-37); the sandbox stays open.
  *
@@ -93,7 +98,7 @@ import { firmName } from '../auth'
 import { requireRecentReauth } from '../auth/reauth'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
-import { currentLicenceHash, licensedFileName } from '../licence/gate'
+import { currentLicenceHash, currentLicenceKey, licensedFileName } from '../licence/gate'
 import { CSV_BOM, csvLine, londonDayEnd, londonDayStart } from '../records/aml'
 import { writeFileAtomic } from '../system/atomic-write'
 import {
@@ -130,7 +135,7 @@ import {
   type StoredInvitation,
   type StoredRelationship
 } from '../integrations/hmrc/relationships'
-import { clientId, clientSecret, currentEnvironment, readSettings, saveSettings } from '../integrations/hmrc/settings'
+import { clientId, clientSecret, currentEnvironment, enterLicenceSecret, readSettings, saveSettings } from '../integrations/hmrc/settings'
 import { UserFacingError } from './errors'
 import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredDate, requiredId, requiredText } from './input'
 import { handle } from './registry'
@@ -151,6 +156,18 @@ export interface HmrcHandlerWiring {
   headerSet?: (input: HeaderSetInput) => Promise<HeaderSet>
   sleep?: (ms: number) => Promise<void>
   development?: boolean
+  /**
+   * Tests only: the licence key that applies now (currentLicenceKey from
+   * licence/gate.ts when left out, P8.1e). Read by the HMRC block channel
+   * (hmrcConnection.enterLicenceSecret, P8.1f) to open the block against.
+   */
+  licenceKey?: () => string | null
+  /**
+   * Tests only: the signing keys an HMRC block is checked against (the
+   * published ones in licence/public-keys.ts when left out, as
+   * LicenceContext.trustedKeys). Read by the HMRC block channel (P8.1f).
+   */
+  trustedKeys?: Readonly<Record<number, string>>
 }
 
 let wiring: HmrcHandlerWiring = {}
@@ -744,6 +761,16 @@ export function registerHmrcHandlers(): void {
     const saved = saveSettings(ctx.db, actor, record(req), ctx.now(), { development: isDevelopment() })
     runtimeFor(ctx.db).applicationTokens.forget()
     return { ...saved, development: isDevelopment() }
+  })
+
+  handle('hmrcConnection.enterLicenceSecret', (req, ctx) => {
+    const actor = requireRole(ctx.actor, 'partner', 'change the HMRC settings')
+    requireRecentReauth(ctx, 'change the HMRC settings')
+    const licence = { licenceKey: (wiring.licenceKey ?? currentLicenceKey)(), packaged: !isDevelopment(), trustedKeys: wiring.trustedKeys }
+    const taken = enterLicenceSecret(ctx.db, actor, record(req).block, licence, ctx.now(), { development: isDevelopment() })
+    // A new secret: the application token made with the old one is dropped.
+    if (taken.outcome === 'replaced') runtimeFor(ctx.db).applicationTokens.forget()
+    return { outcome: taken.outcome, generation: taken.generation, settings: { ...taken.settings, development: isDevelopment() } }
   })
 
   handle('hmrcConnection.status', (_req, ctx) => status(ctx.db, requireRole(ctx.actor, 'manager', VIEW)))

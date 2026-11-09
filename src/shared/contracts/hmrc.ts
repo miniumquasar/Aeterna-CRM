@@ -102,6 +102,22 @@ export interface HmrcSettingsInput {
   productionClientSecret?: string | null
 }
 
+/** The HMRC block delivered with the licence (OD-32 (a), C7.1a), as a partner pasted it. */
+export interface HmrcLicenceSecretInput {
+  block: string
+}
+
+/**
+ * What taking in an HMRC block did: `replaced`, its secret is now the one
+ * saved; `same`, it already was. Never the secret or the block.
+ */
+export interface HmrcLicenceSecretResult {
+  outcome: 'replaced' | 'same'
+  /** The block's generation: a later one replaces it, an older one is refused. */
+  generation: number
+  settings: HmrcSettingsInfo
+}
+
 // ── Connections ──────────────────────────────────────────────────────────────
 
 /** One agent services account's connection, as Settings → HMRC shows it: never its tokens. */
@@ -554,6 +570,8 @@ export interface HmrcDeauthoriseResult {
 export interface HmrcContract {
   'hmrcConnection.settings': ChannelSpec<void, HmrcSettingsInfo>
   'hmrcConnection.saveSettings': ChannelSpec<HmrcSettingsInput, HmrcSettingsInfo>
+  /** Takes in the HMRC block that came with the licence key. Partners, with the password entered again. */
+  'hmrcConnection.enterLicenceSecret': ChannelSpec<HmrcLicenceSecretInput, HmrcLicenceSecretResult>
   'hmrcConnection.status': ChannelSpec<void, HmrcConnectionStatus>
   'hmrcConnection.connect': ChannelSpec<HmrcConnectInput, HmrcConnectionInfo>
   'hmrcConnection.disconnect': ChannelSpec<HmrcDisconnectInput, HmrcConnectionStatus>
@@ -590,6 +608,7 @@ export interface HmrcContract {
 export const hmrcChannels = {
   'hmrcConnection.settings': { kind: 'read' },
   'hmrcConnection.saveSettings': { kind: 'write' },
+  'hmrcConnection.enterLicenceSecret': { kind: 'write' },
   'hmrcConnection.status': { kind: 'read' },
   'hmrcConnection.connect': { kind: 'write' },
   // Open while read-only: forgetting the practice's HMRC tokens on this PC (OD-37; 01_PRD.md §6.3).

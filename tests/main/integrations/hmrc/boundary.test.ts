@@ -42,13 +42,14 @@ import { HMRC_PROFILES } from '@main/integrations/hmrc/config'
 import { saveConnection } from '@main/integrations/hmrc/connections'
 import { HmrcRateLimiter, setHmrcLimiter } from '@main/integrations/hmrc/http/limiter'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
-import { saveSettings } from '@main/integrations/hmrc/settings'
+import { clientSecret, enterLicenceSecret, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
 import { configureHmrcHandlers } from '@main/ipc/hmrc'
 import { setLicenceService } from '@main/licence/runtime'
 import { cleanUp, fakePlatform, scratch } from '../../backup/helpers'
 import { actorFor, addClient, createTestDb, TEST_PASSWORD } from '../../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
+import { issueHmrcSecret } from '../../../../tools/licence-generator/issue'
 import { clock, makeService, vendor } from '../../licence/helpers'
 import { OUTSIDER, proveClientScoping, type ScopeKit } from '../../../helpers/access'
 
@@ -268,6 +269,17 @@ describe('no channel result carries a token, the secret or a period key, by type
   })
 })
 
+/**
+ * The practice's licence, made up: a key from the licence helpers' stand-in
+ * for Bitopi, and the HMRC block delivered with it (OD-32 (a), C7.1a), signed
+ * with the same stand-in key, whose public key the handlers are given as the
+ * keys they trust (HmrcHandlerWiring.trustedKeys).
+ */
+const SIGNER = vendor()
+const LICENCE_KEY = SIGNER.key({ serial: 7101, issuedOn: '2026-11-02' })
+const LICENCE_SECRET = 'planted-licence-block-secret-4d7a19e0b6'
+const LICENCE_BLOCK = issueHmrcSecret({ privateKey: SIGNER.privateKey, licenceKey: LICENCE_KEY, generation: 1, issuedOn: '2026-11-02', secret: LICENCE_SECRET })
+
 /** What HMRC holds for the practice, made up, and long enough that one can't turn up by chance. */
 const PLANTED = {
   sandboxSecret: 'planted-sandbox-secret-5b1e9c0d7a',
@@ -276,7 +288,10 @@ const PLANTED = {
   refreshToken: 'planted-refresh-token-6ac3f05d18',
   hmrcAccessToken: 'planted-hmrc-body-access-token-0e7d42a9f5',
   hmrcRefreshToken: 'planted-hmrc-body-refresh-token-c18b6d3e70',
-  periodKey: '#P3K'
+  periodKey: '#P3K',
+  /** The secret inside the HMRC block, and the block's own text: neither may come back either. */
+  licenceSecret: LICENCE_SECRET,
+  licenceBlock: LICENCE_BLOCK
 }
 const SECRETS = Object.entries(PLANTED)
 
@@ -334,10 +349,9 @@ interface Kit {
 
 /** A development build on the sandbox, a partner signed in with the password just entered, and one connection holding a refresh token. */
 async function practice(): Promise<Kit> {
-  const v = vendor()
   const { db } = createTestDb()
   const c = clock('2026-11-02')
-  setLicenceService(makeService({ db, trusted: { 0: v.publicKey }, clock: c }).service)
+  setLicenceService(makeService({ db, trusted: { 0: SIGNER.publicKey }, clock: c }).service)
   saveSettings(
     db,
     actorFor('partner'),
@@ -362,6 +376,9 @@ async function practice(): Promise<Kit> {
     request: leakyHmrc,
     sleep: async () => undefined,
     development: true,
+    // The licence key the HMRC block opens against, and the key it is signed with (read by the block channel, P8.1f).
+    licenceKey: () => LICENCE_KEY,
+    trustedKeys: { 0: SIGNER.publicKey },
     signIn: async () => ({ accessToken: PLANTED.accessToken, refreshToken: PLANTED.refreshToken, expiresAt: new Date(c.now.getTime() + 4 * 3_600_000), scopes: ['read:vat', 'write:vat', 'hello'] }),
     headerSet: async (i) => ({ method: i.method, environment: i.environment, headers: { 'Gov-Client-Connection-Method': i.method }, omissions: [], blocked: false, blockedBy: [] })
   })
@@ -393,73 +410,52 @@ afterEach(() => {
   cleanUp()
 })
 
-/** Each channel's input, the ones that write in the sandbox last (Disconnect forgets the connection). */
-const ORDER: Channel[] = [
-  'hmrcConnection.settings',
-  'hmrcConnection.status',
-  'hmrcConnection.testConnection',
-  'hmrcConnection.testHeaders',
-  'hmrcConnection.diagnostics',
-  'hmrcApiLog.list',
-  'hmrcApiLog.export',
-  'hmrcSandbox.services',
-  'hmrcSandbox.createTestUser',
-  'hmrcSandbox.answerInvitation',
-  'hmrcSandbox.scenario',
-  'hmrcSandbox.setScenario',
-  'hmrcAgent.request',
-  'hmrcAgent.authorisation',
-  'hmrcAgent.refresh',
-  'hmrcAgent.check',
-  'hmrcAgent.cancel',
-  'hmrcAgent.deauthorise',
-  'hmrcConnection.saveSettings',
-  'hmrcConnection.connect',
-  'hmrcConnection.disconnect'
-]
-
-function inputFor(channel: Channel, k: Kit, exportPath: string): never {
-  switch (channel) {
-    case 'hmrcConnection.saveSettings':
-      return { environment: 'sandbox' } as never
-    case 'hmrcConnection.connect':
-      return { arn: 'XARN1234567' } as never
-    case 'hmrcConnection.disconnect':
-      return { id: k.connectionId } as never
-    case 'hmrcApiLog.export':
-      fakePlatform().savePath = exportPath
-      return {} as never
-    case 'hmrcSandbox.createTestUser':
-      return { type: 'organisation' } as never
-    case 'hmrcSandbox.answerInvitation':
-      return { action: 'accept', invitationId: 'CS5AK7O8FPC43' } as never
-    case 'hmrcSandbox.setScenario':
-      return { vat: 'QUARTERLY_ONE_MET' } as never
-    case 'hmrcAgent.request':
-      return { clientId: k.clientId, connectionId: k.connectionId, ...VAT_FACTS } as never
-    case 'hmrcAgent.authorisation':
-    case 'hmrcAgent.refresh':
-      return { clientId: k.clientId } as never
-    case 'hmrcAgent.check':
-      return { clientId: k.clientId, ...VAT_FACTS } as never
-    case 'hmrcAgent.cancel':
-      return { id: (k.db.prepare('SELECT id FROM hmrc_invitations WHERE client_id = ?').get(k.clientId) as { id: number }).id } as never
-    case 'hmrcAgent.deauthorise':
-      return { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-VAT', vrn: VAT_FACTS.vrn } as never
-    default:
-      return undefined as never
-  }
-}
-
 /** A VAT client's known facts, made up. */
 const VAT_FACTS = { service: 'MTD-VAT', vrn: '101747696', vatRegistrationDate: '2007-05-18' } as const
+
+/** The writes that change the sandbox's connection, called last (Disconnect forgets the connection). */
+const LAST: Channel[] = ['hmrcConnection.saveSettings', 'hmrcConnection.connect', 'hmrcConnection.disconnect']
+
+/** Every HMRC channel, in the contract's order, with the three in LAST at the end. */
+const ORDER: Channel[] = [...(Object.keys(hmrcChannels) as Channel[]).filter((c) => !LAST.includes(c)), ...LAST]
+
+/**
+ * Each channel's input, by name; a channel with no entry is called with none.
+ * Keyed by plain text, so an entry can be written before its channel is
+ * declared; the first test below holds that every entry names one (P8.1g).
+ */
+const INPUTS: Readonly<Record<string, (k: Kit, exportPath: string) => unknown>> = {
+  'hmrcConnection.saveSettings': () => ({ environment: 'sandbox' }),
+  'hmrcConnection.connect': () => ({ arn: 'XARN1234567' }),
+  'hmrcConnection.disconnect': (k) => ({ id: k.connectionId }),
+  // The HMRC block channel (P8.1f): the block delivered with the run's licence key.
+  'hmrcConnection.enterLicenceSecret': () => ({ block: LICENCE_BLOCK }),
+  'hmrcApiLog.export': (_k, exportPath) => {
+    fakePlatform().savePath = exportPath
+    return {}
+  },
+  'hmrcSandbox.createTestUser': () => ({ type: 'organisation' }),
+  'hmrcSandbox.answerInvitation': () => ({ action: 'accept', invitationId: 'CS5AK7O8FPC43' }),
+  'hmrcSandbox.setScenario': () => ({ vat: 'QUARTERLY_ONE_MET' }),
+  'hmrcAgent.request': (k) => ({ clientId: k.clientId, connectionId: k.connectionId, ...VAT_FACTS }),
+  'hmrcAgent.authorisation': (k) => ({ clientId: k.clientId }),
+  'hmrcAgent.refresh': (k) => ({ clientId: k.clientId }),
+  'hmrcAgent.check': (k) => ({ clientId: k.clientId, ...VAT_FACTS }),
+  'hmrcAgent.cancel': (k) => ({ id: (k.db.prepare('SELECT id FROM hmrc_invitations WHERE client_id = ?').get(k.clientId) as { id: number }).id }),
+  'hmrcAgent.deauthorise': (k) => ({ clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-VAT', vrn: VAT_FACTS.vrn })
+}
+
+const inputFor = (channel: string, k: Kit, exportPath: string): never => (Object.hasOwn(INPUTS, channel) ? INPUTS[channel](k, exportPath) : undefined) as never
 
 /** The planted values found in some text, by name. */
 const leaksIn = (text: string): string[] => SECRETS.filter(([, value]) => text.includes(value)).map(([name]) => name)
 
 describe('no channel result carries a token, the secret or a period key, when called (07 §26.6)', () => {
-  it('calls every HMRC channel', () => {
+  it('calls every HMRC channel, once each', () => {
     expect([...ORDER].sort()).toEqual(Object.keys(hmrcChannels).sort())
+    expect(LAST.every((c) => c in hmrcChannels)).toBe(true)
+    // Every input is for a channel the contract declares, so none is left over from a renamed or removed one.
+    expect(Object.keys(INPUTS).filter((c) => !Object.hasOwn(hmrcChannels, c))).toEqual([])
   })
 
   it('finds the planted values where they belong, so a scan that found nothing means something', async () => {
@@ -468,6 +464,10 @@ describe('no channel result carries a token, the secret or a period key, when ca
     await k.ipc.call('hmrcConnection.testConnection', undefined)
     expect(leaksIn(sentBodies.join('\n'))).toContain('sandboxSecret')
     expect(leaksIn(LEAKY_BODY).sort()).toEqual(['hmrcAccessToken', 'hmrcRefreshToken', 'periodKey', 'sandboxSecret'])
+    // The block is the block channel's input, and the secret it carries opens in main, with the licence key and signing keys the handlers are given.
+    expect(leaksIn(JSON.stringify(inputFor('hmrcConnection.enterLicenceSecret', k, '')))).toEqual(['licenceBlock'])
+    expect(enterLicenceSecret(k.db, actorFor('partner'), LICENCE_BLOCK, { licenceKey: LICENCE_KEY, packaged: true, trustedKeys: { 0: SIGNER.publicKey } }, new Date('2026-11-02T12:00:00Z')).outcome).toBe('replaced')
+    expect(clientSecret(k.db, 'production')).toBe(PLANTED.licenceSecret)
   })
 
   it('returns none of them from any channel, in a result, an error or an event, nor writes one into the exported log', async () => {
