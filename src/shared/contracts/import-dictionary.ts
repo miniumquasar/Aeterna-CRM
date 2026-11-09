@@ -96,6 +96,7 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
   { table: 'deadlines', label: 'Deadlines', domain: 'compliance', grain: 'deadline for one period', browse: 'everyone', client: CLIENT, orderBy: 'due_date', bools: ['historic'], labels: { ...BY, assignee_id: 'Looked after by', done_by: 'Done by', rule: 'Rule version', historic: 'Historic (no known outcome)' }, description: 'Every statutory deadline worked out for a client, added by hand or brought in by an import: the period, the due date, why it is due then, and whether it is filed or not needed.' },
   { table: 'sa_registrations', label: 'Self Assessment registrations', domain: 'compliance', grain: 'Self Assessment registration', browse: 'everyone', client: CLIENT, orderBy: 'utr', labels: BY, description: 'Who files Self Assessment, how, and for which years.' },
   { table: 'hmrc_submission_log', label: 'HMRC submissions', domain: 'compliance', grain: 'submission to HMRC', browse: 'everyone', client: CLIENT, orderBy: 'submitted_on', labels: { ...BY, amount_pence: 'Tax due', submitted_by: 'Submitted by' }, description: 'Returns sent to HMRC, with references and outcomes. A record the practice must keep.' },
+  { table: 'vat_obligations', label: 'VAT obligations from HMRC', domain: 'compliance', grain: 'VAT obligation HMRC returned for a client, per environment', browse: 'managers', client: CLIENT, orderBy: 'period_end', hidden: ['period_key'], labels: { period_start: 'Period start', period_end: 'Period end', due_date: 'Due date', received_on: 'Received by HMRC', first_seen_at: 'First seen', last_seen_at: 'Last seen', gone_since: 'No longer returned by HMRC since' }, description: 'Every VAT return period HMRC has returned for a client through Making Tax Digital: its start, end and due dates, whether it is open or fulfilled, the date HMRC received the return, and when the CRM first and last saw it. Kept for good, even after HMRC stops returning it. HMRC’s period key is never shown.' },
   { table: 'onboarding_marks', label: 'Onboarding marks', domain: 'compliance', grain: 'requirement marked by hand', browse: 'everyone', client: CLIENT, orderBy: 'requirement', labels: { marked_by: 'Marked by' }, description: 'Onboarding requirements a person marked provided or waived (with a reason). The gaps themselves are worked out from the record each time.' },
 
   // ── Payroll and pensions ─────────────────────────────────────────────────
@@ -208,7 +209,7 @@ export function columnTreatment(table: string, column: string): RegisterTreatmen
   if (spec.masked?.includes(column)) return 'masked'
   if (column.endsWith('_pence') || spec.money?.includes(column)) return 'money'
   if (spec.bools?.includes(column)) return 'bool'
-  if (column.endsWith('_at') || column === 'last_seen_at') return 'instant'
+  if (column.endsWith('_at') || column === 'last_seen_at' || column === 'gone_since') return 'instant'
   if (column.endsWith('_on') || column.endsWith('_date') || column === 'period_end' || column === 'period_start' || column === 'due_date') return 'date'
   return 'shown'
 }
