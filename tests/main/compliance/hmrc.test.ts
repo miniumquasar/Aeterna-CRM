@@ -1,4 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { recordApiSubmission } from '../../../src/main/records/compliance'
 import { NOW, TODAY, manager, practice, staff, type Practice } from './helpers'
 
 describe('the HMRC submissions log', () => {
@@ -135,5 +138,56 @@ describe('the HMRC submissions log', () => {
     expect((await p.ok('partner', 'hmrc.list', {})).total).toBe(0)
     expect(p.audit('hmrc.delete')[0].summary).toBe('Deleted the HMRC submission of the VAT return for Alder Bakeries Ltd (submitted 1 Aug 2026)')
     expect((await p.refused('partner', 'hmrc.get', { id: submission.id })).code).toBe('not_found')
+  })
+})
+
+describe('a return filed through the HMRC API (recordApiSubmission)', () => {
+  let p: Practice
+  let alder: number
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { yearEnd: { month: 3, day: 31 }, vatStagger: '1', assignedToId: manager.id }, ['vat'])
+  })
+  const vatRows = (): ReturnType<Practice['deadlines']> => p.deadlines(alder).filter((d) => d.kind === 'vat_return')
+  const logRows = (): Array<{ reference: string | null; deadline_id: number | null; outcome: string; submitted_on: string; submitted_by: number; amount_pence: number | null; notes: string | null }> =>
+    p.db.prepare('SELECT reference, deadline_id, outcome, submitted_on, submitted_by, amount_pence, notes FROM hmrc_submission_log WHERE client_id = ?').all(alder) as never
+
+  it('marks the deadline for the period filed and logs one submission with the form bundle number as its reference', () => {
+    const [ended] = vatRows()
+    expect([ended.period_end, ended.status]).toEqual(['2026-09-30', 'open'])
+    const r = recordApiSubmission(p.db, manager, { clientId: alder, kind: 'vat_return', periodEnd: ended.period_end, processedAt: '2026-10-27T09:58:12.000Z', formBundleNumber: '123456789012', amountPence: 41_250 }, NOW)
+    expect(r.submission).toMatchObject({ reference: '123456789012', outcome: 'accepted', submittedOn: TODAY, submittedBy: { id: manager.id }, deadline: { id: ended.id, status: 'filed' } })
+    expect(r.note).toBe('The VAT return (period ending 30 Sep 2026) is marked filed. Next: VAT return for period ending 31 Dec 2026, due 7 Feb 2027, is on the list.')
+    expect(vatRows().find((d) => d.id === ended.id)!.status).toBe('filed')
+    expect(p.db.prepare('SELECT done_on, reference FROM deadlines WHERE id = ?').get(ended.id)).toEqual({ done_on: TODAY, reference: '123456789012' })
+    expect(logRows()).toEqual([{ reference: '123456789012', deadline_id: ended.id, outcome: 'accepted', submitted_on: TODAY, submitted_by: manager.id, amount_pence: 41_250, notes: 'Filed through the HMRC API.' }])
+    expect(p.audit('hmrc.create')[0].summary).toBe('Logged the VAT return for Alder Bakeries Ltd, filed through the HMRC API')
+    expect(p.audit('deadlines.markFiled')[0].summary).toContain('with its HMRC submission through the API')
+  })
+
+  it('files the deadline it is given, keeps the London date of the processing time, and says when HMRC gave no form bundle number', () => {
+    const [ended] = vatRows()
+    // 23:30 UTC on 26 Oct is 23:30 in London (GMT from 25 Oct), still the 26th.
+    const r = recordApiSubmission(p.db, manager, { clientId: alder, kind: 'vat_return', periodEnd: ended.period_end, processedAt: '2026-10-26T23:30:00Z', formBundleNumber: null, deadlineId: ended.id }, NOW)
+    expect(r.submission).toMatchObject({ reference: null, submittedOn: '2026-10-26', deadline: { id: ended.id, status: 'filed' } })
+    expect(logRows()[0].notes).toBe('Filed through the HMRC API. The form bundle number was not returned by HMRC.')
+  })
+
+  it('logs the return without filing anything when its deadline was already marked filed by hand', async () => {
+    const [ended] = vatRows()
+    await p.ok('manager', 'deadlines.markFiled', { id: ended.id, doneOn: TODAY })
+    const r = recordApiSubmission(p.db, manager, { clientId: alder, kind: 'vat_return', periodEnd: ended.period_end, processedAt: NOW.toISOString(), formBundleNumber: '123456789012' }, NOW)
+    expect(r.submission.deadline).toBeNull()
+    expect(r.note).toBeNull()
+    expect(logRows()).toHaveLength(1)
+    expect(() => recordApiSubmission(p.db, manager, { clientId: alder, kind: 'vat_return', periodEnd: '2026-06-30', processedAt: 'soon', formBundleNumber: '1' }, NOW)).toThrow('HMRC’s processing date isn’t a date.')
+  })
+
+  it('imports nothing from the integrations domain', () => {
+    const dir = join(__dirname, '../../../src/main/records/compliance')
+    for (const file of readdirSync(dir)) {
+      const source = readFileSync(join(dir, file), 'utf8')
+      expect([file, /from '[^']*integrations[^']*'/.test(source)]).toEqual([file, false])
+    }
   })
 })

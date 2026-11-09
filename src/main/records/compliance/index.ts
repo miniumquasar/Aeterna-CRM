@@ -30,6 +30,12 @@
  *       Answers an onboarding requirement from another domain's records:
  *       the aml domain for 'aml_check', references for 'signed_64_8'.
  *
+ *   recordApiSubmission(db, actor, { clientId, kind, periodEnd, processedAt, formBundleNumber, amountPence?, deadlineId? }, now)
+ *       A return HMRC accepted through its API (the VAT return flow): logged
+ *       in the submission log with the form bundle number as its reference,
+ *       and the deadline it files marked filed, so compliance stays the only
+ *       writer of deadlines and never imports integrations (07 §26.1).
+ *
  *   REQUIREMENTS, requirementLabel(key)
  *       The onboarding requirements, as data.
  */
@@ -47,3 +53,4 @@ export {
 } from './deadlines'
 export { registerDeadlineFactSource, clearDeadlineFactSources, type DeadlineFactSource, type SuppliedDeadlineFacts } from './facts'
 export { registerOnboardingEvidence, clearOnboardingEvidence, gapsWorklist, REQUIREMENTS, requirementLabel, type OnboardingEvidence } from './onboarding'
+export { recordApiSubmission, type ApiSubmission } from './hmrc'
