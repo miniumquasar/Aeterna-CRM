@@ -4,6 +4,8 @@
  *
  *   Risk ← Companies House   the daily check's red flags (integrations)
  *   Risk ← authorisations    requests and posted codes expired or close to it (references)
+ *   Risk ← HMRC              penalty points at or near the threshold, late-payment
+ *                            penalties accruing, VAT overdue, authorisation lost (integrations)
  *   Security ← vault         the vault tile on Security → Overview (references)
  *
  * Each domain keeps its own rule; this file only translates one domain's
@@ -14,6 +16,7 @@ import { RISK_POINTS, type SecurityVaultTile } from '@shared/contracts/analytics
 import { addDays, todayInLondon } from '@shared/domain/dates'
 import { liveClientsSql } from '@shared/domain/client-status'
 import type { Db } from '../db/connection'
+import { hmrcRiskReasons } from '../integrations/hmrc/risk'
 import { companiesHouseRiskReasons } from '../integrations/risk-reasons'
 import { registerRiskReasonSource, registerVaultStatusSource, type RiskReasonFor } from '../records/analytics'
 import { vaultStatus } from '../references'
@@ -83,6 +86,11 @@ export function authorisationReasons(db: Db, clientIds: readonly number[], now: 
   ]
 }
 
+/** HMRC's reasons as Risk takes them: the points, label and target are the integrations domain's own. */
+export function hmrcReasons(db: Db, clientIds: readonly number[], now: Date): RiskReasonFor[] {
+  return hmrcRiskReasons(db, clientIds, now).map((r) => ({ clientId: r.clientId, code: r.code, points: r.points, label: r.label, target: r.target }))
+}
+
 export function vaultTile(db: Db, now: Date, status: ReturnType<typeof vaultStatus>): SecurityVaultTile {
   const flags = db
     .prepare(
@@ -105,5 +113,6 @@ export function vaultTile(db: Db, now: Date, status: ReturnType<typeof vaultStat
 export function registerCrossDomainSources(): void {
   registerRiskReasonSource({ id: 'companiesHouse', reasons: (db, clientIds) => companiesHouseReasons(db, clientIds) })
   registerRiskReasonSource({ id: 'authorisations', reasons: (db, clientIds, now) => authorisationReasons(db, clientIds, now) })
+  registerRiskReasonSource({ id: 'hmrc', reasons: (db, clientIds, now) => hmrcReasons(db, clientIds, now) })
   registerVaultStatusSource((db, actor, now) => vaultTile(db, now, vaultStatus(db, actor, now)))
 }

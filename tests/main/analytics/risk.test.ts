@@ -68,7 +68,7 @@ describe('the risk list', () => {
     expect(report.counts).toEqual({ high: 1, medium: 0, low: 0, clear: 2 })
     expect(report.reasons.find((r) => r.code === 'aml_missing')).toEqual({ code: 'aml_missing', label: 'No AML check', clients: 1 })
     expect(report.people).toEqual([{ id: staff.id, name: staff.name }])
-    expect(report.sources).toEqual(['deadlines', 'fees', 'aml', 'onboarding', 'issues', 'companyStatus', 'companiesHouse', 'authorisations'])
+    expect(report.sources).toEqual(['deadlines', 'fees', 'aml', 'onboarding', 'issues', 'companyStatus', 'companiesHouse', 'authorisations', 'hmrc'])
     expect(report.practiceGaps).toEqual([])
   })
 
@@ -112,6 +112,30 @@ describe('the risk list', () => {
     ])
     expect(after.rows[0]).toMatchObject({ score: 65, band: 'high' })
     expect(after.reasons.map((r) => r.label)).toEqual(['Companies House status', 'Strike-off proposed'])
+  })
+
+  it('scores what HMRC last said, through the HMRC source, and names it in the filter', async () => {
+    const alder = await p.client('Alder Ltd')
+    const birch = await p.client('Birch Ltd')
+    for (const id of [alder, birch]) await tidy(p, id)
+    // Made-up figures HMRC's sync would have stored: points at the threshold and VAT overdue, in the sandbox in use.
+    p.db.prepare("INSERT INTO vat_penalties (environment, client_id, active_points, threshold) VALUES ('sandbox', ?, 4, 4)").run(alder)
+    p.db
+      .prepare("INSERT INTO vat_liabilities (environment, client_id, charge_type, original_pence, outstanding_pence, due_date) VALUES ('sandbox', ?, 'VAT Return Debit Charge', 40000, 40000, ?)")
+      .run(alder, day(-20))
+    const report = riskReport(p.db, partner, NOW)
+    const a = report.rows.find((r) => r.client.id === alder)
+    expect(a?.reasons.map((f) => [f.code, f.points, f.source])).toEqual([
+      ['vat_penalty_points', 15, 'hmrc'],
+      ['vat_overdue', 12, 'hmrc']
+    ])
+    expect(a?.reasons.find((f) => f.code === 'vat_overdue')).toMatchObject({
+      label: '£400.00 of VAT overdue at HMRC, due 7 October 2026',
+      target: { route: 'clientFile', params: { clientId: alder, tab: 'hmrc' }, label: 'Open the client’s HMRC tab' }
+    })
+    expect(a).toMatchObject({ score: 27, band: 'medium' })
+    expect(report.rows.find((r) => r.client.id === birch)?.reasons).toEqual([])
+    expect(report.reasons.map((r) => r.label)).toEqual(['VAT overdue at HMRC', 'VAT penalty points'])
   })
 
   it('shows staff their own clients, and leaves out clients the practice no longer acts for', async () => {
