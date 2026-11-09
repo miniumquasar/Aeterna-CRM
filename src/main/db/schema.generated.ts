@@ -1381,6 +1381,36 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'itsa_calculations',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'calculation_id', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'calculation_type', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'tax_year', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'requested_by', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'triggered_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'calculated_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'outcome', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'summary', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'retrieved_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['triggered_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'itsa_calculations_calculation', unique: true, origin: 'index', columns: ['environment', 'calculation_id'], partial: false, sql: 'CREATE UNIQUE INDEX itsa_calculations_calculation ON itsa_calculations(environment, calculation_id)' },
+      { name: 'itsa_calculations_client', unique: false, origin: 'index', columns: ['client_id', 'environment', 'tax_year', 'calculated_at'], partial: false, sql: 'CREATE INDEX itsa_calculations_client ON itsa_calculations(client_id, environment, tax_year, calculated_at)' },
+      { name: 'itsa_calculations_triggered_by', unique: false, origin: 'index', columns: ['triggered_by'], partial: true, sql: 'CREATE INDEX itsa_calculations_triggered_by ON itsa_calculations(triggered_by) WHERE triggered_by IS NOT NULL' }
+    ]
+  },
+  {
     name: 'itsa_obligations',
     strict: true,
     withoutRowid: false,
@@ -2971,6 +3001,24 @@ export interface ItsaBusinessesRow {
   last_seen_at: string
 }
 
+/** A row of `itsa_calculations`. */
+export interface ItsaCalculationsRow {
+  id: number
+  environment: string
+  client_id: number
+  calculation_id: string
+  calculation_type: string
+  tax_year: string
+  requested_by: string
+  triggered_by: number | null
+  calculated_at: string
+  outcome: string | null
+  summary: string | null
+  retrieved_at: string | null
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `itsa_obligations`. */
 export interface ItsaObligationsRow {
   id: number
@@ -3443,6 +3491,7 @@ export interface Tables {
   invoice_lines: InvoiceLinesRow
   invoices: InvoicesRow
   itsa_businesses: ItsaBusinessesRow
+  itsa_calculations: ItsaCalculationsRow
   itsa_obligations: ItsaObligationsRow
   itsa_status: ItsaStatusRow
   licence_keys: LicenceKeysRow
