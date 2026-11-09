@@ -47,8 +47,13 @@
  *               of fed clients amber, or a connection needing reconnecting,
  *               is stale too (§29.8). The notifications are P8.61's.
  *
- * The first connection's history (four 366-day fulfilled windows per VAT
- * client) is P8.60b's.
+ *   history     the first connection's history (P8.60b): an hourly look
+ *               with no client due, and not the first after start, reads
+ *               instead the four 366-day fulfilled windows of the VAT
+ *               clients not yet given them (service.ts historyCalls), the
+ *               lowest priority, at most 50 clients a London day
+ *               (historyDue). A client whose history look ended applied,
+ *               unchanged or held is not read again.
  */
 import { createHash } from 'node:crypto'
 import { addDays, dayOfWeek, instantToLondonDate, londonDateTime, todayInLondon, type CivilDate } from '@shared/domain/dates'
@@ -59,7 +64,7 @@ import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import type { Db } from '../../../db/connection'
 import type { HmrcEnvironment } from '../config'
 import { lastCompletedRun, lastGoodSyncs } from './ledger'
-import type { LookInput, LookResult } from './service'
+import { dueClients, type LookInput, type LookResult } from './service'
 
 /** The job's name in src/main/jobs.ts. */
 export const HMRC_SYNC_JOB = 'integrations.hmrcSync'
@@ -96,6 +101,8 @@ export const RUN_STALE_WORKING_DAYS = 1
 export const RUN_STALE_OPEN_MINUTES = 120
 /** More than this share of fed clients amber is stale too. */
 export const AMBER_SHARE = 0.1
+/** At most this many clients are given their history a London day (§27.5). */
+export const HISTORY_CLIENTS_A_DAY = 50
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
@@ -232,6 +239,41 @@ export function afterFilingDue(db: Db, environment: HmrcEnvironment, now: Date):
 export function firstCheckFor(kind: DeadlineKind, doneOn: CivilDate | null, now: Date): Date | null {
   if (!doneOn) return null
   return afterFilingWindow(kind, doneOn, now)?.firstCheck ?? null
+}
+
+// ── The first connection's history (P8.60b) ─────────────────────────────────
+
+/**
+ * The VAT clients to be given their history in a look now, lowest priority:
+ * authorised for VAT under a connected account, with a valid VAT number and
+ * a good sync behind them, whose history look has not yet ended applied,
+ * unchanged or held; in client order, at most 50 a London day (history
+ * looks started today counted).
+ */
+export function historyDue(db: Db, environment: HmrcEnvironment, now: Date): number[] {
+  const today = todayInLondon(now)
+  const backfills = db
+    .prepare(
+      `SELECT r.client_id AS clientId, r.outcome, s.started_at AS at FROM hmrc_sync_client_results r JOIN hmrc_sync_runs s ON s.id = r.run_id
+       WHERE r.environment = ? AND r.service = 'MTD-VAT' AND s.trigger_kind = 'backfill'`
+    )
+    .all(environment) as Array<{ clientId: number; outcome: string; at: string }>
+  const done = new Set(backfills.filter((b) => b.outcome === 'applied' || b.outcome === 'unchanged' || b.outcome === 'held').map((b) => b.clientId))
+  const room = HISTORY_CLIENTS_A_DAY - new Set(backfills.filter((b) => instantToLondonDate(b.at) === today).map((b) => b.clientId)).size
+  if (room <= 0) return []
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT r.client_id AS clientId, c.vat_number AS vatNumber
+       FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
+       WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state = 'ok' AND k.status = 'connected' AND k.environment = r.environment
+       ORDER BY r.client_id`
+    )
+    .all(environment) as Array<{ clientId: number; vatNumber: string | null }>
+  const good = lastGoodSyncs(db, environment, 'MTD-VAT')
+  return rows
+    .filter((r) => !done.has(r.clientId) && good.has(r.clientId) && vrnForMtd(r.vatNumber).ok)
+    .slice(0, room)
+    .map((r) => r.clientId)
 }
 
 // ── Time the app was open ───────────────────────────────────────────────────
@@ -509,8 +551,15 @@ export class HmrcSyncSchedule {
     this.noteOpenNow()
     const first = !this.firstDone
     const r = await this.run((db, environment) => {
-      const due = afterFilingDue(db, environment, this.now())
-      return first ? { trigger: 'startup', firstLook: this.catchUp, due } : { trigger: 'daily', due }
+      const now = this.now()
+      const due = afterFilingDue(db, environment, now)
+      if (first) return { trigger: 'startup', firstLook: this.catchUp, due }
+      // Nothing else due: the lowest priority, the first connection's history (P8.60b).
+      if (dueClients(db, environment, now, { due }).length === 0) {
+        const history = historyDue(db, environment, now)
+        if (history.length > 0) return { trigger: 'backfill', only: history }
+      }
+      return { trigger: 'daily', due }
     })
     if (first && r !== null) this.firstDone = true
     return r

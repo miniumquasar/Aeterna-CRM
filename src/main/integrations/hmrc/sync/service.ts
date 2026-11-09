@@ -57,7 +57,9 @@
  *               warns; more than 24 hours refuses, and nothing is applied.
  *
  * The schedule (the hourly job, after-filing checks, the catch-up at
- * start) is schedule.ts's (P8.60); the fact source that hands accepted
+ * start, which clients get their history) is schedule.ts's (P8.60, P8.60b);
+ * a `backfill` look reads only the first connection's history windows
+ * (historyCalls), outside the 8 calls a client a day; the fact source that hands accepted
  * obligations to the deadline rules is facts.ts's (P8.59). Shadow mode
  * (§29.4) is P8.63's.
  */
@@ -376,6 +378,31 @@ export function plannedCalls(db: Db, environment: HmrcEnvironment, clientId: num
     .get(clientId, environment) as { points: number; accruing: number } | undefined
   if ((pen !== undefined && (pen.points > 0 || pen.accruing > 0)) || weekly(PENALTIES_PATH)) calls.push({ endpoint: PENALTIES_PATH, send: {}, key: {}, window: null })
   if (weekly(INFORMATION_PATH)) calls.push({ endpoint: INFORMATION_PATH, send: {}, key: {}, window: null })
+  return calls
+}
+
+/** The first connection's history: this many fulfilled-obligation windows per VAT client (§27.5)… */
+export const HISTORY_WINDOWS = 4
+/** …each this many days long, ending the day before the one after it begins. */
+export const HISTORY_WINDOW_DAYS = 366
+
+/**
+ * The first connection's history for one VAT client (§27.5, P8.60b): four
+ * 366-day fulfilled-obligation windows, the 4 years before the daily window
+ * (today − 365 to today), newest first. Each is stored under its own key
+ * (`history=1` to `history=4`), so the daily window's snapshot is never
+ * replaced, and as the daily window ends today and these before it, only the
+ * daily window is read as fetched in full (facts.ts takes the latest; a
+ * `backfill` look stages no open half, so store.ts removes nothing).
+ */
+export function historyCalls(now: Date): PlannedCall[] {
+  const calls: PlannedCall[] = []
+  let to = addDays(addDays(todayInLondon(now), -365), -1)
+  for (let k = 1; k <= HISTORY_WINDOWS; k++) {
+    const from = addDays(to, -(HISTORY_WINDOW_DAYS - 1))
+    calls.push({ endpoint: OBLIGATIONS_PATH, send: { from, to, status: 'F' }, key: { status: 'F', history: String(k) }, window: { from, to } })
+    to = addDays(from, -1)
+  }
   return calls
 }
 
@@ -728,7 +755,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         stopWith('time_limit')
         break
       }
-      let calls = plannedCalls(db, environment, c.clientId, now())
+      let calls = input.trigger === 'backfill' ? historyCalls(now()) : plannedCalls(db, environment, c.clientId, now())
       if (input.trigger !== 'backfill') {
         const room = CLIENT_DAY_CALLS - (spent.get(c.clientId) ?? 0)
         calls = room >= 2 ? calls.slice(0, room) : []

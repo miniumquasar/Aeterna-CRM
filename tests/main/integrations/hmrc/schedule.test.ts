@@ -1,22 +1,25 @@
 /**
  * The HMRC sync's schedule (P8.60; 07 §27.4 the filing grace, §27.5, §26.7,
  * §28 "HMRC is slow to show a filing", §29.8 the staleness alarms; OD-66).
- * The timers, the clock and the look are fakes; HMRC's answers are rows
+ * The first connection's history (P8.60b) runs real looks against a fake
+ * fetch. Elsewhere the timers, the clock and the look are fakes; HMRC's answers are rows
  * written as the store would leave them, every VAT number made up. Nothing
  * here reaches HMRC.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setSetting } from '@main/db/settings'
 import type { Db } from '@main/db/connection'
-import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
+import { INFORMATION_PATH, OBLIGATIONS_PATH, PENALTIES_PATH } from '@main/integrations/hmrc/apis/vat'
 import { saveConnection } from '@main/integrations/hmrc/connections'
 import { FACT_KEYS, HMRC_ACTOR, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
-import { closeRun, noTotals, openRun, writeClientResult, type SyncTrigger } from '@main/integrations/hmrc/sync/ledger'
-import type { LookInput, LookResult } from '@main/integrations/hmrc/sync/service'
+import { callsToday, closeRun, noTotals, openRun, writeClientResult, type SyncTrigger } from '@main/integrations/hmrc/sync/ledger'
+import { HISTORY_WINDOWS, HISTORY_WINDOW_DAYS, historyCalls, runLook, type LookInput, type LookResult, type SyncRequest, type SyncResponse } from '@main/integrations/hmrc/sync/service'
+import { daysBetween } from '@shared/domain/dates'
 import {
   CATCH_UP_AFTER_MS,
   FIRST_LOOK_BASE_MS,
   FIRST_LOOK_SPREAD_MS,
+  HISTORY_CLIENTS_A_DAY,
   HMRC_AFTER_FILING_LISTENER,
   HmrcRefreshTooSoon,
   HmrcSyncSchedule,
@@ -28,6 +31,7 @@ import {
   afterFilingWindow,
   catchUpAtStart,
   firstLookDelayMs,
+  historyDue,
   noteOpen,
   openMinutes,
   openWorkingDaysSince,
@@ -392,5 +396,120 @@ describe('staleness, over time the app was open (§29.8)', () => {
   it('is stale while a connection needs reconnecting', () => {
     db.prepare(`UPDATE hmrc_connections SET status = 'needs_reconnect'`).run()
     expect(staleness(db, 'sandbox', at('2026-11-06T18:00:00Z'))).toMatchObject({ needsReconnect: true, stale: true })
+  })
+})
+
+describe('the first connection’s history (P8.60b; §27.5)', () => {
+  let db: Db
+  let clock: number
+  let calls: SyncRequest[]
+  let connection: number
+
+  const now = (): Date => new Date(clock)
+  const fetch = async (r: SyncRequest): Promise<SyncResponse> => {
+    calls.push(r)
+    clock += 100
+    if (r.endpoint === OBLIGATIONS_PATH) return { body: JSON.stringify({ obligations: [] }) }
+    return { body: r.endpoint === INFORMATION_PATH ? 'null' : r.endpoint === PENALTIES_PATH ? '{}' : JSON.stringify({ liabilities: [], payments: [] }) }
+  }
+  const schedule = (): HmrcSyncSchedule =>
+    new HmrcSyncSchedule({
+      db: () => db,
+      environment: () => 'sandbox',
+      deviceId: () => 'device-1',
+      now,
+      look: (d, environment, input) =>
+        runLook({ db: d, environment, fetch, now, sleep: async (ms) => void (clock += ms), every: () => ({ stop: () => undefined }), pcName: 'PC-1', appVersion: '1.0.0' }, input),
+      after: fakeTimers().after,
+      every: fakeTimers().every
+    })
+  /** A schedule whose first look after start is behind it. */
+  async function started(): Promise<HmrcSyncSchedule> {
+    const s = schedule()
+    await s.tick()
+    return s
+  }
+  function vatClients(n: number): number[] {
+    return Array.from({ length: n }, (_, k) => {
+      const id = addClient(db, { code: `H${String(k + 1).padStart(3, '0')}` })
+      db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(`GB${300000000 + k}`, id)
+      db.prepare(
+        `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since) VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, 'ok', ?)`
+      ).run(id, connection, 'a'.repeat(64), now().toISOString())
+      return id
+    })
+  }
+  const historyKeys = (clientId: number): string[] =>
+    (
+      db.prepare(`SELECT request_key AS k FROM hmrc_snapshots WHERE client_id = ? AND request_key LIKE 'history=%' AND state = 'accepted' ORDER BY request_key`).all(clientId) as Array<{
+        k: string
+      }>
+    ).map((r) => r.k)
+
+  beforeEach(() => {
+    db = createTestDb().db
+    clock = Date.parse('2026-11-09T09:00:00Z')
+    calls = []
+    connection = saveConnection(db, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: now(), connectedBy: 1 }).id
+  })
+
+  it('reads four 366-day fulfilled windows before the daily one, under their own keys, leaving the daily window’s snapshot alone', async () => {
+    const [a] = vatClients(1)
+    const s = await started()
+    const daily = db.prepare(`SELECT id, window_from AS f, window_to AS t FROM hmrc_snapshots WHERE client_id = ? AND request_key = 'status=F' AND state = 'accepted'`).get(a)
+    expect(daily).toMatchObject({ f: '2025-11-09', t: '2026-11-09' })
+    calls = []
+    clock += 30 * 60_000
+    const r = await s.tick()
+    expect(r).toMatchObject({ outcome: 'completed', applied: [a] })
+    expect(calls.map((c) => [c.endpoint, c.query])).toEqual([
+      [OBLIGATIONS_PATH, { from: '2024-11-08', to: '2025-11-08', status: 'F' }],
+      [OBLIGATIONS_PATH, { from: '2023-11-08', to: '2024-11-07', status: 'F' }],
+      [OBLIGATIONS_PATH, { from: '2022-11-07', to: '2023-11-07', status: 'F' }],
+      [OBLIGATIONS_PATH, { from: '2021-11-06', to: '2022-11-06', status: 'F' }]
+    ])
+    expect(historyCalls(now()).every((c) => daysBetween(c.window!.from, c.window!.to) === HISTORY_WINDOW_DAYS - 1)).toBe(true)
+    expect(historyKeys(a)).toEqual(['history=1&status=F', 'history=2&status=F', 'history=3&status=F', 'history=4&status=F'])
+    expect(db.prepare(`SELECT id, window_from AS f, window_to AS t FROM hmrc_snapshots WHERE client_id = ? AND request_key = 'status=F' AND state = 'accepted'`).get(a)).toEqual(daily)
+    // Not counted in the client's 8 calls a day.
+    expect(callsToday(db, 'sandbox', now()).get(a)).toBe(6)
+    // Given once: the next quiet look is an ordinary one.
+    calls = []
+    clock += 60 * 60_000
+    await s.tick()
+    expect(calls).toEqual([])
+    expect(historyDue(db, 'sandbox', now())).toEqual([])
+  })
+
+  it('gives at most 50 clients their history a London day: 51 take two days', async () => {
+    const ids = vatClients(51)
+    const s = await started()
+    clock += 30 * 60_000
+    const first = await s.tick()
+    expect(first?.applied).toHaveLength(HISTORY_CLIENTS_A_DAY)
+    expect(historyDue(db, 'sandbox', now())).toEqual([])
+    // The next day, once everything due has been synced, the last one.
+    clock = Date.parse('2026-11-10T09:00:00Z')
+    await s.tick()
+    expect(historyDue(db, 'sandbox', now())).toEqual([ids[50]])
+    clock += 30 * 60_000
+    const second = await s.tick()
+    expect(second?.applied).toEqual([ids[50]])
+    expect(ids.every((id) => historyKeys(id).length === HISTORY_WINDOWS)).toBe(true)
+  })
+
+  it('reads no history while another client is due, nor at the first look after start', async () => {
+    const [a] = vatClients(1)
+    const s = schedule()
+    await s.tick()
+    expect(calls.every((c) => !('history' in c.query))).toBe(true)
+    expect(historyKeys(a)).toEqual([])
+    // Five hours on, the client is due again: the look syncs it, and its history waits.
+    clock += 5 * 3_600_000
+    calls = []
+    const r = await s.tick()
+    expect(r?.applied).toEqual([a])
+    expect(calls.some((c) => c.query.status === 'O')).toBe(true)
+    expect(historyKeys(a)).toEqual([])
   })
 })
