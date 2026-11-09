@@ -374,6 +374,40 @@ export interface ClientCompaniesHouse {
   canChangeSettings: boolean
 }
 
+/** A watched company with a red flag as last seen, for the Companies House watch screen (07 §16.2). */
+export interface ChFlaggedCompany {
+  client: { id: number; code: string; name: string }
+  /** The client's status in the app ('active', 'dormant', …) and its label. */
+  clientStatus: string
+  clientStatusLabel: string
+  /** The company status the client record holds now, and its label. */
+  clientCompanyStatus: string | null
+  clientCompanyStatusLabel: string | null
+  companyNumber: string
+  companyName: string | null
+  /** The flags in words ('Proposal to strike off', 'Accounts overdue at Companies House', …). */
+  redFlags: string[]
+  /** When the first red-flag change still standing was found; null when none was recorded. */
+  since: string | null
+  checkedAt: string
+}
+
+export interface ChFlaggedQuery {
+  /** Default 300, at most 1,000. */
+  limit?: number
+}
+
+/** A client company the check couldn't find at Companies House. */
+export interface ChNotFoundCompany {
+  client: { id: number; code: string; name: string }
+  /** The company number as the client record holds it. */
+  numberAsHeld: string
+  /** The same number as it was looked up. */
+  companyNumber: string
+  problem: string
+  checkedAt: string
+}
+
 // ── Companies House: settings and the watch ─────────────────────────────────
 
 export interface ChSettings {
@@ -490,6 +524,22 @@ export interface ChUpdatePreview {
 export interface ChApplyInput {
   clientId: number
   fields: ChUpdateFieldId[]
+}
+
+/**
+ * A live client whose record differs from its company as the check last saw
+ * it (OD-27 (a): the check brings in only the company status; the rest goes
+ * through Update from Companies House). Worked out from the stored profile,
+ * with no call to Companies House; the name is left out, as the practice's
+ * own spelling usually stands.
+ */
+export interface ChDifferingClient {
+  client: { id: number; code: string; name: string }
+  companyNumber: string
+  companyName: string
+  /** Only the fields that differ, each with what the record holds and what the register said. */
+  fields: ChUpdateField[]
+  checkedAt: string
 }
 
 export interface ChApplyResult {
@@ -633,6 +683,9 @@ export interface IntegrationsContract extends HmrcContract {
   'companiesHouse.search': ChannelSpec<{ query: string }, CompanySearchResult[]>
   'companiesHouse.company': ChannelSpec<{ companyNumber: string }, CompanyDetail>
   'companiesHouse.changes': ChannelSpec<ChChangesQuery, ChChange[]>
+  'companiesHouse.flagged': ChannelSpec<ChFlaggedQuery, ChFlaggedCompany[]>
+  'companiesHouse.notFoundList': ChannelSpec<void, ChNotFoundCompany[]>
+  'companiesHouse.differing': ChannelSpec<void, ChDifferingClient[]>
   'companiesHouse.forClient': ChannelSpec<{ clientId: number }, ClientCompaniesHouse>
   'companiesHouse.preview': ChannelSpec<{ clientId: number }, ChUpdatePreview>
   'companiesHouse.applyToClient': ChannelSpec<ChApplyInput, ChApplyResult>
@@ -660,6 +713,9 @@ export const integrationsChannels = {
   'companiesHouse.search': { kind: 'read' },
   'companiesHouse.company': { kind: 'read' },
   'companiesHouse.changes': { kind: 'read' },
+  'companiesHouse.flagged': { kind: 'read' },
+  'companiesHouse.notFoundList': { kind: 'read' },
+  'companiesHouse.differing': { kind: 'read' },
   'companiesHouse.forClient': { kind: 'read' },
   'companiesHouse.preview': { kind: 'read' },
   'companiesHouse.applyToClient': { kind: 'write' },

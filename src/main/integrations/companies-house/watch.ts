@@ -11,6 +11,8 @@
  *   recordChanges()       saves changes, each once, raising notifications for red flags
  *   listChanges()         the recent changes a person may see
  *   companyStateFor()     a client company as last seen
+ *   listFlagged()         the watched companies with a red flag as last seen
+ *   listNotFound()        the watched companies the check couldn't find
  *
  * Two sources feed the same list: the daily check of each client company's
  * profile (needs the practice's API key) and the stream (needs a streaming
@@ -19,8 +21,8 @@
  * are marked, for Risk and notifications. The client record's company
  * status follows the register, recorded in the audit log by the app.
  */
-import { CH_CHANGE_CATEGORY_LABELS, companyNumber, isRedStatus, STRIKE_OFF_DETAIL, humanise, type ChChange, type ChChangeCategory, type ChChangesQuery, type ChCompanyState, type CompanyProfile } from '@shared/contracts/integrations'
-import { companyStatusLabel, liveClientsSql } from '@shared/domain/client-status'
+import { CH_CHANGE_CATEGORY_LABELS, companyNumber, type ChFlaggedCompany, type ChFlaggedQuery, type ChNotFoundCompany, isRedStatus, STRIKE_OFF_DETAIL, humanise, type ChChange, type ChChangeCategory, type ChChangesQuery, type ChCompanyState, type CompanyProfile } from '@shared/contracts/integrations'
+import { CLIENT_STATUS_LABELS, companyStatusLabel, isClientStatus, liveClientsSql } from '@shared/domain/client-status'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { raiseIssue, resolveIssue } from '../../access/issues'
@@ -571,4 +573,96 @@ export function watchCounts(db: Db): { companies: number; notFound: number; redF
     if (toCompanyState(r).redFlags.length) redFlags += 1
   }
   return { companies: watched.size, notFound, redFlags }
+}
+
+// ── The watch screen's lists (07 §16.2, §16.4) ───────────────────────────────
+
+/** Changes that raise or clear a red flag as last seen; a clearing one ends the run of flags before it. */
+const FLAG_CATEGORIES = ['status', 'strike_off', 'accounts_overdue', 'confirmation_overdue', 'insolvency'] as const
+
+interface ScopedClientRow {
+  id: number
+  code: string
+  name: string
+  status: string
+  company_status: string | null
+  company_number: string
+}
+
+/**
+ * The live clients this person may see that have a company number
+ * Companies House would recognise, each with the number as looked up and
+ * its state as last seen (null when never checked). A number two clients
+ * share gives a row for each.
+ */
+function scopedCompanies(db: Db, actor: Actor): Array<{ client: ScopedClientRow; number: string; state: CompanyStateRow | null }> {
+  const scope = clientScopeSql(actor, 'c')
+  const clients = db
+    .prepare(
+      `SELECT c.id, c.code, c.name, c.status, c.company_status, c.company_number FROM clients c
+        WHERE c.company_number IS NOT NULL AND trim(c.company_number) <> '' AND ${liveClientsSql('c')} AND ${scope.sql}
+        ORDER BY c.name COLLATE NOCASE, c.id`
+    )
+    .all(...scope.params) as ScopedClientRow[]
+  const states = new Map((db.prepare('SELECT * FROM ch_company_state').all() as CompanyStateRow[]).map((r) => [r.company_number, r]))
+  const out: Array<{ client: ScopedClientRow; number: string; state: CompanyStateRow | null }> = []
+  for (const client of clients) {
+    const number = companyNumber(client.company_number)
+    if (number) out.push({ client, number, state: states.get(number) ?? null })
+  }
+  return out
+}
+
+const clientRef = (c: ScopedClientRow): { id: number; code: string; name: string } => ({ id: c.id, code: c.code, name: c.name })
+
+/** When the red flags still standing were first found: the earliest red-flag change since the last change that cleared one. */
+function flaggedSince(db: Db, number: string): string | null {
+  const categories = FLAG_CATEGORIES.map(() => '?').join(', ')
+  const row = db
+    .prepare(
+      `SELECT MIN(found_at) AS since FROM ch_changes
+        WHERE company_number = ? AND red_flag = 1
+          AND found_at >= coalesce((SELECT MAX(found_at) FROM ch_changes WHERE company_number = ? AND red_flag = 0 AND category IN (${categories})), '')`
+    )
+    .get(number, number, ...FLAG_CATEGORIES) as { since: string | null }
+  return row.since
+}
+
+/**
+ * Every watched company with a red flag as last seen, for the clients this
+ * person may see (managers and partners every client, staff their own):
+ * the client, the company, the flags in words, since when, and the
+ * client's status in the app. A company not found at its last check keeps
+ * the flags it had before. Nothing is stored: a view over ch_company_state.
+ */
+export function listFlagged(db: Db, actor: Actor, query?: ChFlaggedQuery): ChFlaggedCompany[] {
+  const q = (query && typeof query === 'object' ? query : {}) as ChFlaggedQuery
+  if (q.limit !== undefined && !(Number.isInteger(q.limit) && q.limit >= 1 && q.limit <= 1000)) throw invalid('Show 1 to 1,000 companies.', 'limit')
+  const out: ChFlaggedCompany[] = []
+  for (const { client, number, state } of scopedCompanies(db, actor)) {
+    if (out.length >= (q.limit ?? 300)) break
+    if (!state) continue
+    const { redFlags } = toCompanyState(state)
+    if (!redFlags.length) continue
+    out.push({
+      client: clientRef(client),
+      clientStatus: client.status,
+      clientStatusLabel: isClientStatus(client.status) ? CLIENT_STATUS_LABELS[client.status] : client.status,
+      clientCompanyStatus: client.company_status,
+      clientCompanyStatusLabel: companyStatusLabel(client.company_status),
+      companyNumber: number,
+      companyName: state.company_name,
+      redFlags,
+      since: flaggedSince(db, number),
+      checkedAt: state.checked_at
+    })
+  }
+  return out
+}
+
+/** The watched companies the check couldn't find at Companies House, for the clients this person may see, with the number as the client record holds it. */
+export function listNotFound(db: Db, actor: Actor): ChNotFoundCompany[] {
+  return scopedCompanies(db, actor)
+    .filter(({ state }) => state?.problem?.startsWith('Not found'))
+    .map(({ client, number, state }) => ({ client: clientRef(client), numberAsHeld: client.company_number, companyNumber: number, problem: state!.problem!, checkedAt: state!.checked_at }))
 }

@@ -28,6 +28,14 @@
  * client-scoped, for managers and partners only, and both members of staff
  * are refused them. The log rows are written as HmrcClient writes them; the
  * save dialog is a stand-in. Made-up data only; nothing reaches HMRC.
+ *
+ * The Companies House watch screen's two lists (P6.12a) are proved there
+ * too: each row names a client, so both are client-scoped, served to staff
+ * for their own clients and to managers and partners for every client. The
+ * company as last seen is written to ch_company_state as the daily check
+ * writes it; nothing reaches Companies House. So is the list of clients
+ * whose record differs from the register as last seen (P6.14b), from a
+ * stored profile.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -633,5 +641,47 @@ proveClientScoping({
     },
     shows: (r, k) => r.saved && r.path !== null && readFileSync(r.path, 'utf8').includes(clientName(k)),
     minRole: 'manager'
+  }
+})
+
+// ── The Companies House watch's lists (P6.12a) ──────────────────────────────
+
+/** The client given a made-up company number, and that company as the daily check last saw it. */
+function lastSeen(k: ScopeKit, number: string, seen: { status: string | null; accountsOverdue: 0 | 1 | null; problem: string | null }): void {
+  k.db.prepare('UPDATE clients SET company_number = ? WHERE id = ?').run(number, k.clientId)
+  k.db
+    .prepare('INSERT OR REPLACE INTO ch_company_state (company_number, company_name, status, accounts_overdue, checked_at, problem) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(number, 'MADE-UP TRADING LTD', seen.status, seen.accountsOverdue, k.now().toISOString(), seen.problem)
+}
+
+proveClientScoping({
+  'companiesHouse.flagged': {
+    arrange: (k) => {
+      lastSeen(k, '01234567', { status: 'active', accountsOverdue: 1, problem: null })
+      return {}
+    },
+    shows: (rows, k) => rows.some((r) => r.client.id === k.clientId)
+  },
+  'companiesHouse.notFoundList': {
+    arrange: (k) => {
+      lastSeen(k, '09876543', { status: null, accountsOverdue: null, problem: 'Not found at Companies House' })
+      return undefined
+    },
+    shows: (rows, k) => rows.some((r) => r.client.id === k.clientId)
+  }
+})
+
+// ── The clients that differ from the register (P6.14b) ──────────────────────
+
+proveClientScoping({
+  'companiesHouse.differing': {
+    arrange: (k) => {
+      // The record holds no year end; the stored profile gives one, so the client differs.
+      const profile = { company_number: '01234567', company_name: 'MADE-UP TRADING LTD', company_status: 'active', accounts: { accounting_reference_date: { day: '31', month: '03' } } }
+      k.db.prepare('UPDATE clients SET company_number = ?, year_end_month = NULL, year_end_day = NULL WHERE id = ?').run('01234567', k.clientId)
+      k.db.prepare('INSERT OR REPLACE INTO ch_company_state (company_number, company_name, status, checked_at, problem, profile_json) VALUES (?, ?, ?, ?, NULL, ?)').run('01234567', 'MADE-UP TRADING LTD', 'active', k.now().toISOString(), JSON.stringify(profile))
+      return undefined
+    },
+    shows: (rows, k) => rows.some((r) => r.client.id === k.clientId)
   }
 })

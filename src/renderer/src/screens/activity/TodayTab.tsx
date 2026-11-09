@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { keepPreviousData } from '@tanstack/react-query'
-import { Bell, CalendarClock, Landmark, Database, HardDrive, KeyRound, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarClock, Landmark, Database, HardDrive, KeyRound, Radar, type LucideIcon } from 'lucide-react'
 import { ACTIVITY_KIND_LABELS, type ActivityItem, type ActivityKind, type HealthTone } from '@shared/contracts/insights'
 import { addDays, formatInstant, todayInLondon } from '@shared/domain/dates'
 import { roleAtLeast } from '@shared/domain/roles'
@@ -149,7 +149,8 @@ function NeedsAttention(): JSX.Element {
 /**
  * What the Companies House check and stream noticed in the last day, red
  * flags first, each line naming the client; a manager can run the check
- * from here. Says plainly when the check isn't set up.
+ * from here, and open the watch screen with See every change. Says plainly
+ * when the check isn't set up.
  */
 function CompaniesHouseChanges({ manager }: { manager: boolean }): JSX.Element {
   const qc = useQueryClient()
@@ -195,6 +196,14 @@ function CompaniesHouseChanges({ manager }: { manager: boolean }): JSX.Element {
         <ChangesList changes={sorted} showClient limit={12} />
       ) : (
         <p className="text-[13px] text-fg-muted">{s?.apiKey ? 'Nothing changed at Companies House for your clients in the last day.' : 'Once the firm’s Companies House key is added, changes to client companies show here each day.'}</p>
+      )}
+      {/* The footer: the watch screen holds every change, not only the last day's (managers and partners, as its route). */}
+      {manager && (
+        <div className="mt-3 flex justify-end" data-print="hide">
+          <GlassButton size="sm" variant="ghost" icon={Radar} onClick={() => navigate('companiesHouseWatch')} data-testid="today-ch-see-every-change">
+            See every change
+          </GlassButton>
+        </div>
       )}
     </GlassPanel>
   )

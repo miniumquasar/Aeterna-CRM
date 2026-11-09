@@ -4,18 +4,20 @@
  * date, year end and address, each with what the record holds and what the
  * register says), then applying the fields the person chose — recorded in
  * the audit log by that person, and announced so deadlines follow the new
- * year end or status.
+ * year end or status. Also, for the watch screen, which clients' records
+ * differ from their company as the check last saw it (OD-27 (a)).
  */
-import { CH_UPDATE_FIELD_LABELS, companyNumber, isUpdateField, type ChApplyInput, type ChApplyResult, type ChUpdateField, type ChUpdateFieldId, type ChUpdatePreview, type CompanyProfile } from '@shared/contracts/integrations'
-import { companyStatusLabel } from '@shared/domain/client-status'
+import { CH_UPDATE_FIELD_LABELS, companyNumber, isUpdateField, type ChApplyInput, type ChApplyResult, type ChDifferingClient, type ChUpdateField, type ChUpdateFieldId, type ChUpdatePreview, type CompanyProfile } from '@shared/contracts/integrations'
+import { companyStatusLabel, liveClientsSql } from '@shared/domain/client-status'
 import { formatCivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
-import { assertClientAccess } from '../../access/policy'
+import { assertClientAccess, clientScopeSql } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { invalid, notFound } from '../../ipc/errors'
 import { regenerateDeadlines } from '../../records/compliance'
 import { announceClientChange } from '../../records/clients/hooks'
+import { parseProfile } from './client'
 import { registerStatus } from './watch'
 
 interface ClientForUpdate {
@@ -84,6 +86,47 @@ export function previewUpdate(client: ClientForUpdate, profile: CompanyProfile, 
     field('address', addressWords(clientAddress(client)), chAddress, !!chAddress && !same(addressWords(clientAddress(client)), chAddress))
   ]
   return { clientId: client.id, companyNumber: profile.companyNumber, companyName: profile.name, fields, dissolved: profile.status === 'dissolved', fetchedAt }
+}
+
+const CLIENT_COLUMNS = 'c.id, c.name, c.code, c.status, c.company_number, c.company_status, c.incorporation_date, c.year_end_month, c.year_end_day, c.address_line1, c.address_line2, c.town, c.county, c.postcode, c.country'
+
+/**
+ * The live clients this person may see (managers and partners every client,
+ * staff their own) whose record differs from their company as the check
+ * last saw it, with the fields that differ. The stored profile is compared
+ * through the same previewUpdate the dialog uses, so nothing is asked of
+ * Companies House; the name is left out, as the practice's own spelling
+ * usually stands (the dialog doesn't tick it either). A company with no
+ * stored profile has no row. Under OD-27 (a) the check brings in only the
+ * company status; these are what Update from Companies House would offer.
+ */
+export function listDiffering(db: Db, actor: Actor): ChDifferingClient[] {
+  const scope = clientScopeSql(actor, 'c')
+  const clients = db
+    .prepare(
+      `SELECT ${CLIENT_COLUMNS} FROM clients c
+        WHERE c.company_number IS NOT NULL AND trim(c.company_number) <> '' AND ${liveClientsSql('c')} AND ${scope.sql}
+        ORDER BY c.name COLLATE NOCASE, c.id`
+    )
+    .all(...scope.params) as ClientForUpdate[]
+  const stored = db.prepare('SELECT profile_json, checked_at FROM ch_company_state WHERE company_number = ?')
+  const out: ChDifferingClient[] = []
+  for (const client of clients) {
+    const number = companyNumber(client.company_number)
+    if (!number) continue
+    const row = stored.get(number) as { profile_json: string | null; checked_at: string } | undefined
+    if (!row?.profile_json) continue
+    let raw: unknown
+    try {
+      raw = JSON.parse(row.profile_json)
+    } catch {
+      continue
+    }
+    const preview = previewUpdate(client, parseProfile(raw, number), row.checked_at)
+    const fields = preview.fields.filter((f) => f.changes && f.field !== 'name')
+    if (fields.length) out.push({ client: { id: client.id, code: client.code, name: client.name }, companyNumber: number, companyName: preview.companyName, fields, checkedAt: row.checked_at })
+  }
+  return out
 }
 
 /** Applies the chosen fields, recording the change as the person's own; returns what changed and the deadlines re-worked. */

@@ -3,14 +3,16 @@
  * watch.ts): which companies are watched, comparing profiles, stream events,
  * saving each change once with red flags notified, keeping the client's
  * company status in step as the app, companies not found raised as issues,
- * and who sees which changes. No network: profiles and events are made up.
+ * who sees which changes, and the watch screen's lists of red flags,
+ * companies not found and clients whose record differs from the register. No network: profiles and events are made up.
  */
 import { describe, expect, it } from 'vitest'
 import { parseProfile } from '@main/integrations/companies-house/client'
+import { listDiffering } from '@main/integrations/companies-house/preview'
 import type { ChStreamEvent } from '@main/integrations/companies-house/stream'
-import { changesFromEvent, companiesDue, compareProfile, eventCompany, listChanges, readState, recordChanges, recordProblem, recordProfile, stateFromProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
+import { changesFromEvent, companiesDue, compareProfile, eventCompany, listChanges, listFlagged, listNotFound, readState, recordChanges, recordProblem, recordProfile, stateFromProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
 import { addClient } from '../../helpers/db'
-import { NOW, partner, practice, profileFixture, staff, type Practice } from './helpers'
+import { manager, NOW, partner, practice, profileFixture, staff, type Practice } from './helpers'
 
 const profile = (over: Record<string, unknown> = {}) => parseProfile(profileFixture(over), '01234567')
 const state = (over: Record<string, unknown> = {}, at = '2026-10-27T09:00:00.000Z') => stateFromProfile(profile(over), at)
@@ -197,5 +199,136 @@ describe('reading changes', () => {
     expect(listChanges(p.db, partner, { clientId: p.alpha }, NOW)).toHaveLength(1)
     expect(() => listChanges(p.db, partner, { days: 0 }, NOW)).toThrow(/1 to 400/)
     expect(() => listChanges(p.db, partner, { category: 'nonsense' as never }, NOW)).toThrow(/kind of change/)
+  })
+})
+
+describe('the watch screen’s lists', () => {
+  const at = (iso: string): Date => new Date(iso)
+
+  /** Alpha (staff’s) struck off and overdue, Beta in liquidation, a former client’s company flagged, and Delta not found. */
+  async function flaggedPractice(): Promise<Practice & { alpha: number; beta: number; delta: number }> {
+    const p = await withCompanies()
+    const delta = await p.client('Delta Ltd')
+    p.db.prepare("UPDATE clients SET company_number = '9876543' WHERE id = ?").run(delta) // as an import could leave it
+    const watched = watchedCompanies(p.db)
+    recordProfile(p.db, watched.get('01234567')!, profile(), at('2026-10-20T09:00:00Z'))
+    recordProfile(p.db, watched.get('01234567')!, profile({ company_status_detail: 'active-proposal-to-strike-off', confirmation_statement: { next_due: '2026-09-26', overdue: true } }), at('2026-10-25T09:00:00Z'))
+    recordProfile(p.db, watched.get('SC012345')!, parseProfile(profileFixture({ company_number: 'SC012345', company_name: 'BETA LTD', company_status: 'liquidation' }), 'SC012345'), at('2026-10-26T09:00:00Z'), { updateClient: false })
+    // A former client’s company, flagged as last seen, is no longer watched.
+    const gone = p.db.prepare("SELECT id FROM clients WHERE code = 'GONE'").get() as { id: number }
+    recordProfile(p.db, { companyNumber: '07654321', clientId: gone.id, clientName: 'Gone Ltd', assignedTo: null }, parseProfile(profileFixture({ company_number: '07654321', company_status: 'liquidation' }), '07654321'), NOW, { updateClient: false })
+    recordProblem(p.db, watchedCompanies(p.db).get('09876543')!, 'Not found at Companies House', NOW, true)
+    return { ...p, delta }
+  }
+
+  it('lists every watched company with a red flag as last seen, with its flags in words, since when and the client’s status', async () => {
+    const p = await flaggedPractice()
+    const flagged = listFlagged(p.db, partner, {})
+    expect(flagged.map((f) => f.client.name)).toEqual(['Alpha Trading Ltd', 'Beta Ltd'])
+    expect(flagged[0]).toEqual({
+      client: { id: p.alpha, code: expect.any(String), name: 'Alpha Trading Ltd' },
+      clientStatus: 'active',
+      clientStatusLabel: 'Active',
+      clientCompanyStatus: 'active-proposal-to-strike-off',
+      clientCompanyStatusLabel: 'Active proposal to strike off',
+      companyNumber: '01234567',
+      companyName: 'ALPHA TRADING LTD',
+      redFlags: ['Proposal to strike off', 'Confirmation statement overdue at Companies House'],
+      since: '2026-10-25T09:00:00.000Z',
+      checkedAt: '2026-10-25T09:00:00.000Z'
+    })
+    // Found at the first check: since then; the client record not brought in line holds no company status.
+    expect(flagged[1]).toMatchObject({ client: { id: p.beta }, companyNumber: 'SC012345', redFlags: ['In liquidation'], since: '2026-10-26T09:00:00.000Z', clientCompanyStatus: null })
+    expect(listFlagged(p.db, manager)).toHaveLength(2)
+    expect(listFlagged(p.db, partner, { limit: 1 })).toHaveLength(1)
+    expect(() => listFlagged(p.db, partner, { limit: 0 })).toThrow(/1 to 1,000/)
+  })
+
+  it('takes a flag that cleared and came back from when it came back', async () => {
+    const p = await flaggedPractice()
+    const alpha = watchedCompanies(p.db).get('01234567')!
+    recordProfile(p.db, alpha, profile({ confirmation_statement: { next_due: '2027-09-26', overdue: false } }), at('2026-10-26T09:00:00Z'))
+    expect(listFlagged(p.db, partner).find((f) => f.client.id === p.alpha)).toBeUndefined()
+    recordProfile(p.db, alpha, profile({ confirmation_statement: { next_due: '2027-09-26', overdue: true } }), at('2026-10-27T09:00:00Z'))
+    expect(listFlagged(p.db, partner).find((f) => f.client.id === p.alpha)).toMatchObject({ redFlags: ['Confirmation statement overdue at Companies House'], since: '2026-10-27T09:00:00.000Z' })
+  })
+
+  it('lists the companies the check couldn’t find, with the number as the client record holds it', async () => {
+    const p = await flaggedPractice()
+    expect(listNotFound(p.db, partner)).toEqual([
+      { client: { id: p.delta, code: expect.any(String), name: 'Delta Ltd' }, numberAsHeld: '9876543', companyNumber: '09876543', problem: 'Not found at Companies House', checkedAt: NOW.toISOString() }
+    ])
+  })
+
+  it('shows staff only their own clients’ companies', async () => {
+    const p = await flaggedPractice()
+    expect(listFlagged(p.db, staff).map((f) => f.client.id)).toEqual([p.alpha])
+    expect(listNotFound(p.db, staff)).toEqual([])
+    p.db.prepare('UPDATE clients SET assigned_to = ? WHERE id = ?').run(staff.id, p.delta)
+    expect(listNotFound(p.db, staff).map((f) => f.client.id)).toEqual([p.delta])
+  })
+})
+
+describe('clients that differ from the register (OD-27 (a))', () => {
+  /** The client record set to what the register holds for the fixture company, so only what a test changes differs. */
+  function matchRegister(p: Practice, clientId: number, over: Record<string, unknown> = {}): void {
+    const a = parseProfile(profileFixture(), '01234567').registeredOfficeParts
+    const values = { company_status: 'active', incorporation_date: '2015-03-12', year_end_month: 3, year_end_day: 31, address_line1: a.line1, address_line2: a.line2, town: a.town, county: a.county, postcode: a.postcode, country: a.country, ...over }
+    p.db.prepare(`UPDATE clients SET ${Object.keys(values).map((k) => `${k} = @${k}`).join(', ')} WHERE id = @id`).run({ ...values, id: clientId })
+  }
+
+  /** The company as the check last saw it, with its profile stored as the check stores it. */
+  function seen(p: Practice, clientId: number, number: string, over: Record<string, unknown> = {}, raw = true): void {
+    const fixture = profileFixture({ company_number: number, ...over })
+    recordProfile(p.db, { companyNumber: number, clientId, clientName: 'x', assignedTo: null }, parseProfile(fixture, number), NOW, { updateClient: false, raw: raw ? fixture : null })
+  }
+
+  async function differingPractice(): Promise<Practice & { alpha: number; beta: number; delta: number }> {
+    const p = await withCompanies()
+    // Alpha: only the name differs ('Alpha Trading Ltd' against 'ALPHA TRADING LTD' is the same; this spelling isn't).
+    matchRegister(p, p.alpha, { name: 'Alpha Trading Company' })
+    seen(p, p.alpha, '01234567')
+    // Beta: the register moved the year end and the office.
+    matchRegister(p, p.beta)
+    seen(p, p.beta, 'SC012345', { accounts: { accounting_reference_date: { day: '30', month: '06' } }, registered_office_address: { address_line_1: '2 Low Road', locality: 'Glasgow', postal_code: 'G1 1AA' } })
+    // Gone: a former client, different in every way, is left out.
+    const gone = (p.db.prepare("SELECT id FROM clients WHERE code = 'GONE'").get() as { id: number }).id
+    seen(p, gone, '07654321', { date_of_creation: '1999-01-01' })
+    // Delta: differs, but its profile was never stored, so there is nothing to compare.
+    const delta = await p.client('Delta Ltd', { companyNumber: '9876543' })
+    seen(p, delta, '09876543', {}, false)
+    return { ...p, alpha: p.alpha, beta: p.beta, delta }
+  }
+
+  it('lists the live clients whose record differs from the stored profile, field by field, leaving out the name', async () => {
+    const p = await differingPractice()
+    const rows = listDiffering(p.db, partner)
+    expect(rows).toEqual([
+      {
+        client: { id: p.beta, code: expect.any(String), name: 'Beta Ltd' },
+        companyNumber: 'SC012345',
+        companyName: 'ALPHA TRADING LTD',
+        fields: [
+          { field: 'yearEnd', label: 'Year end', from: '31 March', to: '30 June', changes: true },
+          { field: 'address', label: 'Address', from: expect.stringContaining('High Street'), to: '2 Low Road, Glasgow, G1 1AA', changes: true }
+        ],
+        checkedAt: NOW.toISOString()
+      }
+    ])
+    expect(listDiffering(p.db, manager).map((r) => r.client.id)).toEqual([p.beta])
+  })
+
+  it('has no row for a client that matches, or once the record is brought in line', async () => {
+    const p = await differingPractice()
+    matchRegister(p, p.beta, { year_end_month: 6, year_end_day: 30, address_line1: '2 Low Road', address_line2: null, town: 'Glasgow', county: null, postcode: 'G1 1AA', country: null })
+    expect(listDiffering(p.db, partner)).toEqual([])
+  })
+
+  it('shows staff only their own clients', async () => {
+    const p = await differingPractice()
+    expect(listDiffering(p.db, staff)).toEqual([])
+    matchRegister(p, p.alpha, { year_end_month: 12 })
+    expect(listDiffering(p.db, staff).map((r) => [r.client.id, r.fields.map((f) => f.field)])).toEqual([[p.alpha, ['yearEnd']]])
+    expect(listDiffering(p.db, partner).map((r) => r.client.id)).toEqual([p.alpha, p.beta])
   })
 })

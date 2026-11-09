@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `f7be458`; the app's code is as at `45963a1` · **Last recorded pass:** 124, on `f7be458` (the full check of `fix/ch-check-counts`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/ch-watch`, from the integration branch at `733ab4d`; the app's code is as at `034302e` · **Last recorded pass:** 124, on `f7be458` (the full check of `fix/ch-check-counts`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -41,10 +41,10 @@
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
-| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 5 of 27 done |
+| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 15 of 31 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 154 of 200 done |
-| **All** | | **265 of 782 done** |
+| **All** | | **275 of 786 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -183,7 +183,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 265 (226 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 269 (236 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 5 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -4680,7 +4680,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Commit: `fix(integrations): say what the Companies House check updated`
   - Note: The status line names what the last check updated and says both counts when the run's count differs from the companies watched now; tests prove checked equals the companies due at the start (once per number), the two counts in last_run, and older runs reading as 0. Gates on 45963a1: typecheck, lint, npm test 3,257 of 3,257, electron-vite build and smoke pass.
 
-- [ ] P6.12 Query the flagged and not-found companies
+- [x] P6.12 Query the flagged and not-found companies — f7767fa
   - Why: C2.2; 07 §16.2 (Red flags and Not found tabs), §16.4; GAP-16 (red flags have no list)
   - Files: `src/main/integrations/companies-house/watch.ts`, `src/shared/contracts/integrations.ts`, `tests/main/integrations/watch.test.ts`
   - Depends on: P6.11, OD-27 (OD-64 lifts the Phase 2 gate)
@@ -4688,8 +4688,9 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Verify: `npm test -- tests/main/integrations/watch.test.ts tests/contract.test.ts` (passes only once P6.12a is done), `npm run typecheck`, `npm run lint`
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): list flagged and not-found companies`
+  - Note: listFlagged() and listNotFound() in watch.ts with their contract types and the two read channels: flagged companies as last seen (flags in words, since when, client status) and not-found companies with the number as held, live clients only, scoped by clientScopeSql. Gates on 584e225 (with P6.12a, built and ticked together): typecheck, lint, npm test 3,265 of 3,265, electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P6.12a Handle the two watch channels
+- [x] P6.12a Handle the two watch channels — 584e225
   - Why: C2.2a; 07 §16.4, §20 (declaration and handler land together)
   - Files: `src/main/ipc/integrations.ts`, `tests/main/integrations/handlers.test.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P6.12, P1.42, OD-27 (OD-64 lifts the Phase 2 gate)
@@ -4698,6 +4699,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): handle the Companies House watch channels`
   - Note: 07 §20 lists `tests/contract.test.ts`; §33 (applied by C14.6) puts the access-matrix list in its place.
+  - Note: Handlers for companiesHouse.flagged and companiesHouse.notFoundList; handler tests for a manager, a partner and staff scoped to their own clients; both proved client-scoped by a proveClientScoping() fixture in tests/main/access-matrix.test.ts; tests/contract.test.ts unchanged. Gates on 584e225 (with P6.12a, built and ticked together): typecheck, lint, npm test 3,265 of 3,265, electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P6.13 Notify managers when a Companies House check finishes
   - Why: C2.3; 07 §16.3 item 1; GAP-17 (no confirmation after a check)
@@ -4708,7 +4710,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Branch: `feat/ch-check-finished`
   - Commit: `feat(integrations): notify when a Companies House check finishes`
 
-- [ ] P6.14 Add the Companies House watch screen with the Red flags tab
+- [x] P6.14 Add the Companies House watch screen with the Red flags tab — 2b17aa3
   - Why: C2.4; 07 §16.2; GAP-16
   - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/screens/companies-house/WatchScreen.tsx` (new, proposed name), `src/renderer/src/screens/companies-house/useWatch.ts` (new, proposed name)
   - Depends on: P6.12a, OD-27 (OD-64 lifts the Phase 2 gate)
@@ -4716,26 +4718,70 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): add the Companies House watch screen`
+  - Note: split (plan rule 2). "n clients differ from the register" needs a list the renderer can't make: which live clients' records differ from the company as last seen. That is a new query (P6.14a), its channel (P6.14b) and the line on the screen (P6.14c); with the route, the screen and its hook it would have been seven code files.
+  - Note: Route companiesHouseWatch with WatchScreen.tsx drawing useWatch.ts: status line, four tiles, Check every client company now, a Last check line, and the Red flags tab over companiesHouse.flagged with Open client, Update from Companies House and Open Risk; loading, error and empty states. Gates on 2b17aa3: typecheck, lint, npm test 3,266 of 3,266, electron-vite build and smoke (26 routes x Day and Night) pass. The 'n clients differ from the register' line is split into P6.14a-P6.14c (a new query, its channel and the line).
 
-- [ ] P6.15 Add the Changes and Not found tabs
-  - Why: C2.5; 07 §16.2
-  - Files: `src/renderer/src/screens/companies-house/ChangesTab.tsx` (new, proposed name), `src/renderer/src/screens/companies-house/NotFoundTab.tsx` (new, proposed name), `src/renderer/src/screens/companies-house/WatchScreen.tsx`
+- [x] P6.14a List the clients whose record differs from the register as last seen — 9b5726f
+  - Why: OD-27 (a) (07 §16.3: the watch screen shows "n clients differ from the register", the rest applied through *Update from Companies House*); 07 §16.2; split from P6.14 (plan rule 2)
+  - Files: `src/shared/contracts/integrations.ts`, `src/main/integrations/companies-house/preview.ts`, `tests/main/integrations/watch.test.ts`
   - Depends on: P6.14, OD-27 (OD-64 lifts the Phase 2 gate)
-  - Acceptance: Changes lists `ch_changes` newest first with red flags first through the existing `companiesHouse.changes`, with filters for period (today, 7, 30, 90, 365 days), red flags only, category and client, and **Open client**; Not found lists `companiesHouse.notFoundList` with **Open client** (Registers tab) and **Search the register**; empty states "No changes in this period" and "Every client company was found".
+  - Acceptance: `listDiffering(db, actor)` in `preview.ts` returns `ChDifferingClient` rows (client, company number, company name, the differing fields as `ChUpdateField`s, checked at) for every live client the person may see (`clientScopeSql`: managers and partners every client, staff their own) whose company the check last saw with its profile, comparing the record with the stored profile through the same `previewUpdate` the dialog uses, with no call to Companies House; the name is left out (the practice's own spelling usually stands, as in the dialog's default ticks), so a row lists only the company number, company status, incorporation date, year end and address; a client whose company has no stored profile, or that matches, has no row; no channel yet (P6.14b), no migration; tests cover a differing year end and address, a matching client, a name-only difference, a former client and staff scoping.
+  - Verify: `npm test -- tests/main/integrations/watch.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): list the clients that differ from the register`
+  - Note: listDiffering() in preview.ts returns the live clients (scoped by clientScopeSql) whose record differs from the stored profile as last seen, through previewUpdate with no call to Companies House, the name left out; ChDifferingClient in the contract. Gates on 9b5726f: typecheck, lint, npm test 3,269 of 3,269 and electron-vite build pass; no screen changed, so no smoke.
+
+- [x] P6.14b Serve the differing clients on a channel — 6db75f6
+  - Why: OD-27 (a); 07 §16.4, §20 (declaration and handler land together); split from P6.14 (plan rule 2)
+  - Files: `src/shared/contracts/integrations.ts`, `src/main/ipc/integrations.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P6.14a, P1.42
+  - Acceptance: `companiesHouse.differing` (read, `void` → `ChDifferingClient[]`), declared with its contract flag and handled in the same commit through `listDiffering`; classified in the access-matrix list as a client-scoped read and proved by `proveClientScoping()` (staff see their own clients' rows, managers and partners every client); `tests/contract.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): serve the clients that differ from the register`
+  - Note: companiesHouse.differing (read) declared and handled through listDiffering(), proved client-scoped by a proveClientScoping() fixture in tests/main/access-matrix.test.ts; tests/contract.test.ts unchanged. Gates on 6db75f6: typecheck, lint, npm test 3,270 of 3,270 and electron-vite build pass; no screen changed, so no smoke.
+
+- [x] P6.14c Say on the watch screen how many clients differ from the register — f570423
+  - Why: OD-27 (a) (07 §16.3); 07 §16.2; split from P6.14 (plan rule 2)
+  - Files: `src/renderer/src/screens/companies-house/useWatch.ts`, `src/renderer/src/screens/companies-house/WatchScreen.tsx`
+  - Depends on: P6.14b
+  - Acceptance: under the tiles the screen says "n clients differ from the register" (nothing when none), with **Show them** listing each client, the fields that differ, and **Update from Companies House** opening the existing dialog (managers and partners); the list is refreshed when the dialog closes and when `companiesHouse.changed` arrives; every call is in `useWatch.ts`; a failed read of the list says "The clients that differ from the register couldn't be read" without hiding the rest of the screen.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): say how many clients differ from the register`
+  - Note: The watch screen says 'n clients differ from the register' under the tiles, with Show them listing each client's differing fields and Update from Companies House (the existing dialog); read through companiesHouse.differing in useWatch.ts, refreshed after the dialog and on companiesHouse.changed, a failed read shown on its own. Gates on f570423: typecheck, lint, npm test 3,270 of 3,270, electron-vite build and smoke pass; the screen's tests are P6.15a.
+
+- [x] P6.15 Add the Changes and Not found tabs — dcfa30e
+  - Why: C2.5; 07 §16.2
+  - Files: `src/renderer/src/screens/companies-house/ChangesTab.tsx` (new), `src/renderer/src/screens/companies-house/useWatch.ts`, `src/renderer/src/screens/companies-house/WatchScreen.tsx`. Split when built: each tab's calls belong in `useWatch.ts` (`CLAUDE.md`, state separation), a fourth file, so the Not found tab moved to P6.15b.
+  - Depends on: P6.14, OD-27 (OD-64 lifts the Phase 2 gate)
+  - Acceptance: Changes lists `ch_changes` newest first with red flags first through the existing `companiesHouse.changes`, with filters for period (today, 7, 30, 90, 365 days), red flags only, category and client, and **Open client**; empty state "No changes in this period". (The Not found tab is P6.15b.)
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): add the Changes and Not found tabs`
+  - Note: Built the Changes tab of the Companies House watch screen (ChangesTab.tsx, the calls and filters in useWatch.ts): red flags first then newest first, period, red flags only, kind and client filters, Open client, and the empty state. Gates on dcfa30e: typecheck, lint, npm test 3,270 of 3,270, electron-vite build and smoke pass. The Not found tab was split to P6.15b (a fourth file); the tab's tests are P6.15a.
 
-- [ ] P6.15a Test the watch screen and visit every tab in the smoke run
+- [x] P6.15b Add the Not found tab — bf36251
+  - Why: C2.5; 07 §16.2 (split from P6.15: the tab's calls go in `useWatch.ts`, so the three files are the tab, the hook and the screen)
+  - Files: `src/renderer/src/screens/companies-house/NotFoundTab.tsx` (new), `src/renderer/src/screens/companies-house/useWatch.ts`, `src/renderer/src/screens/companies-house/WatchScreen.tsx`
+  - Depends on: P6.15, OD-27 (OD-64 lifts the Phase 2 gate)
+  - Acceptance: Not found lists `companiesHouse.notFoundList` (client, the number as held, the number as looked up, the problem, when checked) with **Open client** (the client file's Registers tab, to fix the number) and **Search the register** (the public Companies House search for the client's name, opened outside the app); empty state "Every client company was found"; loading and error states as the other tabs.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-watch`
+  - Commit: `feat(integrations): add the Not found tab`
+  - Note: Built the Not found tab (NotFoundTab.tsx, its read and actions in useWatch.ts): the number as held and as looked up, Open client on the Registers tab, Search the register outside the app, and the empty state. Gates on bf36251: typecheck, lint, npm test 3,270 of 3,270, electron-vite build and smoke pass. Its tests are P6.15a.
+
+- [x] P6.15a Test the watch screen and visit every tab in the smoke run — 1292a87
   - Why: C2.5a; 07 §16.2
   - Files: `tests/renderer/integrations/watch.test.tsx` (new, proposed name), `e2e/smoke.mjs`
-  - Depends on: P6.15, OD-27 (OD-64 lifts the Phase 2 gate)
+  - Depends on: P6.15, P6.15b, OD-27 (OD-64 lifts the Phase 2 gate)
   - Acceptance: tests cover each tab's rows, empty, error and loading states and the row actions; the smoke run reaches `main[data-route] h1` on `companiesHouseWatch` and opens every tab.
   - Verify: `npm test -- tests/renderer/integrations/watch.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-watch`
   - Commit: `test(integrations): cover the Companies House watch screen`
+  - Note: Added tests/renderer/integrations/watch.test.tsx (17 tests: the status line, tiles and Check now, the differing clients, and each tab's rows, empty, error and loading states and row actions, staff without write actions) and a smoke step that opens companiesHouseWatch and clicks every tab with a screenshot each. Gates on 1292a87: typecheck, lint, npm test 3,287 of 3,287, electron-vite build and smoke pass.
 
-- [ ] P6.16 Link to the watch screen from Settings, Today and Go to…
+- [x] P6.16 Link to the watch screen from Settings, Today and Go to… — 034302e
   - Why: C2.6; 07 §16.2 (entry points)
   - Files: `src/renderer/src/screens/settings/CompaniesHouseSection.tsx`, `src/renderer/src/screens/activity/TodayTab.tsx`, `src/renderer/src/navigation/routes.ts`
   - Depends on: P6.14, OD-27 (OD-64 lifts the Phase 2 gate)
@@ -4743,6 +4789,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-watch`
   - Commit: `feat(integrations): link to the Companies House watch screen`
+  - Note: Settings → Companies House's Red flags and Not found tiles are buttons to the watch screen, with See the red flags under the status line; Activity → Today's Companies House panel has a See every change footer; Go to… finds the screen by keywords (red flags, company check, company register, watch, not found, changes). The links show to managers and partners only, as the route's minimum role. Both tiles open the screen on its default Red flags tab: opening Not found on its own tab needs a route parameter read in useWatch.ts, a fourth file. Gates on 034302e: typecheck, lint, npm test 3,287 of 3,287, electron-vite build and smoke pass.
 
 - [ ] P6.17 Toast when a Companies House check finishes
   - Why: C2.7; 07 §16.3 item 2; GAP-17; a state fix (07 §20: the start already toasts)
