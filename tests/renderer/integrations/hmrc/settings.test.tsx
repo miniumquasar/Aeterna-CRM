@@ -3,13 +3,14 @@
  * Settings → HMRC with a fake main process (07 §30.1): the section is listed
  * for managers and partners, and draws its loading, empty, error and
  * connected states; a partner connects with the agent reference number they
- * type. Made-up data only, and never a call to HMRC.
+ * type, and pastes in the HMRC block that came with the licence key. Made-up
+ * data only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { roleAtLeast, type Role } from '@shared/domain/roles'
-import { HMRC_CONNECT_NOTICE, type HmrcConnectionInfo, type HmrcConnectionStatus, type HmrcSettingsInfo } from '@shared/contracts/hmrc'
+import { HMRC_CONNECT_NOTICE, type HmrcConnectionInfo, type HmrcConnectionStatus, type HmrcLicenceSecretResult, type HmrcSettingsInfo } from '@shared/contracts/hmrc'
 import HmrcSection from '@renderer/screens/settings/HmrcSection'
 import { SETTINGS_SECTIONS } from '@renderer/screens/settings/sections'
 import { Toaster } from '@renderer/components/ui'
@@ -118,5 +119,68 @@ describe('the HMRC section in Settings', () => {
     await user.click(screen.getByTestId('hmrc-connect'))
     await waitFor(() => expect(callsTo(fake, 'hmrcConnection.connect')).toEqual([{ arn: 'XARN1234567' }]))
     expect(await screen.findByText('Connected to HMRC')).toBeTruthy()
+  })
+
+  describe('the HMRC block that came with the licence key', () => {
+    const BLOCK = 'AETERNA-HMRC-BLOCK made-up-text'
+    const taken = (outcome: HmrcLicenceSecretResult['outcome']): HmrcLicenceSecretResult => ({ outcome, generation: 3, settings })
+
+    function renderSection(table: Record<string, Answer>): ReturnType<typeof installBridge> {
+      const fake = bridge({ 'hmrcConnection.status': () => ok(status()), ...table })
+      renderWithApp(
+        <>
+          <HmrcSection />
+          <Toaster />
+        </>
+      )
+      return fake
+    }
+
+    async function pasteAndSave(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+      await user.click(await screen.findByTestId('hmrc-enter-block'))
+      await user.type(screen.getByTestId('hmrc-block'), BLOCK)
+      await user.click(screen.getByTestId('hmrc-save-block'))
+    }
+
+    it('takes a partner’s block in, says so with its generation, and empties the box', async () => {
+      const fake = renderSection({ 'hmrcConnection.enterLicenceSecret': () => ok(taken('replaced')) })
+      const user = userEvent.setup()
+      await pasteAndSave(user)
+      await waitFor(() => expect(callsTo(fake, 'hmrcConnection.enterLicenceSecret')).toEqual([{ block: BLOCK }]))
+      expect(await screen.findByText('The HMRC secret is taken in')).toBeTruthy()
+      expect(screen.getByText(/generation 3/)).toBeTruthy()
+      expect(screen.queryByTestId('hmrc-block')).toBeNull()
+      await user.click(screen.getByTestId('hmrc-enter-block'))
+      expect((screen.getByTestId('hmrc-block') as HTMLTextAreaElement).value).toBe('')
+    })
+
+    it('says when the block is already in use', async () => {
+      renderSection({ 'hmrcConnection.enterLicenceSecret': () => ok(taken('same')) })
+      await pasteAndSave(userEvent.setup())
+      expect(await screen.findByText('This HMRC block is already in use')).toBeTruthy()
+      expect(screen.queryByTestId('hmrc-block')).toBeNull()
+    })
+
+    it('shows a refusal’s sentence under the box, and keeps what was pasted', async () => {
+      const sentence = 'This HMRC block was made for another licence key.'
+      renderSection({ 'hmrcConnection.enterLicenceSecret': () => refuse('invalid', sentence, 'block') })
+      await pasteAndSave(userEvent.setup())
+      expect(await screen.findByText(sentence)).toBeTruthy()
+      const box = screen.getByTestId('hmrc-block') as HTMLTextAreaElement
+      expect(box.value).toBe(BLOCK)
+      expect(box.getAttribute('aria-invalid')).toBe('true')
+    })
+
+    it('gives a manager the read-only line and no box', async () => {
+      installBridge({
+        'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+        'hmrcConnection.settings': () => ok({ ...settings, canChange: false }),
+        'hmrcConnection.status': () => ok(status({ canConnect: false }))
+      })
+      renderWithApp(<HmrcSection />)
+      expect(await screen.findByText('Supplied with your licence. They can’t be changed here.')).toBeTruthy()
+      expect(screen.queryByTestId('hmrc-enter-block')).toBeNull()
+      expect(screen.queryByTestId('hmrc-block')).toBeNull()
+    })
   })
 })
