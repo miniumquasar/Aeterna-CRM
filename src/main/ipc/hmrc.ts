@@ -256,6 +256,7 @@ import { applyHmrcSuggestion, confirmPreviewedIdentity, previewHmrcIdentity, pre
 import { hmrcPlatform } from '../integrations/hmrc/platform'
 import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcRefreshTooSoon, HmrcSyncSchedule, lastRefresh, REFRESH_EVERY_MS, staleness, type ScheduleDeps } from '../integrations/hmrc/sync/schedule'
 import { hmrcSyncFetch, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
+import { emit } from '../events'
 import { pilotClients, previewFeedChange, readFeedSetting, setFeed, setPilot, signOffsThatCount, type FactOptions } from '../integrations/hmrc/sync/facts'
 import {
   acceptHeld,
@@ -1209,7 +1210,14 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
             return () => powerMonitor?.off('resume', listener)
           },
           pcName: thisComputer().pc,
-          appVersion: runtimeInfo().version
+          appVersion: runtimeInfo().version,
+          progress: (p) => {
+            try {
+              emit('hmrcSync.progressed', p)
+            } catch {
+              // The window may be closing.
+            }
+          }
         },
         input
       ))
@@ -1441,7 +1449,8 @@ const findingInfo = (ref: (id: number) => HmrcClientRef, f: InvariantFinding): H
 
 export function registerHmrcHandlers(): void {
   // HMRC's obligations reach the deadline rules only through compliance's fact source registry (07 §27.1, P8.59); a packaged build never takes the sandbox's.
-  registerHmrcDeadlineFacts({ packaged: () => !isDevelopment() })
+  // A plan the breaker holds for another trigger goes to the ledger with this PC's name and the app's version, as a look's run does (P8.61c).
+  registerHmrcDeadlineFacts({ packaged: () => !isDevelopment(), pcName: () => thisComputer().pc, appVersion: () => runtimeInfo().version })
   // The sync's schedule (07 §27.5, OD-66, P8.60): the hourly job, and compliance's filed listener waking it for the after-filing check.
   registerJob({
     name: HMRC_SYNC_JOB,

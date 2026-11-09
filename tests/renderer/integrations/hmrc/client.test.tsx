@@ -3,15 +3,25 @@
  * The client file's HMRC tab and its Request authorisation dialog with a
  * fake main process (07 §30.2, §30.4): the tab draws its not connected, not
  * authorised and authorised states, and the dialog walks from the service to
- * the client's link, or to HMRC's refusal as a sentence. Made-up data only,
- * and never a call to HMRC.
+ * the client's link, or to HMRC's refusal as a sentence. The identity
+ * confirmation sits under the authorisation and HMRC's suggestions open the
+ * VAT section (C10.12): held until the business is confirmed, then applied
+ * one at a time. Made-up data only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HMRC_AUTHORISATION_TEMPLATE, fillMergeFields, type MergeInput, type MergeResult } from '@shared/contracts/comms'
 import type { CivilDate } from '@shared/domain/dates'
-import type { HmrcAuthorisationRequestInfo, HmrcClientAuthorisation, HmrcRelationshipInfo, HmrcRequestAuthorisationResult } from '@shared/contracts/hmrc'
+import type {
+  HmrcAuthorisationRequestInfo,
+  HmrcClientAuthorisation,
+  HmrcClientIdentity,
+  HmrcClientSuggestions,
+  HmrcRelationshipInfo,
+  HmrcRequestAuthorisationResult,
+  HmrcSuggestionInfo
+} from '@shared/contracts/hmrc'
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
 import { CLIENT_FILE_TABS } from '@renderer/screens/clients/clientFileTabs'
 import { Toaster } from '@renderer/components/ui'
@@ -307,5 +317,120 @@ describe('emailing the client’s link', () => {
     expect(screen.getByText('There’s no template called hmrc_authorisation_request.')).toBeTruthy()
     expect(open).not.toHaveBeenCalled()
     expect(screen.getByTestId('hmrc-request-result')).toBeTruthy()
+  })
+})
+
+describe('the identity confirmation and HMRC’s suggestions on the tab', () => {
+  const STAGGER: HmrcSuggestionInfo = {
+    id: 'vatStagger',
+    label: 'VAT periods',
+    kind: 'change',
+    problem: 'vat_stagger_conflict',
+    from: 'Stagger 2 (periods ending May, Aug, Nov, Feb)',
+    to: 'Stagger 1 (periods ending Apr, Jul, Oct, Jan)',
+    message: 'HMRC’s VAT periods end in April, July, October and January.',
+    action: 'Set VAT periods to stagger 1',
+    value: 1,
+    reminder: null
+  }
+  const REGISTERED: HmrcSuggestionInfo = {
+    id: 'vatRegisteredOn',
+    label: 'VAT registration date',
+    kind: 'fill',
+    problem: null,
+    from: null,
+    to: '1 April 2020',
+    message: 'HMRC holds a VAT registration date the record leaves blank.',
+    action: 'Set the registration date',
+    value: '2020-04-01',
+    reminder: null
+  }
+
+  function identity(over: Partial<HmrcClientIdentity> = {}): HmrcClientIdentity {
+    return {
+      environment: 'sandbox',
+      clientId: 1,
+      clientName: 'Alder Bakeries Ltd (ALD001)',
+      hmrcBusinessName: 'ALDER BAKERIES LIMITED',
+      seenAt: '2026-11-09T10:00:00.000Z',
+      namesMatch: true,
+      confirmed: false,
+      confirmedAt: null,
+      canConfirm: true,
+      reason: null,
+      ...over
+    }
+  }
+
+  function suggestions(over: Partial<HmrcClientSuggestions> = {}): HmrcClientSuggestions {
+    return { environment: 'sandbox', clientId: 1, identityConfirmed: false, suggestions: [STAGGER, REGISTERED], ...over }
+  }
+
+  it('draws the identity under the authorisation and the suggestions first in the VAT section', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation()), 'hmrcSync.identity': () => ok(identity()), 'hmrcSync.suggestions': () => ok(suggestions()) })
+    renderTab()
+    const card = await screen.findByTestId('client-hmrc-identity')
+    const authorisationCard = await screen.findByTestId('client-hmrc-authorisation')
+    expect(authorisationCard.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const vat = screen.getByTestId('client-vat')
+    const first = await within(vat).findByTestId('client-hmrc-suggestions')
+    expect(vat.firstElementChild).toBe(first)
+    expect(card.compareDocumentPosition(vat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('holds the suggestions until the business is confirmed, then applies one and drops it from the list', async () => {
+    let confirmed = false
+    let current = suggestions()
+    const fake = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation()),
+      'hmrcSync.identity': () => ok(identity({ confirmed, confirmedAt: confirmed ? '2026-11-09T11:00:00.000Z' : null })),
+      'hmrcSync.suggestions': () => ok(current),
+      'hmrcSync.confirmIdentity': () => {
+        confirmed = true
+        current = suggestions({ identityConfirmed: true })
+        return ok(identity({ confirmed: true, confirmedAt: '2026-11-09T11:00:00.000Z' }))
+      },
+      'hmrcSync.applySuggestion': () => {
+        current = suggestions({ identityConfirmed: true, suggestions: [REGISTERED] })
+        return ok(current)
+      }
+    })
+    const user = userEvent.setup()
+    renderTab()
+    const card = within(await screen.findByTestId('client-hmrc-identity'))
+    expect(card.getByTestId('client-hmrc-identity-hmrc').textContent).toContain('ALDER BAKERIES LIMITED')
+    expect(await screen.findByTestId('client-hmrc-suggestions-locked')).toBeTruthy()
+    const apply = (await screen.findByRole('button', { name: 'Set VAT periods to stagger 1' })) as HTMLButtonElement
+    expect(apply.disabled).toBe(true)
+
+    await user.click(card.getByRole('button', { name: 'This is the client' }))
+    expect(callsTo(fake, 'hmrcSync.confirmIdentity')).toEqual([{ clientId: 1, businessName: 'ALDER BAKERIES LIMITED' }])
+    expect(await screen.findByTestId('client-hmrc-identity-confirmed')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByTestId('client-hmrc-suggestions-locked')).toBeNull())
+
+    await user.click(screen.getByRole('button', { name: 'Set VAT periods to stagger 1' }))
+    expect(callsTo(fake, 'hmrcSync.applySuggestion')).toEqual([{ clientId: 1, id: 'vatStagger', value: 1 }])
+    await waitFor(() => expect(screen.queryByTestId('client-hmrc-suggestion-vatStagger')).toBeNull())
+    expect(screen.getByTestId('client-hmrc-suggestion-vatRegisteredOn')).toBeTruthy()
+    expect(await screen.findByText('Applied from HMRC')).toBeTruthy()
+  })
+
+  it('shows staff on their own client both, with the reason they can’t confirm', async () => {
+    const reason = 'A manager or partner confirms the client’s identity.'
+    bridge(
+      {
+        'hmrcAgent.authorisation': () => ok(authorisation({ canDeauthorise: false })),
+        'hmrcSync.identity': () => ok(identity({ canConfirm: false, reason })),
+        'hmrcSync.suggestions': () => ok(suggestions())
+      },
+      STAFF
+    )
+    renderTab()
+    const card = within(await screen.findByTestId('client-hmrc-identity'))
+    expect(card.getByText('ALDER BAKERIES LIMITED')).toBeTruthy()
+    expect(card.getByTestId('client-hmrc-identity-reason').textContent).toBe(reason)
+    expect(card.queryByRole('button', { name: 'This is the client' })).toBeNull()
+    expect(await screen.findByTestId('client-hmrc-suggestion-vatStagger')).toBeTruthy()
+    expect(screen.getByTestId('client-hmrc-suggestions-locked')).toBeTruthy()
   })
 })

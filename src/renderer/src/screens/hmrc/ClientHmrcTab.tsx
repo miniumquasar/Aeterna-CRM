@@ -4,16 +4,23 @@
  * A thin container (CLAUDE.md, State Separation): the state and actions are
  * useClientHmrc()'s and the drawing is AuthorisationView's; the Request
  * authorisation dialog (07 §30.4) opens on its requestTarget, with
- * useRequestAuthorisation() behind RequestAuthorisationDialog. Below it, the
- * VAT section (07 §30.2): useClientVat() with the visual-only
- * ObligationsView, LiabilitiesPaymentsView and PenaltiesView, and the VAT
- * return dialog (07 §30.3) on its returnFor, opened by Prepare VAT return….
+ * useRequestAuthorisation() behind RequestAuthorisationDialog. Under it, the
+ * identity confirmation (07 §30.2 *Identity*, §27.1): useHmrcIdentity()'s
+ * identity drawn by IdentityView. Below that, the VAT section (07 §30.2):
+ * first HMRC's suggestions for the client's file (useHmrcIdentity()'s
+ * suggestions drawn by SuggestionsView, §27.3), then useClientVat() with the
+ * visual-only ObligationsView, LiabilitiesPaymentsView and PenaltiesView, and
+ * the VAT return dialog (07 §30.3) on its returnFor, opened by Prepare VAT
+ * return…. The tab keeps no state of its own.
  * Owned by the integrations domain.
  */
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
 import { AuthorisationView } from './client/AuthorisationView'
+import { IdentityView } from './client/IdentityView'
 import { RequestAuthorisationDialog } from './client/RequestAuthorisationDialog'
+import { SuggestionsView } from './client/SuggestionsView'
 import { useClientHmrc } from './client/useClientHmrc'
+import { useHmrcIdentity } from './client/useHmrcIdentity'
 import { useRequestAuthorisation, type UseRequestAuthorisationArgs } from './client/useRequestAuthorisation'
 import { LiabilitiesPaymentsView } from './vat/LiabilitiesPaymentsView'
 import { ObligationsView } from './vat/ObligationsView'
@@ -24,10 +31,15 @@ import { useClientVat } from './vat/useClientVat'
 export default function ClientHmrcTab({ clientId }: ClientFileTabProps): JSX.Element {
   const s = useClientHmrc(clientId)
   const vat = useClientVat(clientId)
+  const hmrc = useHmrcIdentity(clientId)
   return (
     <>
       <AuthorisationView {...s} />
+      <div className="mt-4">
+        <IdentityView {...hmrc.identity} />
+      </div>
       <section className="mt-4 flex flex-col gap-4" aria-label="VAT" data-testid="client-vat">
+        <SuggestionsView {...hmrc.suggestions} />
         <ObligationsView {...vat} />
         <LiabilitiesPaymentsView {...vat} />
         <PenaltiesView {...(vat.state === 'ready' ? vat.penalties : vat)} />

@@ -116,8 +116,14 @@ describe('Risk’s filters', () => {
   })
 
   it('says which sources haven’t registered yet', () => {
-    expect(unchecked(['deadlines', 'fees'])).toEqual(['Companies House red flags from the daily check', 'expired or expiring agent authorisations'])
-    expect(unchecked(['deadlines', 'companiesHouse', 'authorisations'])).toEqual([])
+    expect(unchecked(['deadlines', 'fees'])).toEqual([
+      'Companies House red flags from the daily check',
+      'expired or expiring agent authorisations',
+      'HMRC penalty points, overdue VAT and lost authorisations'
+    ])
+    expect(unchecked(['deadlines', 'companiesHouse', 'authorisations'])).toEqual(['HMRC penalty points, overdue VAT and lost authorisations'])
+    expect(unchecked(['deadlines', 'companiesHouse', 'authorisations', 'hmrc'])).toEqual([])
+    expect(unchecked(['hmrc'])).not.toContain('HMRC penalty points, overdue VAT and lost authorisations')
   })
 })
 
