@@ -793,6 +793,8 @@ The same list is in code, `EGRESS` in `src/main/app/egress.ts` (P2.7): one entry
 
 The app makes no other outbound calls. Ollama itself downloads models from its own registry when the app asks it to pull (`/api/pull`, `ollama.ts:173-174`); that traffic is Ollama's, not the app's.
 
+**Not a destination: the bank-holiday list (P8.41a).** The filing grace of a VAT return (07 §27.4) counts working days with England and Wales bank holidays skipped. The list is GOV.UK's `england-and-wales` division of `https://www.gov.uk/bank-holidays.json`, copied into `src/shared/domain/bank-holidays.ts` (`isEnglandWalesBankHoliday`, `BANK_HOLIDAYS_LISTED_UNTIL`) and refreshed by hand at each release (`docs/RELEASING.md` §1); the app never fetches it, so it has no row above. `src/main/integrations/hmrc/vat-return.ts` takes it as an input: `filingGraceEnds`, `submissionBlock` and `VatReturnDeps.isBankHoliday` default to `isEnglandWalesBankHoliday`, and a caller may pass its own. For a date past the list only weekends are skipped; a grace that then ends a day early never sends a return twice, because HMRC's `DUPLICATE_SUBMISSION` is read as filed (P8.41).
+
 ### 10.2 Companies House REST
 
 - Endpoints used: `/search/companies` (`items_per_page` ≤ 100), `/company/{n}`, `/company/{n}/officers`, `/company/{n}/persons-with-significant-control`, `/company/{n}/filing-history` (`client.ts:381-425`).
