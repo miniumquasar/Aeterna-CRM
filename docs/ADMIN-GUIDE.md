@@ -1,6 +1,6 @@
 # AETERNA CRM — admin guide
 
-For the partner or manager who looks after the practice's installation: people and roles, backups and the recovery sheet, the vault, the licence, email, the Companies House key, security and moving to a new computer. Everyday use is in [USER-GUIDE.md](USER-GUIDE.md); installing and upgrading in [INSTALLING.md](INSTALLING.md).
+For the partner or manager who looks after the practice's installation: people and roles, backups and the recovery sheet, the vault, the licence, email, the Companies House key, the HMRC connection, security and moving to a new computer. Everyday use is in [USER-GUIDE.md](USER-GUIDE.md); installing and upgrading in [INSTALLING.md](INSTALLING.md); the HMRC connection in full in [HMRC.md](HMRC.md).
 
 ## 1. Roles
 
@@ -76,6 +76,10 @@ Settings → Companies House → paste the key → *Check and save*. The app tri
 - To withdraw a key: on the Companies House developer site, open the application → the key → **Delete**; then enter a new one in Settings.
 - Companies House's terms: <https://developer.company-information.service.gov.uk/terms-and-conditions>.
 
+## 7a. The HMRC connection — Settings → HMRC (managers see it; partners change it)
+
+A partner connects the practice's agent services account to HMRC once, in the PC's own browser, with their password entered again; the free trial connects to HMRC's sandbox only, and HMRC's live service needs the licence key and the HMRC block that comes with it, pasted into Settings → HMRC. Settings → HMRC also holds whether HMRC may update deadlines (shadow mode, the pilot, every client), held changes, the sync's report and coverage, diagnostics and the API log. Who may do what, the owner's actions with HMRC and what to do when something goes wrong are in [HMRC.md](HMRC.md).
+
 ## 8. Security — the practice → Security
 
 The sentence at the top says whether everything is in order; the tiles show the database's health, backups, the recovery sheet, the vault, the licence, the audit log's seals and recent sign-ins. The audit log keeps every change to a record with who made it and the values before and after; it is hash-chained, so a change made outside the app shows up here. Partners and managers can filter and export it.
@@ -85,7 +89,7 @@ What protects the data:
 - The database is encrypted (SQLCipher, AES-256). The key is in a file beside it, readable by anyone signed in to that Windows account, so a locked office, a locked computer and a Windows password for each person matter.
 - NI numbers, authentication codes and ID document numbers are sealed again inside the database with a key derived from the database key.
 - The installed app checks its own code at every start and refuses to run if it has been changed; it can't be used to run other code, and no debugger can be attached to it.
-- Nothing leaves the computer except what you turn on: Companies House look-ups, email through a provider you set up, and the assistant's one-off download. The spelling checker's dictionary ships with the app, so even that never goes online.
+- Nothing leaves the computer except what you turn on: Companies House look-ups, the HMRC connection ([HMRC.md](HMRC.md)), email through a provider you set up, and the assistant's one-off download. The spelling checker's dictionary ships with the app, so even that never goes online.
 
 ## 9. Data issues and onboarding gaps
 
@@ -95,7 +99,7 @@ Data issues (a reference that fails its check, an import finding, an AML check o
 
 1. Make a backup on the old computer onto a drive you can carry, and have the recovery sheet to hand.
 2. Install AETERNA CRM on the new computer and choose *Restore from a backup* on the setup wizard's first screen. Point it at the backup and type the key from the sheet.
-3. Enter the licence key, the Companies House key (if the backup is older than the key) and the email provider's details if any.
+3. Enter the licence key (and paste its HMRC block in Settings → HMRC), the Companies House key (if the backup is older than the key) and the email provider's details if any. HMRC's sign-in is kept on each PC, so a partner connects to HMRC again on the new one ([HMRC.md](HMRC.md) §2).
 4. Once the new computer is working, uninstall from the old one and tick *Also remove my data*.
 
 ## 11. Getting help
