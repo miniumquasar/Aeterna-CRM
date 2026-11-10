@@ -9,9 +9,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { recordChange } from '../../../../src/main/access/audit'
 import { openDatabase, type Db } from '../../../../src/main/db/connection'
 import { migrate } from '../../../../src/main/db/migrate'
 import { MIGRATIONS } from '../../../../src/main/db/migrations'
+import { regenerateDeadlines } from '../../../../src/main/records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH } from '../../../../src/main/integrations/hmrc/apis/vat'
 import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
@@ -23,6 +25,7 @@ import {
   BUSY_MESSAGE,
   CLOCK_MESSAGE,
   CONNECTOR_GONE_MESSAGE,
+  RECEIPT_MISSING_KIND,
   CLOCK_WARNING,
   HEALTH_KIND,
   LEASE_MESSAGE,
@@ -38,6 +41,9 @@ import {
   refusalIssueKey,
   rejectedIssueKey,
   rejectedIssueTitle,
+  receiptMissingIssueKey,
+  receiptMissingTitle,
+  restoredBackupDay,
   runLook,
   type SyncDeps,
   type SyncRequest,
@@ -740,6 +746,85 @@ describe('HMRC refusing the VAT number (P8.65e; 07 §27.4, §29.9)', () => {
       { dedupe_key: refusalIssueKey(a, 'insolvent'), kind: 'hmrc_insolvent', status: 'resolved' },
       { dedupe_key: refusalIssueKey(a, 'not_found'), kind: 'hmrc_not_found', status: 'open' }
     ])
+  })
+})
+
+describe('§28: receipts missing after a backup is restored (P8.65h)', () => {
+  const DAY = 86_400_000
+  /** What restore.ts writes into the restored database: the backup's own date. */
+  const restored = (made: string): void =>
+    void recordChange(db, { kind: 'system', name: 'Restore' }, { action: 'backup.restore', entity: 'backup', summary: 'Restored a backup', after: { backup_made: made } }, now())
+  const receiptIssues = (id: number): Array<{ dedupe_key: string; status: string; title: string; entity: string | null }> =>
+    db.prepare('SELECT dedupe_key, status, title, entity FROM data_issues WHERE client_id = ? AND kind = ? ORDER BY id').all(id, RECEIPT_MISSING_KIND) as Array<{
+      dedupe_key: string
+      status: string
+      title: string
+      entity: string | null
+    }>
+  /** An accepted return here for the client's fulfilled obligation. */
+  const filedHere = (id: number): void => {
+    const o = db.prepare("SELECT id FROM vat_obligations WHERE client_id = ? AND status = 'fulfilled'").get(id) as { id: number }
+    const at = now().toISOString()
+    db.prepare(
+      `INSERT INTO vat_returns (environment, client_id, obligation_id, box1_pence, box2_pence, box3_pence, box4_pence, box5_pence, box6_pence, box7_pence, box8_pence, box9_pence,
+         payload_sha256, declaration_version, confirmed_by, confirmed_at, client_approved_on, client_approval_method, state, processed_at, created_at, updated_at)
+       VALUES ('sandbox', ?, ?, 10000, 0, 10000, 4000, 6000, 50000, 20000, 0, 0, ?, 'v1', 1, ?, '2026-08-30', 'Email', 'accepted', ?, ?, ?)`
+    ).run(id, o.id, 'a'.repeat(64), at, at, at, at)
+  }
+
+  it('a database never restored raises nothing', async () => {
+    clients = addVatClients(1)
+    expect(restoredBackupDay(db)).toBeNull()
+    await runLook(deps(), { trigger: 'startup' })
+    expect(receiptIssues(clients[0])).toEqual([])
+  })
+
+  it('a return HMRC received after the backup was made: one issue, kept once over looks, resolved once its accepted return is stored', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    // The backup was made on 20 Aug 2026; HMRC received the return for the period to 31 Jul on 1 Sep.
+    restored('2026-08-20T09:00:00.000Z')
+    expect(restoredBackupDay(db)).toBe('2026-08-20')
+    const before = (await runLook(deps(), { trigger: 'startup' })).outcome
+    expect(before).toBe('completed')
+    const title = receiptMissingTitle('2026-07-31', '2026-09-01')
+    expect(title).toBe('A return for the VAT period ending 31 July 2026 was received by HMRC on 1 September 2026 but its receipt is not in this database.')
+    expect(receiptIssues(a)).toEqual([{ dedupe_key: receiptMissingIssueKey(a, '2026-07-31'), status: 'open', title, entity: 'client' }])
+    // No period key or VRN in the key, the title or the detail.
+    const raw = JSON.stringify(db.prepare('SELECT dedupe_key, title, detail FROM data_issues WHERE kind = ?').all(RECEIPT_MISSING_KIND))
+    expect(raw).not.toContain(FULFILLED.periodKey)
+    expect(raw).not.toMatch(/\d{9}/)
+
+    // The next look raises it again under the same key: still one, still open.
+    clock += 5 * 3_600_000
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(receiptIssues(a)).toHaveLength(1)
+    expect(receiptIssues(a)[0].status).toBe('open')
+
+    // The receipt is stored here: the next look resolves the issue, and does not raise it again.
+    filedHere(a)
+    clock += DAY
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(receiptIssues(a)).toEqual([{ dedupe_key: receiptMissingIssueKey(a, '2026-07-31'), status: 'resolved', title, entity: 'client' }])
+    clock += DAY
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(receiptIssues(a)[0].status).toBe('resolved')
+  })
+
+  it('a return HMRC received before the backup was made raises nothing', async () => {
+    clients = addVatClients(1)
+    restored('2026-09-02T09:00:00.000Z')
+    await runLook(deps(), { trigger: 'startup' })
+    expect(receiptIssues(clients[0])).toEqual([])
+  })
+
+  it('the deadline plan worked out again outside the sync does not resolve it', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    restored('2026-08-20T09:00:00.000Z')
+    await runLook(deps(), { trigger: 'startup' })
+    regenerateDeadlines(db, a, { actor: { kind: 'system', name: 'AETERNA CRM' }, now: now(), trigger: 'client_change' })
+    expect(receiptIssues(a).map((i) => i.status)).toEqual(['open'])
   })
 })
 

@@ -73,6 +73,17 @@
  *               by the next look whose obligations answer says otherwise.
  *               Outside the `hmrc:<clientId>:` prefix the deadline plan
  *               resolves as its own, as the unreadable answer's issue is.
+ *   a restore   once a database has been restored from a backup (the
+ *               latest `backup.restore` audit entry's `backup_made`), phase
+ *               2 of each VAT client whose obligations it accepted lists
+ *               the fulfilled obligations HMRC received on or after the day
+ *               the backup was made that have no accepted `vat_returns` row,
+ *               and raises one data issue for each (`hmrc-sync:<clientId>:
+ *               hmrc_receipt_missing:<period end>`, 07 §28 *A backup is
+ *               restored*; P8.65h), resolved by the look that finds an
+ *               accepted return for the period. Outside the `hmrc:<clientId>:`
+ *               prefix, as the refusal issues are. A database never
+ *               restored raises nothing.
  *   the person  every batch call, VAT and Income Tax, names the person who
  *               connected its account (`connected_by`, read with the due
  *               list) in `Gov-Client-User-IDs`; the API log still names no
@@ -131,12 +142,12 @@
  *               same answers changes nothing.
  */
 import type { SystemActor } from '../../../access/audit'
-import { raiseIssue, resolveIssue, type IssueSeverity } from '../../../access/issues'
+import { raiseIssue, resolveIssue, resolveIssuesNotIn, type IssueSeverity } from '../../../access/issues'
 import { notify } from '../../../access/notify'
 import { isBusyError, type Db } from '../../../db/connection'
 import { appliedMigrations } from '../../../db/migrate'
 import { MIGRATIONS } from '../../../db/migrations'
-import { addDays, compareDates, daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { addDays, compareDates, daysBetween, formatCivilDate, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { readLease, LEASE_REFRESH_MS, type DataLease, type LeaseHolder } from '../../../app/lease'
 import { setSetting } from '../../../db/settings'
@@ -1161,6 +1172,76 @@ function obligationsRefusal(bodies: ReadonlyArray<{ step: Step; body: string }>)
   return read.every((b) => b.body === 'null') ? 'not_found' : null
 }
 
+/** The kind of the data issue a return HMRC received after the restored backup was made, with no receipt here, raises (07 §28, P8.65h). */
+export const RECEIPT_MISSING_KIND = 'hmrc_receipt_missing'
+
+const receiptMissingPrefix = (clientId: number): string => `hmrc-sync:${clientId}:${RECEIPT_MISSING_KIND}:`
+
+/** The dedupe key of one period's missing receipt; outside the `hmrc:<clientId>:` prefix applyFacts resolves. Never a period key. */
+export const receiptMissingIssueKey = (clientId: number, periodEnd: CivilDate): string => `${receiptMissingPrefix(clientId)}${periodEnd}`
+
+/** 07 §28's sentence: the period in words and HMRC's received date; no VRN, period key or amount. */
+export const receiptMissingTitle = (periodEnd: CivilDate, received: CivilDate): string =>
+  `A return for the VAT period ending ${formatCivilDate(periodEnd, 'long')} was received by HMRC on ${formatCivilDate(received, 'long')} but its receipt is not in this database.`
+
+/** The London day the backup the database was last restored from was made (the latest `backup.restore` audit entry); null when it never was, or the entry has no date. */
+export function restoredBackupDay(db: Db): CivilDate | null {
+  const row = db.prepare("SELECT json_extract(after_json, '$.backup_made') AS made FROM audit_log WHERE action = 'backup.restore' ORDER BY id DESC LIMIT 1").get() as
+    | { made: unknown }
+    | undefined
+  if (row === undefined || typeof row.made !== 'string' || !Number.isFinite(Date.parse(row.made))) return null
+  return instantToLondonDate(row.made)
+}
+
+/**
+ * After a restore: raises one issue per fulfilled obligation HMRC received on
+ * or after the day the backup was made with no accepted return here, and
+ * resolves the ones that now have one (or no longer qualify); inside the
+ * caller's transaction, once the client's obligations are accepted.
+ */
+function keepReceipts(db: Db, environment: HmrcEnvironment, clientId: number, now: Date): void {
+  const since = restoredBackupDay(db)
+  const missing = new Set<string>()
+  if (since !== null) {
+    const rows = db
+      .prepare(
+        `SELECT o.period_end AS periodEnd, o.received_on AS received FROM vat_obligations o
+          WHERE o.client_id = ? AND o.environment = ? AND o.status = 'fulfilled' AND o.gone_since IS NULL AND o.received_on IS NOT NULL AND o.received_on >= ?
+            AND NOT EXISTS (SELECT 1 FROM vat_returns r WHERE r.obligation_id = o.id AND r.state = 'accepted')
+          ORDER BY o.period_end`
+      )
+      .all(clientId, environment, since) as Array<{ periodEnd: CivilDate; received: CivilDate }>
+    for (const r of rows) {
+      const key = receiptMissingIssueKey(clientId, r.periodEnd)
+      missing.add(key)
+      raiseIssue(
+        db,
+        {
+          dedupeKey: key,
+          source: 'hmrc',
+          kind: RECEIPT_MISSING_KIND,
+          severity: 'warning',
+          title: receiptMissingTitle(r.periodEnd, r.received),
+          detail: `This database was restored from a backup made on ${formatCivilDate(since, 'long')}, so a return filed after that has no receipt here. The receipt may be kept as a document on the client file.`,
+          clientId,
+          entity: 'client',
+          entityId: clientId
+        },
+        now
+      )
+    }
+  }
+  resolveIssuesNotIn(db, receiptMissingPrefix(clientId), missing, now)
+}
+
+/** Whether this look's obligations answers for the client were accepted (or found unchanged from the accepted one), none rejected. */
+function obligationsAccepted(db: Db, results: readonly StageResult[]): boolean {
+  const read = results.filter((r) => r.endpoint === OBLIGATIONS_PATH)
+  if (read.length === 0 || read.some((r) => r.outcome === 'rejected')) return false
+  const state = db.prepare('SELECT state FROM hmrc_snapshots WHERE id = ?')
+  return read.every((r) => (state.get(r.snapshotId) as { state: string } | undefined)?.state === 'accepted')
+}
+
 const errorCodeOf = (err: HmrcCallError): string => (err.hmrc?.code ?? err.outcome.toUpperCase().replace(/-/g, '_')).slice(0, 100)
 
 /** One look of the sync. Never throws for HMRC's or the network's sake: the result says what happened. */
@@ -1581,6 +1662,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         const m = db.transaction(() => {
           const m = applyClient(db, environment, id, s.results, now(), true, unitOptions(s.unit, s.itsaState))
           resolveReadable(db, id, s.results, now())
+          if (s.unit.service === 'MTD-VAT' && obligationsAccepted(db, s.results)) keepReceipts(db, environment, id, now())
           const unchanged = !m.stateChanged && s.results.every((r) => r.outcome === 'unchanged') && m.diff.length === 0 && Object.values(m.counts).every((n) => n === 0)
           const differences = shadow && s.unit.service === 'MTD-VAT' ? shadowPlan(db, environment, id, now()) : null
           writeClientResult(db, {
