@@ -41,6 +41,13 @@
  * password entered again, refused to a manager; inputs are refused on their
  * field; every write is refused while read-only; and a refresh returns the
  * client's diff and refuses a second one within 5 minutes.
+ * For the client file's `hmrcItsa.client` (P8.82a; 07 §30.7, §33): staff on
+ * their own clients only, managers and partners on all, from the record with
+ * nothing sent to HMRC, still answering while read-only; inputs refused on
+ * the client; the main agent's parts (the in-year estimate, the account, the
+ * payments and the penalties) absent for a supporting agent or one HMRC
+ * hasn't confirmed, even when the record holds them; and no NINO, token,
+ * secret or fingerprint in a result.
  * HMRC's sign-in and transport, the sync's look, the system browser and the
  * save dialog are fakes: nothing reaches HMRC.
  */
@@ -69,7 +76,9 @@ import { NOTE_MAX } from '@main/integrations/hmrc/sync/shadow'
 import { raiseIssue } from '@main/access/issues'
 import { clientSecret, currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
-import { configureHmrcHandlers, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
+import { configureHmrcHandlers, ITSA_IN_YEAR_DISCLAIMER, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
+import { SEALED } from '@main/records/clients'
+import { encryptField } from '@main/security/field-crypto'
 import { isReadOnly } from '@main/licence/gate'
 import { setLicenceService } from '@main/licence/runtime'
 import { cleanUp, fakePlatform, scratch } from '../../backup/helpers'
@@ -2125,5 +2134,230 @@ describe('Refresh from HMRC and Sync every client now (P8.63c; 07 §29.4, §30.7
     expect(r).toMatchObject({ outcome: 'completed' })
     expect(r.status).toBeDefined()
     expect(k.db.prepare(`SELECT action FROM audit_log WHERE action = 'hmrcSync.syncNow'`).all()).toEqual([{ action: 'hmrcSync.syncNow' }])
+  })
+})
+
+// ── The Income Tax channel (P8.82a) ─────────────────────────────────────────
+
+const HMRC_ITSA = Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcItsa.')) as Channel[]
+
+/** The refresh token the Income Tax client's connection holds, made up. */
+const ITSA_CONNECTION_TOKEN = 'made-up-itsa-connection-token-9b14e6c2a7'
+/** The fingerprint of the client's NINO on the MTD-IT relationship, made up. */
+const ITSA_FINGERPRINT = 'd'.repeat(64)
+/** The day HMRC calculated the in-year estimate in these tests. */
+const ITSA_CALCULATED_ON = '2026-10-20'
+
+interface ItsaKit extends Kit {
+  clientId: number
+  connectionId: number
+}
+
+/**
+ * A practice connected to the sandbox, with one Income Tax client (assigned
+ * as given) whose NINO is on the record, sealed, and an MTD-IT relationship
+ * under the connection with the agent type given (null: HMRC hasn't
+ * confirmed it). Everything the Income Tax sync stores is there, the main
+ * agent's parts included, as it would be for a client whose main agent the
+ * practice was before: this and next year's status, a business reporting
+ * annually, a quarterly update and the tax return obligation, an in-year
+ * estimate, the account's balance with a payment on account, a payment and
+ * the penalties. All made up.
+ */
+function itsaPractice(assignedTo: Role | null, agentType: 'main' | 'supporting' | null = 'main'): ItsaKit {
+  const k = practice()
+  const clientId = addClient(k.db, { name: 'Holly Income Tax', assignedTo: assignedTo === null ? null : actorFor(assignedTo).id })
+  k.db.prepare('UPDATE clients SET nino_enc = ? WHERE id = ?').run(encryptField(NINO, SEALED.clientNino), clientId)
+  const connectionId = saveConnection(k.db, { environment: 'sandbox', arn: ARN, scopes: ['read:self-assessment'], refreshToken: ITSA_CONNECTION_TOKEN, grantedAt: k.clock.now, connectedBy: actorFor('partner').id }).id
+  const seen = '2026-11-01T09:00:00.000Z'
+  k.db
+    .prepare(
+      `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, agent_type, state, state_since)
+       VALUES ('sandbox', ?, 'MTD-IT', ?, ?, ?, 'ok', ?)`
+    )
+    .run(clientId, connectionId, ITSA_FINGERPRINT, agentType, seen)
+  const status = k.db.prepare(`INSERT INTO itsa_status (environment, client_id, tax_year, status, first_seen_at, last_seen_at) VALUES ('sandbox', ?, ?, ?, ?, ?)`)
+  status.run(clientId, '2026-27', 'mtd_voluntary', seen, seen)
+  status.run(clientId, '2027-28', 'mtd_mandated', seen, seen)
+  k.db
+    .prepare(
+      `INSERT INTO itsa_businesses (environment, client_id, business_id, type_of_business, trading_name, commencement_date, accounting_type, quarterly_period_type,
+                                    latency_end_date, latency_tax_year_1, latency_indicator_1, latency_tax_year_2, latency_indicator_2, first_seen_at, last_seen_at)
+       VALUES ('sandbox', ?, 'XAIS12345678901', 'self_employment', 'Holly Joinery', '2025-06-01', 'cash', 'standard', '2027-04-05', '2025-26', 'annual', '2026-27', 'annual', ?, ?)`
+    )
+    .run(clientId, seen, seen)
+  const obligation = k.db.prepare(
+    `INSERT INTO itsa_obligations (environment, client_id, kind, tax_year, business_id, type_of_business, period_start, period_end, due_date, status, received_on, first_seen_at, last_seen_at)
+     VALUES ('sandbox', ?, ?, '2026-27', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+  obligation.run(clientId, 'quarterly', 'XAIS12345678901', 'self_employment', '2026-04-06', '2026-07-05', '2026-08-07', 'fulfilled', '2026-08-01', seen, seen)
+  obligation.run(clientId, 'tax_return', null, null, '2026-04-06', '2027-04-05', '2028-01-31', 'open', null, seen, seen)
+  k.db
+    .prepare(
+      `INSERT INTO itsa_calculations (environment, client_id, calculation_id, calculation_type, tax_year, requested_by, calculated_at, outcome, summary, retrieved_at, first_seen_at, last_seen_at)
+       VALUES ('sandbox', ?, '00000001', 'in_year', '2026-27', 'customer', '2026-10-20T09:00:00Z', 'processed', ?, ?, ?, ?)`
+    )
+    .run(clientId, JSON.stringify({ calculatedOn: ITSA_CALCULATED_ON, totalIncomeReceivedPence: 3_000_000, incomeTaxChargedPence: 340_000 }), seen, seen, seen)
+  const account = k.db.prepare(`INSERT INTO sa_account_snapshots (environment, client_id, part, summary, details, retrieved_at, changed_at) VALUES ('sandbox', ?, ?, ?, ?, ?, ?)`)
+  account.run(
+    clientId,
+    'balance_and_transactions',
+    JSON.stringify({ totalBalancePence: 150_000, nextPaymentsOnAccount: [{ taxYear: '2026-27', description: 'ITSA- POA 1', dueOn: '2027-01-31', outstandingPence: 75_000 }] }),
+    '[]',
+    seen,
+    seen
+  )
+  account.run(clientId, 'payments_and_allocations', JSON.stringify({ count: 1, totalPaidPence: 50_000, unallocatedPence: 0 }), JSON.stringify([{ receivedOn: '2026-07-31', amountPence: 50_000, method: 'Bank transfer' }]), seen, seen)
+  k.db.prepare(`INSERT INTO sa_penalties (environment, client_id, active_points, threshold, first_seen_at, last_seen_at) VALUES ('sandbox', ?, 1, 4, ?, ?)`).run(clientId, seen, seen)
+  return Object.assign(k, { clientId, connectionId })
+}
+
+/** How hmrcItsa.client answers a person, on a practice of its own: 'served', or the refusal's code, and how many requests reached HMRC's stand-in. */
+async function itsaAnswer(o: { role: Role; assignedTo: Role | null }): Promise<{ answer: string; sent: number }> {
+  const k = itsaPractice(o.assignedTo)
+  k.signIn(o.role)
+  sentTo = []
+  const r = await k.ipc.call('hmrcItsa.client', { clientId: k.clientId })
+  const result = { answer: verdict(r), sent: sentTo.length }
+  configureHmrcHandlers({})
+  setHmrcLimiter(null)
+  setLicenceService(null)
+  clearAllReauth()
+  return result
+}
+
+describe('who may use the hmrcItsa channel (P8.82a; 07 §30.7, OD-36)', () => {
+  it('covers the one hmrcItsa channel, a read', () => {
+    expect(HMRC_ITSA).toEqual(['hmrcItsa.client'])
+    expect(CHANNELS['hmrcItsa.client'].kind).toBe('read')
+  })
+
+  it('serves staff on their own client, from the record: nothing reaches HMRC', async () => {
+    expect(await itsaAnswer({ role: 'staff', assignedTo: 'staff' })).toEqual({ answer: 'served', sent: 0 })
+  })
+
+  it('refuses staff a client that isn’t theirs, or no one’s, and says nothing of it', async () => {
+    for (const assignedTo of ['manager', 'partner', null] as const) {
+      expect(await itsaAnswer({ role: 'staff', assignedTo }), String(assignedTo)).toEqual({ answer: 'forbidden', sent: 0 })
+    }
+    const k = itsaPractice('manager')
+    k.signIn('staff')
+    const r = await k.ipc.call('hmrcItsa.client', { clientId: k.clientId })
+    expect(r.ok).toBe(false)
+    const text = JSON.stringify(r)
+    for (const leak of ['Holly', 'XAIS12345678901', 'mtd_voluntary', NINO]) expect(text, leak).not.toContain(leak)
+  })
+
+  for (const role of ['manager', 'partner'] as const) {
+    it(`serves a ${role} on every client, assigned or not, without the password asked for again`, async () => {
+      for (const assignedTo of ['staff', null] as const) {
+        expect(await itsaAnswer({ role, assignedTo }), String(assignedTo)).toEqual({ answer: 'served', sent: 0 })
+      }
+    })
+  }
+
+  it('refuses a caller who isn’t signed in', async () => {
+    const k = itsaPractice('staff')
+    expect(await k.ipc.call('hmrcItsa.client', { clientId: k.clientId })).toMatchObject({ ok: false, error: { code: 'unauthenticated' } })
+  })
+
+  it('still answers while the practice is read-only, a look like the others', async () => {
+    const k = itsaPractice('staff')
+    k.clock.days(61) // the trial has ended
+    k.signIn('staff')
+    expect(isReadOnly()).toBe(true)
+    expect(await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, agentType: 'main' })
+  })
+})
+
+describe('inputs the hmrcItsa channel refuses (P8.82a; 07 §33)', () => {
+  const cases: Array<[string, (k: ItsaKit) => unknown]> = [
+    ['no client', () => ({})],
+    ['a client that isn’t a number', () => ({ clientId: 'Holly' })],
+    ['a client that isn’t a whole number', () => ({ clientId: 1.5 })]
+  ]
+  for (const [what, input] of cases) {
+    it(`refuses ${what} on the client`, async () => {
+      const k = itsaPractice('staff')
+      k.signIn('partner')
+      expect(await k.ipc.call('hmrcItsa.client', input(k) as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'clientId' } })
+    })
+  }
+
+  it('refuses an input that isn’t an object at all', async () => {
+    const k = itsaPractice('staff')
+    k.signIn('partner')
+    for (const input of [undefined, null, 7, 'Holly']) {
+      expect(await k.ipc.call('hmrcItsa.client', input as never), String(input)).toMatchObject({ ok: false, error: { code: 'invalid' } })
+    }
+  })
+
+  it('says a client that no longer exists is not found', async () => {
+    const k = itsaPractice('staff')
+    k.signIn('partner')
+    expect(await k.ipc.call('hmrcItsa.client', { clientId: k.clientId + 1000 })).toMatchObject({ ok: false, error: { code: 'not_found' } })
+  })
+})
+
+describe('what the hmrcItsa channel gives back (P8.82a; 07 §25.4, §26.6, §30.2)', () => {
+  it('gives a main agent the whole section: status, businesses, obligations, the estimate with HMRC’s disclaimer, the account, the payments and the penalties', async () => {
+    const k = itsaPractice('staff', 'main')
+    k.signIn('staff')
+    const v = await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })
+    expect(v).toMatchObject({
+      clientId: k.clientId,
+      environment: 'sandbox',
+      authorised: true,
+      agentType: 'main',
+      hasNino: true,
+      taxYear: '2026-27',
+      thisYear: { taxYear: '2026-27', status: 'mtd_voluntary' },
+      nextYear: { taxYear: '2027-28', status: 'mtd_mandated' },
+      businesses: [{ businessId: 'XAIS12345678901', tradingName: 'Holly Joinery', reportingAnnuallyUntil: '2027-04-05' }]
+    })
+    expect(v.obligations.map((o) => [o.kind, o.status])).toEqual([
+      ['tax_return', 'open'],
+      ['quarterly', 'fulfilled']
+    ])
+    expect(v.estimate).toMatchObject({ taxYear: '2026-27', calculatedOn: ITSA_CALCULATED_ON, outcome: 'processed', amounts: { totalIncomeReceivedPence: 3_000_000, incomeTaxChargedPence: 340_000 } })
+    expect(v.estimate?.disclaimer).toBe(ITSA_IN_YEAR_DISCLAIMER(ITSA_CALCULATED_ON))
+    expect(v.balance).toMatchObject({ totalBalancePence: 150_000, paymentsOnAccount: [{ dueOn: '2027-01-31', outstandingPence: 75_000 }] })
+    expect(v.payments).toMatchObject({ count: 1, totalPaidPence: 50_000, payments: [{ receivedOn: '2026-07-31', amountPence: 50_000 }] })
+    expect(v.penalties).toMatchObject({ activePoints: 1, threshold: 4 })
+  })
+
+  for (const agentType of ['supporting', null] as const) {
+    it(`leaves out the main agent’s parts for ${agentType === null ? 'an agent HMRC hasn’t confirmed' : 'a supporting agent'}, even when the record holds them, and keeps the rest`, async () => {
+      const k = itsaPractice('staff', agentType)
+      for (const role of ['staff', 'partner'] as const) {
+        k.signIn(role)
+        const v = await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })
+        expect(v, role).toMatchObject({ agentType, authorised: true, estimate: null, balance: null, payments: null, penalties: null })
+        expect(v.thisYear, role).toMatchObject({ status: 'mtd_voluntary' })
+        expect(v.businesses, role).toHaveLength(1)
+        expect(v.obligations, role).toHaveLength(2)
+        const text = JSON.stringify(v)
+        for (const leak of ['150000', '75000', '340000', 'ITSA- POA 1', 'Bank transfer', 'disclaimer']) expect(text, `${role} ${leak}`).not.toContain(leak)
+      }
+    })
+  }
+
+  it('carries no NINO, token, secret or fingerprint, for a main agent or a supporting one', async () => {
+    for (const agentType of ['main', 'supporting'] as const) {
+      const k = itsaPractice('staff', agentType)
+      k.signIn('partner')
+      const text = JSON.stringify(await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })).toLowerCase()
+      for (const [name, value] of [
+        ['NINO', NINO],
+        ['NINO as typed', NINO_TYPED],
+        ['connection refresh token', ITSA_CONNECTION_TOKEN],
+        ['secret', CREDENTIALS.sandboxClientSecret],
+        ['fingerprint', ITSA_FINGERPRINT]
+      ] as const) {
+        expect(text.includes(value.toLowerCase()), `${agentType} ${name}`).toBe(false)
+      }
+      configureHmrcHandlers({})
+      setLicenceService(null)
+    }
   })
 })

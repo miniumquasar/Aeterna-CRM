@@ -11,7 +11,8 @@
  * suggestions drawn by SuggestionsView, §27.3), then useClientVat() with the
  * visual-only ObligationsView, LiabilitiesPaymentsView and PenaltiesView, and
  * the VAT return dialog (07 §30.3) on its returnFor, opened by Prepare VAT
- * return…. The tab keeps no state of its own.
+ * return…. After the VAT section, the Income Tax section (07 §30.2, R2):
+ * useIncomeTax() drawn by IncomeTaxView. The tab keeps no state of its own.
  * Owned by the integrations domain.
  */
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
@@ -22,6 +23,8 @@ import { SuggestionsView } from './client/SuggestionsView'
 import { useClientHmrc } from './client/useClientHmrc'
 import { useHmrcIdentity } from './client/useHmrcIdentity'
 import { useRequestAuthorisation, type UseRequestAuthorisationArgs } from './client/useRequestAuthorisation'
+import { IncomeTaxView } from './itsa/IncomeTaxView'
+import { useIncomeTax } from './itsa/useIncomeTax'
 import { LiabilitiesPaymentsView } from './vat/LiabilitiesPaymentsView'
 import { ObligationsView } from './vat/ObligationsView'
 import { PenaltiesView } from './vat/PenaltiesView'
@@ -32,6 +35,7 @@ export default function ClientHmrcTab({ clientId }: ClientFileTabProps): JSX.Ele
   const s = useClientHmrc(clientId)
   const vat = useClientVat(clientId)
   const hmrc = useHmrcIdentity(clientId)
+  const itsa = useIncomeTax(clientId)
   return (
     <>
       <AuthorisationView {...s} />
@@ -44,6 +48,9 @@ export default function ClientHmrcTab({ clientId }: ClientFileTabProps): JSX.Ele
         <LiabilitiesPaymentsView {...vat} />
         <PenaltiesView {...(vat.state === 'ready' ? vat.penalties : vat)} />
       </section>
+      <div className="mt-4">
+        <IncomeTaxView {...itsa} />
+      </div>
       {vat.state === 'ready' && vat.returnFor && (
         <VatReturnDialog key={vat.returnFor.obligationId ?? 'choose'} clientId={clientId} obligationId={vat.returnFor.obligationId} onClose={vat.closeReturn} />
       )}

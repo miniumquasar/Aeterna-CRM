@@ -71,6 +71,20 @@
  * status, read once; the screen calls it on the journeys' pollScheduleMs),
  * through integrations/hmrc/payments-flow.ts; staff for their own clients.
  *
+ * `hmrcItsa.*` (P8.82; 07 §25.1, §25.4, §27.3, §30.2, §30.7, OD-36):
+ *
+ *   look        client (the Income Tax section): the status for this year
+ *               and, once HMRC has set it, the next; the businesses; the
+ *               quarterly updates and the tax return obligation; from the
+ *               record, no call to HMRC; staff for their own clients,
+ *               managers and partners for all. The in-year estimate (with
+ *               HMRC's disclaimer, ITSA_IN_YEAR_DISCLAIMER), the account
+ *               balance and payments and the penalties are read only for a
+ *               main agent: for a supporting agent, or a type HMRC hasn't
+ *               confirmed, they are null, as the sync never reads them
+ *               (07 §27.3). The NINO is never returned, only whether the
+ *               record holds one.
+ *
  * Every hmrcVat and hmrcPay write is refused while the practice is read-only
  * and recorded in the audit log; no result carries a period key, a token,
  * the VRN or HMRC's payment page address.
@@ -176,6 +190,12 @@ import {
   type HmrcSyncStatus,
   type HmrcClientPayments,
   type HmrcClientVat,
+  type HmrcClientItsa,
+  type HmrcItsaBalanceInfo,
+  type HmrcItsaBusinessInfo,
+  type HmrcItsaEstimateInfo,
+  type HmrcItsaPaymentsInfo,
+  type HmrcItsaStatusName,
   type HmrcConnectionInfo,
   type HmrcConnectionRef,
   type HmrcConnectionStatus,
@@ -193,7 +213,8 @@ import {
   type HmrcVatReturnForm,
   type HmrcVatReturnInfo
 } from '@shared/contracts/hmrc'
-import { compareDates, formatInstant, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { compareDates, formatCivilDate, formatInstant, instantToLondonDate, isCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { taxYearEndYear, taxYearEndingIn, taxYearOf } from '@shared/domain/deadlines'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { VAT_BOXES, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
@@ -255,7 +276,8 @@ import { nameVatFilingClient, registerHmrcDeadlineFacts } from '../integrations/
 import { applyHmrcSuggestion, confirmPreviewedIdentity, previewHmrcIdentity, previewHmrcUpdates, type HmrcIdentityPreview, type HmrcUpdatePreview } from '../integrations/hmrc/preview'
 import { hmrcPlatform } from '../integrations/hmrc/platform'
 import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcRefreshTooSoon, HmrcSyncSchedule, lastRefresh, REFRESH_EVERY_MS, staleness, type ScheduleDeps } from '../integrations/hmrc/sync/schedule'
-import { hmrcSyncFetch, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
+import { hmrcSyncFetch, ITSA_READ_STATES, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
+import { incomeTaxAvailableIn } from '../integrations/hmrc/apis/itsa/individual-details'
 import { emit } from '../events'
 import { pilotClients, previewFeedChange, readFeedSetting, setFeed, setPilot, signOffsThatCount, type FactOptions } from '../integrations/hmrc/sync/facts'
 import {
@@ -1127,6 +1149,300 @@ const periodLabel = (db: Db, obligation: number): string => {
 
 const RETURN_OUTCOME = { accepted: 'accepted by HMRC', refused: 'refused by HMRC', unknown: 'not answered by HMRC' } as const
 
+// ── Income Tax ───────────────────────────────────────────────────────────────
+
+const ITSA_LOOK = 'see a client’s Income Tax at HMRC'
+
+/** HMRC's suggested wording for the in-year estimate's disclaimer (07 §25.4), dated the day HMRC calculated it. */
+export const ITSA_IN_YEAR_DISCLAIMER = (calculatedOn: CivilDate): string =>
+  `This calculation is only based on information HMRC have received about your income and expenses to ${formatCivilDate(calculatedOn, 'long')}. This may change as we receive further information about you during the tax year.`
+
+/** The person may see the client's Income Tax: staff for their own, managers and partners for all. */
+function itsaClient(ctx: { db: Db; actor: Actor | null }, value: unknown): { actor: Actor; clientId: number } {
+  const actor = requireRole(ctx.actor, 'staff', ITSA_LOOK)
+  const id = requiredId(value, 'clientId', 'The client')
+  assertClientAccess(ctx.db, actor, id)
+  return { actor, clientId: id }
+}
+
+/** A whole number from a stored summary, or null. */
+const wholeOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) ? v : null)
+const dateOrNull = (v: unknown): CivilDate | null => (typeof v === 'string' && isCivilDate(v) ? v : null)
+const textOrNull = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null)
+
+function jsonOf(text: string | null): unknown {
+  if (text === null) return null
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return null
+  }
+}
+
+const objectOf = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
+
+interface ItsaStatusDbRow {
+  tax_year: string
+  status: HmrcItsaStatusName
+  status_reason: string | null
+  submitted_on: string | null
+  qualifying_income_pence: number | null
+  last_seen_at: string
+}
+
+interface ItsaBusinessDbRow {
+  id: number
+  business_id: string
+  type_of_business: HmrcItsaBusinessInfo['typeOfBusiness']
+  trading_name: string | null
+  commencement_date: string | null
+  cessation_date: string | null
+  accounting_type: HmrcItsaBusinessInfo['accountingType']
+  quarterly_period_type: HmrcItsaBusinessInfo['quarterlyPeriodType']
+  latency_end_date: string | null
+  latency_tax_year_1: string | null
+  latency_indicator_1: 'annual' | 'quarterly' | null
+  latency_tax_year_2: string | null
+  latency_indicator_2: 'annual' | 'quarterly' | null
+  last_seen_at: string
+}
+
+interface ItsaObligationDbRow {
+  id: number
+  kind: 'quarterly' | 'tax_return'
+  tax_year: string
+  business_id: string | null
+  type_of_business: HmrcItsaBusinessInfo['typeOfBusiness'] | null
+  period_start: string
+  period_end: string
+  due_date: string
+  status: 'open' | 'fulfilled'
+  received_on: string | null
+  gone_since: string | null
+  last_seen_at: string
+}
+
+/**
+ * "Reporting annually until {date}": the latency's end, while it lies ahead
+ * and HMRC gives annual reporting for this tax year (or, before the two
+ * years it covers, for the first of them).
+ */
+function annualUntil(b: ItsaBusinessDbRow, today: CivilDate, taxYear: string): CivilDate | null {
+  if (b.latency_end_date === null || compareDates(b.latency_end_date, today) < 0) return null
+  const indicator =
+    b.latency_tax_year_1 === taxYear
+      ? b.latency_indicator_1
+      : b.latency_tax_year_2 === taxYear
+        ? b.latency_indicator_2
+        : (taxYearEndYear(b.latency_tax_year_1) ?? 0) > (taxYearEndYear(taxYear) ?? 0)
+          ? b.latency_indicator_1
+          : null
+  return indicator === 'annual' ? b.latency_end_date : null
+}
+
+const businessInfo = (b: ItsaBusinessDbRow, today: CivilDate, taxYear: string): HmrcItsaBusinessInfo => ({
+  id: b.id,
+  businessId: b.business_id,
+  typeOfBusiness: b.type_of_business,
+  tradingName: b.trading_name,
+  commencementDate: b.commencement_date,
+  cessationDate: b.cessation_date,
+  accountingType: b.accounting_type,
+  quarterlyPeriodType: b.quarterly_period_type,
+  reportingAnnuallyUntil: annualUntil(b, today, taxYear),
+  latency:
+    b.latency_end_date !== null && b.latency_tax_year_1 !== null && b.latency_indicator_1 !== null && b.latency_tax_year_2 !== null && b.latency_indicator_2 !== null
+      ? {
+          endDate: b.latency_end_date,
+          years: [
+            { taxYear: b.latency_tax_year_1, reporting: b.latency_indicator_1 },
+            { taxYear: b.latency_tax_year_2, reporting: b.latency_indicator_2 }
+          ]
+        }
+      : null,
+  lastSeenAt: b.last_seen_at
+})
+
+/** Main or supporting, as HMRC confirmed it on a relationship the sync reads; null until confirmed. */
+function itsaAgent(db: Db, environment: HmrcEnvironment, client: number): { authorised: boolean; agentType: 'main' | 'supporting' | null } {
+  const rows = db
+    .prepare(
+      `SELECT agent_type FROM hmrc_relationships
+       WHERE client_id = ? AND environment = ? AND service = 'MTD-IT' AND connection_id IS NOT NULL AND state IN (${ITSA_READ_STATES.map((x) => `'${x}'`).join(', ')})`
+    )
+    .all(client, environment) as Array<{ agent_type: 'main' | 'supporting' | null }>
+  const agentType = rows.some((r) => r.agent_type === 'main') ? 'main' : rows.some((r) => r.agent_type === 'supporting') ? 'supporting' : null
+  return { authorised: rows.length > 0, agentType }
+}
+
+/** The latest in-year estimate for the tax year, with HMRC's disclaimer; null before HMRC has calculated one. */
+function itsaEstimate(db: Db, environment: HmrcEnvironment, client: number, taxYear: string): HmrcItsaEstimateInfo | null {
+  const c = db
+    .prepare(
+      `SELECT tax_year, calculated_at, outcome, summary FROM itsa_calculations
+       WHERE client_id = ? AND environment = ? AND tax_year = ? AND calculation_type = 'in_year' ORDER BY calculated_at DESC, id DESC LIMIT 1`
+    )
+    .get(client, environment, taxYear) as { tax_year: string; calculated_at: string; outcome: 'processed' | 'error' | null; summary: string | null } | undefined
+  if (!c) return null
+  const summary = c.summary === null ? null : objectOf(jsonOf(c.summary))
+  let calculatedOn = dateOrNull(summary?.calculatedOn)
+  if (calculatedOn === null) {
+    try {
+      calculatedOn = instantToLondonDate(c.calculated_at)
+    } catch {
+      calculatedOn = todayInLondon()
+    }
+  }
+  return {
+    taxYear: c.tax_year,
+    calculatedAt: c.calculated_at,
+    calculatedOn,
+    outcome: c.outcome,
+    amounts: summary
+      ? {
+          totalIncomeReceivedPence: wholeOrNull(summary.totalIncomeReceivedPence),
+          totalTaxableIncomePence: wholeOrNull(summary.totalTaxableIncomePence),
+          incomeTaxChargedPence: wholeOrNull(summary.incomeTaxChargedPence),
+          totalNicsPence: wholeOrNull(summary.totalNicsPence),
+          totalIncomeTaxAndNicsDuePence: wholeOrNull(summary.totalIncomeTaxAndNicsDuePence),
+          totalTaxDeductedPence: wholeOrNull(summary.totalTaxDeductedPence)
+        }
+      : null,
+    disclaimer: ITSA_IN_YEAR_DISCLAIMER(calculatedOn)
+  }
+}
+
+/** One part of the Self Assessment account as last read; undefined when it has never been read. */
+function accountPart(db: Db, environment: HmrcEnvironment, client: number, part: 'balance_and_transactions' | 'payments_and_allocations') {
+  return db.prepare('SELECT summary, details, retrieved_at FROM sa_account_snapshots WHERE client_id = ? AND environment = ? AND part = ?').get(client, environment, part) as
+    | { summary: string; details: string; retrieved_at: string }
+    | undefined
+}
+
+function itsaBalance(db: Db, environment: HmrcEnvironment, client: number): HmrcItsaBalanceInfo | null {
+  const row = accountPart(db, environment, client, 'balance_and_transactions')
+  if (!row) return null
+  const b = objectOf(jsonOf(row.summary))
+  const next = Array.isArray(b.nextPaymentsOnAccount) ? b.nextPaymentsOnAccount : []
+  return {
+    overduePence: wholeOrNull(b.overduePence),
+    overdueSince: dateOrNull(b.overdueSince),
+    payableNowPence: wholeOrNull(b.payableNowPence),
+    payableDueOn: dateOrNull(b.payableDueOn),
+    pendingPence: wholeOrNull(b.pendingPence),
+    pendingDueOn: dateOrNull(b.pendingDueOn),
+    totalBalancePence: wholeOrNull(b.totalBalancePence),
+    codedOutPence: wholeOrNull(b.codedOutPence),
+    availableCreditPence: wholeOrNull(b.availableCreditPence),
+    paymentsOnAccount: next.flatMap((v) => {
+      const p = objectOf(v)
+      const dueOn = dateOrNull(p.dueOn)
+      const outstandingPence = wholeOrNull(p.outstandingPence)
+      return dueOn === null || outstandingPence === null ? [] : [{ taxYear: textOrNull(p.taxYear), description: textOrNull(p.description), dueOn, outstandingPence }]
+    }),
+    retrievedAt: row.retrieved_at
+  }
+}
+
+function itsaPayments(db: Db, environment: HmrcEnvironment, client: number): HmrcItsaPaymentsInfo | null {
+  const row = accountPart(db, environment, client, 'payments_and_allocations')
+  if (!row) return null
+  const sum = objectOf(jsonOf(row.summary))
+  const details = jsonOf(row.details)
+  const payments = (Array.isArray(details) ? details : []).map((v) => {
+    const p = objectOf(v)
+    return { receivedOn: dateOrNull(p.receivedOn), amountPence: wholeOrNull(p.amountPence), method: textOrNull(p.method) }
+  })
+  payments.sort((a, c) => (c.receivedOn ?? '').localeCompare(a.receivedOn ?? ''))
+  return {
+    count: wholeOrNull(sum.count) ?? payments.length,
+    totalPaidPence: wholeOrNull(sum.totalPaidPence) ?? 0,
+    unallocatedPence: wholeOrNull(sum.unallocatedPence) ?? 0,
+    payments,
+    retrievedAt: row.retrieved_at
+  }
+}
+
+/** The client's Income Tax section, field by field from the record: never a NINO; the main-agent parts only for a main agent. */
+function clientItsa(db: Db, environment: HmrcEnvironment, client: number, now: Date): HmrcClientItsa {
+  const today = todayInLondon(now)
+  const taxYear = taxYearOf(today)
+  const nextTaxYear = taxYearEndingIn((taxYearEndYear(taxYear) ?? 0) + 1)
+  const statuses = db
+    .prepare('SELECT tax_year, status, status_reason, submitted_on, qualifying_income_pence, last_seen_at FROM itsa_status WHERE client_id = ? AND environment = ? AND tax_year IN (?, ?)')
+    .all(client, environment, taxYear, nextTaxYear) as ItsaStatusDbRow[]
+  const statusInfo = (year: string): HmrcClientItsa['thisYear'] => {
+    const r = statuses.find((x) => x.tax_year === year)
+    return r
+      ? { taxYear: r.tax_year, status: r.status, statusReason: r.status_reason, submittedOn: r.submitted_on, qualifyingIncomePence: r.qualifying_income_pence, lastSeenAt: r.last_seen_at }
+      : null
+  }
+  const businesses = db
+    .prepare(
+      `SELECT id, business_id, type_of_business, trading_name, commencement_date, cessation_date, accounting_type, quarterly_period_type,
+              latency_end_date, latency_tax_year_1, latency_indicator_1, latency_tax_year_2, latency_indicator_2, last_seen_at
+       FROM itsa_businesses WHERE client_id = ? AND environment = ? ORDER BY commencement_date IS NULL, commencement_date, id`
+    )
+    .all(client, environment) as ItsaBusinessDbRow[]
+  const obligations = db
+    .prepare(
+      `SELECT id, kind, tax_year, business_id, type_of_business, period_start, period_end, due_date, status, received_on, gone_since, last_seen_at
+       FROM itsa_obligations WHERE client_id = ? AND environment = ? ORDER BY period_end DESC, kind, business_id, id DESC`
+    )
+    .all(client, environment) as ItsaObligationDbRow[]
+  const nino = db.prepare('SELECT nino_enc FROM clients WHERE id = ?').get(client) as { nino_enc: string | null } | undefined
+  const agent = itsaAgent(db, environment, client)
+  const main = agent.agentType === 'main'
+  const penalties = main
+    ? (db
+        .prepare('SELECT active_points, inactive_points, threshold, charges_pence, lpp_posted_pence, lpp_estimated_pence, last_seen_at FROM sa_penalties WHERE client_id = ? AND environment = ?')
+        .get(client, environment) as
+        | { active_points: number; inactive_points: number; threshold: number | null; charges_pence: number; lpp_posted_pence: number; lpp_estimated_pence: number; last_seen_at: string }
+        | undefined)
+    : undefined
+  return {
+    environment,
+    clientId: client,
+    available: incomeTaxAvailableIn(environment),
+    hasNino: (nino?.nino_enc ?? null) !== null,
+    authorised: agent.authorised,
+    agentType: agent.agentType,
+    taxYear,
+    thisYear: statusInfo(taxYear),
+    nextYear: statusInfo(nextTaxYear),
+    businesses: businesses.map((b) => businessInfo(b, today, taxYear)),
+    obligations: obligations.map((o) => ({
+      id: o.id,
+      kind: o.kind,
+      taxYear: o.tax_year,
+      businessId: o.business_id,
+      typeOfBusiness: o.type_of_business,
+      periodStart: o.period_start,
+      periodEnd: o.period_end,
+      dueDate: o.due_date,
+      status: o.status,
+      receivedOn: o.received_on,
+      late: o.status === 'open' ? compareDates(o.due_date, today) < 0 : o.received_on !== null && compareDates(o.received_on, o.due_date) > 0,
+      goneSince: o.gone_since,
+      lastSeenAt: o.last_seen_at
+    })),
+    estimate: main ? itsaEstimate(db, environment, client, taxYear) : null,
+    balance: main ? itsaBalance(db, environment, client) : null,
+    payments: main ? itsaPayments(db, environment, client) : null,
+    penalties: penalties
+      ? {
+          activePoints: penalties.active_points,
+          inactivePoints: penalties.inactive_points,
+          threshold: penalties.threshold,
+          chargesPence: penalties.charges_pence,
+          lppPostedPence: penalties.lpp_posted_pence,
+          lppEstimatedPence: penalties.lpp_estimated_pence,
+          lastSeenAt: penalties.last_seen_at
+        }
+      : null
+  }
+}
+
 // ── Payments ─────────────────────────────────────────────────────────────────
 
 const journeyInfo = (db: Db, j: StoredPaymentJourney): HmrcPaymentJourneyInfo => ({
@@ -1917,6 +2233,11 @@ export function registerHmrcHandlers(): void {
       issueId: r.issueId,
       message: r.message
     }
+  })
+
+  handle('hmrcItsa.client', (req, ctx) => {
+    const { clientId: client } = itsaClient(ctx, record(req).clientId)
+    return clientItsa(ctx.db, currentEnvironment(ctx.db), client, ctx.now())
   })
 
   handle('hmrcPay.journeys', (req, ctx) => {
