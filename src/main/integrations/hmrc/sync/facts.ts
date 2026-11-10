@@ -143,6 +143,7 @@ import { raiseIssue, resolveIssuesNotIn } from '../../../access/issues'
 import { runtimeInfo } from '../../../app/runtime'
 import { requireRecentReauth, type ReauthContext } from '../../../auth/reauth'
 import type { Db } from '../../../db/connection'
+import type { ItsaObligationsRow, VatObligationsRow } from '../../../db/schema.generated'
 import { getSetting, setSetting } from '../../../db/settings'
 import type { DeadlineFactSource, SuppliedDeadlineFacts } from '../../../records/compliance'
 import { conflict, forbidden, invalid } from '../../../ipc/errors'
@@ -579,14 +580,9 @@ interface RelationshipFacts {
   agent_type: 'main' | 'supporting' | null
 }
 
-interface ObligationRow {
-  client_id: number
-  period_start: string
-  period_end: string
-  due_date: string
-  status: 'open' | 'fulfilled'
-  received_on: string | null
-  period_key: string
+/** A VAT obligation as vatFeeds reads it, its status narrowed to its values. */
+type ObligationRow = Pick<VatObligationsRow, 'client_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on' | 'period_key'> & {
+  status: VatObligationsRow['status'] & ('open' | 'fulfilled')
 }
 
 export interface FactOptions {
@@ -753,16 +749,10 @@ function relationshipsOf(c: Ctx, service: HmrcService): Map<number, Relationship
   )
 }
 
-interface ItsaObligationRow {
-  client_id: number
-  kind: 'quarterly' | 'tax_return'
-  tax_year: string
-  business_id: string | null
-  period_start: string
-  period_end: string
-  due_date: string
-  status: 'open' | 'fulfilled'
-  received_on: string | null
+/** An Income Tax obligation as itsaFeeds reads it, its kind and status narrowed to their values. */
+type ItsaObligationRow = Pick<ItsaObligationsRow, 'client_id' | 'tax_year' | 'business_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on'> & {
+  kind: ItsaObligationsRow['kind'] & ('quarterly' | 'tax_return')
+  status: ItsaObligationsRow['status'] & ('open' | 'fulfilled')
 }
 
 /** One Income Tax obligation as the rules take it: HMRC's business id stays (a slot counts its businesses). */

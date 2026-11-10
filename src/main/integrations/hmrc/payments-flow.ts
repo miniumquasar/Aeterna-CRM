@@ -38,6 +38,7 @@ import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { assertClientAccess } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { HmrcPaymentJourneysRow } from '../../db/schema.generated'
 import { nowIso } from '../../db/sql'
 import { UserFacingError, invalid, notFound } from '../../ipc/errors'
 import type { HmrcEnvironment } from './config'
@@ -113,20 +114,22 @@ export interface CheckJourneyResult {
   changed: boolean
 }
 
-interface JourneyRow {
-  id: number
-  environment: string
-  client_id: number
-  regime: string
-  reference_kind: string
-  amount_pence: number
-  journey_id: string
-  status: string
-  started_by: number
-  started_at: string
-  status_checked_at: string | null
-  updated_at: string
-}
+/** A journey as COLUMNS reads it. */
+type JourneyRow = Pick<
+  HmrcPaymentJourneysRow,
+  | 'id'
+  | 'environment'
+  | 'client_id'
+  | 'regime'
+  | 'reference_kind'
+  | 'amount_pence'
+  | 'journey_id'
+  | 'status'
+  | 'started_by'
+  | 'started_at'
+  | 'status_checked_at'
+  | 'updated_at'
+>
 
 const toJourney = (r: JourneyRow): StoredPaymentJourney => ({
   id: r.id,

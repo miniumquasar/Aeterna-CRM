@@ -4153,7 +4153,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `audit_log` | Not the log itself (manager+). Activity → Today shows summaries of their own actions and their clients' entries, without the before/after values | `src/main/records/aml/audit-log.ts`; `src/main/records/insights/activity.ts:158` |
 | `assistant_conversations`, `assistant_messages` | Their own conversations; managers and partners read anyone's | `src/main/integrations/assistant/chat.ts:107`, `:114` |
 | `credential_vault` | Their clients' login metadata (platform, user id, address) on the reference sheet; no practice logins; no secrets | `src/main/references/sheet.ts:111`; `vault.ts:746`, `:751` |
-| Forecast, Reports (and its PDF), Security (the overview, the sign-in history) | Refused, as their routes are (OD-3 (a)) | `src/main/ipc/analytics.ts`; `docs/01_PRD.md` GAP-05 |
+| Forecast (and the assistant's Forecast briefing), Reports (and its PDF), Security (the overview, the sign-in history) | Refused, as their routes are (OD-3 (a)) | `src/main/ipc/analytics.ts`; `src/main/ipc/integrations.ts` (`assistant.briefing` with kind `forecast`, P1.51b); `docs/01_PRD.md` GAP-05 |
 | The workbook import (every `import.*` channel but `import.status`) | Refused, as are managers, as the route and Settings → Import are (OD-4 (b)); `import.status` lists no imports for either | `src/main/import/service.ts`; `docs/01_PRD.md` GAP-08 |
 
 ### 7.3 Per-table access matrix

@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/hmrc-specs`, from the integration branch at `ab57e45`; the app's code is as at `03e1857` · **Last recorded pass:** 142, on `ea66d45` (the clean-slate review since pass 46, pass 46 being on `c53f9a7`; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/review-142-foundation`, from the integration branch at `4ee94c3`; the app's code is as at `cdd5778` · **Last recorded pass:** 142, on `ea66d45` (the clean-slate review since pass 46, pass 46 being on `c53f9a7`; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -36,15 +36,15 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 46 of 91 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 53 of 91 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 36 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 222 of 279 done |
-| **All** | | **349 of 878 done** |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 225 of 282 done |
+| **All** | | **360 of 881 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 360 (307 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 363 (318 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -556,7 +556,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `docs(plan): re-cut P1.25 and Phase 5's migration and channel tasks to CLAUDE.md's rules`
   - Note: P1.25 now leaves migration 0801 as released and pins its seed with a test against a literal copy (OD-59 (b)); Phase 5 is re-cut so each task passes the full npm test within three code files: P5.1 and P5.37 describe their table or column in the dictionary and 05 in the same task (OD-60), each channel is declared, handled and classified after its service (P5.13a, P5.15b, P5.16a, P5.17a, P5.18a, P5.19a, P5.37c, which classifies issues.applyValue), P5.17b and P5.23 carry the reveal's password rule and the read-only flags, and the dialogs move to P5.13b and P5.37d; P1.47a, filed after P1.47, lets a client-scoped channel's fixture classify it, since a class and a fixture with the contract and handler made four code files. 07's counts and §33's note name the right tasks, and 02's table of re-entered passwords and 05 §6.10.4 follow the re-cut tasks; the order script finds 728 tasks, each once, after its dependencies. Documents only: git diff --name-only lists only docs/**, so the gates did not run. Left for the next review: Phases 6 to 8 keep 07 §33's one-unit migration pairs (P7.45/P7.45a and the HMRC tables), which CLAUDE.md's same-task rule forbids, and their client-scoped channel tasks (P6.12a, P7.35, P8.27, P8.42 and others) name no fixture.
 
-- [ ] P1.16g Read two-letter task ids in the plan runner
+- [x] P1.16g Read two-letter task ids in the plan runner — cdd5778
   - Why: pass 142 (the clean-slate review since pass 46). `tools/plan-runner/common.py:7` (`ID = r'P\d+\.\d+[a-z]?'`) and `tools/plan-runner/order.py` (lines 9, 13, 24, 28, 39) match one trailing letter only, so P8.16ca, P8.17ba and P8.95ia are invisible to `order.py`, `recount()`, `next_runs.py` and the dependency checks: the progress table said Phase 8 "219 of 236" and All "346 of 825" where the checkboxes gave 222 of 239 and 349 of 828, and P8.17ba in a *Depends on* line was read as P8.17b. Taken on the HMRC path because `next_runs.py` relies on it.
   - Files: `tools/plan-runner/common.py`, `tools/plan-runner/order.py`; `docs/06_Plan.md` (documents)
   - Depends on: none
@@ -565,6 +565,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/review-142-foundation`
   - Commit: `fix(tools): read two-letter task ids in the plan runner`
   - Note: P1.16g's entry sits with 1C's repository tasks, but the order takes it on the HMRC path, after P1.51b (pass 142).
+  - Note: The plan runner's id pattern (common.py's ID and every pattern in order.py) now reads two-letter ids, so order.py counts 881 tasks with P8.16ca, P8.17ba and P8.95ia, next_runs.py reads P8.17ba as itself, and the progress table and row H are recounted to the checkboxes. Gates on cdd5778: secret scan, typecheck, lint, npm test 3,701 of 3,701 (7 todo), electron-vite build, order.py and next_runs.py 8 pass; no screen changed, so no smoke.
 
 - [ ] P1.17 Correct the trusted-keys comment
   - Why: GAP-TRD-27 (`src/main/licence/public-keys.ts:10-14` says no key is configured; key id 0 has been trusted since `17f12eb`)
@@ -683,7 +684,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `chore(db): generate the schema description and row types from the migrations`
   - Note: Added src/main/db/schema-describe.ts, which describes a migrated database (every table's columns with type, NOT NULL, default and primary-key place, its foreign keys and indexes, sorted deterministically) and writes src/main/db/schema.generated.ts with SCHEMA, one <Table>Row interface per table (54 tables) and the Tables map; tests/main/schema-generated.test.ts fails while the file is stale, naming UPDATE_SCHEMA=1 npm test -- tests/main/schema-generated.test.ts, which rewrites it. Gates on 5751b02: typecheck, lint, npm test 1,879 of 1,879 and electron-vite build pass; smoke not run, no screen changed. 05_Schema.md (§2.2, §3.4, §4.3 rule 12, GAP-SC-01) and BUILDING.md describe it; the services still use their hand-written interfaces until P1.30 and P1.31.
 
-- [ ] P1.28a Derive the row types of `src/main/ipc/hmrc.ts` from `schema.generated.ts`
+- [x] P1.28a Derive the row types of `src/main/ipc/hmrc.ts` from `schema.generated.ts` — c96cc71
   - Why: pass 142 (the clean-slate review since pass 46); `CLAUDE.md` *Types follow the schema*: once P1.28 landed (`5751b02`), row types come from `src/main/db/schema.generated.ts`. The hand-written count (`grep -rhoE "interface \w+(Db)?Row\b" src/main --exclude=schema.generated.ts`) rose from 66 at `5751b02` to 90 in 55 files, most of them HMRC code restating generated tables' columns; P1.29's ratchet is still open. This task covers `src/main/ipc/hmrc.ts` (`ApiLogDbRow`, `ObligationDbRow`, `LiabilityDbRow`, `ItsaStatusDbRow`, `ItsaBusinessDbRow`, `ItsaObligationDbRow`).
   - Files: `src/main/ipc/hmrc.ts`
   - Depends on: P1.28; the HMRC files it changes are already built
@@ -691,8 +692,9 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test` (full), `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-foundation`
   - Commit: `refactor(ipc): derive the HMRC channels' row types from the generated schema`
+  - Note: The six hand-written row interfaces in src/main/ipc/hmrc.ts are now Picks of the generated rows, joined columns typed from the joined tables' rows and CHECKed text columns narrowed by intersection; the hand-written count falls from 90 to 84 (P1.29's ratchet has not landed, so no baseline to lower). Gates on c96cc71: typecheck, lint, npm test 3,701 of 3,701 (7 todo) and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P1.28b Derive the row types of the sync's store, ledger and report from `schema.generated.ts`
+- [x] P1.28b Derive the row types of the sync's store, ledger and report from `schema.generated.ts` — f4e216f
   - Why: pass 142 (the clean-slate review since pass 46); `CLAUDE.md` *Types follow the schema*: once P1.28 landed (`5751b02`), row types come from `src/main/db/schema.generated.ts`. The hand-written count (`grep -rhoE "interface \w+(Db)?Row\b" src/main --exclude=schema.generated.ts`) rose from 66 at `5751b02` to 90 in 55 files, most of them HMRC code restating generated tables' columns; P1.29's ratchet is still open. This task covers the sync's store, ledger and report (`SnapshotRow`, `RunRow`, `DeadlineDbRow`, `ClientResultDbRow`).
   - Files: `src/main/integrations/hmrc/sync/store.ts`, `src/main/integrations/hmrc/sync/ledger.ts`, `src/main/integrations/hmrc/sync/report.ts`
   - Depends on: P1.28; the HMRC files it changes are already built
@@ -700,8 +702,9 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test` (full), `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-foundation`
   - Commit: `refactor(integrations): derive the HMRC sync's row types from the generated schema`
+  - Note: SnapshotRow, DeadlineDbRow and ClientResultDbRow are Picks of the generated rows and RunRow indexes the run row's columns under its aliases, CHECKed columns narrowed by intersection; the hand-written row count falls from 84 to 80 (P1.29 has not landed, so no baseline to lower). Gates on f4e216f: typecheck, lint, npm test 3,701 of 3,701 (7 todo) and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P1.28c Derive the row types of payments, relationships and notices from `schema.generated.ts`
+- [x] P1.28c Derive the row types of payments, relationships and notices from `schema.generated.ts` — 9b8c2a7
   - Why: pass 142 (the clean-slate review since pass 46); `CLAUDE.md` *Types follow the schema*: once P1.28 landed (`5751b02`), row types come from `src/main/db/schema.generated.ts`. The hand-written count (`grep -rhoE "interface \w+(Db)?Row\b" src/main --exclude=schema.generated.ts`) rose from 66 at `5751b02` to 90 in 55 files, most of them HMRC code restating generated tables' columns; P1.29's ratchet is still open. This task covers payments, relationships and notices (`JourneyRow`, `InvitationRow`, `RelationshipRow`, `ConnectionRow`).
   - Files: `src/main/integrations/hmrc/payments-flow.ts`, `src/main/integrations/hmrc/relationships.ts`, `src/main/integrations/hmrc/notices.ts`
   - Depends on: P1.28; the HMRC files it changes are already built
@@ -709,8 +712,9 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test` (full), `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-foundation`
   - Commit: `refactor(integrations): derive HMRC payments', relationships' and notices' row types from the generated schema`
+  - Note: JourneyRow, InvitationRow and RelationshipRow are Picks of the generated rows and the notices' ConnectionRow indexes the hmrc_connections row's columns under its aliases, its status narrowed by intersection; the hand-written row count falls from 80 to 76 (P1.29 has not landed, so no baseline to lower). Gates on 9b8c2a7: typecheck, lint, npm test 3,701 of 3,701 (7 todo) and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P1.28d Derive the row types of the sync's shadow and facts and the identity preview from `schema.generated.ts`
+- [x] P1.28d Derive the row types of the sync's shadow and facts and the identity preview from `schema.generated.ts` — ccbdf76
   - Why: pass 142 (the clean-slate review since pass 46); `CLAUDE.md` *Types follow the schema*: once P1.28 landed (`5751b02`), row types come from `src/main/db/schema.generated.ts`. The hand-written count (`grep -rhoE "interface \w+(Db)?Row\b" src/main --exclude=schema.generated.ts`) rose from 66 at `5751b02` to 90 in 55 files, most of them HMRC code restating generated tables' columns; P1.29's ratchet is still open. This task covers the sync's shadow and facts and the identity preview (`ResultRow`, `ObligationRow`, `ItsaObligationRow`, `ClientRow`, `IdentityRow`).
   - Files: `src/main/integrations/hmrc/sync/shadow.ts`, `src/main/integrations/hmrc/sync/facts.ts`, `src/main/integrations/hmrc/preview.ts`
   - Depends on: P1.28; the HMRC files it changes are already built
@@ -718,8 +722,9 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test` (full), `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-foundation`
   - Commit: `refactor(integrations): derive the HMRC facts' and preview's row types from the generated schema`
+  - Note: ResultRow, ObligationRow, ItsaObligationRow, ClientRow and IdentityRow are Picks of the generated rows, joined columns added and CHECKed columns (kind, status, VAT stagger and scheme) narrowed by intersection; the hand-written row count falls from 76 to 71 (P1.29 has not landed, so no baseline to lower). Gates on ccbdf76: typecheck, lint, npm test 3,701 of 3,701 (7 todo) and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P1.28e Derive the row types of VAT returns, the VAT number check and the Companies House watch from `schema.generated.ts`
+- [x] P1.28e Derive the row types of VAT returns, the VAT number check and the Companies House watch from `schema.generated.ts` — 6832917
   - Why: pass 142 (the clean-slate review since pass 46); `CLAUDE.md` *Types follow the schema*: once P1.28 landed (`5751b02`), row types come from `src/main/db/schema.generated.ts`. The hand-written count (`grep -rhoE "interface \w+(Db)?Row\b" src/main --exclude=schema.generated.ts`) rose from 66 at `5751b02` to 90 in 55 files, most of them HMRC code restating generated tables' columns; P1.29's ratchet is still open. This task covers VAT returns, the VAT number check and the Companies House watch (`ReturnRow`, `ObligationRow`, `ClientRow`, `ScopedClientRow`).
   - Files: `src/main/integrations/hmrc/vat-return.ts`, `src/main/integrations/hmrc/vat-check-run.ts`, `src/main/integrations/companies-house/watch.ts`
   - Depends on: P1.28; the HMRC files it changes are already built
@@ -728,6 +733,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/review-142-foundation`
   - Commit: `refactor(integrations): derive VAT returns' and the watch's row types from the generated schema`
   - Note: `ChainRow` in `src/main/records/compliance/deadlines.ts` follows with P1.31, which already rewrites that file's row types.
+  - Note: ReturnRow is the generated vat_returns row, ObligationRow a Pick of vat_obligations, and the VAT number check's ClientRow and the watch's ScopedClientRow Picks of clients (company number narrowed to non-null); the hand-written row count falls from 71 to 67 (P1.29 has not landed, so no baseline to lower). Gates on 6832917: typecheck, lint, npm test 3,701 of 3,701 (7 todo) and electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P1.29 Hold hand-written row interfaces at today's count
   - Why: GAP-SC-01
@@ -1105,7 +1111,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `fix(analytics): make the Forecast and Reports role rule one rule`
   - Note: forecast.get, reports.practice and reports.exportPdf refuse a member of staff in the main process (forbidden: 'Only a manager or a partner can see the Forecast.' / '... see the practice report.' / '... save the practice report as a PDF.'), as their routes do (OD-3 (a)), so with P1.51 GAP-05 is closed. tests/main/analytics/practice-report.test.ts pins the report's two refusals (and that the refused PDF records nothing), and the three scoping fixtures and the second Forecast route in tests/main/access/other.test.ts carry minRole 'manager' (the outsider and Sam refused forbidden, a manager and a partner shown the client); all five fail without the handler change. 01_PRD.md §2, §3.2, §4.13, GAP-05 and the gap register, 02_AppFlow.md §15.3 and 05_Schema.md §7.2 say so. Left: the assistant's forecast briefing (assistant.briefing with kind 'forecast', src/main/ipc/integrations.ts:293), shown only on the Forecast screen, still serves staff their own clients' forecast; it is not one of OD-3's channels, so it is left for the review after the build. Gates on 9ace709: typecheck, lint, npm test 1,952 of 1,952, electron-vite build and smoke (50 route visits) pass; the Verify run (analytics, access, access matrix) 243 of 243.
 
-- [ ] P1.51b Refuse staff the Forecast briefing
+- [x] P1.51b Refuse staff the Forecast briefing — cb424ad
   - Why: pass 142 (the clean-slate review since pass 46); OD-3 (a), 01 §3.2 and GAP-05: Forecast is manager-only and its handlers refuse staff. `assistant.briefing` with `subject.kind === 'forecast'` (`src/main/ipc/integrations.ts:303-310`) calls only `ctx.requireActor()` and then `forecastContext()` for any role, so staff get a forecast summary of their own clients; P1.51a's note left it "for the review after the build".
   - Files: `src/main/ipc/integrations.ts`, `tests/main/access/other.test.ts`, `tests/main/integrations/assistant.test.ts`
   - Depends on: P1.51a
@@ -1113,6 +1119,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/access/other.test.ts tests/main/integrations/assistant.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-foundation`
   - Commit: `fix(assistant): refuse staff the Forecast briefing`
+  - Note: assistant.briefing with kind 'forecast' refuses a member of staff in the main process (forbidden: 'Only a manager or a partner can see the Forecast.'), as forecast.get and the Forecast route do (OD-3 (a)); the client-file briefing stays open to anyone who may see that client. tests/main/integrations/assistant.test.ts pins the staff refusal and the forecast-briefing scoping fixture in tests/main/access/other.test.ts carries minRole 'manager' (outsider and staff refused, manager and partner served); 01_PRD.md §2, §3.2, GAP-05 and the gap register and 05_Schema.md §7.2 say so. Gates on cb424ad: typecheck, lint, npm test 3,701 of 3,701 (7 todo), electron-vite build pass; the Verify run (access other, assistant) 56 of 56; no screen changed, so no smoke.
 
 - [x] P1.52 Make the Import role rule one rule — 211404c
   - Why: GAP-08; R-18; D-07 (route `partner`, `routes.ts:127`; main lets a manager choose and preview, `src/main/import/service.ts:81,96`)
@@ -5293,7 +5300,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Note: `tests/main/access-matrix.test.ts` does not exist until P1.42; under OD-29 (a) this task may run first, and then only two code files change and P1.42 must classify the channel.
   - Note: deadlines.health (read) is declared in the compliance contract and handled in src/main/ipc/compliance.ts with deadlineHealth(), for managers and partners only (requireRole); the health check's result types moved from health.ts into the contract, which health.ts re-exports, so health.ts is the third code file in place of tests/main/access-matrix.test.ts, which does not exist until P1.42 (P1.42 must classify the channel; its count is now 279). Gates on e13b3b3: typecheck, lint, npm test 1,624 of 1,624, electron-vite build pass; smoke not run (no screen changed). A scratch run through the real registry, outside the repository, showed managers and partners get deadlineHealth()'s counts, staff refused (forbidden), signed out refused (unauthenticated), an answer while read-only and no audit entry; no committed test covers the handler yet, because CLAUDE.md's early set names no further Phase 7 task for one.
 
-- [ ] P7.18e Test the `deadlines.health` handler
+- [x] P7.18e Test the `deadlines.health` handler — dd6c62f
   - Why: pass 142 (the clean-slate review since pass 46); P7.18a's note ("no committed test covers the handler yet"). Only `tests/main/access-matrix.test.ts` classifies the channel, and `tests/main/compliance/health.test.ts` tests `deadlineHealth()` itself, not the handler's roles or its answer while read-only.
   - Files: `tests/main/compliance/health-handler.test.ts` (new, proposed name)
   - Depends on: P7.18a
@@ -5301,6 +5308,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/health-handler.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-foundation`
   - Commit: `test(compliance): cover the deadlines.health handler`
+  - Note: tests/main/compliance/health-handler.test.ts calls deadlines.health through the real registry: managers and partners get deadlineHealth()'s counts, staff are refused (forbidden), signed out is refused (unauthenticated), it answers while read-only (where a write is refused read_only), and nothing is audited or written. Gates on dd6c62f: typecheck, lint, npm test 3,701 of 3,701 (7 todo), electron-vite build pass; smoke not run (no screen changed).
 
 - [ ] P7.18b Add the Health check panel to Deadlines
   - Why: C6.18b; 07 §24 item 15, §29.8

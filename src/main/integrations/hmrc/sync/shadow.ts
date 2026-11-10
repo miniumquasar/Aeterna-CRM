@@ -51,6 +51,7 @@ import { recordChange } from '../../../access/audit'
 import { resolveIssue } from '../../../access/issues'
 import { requireRecentReauth, type ReauthContext } from '../../../auth/reauth'
 import type { Db } from '../../../db/connection'
+import type { HmrcSyncClientResultsRow, HmrcSyncRunsRow } from '../../../db/schema.generated'
 import { getSetting, setSetting } from '../../../db/settings'
 import { conflict, forbidden, invalid, notFound } from '../../../ipc/errors'
 import { heldIssueKey, hmrcIssuePrefix, regenerateDeadlines } from '../../../records/compliance'
@@ -166,13 +167,8 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 
 // ── The shadow ledger ───────────────────────────────────────────────────────
 
-interface ResultRow {
-  id: number
-  run_id: number
-  client_id: number
-  started_at: string
-  diff: string
-}
+/** A shadow result as shadowRows reads it, with its run's start joined in. */
+type ResultRow = Pick<HmrcSyncClientResultsRow, 'id' | 'run_id' | 'client_id' | 'diff'> & Pick<HmrcSyncRunsRow, 'started_at'>
 
 /** The shadow results of these clients (all when null) in the environment, run with the rules and parser in use now, oldest first. */
 function shadowRows(db: Db, environment: HmrcEnvironment, clientIds: readonly number[] | null): ResultRow[] {

@@ -44,6 +44,7 @@ import type { Actor } from '@shared/domain/roles'
 import type { SystemActor } from '../../access/audit'
 import { raiseIssue, resolveIssue } from '../../access/issues'
 import type { Db } from '../../db/connection'
+import type { HmrcInvitationsRow, HmrcRelationshipsRow } from '../../db/schema.generated'
 import { nowIso } from '../../db/sql'
 import { applyHmrcRelationship } from '../../references'
 import { fingerprintField } from '../../security/field-crypto'
@@ -173,36 +174,40 @@ export interface DeauthoriseInput {
 
 // ── Reading rows ────────────────────────────────────────────────────────────
 
-interface InvitationRow {
-  id: number
-  environment: string
-  invitation_id: string
-  client_id: number
-  service: string
-  agent_type: string
-  connection_id: number | null
-  status: string
-  client_link: string | null
-  expires_on: string
-  created_at: string
-  updated_at: string
-}
+/** An invitation as INVITATION_COLUMNS reads it. */
+type InvitationRow = Pick<
+  HmrcInvitationsRow,
+  | 'id'
+  | 'environment'
+  | 'invitation_id'
+  | 'client_id'
+  | 'service'
+  | 'agent_type'
+  | 'connection_id'
+  | 'status'
+  | 'client_link'
+  | 'expires_on'
+  | 'created_at'
+  | 'updated_at'
+>
 
-interface RelationshipRow {
-  id: number
-  environment: string
-  client_id: number
-  service: string
-  connection_id: number | null
-  identifier_fp: string | null
-  agent_type: string | null
-  state: string
-  state_since: string
-  last_attempt_at: string | null
-  last_good_at: string | null
-  failures_in_a_row: number
-  last_error_code: string | null
-}
+/** A relationship as RELATIONSHIP_COLUMNS reads it. */
+type RelationshipRow = Pick<
+  HmrcRelationshipsRow,
+  | 'id'
+  | 'environment'
+  | 'client_id'
+  | 'service'
+  | 'connection_id'
+  | 'identifier_fp'
+  | 'agent_type'
+  | 'state'
+  | 'state_since'
+  | 'last_attempt_at'
+  | 'last_good_at'
+  | 'failures_in_a_row'
+  | 'last_error_code'
+>
 
 const INVITATION_COLUMNS = 'id, environment, invitation_id, client_id, service, agent_type, connection_id, status, client_link, expires_on, created_at, updated_at'
 const RELATIONSHIP_COLUMNS = 'id, environment, client_id, service, connection_id, identifier_fp, agent_type, state, state_since, last_attempt_at, last_good_at, failures_in_a_row, last_error_code'

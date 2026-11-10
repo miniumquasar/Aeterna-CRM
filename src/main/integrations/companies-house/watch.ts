@@ -29,6 +29,7 @@ import { raiseIssue, resolveIssue } from '../../access/issues'
 import { notify } from '../../access/notify'
 import { clientScopeSql } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { ClientsRow } from '../../db/schema.generated'
 import { invalid } from '../../ipc/errors'
 import { announceClientChange } from '../../records/clients/hooks'
 import { personName, profileRedFlags } from './client'
@@ -588,14 +589,8 @@ export function watchCounts(db: Db): { companies: number; notFound: number; redF
 /** Changes that raise or clear a red flag as last seen; a clearing one ends the run of flags before it. */
 const FLAG_CATEGORIES = ['status', 'strike_off', 'accounts_overdue', 'confirmation_overdue', 'insolvency'] as const
 
-interface ScopedClientRow {
-  id: number
-  code: string
-  name: string
-  status: string
-  company_status: string | null
-  company_number: string
-}
+/** A client in the watch's lists, with the company number scopedCompanies filters to non-null. */
+type ScopedClientRow = Pick<ClientsRow, 'id' | 'code' | 'name' | 'status' | 'company_status'> & { company_number: NonNullable<ClientsRow['company_number']> }
 
 /**
  * The live clients this person may see that have a company number

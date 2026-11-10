@@ -76,6 +76,7 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { ClientsRow, HmrcRelationshipsRow } from '../../db/schema.generated'
 import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
 import { updateClient } from '../../records/clients/clients'
 import { saveService } from '../../records/clients/services'
@@ -420,15 +421,10 @@ export function hmrcSuggestions(f: SuggestionFacts, today: CivilDate): HmrcSugge
 
 // ── Reading a client's facts ────────────────────────────────────────────────
 
-interface ClientRow {
-  id: number
-  code: string
-  name: string
-  vat_number: string | null
-  vat_stagger: VatStagger | null
-  vat_scheme: VatScheme | null
-  vat_registered_on: string | null
-  mtd_vat: number
+/** A client as clientRow reads it, its VAT stagger and scheme narrowed to their values. */
+type ClientRow = Pick<ClientsRow, 'id' | 'code' | 'name' | 'vat_number' | 'vat_registered_on' | 'mtd_vat'> & {
+  vat_stagger: ClientsRow['vat_stagger'] & (VatStagger | null)
+  vat_scheme: ClientsRow['vat_scheme'] & (VatScheme | null)
 }
 
 function clientRow(db: Db, clientId: number): ClientRow {
@@ -488,9 +484,8 @@ function readFacts(db: Db, environment: HmrcEnvironment, client: ClientRow, toda
   }
 }
 
-interface IdentityRow {
-  identity_confirmed_at: string | null
-}
+/** A relationship's identity confirmation as identityRow reads it. */
+type IdentityRow = Pick<HmrcRelationshipsRow, 'identity_confirmed_at'>
 
 /** The client's VAT relationship for the number it has now, or null when there is none (or no usable number). */
 function identityRow(db: Db, environment: HmrcEnvironment, client: ClientRow): IdentityRow | null {

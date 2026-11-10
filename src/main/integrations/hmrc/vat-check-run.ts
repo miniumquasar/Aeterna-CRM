@@ -40,6 +40,7 @@ import { recordChange } from '../../access/audit'
 import { raiseIssue, resolveIssue } from '../../access/issues'
 import { assertClientAccess } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { ClientsRow } from '../../db/schema.generated'
 import { invalid } from '../../ipc/errors'
 import { nameKey } from '../../records/clients'
 import { lookupVatNumber, NOT_REGISTERED_SENTENCE, type VatCheckClient, type VatNumberCheck } from './apis/vat-check'
@@ -165,13 +166,8 @@ export function compareVatCheck(check: Pick<VatNumberCheck & { registered: true 
   }
 }
 
-interface ClientRow {
-  name: string
-  trading_name: string | null
-  vat_number: string | null
-  postcode: string | null
-  company_number: string | null
-}
+/** A client's names, VAT number, postcode and company number as knownIdentity reads them. */
+type ClientRow = Pick<ClientsRow, 'name' | 'trading_name' | 'vat_number' | 'postcode' | 'company_number'>
 
 /** The record's and the register's names and postcodes for the client. */
 export function knownIdentity(db: Db, clientId: number): KnownIdentity & { vatNumber: string | null } {
