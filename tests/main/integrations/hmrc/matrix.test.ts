@@ -203,6 +203,9 @@ async function vatClient(o: { vrn: string; stagger: Stagger; hmrc: Hmrc; connect
   return id
 }
 
+/** The previewed suggestion to end the client's VAT service, if any (P8.65f, P8.65o). */
+const endVatService = (clientId: number) => previewHmrcUpdates(p.db, partner, { environment: 'sandbox', clientId, now: now() }).suggestions.find((s) => s.id === 'endVatService')
+
 /** The practice's book: clients HMRC holds nothing for, so the run breaker weighs a practice's open returns. */
 async function book(n = BOOK_SIZE): Promise<number[]> {
   const ids: number[] = []
@@ -362,6 +365,8 @@ describe('the scenario matrix (07 §29.9)', () => {
       // Kept as the relationship's state (P8.65m); with nothing ever from HMRC, the client has no feed to give it to.
       const refused = f.status === 403 ? 'insolvent' : 'not_found'
       expect(relationshipState(id)).toEqual({ state: refused, feed: undefined })
+      // With no obligation ever stored, no end date is guessed for the VAT service (P8.65o).
+      expect(endVatService(id), `${name}: no end of the VAT service`).toBeUndefined()
       await again(id, f.status === 403 ? 'failed' : 'unchanged')
       expect(relationshipState(id)).toEqual({ state: refused, feed: undefined })
       return
@@ -479,6 +484,13 @@ describe('the scenario matrix (07 §29.9)', () => {
     expect(relationshipState(id)).toEqual({ state: refusal, feed: refusal })
     expect(vatRows(id)).toEqual(before)
     expect(openIssues(id)).toContain(refusalIssueKey(id, refusal))
+    // A number HMRC has no VAT record for: a previewed suggestion to end the VAT service at HMRC's last period end (07 §27.4; P8.65o).
+    const last = listOf(fed)
+      .map((o) => o.end)
+      .reduce((a, b) => (a > b ? a : b))
+    if (refusal === 'not_found') {
+      expect(endVatService(id)).toMatchObject({ value: last, message: expect.stringMatching(/^HMRC has no VAT record for this VAT number\. Its last VAT period ended on /), action: expect.stringMatching(/^End the VAT service on /) })
+    } else expect(endVatService(id)).toBeUndefined()
     await again(id, outcome)
     expect(relationshipState(id)).toEqual({ state: refusal, feed: refusal })
 
@@ -489,6 +501,7 @@ describe('the scenario matrix (07 §29.9)', () => {
     expect(relationshipState(id)).toEqual({ state: 'ok', feed: 'ok' })
     expect(openIssues(id)).not.toContain(refusalIssueKey(id, refusal))
     expect(vatRows(id)).toEqual(before)
+    expect(endVatService(id)).toBeUndefined()
   })
 })
 

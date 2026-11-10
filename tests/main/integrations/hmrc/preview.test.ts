@@ -140,6 +140,37 @@ describe('HMRC’s suggestions for the record (P8.62, pure)', () => {
     expect(one('endVatService', { obligations: [q('2026-08-01', '2026-09-30', { marker: 'outside' })] })).toBeUndefined()
   })
 
+  it('offers to end the VAT service at HMRC’s last period end when HMRC has no VAT record for the number (P8.65o)', () => {
+    const gone: FactsIn = { obligations: STAGGER_2, vatNotFound: true, lastVatPeriodEnd: '2026-07-31' }
+    expect(one('endVatService', gone)).toEqual({
+      id: 'endVatService',
+      label: 'VAT service',
+      kind: 'change',
+      problem: null,
+      from: 'On',
+      to: 'Off after 31 Jul 2026',
+      message: 'HMRC has no VAT record for this VAT number. Its last VAT period ended on 31 Jul 2026.',
+      action: 'End the VAT service on 31 Jul 2026',
+      value: '2026-07-31',
+      reminder: null
+    })
+    // The stored obligations may all be gone: the last period end is what counts.
+    expect(one('endVatService', { ...gone, obligations: [] })).toMatchObject({ value: '2026-07-31' })
+    // A service set to end after it is still offered; on or before it, nothing.
+    expect(one('endVatService', { ...gone, vatServiceEndsOn: '2027-03-31' })).toMatchObject({ from: 'On until 31 Mar 2027', value: '2026-07-31' })
+    expect(one('endVatService', { ...gone, vatServiceEndsOn: '2026-07-31' })).toBeUndefined()
+    expect(one('endVatService', { ...gone, vatServiceEndsOn: '2026-04-30' })).toBeUndefined()
+    // No stored obligation: no date is guessed; HMRC knowing the number, or the service off: nothing.
+    expect(one('endVatService', { ...gone, obligations: [], lastVatPeriodEnd: null })).toBeUndefined()
+    expect(one('endVatService', { obligations: [], vatNotFound: true })).toBeUndefined()
+    expect(one('endVatService', { ...gone, vatNotFound: false })).toBeUndefined()
+    expect(suggest({ ...gone, vatService: false }).map((s) => s.id)).not.toContain('endVatService')
+    // A final return and a 404 together: one suggestion, the final return's.
+    const final = [...STAGGER_2, q('2026-08-01', '2026-08-31', { marker: 'final', status: 'open', received: null })]
+    const both = suggest({ obligations: final, vatNotFound: true, lastVatPeriodEnd: '2026-08-31' }).filter((s) => s.id === 'endVatService')
+    expect(both).toEqual([expect.objectContaining({ value: '2026-08-31', message: 'HMRC shows a final VAT return for the period ending 31 Aug 2026.' })])
+  })
+
   it('suggests the MTD for Income Tax service on from 6 April for MTD years, and off for years without quarterly updates', () => {
     const itsa = (status: ItsaYearStatus['status'], taxYear = '2026-27'): ItsaYearStatus[] => [{ taxYear, status }]
     expect(one('mtdIncomeTax', { itsa: itsa('mtd_mandated') })).toMatchObject({ from: 'Off', value: '2026-04-06' })
@@ -310,6 +341,40 @@ describe('Previewing and applying HMRC’s suggestions, and the identity confirm
     expect(() => applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'endVatService', value: '2026-12-31' })).toThrow(/Confirm that the business/)
     expect(services(alder)).toEqual([expect.objectContaining({ service: 'vat', ends_on: null })])
     p.db.prepare(`UPDATE client_services SET ends_on = '2026-12-31' WHERE client_id = ? AND service = 'vat'`).run(alder)
+    expect(preview().suggestions.map((s) => s.id)).not.toContain('endVatService')
+  })
+
+  it('ends the VAT service at HMRC’s last period end when HMRC has no VAT record for the number, only when applied (P8.65o)', () => {
+    p.db.prepare(`UPDATE hmrc_relationships SET state = 'not_found' WHERE client_id = ?`).run(alder)
+    // Every stored obligation gone: the last period end still counts.
+    p.db.prepare(`UPDATE vat_obligations SET gone_since = ? WHERE client_id = ?`).run(at, alder)
+    confirm()
+    const before = { audit: auditCount(), client: client(alder), services: services(alder) }
+    expect(preview().suggestions.filter((s) => s.id === 'endVatService')).toEqual([
+      expect.objectContaining({
+        value: '2026-07-31',
+        message: 'HMRC has no VAT record for this VAT number. Its last VAT period ended on 31 Jul 2026.',
+        action: 'End the VAT service on 31 Jul 2026'
+      })
+    ])
+    // Previewing writes nothing; a date other than the one shown is refused.
+    expect({ audit: auditCount(), client: client(alder), services: services(alder) }).toEqual(before)
+    expect(() => applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'endVatService', value: '2026-04-30' })).toThrow(/look at the suggestions again/)
+    applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'endVatService', value: '2026-07-31' })
+    expect(services(alder)).toEqual([expect.objectContaining({ service: 'vat', ends_on: '2026-07-31' })])
+    expect(p.audit('hmrc.applySuggestion')).toEqual([expect.objectContaining({ summary: 'Applied HMRC’s suggestion: End the VAT service on 31 Jul 2026', client_id: alder })])
+    const ids = preview().suggestions.map((s) => s.id)
+    expect(ids).not.toContain('endVatService')
+    expect(ids).not.toContain('vatService')
+  })
+
+  it('offers nothing when HMRC has no VAT record but no obligation is stored, or the service already ends by then (P8.65o)', () => {
+    p.db.prepare(`UPDATE hmrc_relationships SET state = 'not_found' WHERE client_id = ?`).run(alder)
+    p.db.prepare(`UPDATE client_services SET ends_on = '2026-07-31' WHERE client_id = ? AND service = 'vat'`).run(alder)
+    expect(preview().suggestions.map((s) => s.id)).not.toContain('endVatService')
+    p.db.prepare(`UPDATE client_services SET ends_on = NULL WHERE client_id = ? AND service = 'vat'`).run(alder)
+    expect(preview().suggestions.map((s) => s.id)).toContain('endVatService')
+    p.db.prepare('DELETE FROM vat_obligations WHERE client_id = ?').run(alder)
     expect(preview().suggestions.map((s) => s.id)).not.toContain('endVatService')
   })
 
