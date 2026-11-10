@@ -53,6 +53,8 @@ export const KEYS = {
   productionClientSecret: 'production_client_secret_enc',
   /** The generation of the HMRC block the production secret came in; null when it was typed (a development build) or none came. */
   productionSecretGeneration: 'production_secret_generation',
+  /** When an HMRC block last replaced the production secret (an ISO instant); null when it was typed (a development build) or none came. */
+  productionSecretChangedAt: 'production_secret_changed_at',
   /** `hmrc.feedsDeadlines`: 'off', 'pilot' or 'all' (OD-47). */
   feedsDeadlines: 'feeds_deadlines',
   /** What the feed setting was moved on under (environment, ARNs, parser and rules versions); null while it is off. */
@@ -85,6 +87,8 @@ const secretKey = (env: HmrcEnvironment): string => (env === 'sandbox' ? KEYS.sa
 export interface HmrcCredentialsView {
   clientId: string | null
   clientSecret: { set: boolean; hint: string | null }
+  /** When the licence last supplied the secret (07 §30.1); null before the first, and always for the sandbox, whose secret is typed. */
+  changedAt: string | null
 }
 
 export interface HmrcSettings {
@@ -141,7 +145,7 @@ export function clientSecret(db: Db, env: HmrcEnvironment): string | null {
 function view(db: Db, env: HmrcEnvironment, development: boolean): HmrcCredentialsView {
   const secret = clientSecret(db, env)
   const hint = development && secret ? (secret.length >= 8 ? `…${secret.slice(-4)}` : '…') : null
-  return { clientId: clientId(db, env), clientSecret: { set: secret !== null, hint } }
+  return { clientId: clientId(db, env), clientSecret: { set: secret !== null, hint }, changedAt: env === 'production' ? storedChangedAt(db) : null }
 }
 
 export function readSettings(db: Db, actor: Actor | null, options: ReadOptions = {}): HmrcSettings {
@@ -171,6 +175,7 @@ const FIELD_WORDS: Record<string, string> = {
   production_client_id: 'the production client ID',
   production_client_secret_enc: 'the production client secret',
   production_secret_generation: 'the production secret’s generation',
+  production_secret_changed_at: 'when the licence last supplied the production secret',
   feeds_deadlines: 'who HMRC feeds the deadlines of',
   feeds_deadlines_basis: 'what the feed was turned on under',
   feeds_deadlines_reset_at: 'when the feed last went back to off'
@@ -184,10 +189,16 @@ function snapshot(db: Db): Record<string, unknown> {
     production_client_id: text(db, KEYS.productionClientId),
     production_client_secret_enc: text(db, KEYS.productionClientSecret),
     production_secret_generation: storedGeneration(db),
+    production_secret_changed_at: storedChangedAt(db),
     feeds_deadlines: storedFeedMode(db),
     feeds_deadlines_basis: getSetting<unknown>(db, GROUP, KEYS.feedBasis) ?? null,
     feeds_deadlines_reset_at: feedResetAt(db)
   }
+}
+
+/** When an HMRC block last replaced the production secret, or null. */
+export function storedChangedAt(db: Db): string | null {
+  return text(db, KEYS.productionSecretChangedAt)
 }
 
 /** The generation of the block the production secret came in, or null. */
@@ -253,8 +264,11 @@ export function saveSettings(db: Db, actor: Actor, input: HmrcSettingsInput | un
         if (env === 'production' && options.development !== true)
           throw invalid('The production client secret comes with your licence: enter the HMRC block Bitopi sent with your licence key.', secretField)
         after[secretKey(env)] = encryptField(cleanValue(v, secretField, `${label} client secret`, SECRET_SHAPE), SEALED_CLIENT_SECRET[env])
-        // A typed secret didn't come in a block, so any block replaces it.
-        if (env === 'production') after[KEYS.productionSecretGeneration] = null
+        // A typed secret didn't come in a block, so any block replaces it, and the licence didn't supply it.
+        if (env === 'production') {
+          after[KEYS.productionSecretGeneration] = null
+          after[KEYS.productionSecretChangedAt] = null
+        }
       }
     }
   }
@@ -329,7 +343,12 @@ export function enterLicenceSecret(db: Db, actor: Actor, block: unknown, licence
   if (change === 'same' && clientSecret(db, 'production') === null) change = 'replace'
   if (change === 'replace') {
     const before = snapshot(db)
-    const after = { ...before, [KEYS.productionClientSecret]: encryptField(secret, SEALED_CLIENT_SECRET.production), [KEYS.productionSecretGeneration]: generation }
+    const after = {
+      ...before,
+      [KEYS.productionClientSecret]: encryptField(secret, SEALED_CLIENT_SECRET.production),
+      [KEYS.productionSecretGeneration]: generation,
+      [KEYS.productionSecretChangedAt]: now.toISOString()
+    }
     writeChange(db, actor, before, after, 'hmrc.licence_secret', `Took in the HMRC secret delivered with the licence (generation ${generation})`, now)
   }
   return { outcome: change === 'replace' ? 'replaced' : 'same', generation, settings: readSettings(db, actor, options) }

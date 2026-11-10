@@ -3,19 +3,24 @@
  * The VAT return dialog with a fake main process (07 §30.3; C9.15, C9.15a):
  * every state of the dialog, from choosing the period to HMRC's answer
  * (the receipt with Pay now, a refusal's code as a sentence, the unknown
- * outcome) and the amending explanation, and Prepare VAT return… on the
- * client's HMRC tab opening it. Made-up data only, and never a call to HMRC.
+ * outcome) and the amending explanation, Prepare VAT return… on the
+ * client's HMRC tab opening it, and Check with HMRC on the client's VAT
+ * number (a match, a mismatch and a number HMRC has no registration for),
+ * on its own and on the client's HMRC tab.
+ * Made-up data only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CivilDate } from '@shared/domain/dates'
 import type { VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
-import type { HmrcClientAuthorisation, HmrcClientVat, HmrcVatReturnForm, HmrcVatReturnInfo, HmrcVatSubmitResult } from '@shared/contracts/hmrc'
+import type { HmrcClientAuthorisation, HmrcClientVat, HmrcVatNumberCheckResult, HmrcVatReturnForm, HmrcVatReturnInfo, HmrcVatSubmitResult } from '@shared/contracts/hmrc'
 import { useReauthStore } from '@renderer/components/session/reauth'
 import { Toaster } from '@renderer/components/ui'
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
+import { VatNumberCheckView } from '@renderer/screens/hmrc/vat/VatNumberCheckView'
 import { VatReturnDialog } from '@renderer/screens/hmrc/vat/VatReturnDialog'
+import { useClientVat } from '@renderer/screens/hmrc/vat/useClientVat'
 import { VAT_UNKNOWN_TEXT } from '@renderer/screens/hmrc/vat/useVatReturn'
 import { callsTo, client, installBridge, ok, PARTNER, renderWithApp, type Answer } from '../../clients/kit'
 
@@ -429,5 +434,129 @@ describe('Prepare VAT return… on the client’s HMRC tab', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByTestId('hmrc-vat-return')).toBeNull())
     expect(screen.getByTestId('client-vat-prepare-return')).toBeTruthy()
+  })
+})
+
+describe('Check with HMRC on the client’s VAT number', () => {
+  const clientVat: HmrcClientVat = {
+    environment: 'sandbox',
+    clientId: 1,
+    vatNumber: { usable: true, problem: null },
+    connected: true,
+    obligations: [],
+    liabilities: [],
+    payments: [],
+    penalties: null,
+    customerInfo: null,
+    returns: [],
+    canFile: true,
+    canOverride: false
+  }
+  const deadlines = { today: '2026-11-09', open: [], recent: [] }
+  const address = { lines: ['1 High Street', 'Leeds'], postcode: 'LS1 1AA', countryCode: 'GB' }
+  const matched: HmrcVatNumberCheckResult = {
+    outcome: 'match',
+    name: 'ALDER BAKERIES LTD',
+    address,
+    processingDate: '2026-11-09T10:30:00.000Z',
+    consultationNumber: 'Gxj-Ehs-uLm',
+    comparison: { recordName: 'match', companiesHouseName: 'match', recordPostcode: 'match', companiesHousePostcode: 'unknown', nameMismatch: false, postcodeMismatch: false },
+    issueId: null,
+    message: 'HMRC’s name and postcode for this VAT number match the record.'
+  }
+  const mismatched: HmrcVatNumberCheckResult = {
+    outcome: 'mismatch',
+    name: 'BIRCH BREWING LTD',
+    address: { ...address, postcode: 'M1 1AA' },
+    processingDate: null,
+    consultationNumber: null,
+    comparison: { recordName: 'differs', companiesHouseName: 'differs', recordPostcode: 'differs', companiesHousePostcode: 'differs', nameMismatch: true, postcodeMismatch: true },
+    issueId: 41,
+    message: 'HMRC’s details for this VAT number differ from the record; it is listed under Issues.'
+  }
+  const notRegistered: HmrcVatNumberCheckResult = { outcome: 'not_registered', message: 'HMRC has no registration for that number.', issueId: 42 }
+
+  function Section(): JSX.Element {
+    return <VatNumberCheckView {...useClientVat(1)} />
+  }
+
+  function renderCheck(answer: HmrcVatNumberCheckResult, actor: Actor = PARTNER, vat: HmrcClientVat = clientVat): ReturnType<typeof bridge> {
+    const b = bridge({ 'hmrcVat.client': () => ok(vat), 'deadlines.forClient': () => ok(deadlines), 'hmrcVat.checkNumber': () => ok(answer) }, actor)
+    renderWithApp(<Section />)
+    return b
+  }
+
+  const result = (): HTMLElement => screen.getByTestId('client-vat-check-result')
+
+  it('shows HMRC’s name and postcode beside the record’s and Companies House’s when they match, with HMRC’s proof', async () => {
+    const user = userEvent.setup()
+    const b = renderCheck(matched)
+    await user.click(await screen.findByRole('checkbox', { name: /With proof/ }))
+    await user.click(screen.getByRole('button', { name: 'Check with HMRC' }))
+    await waitFor(() => expect(result().getAttribute('data-outcome')).toBe('match'))
+    expect(callsTo(b, 'hmrcVat.checkNumber')).toEqual([{ clientId: 1, withProof: true }])
+    const name = screen.getByTestId('client-vat-check-name')
+    expect(name.textContent).toContain('ALDER BAKERIES LTD')
+    expect(name.textContent).toContain('Client record: Matches')
+    expect(name.textContent).toContain('Companies House: Matches')
+    const postcode = screen.getByTestId('client-vat-check-postcode')
+    expect(postcode.textContent).toContain('LS1 1AA')
+    expect(postcode.textContent).toContain('Companies House: Nothing to compare')
+    expect(result().textContent).toContain('Matches the record')
+    expect(screen.getByTestId('client-vat-check-proof').textContent).toContain('Gxj-Ehs-uLm')
+  })
+
+  it('says the details differ and that the mismatch is listed under Issues', async () => {
+    const user = userEvent.setup()
+    const b = renderCheck(mismatched, STAFF)
+    await user.click(await screen.findByRole('button', { name: 'Check with HMRC' }))
+    await waitFor(() => expect(result().getAttribute('data-outcome')).toBe('mismatch'))
+    expect(callsTo(b, 'hmrcVat.checkNumber')).toEqual([{ clientId: 1, withProof: false }])
+    expect(result().textContent).toContain('Differs from the record')
+    expect(screen.getByTestId('client-vat-check-name').textContent).toContain('BIRCH BREWING LTD')
+    expect(screen.getByTestId('client-vat-check-name').textContent).toContain('Client record: Differs')
+    expect(screen.getByTestId('client-vat-check-postcode').textContent).toContain('Companies House: Differs')
+    expect(result().textContent).toContain('listed under Issues')
+    expect(screen.queryByTestId('client-vat-check-proof')).toBeNull()
+  })
+
+  it('gives the not-registered sentence, stating no cause, when HMRC has no registration for the number', async () => {
+    const user = userEvent.setup()
+    renderCheck(notRegistered)
+    await user.click(await screen.findByRole('button', { name: 'Check with HMRC' }))
+    await waitFor(() => expect(result().getAttribute('data-outcome')).toBe('not_registered'))
+    expect(result().textContent).toContain('HMRC has no registration for that number.')
+    expect(result().textContent).toContain('Not registered')
+    expect(screen.queryByTestId('client-vat-check-name')).toBeNull()
+  })
+
+  it('says why the check couldn’t be made, and offers none without a usable VAT number', async () => {
+    const user = userEvent.setup()
+    bridge({ 'hmrcVat.client': () => ok(clientVat), 'deadlines.forClient': () => ok(deadlines) })
+    renderWithApp(<Section />)
+    await user.click(await screen.findByRole('button', { name: 'Check with HMRC' }))
+    await waitFor(() => expect(screen.getByTestId('client-vat-check-error').textContent).toContain('isn’t answered in this test'))
+    cleanup()
+    renderCheck(matched, PARTNER, { ...clientVat, vatNumber: { usable: false, problem: 'The record has no VAT number.' } })
+    expect((await screen.findByTestId('client-vat-number-check')).textContent).toContain('The record has no VAT number.')
+    expect(screen.queryByRole('button', { name: 'Check with HMRC' })).toBeNull()
+  })
+
+  it('is on the client’s HMRC tab, in the VAT section, and shows HMRC’s answer there', async () => {
+    const user = userEvent.setup()
+    const authorisation: HmrcClientAuthorisation = { environment: 'sandbox', clientId: 1, connections: [{ id: 7, arn: 'XARN1234567', status: 'connected' }], requests: [], relationships: [], connected: true, canDeauthorise: true }
+    const b = bridge({ 'clients.get': () => ok(client()), 'hmrcAgent.authorisation': () => ok(authorisation), 'hmrcVat.client': () => ok(clientVat), 'deadlines.forClient': () => ok(deadlines), 'hmrcVat.checkNumber': () => ok(mismatched) }, STAFF)
+    renderWithApp(
+      <>
+        <ClientHmrcTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    const section = await screen.findByTestId('client-vat')
+    const card = await within(section).findByTestId('client-vat-number-check')
+    await user.click(within(card).getByRole('button', { name: 'Check with HMRC' }))
+    await waitFor(() => expect(within(card).getByTestId('client-vat-check-result').getAttribute('data-outcome')).toBe('mismatch'))
+    expect(callsTo(b, 'hmrcVat.checkNumber')).toEqual([{ clientId: 1, withProof: false }])
+    expect(within(card).getByTestId('client-vat-check-name').textContent).toContain('BIRCH BREWING LTD')
   })
 })

@@ -8,6 +8,7 @@
  */
 import { ExternalLink, FileKey, KeyRound, Landmark, Link2, Link2Off, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { HMRC_CONNECT_NOTICE, type HmrcConnectionInfo, type HmrcConnectionState, type HmrcCredentialsInfo, type HmrcEnvironmentName } from '@shared/contracts/hmrc'
+import { formatInstant } from '@shared/domain/dates'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { PasswordField } from '@renderer/components/session/PasswordField'
@@ -196,6 +197,15 @@ function ConnectForm({ s }: { s: HmrcSettingsReady }): JSX.Element {
   )
 }
 
+/** 07 §30.1: "Supplied with your licence; last changed {date}", read-only; no date before the licence first supplies one. */
+function Supplied({ changedAt }: { changedAt: string | null }): JSX.Element {
+  return (
+    <span data-testid="hmrc-credentials-supplied">
+      {`${changedAt ? `Supplied with your licence; last changed ${formatInstant(changedAt, { time: false })}.` : 'Supplied with your licence.'} They can’t be changed here.`}
+    </span>
+  )
+}
+
 function Credentials({ s }: { s: HmrcSettingsReady }): JSX.Element {
   const creds: HmrcCredentialsInfo = s.settings[s.environment]
   const draft = s.credentialsDraft
@@ -207,7 +217,7 @@ function Credentials({ s }: { s: HmrcSettingsReady }): JSX.Element {
           The application’s credentials
         </h3>
         <p className="mt-0.5 text-[13px] text-fg-muted">
-          {s.settings.development ? 'A development build: the sandbox application’s client ID and secret can be replaced here.' : 'Supplied with your licence. They can’t be changed here.'}
+          {s.settings.development ? 'A development build: the sandbox application’s client ID and secret can be replaced here.' : <Supplied changedAt={creds.changedAt ?? null} />}
         </p>
       </div>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2" data-testid="hmrc-credentials">

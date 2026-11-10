@@ -23,6 +23,10 @@
  * with (filed, not needed, moved, completed) — never merely because time
  * passed or a setting changed. Other domains raise their own (follow-ups,
  * AML reviews, backups, the licence, people joining) with core notify().
+ *
+ * Housekeeping rides on the same run: done notices after 90 days, what was
+ * announced after 400, and, once a London day, the HMRC API log's rows
+ * older than its 24 months (OD-44, pruneApiLog).
  */
 import type { DeadlineRow } from '@shared/contracts/compliance'
 import { INSIGHTS_KINDS, type AppNotification, type NotificationSettings } from '@shared/contracts/insights'
@@ -31,6 +35,7 @@ import { formatCivilDate, todayInLondon } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
 import { notify, type NotificationAudience, type NotificationSeverity } from '../access/notify'
 import type { Db } from '../db/connection'
+import { pruneApiLog } from '../integrations/hmrc/api-log'
 import { deadlineSubjectKey, openDeadlines } from '../records/compliance'
 import { personalSettings, practiceSettings, toNotification } from '../records/insights/notifications'
 import { openTasks, taskSubjectKey } from '../records/work'
@@ -209,6 +214,9 @@ function scan(db: Db, now: Date, practice: NotificationSettings['practice']): Sc
   return { today, active, deadlines, tasks, drafts }
 }
 
+/** The London day each database's HMRC API log was last pruned; once a day is enough. */
+const apiLogPrunedOn = new WeakMap<Db, string>()
+
 const SELECT = `SELECT n.id, n.kind, n.severity, n.title, n.body, n.client_id, c.name AS client_name, c.code AS client_code, n.route, n.route_params,
     n.audience, n.recipient_id, n.created_at, n.read_at, n.done_at, n.done_reason
   FROM notifications n LEFT JOIN clients c ON c.id = n.client_id`
@@ -223,7 +231,9 @@ export function refreshNotifications(db: Db, now: Date, options: RefreshOptions 
   const s = scan(db, now, practice)
   const at = now.toISOString()
 
-  return db.transaction((): RefreshOutcome => {
+  const pruneLog = apiLogPrunedOn.get(db) !== s.today
+
+  const outcome = db.transaction((): RefreshOutcome => {
     const seen = db.prepare('INSERT OR IGNORE INTO notification_seen (recipient, seen_key, seen_at) VALUES (?, ?, ?)')
     // A newer notice about the same thing to the same person (a deadline now overdue, a due date moved) replaces the open one.
     const supersede = db.prepare(
@@ -285,6 +295,8 @@ export function refreshNotifications(db: Db, now: Date, options: RefreshOptions 
     const seenBefore = new Date(now.getTime() - KEEP_SEEN_DAYS * 86_400_000).toISOString()
     db.prepare('DELETE FROM notifications WHERE done_at IS NOT NULL AND done_at < ?').run(doneBefore)
     db.prepare('DELETE FROM notification_seen WHERE seen_at < ?').run(seenBefore)
+    // The HMRC API log keeps 24 months (OD-44); its rows are pruned by age once a day.
+    if (pruneLog) pruneApiLog(db, now)
 
     const unique = [...new Set(ids)]
     const created = unique.length
@@ -295,6 +307,8 @@ export function refreshNotifications(db: Db, now: Date, options: RefreshOptions 
       : []
     return { created, resolved }
   })()
+  if (pruneLog) apiLogPrunedOn.set(db, s.today)
+  return outcome
 }
 
 /** Whether a raised notification is for this person: theirs, or an audience they belong to. */

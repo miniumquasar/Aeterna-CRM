@@ -170,7 +170,13 @@ function ServiceRow({ row, s }: { row: HmrcServiceRow; s: ClientHmrcReady }): JS
         </p>
         {row.waiting && <p className="text-[13px] text-fg-muted">Sent {formatDateTime(row.waiting.createdAt)}; the client’s link expires on {formatDate(row.waiting.expiresOn)}.</p>}
         {outcome && <p className="text-[13px] text-fg-muted">{outcome}.</p>}
-        {row.lastErrorCode && !row.authorised && <p className="text-[13px] text-fg-muted">HMRC’s answer: {row.lastErrorCode}</p>}
+        {row.lastError && !row.authorised && (
+          <div className="flex flex-col gap-0.5" data-testid={`client-hmrc-${row.service}-answer`}>
+            <p className="text-[13px] text-fg">{row.lastError.sentence}</p>
+            <p className="text-[13px] text-fg-muted">{row.lastError.next}</p>
+            <p className="ref-figures text-[11px] text-fg-subtle">HMRC’s code: {row.lastError.code}</p>
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2" data-print="hide">
         {row.waiting ? (

@@ -4022,7 +4022,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Application settings as JSON values by group and key. Changed on the screens that own them. JSON values by `group` and `key`, read and written only through `src/main/db/settings.ts`. Secret settings are sealed with field-crypto before they are stored as JSON strings (see §8.3). |
+| Purpose | Application settings as JSON values by group and key. Changed on the screens that own them. JSON values by `group` and `key`, read and written only through `src/main/db/settings.ts`. Secret settings are sealed with field-crypto before they are stored as JSON strings (see §8.3). The `hmrc` group (`src/main/integrations/hmrc/settings.ts`) holds `environment`; `sandbox_client_id`, `sandbox_client_secret_enc`, `production_client_id` and `production_client_secret_enc` (each secret sealed); `production_secret_generation` (the generation of the HMRC block the production secret came in, OD-32 (a)) and `production_secret_changed_at` (the instant an HMRC block last replaced it, shown on Settings → HMRC as "last changed {date}"; both null when the secret was typed in a development build or none came, P8.16e); and `feeds_deadlines`, `feeds_deadlines_basis` and `feeds_deadlines_reset_at` (OD-47). |
 | Grain | One row per setting. |
 | Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
 | Owning domain | core; each group is written by the domain that owns the setting |

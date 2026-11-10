@@ -1,18 +1,19 @@
 /**
  * The HMRC sandbox tools, drawn (07 §26.5, §29.9, §29.10): the VAT scenario
  * picker, Create Test User with the dummy sign-in HMRC returns, and accepting
- * or rejecting an authorisation request as the client would. Development
- * builds only: in a packaged build useSandboxTools() is `hidden` and this
- * draws nothing. Visual only (CLAUDE.md, State Separation): everything it
+ * or rejecting an authorisation request as the client would. Partners only,
+ * against the sandbox only, in development builds only (07 §30.1 *Sandbox
+ * tools*): in a packaged build (`hidden`), for anyone below a partner
+ * (`not-partner`) and on HMRC's live service (`production`) this draws
+ * nothing. Visual only (CLAUDE.md, State Separation): everything it
  * shows and does comes from useSandboxTools().
  *
  * No container or mount point is named for it yet (07 lists none); it is
  * drawn where the HMRC section places it.
  */
 import type { ReactNode } from 'react'
-import { Check, FlaskConical, KeyRound, UserPlus, X } from 'lucide-react'
+import { Check, KeyRound, UserPlus, X } from 'lucide-react'
 import type { HmrcInvitationAnswerInfo, HmrcTestUserInfo } from '@shared/contracts/hmrc'
-import { Banner } from '@renderer/components/system/Banner'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Checkbox, Field, GlassBadge, GlassCard, Loading, LoadProblem, Select, TextInput, type Tone } from '@renderer/components/ui'
 import { HMRC_DEFAULT_TEST_USER_SERVICES, HMRC_TEST_USER_TYPE_LABELS, type SandboxInvitationState, type SandboxScenarioState, type SandboxTestUserState, type SandboxToolsState } from './useSandboxTools'
@@ -40,7 +41,8 @@ const IDENTIFIER_LABELS: Record<keyof HmrcTestUserInfo['identifiers'], string> =
 }
 
 export function SandboxToolsView(props: SandboxToolsState): JSX.Element | null {
-  if (props.state === 'hidden') return null
+  // Nothing at all outside a partner's sandbox: no card, and no reason given.
+  if (props.state === 'hidden' || props.state === 'not-partner' || props.state === 'production') return null
   return (
     <GlassCard title="Sandbox tools" subtitle="Development builds only, against HMRC’s sandbox. Nothing here touches real clients." eyebrow="HMRC" data-testid="hmrc-sandbox-tools">
       <Body {...props} />
@@ -48,16 +50,12 @@ export function SandboxToolsView(props: SandboxToolsState): JSX.Element | null {
   )
 }
 
-function Body(props: Exclude<SandboxToolsState, { state: 'hidden' }>): JSX.Element {
+function Body(props: Exclude<SandboxToolsState, { state: 'hidden' | 'not-partner' | 'production' }>): JSX.Element {
   switch (props.state) {
     case 'loading':
       return <Loading label="Reading the sandbox tools…" />
     case 'error':
       return <LoadProblem size="sm" title="The sandbox tools couldn’t be read" error={props.error} onRetry={props.retry} retrying={props.retrying} />
-    case 'not-partner':
-      return <p className="text-[13px] text-fg-muted">A partner uses the sandbox tools.</p>
-    case 'production':
-      return <Banner tone="info" icon={FlaskConical} label="HMRC sandbox tools" title="On HMRC’s live service" body="The sandbox tools work only against HMRC’s sandbox. A partner can switch the environment in Settings → HMRC." />
     case 'ready':
       return (
         <div className="flex flex-col gap-6">

@@ -491,8 +491,8 @@ describe('the HMRC section in Settings, with its Diagnostics and API log', () =>
   const MANAGER = { id: 2, username: 'max.manager', name: 'Max Manager', role: 'manager' as const }
   const sectionSettings: HmrcSettingsInfo = {
     environment: 'sandbox',
-    sandbox: { clientId: 'sandbox-client-id', clientSecret: { set: true, hint: null } },
-    production: { clientId: null, clientSecret: { set: false, hint: null } },
+    sandbox: { clientId: 'sandbox-client-id', clientSecret: { set: true, hint: null }, changedAt: null },
+    production: { clientId: null, clientSecret: { set: false, hint: null }, changedAt: null },
     canChange: false,
     development: false
   }

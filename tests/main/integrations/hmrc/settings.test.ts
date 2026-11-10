@@ -111,8 +111,8 @@ describe('the HMRC settings group', () => {
     expect(currentEnvironment(db)).toBe('sandbox')
     expect(readSettings(db, actorFor('partner'))).toEqual({
       environment: 'sandbox',
-      sandbox: { clientId: null, clientSecret: { set: false, hint: null } },
-      production: { clientId: null, clientSecret: { set: false, hint: null } },
+      sandbox: { clientId: null, clientSecret: { set: false, hint: null }, changedAt: null },
+      production: { clientId: null, clientSecret: { set: false, hint: null }, changedAt: null },
       canChange: true
     })
     expect(readSettings(db, actorFor('manager')).canChange).toBe(false)
@@ -204,11 +204,17 @@ describe('the production secret delivered with the licence', () => {
     expect(first.generation).toBe(1)
     expect(clientSecret(db, 'production')).toBe(FIRST)
     expect(storedGeneration(db)).toBe(1)
+    expect(first.settings.production.changedAt).toBe(NOW.toISOString())
     expect(isEncryptedValue(getSetting(db, GROUP, KEYS.productionClientSecret))).toBe(true)
     // A rotation at the Developer Hub: the next generation, delivered with the same key, retyped.
     const text = block(2, SECOND)
-    const second = enterLicenceSecret(db, actorFor('partner'), `  ${text.toLowerCase().replace(/-/g, ' ')}\n`, packaged, NOW)
+    const later = new Date('2027-02-01T09:30:00Z')
+    const second = enterLicenceSecret(db, actorFor('partner'), `  ${text.toLowerCase().replace(/-/g, ' ')}\n`, packaged, later)
     expect(second).toMatchObject({ outcome: 'replaced', generation: 2 })
+    // The card's "last changed" is the rotation's instant; the sandbox's is never set.
+    expect(getSetting(db, GROUP, KEYS.productionSecretChangedAt)).toBe(later.toISOString())
+    expect(readSettings(db, actorFor('manager')).production.changedAt).toBe(later.toISOString())
+    expect(second.settings.sandbox.changedAt).toBeNull()
     expect(clientSecret(db, 'production')).toBe(SECOND)
     expect(getSetting(db, GROUP, KEYS.productionSecretGeneration)).toBe(2)
     const rows = audits(db)
@@ -226,8 +232,10 @@ describe('the production secret delivered with the licence', () => {
     const sealed = getSetting(db, GROUP, KEYS.productionClientSecret)
     // The renewal's key, a new licence, carries the same generation bound to it.
     const renewal = v.key({ serial: 7002, issuedOn: '2027-11-01' })
-    const same = enterLicenceSecret(db, actorFor('partner'), block(3, FIRST, renewal), { ...packaged, licenceKey: renewal }, NOW)
+    const same = enterLicenceSecret(db, actorFor('partner'), block(3, FIRST, renewal), { ...packaged, licenceKey: renewal }, new Date('2027-11-01T09:00:00Z'))
     expect(same.outcome).toBe('same')
+    // Nothing changed, so neither did the instant.
+    expect(same.settings.production.changedAt).toBe(NOW.toISOString())
     expect(getSetting(db, GROUP, KEYS.productionClientSecret)).toBe(sealed)
     expect(audits(db)).toHaveLength(1)
     // Cleared since, the same generation puts it back.
@@ -315,6 +323,8 @@ describe('the production secret delivered with the licence', () => {
     saveSettings(db, actorFor('partner'), { productionClientSecret: PRODUCTION_SECRET }, NOW, DEV)
     expect(clientSecret(db, 'production')).toBe(PRODUCTION_SECRET)
     expect(storedGeneration(db)).toBeNull()
+    // The licence didn't supply a typed secret, so the card has no date to give.
+    expect(readSettings(db, actorFor('partner')).production.changedAt).toBeNull()
     expect(enterLicenceSecret(db, actorFor('partner'), block(1, SECOND), packaged, NOW).outcome).toBe('replaced')
     expect(clientSecret(db, 'production')).toBe(SECOND)
   })

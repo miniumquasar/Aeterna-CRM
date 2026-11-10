@@ -384,14 +384,19 @@ export function readPenalties(raw: unknown): VatPenalties {
   }
 }
 
-/** The customer information, read from HMRC's `approvedInformation` (or the document's top level). */
+/**
+ * The customer information, read from HMRC's `approvedInformation` (or the
+ * document's top level). HMRC's published OpenAPI file names the Flat Rate
+ * Scheme's category `frsCategory`, beside `startDate`; `FRSCategory` is read
+ * only when that is absent.
+ */
 export function readCustomerInfo(raw: unknown): VatCustomerInfo {
   const top = obj(raw)
   const b = top.approvedInformation === undefined ? top : obj(top.approvedInformation)
   const customer = obj(b.customerDetails)
   const frs = obj(b.flatRateScheme)
   const person = [str(customer.firstName), str(customer.lastName)].filter((x): x is string => x !== null).join(' ')
-  const frsCategory = str(frs.FRSCategory)
+  const frsCategory = str(frs.frsCategory) ?? str(frs.FRSCategory)
   return {
     effectiveRegistrationDate: dateOr(customer.effectiveRegistrationDate),
     frsCategory,

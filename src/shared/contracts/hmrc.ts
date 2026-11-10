@@ -145,6 +145,12 @@ export interface HmrcCredentialsInfo {
   clientId: string | null
   /** Whether a secret is saved; `hint` is "…" and its last four characters, in a development build only. */
   clientSecret: { set: boolean; hint: string | null }
+  /**
+   * When the licence last supplied the secret (an ISO instant; 07 §30.1,
+   * "Supplied with your licence; last changed {date}"): null before the
+   * first, and always for the sandbox.
+   */
+  changedAt: string | null
 }
 
 export interface HmrcSettingsInfo {
