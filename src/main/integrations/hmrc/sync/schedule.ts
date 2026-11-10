@@ -58,6 +58,12 @@
  *               lowest priority, at most 50 clients a London day
  *               (historyDue). A client whose history look ended applied,
  *               unchanged or held is not read again.
+ *
+ *   pay now     after each scheduled look, the Pay now journeys still in
+ *               progress (a tab closed before HMRC's ledger caught up) are
+ *               read once each as batch calls under the person who
+ *               connected (payments-flow.ts checkInProgressJourneys, §26.4;
+ *               P8.60c), when the `payments` deps are given.
  */
 import { createHash } from 'node:crypto'
 import { addDays, dayOfWeek, instantToLondonDate, londonDateTime, todayInLondon, type CivilDate } from '@shared/domain/dates'
@@ -68,6 +74,7 @@ import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import type { Db } from '../../../db/connection'
 import type { HmrcEnvironment } from '../config'
 import { notifyLookEnded } from '../notices'
+import { checkInProgressJourneys, type PaymentsFlowDeps } from '../payments-flow'
 import { lastCompletedRun, lastGoodSyncs, SYNC_TRIGGERS } from './ledger'
 import { dueClients, type LookInput, type LookResult } from './service'
 
@@ -448,6 +455,8 @@ export interface ScheduleDeps {
   environment: (db: Db) => HmrcEnvironment
   /** One look (service.ts runLook with its deps). */
   look: (db: Db, environment: HmrcEnvironment, input: LookInput) => Promise<LookResult>
+  /** The Pay now hand-off's deps (payments-flow.ts): each hourly look also reads the journeys left in progress (P8.60c). */
+  payments?: (db: Db, environment: HmrcEnvironment) => PaymentsFlowDeps
   /** The device id the first look's wait is taken from (the platform's, as in the fraud headers). */
   deviceId: () => string
   /** The licence gate: while read-only nothing is noted or looked at. */
@@ -599,7 +608,23 @@ export class HmrcSyncSchedule {
       return { trigger: 'daily', due }
     })
     if (first && r !== null) this.firstDone = true
+    await this.lookAtJourneys()
     return r
+  }
+
+  /** Pay now journeys left in progress (a tab closed before HMRC's ledger caught up): read once each, under the person who connected; never throws. */
+  private async lookAtJourneys(): Promise<void> {
+    const payments = this.deps.payments
+    if (!payments || this.busy || this.deps.readOnly?.()) return
+    this.busy = true
+    try {
+      const db = this.deps.db()
+      await checkInProgressJourneys(payments(db, this.deps.environment(db)))
+    } catch (err) {
+      this.deps.log?.warn('The Pay now journeys in progress couldn’t be read from HMRC; they are read again at the next look.', err)
+    } finally {
+      this.busy = false
+    }
   }
 
   /** A look for the after-filing checks due now (a wake-up); nothing when none is. */

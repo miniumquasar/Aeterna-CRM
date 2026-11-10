@@ -304,28 +304,45 @@ export async function pollPaymentJourney(
   o: { schedule?: readonly number[]; signal?: AbortSignal } = {}
 ): Promise<CheckJourneyResult> {
   const sleep = d.sleep ?? defaultSleep
-  const userId = (actor as SystemActor).kind === 'system' ? null : (actor as Actor).id
+  // A person's Pay now is theirs (DESKTOP_APP_DIRECT, §26.4); the app's own look is a batch call under the person who connected.
+  const person = (actor as SystemActor).kind !== 'system'
+  const userId = person ? (actor as Actor).id : connectedBy(d)
+  const kind = person ? 'interactive' : 'batch'
   let result: CheckJourneyResult = { journey: toJourney(rowFor(d, actor, id)), heldByHmrc: true, changed: false }
   let changed = false
   for (const wait of o.schedule ?? POLL_SCHEDULE_MS) {
     if (FINAL.has(result.journey.status)) break
     await sleep(wait, o.signal)
-    result = await look(d, rowFor(d, actor, id), userId, 'batch', o.signal)
+    result = await look(d, rowFor(d, actor, id), userId, kind, o.signal)
     changed ||= result.changed
     if (!result.heldByHmrc) break
   }
   return { ...result, changed }
 }
 
-/** The background look: every journey still in progress in the environment, least recently checked first, once each. */
+/** Who connected the environment's agent services account (`hmrc_connections.connected_by`, §26.4); null when none is connected or that person was removed. */
+function connectedBy(d: PaymentsFlowDeps): number | null {
+  const r = d.db
+    .prepare("SELECT connected_by AS by FROM hmrc_connections WHERE environment = ? AND status = 'connected' ORDER BY granted_at DESC, id DESC LIMIT 1")
+    .get(d.environment) as { by: number | null } | undefined
+  return r?.by ?? null
+}
+
+/**
+ * The background look (the sync schedule's hourly look, schedule.ts): every
+ * journey still in progress in the environment, least recently checked
+ * first, once each, as batch calls under the person who connected (§26.4).
+ */
 export async function checkInProgressJourneys(d: PaymentsFlowDeps, o: { signal?: AbortSignal } = {}): Promise<CheckJourneyResult[]> {
   const rows = d.db
     .prepare(`SELECT ${COLUMNS} FROM hmrc_payment_journeys WHERE environment = ? AND status = 'InProgress' ORDER BY status_checked_at IS NOT NULL, status_checked_at, id`)
     .all(d.environment) as JourneyRow[]
   const out: CheckJourneyResult[] = []
+  if (rows.length === 0) return out
+  const userId = connectedBy(d)
   for (const row of rows) {
     if (o.signal?.aborted) break
-    out.push(await look(d, row, null, 'batch', o.signal))
+    out.push(await look(d, row, userId, 'batch', o.signal))
   }
   return out
 }
