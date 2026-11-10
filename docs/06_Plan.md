@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/hmrc-batch12-followups`, from the integration branch at `1d87118`; the app's code is as at `43de1f0` · **Last recorded pass:** 139, on `2c04f21` (the full check of `fix/hmrc-batch11-followups`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/hmrc-batch12-followups`, from the integration branch at `1d87118`; the app's code is as at `5705847` · **Last recorded pass:** 139, on `2c04f21` (the full check of `fix/hmrc-batch11-followups`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -8204,7 +8204,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(auth): say on each person whether their second factor is on`
   - Note: Person carries secondFactor ('off' | 'setting_up' | 'on'), read in the people query by a LEFT JOIN on user_totp's primary key (no N+1, never the secret or reference), so people.list and every Person answer carry it; the renderer's Person fixture gains the field, and the tests are split off as P8.95ia (rule 2). Gates on 43de1f0: typecheck, lint, npm test 3,687 of 3,687 (7 todo), electron-vite build pass; nothing a person sees changed, so no smoke.
 
-- [ ] P8.95ia Test the second-factor flag on each person
+- [x] P8.95ia Test the second-factor flag on each person — 5705847
   - Why: C13.5c; OD-33 (b); split from P8.95i (rule 2): its contract change also had to touch the renderer's `Person` fixture, so its tests take a task of their own.
   - Files: `tests/main/auth/totp.test.ts`
   - Depends on: P8.95i
@@ -8212,6 +8212,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/auth`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch12-followups`
   - Commit: `test(auth): cover the second-factor flag on each person`
+  - Note: Tests in tests/main/auth/totp.test.ts: people.list reads off, setting_up and on; single-person answers carry it; after people.turnOffSecondFactor the list reads off; nothing secret (secret, sealed value, reference) in the answer. Gates on 5705847: typecheck, lint, npm test 3,689 of 3,689 (7 todo), electron-vite build pass; tests only, no screen changed, so no smoke.
 
 - [ ] P8.95j Let a partner turn off someone's second factor in Settings → People
   - Why: C13.5c; 07 §31 item 5; OD-33 (b); `docs/02_AppFlow.md` §6.1 (as P8.95i); `CLAUDE.md` *State Separation*; split from P8.95i (rule 2): the flag and the read take its three files, and the control is the person dialog's.
