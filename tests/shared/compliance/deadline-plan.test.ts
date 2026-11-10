@@ -1616,6 +1616,17 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
       expect(plan.hmrc?.breaker).toEqual({ destructive: 1, counted: [], held: false, why: null })
     })
 
+    it('names the day HMRC stopped listing the period in the withdrawn flag when the feed carries it, and reads as before when it does not (P8.59e)', () => {
+      const facts = withFeed(feed(ALDER_2026))
+      const stored = [hmrcRow(1, facts, '2026-09-30'), hmrcRow(2, facts, '2026-12-31')]
+      const message = (gone?: HmrcObligation[]): string | undefined =>
+        planDeadlineChanges({ client: ALDER_CLIENT, facts: withFeed(feed(ALDER_2026.slice(0, 3), gone ? { gone } : {})), stored, today: '2026-11-10' }).hmrc?.flags.find((f) => f.code === 'hmrc_obligation_withdrawn')?.message
+      expect(message([{ ...ALDER_2026[3]!, goneSince: '2026-11-08' }])).toBe('HMRC no longer lists this period (since 8 Nov 2026). Check before filing.')
+      expect(message([{ ...ALDER_2026[3]!, goneSince: null }])).toBe('HMRC no longer lists this period. Check before filing.')
+      expect(message([{ ...ob('2026-04-01', '2026-06-30', '2026-08-07'), goneSince: '2026-11-08' }])).toBe('HMRC no longer lists this period. Check before filing.')
+      expect(message()).toBe('HMRC no longer lists this period. Check before filing.')
+    })
+
     it('leaves a client with no HMRC feed out of it', () => {
       expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: ALDER_VAT_ONLY, stored: [], today: '2026-10-01' }).hmrc).toBeNull()
     })

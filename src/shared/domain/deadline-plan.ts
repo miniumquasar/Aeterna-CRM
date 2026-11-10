@@ -115,7 +115,8 @@ import {
   type DeadlineKind,
   type DeadlineOccurrence,
   type HmrcFeed,
-  type HmrcFeedState
+  type HmrcFeedState,
+  type HmrcObligation
 } from './deadlines'
 
 /** New deadlines are added when due no more than this many days ago (but a closed row's successor, straight after the close)… */
@@ -649,6 +650,26 @@ export const staleSuffix = (asAt: CivilDate | null): string => (asAt ? ` (HMRC�
 /** A basis without the stale suffix it was given while the feed was stopped. */
 const withoutStaleSuffix = (basis: string): string => basis.replace(/ \(HMRC’s record(?: as at [^;)]*)?; no longer updated\)$/, '')
 
+/**
+ * The day HMRC stopped listing a stored row's period (07 §27.4, *HMRC stops
+ * listing an obligation*): the `goneSince` of the feed's gone obligation
+ * ending nearest the row's period end, within a slot; the latest day when
+ * several end there (one per business), since the period went only when
+ * the last of them did. Null when none is known.
+ */
+const goneSinceOf = (s: StoredDeadline, gone: readonly HmrcObligation[] | undefined): CivilDate | null => {
+  const off = (o: HmrcObligation): number => Math.abs(daysBetween(o.end, s.periodEnd))
+  const dated = (gone ?? []).filter((o) => o.goneSince && isCivilDate(o.end) && off(o) <= SLOT_DAYS)
+  if (!dated.length) return null
+  const closest = Math.min(...dated.map(off))
+  return dated
+    .filter((o) => off(o) === closest)
+    .map((o) => o.goneSince!)
+    .reduce((a, b) => (compareDates(a, b) >= 0 ? a : b))
+}
+/** " (since {day})" when the day HMRC stopped listing the period is known, else nothing (07 §27.4). */
+const sinceNote = (day: CivilDate | null): string => (day ? ` (since ${formatCivilDate(day)})` : '')
+
 /** The values of a stored row the rules' values are compared with. */
 const storedValues = (s: StoredDeadline): RuleValues => ({ dueDate: s.dueDate, basis: s.basis, rule: s.rule, periodStart: s.periodStart, taxYear: s.taxYear })
 
@@ -677,7 +698,8 @@ function hmrcFeedViews(facts: DeadlineFacts): HmrcFeedView[] {
       ['mtd_update', 3],
       ['self_assessment', 12]
     ] as const) {
-      out.push({ kind, feed: { ...rest, obligations: itsaFeedObligations(itsa, kind) }, months, graceDays: INCOME_TAX_GRACE_WORKING_DAYS, identifier: 'the National Insurance number' })
+      const gone = rest.gone?.filter((o) => o.kind === (kind === 'mtd_update' ? 'quarterly' : 'tax_return'))
+      out.push({ kind, feed: { ...rest, obligations: itsaFeedObligations(itsa, kind), gone }, months, graceDays: INCOME_TAX_GRACE_WORKING_DAYS, identifier: 'the National Insurance number' })
     }
   }
   return out
@@ -931,7 +953,7 @@ function decideHmrc(input: DeadlinePlanInput, view: HmrcFeedView, occurrences: r
     out.handled.add(s.id)
     if (!mayRemove || !insideWindow(s, feed.complete, months)) continue
     if (hmrcRow) {
-      flag(s, 'hmrc_obligation_withdrawn', 'warning', 'HMRC no longer lists this period. Check before filing.')
+      flag(s, 'hmrc_obligation_withdrawn', 'warning', `HMRC no longer lists this period${sinceNote(goneSinceOf(s, feed.gone))}. Check before filing.`)
     } else if (s.origin === 'generated') {
       const because = touchedBecause(s, input.client, today)
       if (because) {
