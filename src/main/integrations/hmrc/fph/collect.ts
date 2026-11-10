@@ -15,6 +15,13 @@
  * network interfaces once per collection, which runs immediately before
  * each request, so a new adapter or address is seen on the next call.
  *
+ * `Gov-Client-Multi-Factor` is sent only for a call a person started, and
+ * only when their session was signed in with the optional second factor
+ * (OD-33 (b), P8.95e): `type=TOTP`, the time the session's code was
+ * checked and a hash of the factor's random reference (auth/totp.ts's
+ * secondFactorInSession), never the secret or a code. A password-only
+ * sign-in comes back as a reason, and headers.ts's omission rule applies.
+ *
  * Interfaces Node marks `internal` (loopback) and the all-zero MAC are left
  * out. Whether virtual and VPN adapters belong is confirmed with HMRC's Test
  * Fraud Prevention Headers API and, if unclear, SDST (§26.4); until then
@@ -23,6 +30,8 @@
 import type { NetworkInterfaceInfo } from 'node:os'
 import { PRODUCT_NAME } from '@shared/product'
 import { runtimeInfo } from '../../../app/runtime'
+import { secondFactorInSession, type SecondFactorInSession } from '../../../auth/totp'
+import { getDb } from '../../../db/connection'
 import { hmrcPlatform, type HmrcPlatform } from '../platform'
 import { encodeKeyValueList, encodeKeyValues, encodeList, encodeTimestamp, encodeUtcOffset, isUsAscii, percentEncode } from './encode'
 
@@ -62,6 +71,12 @@ export interface CollectContext {
   crmUserId: string | null
   /** The SHA-256 hex of the licence key in use, or null on the trial (P8.9's `currentLicenceHash()`). */
   licenceHash: () => string | null
+  /**
+   * The second factor the person's session was signed in with, or null for a
+   * password-only sign-in; defaults to auth/totp.ts's secondFactorInSession()
+   * for `crmUserId`'s open session in the practice database.
+   */
+  secondFactor?: () => SecondFactorInSession | null
   /** The app's version from the build; defaults to the running copy's (`app.getVersion()`, never Electron's or Node's). */
   appVersion?: string
   /** The platform the facts are read from; defaults to the installed one. */
@@ -99,6 +114,20 @@ function startRun(ctx: CollectContext): Run {
   }
 }
 
+/** The default second-factor fact: the CRM user's open session, read from the practice database. */
+function sessionSecondFactor(crmUserId: string | null): SecondFactorInSession | null {
+  const id = crmUserId === null ? NaN : Number(crmUserId)
+  if (!Number.isInteger(id)) return null
+  let db
+  try {
+    db = getDb()
+  } catch {
+    // No practice database open (start-up, or a check outside a signed-in window): no session to read.
+    return null
+  }
+  return secondFactorInSession(db, id)
+}
+
 const unique = (values: string[]): string[] => [...new Set(values)]
 
 const ZERO_MAC = /^(00[:-]){5}00$/
@@ -128,8 +157,19 @@ const COLLECTORS: Record<FraudHeader, (run: Run) => Answer | Promise<Answer>> = 
     return macs.length ? { value: encodeList(macs) } : reason('No MAC address could be read on this PC.')
   },
 
-  // The CRM signs in with a password only (01_PRD.md GAP-06); optional TOTP (OD-33, P8.95e) fills this.
-  'Gov-Client-Multi-Factor': () => reason('The CRM signs in with a password only, so there is no second factor to report.'),
+  'Gov-Client-Multi-Factor': ({ ctx }) => {
+    // The batch set never carries it (headers.ts); a background call has no person signing in.
+    if (ctx.method !== 'DESKTOP_APP_DIRECT') return reason('No person signed in for this call, so there is no second factor to report.')
+    const factor = ctx.secondFactor ? ctx.secondFactor() : sessionSecondFactor(ctx.crmUserId)
+    if (!factor) return reason('This person signed in with their password only, so there is no second factor to report.')
+    return {
+      value: encodeKeyValues([
+        ['type', factor.type],
+        ['timestamp', encodeTimestamp(new Date(factor.verifiedAt))],
+        ['unique-reference', factor.uniqueReference]
+      ])
+    }
+  },
 
   'Gov-Client-Screens': async ({ platform }) => {
     const displays = await platform.displays()

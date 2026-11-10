@@ -150,6 +150,11 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
     hidden: ['password_hash'], bools: ['active', 'must_change_password'], labels: { ...BY, must_change_password: 'Must change password', failed_sign_ins: 'Failed sign-ins', idle_minutes: 'Signed out after (minutes)' },
     description: 'Everyone who can sign in, with their role, last sign-in and sign-out time. Passwords are stored only as scrypt hashes and never shown.'
   },
+  {
+    table: 'user_totp', label: 'Second factors', domain: 'practice', grain: 'person with a second factor', browse: 'managers', orderBy: 'confirmed_at',
+    hidden: ['secret_enc', 'reference', 'last_used_step'], labels: { user_id: 'Person', confirmed_at: 'Turned on' },
+    description: 'Each person who has set up, or is setting up, the optional second factor at sign-in (a code from an authenticator app), and when it was turned on. The shared secret is sealed and never shown, nor the reference HMRC is sent a hash of.'
+  },
   { table: 'invites', label: 'Invitations', domain: 'practice', grain: 'invitation', browse: 'never', description: 'Single-use, expiring invitations to join the practice, stored only as hashes.' },
   { table: 'licence_keys', label: 'Licence keys', domain: 'practice', grain: 'key entered on this PC', browse: 'managers', orderBy: 'entered_at', bools: ['machine_bound'], labels: { key_id: 'Key id', entered_by: 'Entered by', entered_by_name: 'Entered by (name)' }, description: 'Every licence key entered on this PC: the firm it names, the term it covers and when it was entered.' },
   { table: 'licence_state', label: 'Licence state', domain: 'practice', grain: 'sealed licence record', browse: 'never', description: 'The sealed trial and licence state, so winding the clock back adds nothing.' },
@@ -175,7 +180,7 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
   { table: 'ch_changes', label: 'Companies House changes', domain: 'clients', grain: 'change noticed at Companies House', browse: 'everyone', client: CLIENT, orderBy: 'found_at', bools: ['red_flag'], hidden: ['change_key', 'detail'], labels: { company_number: 'Company number', red_flag: 'Red flag', published_at: 'Published', found_at: 'Noticed' }, description: 'Every change the Companies House check or stream noticed for a client company, recorded once, with red flags marked.' },
   { table: 'assistant_conversations', label: 'Assistant conversations', domain: 'system', grain: 'conversation with the assistant', browse: 'never', description: 'Each person’s own conversations with the local assistant. Kept private to that person (managers can read them on the Assistant screen); never browsed here.' },
   { table: 'assistant_messages', label: 'Assistant messages', domain: 'system', grain: 'message in an assistant conversation', browse: 'never', description: 'The messages of each assistant conversation and the look-ups the assistant made. Never browsed here.' },
-  { table: 'sessions', label: 'Sessions', domain: 'system', grain: 'signed-in window', browse: 'never', description: 'Each signed-in window and how it ended. The session id never leaves the main process.' },
+  { table: 'sessions', label: 'Sessions', domain: 'system', grain: 'signed-in window', browse: 'never', description: 'Each signed-in window, how it ended, and when its second-factor code was checked (if it was). The session id never leaves the main process.' },
   { table: 'sign_in_events', label: 'Sign-in history', domain: 'system', grain: 'attempt to sign in', browse: 'managers', orderBy: 'created_at', labels: { user_id: 'Person' }, description: 'Every attempt to sign in and its outcome. Security → Sign-in history shows it.' },
   { table: 'settings', label: 'Settings', domain: 'system', grain: 'setting', browse: 'never', description: 'Application settings as JSON values by group and key. Changed on the screens that own them.' },
   { table: 'app_meta', label: 'Installation facts', domain: 'system', grain: 'fact', browse: 'never', description: 'Facts about this installation: its id, when it was created, the audit chain’s head, the last client code given.' },

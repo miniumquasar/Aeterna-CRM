@@ -165,7 +165,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | Domain | Range | Folder | Migrations today | Creates | Alters |
 |---|---|---|---|---|---|
 | core | 0001–0099 | `migrations/0001_core.ts` | `0001_core` | `app_meta`, `users`, `sessions`, `invites`, `sign_in_events`, `firm`, `settings`, `clients`, `client_services`, `client_contacts`, `audit_log` (+2 triggers), `data_issues`, `notifications` | — |
-| auth | 0100–0199 | `0100_auth/` | `0101_people` | — | `users` (+`idle_minutes`); indexes on `sign_in_events`, `invites` |
+| auth | 0100–0199 | `0100_auth/` | `0101_people`, `0102_totp` | `user_totp` (0102) | `users` (+`idle_minutes`); indexes on `sign_in_events`, `invites`; `sessions` (+`second_factor_at` in 0102) |
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
 | backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
 | clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index`, `0412_tax_year_rule`, `0413_capital_sign`, `0414_vat_registered_on` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411); `payroll_scheme_years` (+2 triggers on `tax_year`) and `sa_registrations` (+4 triggers on `first_year_on_file` and `last_year_on_file`) in 0412; `client_members` (+2 triggers on `capital_pence`) in 0413; `clients.vat_registered_on` in 0414 |
@@ -201,8 +201,8 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
-| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 70 tables |
-| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 156 keys. |
+| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 75 tables |
+| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 164 keys. |
 | 7 | Write enum lists out in the migration rather than importing them | comments in 0501, 0601, 0701, 0801, 0802, 0901; for 0801's template seed, `tests/main/schema.test.ts` (*migration 0801's template seed*) against `tests/fixtures/email-templates-0801.json`; for 0802's, the same file (*migration 0802's template seed*) against a literal copy in the test | Convention; broken once by 0801's template seed, which still imports `DEFAULT_TEMPLATES`: 0801 is left as released (OD-59 (b)) and the test pins what it seeds, so a change to the constant fails it (P1.25; GAP-SC-02). `0802_hmrc_authorisation_template` writes its template out; the test pins it and holds it equal to `HMRC_AUTHORISATION_TEMPLATE`, the wording `templates.reset` puts back (P8.29f) |
 | 8 | Changing a core table: in your own range, by `ALTER TABLE … ADD COLUMN` or an index (as 0410 and 0702 do) | `docs/DOMAINS.md` (shared files) | Current |
 | 9 | Describe every new table in the data dictionary (`src/shared/contracts/import-dictionary.ts`) with a `browse` level | `tests/main/import/explorer.test.ts:14` fails if a table is not described | Current |
@@ -220,10 +220,10 @@ There are no down-migrations. Recovery from a bad release is by restoring a back
 
 ### 5.1 The shape
 
-`clients.id` is the hub: 46 foreign keys point at it. `users.id` is the other: 94 foreign keys point at it — 71 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 20 NO ACTION and 3 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
+`clients.id` is the hub: 46 foreign keys point at it. `users.id` is the other: 95 foreign keys point at it — 71 `ON DELETE SET NULL` (55 of them `created_by`/`updated_by` stamps), 20 NO ACTION and 4 CASCADE. Every foreign key is `ON UPDATE NO ACTION` (ids never change).
 
 ```
-users ─┬─< sessions, notifications(recipient), assistant_conversations      (CASCADE: personal)
+users ─┬─< sessions, user_totp, notifications(recipient), assistant_conversations (CASCADE: personal)
        ├─< clients.assigned_to / partner_id, deadlines, tasks, wip_entries,
        │   invoices.issued_by, receipts.recorded_by, hmrc_submission_log,
        │   aml_checks.checked_by, communications, documents,
@@ -255,7 +255,7 @@ Tables with no foreign keys at all: `app_meta`, `audit_log` (deliberately: entri
 
 | ON DELETE | Count | Meaning | Examples |
 |---|---|---|---|
-| CASCADE | 44 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties, VAT customer information, HMRC payment journeys, HMRC sync results, HMRC snapshots, Income Tax statuses, Income Tax businesses, Income Tax obligations, Income Tax calculations, Self Assessment account snapshots and Income Tax penalties; a sync run's client results; a person's sessions; an invoice's lines. |
+| CASCADE | 45 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties, VAT customer information, HMRC payment journeys, HMRC sync results, HMRC snapshots, Income Tax statuses, Income Tax businesses, Income Tax obligations, Income Tax calculations, Self Assessment account snapshots and Income Tax penalties; a sync run's client results; a person's sessions and second factor; an invoice's lines. |
 | SET NULL | 85 | The child stays; the link is cleared. | Who-did-it stamps, among them who triggered an Income Tax calculation; a task's deadline; a VAT return's deadline and client approval document; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection; an HMRC snapshot's sync run. |
 | NO ACTION | 34 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, VAT returns and their obligations, AML checks, documents, consents); **attribution** of people on those records and on deadlines, tasks and communications; the import journal; vault key versions. |
 
@@ -2838,7 +2838,7 @@ Indexes:
 
 ### 6.9 The practice
 
-The firm itself, its references, the people who sign in, the licence, the HMRC connections, the HMRC API log, the HMRC sync's run ledger, its per-client results and HMRC's raw responses. (11 tables: `firm`, `practice_identifiers`, `users`, `invites`, `licence_keys`, `licence_state`, `hmrc_connections`, `hmrc_api_log`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`.)
+The firm itself, its references, the people who sign in, the licence, the HMRC connections, the HMRC API log, the HMRC sync's run ledger, its per-client results, HMRC's raw responses and the people's optional second factors. (12 tables: `firm`, `practice_identifiers`, `users`, `invites`, `licence_keys`, `licence_state`, `hmrc_connections`, `hmrc_api_log`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`, `user_totp`.)
 
 #### 6.9.1 `firm` — The firm
 
@@ -3382,6 +3382,47 @@ Indexes:
 | `hmrc_snapshots_one_accepted` | client_id, environment, endpoint, request_key | yes | `state = 'accepted'` | One accepted snapshot per slot: accepting a newer one supersedes it first. |
 | `hmrc_snapshots_run` | run_id |  |  | A run's snapshots, for phase 2 and for discarding what an unfinished look left pending; clearing a purged run by index. |
 
+#### 6.9.12 `user_totp` — Second factors
+
+| | |
+|---|---|
+| Purpose | The optional second factor at sign-in (OD-33 (b); PRD GAP-06, GAP-21): a time-based one-time code (TOTP, RFC 6238) from an authenticator app. While `confirmed_at` is null the person is still setting it up; once set, the second factor is on and sign-in asks for a code. Turning it off deletes the row; setting it up again makes a new secret and reference (0102 comment). |
+| Grain | At most one row per person. |
+| Created by | `0102_totp` (`src/main/db/migrations/0100_auth/0102_totp.ts`) |
+| Owning domain | auth |
+| STRICT | yes |
+| Primary key | `user_id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners; hidden columns: `secret_enc`, `reference`, `last_used_step` |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `user_id` | INTEGER | yes (rowid) |  | **PK** (rowid alias); → `users.id` ON DELETE CASCADE |  |
+| `secret_enc` | TEXT | yes |  | sealed by field-crypto (`v1:…`) | the shared secret, sealed with context `user_totp.secret`; hidden in the Data explorer; no channel response type carries it after setup |
+| `confirmed_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed); null while being set up |
+| `last_used_step` | INTEGER |  |  | ≥ 0 (or null) | the 30-second step (Unix seconds / 30) of the last code accepted, so a code is never accepted twice; hidden |
+| `reference` | TEXT | yes |  | UNIQUE; at least 32 characters | a random id for this factor, never reused; HMRC's Multi-Factor header carries a hash of it as `unique-reference` (P8.95e), never the secret; hidden |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+
+Table constraints:
+
+- A code is accepted only once the second factor is set up. `CHECK (last_used_step IS NULL OR confirmed_at IS NOT NULL)`
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `user_id` | `users.id` | CASCADE | NO ACTION | A second factor is personal and goes with its person, like their sessions. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_user_totp_1` | reference | yes (from UNIQUE) |  | Enforces the uniqueness rule. |
+
 ### 6.10 Imports
 
 Each workbook import, where every imported row came from, and every change an import made. (3 tables: `import_batches`, `import_links`, `import_changes`.)
@@ -3891,9 +3932,9 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | One row per signed-in window and how it ended. The session id never leaves the main process (0001 comment; resolved per window in `src/main/ipc/context.ts`). |
+| Purpose | One row per signed-in window, how it ended, and when its second-factor code was checked, if it was. The session id never leaves the main process (0001 comment; resolved per window in `src/main/ipc/context.ts`). |
 | Grain | One row per signed-in window. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0102_totp` (adds `second_factor_at`) |
 | Owning domain | auth |
 | STRICT | yes |
 | Primary key | (`id`) (TEXT, with an automatic unique index) |
@@ -3911,6 +3952,7 @@ Columns:
 | `ended_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |
 | `end_reason` | TEXT |  |  | one of `signed_out`, `idle`, `window_closed`, `expired`, `access_removed`, `app_restarted` (or null) |  |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `second_factor_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed): when this session's second-factor code was checked; null for a password-only sign-in. HMRC's `Gov-Client-Multi-Factor` header is sent, with this as its timestamp, only when it is set (P8.95e). Added by `0102_totp`. |
 
 Table constraints:
 
@@ -4182,6 +4224,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `assistant_conversations` | never | The person who had it, or manager+ | Started by the person; a client link needs client access | With the person (CASCADE) | `integrations/assistant/chat.ts:107`, `:151` |
 | `assistant_messages` | never | As its conversation | `assistant.chat` on a conversation the person may open (owner or manager+, `chat.ts:104`) | With the conversation | `integrations/assistant/chat.ts` |
 | `sessions` | never | Own session info; Security: manager+ see everyone | Auth channels (`audited: false`) | With the person | `auth/sessions.ts`, `records/analytics/security.ts:338` |
+| `user_totp` | managers (secret, reference and last step hidden) | Whether a person's second factor is on: the person, and manager+ (proposed, P8.95b) | The person's own second-factor channels (set up, confirm, turn off), and turning a person's off: partner (proposed, P8.95b) | With the person (CASCADE); turning it off deletes the row | `auth/totp.ts` (proposed, P8.95b) |
 | `sign_in_events` | managers | Security → Sign-in history: manager+ see everyone | Auth channels (`audited: false`) | Never | `records/analytics/security.ts` |
 | `settings` | never | Through the owning domain's channels | Per owning domain (email, Companies House, notification and billing settings: manager+; appearance: own) | Per owning domain | `db/settings.ts` and each domain |
 | `app_meta` | never | Main process only | Main process only | Never | `access/audit.ts`, `records/clients/codes.ts` |
