@@ -918,7 +918,8 @@ function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFe
 
 /** HMRC's obligations, as a source of facts for compliance's deadline rules. */
 export function hmrcFactSource(o: Pick<FactOptions, 'packaged'> = {}): DeadlineFactSource {
-  return { id: HMRC_FACT_SOURCE_ID, supply: (db, clientIds, today) => hmrcDeadlineFacts(db, clientIds, today, { packaged: o.packaged }) }
+  // The parser version goes with the source, so the six-hourly check after an upgrade runs as `parser_upgrade` (07 §27.1).
+  return { id: HMRC_FACT_SOURCE_ID, version: PARSER_VERSION, supply: (db, clientIds, today) => hmrcDeadlineFacts(db, clientIds, today, { packaged: o.packaged }) }
 }
 
 export const HMRC_FACT_SOURCE: DeadlineFactSource = hmrcFactSource()
