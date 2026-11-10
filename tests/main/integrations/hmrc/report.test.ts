@@ -14,6 +14,8 @@ import { confirmHmrcIdentity, FACT_KEYS, HMRC_ACTOR, registerHmrcDeadlineFacts, 
 import { closeRun, noSteps, noTotals, openRun, writeClientResult, type StepCounts } from '@main/integrations/hmrc/sync/ledger'
 import { hmrcCoverage, reconciliationReport, statusLine, vatInvariant } from '@main/integrations/hmrc/sync/report'
 import { NOW, partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const VRN_A = '100000001'
 const VRN_B = '200000002'
@@ -93,6 +95,7 @@ describe('the HMRC reconciliation report and coverage (P8.64)', () => {
     registerHmrcDeadlineFacts(o)
     setSetting(p.db, 'hmrc', 'environment', 'production')
     setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
     alder = await p.client('Alder Bakeries Ltd', { ...COMPANY, companyNumber: '01234567', vatNumber: `GB ${VRN_A}` }, ['vat'])
     fed(alder, VRN_A)
   })
