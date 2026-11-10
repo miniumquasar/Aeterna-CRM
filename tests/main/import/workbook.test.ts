@@ -19,6 +19,8 @@ import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/work
 import { decryptField } from '@main/security/field-crypto'
 import { UTR_ALDER, UTR_ANN, VAT_ALDER, withRows } from '../../fixtures/workbook'
 import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 describe('the adapter', () => {
   it('recognises the master workbook by its sheets, and reads every data sheet', async () => {
@@ -303,6 +305,7 @@ describe('a plan held after an import', () => {
     registerHmrcDeadlineFacts({ packaged: true, pcName: () => 'OFFICE-PC', appVersion: () => '4.5.6' })
     setSetting(db, 'hmrc', 'environment', 'production')
     setSetting(db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+    setSetting(db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(db, savedFeedEnvironment(db)))
     const at = NOW.toISOString()
     db.prepare(
       `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at)
