@@ -221,8 +221,8 @@ describe('the sandbox tools in Settings → HMRC', () => {
   function settings(over: Partial<HmrcSettingsInfo> = {}): HmrcSettingsInfo {
     return {
       environment: 'sandbox',
-      sandbox: { clientId: 'sandbox-client-id', clientSecret: { set: true, hint: '…a1b2' } },
-      production: { clientId: null, clientSecret: { set: false, hint: null } },
+      sandbox: { clientId: 'sandbox-client-id', clientSecret: { set: true, hint: '…a1b2' }, changedAt: null },
+      production: { clientId: null, clientSecret: { set: false, hint: null }, changedAt: null },
       canChange: true,
       development: true,
       ...over

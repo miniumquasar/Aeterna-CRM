@@ -148,10 +148,9 @@ export interface HmrcCredentialsInfo {
   /**
    * When the licence last supplied the secret (an ISO instant; 07 §30.1,
    * "Supplied with your licence; last changed {date}"): null before the
-   * first, and always for the sandbox. Optional only until every renderer
-   * fixture carries it (P8.16eb).
+   * first, and always for the sandbox.
    */
-  changedAt?: string | null
+  changedAt: string | null
 }
 
 export interface HmrcSettingsInfo {
