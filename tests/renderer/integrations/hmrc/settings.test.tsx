@@ -30,8 +30,8 @@ import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '
 
 const settings: HmrcSettingsInfo = {
   environment: 'sandbox',
-  sandbox: { clientId: 'sandbox-client-id', clientSecret: { set: true, hint: null } },
-  production: { clientId: null, clientSecret: { set: false, hint: null } },
+  sandbox: { clientId: 'sandbox-client-id', clientSecret: { set: true, hint: null }, changedAt: null },
+  production: { clientId: null, clientSecret: { set: false, hint: null }, changedAt: null },
   canChange: true,
   development: false
 }
@@ -193,6 +193,22 @@ describe('the HMRC section in Settings', () => {
       expect(await screen.findByText('Supplied with your licence. They can’t be changed here.')).toBeTruthy()
       expect(screen.queryByTestId('hmrc-enter-block')).toBeNull()
       expect(screen.queryByTestId('hmrc-block')).toBeNull()
+    })
+
+    it('says when the licence last changed the production credentials, and gives no date before it has', async () => {
+      const production: HmrcSettingsInfo = {
+        ...settings,
+        environment: 'production',
+        production: { clientId: 'production-client-id', clientSecret: { set: true, hint: null }, changedAt: '2027-02-01T09:30:00.000Z' }
+      }
+      bridge({ 'hmrcConnection.settings': () => ok(production), 'hmrcConnection.status': () => ok(status({ environment: 'production' })) })
+      renderWithApp(<HmrcSection />)
+      expect((await screen.findByTestId('hmrc-credentials-supplied')).textContent).toBe('Supplied with your licence; last changed 1 Feb 2027. They can’t be changed here.')
+      cleanup()
+      bridge({ 'hmrcConnection.settings': () => ok({ ...production, production: { ...production.production, changedAt: null } }), 'hmrcConnection.status': () => ok(status({ environment: 'production' })) })
+      renderWithApp(<HmrcSection />)
+      expect((await screen.findByTestId('hmrc-credentials-supplied')).textContent).toBe('Supplied with your licence. They can’t be changed here.')
+      expect(screen.queryByText(/last changed/)).toBeNull()
     })
   })
 
