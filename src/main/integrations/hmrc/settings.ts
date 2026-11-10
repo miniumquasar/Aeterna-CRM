@@ -34,6 +34,7 @@ import { invalid } from '../../ipc/errors'
 import { trustedKeysFor } from '../../licence/boot'
 import { fromBase64Url, publicKeyFromRaw } from '../../licence/ed25519'
 import { hmrcSecretChange, openHmrcBlock, type HmrcBlockProblem } from '../../licence/format'
+import { regenerateAllDeadlines } from '../../records/compliance'
 import { decryptField, encryptField } from '../../security/field-crypto'
 import { HMRC_ENVIRONMENTS, isHmrcEnvironment, type HmrcEnvironment } from './config'
 
@@ -273,6 +274,11 @@ export function saveSettings(db: Db, actor: Actor, input: HmrcSettingsInput | un
     }
   }
   writeChange(db, actor, before, after, 'hmrc.settings', 'Changed HMRC settings', now)
+  if (after.environment !== before.environment) {
+    // The rules run again at once for every client HMRC knows in either environment, recorded under the switch (07 §27.1).
+    const ids = new Set((db.prepare('SELECT DISTINCT client_id FROM hmrc_relationships').all() as { client_id: number }[]).map((r) => r.client_id))
+    if (ids.size > 0) regenerateAllDeadlines(db, { actor, now, trigger: 'environment_switch' }, (row) => ids.has(row.id))
+  }
   return readSettings(db, actor, options)
 }
 

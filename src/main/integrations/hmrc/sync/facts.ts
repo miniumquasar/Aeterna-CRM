@@ -157,7 +157,7 @@ import { requireRecentReauth, type ReauthContext } from '../../../auth/reauth'
 import type { Db } from '../../../db/connection'
 import type { ItsaObligationsRow, VatObligationsRow } from '../../../db/schema.generated'
 import { getSetting, setSetting } from '../../../db/settings'
-import type { DeadlineFactSource, SuppliedDeadlineFacts } from '../../../records/compliance'
+import { regenerateAllDeadlines, type DeadlineFactSource, type SuppliedDeadlineFacts } from '../../../records/compliance'
 import { conflict, forbidden, invalid } from '../../../ipc/errors'
 import { SEALED } from '../../../records/clients'
 import { decryptField, fingerprintField } from '../../../security/field-crypto'
@@ -400,6 +400,20 @@ export function previewEnvironmentSwitch(db: Db, o: FeedChangeOptions = {}): { f
   return { frozen: frozenCount(db, { mode: 'off' }, o) }
 }
 
+/**
+ * The rules run again at once for the clients a feed or pilot change touches,
+ * with trigger `feed_setting`, so a plan the breaker holds is recorded under
+ * it, not under the next check or look (07 §27.1, §27.2).
+ */
+function replanFor(db: Db, actor: Actor, now: Date, ids: ReadonlySet<number>): void {
+  if (ids.size > 0) regenerateAllDeadlines(db, { actor, now, trigger: 'feed_setting' }, (row) => ids.has(row.id))
+}
+
+/** The clients with an HMRC relationship in the environment: the ones a move of the feed setting touches. */
+function relatedClients(db: Db, environment: HmrcEnvironment): Set<number> {
+  return new Set((db.prepare('SELECT DISTINCT client_id FROM hmrc_relationships WHERE environment = ?').all(environment) as { client_id: number }[]).map((r) => r.client_id))
+}
+
 const assertPartner = (actor: Actor, ctx: ReauthContext, what: string): void => {
   if (!roleAtLeast(actor.role, 'partner')) throw forbidden(`Only a partner can ${what}.`)
   requireRecentReauth(ctx, what)
@@ -463,6 +477,7 @@ export function setFeed(db: Db, actor: Actor, ctx: ReauthContext, i: { mode: Fee
       },
       i.now
     )
+    replanFor(db, actor, i.now, relatedClients(db, environment))
     return { mode: i.mode, frozen }
   })()
 }
@@ -523,6 +538,7 @@ export function setPilot(
         },
         i.now
       )
+    replanFor(db, actor, i.now, new Set([...toAdd, ...toRemove]))
     return { added: toAdd.length, removed: toRemove.length, frozen }
   })()
 }

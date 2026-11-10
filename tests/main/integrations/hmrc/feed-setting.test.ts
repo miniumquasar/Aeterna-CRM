@@ -26,7 +26,7 @@ import {
 import { SIGN_OFF_KEY, type ShadowSignOff, type SignOffScope } from '@main/integrations/hmrc/sync/shadow'
 import { shadowPlan } from '@main/integrations/hmrc/sync/service'
 import { PARSER_VERSION } from '@main/integrations/hmrc/sync/store'
-import { clearDeadlineFactSources, regenerateDeadlines } from '@main/records/compliance'
+import { clearDeadlineFactSources, clearHeldPlanRecorders, regenerateDeadlines, registerHeldPlanRecorder, type HeldDeadlinePlan } from '@main/records/compliance'
 import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
 import { NOW, TODAY, manager, partner, practice, staff, type Practice } from '../../compliance/helpers'
 
@@ -108,6 +108,7 @@ describe('the HMRC feed setting and the pilot list (P8.63a)', () => {
   })
   afterEach(() => {
     clearDeadlineFactSources()
+    clearHeldPlanRecorders()
     clearAllReauth()
   })
 
@@ -225,8 +226,10 @@ describe('the HMRC feed setting and the pilot list (P8.63a)', () => {
     // The setting was moved on under the rules before the bump.
     tamperBasis('rulesVersion', '2000.01')
     expect(feedsDeadlines(p.db, NOW)).toBe('off')
+    // The move ran the rules at once (P8.63h); off again, nothing more is added and what HMRC made is frozen, not deleted.
+    const made = openHmrcRows(alder)
     regenerateDeadlines(p.db, alder, { actor: HMRC_ACTOR, now: NOW, trigger: 'sync' })
-    expect(openHmrcRows(alder)).toBe(0)
+    expect(openHmrcRows(alder)).toBe(made)
     expect(storedFeedMode(p.db)).toBe('off')
     expect(p.audit('hmrc.feedReset')).toHaveLength(1)
     expect(p.audit('hmrc.feedReset')[0].summary).toMatch(/deadline rules changed/)
@@ -253,5 +256,57 @@ describe('the HMRC feed setting and the pilot list (P8.63a)', () => {
     expect(storedFeedMode(p.db)).toBe('off')
     expect(getSetting(p.db, 'hmrc', KEYS.feedBasis)).toBeNull()
     expect(p.audit('hmrc.feedReset')).toHaveLength(2)
+  })
+
+  describe('runs the rules when the setting or the environment changes (P8.63h)', () => {
+    const held: HeldDeadlinePlan[] = []
+    const openVat = (clientId: number): number =>
+      (p.db.prepare(`SELECT count(*) AS n FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND status = 'open'`).get(clientId) as { n: number }).n
+    /** HMRC's Q3 return is the client's final one: the rows the rules projected after it go, which the breaker holds. */
+    const finalAfterQ3 = (clientId: number): void => {
+      p.db.prepare(`UPDATE vat_obligations SET period_key = '9999' WHERE client_id = ? AND period_end = '2026-09-30'`).run(clientId)
+      p.db.prepare(`DELETE FROM vat_obligations WHERE client_id = ? AND period_end > '2026-09-30'`).run(clientId)
+    }
+    beforeEach(() => {
+      held.length = 0
+      registerHeldPlanRecorder('test', (_db, plan) => held.push(plan))
+    })
+
+    it('a feed move re-plans every client HMRC knows, and a plan held is recorded under feed_setting', () => {
+      finalAfterQ3(alder)
+      signOff('all', [alder, birch])
+      setFeed(p.db, partner, ctx, { mode: 'all', now: NOW })
+      // Both clients' HMRC rows are in place at once, not at the next check or look.
+      expect(openHmrcRows(birch)).toBe(2)
+      expect(held.map((h) => [h.trigger, h.clientId])).toEqual([['feed_setting', alder]])
+      expect(held[0]!.held).toBeGreaterThan(0)
+    })
+
+    it('a pilot change re-plans the clients added, under feed_setting', () => {
+      finalAfterQ3(alder)
+      signOff('pilot', [alder, birch])
+      setPilot(p.db, partner, ctx, { add: [birch], now: NOW })
+      setFeed(p.db, partner, ctx, { mode: 'pilot', now: NOW })
+      expect(openHmrcRows(birch)).toBe(2)
+      expect(openHmrcRows(alder)).toBe(0)
+      expect(held).toEqual([])
+      setPilot(p.db, partner, ctx, { add: [alder], now: NOW })
+      expect(held.map((h) => [h.trigger, h.clientId])).toEqual([['feed_setting', alder]])
+    })
+
+    it('an environment switch re-plans every client HMRC knows at once', () => {
+      signOff('all', [alder, birch])
+      setFeed(p.db, partner, ctx, { mode: 'all', now: NOW })
+      // Rows lost since the last run: the switch puts them back, without waiting for the next check.
+      p.db.prepare(`DELETE FROM deadlines WHERE client_id IN (?, ?) AND kind = 'vat_return' AND rule NOT GLOB 'vat.hmrc@*'`).run(alder, birch)
+      const before = [openVat(alder), openVat(birch)]
+      const audited = p.audit('deadlines.regenerate').length
+      saveSettings(p.db, partner, { environment: 'sandbox' }, NOW)
+      expect(p.audit('deadlines.regenerate').length).toBeGreaterThan(audited)
+      expect(openVat(alder)).toBeGreaterThan(before[0]!)
+      expect(openVat(birch)).toBeGreaterThan(before[1]!)
+      // Off now: nothing passes through the breaker, so nothing is held.
+      expect(held).toEqual([])
+    })
   })
 })
