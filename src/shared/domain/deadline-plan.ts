@@ -643,6 +643,8 @@ const filedBy =
 const periodWords = (o: DeadlineOccurrence): string => `${formatCivilDate(o.periodStart ?? o.opensOn)} to ${formatCivilDate(o.periodEnd)}`
 
 /** What a frozen feed's open HMRC row adds to its basis (07 §27.1, *When the feed stops*). */
+/** " (as at {day})" when the day of the last good sync is known, else nothing (07 §27.4, rows *hmrc_still_open* and *The feed stops*). */
+const asAtNote = (asAt: CivilDate | null | undefined): string => (asAt ? ` (as at ${formatCivilDate(asAt)})` : '')
 export const staleSuffix = (asAt: CivilDate | null): string => (asAt ? ` (HMRC’s record as at ${formatCivilDate(asAt)}; no longer updated)` : ' (HMRC’s record; no longer updated)')
 /** A basis without the stale suffix it was given while the feed was stopped. */
 const withoutStaleSuffix = (basis: string): string => basis.replace(/ \(HMRC’s record(?: as at [^;)]*)?; no longer updated\)$/, '')
@@ -737,7 +739,7 @@ function decideHmrc(input: DeadlinePlanInput, view: HmrcFeedView, occurrences: r
       if (isRetired(s)) continue
       out.handled.add(s.id)
       if (s.status !== 'open' || !isHmrcRule(s.rule)) continue
-      flag(s, 'hmrc_feed_stopped', 'warning', 'HMRC is no longer updating this client. Keep, file or mark each period not needed.')
+      flag(s, 'hmrc_feed_stopped', 'warning', `HMRC is no longer updating this client${asAtNote(feed.asAt)}. Keep, file or mark each period not needed.`)
       if (s.basis.endsWith(suffix)) continue
       out.steps.push({
         step: { action: 'adopt', id: s.id, clearHistoric: false, ...storedValues(s), basis: `${withoutStaleSuffix(s.basis)}${suffix}` },
@@ -856,7 +858,7 @@ function decideHmrc(input: DeadlinePlanInput, view: HmrcFeedView, occurrences: r
       }
       const graceEnds = filingGraceEnds(s.doneOn ?? s.dueDate, view.graceDays)
       if (compareDates(today, o.dueDate) > 0 && compareDates(today, graceEnds) > 0) {
-        flag(s, 'hmrc_still_open', 'warning', `Marked filed here on ${formatCivilDate(s.doneOn ?? s.dueDate)}, but HMRC still shows this return outstanding. Check the submission.`)
+        flag(s, 'hmrc_still_open', 'warning', `Marked filed here on ${formatCivilDate(s.doneOn ?? s.dueDate)}, but HMRC still shows this return outstanding${asAtNote(feed.asAt)}. Check the submission.`)
       }
       return
     }

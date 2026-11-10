@@ -1448,6 +1448,14 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
     expect(on('2026-11-11').steps.filter((s) => s.action !== 'insert')).toEqual([])
   })
 
+  it('says how current HMRC’s record is in the still-open flag when the day of the last good sync is known, and reads as before when it is not (P8.59c)', () => {
+    const filed = ruleRow(1, '2026-09-30', { status: 'filed', doneOn: '2026-11-02' })
+    const message = (f: DeadlineFacts): string | undefined => planDeadlineChanges({ client: ALDER_CLIENT, facts: f, stored: [filed], today: '2026-11-11' }).hmrc?.flags.find((x) => x.code === 'hmrc_still_open')?.message
+    expect(message(withFeed(feed(ALDER_2026, { asAt: '2026-11-09' })))).toBe('Marked filed here on 2 Nov 2026, but HMRC still shows this return outstanding (as at 9 Nov 2026). Check the submission.')
+    expect(message(withFeed(feed(ALDER_2026, { asAt: null })))).toBe('Marked filed here on 2 Nov 2026, but HMRC still shows this return outstanding. Check the submission.')
+    expect(message(facts)).toBe('Marked filed here on 2 Nov 2026, but HMRC still shows this return outstanding. Check the submission.')
+  })
+
   it('flags a row marked not needed: an error while HMRC expects it, information once received', () => {
     const stored = [ruleRow(1, '2026-06-30', { status: 'not_needed' }), ruleRow(2, '2026-09-30', { status: 'not_needed' })]
     const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts, stored, today: '2026-11-10' })
@@ -1731,6 +1739,13 @@ describe('planDeadlineChanges: HMRC’s periods outside the VAT service, after t
         expect(plan.hmrc?.breaker).toMatchObject({ destructive: 0, held: false })
         expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen(asAt), stored: storedAfter(stored, plan), today: '2026-11-10' }).steps).toEqual([])
       }
+    })
+
+    it('says how current HMRC’s record is in the feed-stopped flag when the day of the last good sync is known, and reads as before when it is not (P8.59c)', () => {
+      const messages = (asAt?: string | null): string[] =>
+        (planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen(asAt), stored, today: '2026-11-10' }).hmrc?.flags ?? []).filter((f) => f.code === 'hmrc_feed_stopped').map((f) => f.message)
+      expect(messages('2026-11-01')).toEqual(['HMRC is no longer updating this client (as at 1 Nov 2026). Keep, file or mark each period not needed.'])
+      for (const asAt of [null, undefined]) expect(messages(asAt)).toEqual(['HMRC is no longer updating this client. Keep, file or mark each period not needed.'])
     })
 
     it('replaces an earlier stale suffix rather than adding a second', () => {
