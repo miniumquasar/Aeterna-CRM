@@ -21,12 +21,29 @@
  * **Prepare VAT return…** (on an open, ended HMRC period, or on the card)
  * records which period the VAT return dialog is open for; ClientHmrcTab.tsx
  * opens the dialog on it and closes it with closeReturn.
+ *
+ * **Check with HMRC** (`numberCheck`; 07 §25.1 *Check a UK VAT number*,
+ * C9.18, P8.48) asks main to check the record's VAT number with HMRC, on the
+ * person's action only, optionally *with proof* (HMRC's consultation number,
+ * with the practice's own VAT number as requester). Main compares HMRC's name
+ * and postcode with the record's and Companies House's and raises the data
+ * issue on a mismatch or a number HMRC has no registration for; the answer
+ * is kept here for VatNumberCheckView.tsx until the next check.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { CivilDate } from '@shared/domain/dates'
 import { compareDates, todayInLondon } from '@shared/domain/dates'
-import type { HmrcEnvironmentName, HmrcPaymentJourneyInfo, HmrcPaymentStatus, HmrcVatLiabilityInfo, HmrcVatObligationInfo, HmrcVatPaymentInfo } from '@shared/contracts/hmrc'
+import type { Channel } from '@shared/ipc/contract'
+import type {
+  HmrcEnvironmentName,
+  HmrcPaymentJourneyInfo,
+  HmrcPaymentStatus,
+  HmrcVatLiabilityInfo,
+  HmrcVatNumberCheckResult,
+  HmrcVatObligationInfo,
+  HmrcVatPaymentInfo
+} from '@shared/contracts/hmrc'
 import type { DeadlineRow } from '@shared/contracts/compliance'
 import { vatPenaltiesSummary, vatPrompts } from '@shared/domain/hmrc/hints'
 import { toast } from '@renderer/components/ui'
@@ -35,6 +52,24 @@ import type { PenaltiesViewProps } from './PenaltiesView'
 
 /** The queries a change to the client's HMRC data refreshes. */
 export const CLIENT_VAT_QUERIES = ['hmrcVat.client', 'hmrcPay.journeys'] as const
+
+/** The queries checking the VAT number refreshes: the data issue it raises or resolves. */
+export const VAT_CHECK_QUERIES: readonly Channel[] = ['issues.list', 'issues.summary', 'issues.get']
+
+/** Check with HMRC: the record's VAT number checked with HMRC on a person's action. */
+export interface VatNumberCheckState {
+  /** The record holds a usable VAT number, so it can be checked. */
+  canCheck: boolean
+  /** Ask HMRC for its proof of the check (a consultation number). */
+  withProof: boolean
+  setWithProof: (withProof: boolean) => void
+  check: () => void
+  checking: boolean
+  /** HMRC's answer to the latest check made here; null before one. */
+  result: HmrcVatNumberCheckResult | null
+  /** Why the latest check couldn't be made; null when it was. */
+  error: string | null
+}
 
 /** Where a period on the timeline comes from: HMRC's obligation, or the rules beyond HMRC's latest period. */
 export type VatPeriodSource = 'hmrc' | 'projected'
@@ -111,6 +146,8 @@ export interface ClientVatReady {
   returnFor: { obligationId: number | null } | null
   prepareReturn: (obligationId: number | null) => void
   closeReturn: () => void
+  /** Check with HMRC, drawn by VatNumberCheckView. */
+  numberCheck: VatNumberCheckState
 }
 
 export type ClientVatState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | ClientVatReady
@@ -194,6 +231,10 @@ export function useClientVat(clientId: number): ClientVatState {
   useApiEvent('hmrcConnection.changed', refreshAll)
   const startMutation = useApiMutation('hmrcPay.start', { invalidates: ['hmrcPay.journeys'] })
   const checkMutation = useApiMutation('hmrcPay.check', { invalidates: ['hmrcPay.journeys'] })
+  const numberMutation = useApiMutation('hmrcVat.checkNumber', { invalidates: VAT_CHECK_QUERIES })
+  const [withProof, setWithProof] = useState(false)
+  const [numberResult, setNumberResult] = useState<HmrcVatNumberCheckResult | null>(null)
+  const [numberError, setNumberError] = useState<string | null>(null)
   const [payingFor, setPayingFor] = useState<number | null>(null)
   const [followingJourneyId, setFollowingJourneyId] = useState<number | null>(null)
   const [returnFor, setReturnFor] = useState<{ obligationId: number | null } | null>(null)
@@ -273,6 +314,16 @@ export function useClientVat(clientId: number): ClientVatState {
     }
   }
 
+  const checkNumber = async (): Promise<void> => {
+    setNumberError(null)
+    try {
+      const r = await numberMutation.mutateAsync({ clientId, withProof })
+      if (mounted.current) setNumberResult(r)
+    } catch (err) {
+      if (mounted.current) setNumberError(errorMessage(err))
+    }
+  }
+
   return {
     state: 'ready',
     clientId,
@@ -306,6 +357,15 @@ export function useClientVat(clientId: number): ClientVatState {
     prepareReturn: (obligationId) => {
       if (canPrepare) setReturnFor({ obligationId })
     },
-    closeReturn: () => setReturnFor(null)
+    closeReturn: () => setReturnFor(null),
+    numberCheck: {
+      canCheck: v.vatNumber.usable,
+      withProof,
+      setWithProof,
+      check: () => void checkNumber(),
+      checking: numberMutation.isPending,
+      result: numberResult,
+      error: numberError
+    }
   }
 }
