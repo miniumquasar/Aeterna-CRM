@@ -1088,8 +1088,8 @@ export interface HmrcItsaClientQuery {
 // ── HMRC's suggestions, the identity confirmation and the shared VAT number ──
 
 /** What a suggestion is about (07 §27.3). */
-export type HmrcSuggestionId = 'vatStagger' | 'vatRegisteredOn' | 'vatScheme' | 'mtdVat' | 'vatService' | 'mtdIncomeTax'
-export const HMRC_SUGGESTION_IDS: readonly HmrcSuggestionId[] = ['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat', 'vatService', 'mtdIncomeTax']
+export type HmrcSuggestionId = 'vatStagger' | 'vatRegisteredOn' | 'vatScheme' | 'mtdVat' | 'vatService' | 'endVatService' | 'mtdIncomeTax'
+export const HMRC_SUGGESTION_IDS: readonly HmrcSuggestionId[] = ['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat', 'vatService', 'endVatService', 'mtdIncomeTax']
 
 /**
  * fill      the record is blank; HMRC's value is offered
