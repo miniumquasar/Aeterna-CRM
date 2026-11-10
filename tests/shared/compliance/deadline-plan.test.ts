@@ -29,6 +29,7 @@ import { describe, expect, it } from 'vitest'
 import {
   HMRC_FILING_DATE_NOTE,
   WITHIN_YEAR_ONLY,
+  WITHDRAWN_REASON,
   filingGraceEnds,
   insideWindow,
   matchSlots,
@@ -1467,27 +1468,29 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
     const month = (id: number, end: string, start: string | null, extra: RowExtra = {}) => row(id, 'vat_return', end, addDue(end), `vat.1m7d@${V}`, 'Monthly', { periodStart: start, ...extra })
     const addDue = (end: string): string => vatPeriod({ ...ALDER_VAT_ONLY, vatStagger: 'monthly' }, end).dueDate
 
-    it('removes a rule-made row only when its whole period is inside the window fetched in full, and flags imported, manual and HMRC rows instead', () => {
+    it('removes a rule-made row only when its whole period is inside the window fetched in full, and flags imported and manual rows instead; the HMRC row HMRC no longer lists makes a third destructive change, so it is held (P8.65k)', () => {
       const stored = [
         { ...month(1, '2026-05-31', '2026-05-01'), dueDate: '2026-12-07' }, // inside and untouched: removed (the 0000 obligation does not keep it)
         month(2, '2026-04-30', null), // no start, ends less than a quarter after from: kept
         month(3, '2026-02-28', '2026-02-01'), // starts before the window: kept
         row(7, 'vat_return', '2026-06-07', '2026-07-14', `vat.1m7d@${V}`, 'Odd', { periodStart: '2026-05-08' }), // inside, but overdue, so touched: retired
         month(4, '2026-08-31', '2026-08-01', { origin: 'imported', rule: '' }), // inside, imported: flagged
-        month(5, '2026-07-31', '2026-07-01', { rule: `vat.hmrc@${V}` }), // inside, HMRC's own: flagged withdrawn, never removed
+        month(5, '2026-07-31', '2026-07-01', { rule: `vat.hmrc@${V}` }), // inside, HMRC's own: withdrawn, counted, and here held to be kept as not needed
         month(6, '2026-05-31', '2026-05-01', { origin: 'manual', rule: '', source: 'x' }) // inside, manual: flagged
       ]
       const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: narrow, stored, today: '2026-10-01' })
       expect(plan.steps.filter((s) => s.action !== 'insert').map(brief)).toEqual([
         ['remove', 1],
-        ['retire', 7, `retired:vat.1m7d@${V}`]
+        ['retire', 7, `retired:vat.1m7d@${V}`],
+        ['retire', 5, `retired:vat.hmrc@${V}`]
       ])
-      expect(plan.counts).toMatchObject({ removed: 2, retired: 1 })
+      expect(plan.counts).toMatchObject({ removed: 3, retired: 2 })
       expect(flagsOf(plan)).toEqual([
         ['hmrc_no_obligation', 4],
-        ['hmrc_obligation_withdrawn', 5],
         ['hmrc_no_obligation', 6]
       ])
+      const counted = plan.steps.flatMap((s, i) => (s.action === 'remove' || s.action === 'retire' ? [i] : []))
+      expect(plan.hmrc?.breaker).toEqual({ destructive: 3, counted, held: true, why: '3 destructive changes to HMRC’s deadlines, more than 2' })
     })
 
     it('removes or flags nothing when no window was fetched in full, or the trader is insolvent', () => {
@@ -1564,6 +1567,28 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
       const stored = [ruleRow(1, '2026-09-30')]
       expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: later(7), stored, today: '2026-10-01' }).hmrc?.breaker.destructive).toBe(0)
       expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: later(8), stored, today: '2026-10-01' }).hmrc?.breaker).toMatchObject({ destructive: 1, held: false })
+    })
+
+    it('holds a client whose obligations list comes back empty: each open HMRC row becomes a held retire step, never a withdrawn flag (P8.65k)', () => {
+      const stored = [hmrcRow(1, withFeed(feed(ALDER_2026)), '2026-09-30'), hmrcRow(2, withFeed(feed(ALDER_2026)), '2026-12-31')]
+      const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: withFeed(feed([])), stored, today: '2026-10-01' })
+      expect(plan.steps.filter((s) => s.action !== 'insert').map(brief)).toEqual([
+        ['retire', 1, `retired:vat.hmrc@${V}`],
+        ['retire', 2, `retired:vat.hmrc@${V}`]
+      ])
+      expect(plan.steps.every((s) => s.action !== 'retire' || s.reason === WITHDRAWN_REASON)).toBe(true)
+      expect(flagsOf(plan)).toEqual([])
+      const retires = plan.steps.flatMap((s, i) => (s.action === 'retire' ? [i] : []))
+      expect(plan.hmrc?.breaker).toEqual({ destructive: 2, counted: retires, held: true, why: 'HMRC lists none of the client’s open VAT return periods' })
+    })
+
+    it('still flags a single period HMRC stops listing among others it lists, counting it without holding the client (P8.65k)', () => {
+      const facts = withFeed(feed(ALDER_2026))
+      const stored = [hmrcRow(1, facts, '2026-09-30'), hmrcRow(2, facts, '2026-12-31')]
+      const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: withFeed(feed(ALDER_2026.slice(0, 3))), stored, today: '2026-10-01' })
+      expect(plan.steps.filter((s) => s.action !== 'insert')).toEqual([])
+      expect(flagsOf(plan)).toEqual([['hmrc_obligation_withdrawn', 2]])
+      expect(plan.hmrc?.breaker).toEqual({ destructive: 1, counted: [], held: false, why: null })
     })
 
     it('leaves a client with no HMRC feed out of it', () => {

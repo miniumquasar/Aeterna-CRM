@@ -87,9 +87,13 @@
  *     other feed's are raised and resolved as usual);
  *   - the breaker counts the destructive steps on the synced kinds and on
  *     HMRC rows (close, file, supersede, remove, retire, rekey or move, and
- *     a due date moved later by more than 7 days) and marks the client held
- *     over 2 of them, or when every open row of a synced kind would be
- *     removed or superseded; applyFacts holds only the counted steps;
+ *     a due date moved later by more than 7 days, and each open HMRC row it
+ *     would flag withdrawn) and marks the client held over 2 of them, when
+ *     every open row of a synced kind would be removed or superseded, or
+ *     when every open HMRC row of a synced kind would be flagged withdrawn
+ *     (an empty obligations list, 07 §28); for a held client each withdrawn
+ *     row becomes a retire step (kept as not needed only if a partner
+ *     accepts) and is not flagged; applyFacts holds only the counted steps;
  *   - a change of rule alone is counted as reversioned, as for the rules.
  * A client with no HMRC feed is planned exactly as before (`hmrc` null).
  */
@@ -330,11 +334,11 @@ export interface HmrcFlag {
 
 /** The circuit breaker's count for one client (07 §27.1). */
 export interface DeadlineBreaker {
-  /** Destructive steps on the synced kinds and on HMRC rows. */
+  /** Destructive steps on the synced kinds and on HMRC rows, and the open HMRC rows HMRC no longer lists (P8.65k). */
   destructive: number
   /** The indexes (in `steps`) of the steps it counts: the ones a held plan holds. */
   counted: number[]
-  /** Whether the client is held: more than 2 destructive steps, or every open row of a synced kind removed or superseded. */
+  /** Whether the client is held: more than 2 destructive steps, every open row of a synced kind removed or superseded, or every open HMRC row of a synced kind no longer listed. */
   held: boolean
   /** Why it is held, in words; null when it is not. */
   why: string | null
@@ -962,13 +966,26 @@ function mergeDecisions(all: readonly HmrcDecisions[]): HmrcDecisions {
   return out
 }
 
+/** Why an HMRC row HMRC no longer lists is kept as not needed, once a partner accepts the held look (P8.65k). */
+export const WITHDRAWN_REASON = 'No longer applies: HMRC no longer lists this period. Kept as not needed because a partner accepted HMRC’s answer.'
+
 /**
  * The breaker's count (07 §27.1): the destructive steps on the synced kinds
  * and on HMRC rows (close, file, supersede, remove, retire, rekey or move,
- * and a due date moved later by more than 7 days), and whether the client
- * is held.
+ * and a due date moved later by more than 7 days), and each open HMRC row
+ * the plan would flag withdrawn (`withdrawn`, P8.65k), and whether the
+ * client is held: over 2 of them, every open row of a synced kind removed
+ * or superseded, or every open HMRC row of a synced kind withdrawn (an
+ * empty obligations list, 07 §28). `counted` holds the steps' indexes only;
+ * planDeadlineChanges adds the withdrawn rows' retire steps to it when the
+ * client is held.
  */
-function countBreaker(steps: readonly DeadlineStep[], stored: readonly StoredDeadline[], synced: ReadonlySet<DeadlineKind>): DeadlineBreaker {
+function countBreaker(
+  steps: readonly DeadlineStep[],
+  stored: readonly StoredDeadline[],
+  synced: ReadonlySet<DeadlineKind>,
+  withdrawn: readonly StoredDeadline[]
+): DeadlineBreaker {
   const byId = new Map(stored.map((s) => [s.id, s]))
   const counted: number[] = []
   const gone = new Map<DeadlineKind, number>()
@@ -1001,13 +1018,21 @@ function countBreaker(steps: readonly DeadlineStep[], stored: readonly StoredDea
     const open = stored.filter((s) => s.kind === kind && s.status === 'open').length
     return open > 0 && (gone.get(kind) ?? 0) >= open
   })
+  const withdrawnIds = new Set(withdrawn.map((s) => s.id))
+  const unlisted = [...synced].filter((kind) => {
+    const open = stored.filter((s) => s.kind === kind && s.status === 'open' && isHmrcRule(s.rule))
+    return open.length > 0 && open.every((s) => withdrawnIds.has(s.id))
+  })
+  const destructive = counted.length + withdrawn.length
   const why =
-    counted.length > BREAKER_MAX_STEPS
-      ? `${counted.length} destructive changes to HMRC’s deadlines, more than ${BREAKER_MAX_STEPS}`
+    destructive > BREAKER_MAX_STEPS
+      ? `${destructive} destructive changes to HMRC’s deadlines, more than ${BREAKER_MAX_STEPS}`
       : emptied.length
         ? `every open ${listWords(emptied.map((k) => DEADLINE_KIND_INFO[k].label))} would be removed or replaced`
-        : null
-  return { destructive: counted.length, counted, held: why !== null, why }
+        : unlisted.length
+          ? `HMRC lists none of the client’s open ${listWords(unlisted.map((k) => DEADLINE_KIND_INFO[k].label))} periods`
+          : null
+  return { destructive, counted, held: why !== null, why }
 }
 
 /** 'filed on 31 Oct 2026', 'paid on 1 Jan 2027', 'marked not needed on 3 Nov 2026': how the row just closed was closed. */
@@ -1158,21 +1183,46 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
     counts.added += 1
   }
 
-  const { filed, superseded: replaced, refiled, ...planCounts } = tally
+  // The breaker (07 §27.1), counting the open HMRC rows HMRC no longer lists (P8.65k). For a held client each becomes a
+  // retire step the breaker holds, kept as not needed only if a partner accepts the held look, and is not flagged withdrawn.
   const synced = views.map((v) => v.kind)
-  const hmrcPlan: HmrcPlan | null = hmrc
-    ? {
-        synced,
-        // Each frozen feed keeps its own kinds' `hmrc:` flags; the other feed's are raised and resolved as usual.
-        frozen: views.some((v) => FROZEN_STATES.has(v.feed.state)),
-        frozenKinds: views.filter((v) => FROZEN_STATES.has(v.feed.state)).map((v) => v.kind),
-        flags: hmrc.flags,
-        breaker: countBreaker(steps, stored, new Set<DeadlineKind>(synced)),
-        filed,
-        superseded: replaced,
-        refiled
+  let hmrcFlags = hmrc?.flags ?? []
+  let breaker: DeadlineBreaker | null = null
+  if (hmrc) {
+    const storedById = new Map(stored.map((s) => [s.id, s]))
+    const withdrawn = hmrc.flags
+      .filter((f) => f.code === 'hmrc_obligation_withdrawn' && f.deadlineId !== null)
+      .map((f) => storedById.get(f.deadlineId!))
+      .filter((s): s is StoredDeadline => s !== undefined && s.status === 'open')
+    breaker = countBreaker(steps, stored, new Set<DeadlineKind>(synced), withdrawn)
+    if (breaker.held && withdrawn.length) {
+      const ids = new Set(withdrawn.map((s) => s.id))
+      for (const s of withdrawn) {
+        breaker.counted.push(steps.length)
+        steps.push({ action: 'retire', id: s.id, rule: `${RETIRED_RULE_PREFIX}${s.rule}`, reason: WITHDRAWN_REASON })
+        retiredNow.push(describe(s))
+        counts.removed += 1
+        counts.retired += 1
       }
-    : null
+      hmrcFlags = hmrcFlags.filter((f) => !(f.code === 'hmrc_obligation_withdrawn' && f.deadlineId !== null && ids.has(f.deadlineId)))
+    }
+  }
+
+  const { filed, superseded: replaced, refiled, ...planCounts } = tally
+  const hmrcPlan: HmrcPlan | null =
+    hmrc && breaker
+      ? {
+          synced,
+          // Each frozen feed keeps its own kinds' `hmrc:` flags; the other feed's are raised and resolved as usual.
+          frozen: views.some((v) => FROZEN_STATES.has(v.feed.state)),
+          frozenKinds: views.filter((v) => FROZEN_STATES.has(v.feed.state)).map((v) => v.kind),
+          flags: hmrcFlags,
+          breaker,
+          filed,
+          superseded: replaced,
+          refiled
+        }
+      : null
   if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister || filed || replaced || refiled)) return { steps, counts: planCounts, audit: null, hmrc: hmrcPlan }
   const newlyAdded = counts.added - counts.revived - counts.reinstated
   const summary = [
