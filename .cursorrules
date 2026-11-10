@@ -33,7 +33,7 @@
 | Picking the build up after a break | `docs/HANDOVER.md` (where it stopped, and how to run the next batch with `tools/plan-runner/`) |
 
 ### Verification gates, exactly
-`npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. `npm run build` runs the first four together.
+`npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. `npm run build` runs the first four together. From 10 November 2026 (the owner's ruling), a task runs `npm run typecheck`, `npm run lint` and the tests related to the files it changed (and `npm run smoke` when a screen changed); the full `npm test` and `npx electron-vite build` run once per branch, in the *Full check* at its merge, and a branch does not merge until both pass.
 
 ### Passes
 Every check, review or installer build is a pass and is recorded in `docs/PASSES.md` before moving on. Run one pass per state of the code. Until the app is built (the owner, 2 November 2026, OD-64), every task still runs the verification gates, but its result goes in the task's note, and a branch's checks are recorded once, as the *Full check* at its merge. Before starting a pass, run `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` with the last commit in that log. If it prints nothing, nothing has changed, so don't run the pass again; say so and point to the logged result.
