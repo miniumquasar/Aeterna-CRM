@@ -60,6 +60,12 @@
  *                                    VAT number is no longer the one confirmed;
  *                                    left for a person to resolve
  *
+ *   sharedVatNumber(db, clientId)
+ *       The live clients sharing the client's VAT number (id and display
+ *       name, id order) and the one named to file, or null when no other
+ *       live client holds it; for the identity preview (P8.62f). Never the
+ *       VRN.
+ *
  *   The feed setting (OD-47; 07 §27.1, §28, §29.4; C10.13a, P8.63a)
  *       feedsDeadlines(db)   `off`, `pilot` or `all`, as stored in Settings →
  *                            HMRC (settings.ts), with its resets checked:
@@ -478,6 +484,38 @@ function liveByFingerprint(db: Db, without: number | null = null): Map<string, L
     else out.set(fp, [r])
   }
   return out
+}
+
+/** One live client sharing a VAT number, as a person sees it: never the number. */
+export interface SharedVatClient {
+  id: number
+  /** 'Alder Bakeries Ltd (ALD001)'. */
+  name: string
+}
+
+/** The live clients that share a client's VAT number, and the one named to file for it (07 §27.4, §28; OD-49). */
+export interface SharedVatNumber {
+  /** Every live client holding the number, this one among them, in id order. */
+  clients: SharedVatClient[]
+  /** The one named to file (nameVatFilingClient()), or null while none is. */
+  filer: SharedVatClient | null
+}
+
+/**
+ * Whether the client's VAT number is on other live clients too, counted by
+ * the number's keyed fingerprint as the fact source counts them: null when
+ * the client is alone on it, has no VAT number HMRC's VAT (MTD) takes, or is
+ * not a live client itself. Writes nothing; the VRN never leaves this.
+ */
+export function sharedVatNumber(db: Db, clientId: number): SharedVatNumber | null {
+  const own = db.prepare('SELECT vat_number FROM clients WHERE id = ?').get(clientId) as { vat_number: string | null } | undefined
+  const fp = vatFingerprint(own?.vat_number)
+  if (fp === null) return null
+  const group = liveByFingerprint(db).get(fp) ?? []
+  if (group.length < 2 || !group.some((c) => c.id === clientId)) return null
+  const shown = (c: LiveClient): SharedVatClient => ({ id: c.id, name: clientDisplayName(c) })
+  const filer = group.find((c) => c.id === readMap<number>(db, FACT_KEYS.vatFilers)[fp])
+  return { clients: group.map(shown), filer: filer === undefined ? null : shown(filer) }
 }
 
 /** Whether the client may take the VRN's feed: alone on it, or named as the one that files. */

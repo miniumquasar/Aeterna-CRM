@@ -8,7 +8,8 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { HmrcObligation } from '@shared/domain/deadlines'
-import { vatFingerprint } from '@main/integrations/hmrc'
+import { nameVatFilingClient, vatFingerprint } from '@main/integrations/hmrc'
+import { sharedVatNumber } from '@main/integrations/hmrc/sync/facts'
 import {
   applyHmrcSuggestion,
   confirmPreviewedIdentity,
@@ -267,6 +268,35 @@ describe('Previewing and applying HMRC’s suggestions, and the identity confirm
     applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'mtdIncomeTax', value: '2027-04-05', itsa: exemptNext })
     expect(services(alder).at(-1)).toMatchObject({ service: 'mtd_income_tax', ends_on: '2027-04-05', active: 1 })
     expect(p.audit('hmrc.applySuggestion')).toHaveLength(2)
+  })
+
+  it('gives no shared VAT number for a client alone on it', () => {
+    expect(sharedVatNumber(p.db, alder)).toBeNull()
+    expect(previewHmrcIdentity(p.db, staff, { environment, clientId: alder }).shared).toBeNull()
+  })
+
+  it('names the live clients sharing the VAT number, then the one named to file, and drops a client that has left', async () => {
+    const group = await p.client('Alder Group Holdings Ltd', { vatNumber: VRN }, [])
+    const third = await p.client('Alder Three Ltd', { vatNumber: `GB${VRN}` }, [])
+    const name = (id: number): string => (p.db.prepare('SELECT name FROM clients WHERE id = ?').get(id) as { name: string }).name
+    const all = [alder, group, third].map((id) => ({ id, name: expect.stringContaining(name(id)) }))
+    expect(sharedVatNumber(p.db, alder)).toEqual({ clients: all, filer: null })
+    expect(previewHmrcIdentity(p.db, staff, { environment, clientId: alder }).shared).toEqual({ clients: all, filer: null })
+
+    nameVatFilingClient(p.db, partner, { clientId: group, now: NOW })
+    for (const id of [alder, group, third]) expect(sharedVatNumber(p.db, id)).toEqual({ clients: all, filer: all[1] })
+
+    p.db.prepare(`UPDATE clients SET status = 'former_client' WHERE id = ?`).run(third)
+    expect(sharedVatNumber(p.db, alder)?.clients.map((c) => c.id)).toEqual([alder, group])
+    expect(sharedVatNumber(p.db, third)).toBeNull()
+
+    // The VRN, in any spelling, never appears in what is returned.
+    const shown = JSON.stringify(previewHmrcIdentity(p.db, staff, { environment, clientId: alder }))
+    expect(shown).not.toContain(VRN)
+    expect(shown).not.toContain(vatFingerprint(VRN))
+
+    p.db.prepare(`UPDATE clients SET status = 'former_client' WHERE id = ?`).run(group)
+    expect(sharedVatNumber(p.db, alder)).toBeNull()
   })
 
   it('keeps a member of staff to their own clients', async () => {

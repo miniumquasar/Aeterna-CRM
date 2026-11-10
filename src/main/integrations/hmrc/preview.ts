@@ -44,9 +44,11 @@
  *                                          `hmrc.applySuggestion`
  *   previewHmrcIdentity(db, actor, i)      the business name HMRC returns for
  *                                          the client's VAT number beside the
- *                                          client's own, and whether this
- *                                          person may confirm it; writes
- *                                          nothing
+ *                                          client's own, whether this
+ *                                          person may confirm it, and the
+ *                                          live clients sharing its VAT
+ *                                          number with the one named to file
+ *                                          (`shared`); writes nothing
  *   confirmPreviewedIdentity(db, actor, i) confirms it (confirmHmrcIdentity,
  *                                          audited) only when HMRC still
  *                                          returns the name the person saw;
@@ -69,7 +71,7 @@ import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
 import { updateClient } from '../../records/clients/clients'
 import { saveService } from '../../records/clients/services'
 import type { HmrcEnvironment } from './config'
-import { confirmHmrcIdentity, vatFingerprint } from './sync/facts'
+import { confirmHmrcIdentity, sharedVatNumber, vatFingerprint, type SharedVatNumber } from './sync/facts'
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -170,6 +172,8 @@ export interface HmrcIdentityPreview {
   canConfirm: boolean
   /** Why it can't be confirmed now; null when it can, or is confirmed already. */
   reason: string | null
+  /** The live clients sharing the client's VAT number and the one named to file (sharedVatNumber()); null when no other live client holds it. Never the VRN. */
+  shared: SharedVatNumber | null
 }
 
 // ── The suggestions (pure) ──────────────────────────────────────────────────
@@ -558,7 +562,8 @@ export function previewHmrcIdentity(db: Db, actor: Actor, i: IdentityInput): Hmr
     confirmed: confirmedAt !== null,
     confirmedAt,
     canConfirm: confirmedAt === null && reason === null,
-    reason
+    reason,
+    shared: sharedVatNumber(db, client.id)
   }
 }
 
