@@ -28,6 +28,7 @@ import type {
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
 import { CLIENT_FILE_TABS } from '@renderer/screens/clients/clientFileTabs'
 import { Toaster } from '@renderer/components/ui'
+import { useRouter } from '@renderer/stores/router'
 import { callsTo, client, installBridge, ok, PARTNER, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 const STAFF = { id: 3, username: 'sam.staff', name: 'Sam Staff', role: 'staff' as const }
@@ -186,6 +187,18 @@ describe('the client file’s HMRC tab', () => {
     expect(answer.getByText('Tell your software supplier, quoting the code shown in Diagnostics.')).toBeTruthy()
     expect(answer.getByText('HMRC’s code: SOMETHING_NEW_FROM_HMRC')).toBeTruthy()
     expect(answer.queryByText(/could not be reached/)).toBeNull()
+  })
+
+  it('offers Open the client’s record for a row with no identifier on the record, which opens the client file (P8.59h)', async () => {
+    const user = userEvent.setup()
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship({ state: 'missing_identifier', lastGoodAt: null })] })) })
+    renderTab()
+    const row = within(await screen.findByTestId('client-hmrc-MTD-VAT'))
+    expect(row.getByText('No identifier on the record')).toBeTruthy()
+    expect(row.queryByRole('button', { name: 'Request authorisation…' })).toBeNull()
+    await user.click(row.getByRole('button', { name: 'Open the client’s record' }))
+    expect(useRouter.getState().location).toMatchObject({ id: 'clientFile', params: { clientId: 1 } })
+    useRouter.getState().reset()
   })
 })
 
