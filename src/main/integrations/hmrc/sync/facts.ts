@@ -897,12 +897,34 @@ export interface ReviewResult {
   shared: number
   groupMembers: number
   changed: number
+  /**
+   * The live clients whose shared or group state changed in this review (a
+   * `vat_number_shared` or `vat_group_member` issue raised or resolved), in
+   * id order, the client left out by `without` excepted: their deadlines
+   * are re-planned by the caller at once, not at the next six-hourly check
+   * (07 §27.1, §28; P8.59g).
+   */
+  replan: number[]
+}
+
+/** Each client's open shared or group issue, by its key's prefix. */
+function identityStates(db: Db): Map<number, 'shared' | 'group'> {
+  const rows = db
+    .prepare("SELECT dedupe_key FROM data_issues WHERE (dedupe_key LIKE 'hmrc-identity:shared:%' OR dedupe_key LIKE 'hmrc-identity:group:%') AND status IN ('open', 'in_progress')")
+    .all() as Array<{ dedupe_key: string }>
+  const out = new Map<number, 'shared' | 'group'>()
+  for (const { dedupe_key } of rows) {
+    const m = /^hmrc-identity:(shared|group):(\d+)$/.exec(dedupe_key)
+    if (m) out.set(Number(m[2]), m[1] as 'shared' | 'group')
+  }
+  return out
 }
 
 /** Raises and resolves the identity issues (see the header); inside the caller's transaction, if any. */
 export function reviewHmrcIdentities(db: Db, now: Date, o: ReviewOptions = {}): ReviewResult {
   const run = (): ReviewResult => {
-    const result: ReviewResult = { shared: 0, groupMembers: 0, changed: 0 }
+    const result: ReviewResult = { shared: 0, groupMembers: 0, changed: 0, replan: [] }
+    const before = identityStates(db)
     const groups = liveByFingerprint(db, o.without ?? null)
     const filers = readMap<number>(db, FACT_KEYS.vatFilers)
     const sharedKeys = new Set<string>()
@@ -956,6 +978,10 @@ export function reviewHmrcIdentities(db: Db, now: Date, o: ReviewOptions = {}): 
     }
     resolveIssuesNotIn(db, 'hmrc-identity:shared:', sharedKeys, now)
     resolveIssuesNotIn(db, 'hmrc-identity:group:', groupKeys, now)
+    const after = identityStates(db)
+    result.replan = [...new Set([...before.keys(), ...after.keys()])]
+      .filter((id) => id !== o.without && before.get(id) !== after.get(id))
+      .sort((a, b) => a - b)
 
     // A VAT number that is no longer the one confirmed: the rows HMRC made under the old one, for a person to check.
     const confirmed = readMap<string>(db, FACT_KEYS.identities)

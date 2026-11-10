@@ -13,7 +13,10 @@
  *                                reviews the identity issues (a VRN on more
  *                                than one live client, a changed VAT number)
  *                                when a client is added, its VAT number or
- *                                status changes, or it is deleted; and a
+ *                                status changes, or it is deleted, and
+ *                                re-plans at once the other clients whose
+ *                                shared or group state that moved (P8.59g);
+ *                                and a
  *                                held-plan recorder
  *                                (registerHeldPlanRecorder,
  *                                'integrations.hmrcHeldPlans', P8.61c) that
@@ -28,7 +31,7 @@
  */
 import { log, type Logger } from '../../app/logger'
 import { registerClientChangeListener } from '../../records/clients'
-import { registerDeadlineFactSource, registerHeldPlanRecorder } from '../../records/compliance'
+import { regenerateDeadlines, registerDeadlineFactSource, registerHeldPlanRecorder } from '../../records/compliance'
 import { notifyHeldPlan } from './notices'
 import { currentEnvironment } from './settings'
 import { hmrcFactSource, reviewHmrcIdentities, type FactOptions } from './sync/facts'
@@ -80,8 +83,11 @@ export function registerHmrcDeadlineFacts(o: HmrcDeadlineFactsOptions = {}): voi
   registerClientChangeListener({
     id: HMRC_IDENTITY_LISTENER_ID,
     onChange: (db, change, ctx) => {
-      if (change.kind === 'created' || change.kind === 'status' || (change.kind === 'updated' && change.fields.includes('vatNumber'))) reviewHmrcIdentities(db, ctx.now)
-      else if (change.kind === 'deleting') reviewHmrcIdentities(db, ctx.now, { without: change.clientId })
+      let review: ReturnType<typeof reviewHmrcIdentities> | null = null
+      if (change.kind === 'created' || change.kind === 'status' || (change.kind === 'updated' && change.fields.includes('vatNumber'))) review = reviewHmrcIdentities(db, ctx.now)
+      else if (change.kind === 'deleting') review = reviewHmrcIdentities(db, ctx.now, { without: change.clientId })
+      // The clients whose shared or group state moved are re-planned in the same change, not at the next six-hourly check (P8.59g); the changed client itself is compliance's own listener's.
+      for (const id of review?.replan ?? []) if (id !== change.clientId) regenerateDeadlines(db, id, { actor: ctx.actor, now: ctx.now, trigger: 'client_change' })
     }
   })
 }

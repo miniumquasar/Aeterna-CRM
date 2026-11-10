@@ -270,6 +270,31 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     expect(facts([alder]).get(alder)?.hmrc?.vat?.state).toBe('ok')
   })
 
+  it('re-plans the other sharer at once when one sharer’s VAT number changes (P8.59g)', async () => {
+    fed(alder, VRN_A)
+    const second = await p.client('Alder Two Ltd', { ...COMPANY, companyNumber: '07888888', vatNumber: VRN_A }, ['vat'])
+    regenerate(alder)
+    expect(issue(sharedIssueKey(alder))?.status).toBe('open')
+    expect(hmrcRows(alder)).toEqual([])
+    // No regenerate(alder) here: the change to the other client re-plans Alder in the same change.
+    await p.ok('partner', 'clients.update', { id: second, values: { vatNumber: VRN_B } })
+    expect(issue(sharedIssueKey(alder))?.status).toBe('resolved')
+    expect(issue(sharedIssueKey(second))?.status).toBe('resolved')
+    expect(hmrcRows(alder).map((r) => [r.period_end, r.status])).toEqual([
+      ['2026-06-30', 'filed'],
+      ['2026-09-30', 'open'],
+      ['2026-12-31', 'open']
+    ])
+  })
+
+  it('reviewHmrcIdentities returns the clients whose shared or group state changed (P8.59g)', async () => {
+    const second = await p.client('Alder Two Ltd', { ...COMPANY, companyNumber: '07888888', vatNumber: VRN_A }, ['vat'])
+    expect(reviewHmrcIdentities(p.db, NOW).replan).toEqual([])
+    p.db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(VRN_B, second)
+    expect(reviewHmrcIdentities(p.db, NOW).replan).toEqual([alder, second].sort((a, b) => a - b))
+    expect(reviewHmrcIdentities(p.db, NOW).replan).toEqual([])
+  })
+
   it('keeps a stopped feed’s last accepted obligations, frozen, when the setting goes off', () => {
     fed(alder, VRN_A)
     regenerate(alder)
