@@ -20,7 +20,9 @@
  *    clock a little out), and never twice: last_used_step holds the step of
  *    the last code accepted.
  *  - The session signed in with a code records when (sessions.second_factor_at);
- *    the Multi-Factor header reads it (P8.95e).
+ *    the Multi-Factor header reads it through secondFactorInSession() (P8.95e):
+ *    the time, and a hash of the factor's random reference, never the secret
+ *    or a code.
  *  - Turning it off deletes the row: the person does it with their password
  *    confirmed, or a partner does it for someone who has lost their phone.
  *
@@ -29,7 +31,7 @@
  * made by a person (setting up, turning on, turning off or stopping a setup)
  * is audited; the code accepted at sign-in is not, like the session itself.
  */
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import {
   LOCK_AFTER_FAILURES,
   TOTP_DIGITS,
@@ -264,6 +266,35 @@ export function turnOffSecondFactorFor(db: Db, actor: Actor | null, input: unkno
       recordChange(db, partner, { action: 'people.secondFactorOff', entity: 'user', entityId: id, summary, before: { secondFactor: on, settingUp: !on }, after: { secondFactor: false } }, now)
     }
   })()
+}
+
+// ── What HMRC's Multi-Factor header is told (P8.95e) ─────────────────────
+
+/** The second factor a session was signed in with, as the Multi-Factor header reports it. */
+export interface SecondFactorInSession {
+  type: 'TOTP'
+  /** When the session's code was last checked, ISO 8601 UTC. */
+  verifiedAt: string
+  /** SHA-256 hex of the factor's random reference (user_totp.reference): the same for one factor, never the secret. */
+  uniqueReference: string
+}
+
+/**
+ * The second factor the person's session was signed in with, or null when
+ * it wasn't (a password-only sign-in, the factor turned off since, or no
+ * open session). Reads the session named, or else the person's open session
+ * seen most recently. Never returns the secret or a code.
+ */
+export function secondFactorInSession(db: Db, userId: number, sessionId?: string | null): SecondFactorInSession | null {
+  const session = (
+    sessionId
+      ? db.prepare('SELECT second_factor_at FROM sessions WHERE id = ? AND user_id = ? AND ended_at IS NULL').get(sessionId, userId)
+      : db.prepare('SELECT second_factor_at FROM sessions WHERE user_id = ? AND ended_at IS NULL ORDER BY last_seen_at DESC, started_at DESC LIMIT 1').get(userId)
+  ) as { second_factor_at: string | null } | undefined
+  if (!session?.second_factor_at) return null
+  const factor = db.prepare('SELECT reference, confirmed_at FROM user_totp WHERE user_id = ?').get(userId) as { reference: string; confirmed_at: string | null } | undefined
+  if (!factor?.confirmed_at) return null
+  return { type: 'TOTP', verifiedAt: session.second_factor_at, uniqueReference: createHash('sha256').update(factor.reference).digest('hex') }
 }
 
 // ── Signing in ──────────────────────────────────────────────────────────────

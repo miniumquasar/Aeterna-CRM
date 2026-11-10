@@ -4,10 +4,14 @@
  * MACs encoded and their commas not, timestamps `yyyy-MM-ddThh:mm:ss.sssZ`;
  * each collector returns a value or a reason, never a made-up value, and a
  * collector that throws comes back as a reason. The platform is faked;
- * nothing reads the real PC or reaches the network.
+ * nothing reads the real PC or reaches the network. Multi-Factor (P8.95e) is
+ * read from a test practice database with a second factor set up in it.
  */
-import { describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { NetworkInterfaceInfo } from 'node:os'
+import { base32Decode, beginSecondFactor, confirmSecondFactor, secondFactorInSession, signInWithSecondFactor, totpCode, turnOffSecondFactor } from '@main/auth/totp'
+import { setDb } from '@main/db/connection'
 import {
   encodeKeyValueList,
   encodeKeyValues,
@@ -26,6 +30,7 @@ import {
 } from '@main/integrations/hmrc/fph/headers'
 import { DeviceIdUnavailable, type HmrcPlatform } from '@main/integrations/hmrc/platform'
 import { PRODUCT_NAME } from '@shared/product'
+import { TEST_PASSWORD, createTestDb } from '../../../helpers/db'
 
 // ── Encoding ─────────────────────────────────────────────────────────────────
 
@@ -142,7 +147,7 @@ describe('collectors (07 §26.4)', () => {
     for (const c of Object.values(all)) if ('value' in c) expect(isUsAscii(c.value)).toBe(true)
   })
 
-  it('collects nothing for Multi-Factor today, with the reason', async () => {
+  it('collects nothing for Multi-Factor after a password-only sign-in, with the reason', async () => {
     const mf = await collectHeader('Gov-Client-Multi-Factor', ctx())
     expect('value' in mf).toBe(false)
     expect(mf).toMatchObject({ reason: expect.stringContaining('password only') })
@@ -226,7 +231,7 @@ const setInput = (over: Partial<HeaderSetInput> = {}): HeaderSetInput => {
   return { ...base, licenceHash, environment: 'sandbox', ...over }
 }
 
-/** A PC where everything but Multi-Factor can be read (Multi-Factor never can today). */
+/** The headers the batch set leaves out; Multi-Factor also has no value here, the fake context signing in with a password only. */
 const BATCH_LEFT_OUT = ['Gov-Client-Multi-Factor', 'Gov-Client-Screens', 'Gov-Client-Window-Size']
 
 describe('header sets (07 §26.4)', () => {
@@ -333,5 +338,112 @@ describe('header sets (07 §26.4)', () => {
       ['Gov-Client-MAC-Addresses', false],
       ['Gov-Client-Multi-Factor', true]
     ])
+  })
+})
+
+// ── Multi-Factor from the optional second factor (P8.95e; §26.4, OD-33 (b)) ──
+
+describe('Gov-Client-Multi-Factor (P8.95e)', () => {
+  afterEach(() => setDb(null))
+
+  const SIGNED_IN = new Date('2026-11-08T11:58:30.000Z')
+
+  /** A practice where the partner turned the second factor on, then signed in with password and code. */
+  function practiceWithFactor(): { db: ReturnType<typeof createTestDb>['db']; userId: number; sessionId: string; secret: string } {
+    const { db, users } = createTestDb()
+    const partner = users.partner
+    const setup = beginSecondFactor(db, partner, new Date('2026-11-08T10:00:00.000Z'))
+    const key = base32Decode(setup.secret)
+    confirmSecondFactor(db, partner, null, { code: totpCode(key, new Date('2026-11-08T10:00:10.000Z')) }, new Date('2026-11-08T10:00:10.000Z'))
+    const answer = signInWithSecondFactor(db, { username: partner.username, password: TEST_PASSWORD, code: totpCode(key, SIGNED_IN) }, SIGNED_IN)
+    if (answer.kind !== 'signedIn') throw new Error(`expected a session, got ${answer.kind}`)
+    return { db, userId: partner.id, sessionId: answer.sessionId, secret: setup.secret }
+  }
+
+  /** The factor's reference, read straight from the table only to check the hash. */
+  const referenceOf = (db: ReturnType<typeof createTestDb>['db'], userId: number): string =>
+    (db.prepare('SELECT reference FROM user_totp WHERE user_id = ?').get(userId) as { reference: string }).reference
+
+  it('sends type TOTP, the time the session’s code was checked and a hashed reference', async () => {
+    const { db, userId, sessionId } = practiceWithFactor()
+    const hashed = createHash('sha256').update(referenceOf(db, userId)).digest('hex')
+    expect(secondFactorInSession(db, userId, sessionId)).toEqual({ type: 'TOTP', verifiedAt: SIGNED_IN.toISOString(), uniqueReference: hashed })
+
+    setDb(db)
+    const mf = await collectHeader('Gov-Client-Multi-Factor', ctx({ crmUserId: String(userId) }))
+    expect(mf).toEqual({ header: 'Gov-Client-Multi-Factor', value: `type=TOTP&timestamp=2026-11-08T11%3A58%3A30.000Z&unique-reference=${hashed}` })
+    if ('value' in mf) expect(isUsAscii(mf.value)).toBe(true)
+
+    const set = await buildHeaderSet(setInput({ crmUserId: String(userId), environment: 'production', agreedOmissions: [] }))
+    expect(set.headers['Gov-Client-Multi-Factor']).toBe(`type=TOTP&timestamp=2026-11-08T11%3A58%3A30.000Z&unique-reference=${hashed}`)
+    expect(set.omissions.map((o) => o.header)).not.toContain('Gov-Client-Multi-Factor')
+  })
+
+  it('never puts the secret, a code or the raw reference in any header', async () => {
+    const { db, userId, secret } = practiceWithFactor()
+    setDb(db)
+    const key = base32Decode(secret)
+    const set = await buildHeaderSet(setInput({ crmUserId: String(userId) }))
+    const sent = Object.values(set.headers).join('\n')
+    const raw = secret.replace(/[\s-]+/g, '')
+    expect(sent).not.toContain(raw)
+    expect(sent).not.toContain(key.toString('hex'))
+    for (const at of [SIGNED_IN, new Date('2026-11-08T10:00:10.000Z')]) expect(set.headers['Gov-Client-Multi-Factor']).not.toMatch(new RegExp(`(^|[^0-9a-f])${totpCode(key, at)}([^0-9a-f]|$)`))
+    expect(sent).not.toContain(referenceOf(db, userId))
+  })
+
+  it('reports no value, with the reason, after a password-only sign-in; the omission rule then applies', async () => {
+    const { db, users } = createTestDb()
+    const answer = signInWithSecondFactor(db, { username: users.staff.username, password: TEST_PASSWORD }, SIGNED_IN)
+    expect(answer.kind).toBe('signedIn')
+    expect(secondFactorInSession(db, users.staff.id)).toBeNull()
+
+    setDb(db)
+    const mf = await collectHeader('Gov-Client-Multi-Factor', ctx({ crmUserId: String(users.staff.id) }))
+    expect(mf).toEqual({ header: 'Gov-Client-Multi-Factor', reason: expect.stringContaining('password only') })
+    const sandbox = await buildHeaderSet(setInput({ crmUserId: String(users.staff.id) }))
+    expect('Gov-Client-Multi-Factor' in sandbox.headers).toBe(false)
+    expect(sandbox.blocked).toBe(false)
+    const production = await buildHeaderSet(setInput({ crmUserId: String(users.staff.id), environment: 'production' }))
+    expect(production.blockedBy).toEqual(['Gov-Client-Multi-Factor'])
+  })
+
+  it('stops sending it once the factor is turned off, even in the same session', async () => {
+    const { db, userId, sessionId } = practiceWithFactor()
+    turnOffSecondFactor(db, { id: userId, username: 'pat.partner', name: 'Pat Partner', role: 'partner' }, new Date('2026-11-08T12:10:00.000Z'))
+    expect(secondFactorInSession(db, userId, sessionId)).toBeNull()
+    setDb(db)
+    expect(await collectHeader('Gov-Client-Multi-Factor', ctx({ crmUserId: String(userId) }))).toMatchObject({ reason: expect.stringContaining('password only') })
+  })
+
+  it('reads nothing for a session that has ended or belongs to someone else', () => {
+    const { db, userId, sessionId } = practiceWithFactor()
+    expect(secondFactorInSession(db, userId + 1, sessionId)).toBeNull()
+    db.prepare("UPDATE sessions SET ended_at = ?, end_reason = 'signed_out' WHERE id = ?").run('2026-11-08T12:30:00.000Z', sessionId)
+    expect(secondFactorInSession(db, userId, sessionId)).toBeNull()
+    expect(secondFactorInSession(db, userId)).toBeNull()
+  })
+
+  it('never sends it in the batch set, nor for a background call', async () => {
+    const { db, userId } = practiceWithFactor()
+    setDb(db)
+    const batch = await buildHeaderSet(setInput({ method: 'BATCH_PROCESS_DIRECT', crmUserId: String(userId), environment: 'production' }))
+    expect('Gov-Client-Multi-Factor' in batch.headers).toBe(false)
+    expect(batch.omissions).toEqual([])
+    expect(await collectHeader('Gov-Client-Multi-Factor', ctx({ method: 'BATCH_PROCESS_DIRECT', crmUserId: String(userId) }))).toMatchObject({
+      reason: expect.stringContaining('No person signed in')
+    })
+  })
+
+  it('takes the fact from the context when one is given, and a bad time comes back as a reason', async () => {
+    const given = await collectHeader('Gov-Client-Multi-Factor', ctx({ secondFactor: () => ({ type: 'TOTP', verifiedAt: '2026-11-08T09:00:00.000Z', uniqueReference: 'c'.repeat(64) }) }))
+    expect(given).toMatchObject({ value: `type=TOTP&timestamp=2026-11-08T09%3A00%3A00.000Z&unique-reference=${'c'.repeat(64)}` })
+    const bad = await collectHeader('Gov-Client-Multi-Factor', ctx({ secondFactor: () => ({ type: 'TOTP', verifiedAt: 'not a time', uniqueReference: 'c'.repeat(64) }) }))
+    expect('value' in bad).toBe(false)
+  })
+
+  it('reports a password-only sign-in when no practice database is open', async () => {
+    setDb(null)
+    expect(await collectHeader('Gov-Client-Multi-Factor', ctx({ crmUserId: '1' }))).toMatchObject({ reason: expect.stringContaining('password only') })
   })
 })
