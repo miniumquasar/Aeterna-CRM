@@ -8097,11 +8097,21 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `feat/totp-setup`
   - Commit: `feat(auth): add the second-factor setup and sign-in screens`
   - Note: 07 names no files for C13.5a–C13.5d; these names are proposed.
+  - Note: split at the start (rule 2): drawing the setup view needs a container outside the three named files, and the temporary-password step (`NewPasswordForm.tsx`) must ask for the code too; both are P8.95h.
+
+- [ ] P8.95h Draw the second-factor setup in Settings → Your sign-in, and ask for the code with a temporary password
+  - Why: C13.5c; 07 §31 item 5; OD-33 (b). Split from P8.95c (rule 2): its three files hold the sign-in code step, the hook and the view, so mounting the view and the temporary-password step take two more files.
+  - Files: `src/renderer/src/screens/settings/AccountSection.tsx`, `src/renderer/src/screens/auth/NewPasswordForm.tsx`
+  - Depends on: P8.95c
+  - Acceptance: Settings → Your sign-in draws `TotpSetupView` from `useTotpSetup()` (P8.95c), so a person can turn the second factor on and off; when `passwordChange.secondFactor` is set, `NewPasswordForm` asks for the authenticator app's code with the new password and sends it as `auth.completePasswordChange`'s `code`, a wrong code shown under its box; the screens hold no data fetching or business logic beyond what they already have.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/totp-setup`
+  - Commit: `feat(auth): draw the second-factor setup and ask for the code with a temporary password`
 
 - [ ] P8.95d Test the second-factor service, channels and screens
   - Why: C13.5d; 07 §31 item 5; OD-33 (b)
   - Files: `tests/main/auth/totp.test.ts` (new, proposed name), `tests/renderer/auth/totp.test.tsx` (new, proposed name)
-  - Depends on: P8.95c
+  - Depends on: P8.95c, P8.95h
   - Acceptance: tests prove a person with the second factor off signs in as today, a person with it on cannot sign in without a valid code, and the screens show the code step only when it is on.
   - Verify: `npm test -- tests/main/auth tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/totp-setup`

@@ -3,21 +3,28 @@
  * name. Clear answers when something stops it (wrong password, the lock
  * nearing, a locked account, access turned off), a Caps Lock note and a
  * Show password button; why the person was signed out, if they didn't ask
- * to be; choosing their own password in place of a temporary one; and
- * joining the practice with an invitation code. Owned by the auth domain.
+ * to be; the code from their authenticator app when their second factor is
+ * on (useSecondFactorSignIn sends it); choosing their own password in place
+ * of a temporary one; and joining the practice with an invitation code.
+ * Owned by the auth domain.
  */
 import { useRef, useState } from 'react'
-import { CircleAlert, Clock3, KeyRound, LockKeyhole, LogIn, MailOpen, ShieldOff, UserX } from 'lucide-react'
-import { idleLabel, type AuthStatus, type PasswordChangeNeeded } from '@shared/contracts/auth'
+import { ArrowLeft, CircleAlert, Clock3, KeyRound, LockKeyhole, LogIn, MailOpen, ShieldOff, Smartphone, UserX } from 'lucide-react'
+import { idleLabel, TOTP_DIGITS, type AuthStatus, type PasswordChangeNeeded, type SecondFactorNeeded } from '@shared/contracts/auth'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassButton, TextInput } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { useSecondFactorSignIn } from '@renderer/screens/security/useTotpSetup'
 import { lastUsername, rememberUsername, setSignOutNotice, useSignOutNotice, type SignOutNotice } from '@renderer/stores/session'
 import { AuthCard, AuthLayout, AuthNotice } from './AuthLayout'
 import { InviteFlow } from './InviteFlow'
 import { NewPasswordForm } from './NewPasswordForm'
 
-type Mode = { kind: 'signIn' } | { kind: 'newPassword'; person: PasswordChangeNeeded; currentPassword: string } | { kind: 'invite' }
+type Mode =
+  | { kind: 'signIn' }
+  | { kind: 'secondFactor'; person: SecondFactorNeeded; password: string }
+  | { kind: 'newPassword'; person: PasswordChangeNeeded; currentPassword: string }
+  | { kind: 'invite' }
 
 export function SignInScreen({ status }: { status: AuthStatus }): JSX.Element {
   const [mode, setMode] = useState<Mode>({ kind: 'signIn' })
@@ -27,9 +34,11 @@ export function SignInScreen({ status }: { status: AuthStatus }): JSX.Element {
         <SignInCard
           firmName={status.firmName}
           onPasswordChange={(person, currentPassword) => setMode({ kind: 'newPassword', person, currentPassword })}
+          onSecondFactor={(person, password) => setMode({ kind: 'secondFactor', person, password })}
           onInvite={() => setMode({ kind: 'invite' })}
         />
       )}
+      {mode.kind === 'secondFactor' && <SecondFactorCard person={mode.person} password={mode.password} onBack={() => setMode({ kind: 'signIn' })} />}
       {mode.kind === 'newPassword' && <NewPasswordForm person={mode.person} currentPassword={mode.currentPassword} onBack={() => setMode({ kind: 'signIn' })} />}
       {mode.kind === 'invite' && <InviteFlow onBack={() => setMode({ kind: 'signIn' })} />}
     </AuthLayout>
@@ -62,10 +71,12 @@ interface Problem {
 function SignInCard({
   firmName,
   onPasswordChange,
+  onSecondFactor,
   onInvite
 }: {
   firmName: string | null
   onPasswordChange: (person: PasswordChangeNeeded, currentPassword: string) => void
+  onSecondFactor: (person: SecondFactorNeeded, password: string) => void
   onInvite: () => void
 }): JSX.Element {
   const remembered = useState(() => lastUsername())[0]
@@ -85,6 +96,10 @@ function SignInCard({
     onSuccess: (data, req) => {
       if (data.passwordChange) {
         onPasswordChange(data.passwordChange, req.password)
+        return
+      }
+      if (data.secondFactor) {
+        onSecondFactor(data.secondFactor, req.password)
         return
       }
       rememberUsername(req.username)
@@ -187,6 +202,60 @@ function SignInCard({
           </p>
         )}
         <GlassButton type="submit" variant="primary" size="lg" icon={LogIn} loading={signIn.isPending} fullWidth className="mt-1">
+          Sign in
+        </GlassButton>
+      </form>
+    </AuthCard>
+  )
+}
+
+/** After the right password, when the person's second factor is on: the code from their authenticator app. */
+function SecondFactorCard({ person, password, onBack }: { person: SecondFactorNeeded; password: string; onBack: () => void }): JSX.Element {
+  const step = useSecondFactorSignIn(person, password)
+  return (
+    <AuthCard
+      id="second-factor-title"
+      eyebrow={person.name}
+      title="Enter your code"
+      subtitle={`Open the authenticator app on your phone and enter the ${TOTP_DIGITS}-digit code it shows for AETERNA CRM.`}
+      links={
+        <GlassButton variant="ghost" size="sm" icon={ArrowLeft} onClick={onBack} data-testid="second-factor-back">
+          Back to the sign-in page
+        </GlassButton>
+      }
+    >
+      {step.blocked && (
+        <AuthNotice alert tone={step.blocked.locked ? 'warning' : 'danger'} icon={step.blocked.locked ? LockKeyhole : ShieldOff} strong>
+          {step.blocked.message}
+        </AuthNotice>
+      )}
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          step.submit()
+        }}
+      >
+        <Field label="Code" hint="Lost your phone? A partner can turn your second factor off in Settings → People." error={step.codeError}>
+          <TextInput
+            value={step.code}
+            onChange={(e) => step.setCode(e.target.value)}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={TOTP_DIGITS + 2}
+            disabled={!!step.blocked}
+            data-testid="sign-in-code"
+          />
+        </Field>
+        {step.error && (
+          <p role="alert" className="flex items-start gap-2 rounded-xl bg-danger/10 px-3 py-2.5 text-[13px] leading-5 text-danger">
+            <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
+            <span>{step.error}</span>
+          </p>
+        )}
+        <GlassButton type="submit" variant="primary" size="lg" icon={Smartphone} loading={step.submitting} disabled={!!step.blocked} fullWidth className="mt-1">
           Sign in
         </GlassButton>
       </form>
