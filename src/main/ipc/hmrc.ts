@@ -227,6 +227,17 @@ import { firmName, registerPersonLinkCheck } from '../auth'
 import { requireRecentReauth } from '../auth/reauth'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
+import type {
+  ClientsRow,
+  HmrcApiLogRow,
+  HmrcConnectionsRow,
+  ItsaBusinessesRow,
+  ItsaObligationsRow,
+  ItsaStatusRow,
+  UsersRow,
+  VatLiabilitiesRow,
+  VatObligationsRow
+} from '../db/schema.generated'
 import { currentLicenceHash, currentLicenceKey, isReadOnly, licensedFileName } from '../licence/gate'
 import { readLease, thisComputer } from '../app/lease'
 import { registerJob } from '../jobs'
@@ -551,32 +562,41 @@ function apiLogWhere(q: ApiLogQuery): { sql: string; params: unknown[] } {
   return { sql: ` WHERE ${parts.join(' AND ')}`, params }
 }
 
-interface ApiLogDbRow {
-  id: number
+/**
+ * A row of the API log as API_LOG_SELECT reads it: the log's own columns,
+ * with the connection, person and client joined in (null when gone), and
+ * the CHECKed text columns narrowed to their values.
+ */
+type ApiLogDbRow = Pick<
+  HmrcApiLogRow,
+  | 'id'
+  | 'environment'
+  | 'requested_at'
+  | 'run_id'
+  | 'api'
+  | 'api_version'
+  | 'method'
+  | 'path_template'
+  | 'status'
+  | 'error_code'
+  | 'correlation_id'
+  | 'duration_ms'
+  | 'attempt'
+  | 'connection_method'
+  | 'omitted_headers'
+  | 'deprecation'
+  | 'sunset'
+  | 'test_scenario'
+> & {
   environment: HmrcEnvironment
-  requested_at: string
-  run_id: number | null
-  api: string
-  api_version: string
   method: HmrcApiLogEntryInfo['method']
-  path_template: string
-  status: number | null
-  error_code: string | null
-  correlation_id: string | null
-  duration_ms: number
-  attempt: number
-  connection_method: string
-  omitted_headers: string
-  deprecation: string | null
-  sunset: string | null
-  test_scenario: string | null
-  connection_id: number | null
-  connection_arn: string | null
-  user_id: number | null
-  user_name: string | null
-  client_id: number | null
-  client_code: string | null
-  client_name: string | null
+  connection_id: HmrcConnectionsRow['id'] | null
+  connection_arn: HmrcConnectionsRow['arn'] | null
+  user_id: UsersRow['id'] | null
+  user_name: UsersRow['name'] | null
+  client_id: ClientsRow['id'] | null
+  client_code: ClientsRow['code'] | null
+  client_name: ClientsRow['name'] | null
 }
 
 const API_LOG_SELECT = `SELECT l.id, l.environment, l.requested_at, l.run_id, l.api, l.api_version, l.method, l.path_template, l.status, l.error_code,
@@ -933,27 +953,11 @@ const countFor = (db: Db, sql: string, userId: number): number => (db.prepare(sq
 
 const VAT_WORK = 'work on a client’s VAT with HMRC'
 
-interface ObligationDbRow {
-  id: number
-  period_start: string
-  period_end: string
-  due_date: string
+type ObligationDbRow = Pick<VatObligationsRow, 'id' | 'period_start' | 'period_end' | 'due_date' | 'status' | 'received_on' | 'gone_since' | 'last_seen_at'> & {
   status: 'open' | 'fulfilled'
-  received_on: string | null
-  gone_since: string | null
-  last_seen_at: string
 }
 
-interface LiabilityDbRow {
-  id: number
-  period_start: string | null
-  period_end: string | null
-  charge_type: string
-  original_pence: number
-  outstanding_pence: number | null
-  due_date: string | null
-  last_seen_at: string
-}
+type LiabilityDbRow = Pick<VatLiabilitiesRow, 'id' | 'period_start' | 'period_end' | 'charge_type' | 'original_pence' | 'outstanding_pence' | 'due_date' | 'last_seen_at'>
 
 /** The person may work on the client's VAT: staff for their own, managers and partners for all. */
 function vatClient(ctx: { db: Db; actor: Actor | null }, value: unknown): { actor: Actor; clientId: number } {
@@ -1182,45 +1186,41 @@ function jsonOf(text: string | null): unknown {
 
 const objectOf = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 
-interface ItsaStatusDbRow {
-  tax_year: string
+type ItsaStatusDbRow = Pick<ItsaStatusRow, 'tax_year' | 'status' | 'status_reason' | 'submitted_on' | 'qualifying_income_pence' | 'last_seen_at'> & {
   status: HmrcItsaStatusName
-  status_reason: string | null
-  submitted_on: string | null
-  qualifying_income_pence: number | null
-  last_seen_at: string
 }
 
-interface ItsaBusinessDbRow {
-  id: number
-  business_id: string
+type ItsaBusinessDbRow = Pick<
+  ItsaBusinessesRow,
+  | 'id'
+  | 'business_id'
+  | 'type_of_business'
+  | 'trading_name'
+  | 'commencement_date'
+  | 'cessation_date'
+  | 'accounting_type'
+  | 'quarterly_period_type'
+  | 'latency_end_date'
+  | 'latency_tax_year_1'
+  | 'latency_indicator_1'
+  | 'latency_tax_year_2'
+  | 'latency_indicator_2'
+  | 'last_seen_at'
+> & {
   type_of_business: HmrcItsaBusinessInfo['typeOfBusiness']
-  trading_name: string | null
-  commencement_date: string | null
-  cessation_date: string | null
   accounting_type: HmrcItsaBusinessInfo['accountingType']
   quarterly_period_type: HmrcItsaBusinessInfo['quarterlyPeriodType']
-  latency_end_date: string | null
-  latency_tax_year_1: string | null
   latency_indicator_1: 'annual' | 'quarterly' | null
-  latency_tax_year_2: string | null
   latency_indicator_2: 'annual' | 'quarterly' | null
-  last_seen_at: string
 }
 
-interface ItsaObligationDbRow {
-  id: number
+type ItsaObligationDbRow = Pick<
+  ItsaObligationsRow,
+  'id' | 'kind' | 'tax_year' | 'business_id' | 'type_of_business' | 'period_start' | 'period_end' | 'due_date' | 'status' | 'received_on' | 'gone_since' | 'last_seen_at'
+> & {
   kind: 'quarterly' | 'tax_return'
-  tax_year: string
-  business_id: string | null
   type_of_business: HmrcItsaBusinessInfo['typeOfBusiness'] | null
-  period_start: string
-  period_end: string
-  due_date: string
   status: 'open' | 'fulfilled'
-  received_on: string | null
-  gone_since: string | null
-  last_seen_at: string
 }
 
 /**
