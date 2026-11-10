@@ -23,6 +23,9 @@
  *               for this client only) makes a row `not_authorised` only
  *               when no connection is authorised (§26.3); otherwise that
  *               row keeps its state and counts a failure.
+ *               An authorised VAT answer leaves an `insolvent` or
+ *               `not_found` row in that state (§27.4; the obligations look
+ *               sets and clears them).
  *   end         deauthorise() ends the relationship and records it.
  *
  * Every change of a request's status and every check is passed to
@@ -607,13 +610,23 @@ interface RowWrite {
   agentType: AgentType | null | undefined // undefined keeps the stored agent type
   good: boolean
   errorCode: string | null
+  /** Stored states this write leaves as they are (with their `state_since`), whatever `state` says. */
+  keep?: readonly RelationshipState[]
 }
+
+/**
+ * An active VAT authorisation says nothing about the trader's insolvency or
+ * HMRC's VAT record (07 §27.4; C10.15, P8.65s): an `authorised` answer
+ * leaves these states, which the obligations look sets, as they are.
+ */
+const VAT_STATES_AN_AUTHORISATION_KEEPS: readonly RelationshipState[] = ['insolvent', 'not_found']
 
 function writeRelationship(db: Db, environment: HmrcEnvironment, clientId: number, service: AgentService, connectionId: number, fp: string, w: RowWrite, at: string): void {
   const existing = db.prepare(`SELECT ${RELATIONSHIP_COLUMNS} FROM hmrc_relationships WHERE client_id = ? AND service = ? AND connection_id = ?`).get(clientId, service, connectionId) as
     | RelationshipRow
     | undefined
-  const state = w.state ?? (existing ? asState(existing.state) : 'unknown')
+  const stored = existing ? asState(existing.state) : 'unknown'
+  const state = w.state === null || (existing !== undefined && w.keep?.includes(stored) === true) ? stored : w.state
   const agentType = w.agentType === undefined ? (existing?.agent_type ?? null) : w.agentType
   const failures = w.good ? 0 : (existing?.failures_in_a_row ?? 0) + 1
   const lastGood = w.good ? at : (existing?.last_good_at ?? null)
@@ -656,7 +669,7 @@ export async function checkAuthorisation(d: RelationshipDeps, i: CheckAuthorisat
     for (const a of answers) {
       const w: RowWrite =
         a.answer === 'authorised'
-          ? { state: 'ok', agentType: a.agentType, good: true, errorCode: null }
+          ? { state: 'ok', agentType: a.agentType, good: true, errorCode: null, keep: i.facts.service === 'MTD-VAT' ? VAT_STATES_AN_AUTHORISATION_KEEPS : undefined }
           : a.answer === 'not-authorised'
             ? { state: 'not_authorised', agentType: null, good: true, errorCode: null }
             : a.answer === 'refused'
