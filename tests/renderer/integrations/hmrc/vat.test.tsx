@@ -5,7 +5,8 @@
  * (the receipt with Pay now, a refusal's code as a sentence, the unknown
  * outcome) and the amending explanation, Prepare VAT return… on the
  * client's HMRC tab opening it, and Check with HMRC on the client's VAT
- * number (a match, a mismatch and a number HMRC has no registration for).
+ * number (a match, a mismatch and a number HMRC has no registration for),
+ * on its own and on the client's HMRC tab.
  * Made-up data only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -539,5 +540,23 @@ describe('Check with HMRC on the client’s VAT number', () => {
     renderCheck(matched, PARTNER, { ...clientVat, vatNumber: { usable: false, problem: 'The record has no VAT number.' } })
     expect((await screen.findByTestId('client-vat-number-check')).textContent).toContain('The record has no VAT number.')
     expect(screen.queryByRole('button', { name: 'Check with HMRC' })).toBeNull()
+  })
+
+  it('is on the client’s HMRC tab, in the VAT section, and shows HMRC’s answer there', async () => {
+    const user = userEvent.setup()
+    const authorisation: HmrcClientAuthorisation = { environment: 'sandbox', clientId: 1, connections: [{ id: 7, arn: 'XARN1234567', status: 'connected' }], requests: [], relationships: [], connected: true, canDeauthorise: true }
+    const b = bridge({ 'clients.get': () => ok(client()), 'hmrcAgent.authorisation': () => ok(authorisation), 'hmrcVat.client': () => ok(clientVat), 'deadlines.forClient': () => ok(deadlines), 'hmrcVat.checkNumber': () => ok(mismatched) }, STAFF)
+    renderWithApp(
+      <>
+        <ClientHmrcTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    const section = await screen.findByTestId('client-vat')
+    const card = await within(section).findByTestId('client-vat-number-check')
+    await user.click(within(card).getByRole('button', { name: 'Check with HMRC' }))
+    await waitFor(() => expect(within(card).getByTestId('client-vat-check-result').getAttribute('data-outcome')).toBe('mismatch'))
+    expect(callsTo(b, 'hmrcVat.checkNumber')).toEqual([{ clientId: 1, withProof: false }])
+    expect(within(card).getByTestId('client-vat-check-name').textContent).toContain('BIRCH BREWING LTD')
   })
 })

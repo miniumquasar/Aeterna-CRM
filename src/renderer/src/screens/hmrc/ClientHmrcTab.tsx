@@ -9,7 +9,9 @@
  * identity drawn by IdentityView. Below that, the VAT section (07 §30.2):
  * first, only when another live client holds the same VAT number, the choice
  * of filing client (the identity's `shared`, drawn by VatFilerView, with
- * useHmrcIdentity()'s chooseVatFiler for this client; §27.4), then HMRC's
+ * useHmrcIdentity()'s chooseVatFiler for this client; §27.4), then the VAT
+ * number check (**Check with HMRC**, useClientVat()'s numberCheck drawn by
+ * VatNumberCheckView; §25.1, C9.18), then HMRC's
  * suggestions for the client's file (useHmrcIdentity()'s suggestions drawn
  * by SuggestionsView, §27.3), then useClientVat() with the
  * visual-only ObligationsView, LiabilitiesPaymentsView and PenaltiesView, and
@@ -31,6 +33,7 @@ import { IncomeTaxView } from './itsa/IncomeTaxView'
 import { useIncomeTax } from './itsa/useIncomeTax'
 import { LiabilitiesPaymentsView } from './vat/LiabilitiesPaymentsView'
 import { ObligationsView } from './vat/ObligationsView'
+import { VatNumberCheckView } from './vat/VatNumberCheckView'
 import { PenaltiesView } from './vat/PenaltiesView'
 import { VatReturnDialog } from './vat/VatReturnDialog'
 import { useClientVat } from './vat/useClientVat'
@@ -49,6 +52,7 @@ export default function ClientHmrcTab({ clientId }: ClientFileTabProps): JSX.Ele
       </div>
       <section className="mt-4 flex flex-col gap-4" aria-label="VAT" data-testid="client-vat">
         {shared && <VatFilerView clientId={clientId} shared={shared} choosing={hmrc.choosingVatFiler} onChoose={() => hmrc.chooseVatFiler(clientId)} />}
+        <VatNumberCheckView {...vat} />
         <SuggestionsView {...hmrc.suggestions} />
         <ObligationsView {...vat} />
         <LiabilitiesPaymentsView {...vat} />
