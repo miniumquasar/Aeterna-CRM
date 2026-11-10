@@ -42,6 +42,8 @@ import {
 import { clearDeadlineFactSources, clearDeadlineFiledListeners, registerDeadlineFiledListener, regenerateDeadlines } from '@main/records/compliance'
 import { addClient, createTestDb } from '../../../helpers/db'
 import { partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const at = (iso: string): Date => new Date(iso)
 
@@ -232,6 +234,7 @@ describe('after filing (07 §27.4, §27.5, §28)', () => {
       const id = await p.client(name, { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', vatStagger: '1', assignedToId: staff.id, vatNumber: `GB ${vrn}` }, ['vat'])
       const stamp = new Date().toISOString()
       const connection = saveConnection(p.db, { environment: 'production', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: new Date(), connectedBy: 1 }).id
+      setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
       p.db
         .prepare(
           `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at) VALUES ('production', ?, 'MTD-VAT', ?, ?, 'ok', ?, ?, ?)`

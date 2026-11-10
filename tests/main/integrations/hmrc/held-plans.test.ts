@@ -24,6 +24,8 @@ import { PARSER_VERSION } from '../../../../src/main/integrations/hmrc/sync/stor
 import type { HeldDeadlinePlan } from '../../../../src/main/records/compliance'
 import { addClient, createTestDb } from '../../../helpers/db'
 import { NOW, partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const TRIGGERS: Array<[HeldPlanTrigger, string]> = [
   ['six_hourly_check', 'The six-hourly deadline check'],
@@ -319,6 +321,7 @@ describe('the held-plan recorder registered with HMRC’s fact source', () => {
     registerHmrcDeadlineFacts({ packaged: true, pcName: () => 'OFFICE-PC', appVersion: () => '4.5.6' })
     setSetting(p.db, 'hmrc', 'environment', 'production')
     setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
   })
   afterEach(() => {
     clearDeadlineFactSources()

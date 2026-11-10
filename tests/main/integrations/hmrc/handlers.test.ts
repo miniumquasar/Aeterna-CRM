@@ -87,6 +87,8 @@ import { actorFor, addClient, createTestDb, TEST_PASSWORD } from '../../../helpe
 import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
 import { clock, makeService, vendor, type Clock, type Vendor } from '../../licence/helpers'
 import { issueHmrcSecret } from '../../../../tools/licence-generator/issue'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const ARN = 'XARN1234567'
 const SCOPES = ['read:vat', 'write:vat', 'hello']
@@ -1519,6 +1521,7 @@ describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 0
   it('feeds a confirmed client’s obligations to the deadline rules in a development build', async () => {
     const k = practice({ development: true })
     setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    setSetting(k.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(k.db, savedFeedEnvironment(k.db)))
     const alder = await fedClient(k, 'Alder Bakeries Ltd')
     work(k.db, alder, k.clock.now)
     expect(hmrcRows(k.db, alder)).toEqual(['2026-09-30'])
@@ -1527,6 +1530,7 @@ describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 0
   it('gives the client’s VAT section the feed’s stopped state, with why and since when (P8.59ha; 07 §30.2, OD-48)', async () => {
     const k = practice({ development: true })
     setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    setSetting(k.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(k.db, savedFeedEnvironment(k.db)))
     const alder = await fedClient(k, 'Alder Bakeries Ltd')
     const { id: birch } = await k.ipc.ok('clients.quickAdd', { name: 'Birch Joinery Ltd', type: 'company', assignedToId: null })
     work(k.db, alder, k.clock.now)
@@ -1542,6 +1546,7 @@ describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 0
   it('never feeds the sandbox’s obligations in a packaged build', async () => {
     const k = practice()
     setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    setSetting(k.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(k.db, savedFeedEnvironment(k.db)))
     const alder = await fedClient(k, 'Alder Bakeries Ltd')
     work(k.db, alder, k.clock.now)
     expect(hmrcRows(k.db, alder)).toEqual([])
