@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/review-142-foundation`, from the integration branch at `4ee94c3`; the app's code is as at `cb424ad` · **Last recorded pass:** 142, on `ea66d45` (the clean-slate review since pass 46, pass 46 being on `c53f9a7`; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/review-142-foundation`, from the integration branch at `4ee94c3`; the app's code is as at `cdd5778` · **Last recorded pass:** 142, on `ea66d45` (the clean-slate review since pass 46, pass 46 being on `c53f9a7`; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 52 of 91 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 53 of 91 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 12 of 55 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -44,7 +44,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 225 of 282 done |
-| **All** | | **359 of 881 done** |
+| **All** | | **360 of 881 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 363 (317 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 363 (318 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -556,7 +556,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `docs(plan): re-cut P1.25 and Phase 5's migration and channel tasks to CLAUDE.md's rules`
   - Note: P1.25 now leaves migration 0801 as released and pins its seed with a test against a literal copy (OD-59 (b)); Phase 5 is re-cut so each task passes the full npm test within three code files: P5.1 and P5.37 describe their table or column in the dictionary and 05 in the same task (OD-60), each channel is declared, handled and classified after its service (P5.13a, P5.15b, P5.16a, P5.17a, P5.18a, P5.19a, P5.37c, which classifies issues.applyValue), P5.17b and P5.23 carry the reveal's password rule and the read-only flags, and the dialogs move to P5.13b and P5.37d; P1.47a, filed after P1.47, lets a client-scoped channel's fixture classify it, since a class and a fixture with the contract and handler made four code files. 07's counts and §33's note name the right tasks, and 02's table of re-entered passwords and 05 §6.10.4 follow the re-cut tasks; the order script finds 728 tasks, each once, after its dependencies. Documents only: git diff --name-only lists only docs/**, so the gates did not run. Left for the next review: Phases 6 to 8 keep 07 §33's one-unit migration pairs (P7.45/P7.45a and the HMRC tables), which CLAUDE.md's same-task rule forbids, and their client-scoped channel tasks (P6.12a, P7.35, P8.27, P8.42 and others) name no fixture.
 
-- [ ] P1.16g Read two-letter task ids in the plan runner
+- [x] P1.16g Read two-letter task ids in the plan runner — cdd5778
   - Why: pass 142 (the clean-slate review since pass 46). `tools/plan-runner/common.py:7` (`ID = r'P\d+\.\d+[a-z]?'`) and `tools/plan-runner/order.py` (lines 9, 13, 24, 28, 39) match one trailing letter only, so P8.16ca, P8.17ba and P8.95ia are invisible to `order.py`, `recount()`, `next_runs.py` and the dependency checks: the progress table said Phase 8 "219 of 236" and All "346 of 825" where the checkboxes gave 222 of 239 and 349 of 828, and P8.17ba in a *Depends on* line was read as P8.17b. Taken on the HMRC path because `next_runs.py` relies on it.
   - Files: `tools/plan-runner/common.py`, `tools/plan-runner/order.py`; `docs/06_Plan.md` (documents)
   - Depends on: none
@@ -565,6 +565,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/review-142-foundation`
   - Commit: `fix(tools): read two-letter task ids in the plan runner`
   - Note: P1.16g's entry sits with 1C's repository tasks, but the order takes it on the HMRC path, after P1.51b (pass 142).
+  - Note: The plan runner's id pattern (common.py's ID and every pattern in order.py) now reads two-letter ids, so order.py counts 881 tasks with P8.16ca, P8.17ba and P8.95ia, next_runs.py reads P8.17ba as itself, and the progress table and row H are recounted to the checkboxes. Gates on cdd5778: secret scan, typecheck, lint, npm test 3,701 of 3,701 (7 todo), electron-vite build, order.py and next_runs.py 8 pass; no screen changed, so no smoke.
 
 - [ ] P1.17 Correct the trusted-keys comment
   - Why: GAP-TRD-27 (`src/main/licence/public-keys.ts:10-14` says no key is configured; key id 0 has been trusted since `17f12eb`)
