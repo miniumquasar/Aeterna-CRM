@@ -292,6 +292,41 @@ describe('phase 2: accepting a client’s snapshots', () => {
   })
 })
 
+describe('an older held answer never replaces a newer accepted one', () => {
+  it('supersedes the held look once a fresher one is accepted, and keeps the newer answer', () => {
+    // A look the breaker holds: Q2 has gone from the window.
+    const held = pair([Q3], [Q1])
+    holdSnapshots(db, held.map((r) => r.snapshotId), tick())
+    // A fresher look is accepted: Q1 and Q2 both listed, Q3 open.
+    const fresher = pair([Q3], [Q1, Q2])
+    expect(accept(fresher).accepted).toBe(2)
+    expect(snapshots().map((s) => s.state)).toEqual(['superseded', 'superseded', 'accepted', 'accepted'])
+    // A partner accepts the held changes: nothing stale is accepted, nothing is marked gone.
+    const r = accept(held.map((h) => ({ ...h, outcome: 'pending' as const })))
+    expect(r.accepted).toBe(0)
+    expect(r.obligations.gone).toBe(0)
+    expect(snapshots().map((s) => s.state)).toEqual(['superseded', 'superseded', 'accepted', 'accepted'])
+    expect(obligations().map((o) => [o.period_key, o.gone_since])).toEqual([
+      ['26A1', null],
+      ['26A2', null],
+      ['26A3', null]
+    ])
+  })
+
+  it('passes over a held snapshot older than the slot’s accepted one even when it is still held', () => {
+    const held = pair([Q3], [Q1])
+    holdSnapshots(db, held.map((r) => r.snapshotId), tick())
+    accept(pair([Q3], [Q1, Q2]))
+    // As if the older look had been left held (a copy restored from before this fix).
+    db.prepare(`UPDATE hmrc_snapshots SET state = 'held' WHERE id IN (?, ?)`).run(held[0].snapshotId, held[1].snapshotId)
+    const r = accept(held)
+    expect(r.accepted).toBe(0)
+    expect(r.obligations.gone).toBe(0)
+    expect(obligations().every((o) => o.gone_since === null)).toBe(true)
+    expect(snapshots().slice(0, 2).map((s) => s.state)).toEqual(['superseded', 'superseded'])
+  })
+})
+
 describe('a parser upgrade, the start and retention', () => {
   it('parses stored bodies again after a parser upgrade, without calling HMRC', () => {
     accept(pair([Q3], [Q1, Q2], { parserVersion: 'vat-1.0/0' }))
@@ -323,17 +358,18 @@ describe('a parser upgrade, the start and retention', () => {
       ids.push(r.snapshotId)
       accept([r])
     }
-    const held = open('2026-11-12')
+    // A held look fetched after the one accepted last stays held (an older one would be superseded, P8.63f).
+    const last = open('2026-11-12')
+    const held = open('2026-11-13')
     holdSnapshots(db, [held.snapshotId], tick())
-    // A later accept prunes: the latest accepted, the latest held, and the two before them (the 5th and the 4th).
-    const last = open('2026-11-13')
+    // The accept prunes: the latest accepted, the latest held, and the two before them (the 5th and the 4th).
     accept([last])
     const kept = snapshots().map((s) => ({ id: s.id, state: s.state }))
     expect(kept).toEqual([
       { id: ids[3], state: 'superseded' },
       { id: ids[4], state: 'superseded' },
-      { id: held.snapshotId, state: 'held' },
-      { id: last.snapshotId, state: 'accepted' }
+      { id: last.snapshotId, state: 'accepted' },
+      { id: held.snapshotId, state: 'held' }
     ])
   })
 })
