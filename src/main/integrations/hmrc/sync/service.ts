@@ -80,6 +80,9 @@
  *               after HMRC last refused it (`INSOLVENT_RECHECK_DAYS`;
  *               P8.65r); a `not_found` one at each look, as an `ok` one
  *               is; a person's *Refresh from HMRC* takes either at once.
+ *               Turning `insolvent` also tells managers (`hmrc.insolvent`,
+ *               once per state change; P8.65n); a failed notice is logged
+ *               and undoes nothing. A `not_found` tells nobody.
  *               Outside the `hmrc:<clientId>:` prefix the deadline plan
  *               resolves as its own, as the unreadable answer's issue is.
  *   a restore   once a database has been restored from a backup (the
@@ -183,7 +186,8 @@ import { HmrcCallError } from '../http/client'
 import { decryptField } from '../../../security/field-crypto'
 import { SEALED } from '../../../records/clients'
 import { MTD_INCOME_TAX_START, taxYearEnd, taxYearOf, taxYearStart } from '@shared/domain/deadlines'
-import { historicOpenDeadlines, notifyStillOpen, notifyVatPrompts } from '../notices'
+import { historicOpenDeadlines, notifyInsolvent, notifyStillOpen, notifyVatPrompts } from '../notices'
+import { log } from '../../../app/logger'
 import { GROUP } from '../settings'
 import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts, vatFingerprint } from './facts'
 import {
@@ -1260,6 +1264,13 @@ function keepRefusal(db: Db, environment: HmrcEnvironment, clientId: number, ref
     }
     const issue = REFUSAL_ISSUES[r]
     raiseIssue(db, { dedupeKey: key, source: 'hmrc', kind: issue.kind, severity: issue.severity, title: issue.title, detail: issue.detail, clientId, entity: 'client', entityId: clientId }, now)
+  }
+  if (refusal !== 'insolvent') return
+  // Managers are told once per state change (P8.65n); the notice is not part of the look, so its failure is undone alone and logged.
+  try {
+    db.transaction(() => notifyInsolvent(db, environment, clientId, now))()
+  } catch (err) {
+    log().warn('The notice of an insolvent trader couldn’t be sent; the client’s data issue and HMRC state are kept.', err)
   }
 }
 

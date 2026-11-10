@@ -20,12 +20,16 @@ import type { Db } from '../../../../src/main/db/connection'
 import { HMRC_APIS } from '../../../../src/main/integrations/hmrc/config'
 import { markNeedsReconnect, saveConnection } from '../../../../src/main/integrations/hmrc/connections'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
-import { HmrcClient, type HmrcClientOptions } from '../../../../src/main/integrations/hmrc/http/client'
+import { HmrcCallError, HmrcClient, type HmrcClientOptions } from '../../../../src/main/integrations/hmrc/http/client'
+import { HmrcError } from '../../../../src/main/integrations/hmrc/http/errors'
+import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH } from '../../../../src/main/integrations/hmrc/apis/vat'
+import { runLook, type SyncDeps, type SyncRequest, type SyncResponse } from '../../../../src/main/integrations/hmrc/sync/service'
 import type { AgentClient } from '../../../../src/main/integrations/hmrc/apis/agent-authorisation'
 import {
   AUTHORISATION_CHANGED_KIND,
   CHANGES_HELD_KIND,
   DEPRECATION_KIND,
+  INSOLVENT_KIND,
   RECONNECT_KIND,
   STALE_KIND,
   STILL_OPEN_KIND,
@@ -37,8 +41,11 @@ import {
   grantWarning,
   headerDate,
   historicOpenDeadlines,
+  insolventSubject,
+  insolventWords,
   notifyAuthorisationChanged,
   notifyDeprecation,
+  notifyInsolvent,
   notifyLookEnded,
   notifyReconnect,
   notifyStale,
@@ -946,5 +953,119 @@ describe('notifyLookEnded', () => {
     expect(openKeys(RECONNECT_KIND)).toEqual([])
     expect(openKeys(STALE_KIND)).toEqual([])
     expect(rowsOf(SYNC_FINISHED_KIND)).toEqual([expect.objectContaining({ title: 'HMRC sync done: 4 clients, 0 changes', severity: 'info' })])
+  })
+})
+
+describe('hmrc.insolvent (P8.65n; 07 §27.4)', () => {
+  const DAY = 86_400_000
+  let clock: number
+  const at = (): Date => new Date(clock)
+  const insolventError = new HmrcCallError('failed', 'HMRC refused the request.', { hmrc: new HmrcError({ status: 403, code: 'RULE_INSOLVENT_TRADER' }) })
+
+  /** HMRC as a fake fetch: the obligations answered, refused as an insolvent trader, or held for no VAT record (a 404, *nothing held*). */
+  const hmrc =
+    (obligations: 'ok' | 'insolvent' | 'not_found') =>
+    async (r: SyncRequest): Promise<SyncResponse> => {
+      clock += 200
+      switch (r.endpoint) {
+        case OBLIGATIONS_PATH:
+          if (obligations === 'insolvent') throw insolventError
+          if (obligations === 'not_found') return { body: 'null' }
+          return { body: JSON.stringify({ obligations: [{ periodKey: '26A4', start: '2026-08-01', end: '2026-10-31', due: '2026-12-07', status: 'O' }] }) }
+        case LIABILITIES_PATH:
+          return { body: JSON.stringify({ liabilities: [] }) }
+        case PAYMENTS_PATH:
+          return { body: JSON.stringify({ payments: [] }) }
+        case PENALTIES_PATH:
+          return { body: '{}' }
+        case INFORMATION_PATH:
+          return { body: 'null' }
+      }
+    }
+  const look = (obligations: 'ok' | 'insolvent' | 'not_found', trigger: 'startup' | 'daily' = 'daily'): Promise<unknown> =>
+    runLook(
+      { db, environment: 'sandbox', fetch: hmrc(obligations), now: at, sleep: async (ms) => void (clock += ms), every: () => ({ stop: () => undefined }), pcName: 'PC-1', appVersion: '1.0.0' } satisfies SyncDeps,
+      { trigger }
+    )
+  const told = (): Array<Record<string, unknown>> =>
+    db.prepare('SELECT audience, recipient_id, kind, severity, title, body, subject_key, client_id, route, route_params FROM notifications WHERE kind = ? ORDER BY id').all(INSOLVENT_KIND) as Array<
+      Record<string, unknown>
+    >
+  const state = (id: number): string => (db.prepare("SELECT state FROM hmrc_relationships WHERE client_id = ? AND service = 'MTD-VAT'").get(id) as { state: string }).state
+
+  let a: number
+  beforeEach(() => {
+    clock = Date.parse('2026-11-09T10:00:00Z')
+    a = addClient(db, { code: 'V001', name: 'Insolvent Trading Ltd' })
+    db.prepare("UPDATE clients SET vat_number = 'GB100000001', assigned_to = NULL WHERE id = ?").run(a)
+    db.prepare(
+      "INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since) VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, 'ok', ?)"
+    ).run(a, connectionId, 'a'.repeat(64), at().toISOString())
+  })
+
+  it('an insolvent refusal tells managers once, with the client’s route and 07 §27.4’s words; a second look and the 30-day recheck tell nobody again', async () => {
+    await look('insolvent', 'startup')
+    expect(state(a)).toBe('insolvent')
+    expect(told()).toEqual([
+      {
+        audience: 'managers',
+        recipient_id: null,
+        kind: INSOLVENT_KIND,
+        severity: 'danger',
+        title: 'HMRC: insolvent trader',
+        body: "Insolvent Trading Ltd: HMRC refused this client's VAT obligations as an insolvent trader. Deadlines stay; an insolvency practitioner may now file. (Seen in the sandbox.)",
+        subject_key: insolventSubject('sandbox', a),
+        client_id: a,
+        route: 'clientFile',
+        route_params: JSON.stringify({ clientId: a, tab: 'hmrc' })
+      }
+    ])
+    // No VRN, period key or body.
+    expect(JSON.stringify(told())).not.toMatch(/GB100000001|100000001|26A4|RULE_INSOLVENT_TRADER/)
+
+    // A person's refresh the next day, still refused: nobody is told again.
+    clock += DAY
+    await runLook(
+      { db, environment: 'sandbox', fetch: hmrc('insolvent'), now: at, sleep: async (ms) => void (clock += ms), every: () => ({ stop: () => undefined }), pcName: 'PC-1', appVersion: '1.0.0' },
+      { trigger: 'manual_client', only: [a] }
+    )
+    expect(told()).toHaveLength(1)
+
+    // The 30-day recheck, still refused: nobody is told again.
+    clock += 31 * DAY
+    await look('insolvent')
+    expect(state(a)).toBe('insolvent')
+    expect(told()).toHaveLength(1)
+  })
+
+  it('ok, then insolvent again, tells managers again', async () => {
+    await look('insolvent', 'startup')
+    clock += 31 * DAY
+    await look('ok')
+    expect(state(a)).toBe('ok')
+    expect(told()).toHaveLength(1)
+    clock += DAY
+    await look('insolvent')
+    expect(state(a)).toBe('insolvent')
+    expect(told()).toHaveLength(2)
+    expect(new Set(db.prepare('SELECT dedupe_key FROM notifications WHERE kind = ?').all(INSOLVENT_KIND).map((r) => (r as { dedupe_key: string }).dedupe_key)).size).toBe(2)
+  })
+
+  it('a 404 (no VAT record) tells nobody', async () => {
+    await look('not_found', 'startup')
+    expect(state(a)).toBe('not_found')
+    expect(told()).toEqual([])
+  })
+
+  it('notifyInsolvent tells nobody of a client that is not insolvent, or does not exist', () => {
+    expect(notifyInsolvent(db, 'sandbox', a, at())).toBe(false)
+    expect(notifyInsolvent(db, 'sandbox', a + 999, at())).toBe(false)
+    db.prepare("UPDATE hmrc_relationships SET state = 'insolvent', state_since = ? WHERE client_id = ?").run(at().toISOString(), a)
+    expect(notifyInsolvent(db, 'production', a, at())).toBe(false)
+    expect(notifyInsolvent(db, 'sandbox', a, at())).toBe(true)
+    expect(notifyInsolvent(db, 'sandbox', a, at())).toBe(false)
+    expect(insolventWords('X Ltd', 'production').body).toBe(
+      "X Ltd: HMRC refused this client's VAT obligations as an insolvent trader. Deadlines stay; an insolvency practitioner may now file."
+    )
   })
 })

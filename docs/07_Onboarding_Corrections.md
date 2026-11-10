@@ -1335,6 +1335,7 @@ Shadow mode for every client first (§29.4). Then `pilot` on 5 clients, then on 
 | `hmrc.authorisationChanged` | The client's assignee | A request accepted, rejected or expired; authorisation lost | C8.6a |
 | `hmrc.vatPrompt` | The client's assignee | KB §E6: return due with points at stake; payment 3, 15 and 30 days late; deduped per obligation | C9.14a |
 | `hmrc.stillOpen` | The client's assignee | §27.4: filed here but still open at HMRC after the grace, or brought back from history | C10.11 |
+| `hmrc.insolvent` | Managers | §27.4: HMRC refused a client's VAT obligations as an insolvent trader; once per client and state change (not again while still insolvent, again after an `ok` answer); never for a 404 | C10.15 (P8.65n) |
 | `hmrc.deprecation` | Partners | Once per API version | C7.11a |
 
 ### 30.7 Who may do what (enforced in main; OD-36)
