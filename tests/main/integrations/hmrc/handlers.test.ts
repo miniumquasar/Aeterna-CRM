@@ -1505,6 +1505,21 @@ describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 0
     expect(hmrcRows(k.db, alder)).toEqual(['2026-09-30'])
   })
 
+  it('gives the client’s VAT section the feed’s stopped state, with why and since when (P8.59ha; 07 §30.2, OD-48)', async () => {
+    const k = practice({ development: true })
+    setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    const alder = await fedClient(k, 'Alder Bakeries Ltd')
+    const { id: birch } = await k.ipc.ok('clients.quickAdd', { name: 'Birch Joinery Ltd', type: 'company', assignedToId: null })
+    work(k.db, alder, k.clock.now)
+    const live = { stopped: false, why: null, since: null }
+    expect((await k.ipc.ok('hmrcVat.client', { clientId: alder })).feed).toEqual(live)
+    setSetting(k.db, 'hmrc', 'feeds_deadlines', 'off')
+    const stopped = (await k.ipc.ok('hmrcVat.client', { clientId: alder })).feed
+    expect(stopped).toMatchObject({ stopped: true, since: null })
+    expect(stopped.why).toMatch(/switched off in Settings → HMRC/)
+    expect((await k.ipc.ok('hmrcVat.client', { clientId: birch })).feed).toEqual(live)
+  })
+
   it('never feeds the sandbox’s obligations in a packaged build', async () => {
     const k = practice()
     setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
