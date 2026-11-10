@@ -403,6 +403,7 @@ describe('Prepare VAT return… on the client’s HMRC tab', () => {
     clientId: 1,
     vatNumber: { usable: true, problem: null },
     connected: true,
+    feed: { stopped: false, why: null, since: null },
     obligations: [
       { id: 21, periodStart: PERIOD.periodStart, periodEnd: PERIOD.periodEnd, dueDate: PERIOD.dueDate, status: 'open', receivedOn: null, late: false, ended: true, goneSince: null, lastSeenAt: '2026-11-09T09:00:00.000Z' },
       { id: 19, periodStart: '2026-01-01' as CivilDate, periodEnd: '2026-03-31' as CivilDate, dueDate: '2026-05-07' as CivilDate, status: 'fulfilled', receivedOn: '2026-05-01' as CivilDate, late: false, ended: true, goneSince: null, lastSeenAt: '2026-11-09T09:00:00.000Z' }
@@ -443,6 +444,7 @@ describe('Check with HMRC on the client’s VAT number', () => {
     clientId: 1,
     vatNumber: { usable: true, problem: null },
     connected: true,
+    feed: { stopped: false, why: null, since: null },
     obligations: [],
     liabilities: [],
     payments: [],

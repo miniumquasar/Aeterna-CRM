@@ -735,6 +735,13 @@ export interface HmrcClientVat {
   vatNumber: { usable: boolean; problem: string | null }
   /** A connection is connected, so a return can be filed or a check made. */
   connected: boolean
+  /**
+   * The client's VAT feed (07 §30.2 *HMRC, stale*; §27.1 *When the feed
+   * stops*, OD-48): `stopped` while it is frozen (stopped or not
+   * authorised), with why and the day of the last good sync; a live feed,
+   * or none, is `{ stopped: false, why: null, since: null }`.
+   */
+  feed: { stopped: boolean; why: string | null; since: CivilDate | null }
   /** Newest period first. */
   obligations: HmrcVatObligationInfo[]
   /** Newest period first. */
