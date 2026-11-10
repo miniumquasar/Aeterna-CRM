@@ -24,6 +24,7 @@ import {
 } from '../../../../src/main/integrations/hmrc/http/client'
 import { HmrcTokenError, type HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import type { HmrcRequestInit, HmrcResponse } from '../../../../src/main/integrations/hmrc/platform'
+import { refreshNotifications } from '../../../../src/main/services/scheduler'
 import { createTestDb } from '../../../helpers/db'
 
 const VRN = '123456789'
@@ -484,5 +485,25 @@ describe('the API log writer', () => {
     writeApiLog(db, { ...entry, requestedAt: new Date('2025-01-01T00:00:00.000Z') })
     expect(pruneApiLog(db, new Date('2026-11-08T00:00:00.000Z'))).toBe(1)
     expect(logRows()).toHaveLength(1)
+  })
+
+  it('is pruned by the scheduler’s housekeeping once a day, keeping 23 months and dropping 25', () => {
+    const today = new Date('2026-11-08T09:00:00.000Z')
+    const monthsBefore = (m: number): Date => {
+      const d = new Date(today.getTime())
+      d.setUTCMonth(d.getUTCMonth() - m)
+      return d
+    }
+    writeApiLog(db, { ...entry, requestedAt: monthsBefore(25), api: 'old' })
+    writeApiLog(db, { ...entry, requestedAt: monthsBefore(23), api: 'kept' })
+    refreshNotifications(db, today)
+    expect(logRows().map((r) => r.api)).toEqual(['kept'])
+
+    // Once a day: a row past 24 months written later the same day waits for the next day's run.
+    writeApiLog(db, { ...entry, requestedAt: monthsBefore(26), api: 'later' })
+    refreshNotifications(db, new Date('2026-11-08T17:00:00.000Z'))
+    expect(logRows().map((r) => r.api)).toEqual(['kept', 'later'])
+    refreshNotifications(db, new Date('2026-11-09T09:00:00.000Z'))
+    expect(logRows().map((r) => r.api)).toEqual(['kept'])
   })
 })
