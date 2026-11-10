@@ -46,7 +46,7 @@ import { partner, practice, staff, type Practice } from '../../compliance/helper
 const at = (iso: string): Date => new Date(iso)
 
 /** A finished look of `trigger` that reached `clients`, started at `when` (the ledger, as runLook leaves it). */
-function ledgerLook(db: Db, environment: 'sandbox' | 'production', when: Date, clients: number[], o: { trigger?: SyncTrigger; outcome?: 'completed' | 'interrupted' } = {}): number {
+function ledgerLook(db: Db, environment: 'sandbox' | 'production', when: Date, clients: number[], o: { trigger?: SyncTrigger; outcome?: 'completed' | 'interrupted' | 'held' } = {}): number {
   const run = openRun(db, { environment, trigger: o.trigger ?? 'daily', pcName: 'PC-1', appVersion: '1.0.0', now: when })!
   for (const id of clients) writeClientResult(db, { runId: run.runId, environment, clientId: id, service: 'MTD-VAT', outcome: 'unchanged', calls: 2, obligationsSeen: 2 })
   closeRun(db, run.runId, { outcome: o.outcome ?? 'completed', totals: noTotals() }, new Date(when.getTime() + 60_000))
@@ -391,6 +391,15 @@ describe('staleness, over time the app was open (§29.8)', () => {
     // Each alarm clears after the next good look.
     ledgerLook(db, 'sandbox', at('2026-11-11T09:15:00Z'), [client])
     expect(staleness(db, 'sandbox', at('2026-11-11T09:20:00Z'))).toMatchObject({ runStale: false, amber: [], stale: false })
+  })
+
+  it('counts a client amber from its last accepted sync, not a held look (P8.60d)', () => {
+    noteOpen(db, at('2026-11-09T09:00:00Z'), at('2026-11-09T17:30:00Z'))
+    ledgerLook(db, 'sandbox', at('2026-11-09T17:00:00Z'), [client], { outcome: 'held' })
+    noteOpen(db, at('2026-11-10T09:00:00Z'), at('2026-11-10T17:30:00Z'))
+    ledgerLook(db, 'sandbox', at('2026-11-10T17:00:00Z'), [client], { outcome: 'held' })
+    noteOpen(db, at('2026-11-11T09:00:00Z'), at('2026-11-11T09:10:00Z'))
+    expect(staleness(db, 'sandbox', at('2026-11-11T09:10:00Z'))).toMatchObject({ amber: [client], manyAmber: true })
   })
 
   it('is stale while a connection needs reconnecting', () => {

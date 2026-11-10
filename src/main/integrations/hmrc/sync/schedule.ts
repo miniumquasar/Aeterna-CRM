@@ -75,7 +75,7 @@ import type { Db } from '../../../db/connection'
 import type { HmrcEnvironment } from '../config'
 import { notifyLookEnded } from '../notices'
 import { checkInProgressJourneys, type PaymentsFlowDeps } from '../payments-flow'
-import { lastCompletedRun, lastGoodSyncs, SYNC_TRIGGERS } from './ledger'
+import { lastAcceptedSyncs, lastCompletedRun, lastGoodSyncs, SYNC_TRIGGERS } from './ledger'
 import { dueClients, type LookInput, type LookResult } from './service'
 
 /** The job's name in src/main/jobs.ts. */
@@ -405,7 +405,8 @@ export function staleness(db: Db, environment: HmrcEnvironment, now: Date): Stal
        GROUP BY r.client_id ORDER BY r.client_id`
     )
     .all(environment) as Array<{ clientId: number; vatNumber: string | null; since: string }>
-  const good = lastGoodSyncs(db, environment, 'MTD-VAT')
+  // A held look accepted nothing, so a client's amber counts from its last accepted sync (P8.60d).
+  const good = lastAcceptedSyncs(db, environment, 'MTD-VAT')
   const fed = rows.filter((r) => vrnForMtd(r.vatNumber).ok)
   const amber = fed.filter((r) => openWorkingDaysSince(db, good.get(r.clientId) ?? r.since, now) > CLIENT_AMBER_WORKING_DAYS).map((r) => r.clientId)
   const manyAmber = fed.length > 0 && amber.length > AMBER_SHARE * fed.length
