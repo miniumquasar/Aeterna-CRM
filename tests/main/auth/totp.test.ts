@@ -276,3 +276,41 @@ describe('turning the second factor off', () => {
     expect(await p.ipc.ok('auth.signIn', STAFF)).toMatchObject({ signedIn: true })
   })
 })
+
+describe('whether each person’s second factor is on (Settings → People)', () => {
+  const factorOf = (people: Array<{ id: number; secondFactor: string }>, id: number): string | undefined => people.find((x) => x.id === id)?.secondFactor
+
+  it('reads off, setting up and on in people.list and in every answer about one person, and never anything secret', async () => {
+    const p = practice()
+    await p.signIn('partner')
+    const before = await p.ipc.ok('people.list', undefined)
+    expect(before.people.map((x) => x.secondFactor)).toEqual(before.people.map(() => 'off'))
+
+    await p.signIn('manager')
+    const setup = await p.ipc.ok('account.beginSecondFactor', undefined)
+    await staffWithSecondFactor(p)
+
+    await p.signIn('partner')
+    const overview = await p.ipc.ok('people.list', undefined)
+    expect(factorOf(overview.people, 1)).toBe('off')
+    expect(factorOf(overview.people, 2)).toBe('setting_up')
+    expect(factorOf(overview.people, 3)).toBe('on')
+    expect(await p.ipc.ok('people.setRole', { id: 3, role: 'manager' })).toMatchObject({ id: 3, secondFactor: 'on' })
+    expect(await p.ipc.ok('people.unlock', { id: 2 })).toMatchObject({ id: 2, secondFactor: 'setting_up' })
+
+    const stored = p.db.prepare('SELECT secret_enc, reference FROM user_totp').all() as Array<{ secret_enc: string; reference: string }>
+    expect(stored).toHaveLength(2)
+    const answer = JSON.stringify(overview)
+    for (const secret of [setup.secret, setup.secret.replace(/ /g, ''), ...stored.flatMap((r) => [r.secret_enc, r.reference])]) expect(answer).not.toContain(secret)
+    expect(answer).not.toMatch(/secret|reference|otpauth/i)
+  })
+
+  it('reads off once a partner has turned someone’s second factor off', async () => {
+    const p = practice()
+    await staffWithSecondFactor(p)
+    await p.signIn('partner')
+    expect(factorOf((await p.ipc.ok('people.list', undefined)).people, 3)).toBe('on')
+    expect(factorOf((await p.ipc.ok('people.turnOffSecondFactor', { id: 3 })).people, 3)).toBe('off')
+    expect(factorOf((await p.ipc.ok('people.list', undefined)).people, 3)).toBe('off')
+  })
+})
