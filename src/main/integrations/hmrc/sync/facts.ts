@@ -6,8 +6,10 @@
  * one VRN on two live clients; OD-47, OD-48, OD-49; C10.9, P8.59).
  *
  *   hmrcDeadlineFacts(db, clientIds, today, o)
- *       By client id, `{ hmrc: { vat: feed } }` for each client HMRC feeds
- *       or once fed; a client it never fed is left out (the rules alone).
+ *       By client id, `{ hmrc: { vat: feed, itsa: feed } }` for each client
+ *       HMRC feeds or once fed, each feed on its own (P8.80a); a client it
+ *       never fed is left out (the rules alone). The VAT feed is described
+ *       here; the Income Tax feed (P8.81a) under *Income Tax* below.
  *       Read in a handful of queries however many clients (no N+1).
  *         environment   only rows of the environment in use; a packaged
  *                       build never takes the sandbox's (nothing at all).
@@ -94,19 +96,47 @@
  *                            does not.
  *       previewFeedChange(), previewPilotChange(), previewEnvironmentSwitch()
  *                            the count of rows that would be frozen (open
- *                            rows HMRC made, rule `vat.hmrc@…`, of clients
- *                            fed now and not after), shown before the switch;
+ *                            rows HMRC made, rule `vat.hmrc@…`, `mtd.hmrc@…`
+ *                            or `sa.hmrc@…`, of clients whose feed of that
+ *                            kind runs now and not after), shown before the
+ *                            switch;
  *                            setFeed() and setPilot() return it too.
  *
  *   HMRC_FACT_SOURCE     the source compliance reads ('integrations.hmrc'),
  *                        registered from index.ts (registerHmrcDeadlineFacts).
  *
- * Only VAT feeds the rules so far; Income Tax (the NINO) joins with P8.80.
+ *   Income Tax (`hmrc.itsa`, HmrcItsaFeed; 07 §27.1, §27.3; P8.81a)
+ *       For a client with an `MTD-IT` relationship in the environment, under
+ *       the same environment rule, setting and pilot list (the client's:
+ *       setPilot() keeps it on the VAT rows; an Income Tax row marked counts
+ *       too). Identity: a relationship row feeds only when its
+ *       `identifier_fp` is the keyed fingerprint of the NINO the client has
+ *       now (ninoFingerprint()); a changed NINO starts no feed and stops the
+ *       old one. No person's confirmation is asked for beyond that: 07 §27.1
+ *       asks for one only of the business HMRC returns for a VAT number.
+ *       The feed holds the accepted obligations not gone from
+ *       `itsa_obligations` (each business's quarters and the year's tax
+ *       return, with HMRC's due and received dates), the statuses per tax
+ *       year from `itsa_status`, the agent type (one HMRC has not confirmed
+ *       reads as supporting, as the sync reads it), the state from the
+ *       relationship (`ok`, `not_enrolled` and `no_obligations` as the sync
+ *       stores them, or a refusal state), the latest accepted quarterly
+ *       answer's window (a tax year asked for whole) while `ok`, and `asAt`
+ *       as for VAT. A client not fed now whose rows HMRC made (rule
+ *       `mtd.hmrc@…` or `sa.hmrc@…`) gets them `stopped`, with no window.
  */
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { clientDisplayName, liveClientsSql } from '@shared/domain/client-status'
 import { instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { DEADLINE_RULES_VERSION, type HmrcFeed, type HmrcFeedState, type HmrcObligation } from '@shared/domain/deadlines'
+import {
+  DEADLINE_RULES_VERSION,
+  type HmrcFeed,
+  type HmrcFeedState,
+  type HmrcItsaFeed,
+  type HmrcItsaObligation,
+  type HmrcObligation,
+  type ItsaYearStatus
+} from '@shared/domain/deadlines'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { recordChange } from '../../../access/audit'
 import { raiseIssue, resolveIssuesNotIn } from '../../../access/issues'
@@ -116,14 +146,17 @@ import type { Db } from '../../../db/connection'
 import { getSetting, setSetting } from '../../../db/settings'
 import type { DeadlineFactSource, SuppliedDeadlineFacts } from '../../../records/compliance'
 import { conflict, forbidden, invalid } from '../../../ipc/errors'
-import { fingerprintField } from '../../../security/field-crypto'
+import { SEALED } from '../../../records/clients'
+import { decryptField, fingerprintField } from '../../../security/field-crypto'
+import { normaliseNino } from '../apis/agent-authorisation'
+import { QUARTERLY_OBLIGATIONS_PATH } from '../apis/itsa/obligations'
 import { OBLIGATIONS_PATH } from '../apis/vat'
 import type { HmrcEnvironment } from '../config'
 import { FINGERPRINT_CONTEXT } from '../relationships'
 import { currentEnvironment, feedResetAt, GROUP, isFeedMode, KEYS, storedFeedMode, type FeedMode } from '../settings'
 import { lastGoodSyncs } from './ledger'
 import { signOffs, type ShadowSignOff } from './shadow'
-import { PARSER_VERSION } from './store'
+import { PARSER_VERSION, type HmrcService } from './store'
 
 export const HMRC_FACT_SOURCE_ID = 'integrations.hmrc'
 
@@ -156,6 +189,10 @@ const FEED_STATE_OF: Readonly<Record<string, HmrcFeedState>> = {
 
 const IDS = 'SELECT value FROM json_each(?)'
 const HMRC_VAT_RULE = 'vat.hmrc@*'
+const HMRC_MTD_RULE = 'mtd.hmrc@*'
+const HMRC_SA_RULE = 'sa.hmrc@*'
+/** The rows HMRC made, of each feed's kinds; three GLOB parameters: the VAT, MTD update and Self Assessment rules. */
+const HMRC_MADE_SQL = `(kind = 'vat_return' AND rule GLOB ?) OR (kind IN ('mtd_update', 'self_assessment') AND (rule GLOB ? OR rule GLOB ?))`
 
 /** Who HMRC feeds now, its resets checked (see the header); `off` when nothing (or nothing valid) is saved. */
 export function feedsDeadlines(db: Db, now: Date = new Date()): FeedMode {
@@ -282,26 +319,34 @@ export interface FeedChangeOptions extends FactOptions {
   now?: Date
 }
 
-/** The open rows HMRC made for clients fed now that would not be fed after: the rows that would be frozen. */
+/** The open rows HMRC made for clients whose feed of that kind runs now and would not after, each feed on its own: the rows that would be frozen. */
 function frozenCount(db: Db, after: { mode: FeedMode; pilot?: ReadonlySet<number> }, o: FeedChangeOptions): number {
   const now = o.now ?? new Date()
   const candidates = (
-    db.prepare(`SELECT DISTINCT client_id AS id FROM deadlines WHERE kind = 'vat_return' AND status = 'open' AND rule GLOB ? ORDER BY client_id`).all(HMRC_VAT_RULE) as Array<{ id: number }>
+    db.prepare(`SELECT DISTINCT client_id AS id FROM deadlines WHERE status = 'open' AND (${HMRC_MADE_SQL}) ORDER BY client_id`).all(HMRC_VAT_RULE, HMRC_MTD_RULE, HMRC_SA_RULE) as Array<{
+      id: number
+    }>
   ).map((r) => r.id)
   if (candidates.length === 0) return 0
   const today = todayInLondon(now)
-  const live = (f: SuppliedDeadlineFacts | undefined): boolean => {
-    const vat = f?.hmrc?.vat
-    return vat !== undefined && vat !== null && vat.state !== 'stopped'
+  const live = (f: SuppliedDeadlineFacts | undefined, feed: 'vat' | 'itsa'): boolean => {
+    const x = f?.hmrc?.[feed]
+    return x !== undefined && x !== null && x.state !== 'stopped'
   }
   const before = hmrcDeadlineFacts(db, candidates, today, { packaged: o.packaged, now })
   const later = after.mode === 'off' ? new Map<number, SuppliedDeadlineFacts>() : hmrcDeadlineFacts(db, candidates, today, { packaged: o.packaged, mode: after.mode, pilot: after.pilot, now })
-  const frozen = candidates.filter((id) => live(before.get(id)) && !live(later.get(id)))
-  if (frozen.length === 0) return 0
+  const stops = (feed: 'vat' | 'itsa'): string => JSON.stringify(candidates.filter((id) => live(before.get(id), feed) && !live(later.get(id), feed)))
+  const vat = stops('vat')
+  const itsa = stops('itsa')
+  if (vat === '[]' && itsa === '[]') return 0
   return (
-    db.prepare(`SELECT COUNT(*) AS n FROM deadlines WHERE kind = 'vat_return' AND status = 'open' AND rule GLOB ? AND client_id IN (${IDS})`).get(HMRC_VAT_RULE, JSON.stringify(frozen)) as {
-      n: number
-    }
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM deadlines WHERE status = 'open' AND (
+           (kind = 'vat_return' AND rule GLOB ? AND client_id IN (${IDS}))
+           OR (kind IN ('mtd_update', 'self_assessment') AND (rule GLOB ? OR rule GLOB ?) AND client_id IN (${IDS})))`
+      )
+      .get(HMRC_VAT_RULE, vat, HMRC_MTD_RULE, HMRC_SA_RULE, itsa) as { n: number }
   ).n
 }
 
@@ -531,6 +576,7 @@ interface RelationshipFacts {
   state: string
   identity_confirmed_at: string | null
   feeds_deadlines: number
+  agent_type: 'main' | 'supporting' | null
 }
 
 interface ObligationRow {
@@ -573,20 +619,78 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
   const environment = currentEnvironment(db)
   const packaged = typeof o.packaged === 'function' ? o.packaged() : (o.packaged ?? runtimeInfo().packaged)
   if (environment === 'sandbox' && packaged) return out
-  const ids = JSON.stringify(clientIds)
-
-  // Only clients HMRC returned something for, or whose deadlines HMRC once made, can have a feed.
-  const obligations = new Map<number, HmrcObligation[]>()
-  for (const r of db
-    .prepare(
-      `SELECT client_id, period_start, period_end, due_date, status, received_on, period_key FROM vat_obligations
-       WHERE environment = ? AND gone_since IS NULL AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start`
-    )
-    .all(environment, ids) as ObligationRow[]) {
-    const list = obligations.get(r.client_id)
-    if (list) list.push(obligationOf(r))
-    else obligations.set(r.client_id, [obligationOf(r)])
+  let mode: FeedMode | undefined
+  const c: Ctx = { db, environment, ids: JSON.stringify(clientIds), o, modeNow: () => (mode ??= o.mode ?? feedsDeadlines(db, o.now)) }
+  const vat = vatFeeds(c, clientIds)
+  const itsa = itsaFeeds(c, clientIds)
+  for (const clientId of new Set(clientIds)) {
+    const v = vat.get(clientId)
+    const i = itsa.get(clientId)
+    if (v === undefined && i === undefined) continue
+    out.set(clientId, { hmrc: { ...(v !== undefined ? { vat: v } : {}), ...(i !== undefined ? { itsa: i } : {}) } })
   }
+  return out
+}
+
+/** What both feeds are read under. */
+interface Ctx {
+  db: Db
+  environment: HmrcEnvironment
+  /** The client ids, as JSON for `json_each`. */
+  ids: string
+  o: FactOptions
+  /** The feed setting, read once and only when a feed needs it. */
+  modeNow: () => FeedMode
+}
+
+/**
+ * The London day of each client's last good sync of `service` (07 §27.1, *When the feed stops*): one query for them all,
+ * and one for the look in progress that has accepted the client's obligations, whose result row comes after the plan (P8.65d).
+ */
+function asAtDays(c: Ctx, service: HmrcService, endpoint: string): (clientId: number) => CivilDate | null {
+  const synced = lastGoodSyncs(c.db, c.environment, service)
+  const looking = new Map(
+    (
+      c.db
+        .prepare(
+          `SELECT n.client_id AS clientId, max(s.started_at) AS at FROM hmrc_snapshots n JOIN hmrc_sync_runs s ON s.id = n.run_id
+           WHERE n.environment = ? AND n.service = ? AND n.endpoint = ? AND n.state = 'accepted' AND s.outcome = 'running' AND n.client_id IN (${IDS})
+           GROUP BY n.client_id`
+        )
+        .all(c.environment, service, endpoint, c.ids) as Array<{ clientId: number; at: string }>
+    ).map((r) => [r.clientId, r.at])
+  )
+  return (clientId) => {
+    const at = [synced.get(clientId), looking.get(clientId)].filter((t): t is string => t !== undefined).sort((a, b) => Date.parse(b) - Date.parse(a))[0]
+    return at === undefined ? null : instantToLondonDate(at)
+  }
+}
+
+/** Rows grouped by client id, in the order read. */
+function byClient<R extends { client_id: number }, T>(rows: readonly R[], map: (r: R) => T): Map<number, T[]> {
+  const out = new Map<number, T[]>()
+  for (const r of rows) {
+    const list = out.get(r.client_id)
+    if (list) list.push(map(r))
+    else out.set(r.client_id, [map(r)])
+  }
+  return out
+}
+
+/** The VAT feeds, by client id (see the header). */
+function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
+  const { db, environment, ids, o } = c
+  const out = new Map<number, HmrcFeed>()
+  // Only clients HMRC returned something for, or whose deadlines HMRC once made, can have a feed.
+  const obligations = byClient(
+    db
+      .prepare(
+        `SELECT client_id, period_start, period_end, due_date, status, received_on, period_key FROM vat_obligations
+         WHERE environment = ? AND gone_since IS NULL AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start`
+      )
+      .all(environment, ids) as ObligationRow[],
+    obligationOf
+  )
   const fedBefore = new Set(
     (db.prepare(`SELECT DISTINCT client_id FROM deadlines WHERE kind = 'vat_return' AND rule GLOB ? AND client_id IN (${IDS})`).all(HMRC_VAT_RULE, ids) as Array<{ client_id: number }>).map(
       (r) => r.client_id
@@ -608,43 +712,16 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
     if (h.window_from !== null && h.window_to !== null && withOpen.has(h.client_id)) complete.set(h.client_id, { from: h.window_from as CivilDate, to: h.window_to as CivilDate })
   }
 
-  const relationships = new Map<number, RelationshipFacts[]>()
-  for (const r of db
-    .prepare(
-      `SELECT client_id, identifier_fp, state, identity_confirmed_at, feeds_deadlines FROM hmrc_relationships
-       WHERE environment = ? AND service = 'MTD-VAT' AND client_id IN (${IDS}) ORDER BY client_id, id`
-    )
-    .all(environment, ids) as RelationshipFacts[]) {
-    const list = relationships.get(r.client_id)
-    if (list) list.push(r)
-    else relationships.set(r.client_id, [r])
-  }
+  const relationships = relationshipsOf(c, 'MTD-VAT')
   const numbers = new Map(
-    (db.prepare(`SELECT id, vat_number FROM clients WHERE id IN (${IDS})`).all(ids) as Array<{ id: number; vat_number: string | null }>).map((c) => [c.id, vatFingerprint(c.vat_number)])
+    (db.prepare(`SELECT id, vat_number FROM clients WHERE id IN (${IDS})`).all(ids) as Array<{ id: number; vat_number: string | null }>).map((r) => [r.id, vatFingerprint(r.vat_number)])
   )
-  const mode = o.mode ?? feedsDeadlines(db, o.now)
+  const mode = c.modeNow()
   const onPilot = (clientId: number, r: RelationshipFacts): boolean => (o.mode !== undefined && o.pilot !== undefined ? o.pilot.has(clientId) : r.feeds_deadlines === 1)
   const confirmed = readMap<string>(db, FACT_KEYS.identities)
   const filers = readMap<number>(db, FACT_KEYS.vatFilers)
   const groups = liveByFingerprint(db)
-  // The day of each client's last good sync (07 §27.1, *When the feed stops*): one query for them all,
-  // and one for the look in progress that has accepted the client's obligations, whose result row comes after the plan (P8.65d).
-  const synced = lastGoodSyncs(db, environment, 'MTD-VAT')
-  const looking = new Map(
-    (
-      db
-        .prepare(
-          `SELECT n.client_id AS clientId, max(s.started_at) AS at FROM hmrc_snapshots n JOIN hmrc_sync_runs s ON s.id = n.run_id
-           WHERE n.environment = ? AND n.service = 'MTD-VAT' AND n.endpoint = ? AND n.state = 'accepted' AND s.outcome = 'running' AND n.client_id IN (${IDS})
-           GROUP BY n.client_id`
-        )
-        .all(environment, OBLIGATIONS_PATH, ids) as Array<{ clientId: number; at: string }>
-    ).map((r) => [r.clientId, r.at])
-  )
-  const asAtOf = (clientId: number): CivilDate | null => {
-    const at = [synced.get(clientId), looking.get(clientId)].filter((t): t is string => t !== undefined).sort((a, b) => Date.parse(b) - Date.parse(a))[0]
-    return at === undefined ? null : instantToLondonDate(at)
-  }
+  const asAtOf = asAtDays(c, 'MTD-VAT', OBLIGATIONS_PATH)
 
   for (const clientId of new Set(clientIds)) {
     const list = obligations.get(clientId) ?? []
@@ -658,7 +735,132 @@ export function hmrcDeadlineFacts(db: Db, clientIds: readonly number[], _today: 
       if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, obligations: list, asAt: asAtOf(clientId) }
     }
     if (feed === null && fedBefore.has(clientId)) feed = { state: 'stopped', complete: null, obligations: list, asAt: asAtOf(clientId) }
-    if (feed !== null) out.set(clientId, { hmrc: { vat: feed } })
+    if (feed !== null) out.set(clientId, feed)
+  }
+  return out
+}
+
+/** The clients' relationships for one service in the environment, by client id, in id order. */
+function relationshipsOf(c: Ctx, service: HmrcService): Map<number, RelationshipFacts[]> {
+  return byClient(
+    c.db
+      .prepare(
+        `SELECT client_id, identifier_fp, state, identity_confirmed_at, feeds_deadlines, agent_type FROM hmrc_relationships
+         WHERE environment = ? AND service = ? AND client_id IN (${IDS}) ORDER BY client_id, id`
+      )
+      .all(c.environment, service, c.ids) as RelationshipFacts[],
+    (r) => r
+  )
+}
+
+interface ItsaObligationRow {
+  client_id: number
+  kind: 'quarterly' | 'tax_return'
+  tax_year: string
+  business_id: string | null
+  period_start: string
+  period_end: string
+  due_date: string
+  status: 'open' | 'fulfilled'
+  received_on: string | null
+}
+
+/** One Income Tax obligation as the rules take it: HMRC's business id stays (a slot counts its businesses). */
+function itsaObligationOf(r: ItsaObligationRow): HmrcItsaObligation {
+  return {
+    kind: r.kind,
+    taxYear: r.tax_year,
+    business: r.kind === 'quarterly' ? r.business_id : null,
+    start: r.period_start as CivilDate,
+    end: r.period_end as CivilDate,
+    due: r.due_date as CivilDate,
+    status: r.status,
+    received: r.status === 'fulfilled' ? ((r.received_on as CivilDate | null) ?? null) : null
+  }
+}
+
+/** The keyed fingerprint of a client's sealed NINO as the relationships keep it, or null when it has none HMRC takes (or it can't be opened). */
+export function ninoFingerprint(ninoEnc: string | null | undefined): string | null {
+  try {
+    const nino = decryptField(ninoEnc, SEALED.clientNino)
+    return nino === null ? null : fingerprintField(normaliseNino(nino), FINGERPRINT_CONTEXT['MTD-IT'])
+  } catch {
+    return null
+  }
+}
+
+/** The Income Tax feeds, by client id (see the header, *Income Tax*). One query per table for every client together. */
+function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFeed> {
+  const { db, environment, ids, o } = c
+  const out = new Map<number, HmrcItsaFeed>()
+  const relationships = relationshipsOf(c, 'MTD-IT')
+  const fedBefore = new Set(
+    (
+      db
+        .prepare(`SELECT DISTINCT client_id FROM deadlines WHERE kind IN ('mtd_update', 'self_assessment') AND (rule GLOB ? OR rule GLOB ?) AND client_id IN (${IDS})`)
+        .all(HMRC_MTD_RULE, HMRC_SA_RULE, ids) as Array<{ client_id: number }>
+    ).map((r) => r.client_id)
+  )
+  if (relationships.size === 0 && fedBefore.size === 0) return out
+
+  const obligations = byClient(
+    db
+      .prepare(
+        `SELECT client_id, kind, tax_year, business_id, period_start, period_end, due_date, status, received_on FROM itsa_obligations
+         WHERE environment = ? AND gone_since IS NULL AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start, kind, business_id`
+      )
+      .all(environment, ids) as ItsaObligationRow[],
+    itsaObligationOf
+  )
+  const statuses = byClient(
+    db.prepare(`SELECT client_id, tax_year, status FROM itsa_status WHERE environment = ? AND client_id IN (${IDS}) ORDER BY client_id, tax_year`).all(environment, ids) as Array<{
+      client_id: number
+      tax_year: string
+      status: ItsaYearStatus
+    }>,
+    (r) => ({ taxYear: r.tax_year, status: r.status })
+  )
+  // The window fetched in full: the latest accepted quarterly answer, a tax year asked for whole (store.ts).
+  const complete = new Map<number, { from: CivilDate; to: CivilDate }>()
+  for (const h of db
+    .prepare(
+      `SELECT client_id, window_from, window_to FROM hmrc_snapshots
+       WHERE environment = ? AND service = 'MTD-IT' AND endpoint = ? AND state = 'accepted' AND window_from IS NOT NULL AND window_to IS NOT NULL AND client_id IN (${IDS})
+       ORDER BY client_id, window_to, window_from`
+    )
+    .all(environment, QUARTERLY_OBLIGATIONS_PATH, ids) as Array<{ client_id: number; window_from: string; window_to: string }>) {
+    complete.set(h.client_id, { from: h.window_from as CivilDate, to: h.window_to as CivilDate })
+  }
+  const ninos = new Map(
+    (db.prepare(`SELECT id, nino_enc FROM clients WHERE id IN (${IDS})`).all(ids) as Array<{ id: number; nino_enc: string | null }>).map((r) => [r.id, ninoFingerprint(r.nino_enc)])
+  )
+  // The pilot list is the client's: setPilot() keeps it on the VAT rows, and an Income Tax row marked counts too.
+  const piloted: ReadonlySet<number> =
+    o.mode !== undefined && o.pilot !== undefined
+      ? o.pilot
+      : new Set(
+          (
+            db.prepare(`SELECT DISTINCT client_id FROM hmrc_relationships WHERE environment = ? AND feeds_deadlines = 1 AND client_id IN (${IDS})`).all(environment, ids) as Array<{
+              client_id: number
+            }>
+          ).map((r) => r.client_id)
+        )
+  const asAtOf = asAtDays(c, 'MTD-IT', QUARTERLY_OBLIGATIONS_PATH)
+  const mode = c.modeNow()
+
+  for (const clientId of new Set(clientIds)) {
+    const own = relationships.get(clientId) ?? []
+    if (own.length === 0 && !fedBefore.has(clientId)) continue
+    const fp = ninos.get(clientId) ?? null
+    // Rows for the NINO it has now, on the pilot list unless every client is fed; an authorised row first.
+    const rows = mode !== 'off' && fp !== null && (mode === 'all' || piloted.has(clientId)) ? own.filter((r) => r.identifier_fp === fp) : []
+    const row = rows.find((r) => r.state === 'ok') ?? rows.find((r) => FEED_STATE_OF[r.state] !== undefined)
+    const state = row ? FEED_STATE_OF[row.state] : undefined
+    if (state === undefined && !fedBefore.has(clientId)) continue
+    // An agent type HMRC has not confirmed reads as supporting, as the sync reads it.
+    const agentType = (row ?? own.find((r) => r.agent_type !== null))?.agent_type === 'main' ? 'main' : 'supporting'
+    const base = { obligations: obligations.get(clientId) ?? [], statuses: statuses.get(clientId) ?? [], agentType, asAt: asAtOf(clientId) } as const
+    out.set(clientId, state !== undefined ? { ...base, state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null } : { ...base, state: 'stopped', complete: null })
   }
   return out
 }

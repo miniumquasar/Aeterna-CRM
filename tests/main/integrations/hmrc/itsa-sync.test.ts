@@ -6,8 +6,20 @@
  * identifier made up; the clock and the pacing are fakes. Nothing here
  * reaches HMRC.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../../../../src/main/db/connection";
+import { setSetting } from "../../../../src/main/db/settings";
+import { registerHmrcDeadlineFacts } from "../../../../src/main/integrations/hmrc";
+import { OBLIGATIONS_PATH } from "../../../../src/main/integrations/hmrc/apis/vat";
+import { FINGERPRINT_CONTEXT } from "../../../../src/main/integrations/hmrc/relationships";
+import {
+  FACT_KEYS,
+  hmrcDeadlineFacts,
+  ninoFingerprint,
+  vatFingerprint,
+} from "../../../../src/main/integrations/hmrc/sync/facts";
+import { clearDeadlineFactSources } from "../../../../src/main/records/compliance";
+import { clientDeadlines } from "../../../../src/main/records/compliance/deadlines";
 import {
   BUSINESS_LIST_PATH,
   BUSINESS_PATH,
@@ -52,8 +64,11 @@ import {
   type ItsaEndpoint,
 } from "../../../../src/main/integrations/hmrc/sync/store";
 import { SEALED } from "../../../../src/main/records/clients";
-import { encryptField } from "../../../../src/main/security/field-crypto";
-import { addClient, createTestDb } from "../../../helpers/db";
+import {
+  encryptField,
+  fingerprintField,
+} from "../../../../src/main/security/field-crypto";
+import { actorFor, addClient, createTestDb } from "../../../helpers/db";
 
 const START = Date.parse("2026-11-09T10:00:00Z");
 const DAY = 86_400_000;
@@ -962,5 +977,280 @@ describe("the schedule (§27.5)", () => {
     expect(pastFilingGrace("mtd_update", "2026-11-13", "2026-11-17")).toBe(
       true,
     );
+  });
+});
+
+describe("HMRC’s Income Tax facts feed the deadlines (P8.81a; 07 §27.1, §27.3)", () => {
+  const VRN = "100000001";
+  const ninoFp = (nino: string): string =>
+    fingerprintField(nino, FINGERPRINT_CONTEXT["MTD-IT"]);
+
+  /** A sole trader on MTD for Income Tax, its relationship made with the NINO it has (the real fingerprint), every client fed. */
+  function fedItsaClient(
+    agentType: "main" | "supporting" | null,
+    code = "IT101",
+  ): { clientId: number; relationshipId: number } {
+    const c = addItsaClient(agentType, code);
+    db.prepare(
+      "UPDATE hmrc_relationships SET identifier_fp = ? WHERE id = ?",
+    ).run(ninoFp(NINO), c.relationshipId);
+    db.prepare(
+      "INSERT INTO client_services (client_id, service, frequency) VALUES (?, 'mtd_income_tax', 'quarterly')",
+    ).run(c.clientId);
+    return c;
+  }
+
+  const rows = (clientId: number, kind: string) =>
+    db
+      .prepare(
+        "SELECT period_start, period_end, due_date, status, done_on, rule, basis FROM deadlines WHERE client_id = ? AND kind = ? ORDER BY period_end",
+      )
+      .all(clientId, kind) as Array<{
+      period_start: string | null;
+      period_end: string;
+      due_date: string;
+      status: string;
+      done_on: string | null;
+      rule: string;
+      basis: string;
+    }>;
+  const hmrcMade = (clientId: number, kind: string) =>
+    rows(clientId, kind).filter((r) => /^(mtd|sa)\.hmrc@/.test(r.rule));
+  const today = () => "2026-11-09" as const;
+
+  beforeEach(() => {
+    registerHmrcDeadlineFacts({ packaged: false });
+    setSetting(db, "hmrc", FACT_KEYS.feedsDeadlines, "all");
+  });
+  afterEach(() => {
+    clearDeadlineFactSources();
+  });
+
+  it("gives a synced main agent’s client its MTD update slots and tax return from HMRC, and a second look changes nothing", async () => {
+    const { clientId } = fedItsaClient("main");
+    await runLook(deps(), { trigger: "daily" });
+    const feed = hmrcDeadlineFacts(db, [clientId], today(), {
+      packaged: false,
+    }).get(clientId)?.hmrc?.itsa;
+    expect(feed?.state).toBe("ok");
+    expect(feed?.agentType).toBe("main");
+    expect(feed?.complete).toEqual({ from: "2026-04-06", to: "2027-04-05" });
+    expect(feed?.statuses).toEqual([
+      { taxYear: "2026-27", status: "mtd_mandated" },
+      { taxYear: "2027-28", status: "mtd_voluntary" },
+    ]);
+    expect(
+      feed?.obligations.map((o) => [o.kind, o.business, o.end, o.status]),
+    ).toEqual([
+      ["quarterly", UKP, "2026-06-30", "open"],
+      ["quarterly", SE, "2026-07-05", "fulfilled"],
+      ["quarterly", SE, "2026-10-05", "open"],
+      ["tax_return", null, "2027-04-05", "open"],
+    ]);
+    expect(JSON.stringify(feed)).not.toContain(NINO);
+
+    const updates = hmrcMade(clientId, "mtd_update");
+    expect(
+      updates.map((r) => [r.period_start, r.period_end, r.due_date, r.status]),
+    ).toEqual([
+      // The first slot: the property business’s calendar quarter and the trade’s standard one; one received.
+      ["2026-04-01", "2026-07-05", "2026-08-07", "open"],
+      ["2026-07-06", "2026-10-05", "2026-11-07", "open"],
+    ]);
+    expect(updates.every((r) => r.rule.startsWith("mtd.hmrc@"))).toBe(true);
+    expect(updates[0]!.basis).toContain("2 businesses, 1 received");
+    const sa = hmrcMade(clientId, "self_assessment");
+    expect(sa.map((r) => [r.period_end, r.due_date, r.status])).toEqual([
+      ["2027-04-05", "2028-01-31", "open"],
+    ]);
+    expect(sa[0]!.rule).toMatch(/^sa\.hmrc@/);
+    expect(sa[0]!.basis).not.toContain("main agent");
+
+    const before = dump(clientId);
+    clock += DAY;
+    await runLook(deps(), { trigger: "daily" });
+    expect(dump(clientId).deadlines).toEqual(before.deadlines);
+  });
+
+  it("says a supporting agent’s tax return is filed by the client’s main agent", async () => {
+    const { clientId } = fedItsaClient("supporting");
+    await runLook(deps(), { trigger: "daily" });
+    const sa = hmrcMade(clientId, "self_assessment");
+    expect(sa).toHaveLength(1);
+    expect(sa[0]!.basis).toContain("filed by the client’s main agent");
+    expect(hmrcMade(clientId, "mtd_update")).toHaveLength(2);
+  });
+
+  it("keeps the projection, with the plan problem, for a client HMRC says is not signed up", async () => {
+    const { clientId, relationshipId } = fedItsaClient("main");
+    override[QUARTERLY_OBLIGATIONS_PATH] = {
+      body: "null",
+      outcome: "not_enrolled",
+    };
+    await runLook(deps(), { trigger: "daily" });
+    expect(stateOf(relationshipId)).toBe("not_enrolled");
+    expect(
+      hmrcDeadlineFacts(db, [clientId], today(), { packaged: false }).get(
+        clientId,
+      )?.hmrc?.itsa?.state,
+    ).toBe("not_enrolled");
+    expect(hmrcMade(clientId, "mtd_update")).toEqual([]);
+    expect(rows(clientId, "mtd_update").length).toBeGreaterThan(0);
+    expect(
+      rows(clientId, "mtd_update").every((r) => r.rule.startsWith("mtd.7th@")),
+    ).toBe(true);
+    const seen = clientDeadlines(db, actorFor("partner"), clientId, now());
+    expect(seen.cannotWorkOut.map((p) => p.need)).toContainEqual(
+      expect.stringMatching(
+        /^Not signed up for Making Tax Digital for Income Tax \(HMRC/,
+      ),
+    );
+  });
+
+  it("feeds nobody while the setting is off, and never a NINO other than the client’s own", async () => {
+    const { clientId, relationshipId } = fedItsaClient("main");
+    setSetting(db, "hmrc", FACT_KEYS.feedsDeadlines, "off");
+    await runLook(deps(), { trigger: "daily" });
+    expect(hmrcMade(clientId, "mtd_update")).toEqual([]);
+    expect(
+      hmrcDeadlineFacts(db, [clientId], today(), { packaged: false }).get(
+        clientId,
+      ),
+    ).toBeUndefined();
+    setSetting(db, "hmrc", FACT_KEYS.feedsDeadlines, "all");
+    db.prepare(
+      "UPDATE hmrc_relationships SET identifier_fp = ? WHERE id = ?",
+    ).run(ninoFp("AB123456C"), relationshipId);
+    expect(
+      hmrcDeadlineFacts(db, [clientId], today(), { packaged: false }).get(
+        clientId,
+      ),
+    ).toBeUndefined();
+    // Sandbox rows never feed an installed copy.
+    db.prepare(
+      "UPDATE hmrc_relationships SET identifier_fp = ? WHERE id = ?",
+    ).run(ninoFp(NINO), relationshipId);
+    expect(
+      hmrcDeadlineFacts(db, [clientId], today(), { packaged: true }).size,
+    ).toBe(0);
+    expect(ninoFingerprint(encryptField(NINO, SEALED.clientNino))).toBe(
+      ninoFp(NINO),
+    );
+  });
+
+  it("freezes the Income Tax rows when the NINO changes and leaves the VAT feed live (P8.80a)", async () => {
+    const { clientId } = fedItsaClient("main");
+    // The client is fed for VAT too: confirmed, its obligations accepted.
+    const at = now().toISOString();
+    db.prepare("UPDATE clients SET vat_number = ? WHERE id = ?").run(
+      `GB ${VRN}`,
+      clientId,
+    );
+    db.prepare(
+      "INSERT INTO client_services (client_id, service, frequency) VALUES (?, 'vat', 'quarterly')",
+    ).run(clientId);
+    db.prepare(
+      `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, identity_confirmed_at) VALUES ('sandbox', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?)`,
+    ).run(clientId, vatFingerprint(VRN), at, at);
+    setSetting(db, "hmrc", FACT_KEYS.identities, {
+      [`sandbox:${clientId}:MTD-VAT`]: vatFingerprint(VRN),
+    });
+    db.prepare(
+      `INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, received_on, period_key, first_seen_at, last_seen_at) VALUES ('sandbox', ?, '2026-07-01', '2026-09-30', '2026-11-07', 'open', NULL, '26A3', ?, ?)`,
+    ).run(clientId, at, at);
+    const snap = db.prepare(
+      `INSERT INTO hmrc_snapshots (environment, client_id, service, endpoint, request_key, window_from, window_to, body, content_hash, parser_version, state, fetched_at, decided_at)
+       VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, ?, ?, '{}', ?, 'vat-1.0/1', 'accepted', ?, ?)`,
+    );
+    snap.run(
+      clientId,
+      OBLIGATIONS_PATH,
+      "status=O",
+      null,
+      null,
+      "a".repeat(64),
+      at,
+      at,
+    );
+    snap.run(
+      clientId,
+      OBLIGATIONS_PATH,
+      "from=2026-01-01&status=F&to=2026-12-31",
+      "2026-01-01",
+      "2026-12-31",
+      "c".repeat(64),
+      at,
+      at,
+    );
+
+    await runLook(deps(), { trigger: "daily" });
+    const updates = hmrcMade(clientId, "mtd_update");
+    expect(updates).toHaveLength(2);
+    expect(
+      rows(clientId, "vat_return").some((r) => r.rule.startsWith("vat.hmrc@")),
+    ).toBe(true);
+
+    // A new NINO on the client: the Income Tax feed stops, its rows kept with their dates.
+    db.prepare("UPDATE clients SET nino_enc = ? WHERE id = ?").run(
+      encryptField("AB123456C", SEALED.clientNino),
+      clientId,
+    );
+    const facts = hmrcDeadlineFacts(db, [clientId], today(), {
+      packaged: false,
+    }).get(clientId)?.hmrc;
+    expect(facts?.itsa?.state).toBe("stopped");
+    expect(facts?.itsa?.complete).toBeNull();
+    expect(facts?.vat?.state).toBe("ok");
+    clock += DAY;
+    await runLook(deps(), { trigger: "daily" });
+    const after = hmrcMade(clientId, "mtd_update");
+    expect(after.map((r) => [r.period_end, r.due_date, r.status])).toEqual(
+      updates.map((r) => [r.period_end, r.due_date, r.status]),
+    );
+    expect(
+      after
+        .filter((r) => r.status === "open")
+        .every((r) => /no longer updated/.test(r.basis)),
+    ).toBe(true);
+    expect(
+      rows(clientId, "vat_return")
+        .filter((r) => r.rule.startsWith("vat.hmrc@"))
+        .every((r) => !/no longer updated/.test(r.basis)),
+    ).toBe(true);
+  });
+
+  it("no longer checks a filed MTD update once HMRC shows every business’s quarter in its slot received", async () => {
+    const { clientId } = fedItsaClient("main");
+    await runLook(deps(), { trigger: "daily" });
+    // The second slot (to 5 October) is filed here; HMRC still shows it open.
+    const markedAt = Date.parse("2026-11-10T09:00:00Z");
+    db.prepare(
+      "UPDATE deadlines SET status = 'filed', done_on = '2026-11-10', done_at = ? WHERE client_id = ? AND kind = 'mtd_update' AND period_end = '2026-10-05'",
+    ).run(new Date(markedAt).toISOString(), clientId);
+    clock = markedAt + 66 * 60_000;
+    expect(afterFilingDue(db, "sandbox", now())).toEqual([clientId]);
+    // HMRC now shows it received.
+    db.prepare(
+      "UPDATE itsa_obligations SET status = 'fulfilled', received_on = '2026-11-10' WHERE client_id = ? AND kind = 'quarterly' AND period_end = '2026-10-05'",
+    ).run(clientId);
+    expect(afterFilingDue(db, "sandbox", now())).toEqual([]);
+    // A slot with one business still open stays due: the first slot, filed, its property quarter open at HMRC.
+    db.prepare(
+      "UPDATE deadlines SET status = 'filed', done_on = '2026-11-10', done_at = ? WHERE client_id = ? AND kind = 'mtd_update' AND period_end = '2026-07-05'",
+    ).run(new Date(markedAt).toISOString(), clientId);
+    expect(afterFilingDue(db, "sandbox", now())).toEqual([clientId]);
+    db.prepare(
+      "UPDATE itsa_obligations SET status = 'fulfilled', received_on = '2026-08-06' WHERE client_id = ? AND business_id = ? AND period_end = '2026-06-30'",
+    ).run(clientId, UKP);
+    expect(afterFilingDue(db, "sandbox", now())).toEqual([]);
+    // The tax return: received once HMRC shows the year's obligation fulfilled.
+    db.prepare(
+      "UPDATE deadlines SET status = 'filed', done_on = '2026-11-10', done_at = ? WHERE client_id = ? AND kind = 'self_assessment' AND tax_year = '2026-27'",
+    ).run(new Date(markedAt).toISOString(), clientId);
+    expect(afterFilingDue(db, "sandbox", now())).toEqual([clientId]);
+    db.prepare(
+      "UPDATE itsa_obligations SET status = 'fulfilled', received_on = '2026-11-10' WHERE client_id = ? AND kind = 'tax_return' AND tax_year = '2026-27'",
+    ).run(clientId);
+    expect(afterFilingDue(db, "sandbox", now())).toEqual([]);
   });
 });

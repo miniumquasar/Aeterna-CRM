@@ -198,25 +198,43 @@ export function pastFilingGrace(kind: DeadlineKind, filedOn: CivilDate, today: C
   return w !== null && today > w.graceEnds
 }
 
+/** How far a business's Income Tax quarter may end from an `mtd_update` row's period end and be in its slot (shared/domain/deadlines.ts, itsaQuarterSlots). */
+const ITSA_SLOT_DAYS = 10
+
+/** A quarterly obligation of the row's client, in the environment, still listed by HMRC, ending in the row's slot. */
+const quarterInSlot = (q: string): string =>
+  `${q}.environment = :env AND ${q}.client_id = d.client_id AND ${q}.kind = 'quarterly' AND ${q}.gone_since IS NULL
+     AND abs(julianday(${q}.period_end) - julianday(d.period_end)) <= ${ITSA_SLOT_DAYS}`
+
 /**
  * The clients an after-filing check makes due now: a row of a kind HMRC is
  * asked about, filed for a client authorised for its service in the
- * environment, that HMRC does not yet show received (for VAT, no fulfilled
- * obligation ending on its period end), whose latest check has passed with no
- * good sync of the client since.
+ * environment, that HMRC does not yet show received, whose latest check has
+ * passed with no good sync of the client since. Received means, for VAT, a
+ * fulfilled obligation ending on its period end; for an MTD update, every
+ * business's quarter in its slot fulfilled (at least one listed); for Self
+ * Assessment, the tax year's tax return obligation fulfilled (P8.81a).
  */
 export function afterFilingDue(db: Db, environment: HmrcEnvironment, now: Date): number[] {
   const since = addDays(todayInLondon(now), -31)
   const rows = db
     .prepare(
       `SELECT d.client_id AS clientId, d.kind, d.period_end AS periodEnd, d.done_on AS doneOn, d.done_at AS doneAt,
-         EXISTS (SELECT 1 FROM vat_obligations o WHERE o.environment = ? AND o.client_id = d.client_id AND o.period_end = d.period_end AND o.status = 'fulfilled') AS received,
-         (SELECT group_concat(r.service) FROM hmrc_relationships r WHERE r.environment = ? AND r.client_id = d.client_id AND r.state = 'ok') AS services
+         CASE d.kind
+           WHEN 'vat_return' THEN EXISTS (SELECT 1 FROM vat_obligations o WHERE o.environment = :env AND o.client_id = d.client_id AND o.period_end = d.period_end AND o.status = 'fulfilled')
+           -- An MTD update's slot: every business's quarter ending within ${ITSA_SLOT_DAYS} days of the row's end, at least one of them, each fulfilled.
+           WHEN 'mtd_update' THEN EXISTS (SELECT 1 FROM itsa_obligations q WHERE ${quarterInSlot('q')})
+             AND NOT EXISTS (SELECT 1 FROM itsa_obligations q WHERE ${quarterInSlot('q')} AND q.status <> 'fulfilled')
+           -- The tax year's tax return.
+           ELSE EXISTS (SELECT 1 FROM itsa_obligations t WHERE t.environment = :env AND t.client_id = d.client_id AND t.kind = 'tax_return' AND t.tax_year = d.tax_year
+             AND t.gone_since IS NULL AND t.status = 'fulfilled')
+         END AS received,
+         (SELECT group_concat(r.service) FROM hmrc_relationships r WHERE r.environment = :env AND r.client_id = d.client_id AND r.state = 'ok') AS services
        FROM deadlines d
-       WHERE d.status = 'filed' AND d.kind IN ('vat_return', 'mtd_update', 'self_assessment') AND d.done_on >= ? AND d.done_at IS NOT NULL
+       WHERE d.status = 'filed' AND d.kind IN ('vat_return', 'mtd_update', 'self_assessment') AND d.done_on >= :since AND d.done_at IS NOT NULL
        ORDER BY d.client_id, d.id`
     )
-    .all(environment, environment, since) as Array<{
+    .all({ env: environment, since }) as Array<{
     clientId: number
     kind: DeadlineKind
     periodEnd: CivilDate
