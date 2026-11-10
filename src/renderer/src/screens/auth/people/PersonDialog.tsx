@@ -1,15 +1,17 @@
 /**
  * One person, for a partner: their details, role, sign-in (unlock, access
- * on or off, a temporary password) and removal — refused, with the reason
+ * on or off, a temporary password, their second factor turned off after
+ * the partner's password is confirmed) and removal — refused, with the reason
  * and the way forward, while clients or past work are under them. For the
  * partner themselves, only their details: their own role, access and
  * password are not changed here. Owned by the auth domain.
  */
 import { useState, type ReactNode } from 'react'
-import { KeyRound, LockKeyholeOpen, Save, ShieldOff, Trash2, UserRound } from 'lucide-react'
+import { KeyRound, LockKeyholeOpen, Save, ShieldOff, ShieldX, Trash2, UserRound } from 'lucide-react'
 import { ROLE_DESCRIPTIONS, looksLikeEmail, type Person, type RemovalCheck } from '@shared/contracts/auth'
 import { ROLE_LABELS, ROLES, type Role } from '@shared/domain/roles'
 import { Avatar, Field, GlassButton, GlassModal, GlassPanel, Segmented, TextInput, Toggle, toast, useConfirm } from '@renderer/components/ui'
+import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { call, errorMessage, useApiMutation } from '@renderer/lib/api'
 import { formatDateTime, formatRelative } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
@@ -18,6 +20,10 @@ import { ResetPasswordDialog } from './ResetPasswordDialog'
 
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))
 const LIST: ['people.list'] = ['people.list']
+const SECOND_FACTOR_LINE = {
+  on: 'On: signing in asks for a code from their authenticator app.',
+  setting_up: 'Being set up: it asks for a code once they enter their first one from the app.'
+} as const
 
 function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
@@ -55,6 +61,7 @@ function PersonBody({ person, onClose, lockAfter }: { person: Person; onClose: (
     onSuccess: (p) => toast.success(p.active ? `${p.name} can sign in again` : `${p.name}’s access is off`)
   })
   const unlock = useApiMutation('people.unlock', { invalidates: LIST, onError: fail, onSuccess: (p) => toast.success(`${p.name}’s account is unlocked`) })
+  const secondFactorOff = useApiMutation('people.turnOffSecondFactor', { invalidates: LIST })
   const remove = useApiMutation('people.remove', {
     invalidates: LIST,
     onError: fail,
@@ -88,6 +95,22 @@ function PersonBody({ person, onClose, lockAfter }: { person: Person; onClose: (
       if (!ok) return
     }
     setAccess.mutate({ id: person.id, active })
+  }
+
+  const turnOffSecondFactor = async (): Promise<void> => {
+    const ok = await confirm({
+      title: `Turn off ${person.name}’s second factor?`,
+      body: 'They sign in with their password alone until they set it up again.',
+      confirmLabel: 'Turn off second factor',
+      tone: 'danger'
+    })
+    if (!ok) return
+    try {
+      await withReauth(() => secondFactorOff.mutateAsync({ id: person.id }), { action: `turn off ${person.name}’s second factor` })
+      toast.success(`${person.name}’s second factor is off`)
+    } catch (err) {
+      if (!(err instanceof ReauthCancelled)) fail({ message: errorMessage(err) })
+    }
   }
 
   const startRemove = async (): Promise<void> => {
@@ -196,6 +219,16 @@ function PersonBody({ person, onClose, lockAfter }: { person: Person; onClose: (
                   Set a temporary password
                 </GlassButton>
               </div>
+              {person.secondFactor !== 'off' && (
+                <div className="flex flex-wrap items-center justify-between gap-3" data-testid="person-second-factor">
+                  <p className="min-w-0 flex-1 text-[13px] text-fg-muted">
+                    <span className="font-medium text-fg">Second factor</span> · {SECOND_FACTOR_LINE[person.secondFactor]}
+                  </p>
+                  <GlassButton size="sm" icon={ShieldX} loading={secondFactorOff.isPending} onClick={() => void turnOffSecondFactor()}>
+                    Turn off second factor
+                  </GlassButton>
+                </div>
+              )}
             </div>
           </Section>
 

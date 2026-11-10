@@ -6,16 +6,20 @@
  * a wrong code under its box and a lock as a notice; choosing a password in
  * place of a temporary one asks for the code only when it is on; and
  * Settings → Your sign-in's setup turns it on with a first code and off
- * after asking. Made-up people only.
+ * after asking; and a partner turns off someone else's in Settings → People,
+ * after asking and with their own password confirmed (P8.95j). Made-up
+ * people only.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { AuthStatus, SecondFactorStatus } from '@shared/contracts/auth'
-import { ConfirmHost } from '@renderer/components/ui'
+import type { AuthStatus, PeopleOverview, Person, SecondFactorStatus } from '@shared/contracts/auth'
+import { ReauthHost } from '@renderer/components/session/ReauthDialog'
+import { ConfirmHost, toast } from '@renderer/components/ui'
 import { NewPasswordForm } from '@renderer/screens/auth/NewPasswordForm'
 import { SignInScreen } from '@renderer/screens/auth/SignInScreen'
 import { TotpSetupView } from '@renderer/screens/security/TotpSetupView'
+import PeopleSection from '@renderer/screens/settings/PeopleSection'
 import { useTotpSetup } from '@renderer/screens/security/useTotpSetup'
 import { setSignOutNotice } from '@renderer/stores/session'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from './kit'
@@ -239,5 +243,154 @@ describe('setting up the second factor in Settings → Your sign-in', () => {
     await waitFor(() => expect(within(section).getByText('Off')).toBeTruthy())
     expect(callsTo(bridge, 'account.turnOffSecondFactor')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Set up a second factor' })).toBeTruthy()
+  })
+})
+
+describe('a partner turning off someone’s second factor in Settings → People', () => {
+  const person = (over: Partial<Person>): Person => ({
+    id: 1,
+    username: 'pat.partner',
+    name: 'Pat Partner',
+    email: null,
+    role: 'partner',
+    active: true,
+    locked: false,
+    lockedAt: null,
+    selfUnlocksAt: null,
+    mustChangePassword: false,
+    failedSignIns: 0,
+    lastSignInAt: '2026-10-20T08:00:00.000Z',
+    createdAt: '2026-01-01T09:00:00.000Z',
+    signedIn: true,
+    clients: { assigned: 0, responsible: 3 },
+    secondFactor: 'off',
+    isYou: true,
+    ...over
+  })
+  const overview = (pat: Person['secondFactor'], sam: Person['secondFactor']): PeopleOverview => ({
+    people: [person({ secondFactor: pat }), person({ id: 3, username: 'sam.staff', name: 'Sam Staff', role: 'staff', isYou: false, signedIn: false, secondFactor: sam })],
+    invites: [],
+    idle: { practiceMinutes: 30 },
+    lockAfter: 5
+  })
+  const reauthRefusal = (): unknown => refuse('forbidden', 'For your security, enter your password again to do that.', 'reauth')
+  const status = (): unknown => ok({ ...signedIn, actor: { id: 1, username: 'pat.partner', name: 'Pat Partner', role: 'partner' } })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const renderPeople = (): void => {
+    renderWithApp(
+      <>
+        <PeopleSection />
+        <ConfirmHost />
+        <ReauthHost />
+      </>
+    )
+  }
+
+  const openPerson = async (name: string): Promise<{ user: ReturnType<typeof userEvent.setup>; dialog: HTMLElement }> => {
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('row', { name: `Open ${name}` }))
+    return { user, dialog: await screen.findByRole('dialog', { name }) }
+  }
+
+  it('turns it off after asking and confirming the partner’s password, and the dialog then reads off', async () => {
+    let sam: Person['secondFactor'] = 'on'
+    let confirmed = false
+    const bridge = installBridge({
+      'people.list': () => ok(overview('off', sam)),
+      'auth.status': status,
+      'auth.reauth': (req) => {
+        if ((req as { password: string }).password !== 'my own password') return refuse('invalid', 'That password isn’t right. Check it and try again.', 'password')
+        confirmed = true
+        return ok({ until: '2026-10-20T09:05:00.000Z' })
+      },
+      'people.turnOffSecondFactor': () => {
+        if (!confirmed) return reauthRefusal()
+        sam = 'off'
+        return ok(overview('off', sam))
+      }
+    })
+    const success = vi.spyOn(toast, 'success')
+    renderPeople()
+    const { user, dialog } = await openPerson('Sam Staff')
+    expect(within(dialog).getByTestId('person-second-factor').textContent).toMatch(/On: signing in asks for a code from their authenticator app\./)
+
+    // Kept: nothing is sent.
+    await user.click(within(dialog).getByRole('button', { name: 'Turn off second factor' }))
+    let ask = await screen.findByRole('alertdialog', { name: 'Turn off Sam Staff’s second factor?' })
+    expect(ask.textContent).toMatch(/They sign in with their password alone until they set it up again\./)
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(callsTo(bridge, 'people.turnOffSecondFactor')).toEqual([])
+
+    await user.click(within(dialog).getByRole('button', { name: 'Turn off second factor' }))
+    ask = await screen.findByRole('alertdialog', { name: 'Turn off Sam Staff’s second factor?' })
+    await user.click(within(ask).getByRole('button', { name: 'Turn off second factor' }))
+    const reauth = await screen.findByRole('dialog', { name: 'Enter your password again' })
+    expect(reauth.textContent).toMatch(/To turn off Sam Staff’s second factor, confirm it’s you\./)
+    await user.type(within(reauth).getByLabelText('Your password'), 'my own password')
+    await user.click(within(reauth).getByRole('button', { name: 'Confirm' }))
+
+    await waitFor(() => expect(success).toHaveBeenCalledWith('Sam Staff’s second factor is off'))
+    await waitFor(() => expect(screen.queryByTestId('person-second-factor')).toBeNull())
+    expect(within(screen.getByRole('dialog', { name: 'Sam Staff' })).queryByRole('button', { name: 'Turn off second factor' })).toBeNull()
+    expect(callsTo(bridge, 'people.turnOffSecondFactor')).toEqual([{ id: 3 }, { id: 3 }])
+    expect(callsTo(bridge, 'auth.reauth')).toEqual([{ password: 'my own password' }])
+  })
+
+  it('offers it while someone is setting it up, but not when it is off, and never on your own row', async () => {
+    let sam: Person['secondFactor'] = 'setting_up'
+    installBridge({ 'people.list': () => ok(overview('on', sam)), 'auth.status': status })
+    renderPeople()
+    let { user, dialog } = await openPerson('Sam Staff')
+    expect(within(dialog).getByTestId('person-second-factor').textContent).toMatch(/Being set up/)
+    expect(within(dialog).getByRole('button', { name: 'Turn off second factor' })).toBeTruthy()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // Your own (on) is in Settings → Your sign-in, not here.
+    ;({ user, dialog } = await openPerson('Pat Partner'))
+    expect(within(dialog).getByText(/This is you/)).toBeTruthy()
+    expect(within(dialog).queryByTestId('person-second-factor')).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Turn off second factor' })).toBeNull()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    cleanup()
+    sam = 'off'
+    renderPeople()
+    ;({ dialog } = await openPerson('Sam Staff'))
+    expect(within(dialog).queryByTestId('person-second-factor')).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Turn off second factor' })).toBeNull()
+  })
+
+  it('changes nothing when the partner’s password is refused', async () => {
+    const bridge = installBridge({
+      'people.list': () => ok(overview('off', 'on')),
+      'auth.status': status,
+      'auth.reauth': () => refuse('invalid', 'That password isn’t right. Check it and try again.', 'password'),
+      'people.turnOffSecondFactor': reauthRefusal
+    })
+    const success = vi.spyOn(toast, 'success')
+    const error = vi.spyOn(toast, 'error')
+    renderPeople()
+    const { user, dialog } = await openPerson('Sam Staff')
+    await user.click(within(dialog).getByRole('button', { name: 'Turn off second factor' }))
+    const ask = await screen.findByRole('alertdialog', { name: 'Turn off Sam Staff’s second factor?' })
+    await user.click(within(ask).getByRole('button', { name: 'Turn off second factor' }))
+    const reauth = await screen.findByRole('dialog', { name: 'Enter your password again' })
+    await user.type(within(reauth).getByLabelText('Your password'), 'not my password')
+    await user.click(within(reauth).getByRole('button', { name: 'Confirm' }))
+    expect(await within(reauth).findByText('That password isn’t right. Check it and try again.')).toBeTruthy()
+    await user.click(within(reauth).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Enter your password again' })).toBeNull())
+
+    expect(callsTo(bridge, 'people.turnOffSecondFactor')).toEqual([{ id: 3 }])
+    expect(within(screen.getByRole('dialog', { name: 'Sam Staff' })).getByTestId('person-second-factor').textContent).toMatch(/On:/)
+    expect(success).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
   })
 })
