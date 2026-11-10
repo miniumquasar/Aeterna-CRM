@@ -8196,12 +8196,21 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 - [ ] P8.95i Say on each person whether their second factor is on
   - Why: C13.5c; 07 §31 item 5; OD-33 (b); `docs/02_AppFlow.md` §6.1 (the sign-in code card: "Lost your phone? A partner can turn your second factor off in Settings → People."); a follow-up from P8.95h (batch 13; its note: "Settings → People has no control yet for a partner to turn off someone's second factor (people.turnOffSecondFactor, P8.95f), and Person carries no flag for it; it needs its own task"): the channel exists, but `Person` (`src/shared/contracts/auth.ts:199`) says nothing of the second factor, so the screen cannot show it or offer to turn it off.
-  - Files: `src/shared/contracts/auth.ts`, `src/main/auth/people.ts`, `tests/main/auth/totp.test.ts`
+  - Files: `src/shared/contracts/auth.ts`, `src/main/auth/people.ts`, `tests/renderer/auth/people.test.tsx` (its `Person` fixture gains the field, or the renderer's typecheck fails; the tests moved to P8.95ia, rule 2)
   - Depends on: P8.95b, P8.95f
-  - Acceptance: `Person` gains `secondFactor: 'off' | 'setting_up' | 'on'` (proposed), read in `listPeople()`'s and `personById()`'s one query from the columns P8.95b keeps (no N+1), never the secret or its reference; `people.list` and every channel answering `PeopleOverview` or `Person` carry it; `tests/contract.test.ts` passes unchanged. Tests: a person with no second factor reads `off`, one setting it up `setting_up`, one with it on `on`; after `people.turnOffSecondFactor` the next list reads `off`; nothing secret appears in the answer.
-  - Verify: `npm test -- tests/main/auth tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: `Person` gains `secondFactor: 'off' | 'setting_up' | 'on'` (proposed), read in `listPeople()`'s and `personById()`'s one query from the columns P8.95b keeps (no N+1), never the secret or its reference; `people.list` and every channel answering `PeopleOverview` or `Person` carry it; `tests/contract.test.ts` passes unchanged. The tests are P8.95ia's.
+  - Verify: `npm test -- tests/main/auth tests/renderer/auth tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch12-followups`
   - Commit: `feat(auth): say on each person whether their second factor is on`
+
+- [ ] P8.95ia Test the second-factor flag on each person
+  - Why: C13.5c; OD-33 (b); split from P8.95i (rule 2): its contract change also had to touch the renderer's `Person` fixture, so its tests take a task of their own.
+  - Files: `tests/main/auth/totp.test.ts`
+  - Depends on: P8.95i
+  - Acceptance: tests through the real channels: a person with no second factor reads `off` in `people.list`, one setting it up `setting_up`, one with it on `on`; after `people.turnOffSecondFactor` the next list reads `off`; a channel answering one `Person` (`people.setRole` or the like) carries it too; nothing secret (the secret, its sealed value or the reference) appears in the answer.
+  - Verify: `npm test -- tests/main/auth`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/hmrc-batch12-followups`
+  - Commit: `test(auth): cover the second-factor flag on each person`
 
 - [ ] P8.95j Let a partner turn off someone's second factor in Settings → People
   - Why: C13.5c; 07 §31 item 5; OD-33 (b); `docs/02_AppFlow.md` §6.1 (as P8.95i); `CLAUDE.md` *State Separation*; split from P8.95i (rule 2): the flag and the read take its three files, and the control is the person dialog's.
