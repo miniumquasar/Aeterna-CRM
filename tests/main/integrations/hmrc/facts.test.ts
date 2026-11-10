@@ -25,6 +25,7 @@ import {
   type FeedMode
 } from '@main/integrations/hmrc'
 import type { HmrcEnvironment } from '@main/integrations/hmrc/config'
+import { lastAcceptedSyncs, lastGoodSyncs } from '@main/integrations/hmrc/sync/ledger'
 import { NOW, TODAY, partner, practice, staff, type Practice } from '../../compliance/helpers'
 
 const VRN_A = '100000001'
@@ -307,13 +308,13 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
   })
 
   /** A look that started at `startedAt` and left the client with `outcome` in the ledger. */
-  const synced = (clientId: number, startedAt: string, outcome = 'applied', environment: HmrcEnvironment = 'production'): void => {
+  const synced = (clientId: number, startedAt: string, outcome = 'applied', environment: HmrcEnvironment = 'production', runOutcome = 'completed'): void => {
     const run = p.db
       .prepare(
         `INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, finished_at, outcome, rules_version, parser_version, app_version)
-         VALUES (?, 'daily', 'PC-1', ?, ?, ?, 'completed', 'r1', 'p1', '0.0.0')`
+         VALUES (?, 'daily', 'PC-1', ?, ?, ?, ?, 'r1', 'p1', '0.0.0')`
       )
-      .run(environment, startedAt, startedAt, startedAt).lastInsertRowid
+      .run(environment, startedAt, startedAt, startedAt, runOutcome).lastInsertRowid
     p.db
       .prepare(`INSERT INTO hmrc_sync_client_results (run_id, environment, client_id, service, outcome, error_code) VALUES (?, ?, ?, 'MTD-VAT', ?, ?)`)
       .run(run, environment, clientId, outcome, outcome === 'failed' ? 'SERVER_ERROR' : null)
@@ -339,6 +340,18 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     expect(first.get(birch)?.hmrc?.vat?.asAt).toBeNull()
     // A day, never a time: a second supply the same day gives the same facts.
     expect(facts([alder, birch])).toEqual(first)
+  })
+
+  it('dates the feed from the last accepted look, not a later one whose run was held, while the due rule still counts it (P8.59f)', () => {
+    fed(alder, VRN_A)
+    synced(alder, '2026-08-04T09:00:00.000Z')
+    synced(alder, '2026-08-06T09:00:00.000Z', 'held', 'production', 'held')
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.asAt).toBe('2026-08-04')
+    expect(lastGoodSyncs(p.db, 'production', 'MTD-VAT').get(alder)).toBe('2026-08-06T09:00:00.000Z')
+    expect(lastAcceptedSyncs(p.db, 'production', 'MTD-VAT').get(alder)).toBe('2026-08-04T09:00:00.000Z')
+    regenerate(alder)
+    mode('off')
+    expect(facts([alder]).get(alder)?.hmrc?.vat).toMatchObject({ state: 'stopped', asAt: '2026-08-04' })
   })
 
   it('keeps a stopped feed’s day, and names it once in its open HMRC rows’ basis (P8.59b)', () => {

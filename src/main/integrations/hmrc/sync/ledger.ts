@@ -295,6 +295,22 @@ export function lastGoodSyncs(db: Db, environment: HmrcEnvironment, service: Hmr
   return new Map(rows.map((r) => [r.clientId, r.at]))
 }
 
+/**
+ * When each of these clients last had a look whose answer was accepted: as lastGoodSyncs(), but a result in a run that
+ * ended `held` is left out, because a run hold accepts nothing (07 §27.1, *When the feed stops*; P8.59f). Dates a frozen
+ * row; the due rule keeps lastGoodSyncs(), so a held client is not fetched and held again at each look.
+ */
+export function lastAcceptedSyncs(db: Db, environment: HmrcEnvironment, service: HmrcService): Map<number, string> {
+  const rows = db
+    .prepare(
+      `SELECT r.client_id AS clientId, max(s.started_at) AS at FROM hmrc_sync_client_results r JOIN hmrc_sync_runs s ON s.id = r.run_id
+       WHERE r.environment = ? AND r.service = ? AND r.outcome IN ('applied', 'unchanged', 'held', 'shadow') AND s.outcome <> 'held'
+         AND s.trigger_kind IN (${SYNC_TRIGGER_SQL}) GROUP BY r.client_id`
+    )
+    .all(environment, service) as Array<{ clientId: number; at: string }>
+  return new Map(rows.map((r) => [r.clientId, r.at]))
+}
+
 /** One client's last good sync, or null when never. */
 export function lastGoodSync(db: Db, environment: HmrcEnvironment, clientId: number, service: HmrcService = 'MTD-VAT'): string | null {
   const r = db

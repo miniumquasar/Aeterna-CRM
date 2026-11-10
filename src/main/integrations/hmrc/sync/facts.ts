@@ -45,8 +45,10 @@
  *                       obligations with state `stopped` and no window, so
  *                       the rules freeze them (OD-48): nothing deleted.
  *         as at         every feed, stopped or not, carries `asAt`, the
- *                       London day of the client's last good sync in the
- *                       environment (lastGoodSyncs(), one query), or null
+ *                       London day of the client's last accepted sync in the
+ *                       environment (lastAcceptedSyncs(), one query: a look
+ *                       in a run that ended `held` accepted nothing, so it
+ *                       does not count; P8.59f), or null
  *                       when there is none: a day, never a time, so a second
  *                       supply the same day gives the same facts (P8.59b).
  *                       The look in progress counts as one once it has
@@ -162,7 +164,7 @@ import { OBLIGATIONS_PATH } from '../apis/vat'
 import type { HmrcEnvironment } from '../config'
 import { FINGERPRINT_CONTEXT } from '../relationships'
 import { currentEnvironment, feedResetAt, GROUP, isFeedMode, KEYS, storedFeedMode, type FeedMode } from '../settings'
-import { lastGoodSyncs } from './ledger'
+import { lastAcceptedSyncs } from './ledger'
 import { signOffs, type ShadowSignOff } from './shadow'
 import { PARSER_VERSION, type HmrcService } from './store'
 
@@ -660,11 +662,11 @@ interface Ctx {
 }
 
 /**
- * The London day of each client's last good sync of `service` (07 §27.1, *When the feed stops*): one query for them all,
+ * The London day of each client's last accepted sync of `service` (07 §27.1, *When the feed stops*): one query for them all,
  * and one for the look in progress that has accepted the client's obligations, whose result row comes after the plan (P8.65d).
  */
 function asAtDays(c: Ctx, service: HmrcService, endpoint: string): (clientId: number) => CivilDate | null {
-  const synced = lastGoodSyncs(c.db, c.environment, service)
+  const synced = lastAcceptedSyncs(c.db, c.environment, service)
   const looking = new Map(
     (
       c.db
