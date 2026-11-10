@@ -78,8 +78,10 @@
  *     for lack of an obligation only when its whole period lies inside the
  *     window fetched in full: a rule-made row is removed (retired when
  *     touched), an HMRC row is flagged hmrc_obligation_withdrawn and kept,
- *     an imported or manual row is flagged hmrc_no_obligation; outside the
- *     window it is left as it is;
+ *     an imported or manual row is flagged hmrc_no_obligation (an imported
+ *     VAT row due after the 7th vat_period_from_due_date instead, naming
+ *     HMRC's nearest period end, DC-14, until C6.9); outside the window it
+ *     is left as it is;
  *   - a `stopped` (or not authorised) feed is frozen: no insert, update,
  *     close or removal of HMRC rows or of any row up to the horizon is
  *     planned, each open HMRC row is flagged hmrc_feed_stopped, and the
@@ -315,6 +317,7 @@ export type HmrcFlagCode =
   | 'hmrc_open_not_needed'
   | 'hmrc_received_not_needed'
   | 'hmrc_no_obligation'
+  | 'vat_period_from_due_date'
   | 'hmrc_obligation_withdrawn'
   | 'hmrc_feed_stopped'
   | 'hmrc_before_service'
@@ -947,11 +950,38 @@ function decideHmrc(input: DeadlinePlanInput, view: HmrcFeedView, occurrences: r
           }
         })
       }
+    } else if (fromLateDueDate(s)) {
+      // DC-14: until C6.9 (P7.9) snaps such period ends to the stagger, an imported VAT period worked back from a due date after the 7th may be a month late.
+      const nearest = nearestEnd(ends, s.periodEnd)
+      flag(
+        s,
+        'vat_period_from_due_date',
+        'warning',
+        `This period was worked out from a due date after the 7th and may be a month late; HMRC has a return ending ${formatCivilDate(nearest)}.`
+      )
     } else {
       flag(s, 'hmrc_no_obligation', 'warning', `HMRC has no return for this period: mark it not needed, or check ${view.identifier}.`)
     }
   }
   return out
+}
+
+/**
+ * An imported VAT row whose due date falls after the 7th of its month (07
+ * §27.4, DC-14): its period end was worked back from that due date, so it
+ * may be a month late. P7.9 (C6.9) retires this once period ends snap to the
+ * stagger.
+ */
+const fromLateDueDate = (s: StoredDeadline): boolean => s.origin === 'imported' && s.kind === 'vat_return' && isCivilDate(s.dueDate) && Number(s.dueDate.slice(8, 10)) > 7
+
+/** HMRC's period end nearest a stored one; the earlier on a tie. */
+function nearestEnd(ends: readonly CivilDate[], periodEnd: CivilDate): CivilDate {
+  let best = ends[0]!
+  for (const end of ends) {
+    const gap = Math.abs(daysBetween(periodEnd, end)) - Math.abs(daysBetween(periodEnd, best))
+    if (gap < 0 || (gap === 0 && compareDates(end, best) < 0)) best = end
+  }
+  return best
 }
 
 /** The decisions of each kind HMRC feeds, one after the other. */

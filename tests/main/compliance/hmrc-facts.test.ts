@@ -362,10 +362,31 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
       expect(openFlags(alder)).toEqual([])
     })
 
+    it('flags an imported VAT row due after the 7th vat_period_from_due_date, naming HMRC’s nearest period end, and keeps hmrc_no_obligation for the rest (DC-14)', () => {
+      // Due 10 Dec, worked back to 31 Oct: a month late for HMRC's 30 Sep quarter (stagger 1).
+      const late = put(alder, { end: '2026-10-31', start: '2026-08-01', due: '2026-12-10', origin: 'imported' })
+      const onTheSeventh = put(alder, { end: '2026-08-31', start: '2026-06-01', due: '2026-10-07', origin: 'imported' })
+      const manual = put(alder, { end: '2026-05-31', start: '2026-03-01', due: '2026-07-12', origin: 'manual' })
+      feeds.set(alder, feed(ALDER_2026))
+      run(alder)
+      expect(state(one(alder, '2026-10-31'))).toEqual({ status: 'open', rule: '', historic: 0, done_on: null })
+      expect(openFlags(alder).sort()).toEqual(
+        [
+          ['vat_period_from_due_date', 'warning', late],
+          ['hmrc_no_obligation', 'warning', onTheSeventh],
+          ['hmrc_no_obligation', 'warning', manual]
+        ].sort()
+      )
+      const title = (id: number) => (p.db.prepare("SELECT title FROM data_issues WHERE entity_id = ? AND dedupe_key LIKE 'hmrc:%' AND status = 'open'").get(String(id)) as { title: string }).title
+      expect(title(late)).toBe('This period was worked out from a due date after the 7th and may be a month late; HMRC has a return ending 30 Sep 2026.')
+      run(alder)
+      expect(openFlags(alder)).toHaveLength(3)
+    })
+
     it('keeps one live row per period (DC-12): the row on HMRC’s key survives, a generated twin goes, an imported twin is flagged', () => {
       const q3 = one(alder, '2026-09-30')
       const twin = put(alder, { end: '2026-10-02', start: '2026-07-01', due: '2026-11-09', origin: 'generated', rule: RULE_RULE })
-      const imported = put(alder, { end: '2026-10-05', start: '2026-07-01', due: '2026-11-12', origin: 'imported' })
+      const imported = put(alder, { end: '2026-10-05', start: '2026-07-01', due: '2026-11-07', origin: 'imported' })
       feeds.set(alder, feed(ALDER_2026))
       run(alder)
       expect(state(one(alder, '2026-09-30'))).toEqual({ status: 'open', rule: HMRC_RULE, historic: 0, done_on: null })

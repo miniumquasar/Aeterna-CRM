@@ -1493,6 +1493,23 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
       expect(plan.hmrc?.breaker).toEqual({ destructive: 3, counted, held: true, why: '3 destructive changes to HMRC’s deadlines, more than 2' })
     })
 
+    it('flags an imported VAT row due after the 7th vat_period_from_due_date, naming HMRC’s nearest period end (the earlier on a tie), and nothing else (DC-14)', () => {
+      const stored = [
+        { ...month(1, '2026-08-31', '2026-08-01', { origin: 'imported', rule: '' }), dueDate: '2026-10-10' }, // nearest: 30 Sep
+        row(2, 'vat_return', '2026-08-15', '2026-09-22', '', 'Imported', { periodStart: '2026-07-16', origin: 'imported' }), // 46 days from either end: 30 Jun
+        { ...month(3, '2026-07-31', '2026-07-01', { origin: 'imported', rule: '' }), dueDate: '2026-09-07' }, // due on the 7th: no obligation
+        { ...month(4, '2026-05-31', '2026-05-01', { origin: 'manual', rule: '', source: 'x' }), dueDate: '2026-07-12' } // manual: no obligation
+      ]
+      const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: narrow, stored, today: '2026-10-01' })
+      expect(plan.steps.filter((s) => s.action !== 'insert')).toEqual([])
+      expect((plan.hmrc?.flags ?? []).map((f) => [f.code, f.severity, f.deadlineId, f.message])).toEqual([
+        ['vat_period_from_due_date', 'warning', 1, 'This period was worked out from a due date after the 7th and may be a month late; HMRC has a return ending 30 Sep 2026.'],
+        ['vat_period_from_due_date', 'warning', 2, 'This period was worked out from a due date after the 7th and may be a month late; HMRC has a return ending 30 Jun 2026.'],
+        ['hmrc_no_obligation', 'warning', 3, 'HMRC has no return for this period: mark it not needed, or check the VAT number.'],
+        ['hmrc_no_obligation', 'warning', 4, 'HMRC has no return for this period: mark it not needed, or check the VAT number.']
+      ])
+    })
+
     it('removes or flags nothing when no window was fetched in full, or the trader is insolvent', () => {
       for (const extra of [{ complete: null }, { state: 'insolvent' as const }]) {
         const f = withFeed({ ...narrow.hmrc!.vat!, ...extra })
