@@ -240,6 +240,8 @@ const openIssues = (clientId: number): string[] =>
   (p.db.prepare(`SELECT dedupe_key FROM data_issues WHERE client_id = ? AND status IN ('open', 'in_progress') ORDER BY dedupe_key`).all(clientId) as Array<{ dedupe_key: string }>).map(
     (r) => r.dedupe_key
   )
+/** How many of HMRC's stored answers are in this state. */
+const snapshotsIn = (state: string): number => (p.db.prepare('SELECT count(*) AS n FROM hmrc_snapshots WHERE state = ?').get(state) as { n: number }).n
 const obligationsStored = (clientId: number): number => (p.db.prepare('SELECT count(*) AS n FROM vat_obligations WHERE client_id = ?').get(clientId) as { n: number }).n
 const resultOf = (runId: number | null, clientId: number): { outcome: string; error_code: string | null } | undefined =>
   p.db.prepare('SELECT outcome, error_code FROM hmrc_sync_client_results WHERE run_id = ? AND client_id = ?').get(runId, clientId) as { outcome: string; error_code: string | null } | undefined
@@ -653,7 +655,7 @@ describe('the synthetic cases (07 §29.9)', () => {
     await again(id)
   })
 
-  it('30 of 40 clients with an empty obligations list: each emptied client is held, nothing is flagged or changed, and the six-hourly check afterwards changes nothing (P8.65k)', async () => {
+  it('30 of 40 clients with an empty obligations list: the whole look is held, nothing is flagged or changed, and the six-hourly check afterwards changes nothing (P8.65k, P8.65q)', async () => {
     const f = Q2
     at(f.clock!)
     const empty = { now: false }
@@ -670,23 +672,37 @@ describe('the synthetic cases (07 §29.9)', () => {
     empty.now = true
     clock += 86_400_000
     const before = JSON.stringify(ids.map(vatRows))
+    const issuesBefore = JSON.stringify(ids.map(openIssues))
+    const accepted = snapshotsIn('accepted')
     const r = await look({ trigger: 'daily' })
-    // Each emptied client's own breaker holds it (HMRC lists none of its open VAT periods): its open HMRC rows wait for a partner, none is flagged withdrawn.
-    // The run is not held: 30 held steps are under 20% of the open VAT rows.
-    expect(r.outcome).toBe('completed')
+    // The per-client breaker would hold 30 of the 40 staged clients, over 20% of them: the run breaker holds the whole look (P8.65q).
+    expect(r.outcome).toBe('held')
+    expect(r.applied).toEqual([])
+    expect([...r.held].sort((a, b) => a - b)).toEqual([...ids].sort((a, b) => a - b))
+    for (const id of ids) expect(resultOf(r.runId, id)?.outcome).toBe('held')
     expect(r.totals).toMatchObject({ removed: 0, closed: 0, superseded: 0, moved: 0, flagged: 0, held: ids.slice(0, 30).reduce((n, id) => n + openHmrc.get(id)!.length, 0) })
+    // Every answer the look staged waits, held; none is accepted or left pending.
+    expect(snapshotsIn('pending')).toBe(0)
+    expect(snapshotsIn('accepted')).toBe(accepted)
+    expect(snapshotsIn('held')).toBeGreaterThanOrEqual(30)
+    // Nothing applied: the deadlines are unchanged, nothing is flagged withdrawn and no applied plan raised a held issue.
     expect(JSON.stringify(ids.map(vatRows))).toBe(before)
+    expect(JSON.stringify(ids.map(openIssues))).toBe(issuesBefore)
     const withdrawn = (id: number): boolean => openIssues(id).some((k) => k.startsWith(`hmrc:${id}:hmrc_obligation_withdrawn:`))
     expect(ids.filter(withdrawn)).toEqual([])
     const heldKeys = (id: number): string[] => openIssues(id).filter((k) => k.startsWith(`hmrc:${id}:held:`))
-    for (const id of ids.slice(0, 30)) expect(heldKeys(id)).toEqual(openHmrc.get(id)!.map((d) => heldIssueKey(id, d)).sort())
-    for (const id of ids.slice(30)) expect(heldKeys(id)).toEqual([])
+    expect(ids.filter((id) => heldKeys(id).length > 0)).toEqual([])
     // The six-hourly check afterwards changes nothing either.
     regenerateAllDeadlines(p.db, { actor: null, now: now(), trigger: 'six_hourly_check' })
     expect(JSON.stringify(ids.map(vatRows))).toBe(before)
     expect(ids.filter(withdrawn)).toEqual([])
-    // The second run changes nothing.
-    for (const id of [ids[0], ids[39]]) await again(id)
+    // A client whose answers did not change, looked at on its own afterwards: its answers, held with the run, are read again and applied, its deadlines as they were.
+    const kept = vatRows(ids[39])
+    clock += 3_600_000
+    const own = await look({ trigger: 'manual_client', only: [ids[39]] })
+    expect(own.outcome).toBe('completed')
+    expect(resultOf(own.runId, ids[39])?.outcome).toBe('applied')
+    expect(vatRows(ids[39])).toEqual(kept)
   })
 
   it('a historic gap row HMRC shows open goes back on the worklist', async () => {

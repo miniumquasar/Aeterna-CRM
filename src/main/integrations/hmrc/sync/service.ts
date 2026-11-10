@@ -31,8 +31,11 @@
  *               supersede, remove, rekey, a due date moved later by more
  *               than 7 days, and steps the per-client breaker held) are
  *               totalled. Over 100, or over 20% of the open rows of the
- *               synced kinds, holds the run: the snapshots become `held`
- *               and nothing changes for anyone.
+ *               synced kinds, holds the run; so does the per-client breaker
+ *               holding more than 20% of the staged clients, and at least 5
+ *               (a mass change of few rows a client, such as 30 of 40
+ *               obligations lists emptied, P8.65q). A held run's snapshots
+ *               become `held` and nothing changes for anyone.
  *   phase 2     per client not held, one short transaction: accept its
  *               snapshots, upsert the normalised rows,
  *               regenerateDeadlines(db, clientId, { actor: HMRC_ACTOR, now,
@@ -252,8 +255,10 @@ export const THROTTLE_STOP = 20
 export const ERROR_CLIENTS_STOP = 5
 /** The run breaker: more destructive steps than this hold the look… */
 export const RUN_MAX_STEPS = 100
-/** …or more than this share of the open rows of the synced kinds. */
+/** …or more than this share of the open rows of the synced kinds; or the per-client breaker holds more than this share of the staged clients… */
 export const RUN_MAX_SHARE = 0.2
+/** …and at least this many, so one held client of a small look is still held on its own (P8.65q). */
+export const RUN_MIN_HELD_CLIENTS = 5
 /** A due date moved later by more than this many days is destructive. */
 export const LATER_DAYS = 7
 /** Liabilities and payments are read daily while an obligation fell due within this many days. */
@@ -1724,19 +1729,25 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
     const measured = new Map<Staged, ReturnType<NonNullable<SyncDeps['measure']>>>()
     let destructive = 0
     let open = 0
+    // Clients the per-client breaker would hold: a mass change of few rows a client (P8.65q).
+    let heldClients = 0
     for (const s of [...staged]) {
       try {
         const m = measure(db, environment, s.unit.clientId, s.results, now(), unitOptions(s.unit, s.itsaState))
         measured.set(s, m)
         destructive += m.destructive
         open += m.openSynced
+        if ((m.counts?.held ?? 0) > 0) heldClients++
       } catch (err) {
         if (!isBusyError(err)) throw err
         staged.splice(staged.indexOf(s), 1)
         putOffOnce(s.unit.clientId)
       }
     }
-    runHeld = destructive > RUN_MAX_STEPS || (destructive > 0 && destructive > RUN_MAX_SHARE * open)
+    runHeld =
+      destructive > RUN_MAX_STEPS ||
+      (destructive > 0 && destructive > RUN_MAX_SHARE * open) ||
+      (heldClients >= RUN_MIN_HELD_CLIENTS && heldClients > RUN_MAX_SHARE * staged.length)
     if (runHeld) {
       for (const s of staged) {
         const m = measured.get(s)!
