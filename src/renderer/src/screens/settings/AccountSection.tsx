@@ -1,6 +1,7 @@
 /**
  * Settings → Your sign-in, for everyone: who you are signed in as, changing
- * your own password, how soon you are signed out when you step away, and
+ * your own password, the optional second factor at sign-in (TotpSetupView,
+ * drawn from useTotpSetup), how soon you are signed out when you step away, and
  * your latest sign-ins (so anything unexpected stands out). Owned by the
  * auth domain.
  */
@@ -13,6 +14,8 @@ import { Avatar, Field, GlassBadge, GlassButton, Loading, LoadProblem, Select, t
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatDateTime, formatRelative } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
+import { TotpSetupView } from '@renderer/screens/security/TotpSetupView'
+import { useTotpSetup } from '@renderer/screens/security/useTotpSetup'
 
 function Block({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }): JSX.Element {
   return (
@@ -28,6 +31,7 @@ function Block({ id, title, description, children }: { id: string; title: string
 
 export default function AccountSection(): JSX.Element {
   const account = useApiQuery('account.get', undefined)
+  const totp = useTotpSetup()
   if (account.isPending) return <Loading label="Loading your sign-in…" />
   if (account.isError) return <LoadProblem title="Your sign-in couldn’t be loaded" error={account.error} onRetry={() => void account.refetch()} retrying={account.isFetching} />
   const a = account.data
@@ -35,6 +39,7 @@ export default function AccountSection(): JSX.Element {
     <div className="flex flex-col gap-6">
       <You account={a} />
       <ChangePassword account={a} />
+      <TotpSetupView {...totp} />
       <IdleChoice account={a} />
       <RecentSignIns events={a.recentSignIns} />
     </div>
