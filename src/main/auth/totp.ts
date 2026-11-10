@@ -25,7 +25,9 @@
  *    confirmed, or a partner does it for someone who has lost their phone.
  *
  * The secret never leaves the main process except in the one answer that
- * sets it up, and never goes into the audit log.
+ * sets it up, and never goes into the audit log. Every change to user_totp
+ * made by a person (setting up, turning on, turning off or stopping a setup)
+ * is audited; the code accepted at sign-in is not, like the session itself.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import {
@@ -196,6 +198,8 @@ export function beginSecondFactor(db: Db, actor: Actor, now: Date = new Date()):
        VALUES (?, ?, NULL, NULL, ?, ?, ?)
        ON CONFLICT(user_id) DO UPDATE SET secret_enc = excluded.secret_enc, reference = excluded.reference, last_used_step = NULL, created_at = excluded.created_at, updated_at = excluded.updated_at`
     ).run(actor.id, sealed, reference, at, at)
+    // The secret is never recorded: only that setting up began.
+    recordChange(db, actor, { action: 'account.secondFactorSetup', entity: 'user', entityId: actor.id, summary: 'Started setting up a second factor at sign-in', after: { settingUp: true } }, now)
     return { secret: formatTotpSecret(secret), otpauthUri: otpauthUri(secret, actor.username), status: secondFactorStatus(db, actor) }
   })()
 }
@@ -236,8 +240,10 @@ export function confirmSecondFactor(db: Db, actor: Actor, sessionId: string | nu
 export function turnOffSecondFactor(db: Db, actor: Actor, now: Date = new Date()): SecondFactorStatus {
   return db.transaction((): SecondFactorStatus => {
     const removed = db.prepare('DELETE FROM user_totp WHERE user_id = ? RETURNING confirmed_at').get(actor.id) as { confirmed_at: string | null } | undefined
-    if (removed?.confirmed_at) {
-      recordChange(db, actor, { action: 'account.secondFactorOff', entity: 'user', entityId: actor.id, summary: 'Turned off the second factor at sign-in', before: { secondFactor: true }, after: { secondFactor: false } }, now)
+    if (removed) {
+      const on = Boolean(removed.confirmed_at)
+      const summary = on ? 'Turned off the second factor at sign-in' : 'Stopped setting up a second factor at sign-in'
+      recordChange(db, actor, { action: 'account.secondFactorOff', entity: 'user', entityId: actor.id, summary, before: { secondFactor: on, settingUp: !on }, after: { secondFactor: false } }, now)
     }
     return secondFactorStatus(db, actor)
   })()
@@ -252,13 +258,10 @@ export function turnOffSecondFactorFor(db: Db, actor: Actor | null, input: unkno
     const person = db.prepare('SELECT id, name FROM users WHERE id = ?').get(id) as { id: number; name: string } | undefined
     if (!person) throw new UserFacingError('not_found', 'That person isn’t in the practice any more.')
     const removed = db.prepare('DELETE FROM user_totp WHERE user_id = ? RETURNING confirmed_at').get(id) as { confirmed_at: string | null } | undefined
-    if (removed?.confirmed_at) {
-      recordChange(
-        db,
-        partner,
-        { action: 'people.secondFactorOff', entity: 'user', entityId: id, summary: `Turned off ${person.name}’s second factor at sign-in`, before: { secondFactor: true }, after: { secondFactor: false } },
-        now
-      )
+    if (removed) {
+      const on = Boolean(removed.confirmed_at)
+      const summary = on ? `Turned off ${person.name}’s second factor at sign-in` : `Stopped ${person.name}’s setting up of a second factor at sign-in`
+      recordChange(db, partner, { action: 'people.secondFactorOff', entity: 'user', entityId: id, summary, before: { secondFactor: on, settingUp: !on }, after: { secondFactor: false } }, now)
     }
   })()
 }
