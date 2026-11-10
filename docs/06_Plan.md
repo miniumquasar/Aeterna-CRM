@@ -7939,6 +7939,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/totp-sign-in`
   - Commit: `feat(auth): add the second-factor setup channels`
+  - Note: started straight after P8.95g and set aside unticked, for a ruling. `01_PRD.md` §6.3 keeps `account.*` and `people.*` open while read-only, so the four writes are flagged `allowWhenReadOnly` (a partner must still be able to turn off a lost phone's second factor after the trial), and `tests/main/licence/handlers.test.ts` pins every flagged channel row by row (P1.55): flagged or not, the row's `account.*` and `people.*` must match its pinned list. Declaring the channels therefore changes four code files in one commit (the contract, the handler, `tests/main/access-matrix.test.ts` and `tests/main/licence/handlers.test.ts`), and no split leaves every gate passing at each commit. The owner either allows four files for this task (both test files are classification ratchets of the same channels), or chooses another way; a draft of the contract, handler and ACCESS entries passed every gate but the pinned list; it was not committed.
 
 - [ ] P8.95c Add the second-factor setup and sign-in screens
   - Why: C13.5c; 07 §31 item 5; OD-33 (b)
