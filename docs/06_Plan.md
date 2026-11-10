@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/review-142-hmrc`, from the integration branch at `8f14379`; the app's code is as at `ac62a7f` · **Last recorded pass:** 143, on `811e18e` (the full check of `fix/review-142-foundation`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/review-142-hmrc`, from the integration branch at `8f14379`; the app's code is as at `f45e8bd` · **Last recorded pass:** 143, on `811e18e` (the full check of `fix/review-142-foundation`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 233 of 285 done |
-| **All** | | **368 of 884 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 234 of 285 done |
+| **All** | | **369 of 884 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 366 (326 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 366 (327 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7201,7 +7201,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `test(integrations): test the VAT return dialog and reach it in smoke`
   - Note: vat.test.tsx covers every state of 07 §30.3 with a fake main process (a blocked period, boxes 3 and 5 worked out with the live checks, approval required before the declaration, Submit disabled until the tick, password, the uncancellable send, the receipt with Pay now and none for a Direct Debit, VAT_TOTAL_VALUE, NOT_FINALISED, DUPLICATE_SUBMISSION and RULE_INSOLVENT_TRADER as sentences, unknown, amending, staff who only prepare) and Prepare VAT return… on the HMRC tab; smoke gives the made-up client HMRC's VAT test number and opens the dialog from the tab (shot client-hmrc-vat-return). Gates on 0a6c77e: typecheck, lint, npm test 2,918 of 2,918, electron-vite build and smoke pass.
 
-- [ ] P8.45d Let a person check a client's VAT number with HMRC
+- [x] P8.45d Let a person check a client's VAT number with HMRC — f45e8bd
   - Why: pass 142 (the clean-slate review since pass 46); 07 §25.1 (the *Check a UK VAT number* row), C9.18; P8.48's Acceptance ("the check runs on a person's action at onboarding") and note ("the `hmrcVat.*` channel (C9.12) and the onboarding screen wire it in"). `hmrcVat.checkNumber` is handled (`src/main/ipc/hmrc.ts:2228`) and `checkClientVatNumber` (`vat-check-run.ts`) is built and tested, but nothing in `src/renderer` calls them and no open task places the button.
   - Files: `src/renderer/src/screens/hmrc/vat/useClientVat.ts`, `src/renderer/src/screens/hmrc/vat/VatNumberCheckView.tsx` (new, proposed name), `tests/renderer/integrations/hmrc/vat.test.tsx`
   - Depends on: P8.48, P8.42, P8.43
@@ -7210,6 +7210,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `fix/review-142-hmrc`
   - Commit: `feat(hmrc): let a person check a client's VAT number with HMRC`
   - Note: a correction: P8.48's Acceptance promised the action and nothing reached it (pass 142).
+  - Note: useClientVat() gains numberCheck (Check with HMRC on hmrcVat.checkNumber, with an optional with-proof tick, refreshing the issue queries) and the new visual-only VatNumberCheckView draws HMRC's name and postcode beside whether the client record and Companies House agree, or the not-registered sentence; the renderer test covers a match, a mismatch, not registered, a failed check and no usable VAT number. Gates on f45e8bd: typecheck, lint, npm test 3,710 of 3,710 (7 todo), electron-vite build and smoke pass. Mounting the panel on the client's HMRC tab is a fourth file, split into P8.45da.
 
 - [ ] P8.45da Mount the VAT number check in the client's VAT section
   - Why: split from P8.45d, whose hook (`useClientVat().numberCheck`) and visual-only `VatNumberCheckView` are built and tested but not mounted, because the mount is a fourth code file (plan rule 2). 07 §25.1 (the *Check a UK VAT number* row), §30.2, C9.18; P8.48's Acceptance ("the check runs on a person's action at onboarding").
