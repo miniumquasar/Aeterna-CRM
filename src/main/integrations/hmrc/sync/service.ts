@@ -31,8 +31,11 @@
  *               supersede, remove, rekey, a due date moved later by more
  *               than 7 days, and steps the per-client breaker held) are
  *               totalled. Over 100, or over 20% of the open rows of the
- *               synced kinds, holds the run: the snapshots become `held`
- *               and nothing changes for anyone.
+ *               synced kinds, holds the run; so does the per-client breaker
+ *               holding more than 20% of the staged clients, and at least 5
+ *               (a mass change of few rows a client, such as 30 of 40
+ *               obligations lists emptied, P8.65q). A held run's snapshots
+ *               become `held` and nothing changes for anyone.
  *   phase 2     per client not held, one short transaction: accept its
  *               snapshots, upsert the normalised rows,
  *               regenerateDeadlines(db, clientId, { actor: HMRC_ACTOR, now,
@@ -71,6 +74,18 @@
  *               hmrc_insolvent` or `…:hmrc_not_found`; 07 §27.4, §29.9,
  *               P8.65e), kept open however many looks see it, and resolved
  *               by the next look whose obligations answer says otherwise.
+ *               The same transaction keeps the refusal as the state of
+ *               the client's `MTD-VAT` relationship (`insolvent` or
+ *               `not_found`, `state_since` only when it changes; P8.65m),
+ *               so the fact source gives the planner that feed state, and
+ *               sets it back to `ok` when a later obligations answer is
+ *               neither. An insolvent client is due again only 30 days
+ *               after HMRC last refused it (`INSOLVENT_RECHECK_DAYS`;
+ *               P8.65r); a `not_found` one at each look, as an `ok` one
+ *               is; a person's *Refresh from HMRC* takes either at once.
+ *               Turning `insolvent` also tells managers (`hmrc.insolvent`,
+ *               once per state change; P8.65n); a failed notice is logged
+ *               and undoes nothing. A `not_found` tells nobody.
  *               Outside the `hmrc:<clientId>:` prefix the deadline plan
  *               resolves as its own, as the unreadable answer's issue is.
  *   a restore   once a database has been restored from a backup (the
@@ -174,7 +189,8 @@ import { HmrcCallError } from '../http/client'
 import { decryptField } from '../../../security/field-crypto'
 import { SEALED } from '../../../records/clients'
 import { MTD_INCOME_TAX_START, taxYearEnd, taxYearOf, taxYearStart } from '@shared/domain/deadlines'
-import { historicOpenDeadlines, notifyStillOpen, notifyVatPrompts } from '../notices'
+import { historicOpenDeadlines, notifyInsolvent, notifyStillOpen, notifyVatPrompts } from '../notices'
+import { log } from '../../../app/logger'
 import { GROUP } from '../settings'
 import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts, vatFingerprint } from './facts'
 import {
@@ -239,12 +255,16 @@ export const THROTTLE_STOP = 20
 export const ERROR_CLIENTS_STOP = 5
 /** The run breaker: more destructive steps than this hold the look… */
 export const RUN_MAX_STEPS = 100
-/** …or more than this share of the open rows of the synced kinds. */
+/** …or more than this share of the open rows of the synced kinds; or the per-client breaker holds more than this share of the staged clients… */
 export const RUN_MAX_SHARE = 0.2
+/** …and at least this many, so one held client of a small look is still held on its own (P8.65q). */
+export const RUN_MIN_HELD_CLIENTS = 5
 /** A due date moved later by more than this many days is destructive. */
 export const LATER_DAYS = 7
 /** Liabilities and payments are read daily while an obligation fell due within this many days. */
 export const RECENT_DUE_DAYS = 45
+/** An insolvent trader is read again this many days after HMRC last refused it (07 §27.4, P8.65r). */
+export const INSOLVENT_RECHECK_DAYS = 30
 /** A weekly read is made again after this long. */
 export const WEEK_MS = 7 * 86_400_000
 /**
@@ -357,6 +377,10 @@ export function leaseGuard(root: string, held: DataLease, self: LeaseHolder, now
 
 // ── Who is due, and in what order ───────────────────────────────────────────
 
+/** The `MTD-VAT` relationship states the sync reads: authorised, and the two refusals it keeps as the state (P8.65m). */
+const READ_STATES = ['ok', 'insolvent', 'not_found'] as const
+const READ_STATES_SQL = READ_STATES.map((s) => `'${s}'`).join(', ')
+
 export interface DueClient {
   clientId: number
   connectionId: number
@@ -383,8 +407,8 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     .prepare(
       `SELECT r.client_id AS clientId, r.connection_id AS connectionId, k.connected_by AS connectedBy, c.vat_number AS vatNumber
        FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
-       WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state = 'ok' AND k.status = 'connected' AND k.environment = r.environment
-       ORDER BY r.client_id, r.id`
+       WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state IN (${READ_STATES_SQL}) AND k.status = 'connected' AND k.environment = r.environment
+       ORDER BY r.client_id, r.state <> 'ok', r.id`
     )
     .all(environment) as Array<{
     clientId: number
@@ -392,6 +416,22 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     connectedBy: number | null
     vatNumber: string | null
   }>
+  // An insolvent trader (with no authorised row beside it) waits from the later of its state's start and the last look HMRC refused it in.
+  const insolvent = new Map(
+    (
+      db
+        .prepare(
+          `SELECT r.client_id AS clientId, max(max(r.state_since), coalesce((SELECT max(s.started_at) FROM hmrc_sync_client_results x JOIN hmrc_sync_runs s ON s.id = x.run_id
+             WHERE x.environment = r.environment AND x.client_id = r.client_id AND x.service = 'MTD-VAT' AND x.outcome = 'failed' AND x.error_code IN (${INSOLVENT_CODES_SQL})), '')) AS since
+           FROM hmrc_relationships r
+           WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state = 'insolvent'
+             AND NOT EXISTS (SELECT 1 FROM hmrc_relationships o WHERE o.environment = r.environment AND o.client_id = r.client_id AND o.service = 'MTD-VAT' AND o.state = 'ok')
+           GROUP BY r.client_id`
+        )
+        .all(environment) as Array<{ clientId: number; since: string }>
+    ).map((r) => [r.clientId, r.since])
+  )
+  const recheck = now.getTime() - INSOLVENT_RECHECK_DAYS * 86_400_000
   const today = todayInLondon(now)
   const soonest = addDays(today, SOON_DAYS)
   const soon = new Set(
@@ -427,7 +467,9 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     const vrn = vrnForMtd(r.vatNumber)
     if (!vrn.ok) continue
     const lastGood = good.get(r.clientId) ?? null
-    const due = forced.has(r.clientId) || (only?.has(r.clientId) ?? false) || lastGood === null || Date.parse(lastGood) <= threshold
+    const since = insolvent.get(r.clientId)
+    const waited = since === undefined ? lastGood === null || Date.parse(lastGood) <= threshold : Date.parse(since) <= recheck
+    const due = forced.has(r.clientId) || (only?.has(r.clientId) ?? false) || waited
     if (!due) continue
     const rank = soon.has(r.clientId) ? 0 : waiting.has(r.clientId) ? 1 : lastGood === null ? 2 : 3
     out.push({
@@ -1186,6 +1228,7 @@ export type VatRefusal = 'insolvent' | 'not_found'
 
 /** HMRC's codes for an insolvent trader, on the VAT obligations (apis/vat.ts maps both to `insolvent`). */
 const INSOLVENT_CODES: ReadonlySet<string> = new Set(['RULE_INSOLVENT_TRADER', 'INSOLVENT_TRADER'])
+const INSOLVENT_CODES_SQL = [...INSOLVENT_CODES].map((c) => `'${c}'`).join(', ')
 
 /** Each refusal's issue: its kind, how bad, and what a person reads (07 §27.4); no VRN, period key or body. */
 export const REFUSAL_ISSUES: Readonly<Record<VatRefusal, { kind: string; severity: IssueSeverity; title: string; detail: string }>> = {
@@ -1206,8 +1249,18 @@ export const REFUSAL_ISSUES: Readonly<Record<VatRefusal, { kind: string; severit
 /** The dedupe key of a client's refusal issue; outside the `hmrc:<clientId>:` prefix applyFacts resolves. */
 export const refusalIssueKey = (clientId: number, refusal: VatRefusal): string => `hmrc-sync:${clientId}:${REFUSAL_ISSUES[refusal].kind}`
 
-/** Raises the refusal this look's obligations answer gave and resolves the other (both when it gave none); inside the caller's transaction. */
-function keepRefusal(db: Db, clientId: number, refusal: VatRefusal | null, now: Date): void {
+/**
+ * Raises the refusal this look's obligations answer gave and resolves the other (both when it gave none), and keeps it as
+ * the state of the client's `MTD-VAT` relationships the sync reads: the refusal, or `ok` again when there is none
+ * (`state_since` only when the state changes, as keepItsaState() does); inside the caller's transaction.
+ */
+function keepRefusal(db: Db, environment: HmrcEnvironment, clientId: number, refusal: VatRefusal | null, now: Date): void {
+  const at = now.toISOString()
+  const state = refusal ?? 'ok'
+  db.prepare(
+    `UPDATE hmrc_relationships SET state = ?, state_since = ?, updated_at = ?
+     WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND state IN (${READ_STATES_SQL}) AND state <> ?`
+  ).run(state, at, at, environment, clientId, state)
   for (const r of Object.keys(REFUSAL_ISSUES) as VatRefusal[]) {
     const key = refusalIssueKey(clientId, r)
     if (r !== refusal) {
@@ -1216,6 +1269,13 @@ function keepRefusal(db: Db, clientId: number, refusal: VatRefusal | null, now: 
     }
     const issue = REFUSAL_ISSUES[r]
     raiseIssue(db, { dedupeKey: key, source: 'hmrc', kind: issue.kind, severity: issue.severity, title: issue.title, detail: issue.detail, clientId, entity: 'client', entityId: clientId }, now)
+  }
+  if (refusal !== 'insolvent') return
+  // Managers are told once per state change (P8.65n); the notice is not part of the look, so its failure is undone alone and logged.
+  try {
+    db.transaction(() => notifyInsolvent(db, environment, clientId, now))()
+  } catch (err) {
+    log().warn('The notice of an insolvent trader couldn’t be sent; the client’s data issue and HMRC state are kept.', err)
   }
 }
 
@@ -1594,7 +1654,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         if (refused !== null) {
           const at = now()
           db.transaction(() => {
-            for (const m of group) keepRefusal(db, m.clientId, refused, at)
+            for (const m of group) keepRefusal(db, environment, m.clientId, refused, at)
           })()
         }
         for (const m of group) {
@@ -1638,7 +1698,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               )
             )
             raiseRejected(db, m.clientId, stored, at)
-            if (refusal !== undefined) keepRefusal(db, m.clientId, refusal, at)
+            if (refusal !== undefined) keepRefusal(db, environment, m.clientId, refusal, at)
             return stored
           })
         )()
@@ -1669,19 +1729,25 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
     const measured = new Map<Staged, ReturnType<NonNullable<SyncDeps['measure']>>>()
     let destructive = 0
     let open = 0
+    // Clients the per-client breaker would hold: a mass change of few rows a client (P8.65q).
+    let heldClients = 0
     for (const s of [...staged]) {
       try {
         const m = measure(db, environment, s.unit.clientId, s.results, now(), unitOptions(s.unit, s.itsaState))
         measured.set(s, m)
         destructive += m.destructive
         open += m.openSynced
+        if ((m.counts?.held ?? 0) > 0) heldClients++
       } catch (err) {
         if (!isBusyError(err)) throw err
         staged.splice(staged.indexOf(s), 1)
         putOffOnce(s.unit.clientId)
       }
     }
-    runHeld = destructive > RUN_MAX_STEPS || (destructive > 0 && destructive > RUN_MAX_SHARE * open)
+    runHeld =
+      destructive > RUN_MAX_STEPS ||
+      (destructive > 0 && destructive > RUN_MAX_SHARE * open) ||
+      (heldClients >= RUN_MIN_HELD_CLIENTS && heldClients > RUN_MAX_SHARE * staged.length)
     if (runHeld) {
       for (const s of staged) {
         const m = measured.get(s)!

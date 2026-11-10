@@ -35,6 +35,7 @@ import {
   RECONNECT_MESSAGE,
   REFUSAL_ISSUES,
   REJECTED_KIND,
+  INSOLVENT_RECHECK_DAYS,
   databaseHealth,
   dueClients,
   hmrcSyncFetch,
@@ -738,6 +739,91 @@ describe('HMRC refusing the VAT number (P8.65e; 07 §27.4, §29.9)', () => {
     expect(refusalIssues(a)).toEqual([{ dedupe_key: refusalIssueKey(a, refusal), kind: REFUSAL_ISSUES[refusal].kind, status: 'resolved' }])
   })
 
+  /** The client's `MTD-VAT` relationship: its state and since when. */
+  const relationship = (id: number): { state: string; state_since: string } =>
+    db.prepare("SELECT state, state_since FROM hmrc_relationships WHERE client_id = ? AND service = 'MTD-VAT'").get(id) as { state: string; state_since: string }
+
+  it.each(['insolvent', 'not_found'] as const)('%s is kept as the relationship’s state, since the first refusal, and set back to ok by an answer (P8.65m)', async (refusal) => {
+    clients = addVatClients(1)
+    const [a] = clients
+    await runLook(deps(), { trigger: 'startup' })
+    const before = deadlines(a)
+    expect(relationship(a).state).toBe('ok')
+
+    clock += DAY
+    const lookedAt = now().toISOString()
+    await runLook(deps({ fetch: refusing(refusal) }), { trigger: 'manual_client', only: [a] })
+    const refusedAt = relationship(a).state_since
+    expect(relationship(a).state).toBe(refusal)
+    expect(refusedAt >= lookedAt && refusedAt <= now().toISOString()).toBe(true)
+    expect(deadlines(a)).toEqual(before)
+    // In the same transaction as its issue: both or neither.
+    expect(refusalIssues(a)).toEqual([{ dedupe_key: refusalIssueKey(a, refusal), kind: REFUSAL_ISSUES[refusal].kind, status: 'open' }])
+
+    // Still refused the next day: the state and its start are kept (an insolvent client waits 30 days unless a person asks, P8.65r).
+    clock += DAY
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.clientId)).toEqual(refusal === 'insolvent' ? [] : [a])
+    await runLook(deps({ fetch: refusing(refusal) }), { trigger: 'manual_client', only: [a] })
+    expect(relationship(a)).toEqual({ state: refusal, state_since: refusedAt })
+    expect(deadlines(a)).toEqual(before)
+
+    // HMRC answers with obligations: ok again from that look, and the issue resolved.
+    clock += DAY
+    const answeredAt = now().toISOString()
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(relationship(a).state).toBe('ok')
+    expect(relationship(a).state_since >= answeredAt).toBe(true)
+    expect(refusalIssues(a)).toEqual([{ dedupe_key: refusalIssueKey(a, refusal), kind: REFUSAL_ISSUES[refusal].kind, status: 'resolved' }])
+  })
+
+  it('an answer leaves alone a relationship the sync does not read, and the refusal sets each client of a shared number', async () => {
+    clients = addVatClients(2)
+    const [a, b] = clients
+    db.prepare('UPDATE clients SET vat_number = (SELECT vat_number FROM clients WHERE id = ?) WHERE id = ?').run(a, b)
+    await runLook(deps({ fetch: refusing('insolvent') }), { trigger: 'startup' })
+    expect([relationship(a).state, relationship(b).state]).toEqual(['insolvent', 'insolvent'])
+
+    // A relationship the agent check found unauthorised is not the sync's to change.
+    const c = addVatClients(1)[0]
+    db.prepare("UPDATE hmrc_relationships SET state = 'not_authorised' WHERE client_id = ?").run(c)
+    clock += DAY
+    await runLook(deps(), { trigger: 'manual_client', only: [a, b, c] })
+    expect([relationship(a).state, relationship(b).state, relationship(c).state]).toEqual(['ok', 'ok', 'not_authorised'])
+  })
+
+  it('an insolvent trader is read again only 30 days after HMRC last refused it, unless a person asks; a not-found one at the next look (P8.65r)', async () => {
+    expect(INSOLVENT_RECHECK_DAYS).toBe(30)
+    clients = addVatClients(2)
+    const [a, b] = clients
+    const due = (): number[] => dueClients(db, 'sandbox', now()).map((d) => d.clientId)
+    const fetch = async (r: SyncRequest): Promise<SyncResponse> => (r.clientId === a ? refusing('insolvent')(r) : refusing('not_found')(r))
+    await runLook(deps({ fetch }), { trigger: 'startup' })
+    expect([relationship(a).state, relationship(b).state]).toEqual(['insolvent', 'not_found'])
+
+    // A day on, and 29 days on: the not-found client is due, the insolvent one not, unless a person refreshes it.
+    clock += DAY
+    expect(due()).toEqual([b])
+    expect(dueClients(db, 'sandbox', now(), { only: [a] }).map((d) => d.clientId)).toEqual([a])
+    expect(dueClients(db, 'sandbox', now(), { due: [a] }).map((d) => d.clientId)).toEqual([a, b])
+    clock += 28 * DAY
+    expect(due()).toEqual([b])
+
+    // 30 days on it is due; refused again, it waits another 30 days from that look, its state's start unchanged.
+    clock += DAY
+    expect(due()).toEqual([a, b])
+    const since = relationship(a).state_since
+    calls = []
+    await runLook(deps({ fetch }), { trigger: 'daily' })
+    expect(clientsCalled()).toEqual([a, b])
+    expect(relationship(a)).toEqual({ state: 'insolvent', state_since: since })
+    clock += DAY
+    expect(due()).toEqual([b])
+    clock += 28 * DAY
+    expect(due()).toEqual([b])
+    clock += DAY
+    expect(due()).toEqual([a, b])
+  })
+
   it('an insolvent trader HMRC later has no record of: the one issue is resolved as the other is raised', async () => {
     clients = addVatClients(1)
     const [a] = clients
@@ -748,6 +834,7 @@ describe('HMRC refusing the VAT number (P8.65e; 07 §27.4, §29.9)', () => {
       { dedupe_key: refusalIssueKey(a, 'insolvent'), kind: 'hmrc_insolvent', status: 'resolved' },
       { dedupe_key: refusalIssueKey(a, 'not_found'), kind: 'hmrc_not_found', status: 'open' }
     ])
+    expect(relationship(a).state).toBe('not_found')
   })
 })
 

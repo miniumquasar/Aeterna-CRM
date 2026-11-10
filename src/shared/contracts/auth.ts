@@ -196,6 +196,9 @@ export interface SecondFactorCodeInput {
 
 // ── People (partners) ───────────────────────────────────────────────────────
 
+/** Where a person's second factor stands: none, set up but not confirmed with a first code, or on. */
+export type SecondFactorState = 'off' | 'setting_up' | 'on'
+
 export interface Person {
   id: number
   username: string
@@ -218,6 +221,8 @@ export interface Person {
   signedIn: boolean
   /** Clients they look after day to day, and clients they are the responsible partner for. */
   clients: { assigned: number; responsible: number }
+  /** Their second factor at sign-in (never its secret): a partner can turn it off for a lost phone. */
+  secondFactor: SecondFactorState
   isYou: boolean
 }
 

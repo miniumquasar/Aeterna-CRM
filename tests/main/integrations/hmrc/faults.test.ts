@@ -127,6 +127,7 @@ import {
   type LookResult,
   type SyncDeps,
 } from "@main/integrations/hmrc/sync/service";
+import { acceptHeld } from "@main/integrations/hmrc/sync/shadow";
 import {
   PARSER_VERSION,
   reparseStored,
@@ -2141,31 +2142,56 @@ describe("§28 a backup is restored (its refresh token was rotated since)", () =
 });
 
 describe("§28 a mass change", () => {
-  it("30 of 40 clients return 200 with an empty obligations list: each emptied client is held, nothing applied or flagged, and the six-hourly check afterwards changes nothing (P8.65k)", async () => {
+  /** Forty clients synced once, then the first `emptied` of them answering 200 with an empty obligations list. */
+  const emptiedOf = async (
+    emptied: number,
+  ): Promise<{ ids: number[]; opened: Map<number, number[]> }> => {
     const empty = { now: false };
     const ids: number[] = [];
     for (let k = 0; k < 40; k++) {
-      const emptied = k < 30;
+      const gone = k < emptied;
       ids.push(
         await vatClient({
           vrn: VRN(200 + k),
-          hmrc: (ask) => (emptied && empty.now ? holding([])(ask) : fine(ask)),
+          hmrc: (ask) => (gone && empty.now ? holding([])(ask) : fine(ask)),
         }),
       );
     }
     await look({ trigger: "startup" });
-    const openHmrc = (id: number): number[] =>
-      vatRows(id)
-        .filter((d) => d.status === "open" && d.rule.startsWith("vat.hmrc@"))
-        .map((d) => d.id);
     const opened = new Map(ids.map((id) => [id, openHmrc(id)]));
     for (const id of ids) expect(opened.get(id)!.length).toBeGreaterThan(0);
     empty.now = true;
     clock += 86_400_000;
+    return { ids, opened };
+  };
+  const openHmrc = (id: number): number[] =>
+    vatRows(id)
+      .filter((d) => d.status === "open" && d.rule.startsWith("vat.hmrc@"))
+      .map((d) => d.id);
+  const withdrawn = (id: number): boolean =>
+    openIssues(id).some((k) =>
+      k.startsWith(`hmrc:${id}:hmrc_obligation_withdrawn:`),
+    );
+  const heldKeys = (id: number): string[] =>
+    openIssues(id).filter((k) => k.startsWith(`hmrc:${id}:held:`));
+  const resultsOf = (runId: number | null): string[] =>
+    (
+      p.db
+        .prepare(
+          "SELECT outcome FROM hmrc_sync_client_results WHERE run_id = ? ORDER BY client_id",
+        )
+        .all(runId) as Array<{ outcome: string }>
+    ).map((r) => r.outcome);
+
+  it("30 of 40 clients return 200 with an empty obligations list: the whole look is held, nothing applied or flagged, and the six-hourly check afterwards changes nothing (P8.65k, P8.65q)", async () => {
+    const { ids, opened } = await emptiedOf(30);
     const before = checksum();
+    const issuesBefore = JSON.stringify(ids.map(openIssues));
     const r = await look({ trigger: "daily" });
-    // Each emptied client's own breaker holds it (HMRC lists none of its open VAT periods): every open HMRC row waits for a partner, none is flagged withdrawn.
-    // The run is not held: 30 held steps are under 20% of the open VAT rows.
+    // The per-client breaker would hold 30 of the 40 staged clients, over 20% of them: the run breaker holds the look, though 30 held steps are under 20% of the open VAT rows.
+    expect(r.outcome).toBe("held");
+    expect(r.applied).toEqual([]);
+    expect(resultsOf(r.runId)).toEqual(ids.map(() => "held"));
     const heldSteps = ids.slice(0, 30).reduce((n, id) => n + opened.get(id)!.length, 0);
     expect(r.totals).toMatchObject({
       removed: 0,
@@ -2176,18 +2202,13 @@ describe("§28 a mass change", () => {
       flagged: 0,
       held: heldSteps,
     });
+    // Every answer the look staged waits, held; nothing is applied, flagged or raised.
+    expect(snapshots().pending).toBeUndefined();
+    expect(snapshots().held).toBeGreaterThanOrEqual(30);
     expect(checksum()).toBe(before);
-    const withdrawn = (id: number): boolean =>
-      openIssues(id).some((k) =>
-        k.startsWith(`hmrc:${id}:hmrc_obligation_withdrawn:`),
-      );
+    expect(JSON.stringify(ids.map(openIssues))).toBe(issuesBefore);
     expect(ids.filter(withdrawn)).toEqual([]);
-    for (const id of ids.slice(0, 30))
-      expect(openIssues(id).filter((k) => k.startsWith(`hmrc:${id}:held:`))).toEqual(
-        opened.get(id)!.map((d) => `hmrc:${id}:held:${d}`).sort(),
-      );
-    for (const id of ids.slice(30))
-      expect(openIssues(id).filter((k) => k.startsWith(`hmrc:${id}:held:`))).toEqual([]);
+    expect(ids.filter((id) => heldKeys(id).length > 0)).toEqual([]);
     regenerateAllDeadlines(p.db, {
       actor: null,
       now: now(),
@@ -2195,6 +2216,54 @@ describe("§28 a mass change", () => {
     });
     expect(checksum()).toBe(before);
     expect(ids.filter(withdrawn)).toEqual([]);
+  });
+
+  it("a partner accepting the held mass change applies it as any held run (P8.65q)", async () => {
+    const { ids } = await emptiedOf(30);
+    const r = await look({ trigger: "daily" });
+    expect(r.outcome).toBe("held");
+    const [a] = ids;
+    const heldOf = (id: number): number =>
+      (
+        p.db
+          .prepare(
+            "SELECT count(*) AS n FROM hmrc_snapshots WHERE client_id = ? AND state = 'held'",
+          )
+          .get(id) as { n: number }
+      ).n;
+    const waiting = heldOf(a);
+    expect(waiting).toBeGreaterThan(0);
+    grantReauth("session-1", now());
+    const ctx: ReauthContext = { session: { id: "session-1" }, now };
+    try {
+      expect(acceptHeld(p.db, partner, ctx, { clientId: a, now: now() })).toMatchObject({
+        snapshots: waiting,
+      });
+      expect(heldOf(a)).toBe(0);
+      expect(p.audit("hmrc.acceptHeld")).toEqual([
+        expect.objectContaining({ client_id: a }),
+      ]);
+      // The other clients' answers still wait for a partner.
+      expect(heldOf(ids[1])).toBeGreaterThan(0);
+    } finally {
+      clearAllReauth();
+    }
+  });
+
+  it("one client of 40 with an empty obligations list is held on its own, and the look completes (P8.65k, P8.65q)", async () => {
+    const { ids, opened } = await emptiedOf(1);
+    const before = checksum();
+    const r = await look({ trigger: "daily" });
+    expect(r.outcome).toBe("completed");
+    const [gone] = ids;
+    expect(r.totals).toMatchObject({ flagged: 0, held: opened.get(gone)!.length });
+    expect(heldKeys(gone)).toEqual(
+      opened.get(gone)!.map((d) => `hmrc:${gone}:held:${d}`).sort(),
+    );
+    for (const id of ids.slice(1)) expect(heldKeys(id)).toEqual([]);
+    expect(ids.filter(withdrawn)).toEqual([]);
+    expect(checksum()).toBe(before);
+    expect(snapshots().pending).toBeUndefined();
   });
 
   it("a due date moved 30 days later on every client: held", async () => {

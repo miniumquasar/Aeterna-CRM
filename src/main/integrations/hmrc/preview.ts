@@ -29,7 +29,12 @@
  *                          (not once HMRC's final return's period is over)
  *         endVatService    a `9999` final return (ceasing to trade) with the
  *                          VAT service running past its end: **End the VAT
- *                          service on {end}** (07 §27.4)
+ *                          service on {end}** (07 §27.4); otherwise, when
+ *                          HMRC has no VAT record for the number (the
+ *                          `MTD-VAT` relationship `not_found`, P8.65m), the
+ *                          same at the latest period end of the stored
+ *                          obligations, gone or not (none stored: nothing
+ *                          offered, no date guessed; P8.65o)
  *         mtdIncomeTax     the Income Tax status per tax year: MTD Mandated
  *                          or Voluntary suggests the service on from 6 April
  *                          of that year; Annual, MTD Exempt, Digitally
@@ -148,6 +153,10 @@ export interface SuggestionFacts {
   mtdIncomeTax: { id: number; startsOn: CivilDate | null } | null
   /** HMRC's VAT obligations not gone, `0000` marked `outside`. */
   obligations: readonly HmrcObligation[]
+  /** Whether HMRC has no VAT record for the client's number (its `MTD-VAT` relationship is `not_found`, P8.65m). */
+  vatNotFound?: boolean
+  /** The latest period end of the client's stored VAT obligations, gone or not; absent or null when none is stored. */
+  lastVatPeriodEnd?: CivilDate | null
   /** HMRC's VAT customer information; null when none has been returned. */
   info: { registeredOn: CivilDate | null; frsCategory: string | null; frsStartDate: CivilDate | null } | null
   itsa: readonly ItsaYearStatus[]
@@ -289,10 +298,15 @@ function finalReturnEnd(obligations: readonly HmrcObligation[]): CivilDate | nul
   return ends.sort(compareDates).pop() ?? null
 }
 
-/** A final return with the VAT service still running past its end: offer to end it there (07 §27.4). */
+/**
+ * A final return with the VAT service still running past its end: offer to end it there (07 §27.4).
+ * Without one, a number HMRC has no VAT record for is offered the same at HMRC's last period end (P8.65o).
+ */
 function endVatServiceSuggestion(f: SuggestionFacts): HmrcSuggestion | null {
-  const end = finalReturnEnd(f.obligations)
-  if (end === null || !f.vatService) return null
+  if (!f.vatService) return null
+  const final = finalReturnEnd(f.obligations)
+  const end = final ?? (f.vatNotFound ? (f.lastVatPeriodEnd ?? null) : null)
+  if (end === null) return null
   const endsOn = f.vatServiceEndsOn ?? null
   if (endsOn !== null && compareDates(endsOn, end) <= 0) return null
   return {
@@ -302,7 +316,7 @@ function endVatServiceSuggestion(f: SuggestionFacts): HmrcSuggestion | null {
     problem: null,
     from: endsOn === null ? 'On' : `On until ${d(endsOn)}`,
     to: `Off after ${d(end)}`,
-    message: `HMRC shows a final VAT return for the period ending ${d(end)}.`,
+    message: final !== null ? `HMRC shows a final VAT return for the period ending ${d(end)}.` : `HMRC has no VAT record for this VAT number. Its last VAT period ended on ${d(end)}.`,
     action: `End the VAT service on ${d(end)}`,
     value: end,
     reminder: null
@@ -451,6 +465,12 @@ function readFacts(db: Db, environment: HmrcEnvironment, client: ClientRow, toda
   const info = db.prepare('SELECT effective_registration_date, frs_category, frs_start_date FROM vat_customer_info WHERE environment = ? AND client_id = ?').get(environment, client.id) as
     | { effective_registration_date: string | null; frs_category: string | null; frs_start_date: string | null }
     | undefined
+  // The latest period HMRC ever gave, gone or not, and whether HMRC now has no VAT record for the number (P8.65o).
+  const last = db.prepare('SELECT max(period_end) AS end FROM vat_obligations WHERE environment = ? AND client_id = ?').get(environment, client.id) as { end: string | null }
+  const fp = vatFingerprint(client.vat_number)
+  const notFound =
+    fp !== null &&
+    db.prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ? AND state = 'not_found' LIMIT 1`).get(environment, client.id, fp) !== undefined
   const vat = runningVat(db, client.id, today)
   const mtd = db.prepare(`SELECT id, starts_on FROM client_services WHERE client_id = ? AND service = 'mtd_income_tax' AND ${RUNNING} ORDER BY id LIMIT 1`).get(client.id, today) as
     | { id: number; starts_on: string | null }
@@ -461,6 +481,8 @@ function readFacts(db: Db, environment: HmrcEnvironment, client: ClientRow, toda
     vatServiceEndsOn: vat?.ends_on ?? null,
     mtdIncomeTax: mtd ? { id: mtd.id, startsOn: mtd.starts_on } : null,
     obligations,
+    vatNotFound: notFound,
+    lastVatPeriodEnd: last.end,
     info: info ? { registeredOn: info.effective_registration_date, frsCategory: info.frs_category, frsStartDate: info.frs_start_date } : null,
     itsa
   }

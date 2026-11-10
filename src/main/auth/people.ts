@@ -24,7 +24,8 @@ import {
   type DirectoryPerson,
   type PeopleOverview,
   type Person,
-  type RemovalCheck
+  type RemovalCheck,
+  type SecondFactorState
 } from '@shared/contracts/auth'
 import { ROLE_LABELS, isRole, type Actor, type Role } from '@shared/domain/roles'
 import { changedFields, recordChange } from '../access/audit'
@@ -56,6 +57,9 @@ interface PersonRow {
   assigned: number
   responsible: number
   open_seen: string | null
+  /** user_totp's row for them (0102_totp): its user_id when there is one, and when it was confirmed. */
+  totp_user: number | null
+  totp_confirmed_at: string | null
 }
 
 const SELECT_PEOPLE = `
@@ -63,8 +67,16 @@ const SELECT_PEOPLE = `
     u.last_sign_in_at, u.created_at, u.idle_minutes,
     (SELECT count(*) FROM clients c WHERE c.assigned_to = u.id) AS assigned,
     (SELECT count(*) FROM clients c WHERE c.partner_id = u.id) AS responsible,
-    (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id AND s.ended_at IS NULL) AS open_seen
-  FROM users u`
+    (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id AND s.ended_at IS NULL) AS open_seen,
+    t.user_id AS totp_user, t.confirmed_at AS totp_confirmed_at
+  FROM users u
+  LEFT JOIN user_totp t ON t.user_id = u.id`
+
+/** Never the secret or its reference: only whether the factor is there and confirmed. */
+function secondFactorOf(row: PersonRow): SecondFactorState {
+  if (row.totp_user === null) return 'off'
+  return row.totp_confirmed_at ? 'on' : 'setting_up'
+}
 
 function toPerson(db: Db, row: PersonRow, actor: Actor, now: Date): Person {
   const lock = lockInfo(db, row, now)
@@ -85,6 +97,7 @@ function toPerson(db: Db, row: PersonRow, actor: Actor, now: Date): Person {
     createdAt: row.created_at,
     signedIn: row.open_seen !== null && now.getTime() - Date.parse(row.open_seen) <= idleMs,
     clients: { assigned: row.assigned, responsible: row.responsible },
+    secondFactor: secondFactorOf(row),
     isYou: row.id === actor.id
   }
 }

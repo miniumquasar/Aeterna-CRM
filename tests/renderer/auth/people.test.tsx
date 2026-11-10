@@ -32,6 +32,7 @@ const person = (over: Partial<Person>): Person => ({
   createdAt: '2026-01-01T09:00:00.000Z',
   signedIn: true,
   clients: { assigned: 0, responsible: 3 },
+  secondFactor: 'off',
   isYou: true,
   ...over
 })

@@ -3,7 +3,8 @@
  * for partners, once per API version (C7.11a, P8.11a; §28 "An HMRC API
  * version is deprecated"), `hmrc.authorisationChanged`, for the client's
  * assignee (C8.6a, P8.26a; below), `hmrc.vatPrompt`, for the client's
- * assignee (C9.14a, P8.44a), and the sync's own (C10.11, P8.61; at the end):
+ * assignee (C9.14a, P8.44a), `hmrc.insolvent`, for managers (C10.15,
+ * P8.65n), and the sync's own (C10.11, P8.61; at the end):
  * `hmrc.reconnect`, `hmrc.syncFinished`, `hmrc.changesHeld`, `hmrc.stale`
  * and `hmrc.stillOpen`.
  *
@@ -358,6 +359,67 @@ export function notifyVatPrompts(db: Db, environment: HmrcEnvironment, clientId:
     for (const { subject_key } of open) if (!live.has(subject_key)) run.closed += completeSubject(db, subject_key, now)
   })()
   return run
+}
+
+// ── hmrc.insolvent (C10.15, P8.65n; §27.4) ──────────────────────────────────
+//
+// HMRC refusing a VAT client's obligations as an insolvent trader (403
+// `RULE_INSOLVENT_TRADER`) raises a data issue on the client and keeps
+// `insolvent` as the state of its `MTD-VAT` relationship (sync/service.ts's
+// keepRefusal(), P8.65e, P8.65m). Managers are told too, once per client and
+// state change: the dedupe key holds the state's `state_since`, which only
+// moves when the state changes, so a client still insolvent at the next look
+// (or the 30-day recheck) is not told again, and one insolvent again after an
+// `ok` answer is. A 404 (no VAT record) is a data issue only and tells nobody.
+// The words hold the client's name only: never a VRN, a period key or a body.
+
+export const INSOLVENT_KIND = 'hmrc.insolvent'
+
+/** The subject of a client's insolvent-trader notices. */
+export const insolventSubject = (environment: HmrcEnvironment, clientId: number): string => `${INSOLVENT_KIND}:${environment}:${clientId}`
+
+/** The notice's words (07 §27.4). */
+export function insolventWords(clientName: string, environment: HmrcEnvironment): { title: string; body: string } {
+  return {
+    title: 'HMRC: insolvent trader',
+    body: `${clientName}: HMRC refused this client's VAT obligations as an insolvent trader. Deadlines stay; an insolvency practitioner may now file.${environment === 'sandbox' ? ' (Seen in the sandbox.)' : ''}`
+  }
+}
+
+/**
+ * Tells managers that HMRC refused the client as an insolvent trader, once for
+ * each time its `MTD-VAT` relationship turned `insolvent`. Does nothing when
+ * no relationship of the client is insolvent, or the client does not exist.
+ * Returns true when a notification was raised.
+ */
+export function notifyInsolvent(db: Db, environment: HmrcEnvironment, clientId: number, now: Date = new Date()): boolean {
+  const client = db.prepare('SELECT name FROM clients WHERE id = ?').get(clientId) as { name: string } | undefined
+  if (client === undefined) return false
+  const state = db
+    .prepare("SELECT max(state_since) AS since, count(*) AS n FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND state = 'insolvent'")
+    .get(environment, clientId) as { since: string | null; n: number }
+  if (state.n === 0) return false
+  const subject = insolventSubject(environment, clientId)
+  const dedupeKey = `${subject}:${state.since ?? 'unknown'}`
+  if (db.prepare('SELECT 1 FROM notifications WHERE dedupe_key = ?').get(dedupeKey)) return false
+  const words = insolventWords(client.name, environment)
+  notify(
+    db,
+    {
+      audience: 'managers',
+      kind: INSOLVENT_KIND,
+      severity: 'danger',
+      title: words.title,
+      body: words.body,
+      subjectKey: subject,
+      dedupeKey,
+      clientId,
+      route: 'clientFile',
+      routeParams: { clientId, tab: 'hmrc' }
+    },
+    now
+  )
+  return true
 }
 
 // ── The sync's notices (C10.11, P8.61; §30.6, §29.8, §27.4, §28) ───────────

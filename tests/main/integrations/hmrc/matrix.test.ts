@@ -36,7 +36,9 @@ import type { HeaderSet, HeaderSetInput } from '@main/integrations/hmrc/fph/head
 import { HmrcClient } from '@main/integrations/hmrc/http/client'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { previewHmrcUpdates } from '@main/integrations/hmrc/preview'
+import { hmrcDeadlineFacts } from '@main/integrations/hmrc/sync/facts'
 import { REFUSAL_ISSUES, RECONNECT_MESSAGE, dueClients, hmrcSyncFetch, refusalIssueKey, runLook, type LookInput, type LookResult } from '@main/integrations/hmrc/sync/service'
+import { todayInLondon } from '@shared/domain/dates'
 import { clearDeadlineFactSources, heldIssueKey, regenerateAllDeadlines } from '@main/records/compliance'
 import { clientDeadlines } from '@main/records/compliance/deadlines'
 import { partner, practice, staff, type Practice } from '../../compliance/helpers'
@@ -201,6 +203,9 @@ async function vatClient(o: { vrn: string; stagger: Stagger; hmrc: Hmrc; connect
   return id
 }
 
+/** The previewed suggestion to end the client's VAT service, if any (P8.65f, P8.65o). */
+const endVatService = (clientId: number) => previewHmrcUpdates(p.db, partner, { environment: 'sandbox', clientId, now: now() }).suggestions.find((s) => s.id === 'endVatService')
+
 /** The practice's book: clients HMRC holds nothing for, so the run breaker weighs a practice's open returns. */
 async function book(n = BOOK_SIZE): Promise<number[]> {
   const ids: number[] = []
@@ -235,12 +240,20 @@ const openIssues = (clientId: number): string[] =>
   (p.db.prepare(`SELECT dedupe_key FROM data_issues WHERE client_id = ? AND status IN ('open', 'in_progress') ORDER BY dedupe_key`).all(clientId) as Array<{ dedupe_key: string }>).map(
     (r) => r.dedupe_key
   )
+/** How many of HMRC's stored answers are in this state. */
+const snapshotsIn = (state: string): number => (p.db.prepare('SELECT count(*) AS n FROM hmrc_snapshots WHERE state = ?').get(state) as { n: number }).n
 const obligationsStored = (clientId: number): number => (p.db.prepare('SELECT count(*) AS n FROM vat_obligations WHERE client_id = ?').get(clientId) as { n: number }).n
 const resultOf = (runId: number | null, clientId: number): { outcome: string; error_code: string | null } | undefined =>
   p.db.prepare('SELECT outcome, error_code FROM hmrc_sync_client_results WHERE run_id = ? AND client_id = ?').get(runId, clientId) as { outcome: string; error_code: string | null } | undefined
-/** Everything a look can write that a person sees: the deadlines, the data issues, the audit log, the notifications and HMRC's obligations. */
+/** The client's `MTD-VAT` relationship state, and the feed state the fact source gives the planner (P8.65m). */
+const relationshipState = (clientId: number): { state: string; feed: string | undefined } => ({
+  state: (p.db.prepare("SELECT state FROM hmrc_relationships WHERE client_id = ? AND service = 'MTD-VAT'").get(clientId) as { state: string }).state,
+  feed: hmrcDeadlineFacts(p.db, [clientId], todayInLondon(now()), { packaged: false }).get(clientId)?.hmrc?.vat?.state
+})
+/** Everything a look can write that a person sees: the deadlines, the data issues, the audit log, the notifications and HMRC's obligations; and the relationships' states. */
 const state = (): string =>
   JSON.stringify([
+    p.db.prepare('SELECT client_id, service, state, state_since FROM hmrc_relationships ORDER BY id').all(),
     p.db.prepare('SELECT * FROM deadlines ORDER BY id').all(),
     p.db.prepare('SELECT dedupe_key, status, title FROM data_issues ORDER BY id').all(),
     p.db.prepare('SELECT count(*) AS n FROM audit_log').get(),
@@ -351,9 +364,16 @@ describe('the scenario matrix (07 §29.9)', () => {
       if (f.status === 403) expect(resultOf(r.runId, id)).toEqual({ outcome: 'failed', error_code: (f.body as { code: string }).code })
       else expect(resultOf(r.runId, id)?.outcome).toBe('applied')
       expect(issues).toContain(refusalIssueKey(id, f.status === 403 ? 'insolvent' : 'not_found'))
+      // Kept as the relationship's state (P8.65m); with nothing ever from HMRC, the client has no feed to give it to.
+      const refused = f.status === 403 ? 'insolvent' : 'not_found'
+      expect(relationshipState(id)).toEqual({ state: refused, feed: undefined })
+      // With no obligation ever stored, no end date is guessed for the VAT service (P8.65o).
+      expect(endVatService(id), `${name}: no end of the VAT service`).toBeUndefined()
       await again(id, f.status === 403 ? 'failed' : 'unchanged')
+      expect(relationshipState(id)).toEqual({ state: refused, feed: undefined })
       return
     }
+    expect(relationshipState(id)).toEqual({ state: 'ok', feed: 'ok' })
 
     expect(resultOf(r.runId, id)?.outcome).toBe('applied')
     // Every count from the fixture: each obligation stored once, and each one exactly one row keyed by HMRC's end:
@@ -436,9 +456,54 @@ describe('the scenario matrix (07 §29.9)', () => {
       expect(text).not.toContain('{')
     }
 
-    // Raised once however many looks see it: the second run is the same refusal, and changes nothing.
+    // Kept as the relationship's state (P8.65m).
+    expect(relationshipState(id).state).toBe(refusal)
+
+    // Raised once however many looks see it: the second run is the same refusal, and changes nothing, the state and its start included.
     await again(id, outcome)
     expect(openIssues(id).filter((k) => k === refusalIssueKey(id, refusal))).toHaveLength(1)
+    expect(relationshipState(id).state).toBe(refusal)
+  })
+
+  // A client HMRC fed before, then refused: the planner is given the refusal as the feed state, and removes nothing (07 §27.1, §27.4; P8.65m).
+  it.each([
+    { name: 'INSOLVENT_TRADER', refusal: 'insolvent' as const, outcome: 'failed' },
+    { name: 'NOT_FOUND', refusal: 'not_found' as const, outcome: 'unchanged' }
+  ])('$name after obligations: the feed state follows, the deadlines stay, and an answer sets it back to ok', async ({ name, refusal, outcome }) => {
+    const fed = OBLIGATIONS.QUARTERLY_OBS_01_OPEN
+    at(OBLIGATIONS[name].clock!)
+    const id = await vatClient({ vrn: VRN(1), stagger: '1', hmrc: replay(fed) })
+    await book()
+    await look({ trigger: 'startup', firstLook: true })
+    const before = vatRows(id)
+    expect(before.some((d) => isHmrc(d) && d.status === 'open')).toBe(true)
+    expect(relationshipState(id)).toEqual({ state: 'ok', feed: 'ok' })
+
+    // The next day, so the client's calls of the day are not spent (§27.5).
+    answers.set(VRN(1), replay(OBLIGATIONS[name]))
+    clock += 86_400_000
+    await look({ trigger: 'manual_client', only: [id] })
+    expect(relationshipState(id)).toEqual({ state: refusal, feed: refusal })
+    expect(vatRows(id)).toEqual(before)
+    expect(openIssues(id)).toContain(refusalIssueKey(id, refusal))
+    // A number HMRC has no VAT record for: a previewed suggestion to end the VAT service at HMRC's last period end (07 §27.4; P8.65o).
+    const last = listOf(fed)
+      .map((o) => o.end)
+      .reduce((a, b) => (a > b ? a : b))
+    if (refusal === 'not_found') {
+      expect(endVatService(id)).toMatchObject({ value: last, message: expect.stringMatching(/^HMRC has no VAT record for this VAT number\. Its last VAT period ended on /), action: expect.stringMatching(/^End the VAT service on /) })
+    } else expect(endVatService(id)).toBeUndefined()
+    await again(id, outcome)
+    expect(relationshipState(id)).toEqual({ state: refusal, feed: refusal })
+
+    // HMRC answers with the obligations again: ok, and the issue resolved.
+    answers.set(VRN(1), replay(fed))
+    clock += 86_400_000
+    await look({ trigger: 'manual_client', only: [id] })
+    expect(relationshipState(id)).toEqual({ state: 'ok', feed: 'ok' })
+    expect(openIssues(id)).not.toContain(refusalIssueKey(id, refusal))
+    expect(vatRows(id)).toEqual(before)
+    expect(endVatService(id)).toBeUndefined()
   })
 })
 
@@ -590,7 +655,7 @@ describe('the synthetic cases (07 §29.9)', () => {
     await again(id)
   })
 
-  it('30 of 40 clients with an empty obligations list: each emptied client is held, nothing is flagged or changed, and the six-hourly check afterwards changes nothing (P8.65k)', async () => {
+  it('30 of 40 clients with an empty obligations list: the whole look is held, nothing is flagged or changed, and the six-hourly check afterwards changes nothing (P8.65k, P8.65q)', async () => {
     const f = Q2
     at(f.clock!)
     const empty = { now: false }
@@ -607,23 +672,37 @@ describe('the synthetic cases (07 §29.9)', () => {
     empty.now = true
     clock += 86_400_000
     const before = JSON.stringify(ids.map(vatRows))
+    const issuesBefore = JSON.stringify(ids.map(openIssues))
+    const accepted = snapshotsIn('accepted')
     const r = await look({ trigger: 'daily' })
-    // Each emptied client's own breaker holds it (HMRC lists none of its open VAT periods): its open HMRC rows wait for a partner, none is flagged withdrawn.
-    // The run is not held: 30 held steps are under 20% of the open VAT rows.
-    expect(r.outcome).toBe('completed')
+    // The per-client breaker would hold 30 of the 40 staged clients, over 20% of them: the run breaker holds the whole look (P8.65q).
+    expect(r.outcome).toBe('held')
+    expect(r.applied).toEqual([])
+    expect([...r.held].sort((a, b) => a - b)).toEqual([...ids].sort((a, b) => a - b))
+    for (const id of ids) expect(resultOf(r.runId, id)?.outcome).toBe('held')
     expect(r.totals).toMatchObject({ removed: 0, closed: 0, superseded: 0, moved: 0, flagged: 0, held: ids.slice(0, 30).reduce((n, id) => n + openHmrc.get(id)!.length, 0) })
+    // Every answer the look staged waits, held; none is accepted or left pending.
+    expect(snapshotsIn('pending')).toBe(0)
+    expect(snapshotsIn('accepted')).toBe(accepted)
+    expect(snapshotsIn('held')).toBeGreaterThanOrEqual(30)
+    // Nothing applied: the deadlines are unchanged, nothing is flagged withdrawn and no applied plan raised a held issue.
     expect(JSON.stringify(ids.map(vatRows))).toBe(before)
+    expect(JSON.stringify(ids.map(openIssues))).toBe(issuesBefore)
     const withdrawn = (id: number): boolean => openIssues(id).some((k) => k.startsWith(`hmrc:${id}:hmrc_obligation_withdrawn:`))
     expect(ids.filter(withdrawn)).toEqual([])
     const heldKeys = (id: number): string[] => openIssues(id).filter((k) => k.startsWith(`hmrc:${id}:held:`))
-    for (const id of ids.slice(0, 30)) expect(heldKeys(id)).toEqual(openHmrc.get(id)!.map((d) => heldIssueKey(id, d)).sort())
-    for (const id of ids.slice(30)) expect(heldKeys(id)).toEqual([])
+    expect(ids.filter((id) => heldKeys(id).length > 0)).toEqual([])
     // The six-hourly check afterwards changes nothing either.
     regenerateAllDeadlines(p.db, { actor: null, now: now(), trigger: 'six_hourly_check' })
     expect(JSON.stringify(ids.map(vatRows))).toBe(before)
     expect(ids.filter(withdrawn)).toEqual([])
-    // The second run changes nothing.
-    for (const id of [ids[0], ids[39]]) await again(id)
+    // A client whose answers did not change, looked at on its own afterwards: its answers, held with the run, are read again and applied, its deadlines as they were.
+    const kept = vatRows(ids[39])
+    clock += 3_600_000
+    const own = await look({ trigger: 'manual_client', only: [ids[39]] })
+    expect(own.outcome).toBe('completed')
+    expect(resultOf(own.runId, ids[39])?.outcome).toBe('applied')
+    expect(vatRows(ids[39])).toEqual(kept)
   })
 
   it('a historic gap row HMRC shows open goes back on the worklist', async () => {

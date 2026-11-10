@@ -14,7 +14,9 @@ import type { VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
 import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
 import { clearAllReauth, grantReauth, type ReauthContext } from '../../../../src/main/auth/reauth'
 import type { Db } from '../../../../src/main/db/connection'
+import { raiseIssue } from '../../../../src/main/access/issues'
 import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
+import { RECEIPT_MISSING_KIND, receiptMissingIssueKey } from '../../../../src/main/integrations/hmrc/sync/service'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
 import { HmrcClient } from '../../../../src/main/integrations/hmrc/http/client'
 import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
@@ -327,6 +329,52 @@ describe('filing a VAT return', () => {
     const doc = db.prepare('SELECT rel_path FROM documents WHERE id = ?').get(r.receiptDocumentId) as { rel_path: string }
     expect(readFileSync(join(documentsRoot, doc.rel_path), 'utf8')).toContain(`Form bundle number: ${NOT_RETURNED}`)
     expect(posts()).toHaveLength(1)
+  })
+})
+
+describe('a missing receipt’s issue (07 §28, P8.65p)', () => {
+  /** Raises the issue the look would raise after a restore, for one period of the client. */
+  const raiseMissing = (periodEnd: string): string => {
+    const key = receiptMissingIssueKey(clientId, periodEnd)
+    raiseIssue(db, { dedupeKey: key, source: 'hmrc', kind: RECEIPT_MISSING_KIND, severity: 'warning', title: `A return for the period ending ${periodEnd} has no receipt here.`, clientId, entity: 'client', entityId: clientId }, now())
+    return key
+  }
+  const status = (key: string): string => (db.prepare('SELECT status FROM data_issues WHERE dedupe_key = ?').get(key) as { status: string }).status
+
+  it('is resolved the moment HMRC accepts the return for its period; another period’s stays open', async () => {
+    const mine = raiseMissing('2026-09-30')
+    const other = raiseMissing('2026-06-30')
+    const r = await submitVatReturn(deps(), manager, ctx, input())
+    expect(r.state).toBe('accepted')
+    expect(status(mine)).toBe('resolved')
+    expect(status(other)).toBe('open')
+  })
+
+  it('stays open when HMRC refuses the return or its outcome is unknown', async () => {
+    const mine = raiseMissing('2026-09-30')
+    postMode = 'insolvent'
+    expect((await submitVatReturn(deps(), manager, ctx, input())).state).toBe('refused')
+    expect(status(mine)).toBe('open')
+    postMode = 'server-error'
+    expect((await submitVatReturn(deps(), manager, ctx, input())).state).toBe('unknown')
+    expect(status(mine)).toBe('open')
+  })
+
+  it('is resolved by the recovery that finds HMRC holds the boxes sent, and by a duplicate read as filed', async () => {
+    const mine = raiseMissing('2026-09-30')
+    postMode = 'timeout-after-accept'
+    expect((await submitVatReturn(deps(), manager, ctx, input())).state).toBe('unknown')
+    expect(status(mine)).toBe('open')
+    const check = await checkUnsettledReturns(deps(), manager, { connectionId, obligationId })
+    expect(check.settled).toHaveLength(1)
+    expect(status(mine)).toBe('resolved')
+
+    const second = addObligation('2026-04-01', '2026-06-30', '2026-08-07', '26C2')
+    const earlier = raiseMissing('2026-06-30')
+    postMode = 'duplicate'
+    hmrc = { fulfilled: false, held: HMRC_BOXES }
+    expect((await submitVatReturn(deps(), manager, ctx, input({ obligationId: second }))).state).toBe('accepted')
+    expect(status(earlier)).toBe('resolved')
   })
 })
 

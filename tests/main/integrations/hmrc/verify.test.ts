@@ -503,9 +503,9 @@ describe("a second run changes nothing, the invariant holds and nothing leaks (0
       expect(second.putOff).toEqual([]);
       const secondOutcomes = outcomes(second.runId);
       for (const c of all) {
-        // A client HMRC refuses (INSOLVENT_TRADER) is refused again the same way; every other client is unchanged.
+        // A client HMRC refuses as an insolvent trader (INSOLVENT_TRADER) is not read again for 30 days (07 §27.4, P8.65r); every other client is unchanged.
         expect(secondOutcomes.get(c), `client ${c} the second time`).toBe(
-          firstOutcomes.get(c) === "failed" ? "failed" : "unchanged",
+          firstOutcomes.get(c) === "failed" ? undefined : "unchanged",
         );
       }
       expect(snapshots()).toBe(stored);
