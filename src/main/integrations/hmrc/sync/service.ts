@@ -510,7 +510,13 @@ function lastAnswered(db: Db, environment: HmrcEnvironment, clientId: number, en
   return r.at === null ? null : Date.parse(r.at)
 }
 
-/** The calls one look makes for one VAT client, in priority order: the obligations pair first. */
+/**
+ * The calls one look makes for one VAT client, in priority order: the
+ * obligations pair first, at every look (OD-66); the liabilities and payments
+ * daily while a period fell due lately or a liability is outstanding, the
+ * penalties daily while points are above 0 or a late-payment penalty accrues,
+ * otherwise weekly. A daily read is made once a London day (P8.58c).
+ */
 export function plannedCalls(db: Db, environment: HmrcEnvironment, clientId: number, now: Date): PlannedCall[] {
   const today = todayInLondon(now)
   const from = addDays(today, -365)
@@ -533,18 +539,25 @@ export function plannedCalls(db: Db, environment: HmrcEnvironment, clientId: num
     const at = lastAnswered(db, environment, clientId, endpoint)
     return at === null || now.getTime() - at >= WEEK_MS
   }
+  // A daily read is made once a London day: again only when its last answer came before today (§27.5, P8.58c),
+  // so the day's later looks keep their room under the 8 calls for the obligations pair (OD-66).
+  const daily = (endpoint: SnapshotEndpoint): boolean => {
+    const at = lastAnswered(db, environment, clientId, endpoint)
+    return at === null || compareDates(instantToLondonDate(at), today) < 0
+  }
   const recentDue = db
     .prepare(`SELECT 1 FROM vat_obligations WHERE client_id = ? AND environment = ? AND due_date BETWEEN ? AND ?`)
     .get(clientId, environment, addDays(today, -RECENT_DUE_DAYS), today)
   const outstanding = db.prepare(`SELECT 1 FROM vat_liabilities WHERE client_id = ? AND environment = ? AND outstanding_pence > 0`).get(clientId, environment)
   const ledgerDaily = recentDue !== undefined || outstanding !== undefined
   for (const endpoint of [LIABILITIES_PATH, PAYMENTS_PATH] as const) {
-    if (ledgerDaily || weekly(endpoint)) calls.push({ endpoint, send: { from, to: today }, key: {}, window })
+    if (ledgerDaily ? daily(endpoint) : weekly(endpoint)) calls.push({ endpoint, send: { from, to: today }, key: {}, window })
   }
   const pen = db
     .prepare(`SELECT active_points AS points, lpp_estimated_pence AS accruing FROM vat_penalties WHERE client_id = ? AND environment = ?`)
     .get(clientId, environment) as { points: number; accruing: number } | undefined
-  if ((pen !== undefined && (pen.points > 0 || pen.accruing > 0)) || weekly(PENALTIES_PATH)) calls.push({ endpoint: PENALTIES_PATH, send: {}, key: {}, window: null })
+  const penaltiesDaily = pen !== undefined && (pen.points > 0 || pen.accruing > 0)
+  if (penaltiesDaily ? daily(PENALTIES_PATH) : weekly(PENALTIES_PATH)) calls.push({ endpoint: PENALTIES_PATH, send: {}, key: {}, window: null })
   if (weekly(INFORMATION_PATH)) calls.push({ endpoint: INFORMATION_PATH, send: {}, key: {}, window: null })
   return calls
 }
