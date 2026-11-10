@@ -48,6 +48,7 @@ import {
   confirmHmrcIdentity,
   feedsDeadlines,
   hmrcDeadlineFacts,
+  groupIssueKey,
   nameVatFilingClient,
   registerHmrcDeadlineFacts,
   sharedIssueKey,
@@ -1937,10 +1938,69 @@ describe("§28 one VRN on two live clients", () => {
     expect(checksum(p.db, b)).toBe(before[1]);
   });
 
-  // §28 asks for one set of calls for the shared VRN; the due list takes each client's relationship, so each client is read.
-  it.todo(
-    "one set of calls for a VRN two clients share (the due list reads each client today)",
-  );
+  it("one set of calls for a VRN two clients share: both get the same accepted snapshot; after a filer is named only it is fed, and a second look is unchanged (P8.65i)", async () => {
+    const a = await vatClient({
+      vrn: VRN(1),
+      hmrc: fine,
+      name: "Alder Bakeries Ltd",
+    });
+    const b = await vatClient({
+      vrn: VRN(1),
+      hmrc: fine,
+      name: "Alder Group Ltd",
+    });
+    const obligationCalls = (): number =>
+      seen.filter((s) => s.vrn === VRN(1) && s.path.endsWith("/obligations"))
+        .length;
+    const accepted = (clientId: number): string[] =>
+      (
+        p.db
+          .prepare(
+            "SELECT endpoint || '|' || request_key || '|' || content_hash AS k FROM hmrc_snapshots WHERE client_id = ? AND state = 'accepted' ORDER BY endpoint, request_key",
+          )
+          .all(clientId) as Array<{ k: string }>
+      ).map((r) => r.k);
+    const calls = (runId: number | null, clientId: number): number =>
+      (
+        p.db
+          .prepare(
+            "SELECT calls FROM hmrc_sync_client_results WHERE run_id = ? AND client_id = ?",
+          )
+          .get(runId, clientId) as { calls: number }
+      ).calls;
+    const first = await look({ trigger: "startup" });
+    expect(obligationCalls()).toBe(2);
+    const made = seen.filter((s) => s.vrn === VRN(1)).length;
+    expect(accepted(a).length).toBeGreaterThan(0);
+    expect(accepted(b)).toEqual(accepted(a));
+    // The lowest id is read while no filer is named; the other counts none.
+    expect([calls(first.runId, a), calls(first.runId, b)]).toEqual([made, 0]);
+    expect(vatRows(a).filter(isHmrc)).toHaveLength(0);
+    expect(vatRows(b).filter(isHmrc)).toHaveLength(0);
+
+    nameVatFilingClient(p.db, partner, { clientId: b, now: now() });
+    clock += 5 * 3_600_000;
+    const before = seen.length;
+    const named = await look({ trigger: "daily" });
+    expect(
+      seen
+        .slice(before)
+        .filter((s) => s.vrn === VRN(1) && s.path.endsWith("/obligations")),
+    ).toHaveLength(2);
+    // Read through the filer now.
+    expect(calls(named.runId, b)).toBe(seen.length - before);
+    expect(calls(named.runId, a)).toBe(0);
+    expect(vatRows(b).filter(isHmrc)).toHaveLength(2);
+    expect(vatRows(a).filter(isHmrc)).toHaveLength(0);
+    expect(openIssues(a)).toContain(groupIssueKey(a));
+
+    const sums = [checksum(p.db, a), checksum(p.db, b)];
+    clock += 5 * 3_600_000;
+    const again = await look({ trigger: "daily" });
+    expect(resultOf(again.runId, a)?.outcome).toBe("unchanged");
+    expect(resultOf(again.runId, b)?.outcome).toBe("unchanged");
+    expect([checksum(p.db, a), checksum(p.db, b)]).toEqual(sums);
+  });
 });
 
 describe("§28 the feed stops (switch off, environment switched, VAT service ended, authorisation lost)", () => {

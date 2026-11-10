@@ -90,6 +90,17 @@
  *               one. A connection whose person has been removed sends
  *               nothing: its clients are put off with CONNECTOR_GONE_MESSAGE
  *               in the ledger (07 §26.4, §32 A4 (c); P8.65g).
+ *   a shared    due VAT clients that hold one VAT number (by its keyed
+ *   number      fingerprint) on one connection are read once (07 §28 *One
+ *               VRN on two live clients*; P8.65i): each call is made
+ *               through one client's relationship (the filing client when
+ *               one is named, otherwise the lowest id), at the place in the
+ *               order of the group's first client, and its answer is staged
+ *               for every client of the group as that client's own
+ *               snapshot. The client read counts the calls in its result
+ *               and in its 8 a day; the others count 0. Whether any of them
+ *               is fed is the fact source's: none until a filer is named,
+ *               then only the filer.
  *
  * The schedule (the hourly job, after-filing checks, the catch-up at
  * start, which clients get their history) is schedule.ts's (P8.60, P8.60b);
@@ -150,7 +161,7 @@ import { MIGRATIONS } from '../../../db/migrations'
 import { addDays, compareDates, daysBetween, formatCivilDate, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { readLease, LEASE_REFRESH_MS, type DataLease, type LeaseHolder } from '../../../app/lease'
-import { setSetting } from '../../../db/settings'
+import { getSetting, setSetting } from '../../../db/settings'
 import { regenerateDeadlines } from '../../../records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH, type VatApiClient } from '../apis/vat'
 import { BUSINESS_LIST_PATH, BUSINESS_PATH } from '../apis/itsa/business-details'
@@ -165,7 +176,7 @@ import { SEALED } from '../../../records/clients'
 import { MTD_INCOME_TAX_START, taxYearEnd, taxYearOf, taxYearStart } from '@shared/domain/deadlines'
 import { historicOpenDeadlines, notifyStillOpen, notifyVatPrompts } from '../notices'
 import { GROUP } from '../settings'
-import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts } from './facts'
+import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts, vatFingerprint } from './facts'
 import {
   HEARTBEAT_MS,
   beat,
@@ -1033,6 +1044,49 @@ const unitOptions = (u: Unit, state: ItsaReadState | null): ApplyOptions =>
 const vatStep = (c: PlannedCall): Step => ({ endpoint: c.endpoint, key: c.key, window: c.window, itsa: null, send: c.send })
 const itsaStep = (c: ItsaPlannedCall): Step => ({ endpoint: c.endpoint, key: c.key, window: c.window, itsa: c, send: c.send })
 
+/**
+ * The units a look calls for, in order, and for each the clients its answers
+ * are staged for (P8.65i): due VAT clients sharing a VAT fingerprint on one
+ * connection become one read, through the filing client when one is named
+ * and in the group, otherwise the lowest id, placed where the group's first
+ * client was. Every other unit is read for itself alone.
+ */
+function sharedReads(db: Db, units: readonly Unit[]): { reads: Unit[]; members: Map<Unit, Unit[]> } {
+  const groups = new Map<string, Unit[]>()
+  const keyOf = new Map<Unit, string>()
+  for (const u of units) {
+    if (u.service !== 'MTD-VAT') continue
+    const fp = vatFingerprint(u.vrn)
+    if (fp === null) continue
+    const key = `${u.connectionId}|${fp}`
+    keyOf.set(u, key)
+    const list = groups.get(key)
+    if (list) list.push(u)
+    else groups.set(key, [u])
+  }
+  const filers = getSetting<Record<string, number>>(db, GROUP, FACT_KEYS.vatFilers) ?? {}
+  const reads: Unit[] = []
+  const members = new Map<Unit, Unit[]>()
+  const placed = new Set<string>()
+  for (const u of units) {
+    const key = keyOf.get(u)
+    const group = key === undefined ? undefined : groups.get(key)
+    if (key === undefined || group === undefined || group.length < 2) {
+      reads.push(u)
+      members.set(u, [u])
+      continue
+    }
+    if (placed.has(key)) continue
+    placed.add(key)
+    const byId = [...group].sort((a, b) => a.clientId - b.clientId)
+    const filer = filers[key.slice(key.indexOf('|') + 1)]
+    const reader = byId.find((m) => m.clientId === filer) ?? byId[0]
+    reads.push(reader)
+    members.set(reader, byId)
+  }
+  return { reads, members }
+}
+
 const interval = (fn: () => void, ms: number): { stop: () => void } => {
   const timer = setInterval(fn, ms)
   timer.unref?.()
@@ -1361,11 +1415,16 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       for (const c of itsa) units.push({ service: 'MTD-IT', ...c })
       units.sort((a, b) => a.rank - b.rank || (a.lastGood ?? '').localeCompare(b.lastGood ?? '') || a.clientId - b.clientId || (a.service === b.service ? 0 : a.service === 'MTD-VAT' ? -1 : 1))
     }
-    const due = units
-    totals.clientsDue = due.length
+    // A VAT number several due clients share on one connection is read once (P8.65i).
+    const { reads: due, members } = sharedReads(db, units)
+    const groupOf = (u: Unit): Unit[] => members.get(u) ?? [u]
+    totals.clientsDue = units.length
     progressed()
     const putOffOnce = (id: number): void => {
       if (!putOff.includes(id)) putOff.push(id)
+    }
+    const putOffGroup = (u: Unit): void => {
+      for (const m of groupOf(u)) putOffOnce(m.clientId)
     }
 
     // ── Phase 1: every due client's calls; its responses stored pending ──
@@ -1378,6 +1437,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
     let next = 0
     for (; next < due.length; next++) {
       const c = due[next]
+      const group = groupOf(c)
       if (halted() || current() !== null) break
       if (readOnly()) {
         stopWith('read_only', READ_ONLY_MESSAGE)
@@ -1394,22 +1454,23 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       const room = input.trigger === 'backfill' ? Infinity : CLIENT_DAY_CALLS - (spent.get(c.clientId) ?? 0)
       if (input.trigger !== 'backfill') steps = room >= (c.service === 'MTD-VAT' ? 2 : 1) ? steps.slice(0, room) : []
       if (steps.length === 0) {
-        putOffOnce(c.clientId)
+        putOffGroup(c)
         continue
       }
       // The batch's Gov-Client-User-IDs names the person who connected; with them gone, nothing is sent (P8.65g).
       if (c.connectedBy === null) {
-        writeClientResult(db, {
-          runId,
-          environment,
-          clientId: c.clientId,
-          service: c.service,
-          outcome: 'stopped',
-          errorCode: CONNECTOR_GONE_MESSAGE,
-          calls: 0,
-          obligationsSeen: 0
-        })
-        putOffOnce(c.clientId)
+        for (const m of group)
+          writeClientResult(db, {
+            runId,
+            environment,
+            clientId: m.clientId,
+            service: m.service,
+            outcome: 'stopped',
+            errorCode: CONNECTOR_GONE_MESSAGE,
+            calls: 0,
+            obligationsSeen: 0
+          })
+        putOffGroup(c)
         continue
       }
       const userId = c.connectedBy
@@ -1532,62 +1593,71 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       if (failure !== null || (!notEnrolled && bodies.length < steps.length)) {
         if (refused !== null) {
           const at = now()
-          const id = c.clientId
-          db.transaction(() => keepRefusal(db, id, refused, at))()
+          db.transaction(() => {
+            for (const m of group) keepRefusal(db, m.clientId, refused, at)
+          })()
         }
-        writeClientResult(db, {
-          runId,
-          environment,
-          clientId: c.clientId,
-          service: c.service,
-          outcome: 'failed',
-          errorCode: failure?.code ?? 'STOPPED',
-          calls: made,
-          obligationsSeen: 0
-        })
-        totals.clientsDone++
-        progressed()
+        for (const m of group) {
+          writeClientResult(db, {
+            runId,
+            environment,
+            clientId: m.clientId,
+            service: m.service,
+            outcome: 'failed',
+            errorCode: failure?.code ?? 'STOPPED',
+            calls: m === c ? made : 0,
+            obligationsSeen: 0
+          })
+          totals.clientsDone++
+          progressed()
+        }
         if (failure?.serverError && ++errorClients >= ERROR_CLIENTS_STOP) stopWith('error', 'HMRC answered with server errors for five clients; the rest stay due.')
         continue
       }
       try {
         const at = now()
         const service: HmrcService = c.service
-        const results = db.transaction(() => {
-          const stored = bodies.map((b) =>
-            stageResponse(
-              db,
-              {
-                environment,
-                clientId: c.clientId,
-                service,
-                runId,
-                endpoint: b.step.endpoint,
-                query: b.step.key,
-                window: b.step.window,
-                body: b.body
-              },
-              at
+        // Each client of a shared number gets the answers as its own snapshots (P8.65i).
+        const refusal = c.service === 'MTD-VAT' ? obligationsRefusal(bodies) : undefined
+        const results = db.transaction(() =>
+          group.map((m) => {
+            const stored = bodies.map((b) =>
+              stageResponse(
+                db,
+                {
+                  environment,
+                  clientId: m.clientId,
+                  service,
+                  runId,
+                  endpoint: b.step.endpoint,
+                  query: b.step.key,
+                  window: b.step.window,
+                  body: b.body
+                },
+                at
+              )
             )
-          )
-          raiseRejected(db, c.clientId, stored, at)
-          const refusal = c.service === 'MTD-VAT' ? obligationsRefusal(bodies) : undefined
-          if (refusal !== undefined) keepRefusal(db, c.clientId, refusal, at)
-          return stored
-        })()
-        staged.push({
-          unit: c,
-          results,
-          calls: made,
-          obligationsSeen: obligationsSeen(bodies.map((b) => ({ endpoint: b.step.endpoint, body: b.body, key: requestKey(b.step.key) }))),
-          itsaState
-        })
+            raiseRejected(db, m.clientId, stored, at)
+            if (refusal !== undefined) keepRefusal(db, m.clientId, refusal, at)
+            return stored
+          })
+        )()
+        const seen = obligationsSeen(bodies.map((b) => ({ endpoint: b.step.endpoint, body: b.body, key: requestKey(b.step.key) })))
+        group.forEach((m, k) =>
+          staged.push({
+            unit: m,
+            results: results[k],
+            calls: m === c ? made : 0,
+            obligationsSeen: seen,
+            itsaState
+          })
+        )
       } catch (err) {
         if (!isBusyError(err)) throw err
-        putOffOnce(c.clientId)
+        putOffGroup(c)
       }
     }
-    for (; next < due.length; next++) putOffOnce(due[next].clientId)
+    for (; next < due.length; next++) putOffGroup(due[next])
 
     if (halted() || current()?.reason === 'read_only' || clock) {
       for (const s of staged) putOffOnce(s.unit.clientId)

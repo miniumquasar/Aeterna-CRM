@@ -21,6 +21,8 @@ import { HmrcCallError, HmrcClient } from '../../../../src/main/integrations/hmr
 import { HmrcError } from '../../../../src/main/integrations/hmrc/http/errors'
 import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import { STALE_HEARTBEAT_MS, getRun, lastGoodSync } from '../../../../src/main/integrations/hmrc/sync/ledger'
+import { FACT_KEYS, vatFingerprint } from '../../../../src/main/integrations/hmrc/sync/facts'
+import { setSetting } from '../../../../src/main/db/settings'
 import {
   BUSY_MESSAGE,
   CLOCK_MESSAGE,
@@ -891,6 +893,90 @@ describe('the person named in Gov-Client-User-IDs (P8.65g)', () => {
     // Reconnected by a partner, the next look reads them.
     db.prepare('UPDATE hmrc_connections SET connected_by = 1 WHERE id = ?').run(connectionId)
     expect((await runLook(deps(), { trigger: 'startup' })).applied).toEqual(clients)
+  })
+})
+
+describe('a VAT number two due clients share (P8.65i; 07 §28)', () => {
+  const resultsOf = (runId: number | null): Array<{ clientId: number; outcome: string; calls: number; seen: number }> =>
+    db.prepare('SELECT client_id AS clientId, outcome, calls, obligations_seen AS seen FROM hmrc_sync_client_results WHERE run_id = ? ORDER BY client_id').all(runId) as Array<{
+      clientId: number
+      outcome: string
+      calls: number
+      seen: number
+    }>
+  const accepted = (id: number): string[] =>
+    (
+      db
+        .prepare("SELECT endpoint || '|' || request_key || '|' || content_hash AS k FROM hmrc_snapshots WHERE client_id = ? AND state = 'accepted' ORDER BY endpoint, request_key")
+        .all(id) as Array<{ k: string }>
+    ).map((r) => r.k)
+  const share = (from: number, to: number): void => {
+    db.prepare('UPDATE clients SET vat_number = (SELECT vat_number FROM clients WHERE id = ?) WHERE id = ?').run(from, to)
+  }
+
+  it('one set of calls through the lowest id, staged for both as their own snapshots; a client with its own number is read as before', async () => {
+    clients = addVatClients(3)
+    const [a, b, c] = clients
+    share(a, b)
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(r).toMatchObject({ outcome: 'completed', applied: clients })
+    expect(calls).toHaveLength(12)
+    expect(calls.filter((x) => x.clientId === b)).toEqual([])
+    expect(clientsCalled()).toEqual([a, c])
+    expect(accepted(b)).toEqual(accepted(a))
+    expect(accepted(a)).toHaveLength(6)
+    expect(obligationsOf(b)).toBe(obligationsOf(a))
+    expect(resultsOf(r.runId)).toEqual([
+      { clientId: a, outcome: 'applied', calls: 6, seen: 2 },
+      { clientId: b, outcome: 'applied', calls: 0, seen: 2 },
+      { clientId: c, outcome: 'applied', calls: 6, seen: 2 }
+    ])
+    // A second look on the same answers: both unchanged, still one set of calls.
+    clock += 5 * 3_600_000
+    calls = []
+    const again = await runLook(deps(), { trigger: 'daily' })
+    expect(calls.filter((x) => x.clientId === b)).toEqual([])
+    expect(resultsOf(again.runId).map((x) => x.outcome)).toEqual(['unchanged', 'unchanged', 'unchanged'])
+  })
+
+  it('reads through the filing client once one is named', async () => {
+    clients = addVatClients(2)
+    const [a, b] = clients
+    share(a, b)
+    const vat = (db.prepare('SELECT vat_number AS v FROM clients WHERE id = ?').get(a) as { v: string }).v
+    setSetting(db, 'hmrc', FACT_KEYS.vatFilers, { [vatFingerprint(vat)!]: b })
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(clientsCalled()).toEqual([b])
+    expect(calls).toHaveLength(6)
+    expect(resultsOf(r.runId).map((x) => [x.clientId, x.calls])).toEqual([
+      [a, 0],
+      [b, 6]
+    ])
+    expect(accepted(a)).toEqual(accepted(b))
+  })
+
+  it('reads the number once on each connection that holds it', async () => {
+    clients = addVatClients(2)
+    const [a, b] = clients
+    share(a, b)
+    const other = saveConnection(db, { environment: 'sandbox', arn: 'XARN7654321', scopes: ['read:vat'], refreshToken: 'rt-1', grantedAt: now(), connectedBy: 1 }).id
+    db.prepare("UPDATE hmrc_relationships SET connection_id = ? WHERE client_id = ? AND service = 'MTD-VAT'").run(other, b)
+    await runLook(deps(), { trigger: 'startup' })
+    expect(clientsCalled()).toEqual([a, b])
+    expect(calls).toHaveLength(12)
+  })
+
+  it('a failed shared read fails every client of the group, the one read counting the call', async () => {
+    clients = addVatClients(2)
+    const [a, b] = clients
+    share(a, b)
+    const r = await runLook(deps({ fetch: fake({ failFrom: 1 }) }), { trigger: 'startup' })
+    expect(calls).toHaveLength(1)
+    expect(resultsOf(r.runId).map((x) => [x.clientId, x.outcome, x.calls])).toEqual([
+      [a, 'failed', 1],
+      [b, 'failed', 0]
+    ])
+    expect(r.applied).toEqual([])
   })
 })
 
