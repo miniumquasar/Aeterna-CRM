@@ -39,7 +39,10 @@
  *               which the start-up sweep (markSendingReturnsUnknown, run in
  *               start-up step 3 after the migrations, so a restored
  *               database is swept too; P8.42b) turns into `unknown`: never
- *               a silent loss.
+ *               a silent loss. Every way a row becomes `accepted` also
+ *               resolves, in the same transaction, the period's open
+ *               missing-receipt issue the look raises after a restore
+ *               (07 §28, P8.65p).
  *   checking    checkUnsettledReturns() reads the obligation again: HMRC
  *               showing it fulfilled with the boxes this row sent settles
  *               the row as `accepted` (no form bundle number, "not returned
@@ -61,6 +64,7 @@ import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { VAT_BOXES, VAT_BOX_LABELS, checkVatReturnBoxes, vatReturnAmounts, vatReturnDirection, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
+import { resolveIssue } from '../../access/issues'
 import { assertClientAccess } from '../../access/policy'
 import { requireRecentReauth, type ReauthContext } from '../../auth/reauth'
 import type { Db } from '../../db/connection'
@@ -71,6 +75,7 @@ import type { HmrcEnvironment } from './config'
 import { getConnection } from './connections'
 import { HmrcCallError } from './http/client'
 import { VatApiError, getObligations, getReturn, periodKeyOf, submitReturn, type VatApiClient, type VatReceipt } from './apis/vat'
+import { receiptMissingIssueKey } from './sync/service'
 
 /** The agent declaration of 07 §25.4, verbatim; shown before submission, and `finalised: true` is sent only once it is ticked. */
 export const VAT_AGENT_DECLARATION =
@@ -386,6 +391,19 @@ function settle(db: Db, id: number, state: Exclude<VatReturnState, 'sending'>, f
     at: now.toISOString(),
     id
   })
+  if (state === 'accepted') resolveReceiptMissing(db, id, now)
+}
+
+/**
+ * An accepted return answers the missing-receipt issue for its period at
+ * once (07 §28, P8.65p), in the caller's transaction; the look's own
+ * resolution (keepReceipts in the sync) is unchanged.
+ */
+function resolveReceiptMissing(db: Db, id: number, now: Date): void {
+  const row = db
+    .prepare('SELECT r.client_id AS clientId, o.period_end AS periodEnd FROM vat_returns r JOIN vat_obligations o ON o.id = r.obligation_id WHERE r.id = ?')
+    .get(id) as { clientId: number; periodEnd: CivilDate } | undefined
+  if (row) resolveIssue(db, receiptMissingIssueKey(row.clientId, row.periodEnd), null, now)
 }
 
 const periodWords = (o: Pick<ObligationRow, 'period_start' | 'period_end'>): string => `${formatCivilDate(o.period_start, 'long')} to ${formatCivilDate(o.period_end, 'long')}`
