@@ -192,6 +192,9 @@ const OPEN_WHEN_READ_ONLY: ReadonlyArray<{ row: string; channels: readonly Chann
       'auth.acceptInvite',
       'account.changePassword',
       'account.setIdle',
+      'account.beginSecondFactor',
+      'account.confirmSecondFactor',
+      'account.turnOffSecondFactor',
       'setup.saveFirm',
       'setup.createFirstPartner',
       'setup.progress',
@@ -210,7 +213,8 @@ const OPEN_WHEN_READ_ONLY: ReadonlyArray<{ row: string; channels: readonly Chann
       'people.unlock',
       'people.resetPassword',
       'people.remove',
-      'people.setIdlePolicy'
+      'people.setIdlePolicy',
+      'people.turnOffSecondFactor'
     ]
   },
   { row: 'Firm details', channels: ['firm.update'] },

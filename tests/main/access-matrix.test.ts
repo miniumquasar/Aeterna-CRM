@@ -93,6 +93,10 @@ const ACCESS = {
   'account.get': 'no client data',
   'account.changePassword': 'no client data',
   'account.setIdle': 'no client data',
+  'account.secondFactor': 'no client data',
+  'account.beginSecondFactor': 'no client data', // the person's own secret, shown once
+  'account.confirmSecondFactor': 'no client data',
+  'account.turnOffSecondFactor': 'no client data',
   'people.list': 'no client data',
   'people.directory': 'no client data',
   'people.invite': 'no client data',
@@ -106,6 +110,7 @@ const ACCESS = {
   'people.removalCheck': 'no client data', // how many records name the person, in words
   'people.remove': 'no client data',
   'people.setIdlePolicy': 'no client data',
+  'people.turnOffSecondFactor': 'no client data',
   'firm.get': 'no client data',
   'firm.update': 'no client data',
   'setup.status': 'public',

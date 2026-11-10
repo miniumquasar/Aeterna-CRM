@@ -417,13 +417,13 @@ stateDiagram-v2
 
 ### 7.2 Writes that stay open while read-only
 
-57 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`). Reads are never gated.
+63 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`). Reads are never gated.
 
 | Group | Channels |
 |---|---|
 | Licence (how read-only ends) | `licence.activate`, `licence.chooseTrial` |
 | Sign-in, session, setup | `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.activity`, `auth.reauth`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `setup.progress`, `setup.finish` |
-| Your account, people, firm | `account.changePassword`, `account.setIdle`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.resetPassword`, `people.remove`, `people.setIdlePolicy`, `firm.update` |
+| Your account, people, firm | `account.changePassword`, `account.setIdle`, `account.beginSecondFactor`, `account.confirmSecondFactor`, `account.turnOffSecondFactor`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.resetPassword`, `people.remove`, `people.setIdlePolicy`, `people.turnOffSecondFactor`, `firm.update` |
 | Backups, restore, recovery, unlock | `backup.create`, `backup.test`, `backup.delete`, `backup.saveSettings`, `backup.chooseFolder`, `backup.restore`, `backup.restoreFile`, `backup.cancelRestore`, `backup.restartToRestore`, `recovery.savePdf`, `recovery.print`, `unlock.submit`, `unlock.quit` |
 | Exports and printing | `audit.exportCsv`, `risk.exportCsv`, `reports.exportPdf`, `import.saveReport`, `invoices.savePdf`, `invoices.print` |
 | Revealing sealed values (records the look) | `clients.reveal`, `aml.reveal`, `references.revealAuthorisationCode`, `vault.reveal` |

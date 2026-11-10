@@ -19,7 +19,15 @@ import { grantReauth, requireRecentReauth } from '../auth/reauth'
 import { authStatus, createFirstPartner, finishSetup } from '../auth/service'
 import { finishSession, registerIdleJob, resolveSession, sessionInfo, touchSession, trackWindowSession } from '../auth/sessions'
 import { recordSetupProgress, saveFirmDuringSetup, setupStatus } from '../auth/setup'
-import { completePasswordChangeWithSecondFactor, signInWithSecondFactor } from '../auth/totp'
+import {
+  beginSecondFactor,
+  completePasswordChangeWithSecondFactor,
+  confirmSecondFactor,
+  secondFactorStatus,
+  signInWithSecondFactor,
+  turnOffSecondFactor,
+  turnOffSecondFactorFor
+} from '../auth/totp'
 import type { Db } from '../db/connection'
 import { setSessionResolver, type HandlerContext } from './context'
 import { UserFacingError, isUserFacingError } from './errors'
@@ -143,6 +151,23 @@ export function registerAuthHandlers(): void {
 
   handle('account.setIdle', (req, ctx) => setOwnIdle(ctx.db, ctx.requireActor(), req, ctx.now()))
 
+  // The second factor at sign-in (src/main/auth/totp.ts): the secret leaves the main process only in beginSecondFactor's answer.
+  handle('account.secondFactor', (_req, ctx) => secondFactorStatus(ctx.db, ctx.requireActor()))
+
+  handle('account.beginSecondFactor', (_req, ctx) => {
+    const actor = ctx.requireActor()
+    requireRecentReauth(ctx, 'set up a second factor')
+    return beginSecondFactor(ctx.db, actor, ctx.now())
+  })
+
+  handle('account.confirmSecondFactor', (req, ctx) => confirmSecondFactor(ctx.db, ctx.requireActor(), ctx.session.id, req, ctx.now()))
+
+  handle('account.turnOffSecondFactor', (_req, ctx) => {
+    const actor = ctx.requireActor()
+    requireRecentReauth(ctx, 'turn off your second factor')
+    return turnOffSecondFactor(ctx.db, actor, ctx.now())
+  })
+
   // ── People (partners) ─────────────────────────────────────────────────────
   handle('people.list', (_req, ctx) => listPeople(ctx.db, ctx.actor, ctx.now()))
 
@@ -183,6 +208,13 @@ export function registerAuthHandlers(): void {
 
   handle('people.setIdlePolicy', (req, ctx) => {
     setIdlePolicy(ctx.db, ctx.actor, req, ctx.now())
+    return listPeople(ctx.db, ctx.actor, ctx.now())
+  })
+
+  handle('people.turnOffSecondFactor', (req, ctx) => {
+    partnerOnly(ctx.actor)
+    requireRecentReauth(ctx, 'turn off someone’s second factor')
+    turnOffSecondFactorFor(ctx.db, ctx.actor, req, ctx.now())
     return listPeople(ctx.db, ctx.actor, ctx.now())
   })
 
