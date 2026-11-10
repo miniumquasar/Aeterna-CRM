@@ -28,10 +28,24 @@ export interface AuthStatus {
 export interface SignInInput {
   username: string
   password: string
+  /**
+   * The code from the person's authenticator app, when their second factor
+   * is on: the screen sends the password again with it, after an answer
+   * that asked for it (SignInResult.secondFactor).
+   */
+  code?: string
 }
 
 /** A person whose password is temporary (a partner reset it): they choose a new one before anything else. */
 export interface PasswordChangeNeeded {
+  username: string
+  name: string
+  /** Their second factor is on, so choosing the new password asks for a code too. */
+  secondFactor?: boolean
+}
+
+/** The password was right and the person's second factor is on: the code is needed before a session starts. */
+export interface SecondFactorNeeded {
   username: string
   name: string
 }
@@ -42,6 +56,8 @@ export interface SignInResult extends AuthStatus {
    * the person chooses a new password with auth.completePasswordChange.
    */
   passwordChange?: PasswordChangeNeeded
+  /** Set when the password was right but a code from the authenticator app is needed. No session was started. */
+  secondFactor?: SecondFactorNeeded
 }
 
 export interface CompletePasswordChangeInput {
@@ -49,6 +65,8 @@ export interface CompletePasswordChangeInput {
   /** The temporary password the partner set. */
   currentPassword: string
   newPassword: string
+  /** The authenticator app's code, when the person's second factor is on. */
+  code?: string
 }
 
 export interface SignOutInput {
@@ -150,6 +168,30 @@ export interface ChangePasswordInput {
 export interface SetOwnIdleInput {
   /** One of IDLE_CHOICES no longer than the practice's setting, or null for the practice's. */
   minutes: number | null
+}
+
+// ── The second factor (an authenticator app's code at sign-in) ─────────────
+
+export interface SecondFactorStatus {
+  /** Set up and confirmed: signing in asks for a code. */
+  on: boolean
+  /** Set up but not confirmed with a first code yet. */
+  settingUp: boolean
+  turnedOnAt: string | null
+}
+
+/** A new second factor, before its first code. The secret is shown this once. */
+export interface SecondFactorSetup {
+  /** The secret to type into the app, in groups of four: 'ABCD EFGH …'. */
+  secret: string
+  /** The otpauth:// link the app reads from a QR code. */
+  otpauthUri: string
+  status: SecondFactorStatus
+}
+
+export interface SecondFactorCodeInput {
+  /** As typed: spaces don't matter. */
+  code: string
 }
 
 // ── People (partners) ───────────────────────────────────────────────────────
@@ -467,6 +509,23 @@ export const REAUTH_MINUTES = 5
  * The renderer asks for the password (components/session/reauth.ts) and tries again.
  */
 export const REAUTH_REQUIRED_FIELD = 'reauth'
+
+/** The second factor's codes: TOTP (RFC 6238), six digits, a new one every 30 seconds. */
+export const TOTP_DIGITS = 6
+export const TOTP_PERIOD_SECONDS = 30
+/** The name the authenticator app shows beside the code. */
+export const TOTP_ISSUER = 'AETERNA CRM'
+
+/** A code as typed → its six digits, or null when it can't be one ('123 456' → '123456'). */
+export function normaliseTotpCode(raw: string): string | null {
+  const code = raw.replace(/[\s-]+/g, '')
+  return new RegExp(`^\\d{${TOTP_DIGITS}}$`).test(code) ? code : null
+}
+
+/** A base32 secret in groups of four, for typing into an app: 'ABCDEFGH' → 'ABCD EFGH'. */
+export function formatTotpSecret(secret: string): string {
+  return secret.match(/.{1,4}/g)?.join(' ') ?? secret
+}
 
 export const INVITE_EXPIRY_CHOICES = [1, 3, 7, 14, 30] as const
 export const DEFAULT_INVITE_DAYS = 7
