@@ -1,13 +1,14 @@
 /**
  * After signing in with a temporary password (a partner reset it): the
- * person chooses their own before anything else, then is signed in. Owned
- * by the auth domain.
+ * person chooses their own before anything else, then is signed in. When
+ * their second factor is on, the authenticator app's code goes with it.
+ * Owned by the auth domain.
  */
 import { useState } from 'react'
 import { ArrowLeft, KeyRound } from 'lucide-react'
-import { MIN_PASSWORD_LENGTH, passwordProblem, type PasswordChangeNeeded } from '@shared/contracts/auth'
+import { MIN_PASSWORD_LENGTH, normaliseTotpCode, passwordProblem, TOTP_DIGITS, type PasswordChangeNeeded } from '@shared/contracts/auth'
 import { PasswordField } from '@renderer/components/session/PasswordField'
-import { GlassButton } from '@renderer/components/ui'
+import { Field, GlassButton, TextInput } from '@renderer/components/ui'
 import { useApiMutation } from '@renderer/lib/api'
 import { rememberUsername, setSignOutNotice } from '@renderer/stores/session'
 import { AuthCard, AuthNotice } from './AuthLayout'
@@ -15,7 +16,8 @@ import { AuthCard, AuthNotice } from './AuthLayout'
 export function NewPasswordForm({ person, currentPassword, onBack }: { person: PasswordChangeNeeded; currentPassword: string; onBack: () => void }): JSX.Element {
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
-  const [errors, setErrors] = useState<{ password?: string; again?: string; form?: string }>({})
+  const [code, setCode] = useState('')
+  const [errors, setErrors] = useState<{ password?: string; again?: string; code?: string; form?: string }>({})
   const context = { username: person.username, name: person.name }
   const change = useApiMutation('auth.completePasswordChange', {
     invalidates: ['auth.status'],
@@ -23,7 +25,10 @@ export function NewPasswordForm({ person, currentPassword, onBack }: { person: P
       rememberUsername(person.username)
       setSignOutNotice(null)
     },
-    onError: (err) => setErrors(err.field === 'newPassword' ? { password: err.message } : { form: err.message })
+    onError: (err) => {
+      if (err.field === 'code') setCode('')
+      setErrors(err.field === 'newPassword' ? { password: err.message } : err.field === 'code' ? { code: err.message } : { form: err.message })
+    }
   })
 
   const submit = (): void => {
@@ -31,8 +36,10 @@ export function NewPasswordForm({ person, currentPassword, onBack }: { person: P
     const problem = passwordProblem(password, context)
     if (problem) found.password = problem
     else if (password !== again) found.again = 'The two passwords don’t match.'
+    const typed = person.secondFactor ? normaliseTotpCode(code) : null
+    if (person.secondFactor && !typed) found.code = `Enter the ${TOTP_DIGITS}-digit code your authenticator app shows.`
     setErrors(found)
-    if (Object.keys(found).length === 0) change.mutate({ username: person.username, currentPassword, newPassword: password })
+    if (Object.keys(found).length === 0) change.mutate({ username: person.username, currentPassword, newPassword: password, ...(typed ? { code: typed } : {}) })
   }
 
   return (
@@ -67,6 +74,11 @@ export function NewPasswordForm({ person, currentPassword, onBack }: { person: P
           testId="new-password"
         />
         <PasswordField label="New password again" value={again} onChange={setAgain} autoComplete="new-password" error={errors.again} testId="new-password-again" />
+        {person.secondFactor && (
+          <Field label="Code from your authenticator app" hint={`Your second factor is on: the ${TOTP_DIGITS}-digit code it shows for AETERNA CRM.`} error={errors.code}>
+            <TextInput value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={TOTP_DIGITS + 2} data-testid="new-password-code" />
+          </Field>
+        )}
         {errors.form && (
           <AuthNotice alert tone="danger" icon={KeyRound}>
             {errors.form}

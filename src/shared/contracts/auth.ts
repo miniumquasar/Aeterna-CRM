@@ -408,6 +408,14 @@ export interface AuthContract {
   'account.get': ChannelSpec<void, Account>
   'account.changePassword': ChannelSpec<ChangePasswordInput, Account>
   'account.setIdle': ChannelSpec<SetOwnIdleInput, Account>
+  /** Whether the person's second factor at sign-in is on, or being set up. */
+  'account.secondFactor': ChannelSpec<void, SecondFactorStatus>
+  /** Starts setting up the second factor: a new secret, shown this once. Needs the password confirmed (auth.reauth). */
+  'account.beginSecondFactor': ChannelSpec<void, SecondFactorSetup>
+  /** The first code from the authenticator app turns the second factor on. */
+  'account.confirmSecondFactor': ChannelSpec<SecondFactorCodeInput, SecondFactorStatus>
+  /** Turns the person's own second factor off, or stops a setup. Needs the password confirmed (auth.reauth). */
+  'account.turnOffSecondFactor': ChannelSpec<void, SecondFactorStatus>
 
   'people.list': ChannelSpec<void, PeopleOverview>
   /** Active people by name, for choosing who does something (any signed-in person). */
@@ -424,6 +432,8 @@ export interface AuthContract {
   'people.removalCheck': ChannelSpec<PersonIdInput, RemovalCheck>
   'people.remove': ChannelSpec<PersonIdInput, PeopleOverview>
   'people.setIdlePolicy': ChannelSpec<SetIdlePolicyInput, PeopleOverview>
+  /** A partner turns off someone's second factor (a lost phone). Needs the partner's password confirmed (auth.reauth). */
+  'people.turnOffSecondFactor': ChannelSpec<PersonIdInput, PeopleOverview>
 
   'firm.get': ChannelSpec<void, FirmView>
   'firm.update': ChannelSpec<FirmInput, FirmView>
@@ -455,6 +465,10 @@ export const authChannels = {
   'account.get': { kind: 'read' },
   'account.changePassword': { kind: 'write', allowWhenReadOnly: true },
   'account.setIdle': { kind: 'write', allowWhenReadOnly: true },
+  'account.secondFactor': { kind: 'read' },
+  'account.beginSecondFactor': { kind: 'write', allowWhenReadOnly: true },
+  'account.confirmSecondFactor': { kind: 'write', allowWhenReadOnly: true },
+  'account.turnOffSecondFactor': { kind: 'write', allowWhenReadOnly: true },
 
   'people.list': { kind: 'read' },
   'people.directory': { kind: 'read' },
@@ -469,6 +483,7 @@ export const authChannels = {
   'people.removalCheck': { kind: 'read' },
   'people.remove': { kind: 'write', allowWhenReadOnly: true },
   'people.setIdlePolicy': { kind: 'write', allowWhenReadOnly: true },
+  'people.turnOffSecondFactor': { kind: 'write', allowWhenReadOnly: true },
 
   'firm.get': { kind: 'read' },
   'firm.update': { kind: 'write', allowWhenReadOnly: true },

@@ -336,6 +336,9 @@ stateDiagram-v2
 | Why signed out | `idle`: "You were signed out after {n} without use. Sign in to carry on."; `locked`: "You were signed out after too many wrong passwords, and the account is locked. A partner can unlock it in Settings → People."; `access_removed`: "You were signed out because your access was turned off."; `expired`: "Your session ended. Sign in again to carry on." | current |
 | Forgotten your password? | Toggles "Ask a partner at your practice to set a temporary password for you in Settings → People. …" | current |
 | Temporary password | `auth.signIn` returns `passwordChange` → `NewPasswordForm` → `auth.completePasswordChange` | current |
+| Second factor (C13.5c, P8.95c) | When the person's second factor is on, `auth.signIn` returns `secondFactor` and starts no session → "Enter your code" card (the person's name as eyebrow; one *Code* box, `TOTP_DIGITS` = 6 digits; "Lost your phone? A partner can turn your second factor off in Settings → People.") → `auth.signIn` again with the password and the code (`useSecondFactorSignIn`, `screens/security/useTotpSetup.ts`). A wrong or used code is shown under the box; the lock counts wrong codes like wrong passwords, and `locked` or `forbidden` shows the notice and stops the step. *Back to the sign-in page* returns to the password | current |
+| Second factor with a temporary password | `passwordChange.secondFactor` set → `NewPasswordForm` asks for the code too (*Code from your authenticator app*, under the new password), sent as `auth.completePasswordChange`'s `code`; a wrong code is shown under its box (P8.95h) | current |
+| Setting up the second factor | Settings → Your sign-in, *Second factor at sign-in* (`TotpSetupView`, drawn from `useTotpSetup`): Off / Being set up / On badge; *Set up a second factor* (`account.beginSecondFactor`, password confirmed) shows the key once, in groups of four, with *Copy setup link* (the `otpauth://` link; no QR code yet); the first code turns it on (`account.confirmSecondFactor`); *Cancel*, *Stop setting up* and *Turn off* (asks first when on) call `account.turnOffSecondFactor`, password confirmed | current (P8.95c, P8.95h) |
 | Invitation | `auth.checkInvite` → "Welcome, {first name}" → `auth.acceptInvite` | current |
 
 ### 6.2 Sign-out paths
@@ -417,13 +420,13 @@ stateDiagram-v2
 
 ### 7.2 Writes that stay open while read-only
 
-57 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`). Reads are never gated.
+63 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`). Reads are never gated.
 
 | Group | Channels |
 |---|---|
 | Licence (how read-only ends) | `licence.activate`, `licence.chooseTrial` |
 | Sign-in, session, setup | `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.activity`, `auth.reauth`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `setup.progress`, `setup.finish` |
-| Your account, people, firm | `account.changePassword`, `account.setIdle`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.resetPassword`, `people.remove`, `people.setIdlePolicy`, `firm.update` |
+| Your account, people, firm | `account.changePassword`, `account.setIdle`, `account.beginSecondFactor`, `account.confirmSecondFactor`, `account.turnOffSecondFactor`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.resetPassword`, `people.remove`, `people.setIdlePolicy`, `people.turnOffSecondFactor`, `firm.update` |
 | Backups, restore, recovery, unlock | `backup.create`, `backup.test`, `backup.delete`, `backup.saveSettings`, `backup.chooseFolder`, `backup.restore`, `backup.restoreFile`, `backup.cancelRestore`, `backup.restartToRestore`, `recovery.savePdf`, `recovery.print`, `unlock.submit`, `unlock.quit` |
 | Exports and printing | `audit.exportCsv`, `risk.exportCsv`, `reports.exportPdf`, `import.saveReport`, `invoices.savePdf`, `invoices.print` |
 | Revealing sealed values (records the look) | `clients.reveal`, `aml.reveal`, `references.revealAuthorisationCode`, `vault.reveal` |
