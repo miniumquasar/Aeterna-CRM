@@ -64,6 +64,16 @@ function bridge(table: Record<string, Answer> = {}, role: Role = 'partner'): Ret
   })
 }
 
+/** Waits out the loading card, then holds that nothing at all is drawn. */
+async function settledToNothing(container: HTMLElement): Promise<void> {
+  await waitFor(() => expect(container.querySelector('[data-testid="hmrc-sandbox-tools"]')).toBeNull())
+  // Give any late answer the chance to draw something.
+  await new Promise((r) => setTimeout(r, 20))
+  expect(container.querySelector('[data-testid="hmrc-sandbox-tools"]')).toBeNull()
+  expect(screen.queryByText('Sandbox tools')).toBeNull()
+  expect(container.innerHTML).toBe('')
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllEnvs()
@@ -97,17 +107,21 @@ describe('the HMRC sandbox tools: development builds only', () => {
     expect(await screen.findByTestId('hmrc-sandbox-scenario')).toBeTruthy()
   })
 
-  it('is a partner’s: a manager is told so and no sandbox channel is called', async () => {
+  it('is a partner’s: for a manager it draws nothing, gives no reason and calls no sandbox channel', async () => {
     const b = bridge({}, 'manager')
-    renderWithApp(<Tools development />)
-    expect(await screen.findByText('A partner uses the sandbox tools.')).toBeTruthy()
+    const { container } = renderWithApp(<Tools development />)
+    await waitFor(() => expect(b.calls.some((c) => c.channel === 'auth.status')).toBe(true))
+    await settledToNothing(container)
+    expect(screen.queryByText('A partner uses the sandbox tools.')).toBeNull()
     expect(HMRC_CHANNELS(b)).toEqual([])
   })
 
-  it('works only against the sandbox: on the live service it says so and calls no sandbox channel', async () => {
+  it('works only against the sandbox: on the live service it draws nothing, gives no reason and calls no sandbox channel', async () => {
     const b = bridge({ 'hmrcConnection.status': () => ok(status({ environment: 'production' })) })
-    renderWithApp(<Tools development />)
-    expect(await screen.findByText('On HMRC’s live service')).toBeTruthy()
+    const { container } = renderWithApp(<Tools development />)
+    await waitFor(() => expect(b.calls.some((c) => c.channel === 'hmrcConnection.status')).toBe(true))
+    await settledToNothing(container)
+    expect(screen.queryByText('On HMRC’s live service')).toBeNull()
     expect(HMRC_CHANNELS(b).filter((c) => c.startsWith('hmrcSandbox.'))).toEqual([])
   })
 
@@ -255,20 +269,31 @@ describe('the sandbox tools in Settings → HMRC', () => {
     await waitFor(() => expect(sandboxCalls(b)).toEqual(expect.arrayContaining(['hmrcSandbox.scenario', 'hmrcSandbox.services'])))
   })
 
-  it('doesn’t show the tools to a manager, and calls no sandbox channel', async () => {
+  it('draws nothing of the tools for a manager, and calls no sandbox channel', async () => {
     const b = section({ role: 'manager' })
     renderWithApp(<HmrcSection />)
     expect(await screen.findByTestId('hmrc-api-log')).toBeTruthy()
-    expect(await screen.findByText('A partner uses the sandbox tools.')).toBeTruthy()
+    await waitFor(() => expect(b.calls.some((c) => c.channel === 'auth.status')).toBe(true))
+    await waitFor(() => expect(screen.queryByTestId('hmrc-sandbox-tools')).toBeNull())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('hmrc-sandbox-tools')).toBeNull()
+    expect(screen.queryByText('Sandbox tools')).toBeNull()
+    expect(screen.queryByText('A partner uses the sandbox tools.')).toBeNull()
     expect(screen.queryByTestId('hmrc-sandbox-scenario')).toBeNull()
     expect(screen.queryByTestId('hmrc-sandbox-invitation-id')).toBeNull()
     expect(sandboxCalls(b)).toEqual([])
   })
 
-  it('doesn’t show the tools against HMRC’s live service, and calls no sandbox channel', async () => {
+  it('draws nothing of the tools against HMRC’s live service, and calls no sandbox channel', async () => {
     const b = section({ environment: 'production' })
     renderWithApp(<HmrcSection />)
-    expect(await screen.findByText('On HMRC’s live service')).toBeTruthy()
+    expect(await screen.findByTestId('hmrc-api-log')).toBeTruthy()
+    await waitFor(() => expect(b.calls.some((c) => c.channel === 'hmrcConnection.status')).toBe(true))
+    await waitFor(() => expect(screen.queryByTestId('hmrc-sandbox-tools')).toBeNull())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('hmrc-sandbox-tools')).toBeNull()
+    expect(screen.queryByText('Sandbox tools')).toBeNull()
+    expect(screen.queryByText('On HMRC’s live service')).toBeNull()
     expect(screen.queryByTestId('hmrc-sandbox-scenario')).toBeNull()
     expect(screen.queryByTestId('hmrc-sandbox-invitation-id')).toBeNull()
     expect(sandboxCalls(b)).toEqual([])
