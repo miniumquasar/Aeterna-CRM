@@ -8,9 +8,10 @@
  * (CLAUDE.md, State Separation): everything it shows and does comes from
  * useHmrcReport().
  */
-import { CircleCheck, RefreshCw, TriangleAlert } from 'lucide-react'
+import { CircleCheck, RefreshCw, RefreshCcw, TriangleAlert } from 'lucide-react'
 import type { HmrcInvariantFindingInfo, HmrcSyncReportInfo } from '@shared/contracts/hmrc'
 import { COVERAGE_ORIGIN_LABELS } from '@shared/contracts/compliance'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { EmptyState, GlassBadge, GlassButton, GlassCard, Loading, LoadProblem } from '@renderer/components/ui'
 import { formatCount, formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { HMRC_COUNT_LABELS, type HmrcMissingClient, type HmrcReportReady, type HmrcReportState } from './useHmrcReport'
@@ -91,6 +92,23 @@ function Checks({ report }: { report: HmrcSyncReportInfo }): JSX.Element {
   )
 }
 
+function SyncNow({ r }: { r: HmrcReportReady }): JSX.Element | null {
+  const s = r.syncNow
+  if (s === null) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="hmrc-sync-now">
+      <WriteButton size="sm" variant="secondary" icon={RefreshCcw} onClick={s.run} disabled={s.running} loading={s.running}>
+        Sync every client now
+      </WriteButton>
+      {s.running && (
+        <span className="text-[13px] text-fg-muted" role="status" data-testid="hmrc-sync-now-progress">
+          {s.progress ? `Asking HMRC: ${formatCount(s.progress.done)} of ${plural(s.progress.total, 'client')}…` : 'Asking HMRC…'}
+        </span>
+      )}
+    </div>
+  )
+}
+
 function Report({ r }: { r: HmrcReportReady }): JSX.Element {
   const report = r.report
   return (
@@ -108,12 +126,18 @@ function Report({ r }: { r: HmrcReportReady }): JSX.Element {
       data-testid="hmrc-report-run"
     >
       {report === null ? (
-        <EmptyState size="sm" title="No sync has finished yet" body="The report shows here once HMRC has been asked about every client due." />
+        <div className="flex flex-col gap-3">
+          <EmptyState size="sm" title="No sync has finished yet" body="The report shows here once HMRC has been asked about every client due." />
+          <SyncNow r={r} />
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <p className="text-[13px] text-fg" data-testid="hmrc-report-status-line">
-            {report.statusLine}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[13px] text-fg" data-testid="hmrc-report-status-line">
+              {report.statusLine}
+            </p>
+            <SyncNow r={r} />
+          </div>
           {report.stopReason && <p className="text-[13px] text-warning">Stopped: {report.stopReason}</p>}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-4" aria-label="What the sync did">
             {HMRC_COUNT_LABELS.map(({ key, label }) => (
