@@ -13,9 +13,10 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CivilDate } from '@shared/domain/dates'
 import type { HmrcClientItsa } from '@shared/contracts/hmrc'
+import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
 import { IncomeTaxView } from '@renderer/screens/hmrc/itsa/IncomeTaxView'
 import { itsaAgentChip, itsaPointsLine, useIncomeTax } from '@renderer/screens/hmrc/itsa/useIncomeTax'
-import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
+import { callsTo, client, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 const SEEN = '2026-11-09T10:15:00.000Z'
 const DISCLAIMER =
@@ -253,6 +254,35 @@ describe('the Income Tax section', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: /try again/i }))
     await screen.findByTestId('client-itsa')
     await waitFor(() => expect(callsTo(b, 'hmrcItsa.client').length).toBe(2))
+  })
+})
+
+describe('the client’s HMRC tab', () => {
+  it('draws the Income Tax section after the VAT section, for a main agent', async () => {
+    installBridge({
+      'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+      'clients.get': () => ok(client()),
+      'hmrcItsa.client': () => ok(itsa())
+    })
+    renderWithApp(<ClientHmrcTab clientId={1} />)
+    const section = await screen.findByTestId('client-itsa')
+    const vat = screen.getByTestId('client-vat')
+    expect(vat.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('client-itsa-disclaimer').textContent).toBe(DISCLAIMER)
+    expect(screen.queryByTestId('client-itsa-agent-chip')).toBeNull()
+  })
+
+  it('draws it with the Supporting agent chip and without the main agent’s parts, for a supporting agent', async () => {
+    installBridge({
+      'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+      'clients.get': () => ok(client()),
+      'hmrcItsa.client': () => ok(itsa(SUPPORTING))
+    })
+    renderWithApp(<ClientHmrcTab clientId={1} />)
+    await screen.findByTestId('client-itsa')
+    expect(screen.getByTestId('client-itsa-agent-chip').textContent).toBe('Supporting agent')
+    expect(screen.queryByTestId('client-itsa-estimate')).toBeNull()
+    expect(screen.queryByTestId('client-itsa-account')).toBeNull()
   })
 })
 
