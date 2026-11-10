@@ -145,6 +145,38 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     ])
   })
 
+  it('carries the London day HMRC stopped listing an obligation, and null for one it lists (P8.59d)', () => {
+    fed(alder, VRN_A)
+    // Gone at 23:30 on 7 November and 00:30 on the 8th (UTC): London is on GMT then, so the 7th and the 8th.
+    p.db.prepare("UPDATE vat_obligations SET last_seen_at = '2026-11-07T23:30:00.000Z', gone_since = '2026-11-07T23:30:00.000Z' WHERE period_key = '26A3'").run()
+    p.db.prepare("UPDATE vat_obligations SET first_seen_at = '2026-11-01T09:00:00.000Z', last_seen_at = '2026-11-08T00:30:00.000Z', gone_since = '2026-11-08T00:30:00.000Z' WHERE period_key = '26A4'").run()
+    const vat = facts([alder]).get(alder)?.hmrc?.vat
+    expect(vat?.obligations.map((o) => [o.end, o.goneSince])).toEqual([['2026-06-30', null]])
+    expect(vat?.gone?.map((o) => [o.end, o.status, o.goneSince])).toEqual([
+      ['2026-09-30', 'open', '2026-11-07'],
+      ['2026-12-31', 'open', '2026-11-08']
+    ])
+    // Listed again: back in the obligations, its day cleared, and no gone list.
+    p.db.prepare('UPDATE vat_obligations SET gone_since = NULL').run()
+    const back = facts([alder]).get(alder)?.hmrc?.vat
+    expect(back?.obligations.map((o) => [o.end, o.goneSince])).toEqual([
+      ['2026-06-30', null],
+      ['2026-09-30', null],
+      ['2026-12-31', null]
+    ])
+    expect(back).not.toHaveProperty('gone')
+  })
+
+  it('keeps a stopped feed’s gone obligations with their day', () => {
+    fed(alder, VRN_A)
+    regenerate(alder)
+    p.db.prepare("UPDATE vat_obligations SET gone_since = '2026-11-08T10:00:00.000Z' WHERE period_key = '26A4'").run()
+    mode('off')
+    const vat = facts([alder]).get(alder)?.hmrc?.vat
+    expect(vat?.state).toBe('stopped')
+    expect(vat?.gone?.map((o) => [o.end, o.goneSince])).toEqual([['2026-12-31', '2026-11-08']])
+  })
+
   it('gives no window for half a pair, or for a refusal', () => {
     fed(alder, VRN_A)
     p.db.prepare("DELETE FROM hmrc_snapshots WHERE window_from IS NULL").run()

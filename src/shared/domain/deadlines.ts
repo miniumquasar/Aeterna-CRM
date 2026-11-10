@@ -430,6 +430,13 @@ export interface HmrcObligation {
   /** The day HMRC received the return, when fulfilled. */
   received: CivilDate | null
   marker?: 'final' | 'outside' | null
+  /**
+   * The London day HMRC stopped listing it inside a window fetched in full
+   * (`gone_since`), or null while HMRC lists it. Only the feed's `gone`
+   * list carries a day; `obligations` holds the ones HMRC lists (07 §27.4,
+   * *HMRC stops listing an obligation*; P8.59d).
+   */
+  goneSince?: CivilDate | null
 }
 
 export interface HmrcFeed {
@@ -437,6 +444,12 @@ export interface HmrcFeed {
   /** The window fetched in full in one accepted run; null means never remove anything for lack of an obligation. */
   complete: DateRange | null
   obligations: readonly HmrcObligation[]
+  /**
+   * The obligations HMRC listed before and no longer lists, each with its
+   * `goneSince`: never a deadline and never in `obligations`; only so a flag
+   * can name the day (07 §27.4: "(since 8 Nov)"). Left out, none are known.
+   */
+  gone?: readonly HmrcObligation[]
   /**
    * The London day of the client's last good sync: a day, not a timestamp,
    * so the facts stay pure. A frozen feed's open rows name it in their basis
@@ -467,8 +480,10 @@ export interface HmrcItsaObligation extends HmrcObligation {
 }
 
 /** HMRC's Income Tax feed for a client (07 §27.3, §27.4): the obligations, the status per tax year and the agent type. */
-export interface HmrcItsaFeed extends Omit<HmrcFeed, 'obligations'> {
+export interface HmrcItsaFeed extends Omit<HmrcFeed, 'obligations' | 'gone'> {
   obligations: readonly HmrcItsaObligation[]
+  /** As HmrcFeed's: the Income Tax obligations HMRC no longer lists, each with its `goneSince`. */
+  gone?: readonly HmrcItsaObligation[]
   /** HMRC's status for each tax year it gave one; a year left out is one HMRC has said nothing about. */
   statuses: ReadonlyArray<{ taxYear: string; status: ItsaYearStatus }>
   /** The practice's authorisation: a supporting agent's Self Assessment return is filed by the client's main agent. */

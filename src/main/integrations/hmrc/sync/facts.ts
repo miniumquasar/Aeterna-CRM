@@ -33,6 +33,13 @@
  *                       gone, and the window fetched in full when the
  *                       accepted pair (open and the windowed fetch) is there
  *                       (null otherwise, or for a refusal: never remove).
+ *         gone          the obligations HMRC listed before and no longer
+ *                       lists (`gone_since` set) go in the feed's `gone`
+ *                       (left out when there are none), each with
+ *                       `goneSince`, the London day of `gone_since`; never
+ *                       in `obligations`, whose `goneSince` is null. Only so
+ *                       the withdrawn flag can name the day (07 §27.4;
+ *                       P8.59d). Income Tax the same.
  *         stopped       a client not fed now that has rows HMRC made
  *                       (rule `vat.hmrc@…`) gets its last accepted
  *                       obligations with state `stopped` and no window, so
@@ -581,7 +588,7 @@ interface RelationshipFacts {
 }
 
 /** A VAT obligation as vatFeeds reads it, its status narrowed to its values. */
-type ObligationRow = Pick<VatObligationsRow, 'client_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on' | 'period_key'> & {
+type ObligationRow = Pick<VatObligationsRow, 'client_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on' | 'period_key' | 'gone_since'> & {
   status: VatObligationsRow['status'] & ('open' | 'fulfilled')
 }
 
@@ -604,8 +611,21 @@ function obligationOf(r: ObligationRow): HmrcObligation {
     due: r.due_date as CivilDate,
     status: r.status,
     received: r.status === 'fulfilled' ? ((r.received_on as CivilDate | null) ?? null) : null,
-    marker: r.period_key === '9999' ? 'final' : r.period_key === '0000' ? 'outside' : null
+    marker: r.period_key === '9999' ? 'final' : r.period_key === '0000' ? 'outside' : null,
+    goneSince: goneDay(r.gone_since)
   }
+}
+
+/** The London day HMRC stopped listing an obligation (`gone_since`, an instant), or null while it lists it (P8.59d). */
+function goneDay(goneSince: string | null): CivilDate | null {
+  return goneSince === null ? null : instantToLondonDate(goneSince)
+}
+
+/** A client's obligations split into the ones HMRC lists and the ones it no longer lists (`gone`, kept only when there are any). */
+function listedAndGone<T extends HmrcObligation>(all: readonly T[]): { obligations: T[]; gone?: T[] } {
+  const obligations = all.filter((o) => o.goneSince === null)
+  const gone = all.filter((o) => o.goneSince !== null)
+  return gone.length > 0 ? { obligations, gone } : { obligations }
 }
 
 /** HMRC's obligations for these clients, as the deadline rules take them, by client id (see the header). */
@@ -681,8 +701,8 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
   const obligations = byClient(
     db
       .prepare(
-        `SELECT client_id, period_start, period_end, due_date, status, received_on, period_key FROM vat_obligations
-         WHERE environment = ? AND gone_since IS NULL AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start`
+        `SELECT client_id, period_start, period_end, due_date, status, received_on, period_key, gone_since FROM vat_obligations
+         WHERE environment = ? AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start`
       )
       .all(environment, ids) as ObligationRow[],
     obligationOf
@@ -692,7 +712,8 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
       (r) => r.client_id
     )
   )
-  if (obligations.size === 0 && fedBefore.size === 0) return out
+  // A client whose obligations are all gone counts as one HMRC returned nothing for, as before P8.59d.
+  if (![...obligations.values()].some((l) => l.some((o) => o.goneSince === null)) && fedBefore.size === 0) return out
 
   // The window fetched in full: the accepted windowed fetch, when the accepted open half is there too (store.ts).
   const complete = new Map<number, { from: CivilDate; to: CivilDate }>()
@@ -720,7 +741,7 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
   const asAtOf = asAtDays(c, 'MTD-VAT', OBLIGATIONS_PATH)
 
   for (const clientId of new Set(clientIds)) {
-    const list = obligations.get(clientId) ?? []
+    const list = listedAndGone(obligations.get(clientId) ?? [])
     let feed: HmrcFeed | null = null
     const fp = numbers.get(clientId) ?? null
     if (mode !== 'off' && fp !== null && confirmed[identityKey(environment, clientId)] === fp && filesFor(groups, filers, fp, clientId)) {
@@ -728,9 +749,9 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
       const rows = (relationships.get(clientId) ?? []).filter((r) => r.identifier_fp === fp && r.identity_confirmed_at !== null && (mode === 'all' || onPilot(clientId, r)))
       const row = rows.find((r) => r.state === 'ok') ?? rows.find((r) => FEED_STATE_OF[r.state] !== undefined)
       const state = row ? FEED_STATE_OF[row.state] : undefined
-      if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, obligations: list, asAt: asAtOf(clientId) }
+      if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, ...list, asAt: asAtOf(clientId) }
     }
-    if (feed === null && fedBefore.has(clientId)) feed = { state: 'stopped', complete: null, obligations: list, asAt: asAtOf(clientId) }
+    if (feed === null && fedBefore.has(clientId)) feed = { state: 'stopped', complete: null, ...list, asAt: asAtOf(clientId) }
     if (feed !== null) out.set(clientId, feed)
   }
   return out
@@ -750,7 +771,7 @@ function relationshipsOf(c: Ctx, service: HmrcService): Map<number, Relationship
 }
 
 /** An Income Tax obligation as itsaFeeds reads it, its kind and status narrowed to their values. */
-type ItsaObligationRow = Pick<ItsaObligationsRow, 'client_id' | 'tax_year' | 'business_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on'> & {
+type ItsaObligationRow = Pick<ItsaObligationsRow, 'client_id' | 'tax_year' | 'business_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on' | 'gone_since'> & {
   kind: ItsaObligationsRow['kind'] & ('quarterly' | 'tax_return')
   status: ItsaObligationsRow['status'] & ('open' | 'fulfilled')
 }
@@ -765,7 +786,8 @@ function itsaObligationOf(r: ItsaObligationRow): HmrcItsaObligation {
     end: r.period_end as CivilDate,
     due: r.due_date as CivilDate,
     status: r.status,
-    received: r.status === 'fulfilled' ? ((r.received_on as CivilDate | null) ?? null) : null
+    received: r.status === 'fulfilled' ? ((r.received_on as CivilDate | null) ?? null) : null,
+    goneSince: goneDay(r.gone_since)
   }
 }
 
@@ -796,8 +818,8 @@ function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFe
   const obligations = byClient(
     db
       .prepare(
-        `SELECT client_id, kind, tax_year, business_id, period_start, period_end, due_date, status, received_on FROM itsa_obligations
-         WHERE environment = ? AND gone_since IS NULL AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start, kind, business_id`
+        `SELECT client_id, kind, tax_year, business_id, period_start, period_end, due_date, status, received_on, gone_since FROM itsa_obligations
+         WHERE environment = ? AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start, kind, business_id`
       )
       .all(environment, ids) as ItsaObligationRow[],
     itsaObligationOf
@@ -849,7 +871,7 @@ function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFe
     if (state === undefined && !fedBefore.has(clientId)) continue
     // An agent type HMRC has not confirmed reads as supporting, as the sync reads it.
     const agentType = (row ?? own.find((r) => r.agent_type !== null))?.agent_type === 'main' ? 'main' : 'supporting'
-    const base = { obligations: obligations.get(clientId) ?? [], statuses: statuses.get(clientId) ?? [], agentType, asAt: asAtOf(clientId) } as const
+    const base = { ...listedAndGone(obligations.get(clientId) ?? []), statuses: statuses.get(clientId) ?? [], agentType, asAt: asAtOf(clientId) } as const
     out.set(clientId, state !== undefined ? { ...base, state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null } : { ...base, state: 'stopped', complete: null })
   }
   return out
