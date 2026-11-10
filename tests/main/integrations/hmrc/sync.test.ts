@@ -9,31 +9,43 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { recordChange } from '../../../../src/main/access/audit'
 import { openDatabase, type Db } from '../../../../src/main/db/connection'
 import { migrate } from '../../../../src/main/db/migrate'
 import { MIGRATIONS } from '../../../../src/main/db/migrations'
+import { regenerateDeadlines } from '../../../../src/main/records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH } from '../../../../src/main/integrations/hmrc/apis/vat'
 import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
 import { HmrcCallError, HmrcClient } from '../../../../src/main/integrations/hmrc/http/client'
+import { HmrcError } from '../../../../src/main/integrations/hmrc/http/errors'
 import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import { STALE_HEARTBEAT_MS, getRun, lastGoodSync } from '../../../../src/main/integrations/hmrc/sync/ledger'
+import { FACT_KEYS, vatFingerprint } from '../../../../src/main/integrations/hmrc/sync/facts'
+import { setSetting } from '../../../../src/main/db/settings'
 import {
   BUSY_MESSAGE,
   CLOCK_MESSAGE,
+  CONNECTOR_GONE_MESSAGE,
+  RECEIPT_MISSING_KIND,
   CLOCK_WARNING,
   HEALTH_KIND,
   LEASE_MESSAGE,
   READ_ONLY_MESSAGE,
   RECONNECT_MESSAGE,
+  REFUSAL_ISSUES,
   REJECTED_KIND,
   databaseHealth,
   dueClients,
   hmrcSyncFetch,
   dryRun,
   plannedCalls,
+  refusalIssueKey,
   rejectedIssueKey,
   rejectedIssueTitle,
+  receiptMissingIssueKey,
+  receiptMissingTitle,
+  restoredBackupDay,
   runLook,
   type SyncDeps,
   type SyncRequest,
@@ -682,6 +694,142 @@ describe('§28: an answer that can’t be read (P8.58b)', () => {
   })
 })
 
+describe('HMRC refusing the VAT number (P8.65e; 07 §27.4, §29.9)', () => {
+  const DAY = 86_400_000
+  const insolvent = new HmrcCallError('failed', 'HMRC refused the request.', { hmrc: new HmrcError({ status: 403, code: 'RULE_INSOLVENT_TRADER' }) })
+
+  /** HMRC's answers, the obligations refused as an insolvent trader or held for no VAT record (a 404, *nothing held*). */
+  const refusing =
+    (refusal: 'insolvent' | 'not_found') =>
+    async (r: SyncRequest): Promise<SyncResponse> => {
+      calls.push(r)
+      clock += 200
+      if (r.endpoint === OBLIGATIONS_PATH) {
+        if (refusal === 'insolvent') throw insolvent
+        return { body: 'null' }
+      }
+      return answer(r)
+    }
+  const refusalIssues = (id: number): Array<{ dedupe_key: string; kind: string; status: string }> =>
+    db.prepare("SELECT dedupe_key, kind, status FROM data_issues WHERE client_id = ? AND kind IN ('hmrc_insolvent', 'hmrc_not_found') ORDER BY id").all(id) as Array<{
+      dedupe_key: string
+      kind: string
+      status: string
+    }>
+  const deadlines = (id: number): unknown[] => db.prepare('SELECT id, kind, period_end, due_date, status FROM deadlines WHERE client_id = ? ORDER BY id').all(id)
+
+  it.each(['insolvent', 'not_found'] as const)('%s: one issue, kept open over two looks with the deadlines unchanged, then resolved once HMRC answers again', async (refusal) => {
+    clients = addVatClients(1)
+    const [a] = clients
+    await runLook(deps(), { trigger: 'startup' })
+    const before = deadlines(a)
+    expect(refusalIssues(a)).toEqual([])
+
+    for (let k = 0; k < 2; k++) {
+      clock += DAY
+      await runLook(deps({ fetch: refusing(refusal) }), { trigger: 'manual_client', only: [a] })
+      expect(deadlines(a)).toEqual(before)
+      expect(refusalIssues(a)).toEqual([{ dedupe_key: refusalIssueKey(a, refusal), kind: REFUSAL_ISSUES[refusal].kind, status: 'open' }])
+    }
+
+    // HMRC answers the obligations again: the issue is resolved, and not raised again.
+    clock += DAY
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(refusalIssues(a)).toEqual([{ dedupe_key: refusalIssueKey(a, refusal), kind: REFUSAL_ISSUES[refusal].kind, status: 'resolved' }])
+  })
+
+  it('an insolvent trader HMRC later has no record of: the one issue is resolved as the other is raised', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    await runLook(deps({ fetch: refusing('insolvent') }), { trigger: 'startup' })
+    clock += DAY
+    await runLook(deps({ fetch: refusing('not_found') }), { trigger: 'manual_client', only: [a] })
+    expect(refusalIssues(a)).toEqual([
+      { dedupe_key: refusalIssueKey(a, 'insolvent'), kind: 'hmrc_insolvent', status: 'resolved' },
+      { dedupe_key: refusalIssueKey(a, 'not_found'), kind: 'hmrc_not_found', status: 'open' }
+    ])
+  })
+})
+
+describe('§28: receipts missing after a backup is restored (P8.65h)', () => {
+  const DAY = 86_400_000
+  /** What restore.ts writes into the restored database: the backup's own date. */
+  const restored = (made: string): void =>
+    void recordChange(db, { kind: 'system', name: 'Restore' }, { action: 'backup.restore', entity: 'backup', summary: 'Restored a backup', after: { backup_made: made } }, now())
+  const receiptIssues = (id: number): Array<{ dedupe_key: string; status: string; title: string; entity: string | null }> =>
+    db.prepare('SELECT dedupe_key, status, title, entity FROM data_issues WHERE client_id = ? AND kind = ? ORDER BY id').all(id, RECEIPT_MISSING_KIND) as Array<{
+      dedupe_key: string
+      status: string
+      title: string
+      entity: string | null
+    }>
+  /** An accepted return here for the client's fulfilled obligation. */
+  const filedHere = (id: number): void => {
+    const o = db.prepare("SELECT id FROM vat_obligations WHERE client_id = ? AND status = 'fulfilled'").get(id) as { id: number }
+    const at = now().toISOString()
+    db.prepare(
+      `INSERT INTO vat_returns (environment, client_id, obligation_id, box1_pence, box2_pence, box3_pence, box4_pence, box5_pence, box6_pence, box7_pence, box8_pence, box9_pence,
+         payload_sha256, declaration_version, confirmed_by, confirmed_at, client_approved_on, client_approval_method, state, processed_at, created_at, updated_at)
+       VALUES ('sandbox', ?, ?, 10000, 0, 10000, 4000, 6000, 50000, 20000, 0, 0, ?, 'v1', 1, ?, '2026-08-30', 'Email', 'accepted', ?, ?, ?)`
+    ).run(id, o.id, 'a'.repeat(64), at, at, at, at)
+  }
+
+  it('a database never restored raises nothing', async () => {
+    clients = addVatClients(1)
+    expect(restoredBackupDay(db)).toBeNull()
+    await runLook(deps(), { trigger: 'startup' })
+    expect(receiptIssues(clients[0])).toEqual([])
+  })
+
+  it('a return HMRC received after the backup was made: one issue, kept once over looks, resolved once its accepted return is stored', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    // The backup was made on 20 Aug 2026; HMRC received the return for the period to 31 Jul on 1 Sep.
+    restored('2026-08-20T09:00:00.000Z')
+    expect(restoredBackupDay(db)).toBe('2026-08-20')
+    const before = (await runLook(deps(), { trigger: 'startup' })).outcome
+    expect(before).toBe('completed')
+    const title = receiptMissingTitle('2026-07-31', '2026-09-01')
+    expect(title).toBe('A return for the VAT period ending 31 July 2026 was received by HMRC on 1 September 2026 but its receipt is not in this database.')
+    expect(receiptIssues(a)).toEqual([{ dedupe_key: receiptMissingIssueKey(a, '2026-07-31'), status: 'open', title, entity: 'client' }])
+    // No period key or VRN in the key, the title or the detail.
+    const raw = JSON.stringify(db.prepare('SELECT dedupe_key, title, detail FROM data_issues WHERE kind = ?').all(RECEIPT_MISSING_KIND))
+    expect(raw).not.toContain(FULFILLED.periodKey)
+    expect(raw).not.toMatch(/\d{9}/)
+
+    // The next look raises it again under the same key: still one, still open.
+    clock += 5 * 3_600_000
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(receiptIssues(a)).toHaveLength(1)
+    expect(receiptIssues(a)[0].status).toBe('open')
+
+    // The receipt is stored here: the next look resolves the issue, and does not raise it again.
+    filedHere(a)
+    clock += DAY
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(receiptIssues(a)).toEqual([{ dedupe_key: receiptMissingIssueKey(a, '2026-07-31'), status: 'resolved', title, entity: 'client' }])
+    clock += DAY
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(receiptIssues(a)[0].status).toBe('resolved')
+  })
+
+  it('a return HMRC received before the backup was made raises nothing', async () => {
+    clients = addVatClients(1)
+    restored('2026-09-02T09:00:00.000Z')
+    await runLook(deps(), { trigger: 'startup' })
+    expect(receiptIssues(clients[0])).toEqual([])
+  })
+
+  it('the deadline plan worked out again outside the sync does not resolve it', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    restored('2026-08-20T09:00:00.000Z')
+    await runLook(deps(), { trigger: 'startup' })
+    regenerateDeadlines(db, a, { actor: { kind: 'system', name: 'AETERNA CRM' }, now: now(), trigger: 'client_change' })
+    expect(receiptIssues(a).map((i) => i.status)).toEqual(['open'])
+  })
+})
+
 describe('the breaker', () => {
   it('holds the whole look over 100 destructive steps: snapshots held, nothing applied', async () => {
     clients = addVatClients(3)
@@ -713,6 +861,125 @@ describe('the breaker', () => {
   })
 })
 
+describe('the person named in Gov-Client-User-IDs (P8.65g)', () => {
+  const resultsOf = (runId: number | null): Array<{ clientId: number; outcome: string; errorCode: string | null; calls: number }> =>
+    db.prepare('SELECT client_id AS clientId, outcome, error_code AS errorCode, calls FROM hmrc_sync_client_results WHERE run_id = ? ORDER BY client_id').all(runId) as Array<{
+      clientId: number
+      outcome: string
+      errorCode: string | null
+      calls: number
+    }>
+
+  it('reads who connected with the due list, and every call of the look names them', async () => {
+    clients = addVatClients(2)
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.connectedBy)).toEqual([1, 1])
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(r).toMatchObject({ outcome: 'completed', applied: clients })
+    expect(calls).toHaveLength(12)
+    expect(new Set(calls.map((c) => c.userId))).toEqual(new Set([1]))
+  })
+
+  it('a connection whose person was removed makes no call: its clients are put off with the reason', async () => {
+    const gone = Number(db.prepare("INSERT INTO users (username, name, role) VALUES ('lee.leaver', 'Lee Leaver', 'staff')").run().lastInsertRowid)
+    db.prepare('UPDATE hmrc_connections SET connected_by = ? WHERE id = ?').run(gone, connectionId)
+    clients = addVatClients(2)
+    db.prepare('DELETE FROM users WHERE id = ?').run(gone)
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.connectedBy)).toEqual([null, null])
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(calls).toEqual([])
+    expect(r).toMatchObject({ outcome: 'completed', applied: [], putOff: clients })
+    expect(resultsOf(r.runId)).toEqual(clients.map((clientId) => ({ clientId, outcome: 'stopped', errorCode: CONNECTOR_GONE_MESSAGE, calls: 0 })))
+    expect(obligationsOf(clients[0])).toBe(0)
+    // Reconnected by a partner, the next look reads them.
+    db.prepare('UPDATE hmrc_connections SET connected_by = 1 WHERE id = ?').run(connectionId)
+    expect((await runLook(deps(), { trigger: 'startup' })).applied).toEqual(clients)
+  })
+})
+
+describe('a VAT number two due clients share (P8.65i; 07 §28)', () => {
+  const resultsOf = (runId: number | null): Array<{ clientId: number; outcome: string; calls: number; seen: number }> =>
+    db.prepare('SELECT client_id AS clientId, outcome, calls, obligations_seen AS seen FROM hmrc_sync_client_results WHERE run_id = ? ORDER BY client_id').all(runId) as Array<{
+      clientId: number
+      outcome: string
+      calls: number
+      seen: number
+    }>
+  const accepted = (id: number): string[] =>
+    (
+      db
+        .prepare("SELECT endpoint || '|' || request_key || '|' || content_hash AS k FROM hmrc_snapshots WHERE client_id = ? AND state = 'accepted' ORDER BY endpoint, request_key")
+        .all(id) as Array<{ k: string }>
+    ).map((r) => r.k)
+  const share = (from: number, to: number): void => {
+    db.prepare('UPDATE clients SET vat_number = (SELECT vat_number FROM clients WHERE id = ?) WHERE id = ?').run(from, to)
+  }
+
+  it('one set of calls through the lowest id, staged for both as their own snapshots; a client with its own number is read as before', async () => {
+    clients = addVatClients(3)
+    const [a, b, c] = clients
+    share(a, b)
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(r).toMatchObject({ outcome: 'completed', applied: clients })
+    expect(calls).toHaveLength(12)
+    expect(calls.filter((x) => x.clientId === b)).toEqual([])
+    expect(clientsCalled()).toEqual([a, c])
+    expect(accepted(b)).toEqual(accepted(a))
+    expect(accepted(a)).toHaveLength(6)
+    expect(obligationsOf(b)).toBe(obligationsOf(a))
+    expect(resultsOf(r.runId)).toEqual([
+      { clientId: a, outcome: 'applied', calls: 6, seen: 2 },
+      { clientId: b, outcome: 'applied', calls: 0, seen: 2 },
+      { clientId: c, outcome: 'applied', calls: 6, seen: 2 }
+    ])
+    // A second look on the same answers: both unchanged, still one set of calls.
+    clock += 5 * 3_600_000
+    calls = []
+    const again = await runLook(deps(), { trigger: 'daily' })
+    expect(calls.filter((x) => x.clientId === b)).toEqual([])
+    expect(resultsOf(again.runId).map((x) => x.outcome)).toEqual(['unchanged', 'unchanged', 'unchanged'])
+  })
+
+  it('reads through the filing client once one is named', async () => {
+    clients = addVatClients(2)
+    const [a, b] = clients
+    share(a, b)
+    const vat = (db.prepare('SELECT vat_number AS v FROM clients WHERE id = ?').get(a) as { v: string }).v
+    setSetting(db, 'hmrc', FACT_KEYS.vatFilers, { [vatFingerprint(vat)!]: b })
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(clientsCalled()).toEqual([b])
+    expect(calls).toHaveLength(6)
+    expect(resultsOf(r.runId).map((x) => [x.clientId, x.calls])).toEqual([
+      [a, 0],
+      [b, 6]
+    ])
+    expect(accepted(a)).toEqual(accepted(b))
+  })
+
+  it('reads the number once on each connection that holds it', async () => {
+    clients = addVatClients(2)
+    const [a, b] = clients
+    share(a, b)
+    const other = saveConnection(db, { environment: 'sandbox', arn: 'XARN7654321', scopes: ['read:vat'], refreshToken: 'rt-1', grantedAt: now(), connectedBy: 1 }).id
+    db.prepare("UPDATE hmrc_relationships SET connection_id = ? WHERE client_id = ? AND service = 'MTD-VAT'").run(other, b)
+    await runLook(deps(), { trigger: 'startup' })
+    expect(clientsCalled()).toEqual([a, b])
+    expect(calls).toHaveLength(12)
+  })
+
+  it('a failed shared read fails every client of the group, the one read counting the call', async () => {
+    clients = addVatClients(2)
+    const [a, b] = clients
+    share(a, b)
+    const r = await runLook(deps({ fetch: fake({ failFrom: 1 }) }), { trigger: 'startup' })
+    expect(calls).toHaveLength(1)
+    expect(resultsOf(r.runId).map((x) => [x.clientId, x.outcome, x.calls])).toEqual([
+      [a, 'failed', 1],
+      [b, 'failed', 0]
+    ])
+    expect(r.applied).toEqual([])
+  })
+})
+
 describe('two instances on one database file', () => {
   let dir: string
   let first: Db
@@ -724,7 +991,9 @@ describe('two instances on one database file', () => {
     first = openDatabase({ file, key: TEST_DB_KEY }).db
     migrate(first, MIGRATIONS)
     second = openDatabase({ file, key: TEST_DB_KEY }).db
-    connectionId = saveConnection(first, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: now(), connectedBy: null }).id
+    // The batch's Gov-Client-User-IDs names the person who connected (P8.65g).
+    const person = Number(first.prepare("INSERT INTO users (username, name, role) VALUES ('pat.partner', 'Pat Partner', 'partner')").run().lastInsertRowid)
+    connectionId = saveConnection(first, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: now(), connectedBy: person }).id
     clients = addVatClients(2, first)
   })
 

@@ -1678,6 +1678,68 @@ describe('who may use the hmrcSync channels (P8.62b; 07 §30.7, OD-36, OD-49)', 
   })
 })
 
+describe('the shared VAT number on the client’s HMRC identity (P8.62g; 07 §27.4, §30.2, §30.7, OD-49)', () => {
+  /** The sync kit's client (staff's own, ALD001) and a second live client holding the same VAT number (BIR001, nobody's). */
+  function sharedPractice(): SyncKit & { birch: number } {
+    const k = syncPractice('staff')
+    k.db.prepare(`UPDATE clients SET code = 'ALD001' WHERE id = ?`).run(k.clientId)
+    const birch = addClient(k.db, { name: 'Birch Joinery Ltd', code: 'BIR001' })
+    k.db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(`GB${SYNC_VRN}`, birch)
+    return Object.assign(k, { birch })
+  }
+  const group = (k: SyncKit & { birch: number }) => [
+    { id: k.clientId, name: 'Alder Bakeries Ltd (ALD001)' },
+    { id: k.birch, name: 'Birch Joinery Ltd (BIR001)' }
+  ]
+
+  it('sends null when no other live client holds the number', async () => {
+    const k = syncPractice('staff')
+    k.signIn('staff')
+    expect(await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })).toMatchObject({ shared: null })
+  })
+
+  it('shows staff the group on their own client, with the reason they can’t choose, and never the VRN', async () => {
+    const k = sharedPractice()
+    k.signIn('staff')
+    const r = await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })
+    expect(r.shared).toEqual({ clients: group(k), filer: null, canChoose: false, reason: 'Only a manager or partner can choose the client that files.' })
+    expect(JSON.stringify(r)).not.toContain(SYNC_VRN)
+  })
+
+  it('tells a manager or a partner they may choose, on either client', async () => {
+    const k = sharedPractice()
+    for (const role of ['manager', 'partner'] as const) {
+      k.signIn(role)
+      for (const id of [k.clientId, k.birch]) {
+        expect((await k.ipc.ok('hmrcSync.identity', { clientId: id })).shared, `${role} ${id}`).toEqual({ clients: group(k), filer: null, canChoose: true, reason: null })
+      }
+    }
+  })
+
+  it('names the filer on the next read after a choice, for both clients and for staff', async () => {
+    const k = sharedPractice()
+    k.signIn('manager')
+    expect(await k.ipc.ok('hmrcSync.chooseVatFiler', { clientId: k.birch })).toMatchObject({ filingClientId: k.birch })
+    const filer = { id: k.birch, name: 'Birch Joinery Ltd (BIR001)' }
+    for (const id of [k.clientId, k.birch]) expect((await k.ipc.ok('hmrcSync.identity', { clientId: id })).shared, String(id)).toMatchObject({ clients: group(k), filer, canChoose: true })
+    k.signIn('staff')
+    expect((await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })).shared).toMatchObject({ filer, canChoose: false })
+  })
+
+  it('sends the group with the confirmed identity too', async () => {
+    const k = sharedPractice()
+    k.signIn('partner')
+    const r = await k.ipc.ok('hmrcSync.confirmIdentity', { clientId: k.clientId, businessName: HMRC_BUSINESS })
+    expect(r).toMatchObject({ confirmed: true, shared: { clients: group(k), filer: null, canChoose: true, reason: null } })
+  })
+
+  it('still refuses staff another client’s identity, the group with it', async () => {
+    const k = sharedPractice()
+    k.signIn('staff')
+    expect(await k.ipc.call('hmrcSync.identity', { clientId: k.birch })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+  })
+})
+
 describe('inputs the hmrcSync channels refuse (P8.62b; 07 §33)', () => {
   const cases: Array<[string, Channel, (k: SyncKit) => unknown, string, string | undefined]> = [
     ['no client', 'hmrcSync.identity', () => ({}), 'invalid', 'clientId'],

@@ -21,7 +21,7 @@
  *
  * UNDO replays the journal backwards for the most recent import only, and
  * refuses, naming them, if anything it would undo was edited after the
- * import.
+ * import; a deadline row HMRC's record now holds is named as HMRC's change.
  */
 import { createHash, randomUUID } from 'node:crypto'
 import type { ImportClientMatching, ImportTableStats } from '@shared/contracts/import'
@@ -568,6 +568,13 @@ function clientDependants(db: Db): Array<{ table: string; column: string }> {
   return out
 }
 
+/**
+ * Whether HMRC's record now holds a deadline row: its rule is one of HMRC's
+ * (`rule GLOB '*.hmrc@*'`, 'vat.hmrc@2026.12'). Read from the row itself, so
+ * the import engine imports nothing from the integrations.
+ */
+const byHmrc = (table: string, row: Row): boolean => table === 'deadlines' && typeof row.rule === 'string' && row.rule.includes('.hmrc@')
+
 /** The row's columns in words: 'status, done on'. */
 const columnWords = (cols: string[]): string => cols.map((c) => c.replace(/_enc$/, '').replace(/_/g, ' ')).join(', ')
 
@@ -607,7 +614,7 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date): Un
     }
     const watch = ch.action === 'insert' ? Object.keys(after).filter((k) => !BOOKKEEPING.has(k)) : changed(JSON.parse(ch.before_json ?? '{}') as Row, after)
     const edited = watch.filter((k) => !same(current[k], after[k]))
-    if (edited.length) problems.push(`${rowName(ch.entity_table, current, ch.external_key)} was changed after the import (${columnWords(edited)})`)
+    if (edited.length) problems.push(`${rowName(ch.entity_table, current, ch.external_key)} was changed ${byHmrc(ch.entity_table, current) ? "by HMRC's record " : ''}after the import (${columnWords(edited)})`)
     if (ch.entity_table === 'clients' && ch.action === 'insert') {
       for (const d of clientDependants(db)) {
         const derived = DERIVED_ROWS[d.table]

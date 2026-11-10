@@ -7,8 +7,11 @@
  * useRequestAuthorisation() behind RequestAuthorisationDialog. Under it, the
  * identity confirmation (07 §30.2 *Identity*, §27.1): useHmrcIdentity()'s
  * identity drawn by IdentityView. Below that, the VAT section (07 §30.2):
- * first HMRC's suggestions for the client's file (useHmrcIdentity()'s
- * suggestions drawn by SuggestionsView, §27.3), then useClientVat() with the
+ * first, only when another live client holds the same VAT number, the choice
+ * of filing client (the identity's `shared`, drawn by VatFilerView, with
+ * useHmrcIdentity()'s chooseVatFiler for this client; §27.4), then HMRC's
+ * suggestions for the client's file (useHmrcIdentity()'s suggestions drawn
+ * by SuggestionsView, §27.3), then useClientVat() with the
  * visual-only ObligationsView, LiabilitiesPaymentsView and PenaltiesView, and
  * the VAT return dialog (07 §30.3) on its returnFor, opened by Prepare VAT
  * return…. After the VAT section, the Income Tax section (07 §30.2, R2):
@@ -22,6 +25,7 @@ import { RequestAuthorisationDialog } from './client/RequestAuthorisationDialog'
 import { SuggestionsView } from './client/SuggestionsView'
 import { useClientHmrc } from './client/useClientHmrc'
 import { useHmrcIdentity } from './client/useHmrcIdentity'
+import { VatFilerView } from './client/VatFilerView'
 import { useRequestAuthorisation, type UseRequestAuthorisationArgs } from './client/useRequestAuthorisation'
 import { IncomeTaxView } from './itsa/IncomeTaxView'
 import { useIncomeTax } from './itsa/useIncomeTax'
@@ -36,6 +40,7 @@ export default function ClientHmrcTab({ clientId }: ClientFileTabProps): JSX.Ele
   const vat = useClientVat(clientId)
   const hmrc = useHmrcIdentity(clientId)
   const itsa = useIncomeTax(clientId)
+  const shared = hmrc.identity.state === 'ready' ? (hmrc.identity.identity.shared ?? null) : null
   return (
     <>
       <AuthorisationView {...s} />
@@ -43,6 +48,7 @@ export default function ClientHmrcTab({ clientId }: ClientFileTabProps): JSX.Ele
         <IdentityView {...hmrc.identity} />
       </div>
       <section className="mt-4 flex flex-col gap-4" aria-label="VAT" data-testid="client-vat">
+        {shared && <VatFilerView clientId={clientId} shared={shared} choosing={hmrc.choosingVatFiler} onChoose={() => hmrc.chooseVatFiler(clientId)} />}
         <SuggestionsView {...hmrc.suggestions} />
         <ObligationsView {...vat} />
         <LiabilitiesPaymentsView {...vat} />

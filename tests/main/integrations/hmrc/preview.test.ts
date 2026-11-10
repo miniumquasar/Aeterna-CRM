@@ -8,7 +8,8 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { HmrcObligation } from '@shared/domain/deadlines'
-import { vatFingerprint } from '@main/integrations/hmrc'
+import { nameVatFilingClient, vatFingerprint } from '@main/integrations/hmrc'
+import { sharedVatNumber } from '@main/integrations/hmrc/sync/facts'
 import {
   applyHmrcSuggestion,
   confirmPreviewedIdentity,
@@ -109,6 +110,34 @@ describe('HMRC’s suggestions for the record (P8.62, pure)', () => {
       value: 'monthly'
     })
     expect(one('vatService', { obligations: MONTHLY })).toBeUndefined()
+  })
+
+  it('offers to end the VAT service at HMRC’s final (9999) return while the service runs past it (P8.65f)', () => {
+    const final = [...STAGGER_2, q('2026-08-01', '2026-08-31', { marker: 'final', status: 'open', received: null })]
+    expect(one('endVatService', { obligations: final })).toEqual({
+      id: 'endVatService',
+      label: 'VAT service',
+      kind: 'change',
+      problem: null,
+      from: 'On',
+      to: 'Off after 31 Aug 2026',
+      message: 'HMRC shows a final VAT return for the period ending 31 Aug 2026.',
+      action: 'End the VAT service on 31 Aug 2026',
+      value: '2026-08-31',
+      reminder: null
+    })
+    // The service set to end after the final return is still offered; on or before it, nothing.
+    expect(one('endVatService', { obligations: final, vatServiceEndsOn: '2027-03-31' })).toMatchObject({ from: 'On until 31 Mar 2027', value: '2026-08-31' })
+    expect(one('endVatService', { obligations: final, vatServiceEndsOn: '2026-08-31' })).toBeUndefined()
+    expect(one('endVatService', { obligations: final, vatServiceEndsOn: '2026-07-31' })).toBeUndefined()
+    // No final return, or the service off: nothing; and once the final period is over, no Add the VAT service either.
+    expect(one('endVatService', { obligations: STAGGER_2 })).toBeUndefined()
+    expect(suggest({ obligations: final, vatService: false }).map((s) => s.id)).not.toContain('endVatService')
+    expect(one('vatService', { obligations: final, vatService: false })).toBeUndefined()
+    // A final return not yet over still lets a missing VAT service be added.
+    expect(one('vatService', { obligations: [q('2026-10-01', '2026-12-31', { marker: 'final', status: 'open', received: null })], vatService: false })).toMatchObject({ action: 'Add the VAT service' })
+    // An outside-period (0000) obligation is no final return.
+    expect(one('endVatService', { obligations: [q('2026-08-01', '2026-09-30', { marker: 'outside' })] })).toBeUndefined()
   })
 
   it('suggests the MTD for Income Tax service on from 6 April for MTD years, and off for years without quarterly updates', () => {
@@ -257,6 +286,33 @@ describe('Previewing and applying HMRC’s suggestions, and the identity confirm
     expect(preview().suggestions.find((s) => s.id === 'vatService')).toBeUndefined()
   })
 
+  it('ends the VAT service on HMRC’s final return’s end only when applied, for the date shown (P8.65f)', () => {
+    obligations(alder, [['9999', '2026-08-01', '2026-08-31']])
+    confirm()
+    const before = { audit: auditCount(), client: client(alder), services: services(alder) }
+    expect(preview().suggestions.find((s) => s.id === 'endVatService')).toMatchObject({ value: '2026-08-31', action: 'End the VAT service on 31 Aug 2026' })
+    // Previewing writes nothing.
+    expect({ audit: auditCount(), client: client(alder), services: services(alder) }).toEqual(before)
+    // A date other than the one shown is refused.
+    expect(() => applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'endVatService', value: '2026-10-31' })).toThrow(/look at the suggestions again/)
+    expect(services(alder)).toEqual(before.services)
+    applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'endVatService', value: '2026-08-31' })
+    expect(services(alder)).toEqual([expect.objectContaining({ service: 'vat', ends_on: '2026-08-31', active: 1 })])
+    expect(p.audit('hmrc.applySuggestion')).toEqual([expect.objectContaining({ summary: 'Applied HMRC’s suggestion: End the VAT service on 31 Aug 2026', client_id: alder })])
+    // Gone, and the ended service is not offered back.
+    const ids = preview().suggestions.map((s) => s.id)
+    expect(ids).not.toContain('endVatService')
+    expect(ids).not.toContain('vatService')
+  })
+
+  it('offers nothing for a final return when the VAT service already ends there, and applies nothing unconfirmed (P8.65f)', () => {
+    obligations(alder, [['9999', '2026-11-01', '2026-12-31']])
+    expect(() => applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'endVatService', value: '2026-12-31' })).toThrow(/Confirm that the business/)
+    expect(services(alder)).toEqual([expect.objectContaining({ service: 'vat', ends_on: null })])
+    p.db.prepare(`UPDATE client_services SET ends_on = '2026-12-31' WHERE client_id = ? AND service = 'vat'`).run(alder)
+    expect(preview().suggestions.map((s) => s.id)).not.toContain('endVatService')
+  })
+
   it('switches the MTD for Income Tax service on and off as HMRC’s status per year suggests', () => {
     confirm()
     const mandated: ItsaYearStatus[] = [{ taxYear: '2026-27', status: 'mtd_mandated' }]
@@ -267,6 +323,35 @@ describe('Previewing and applying HMRC’s suggestions, and the identity confirm
     applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'mtdIncomeTax', value: '2027-04-05', itsa: exemptNext })
     expect(services(alder).at(-1)).toMatchObject({ service: 'mtd_income_tax', ends_on: '2027-04-05', active: 1 })
     expect(p.audit('hmrc.applySuggestion')).toHaveLength(2)
+  })
+
+  it('gives no shared VAT number for a client alone on it', () => {
+    expect(sharedVatNumber(p.db, alder)).toBeNull()
+    expect(previewHmrcIdentity(p.db, staff, { environment, clientId: alder }).shared).toBeNull()
+  })
+
+  it('names the live clients sharing the VAT number, then the one named to file, and drops a client that has left', async () => {
+    const group = await p.client('Alder Group Holdings Ltd', { vatNumber: VRN }, [])
+    const third = await p.client('Alder Three Ltd', { vatNumber: `GB${VRN}` }, [])
+    const name = (id: number): string => (p.db.prepare('SELECT name FROM clients WHERE id = ?').get(id) as { name: string }).name
+    const all = [alder, group, third].map((id) => ({ id, name: expect.stringContaining(name(id)) }))
+    expect(sharedVatNumber(p.db, alder)).toEqual({ clients: all, filer: null })
+    expect(previewHmrcIdentity(p.db, staff, { environment, clientId: alder }).shared).toEqual({ clients: all, filer: null })
+
+    nameVatFilingClient(p.db, partner, { clientId: group, now: NOW })
+    for (const id of [alder, group, third]) expect(sharedVatNumber(p.db, id)).toEqual({ clients: all, filer: all[1] })
+
+    p.db.prepare(`UPDATE clients SET status = 'former_client' WHERE id = ?`).run(third)
+    expect(sharedVatNumber(p.db, alder)?.clients.map((c) => c.id)).toEqual([alder, group])
+    expect(sharedVatNumber(p.db, third)).toBeNull()
+
+    // The VRN, in any spelling, never appears in what is returned.
+    const shown = JSON.stringify(previewHmrcIdentity(p.db, staff, { environment, clientId: alder }))
+    expect(shown).not.toContain(VRN)
+    expect(shown).not.toContain(vatFingerprint(VRN))
+
+    p.db.prepare(`UPDATE clients SET status = 'former_client' WHERE id = ?`).run(group)
+    expect(sharedVatNumber(p.db, alder)).toBeNull()
   })
 
   it('keeps a member of staff to their own clients', async () => {

@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/hmrc-specs`, from the integration branch at `5d864be`; the app's code is as at `e92784e` · **Last recorded pass:** 136, on `9036982` (the full check of `feat/totp-sign-in`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/hmrc-batch11-followups`, from the integration branch at `f6c440c`; the app's code is as at `dda69f1` · **Last recorded pass:** 136, on `9036982` (the full check of `feat/totp-sign-in`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 34 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 192 of 225 done |
-| **All** | | **319 of 814 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 205 of 226 done |
+| **All** | | **332 of 815 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -188,7 +188,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 296 (280 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 297 (293 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7374,7 +7374,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `fix(integrations): register the held-plan recorder with compliance`
   - Note: index.ts's registerHmrcDeadlineFacts() also registers the held-plan recorder 'integrations.hmrcHeldPlans', which writes a plan the breaker held for a non-sync trigger to the ledger with the environment in use and tells partners in its own savepoint, logging a failed notice without undoing the plan; registerHmrcHandlers() passes thisComputer().pc and runtimeInfo().version; held-plans.test.ts drives regenerateDeadlines through HMRC's real fact source for a client edit, a plan not held, a client not connected and a failing notice. Gates on 2748ad4: typecheck, lint, npm test 3,316 of 3,316 and electron-vite build pass (no screen changed, so no smoke). Still open from P8.61b's note: report.ts's latestFinishedRun() and schedule.ts's catchUpAtStart() read the latest run of any trigger, so a held plan's run could now be taken for the latest look.
 
-- [ ] P8.61e Read the latest look, not a held plan's run, for the report and the catch-up at start
+- [x] P8.61e Read the latest look, not a held plan's run, for the report and the catch-up at start — 50eae05
   - Why: C10.11, C10.14; 07 §27.5 (the catch-up at start: "a look that was interrupted, or none in the last hour"), §29.5 (the reconciliation report of the latest look); a follow-up from P8.61b and P8.61c (batch 10; their notes): `latestFinishedRun()` (`src/main/integrations/hmrc/sync/report.ts:406`) and `catchUpAtStart()` (`src/main/integrations/hmrc/sync/schedule.ts:158`) read the latest `hmrc_sync_runs` row of any trigger, and since P8.61c registers the recorder, a plan the breaker holds for a client edit or the six-hourly check writes a finished `held` run (`recordHeldPlan`, `sync/ledger.ts`). So the report can show that one-client held plan as "the latest look", and a held plan recorded after an interrupted look hides the interruption, so the catch-up at start doesn't run. `lastGoodSync(s)` already count only the sync's own looks (`SYNC_TRIGGERS`, `sync/ledger.ts:53`).
   - Files: `src/main/integrations/hmrc/sync/report.ts`, `src/main/integrations/hmrc/sync/schedule.ts`, `tests/main/integrations/hmrc/held-plans.test.ts`
   - Depends on: OD-30, P8.101, P8.61c (OD-64 lifts the Phase 2 gate)
@@ -7382,6 +7382,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/held-plans.test.ts tests/main/integrations/hmrc/report.test.ts tests/main/integrations/hmrc/schedule.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(integrations): read the sync's own latest look for the report and the catch-up`
+  - Note: latestFinishedRun() (the report's latest look) and catchUpAtStart()'s latest-run read now take only runs of the sync's own triggers (SYNC_TRIGGERS), so a held plan's run is never the latest look and never hides an interrupted one; a report asked for by a held plan's run id still shows it; held-plans.test.ts covers the report, an interrupted look then a held plan (catches up) and a completed look then a held plan (doesn't). Gates on 50eae05: typecheck, lint, npm test 3,596 of 3,596 (11 todo), electron-vite build pass; no screen changed, so no smoke.
 
 - [x] P8.61d Send the sync's progress from the look, so the finish toast fires — e5289fc
   - Why: C10.11; 07 §29.8 ("A toast shows when progress ends"), §26.1 (the `hmrcSync.progressed` event); a follow-up from P8.61 and P8.63b (batch 10): `hmrcSync.progressed` is declared (`src/shared/ipc/events.ts:86`, P8.26a) and Settings → HMRC's hook toasts when it turns from progress to `null` (`src/renderer/src/screens/hmrc/settings/useHmrcSettings.ts:102`, P8.61), but nothing in `src/main` emits it, so the toast never fires; P8.61's note left it to P8.63b's channels, which didn't take it.
@@ -7457,7 +7458,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): show HMRC's identity and suggestions on the client file`
   - Note: ClientHmrcTab draws IdentityView from useHmrcIdentity under the authorisation and SuggestionsView first in the VAT section, keeping no state of its own; three tab tests over a fake bridge (section order, suggestions held until confirmed then one applied and gone, staff seeing both with the reason). Gates on 03ede83: typecheck, lint, npm test 3,332 of 3,332, electron-vite build and smoke pass.
 
-- [ ] P8.62f Work out which live clients share the client's VAT number, and which files
+- [x] P8.62f Work out which live clients share the client's VAT number, and which files — 79680d2
   - Why: C10.12; 07 §30.2 (*VAT number on another client* offers the choice of §27.4), §27.4 (one VRN on two or more live clients), §28 (one VRN on two live clients); a follow-up from P8.62d (batch 10; its note): `useHmrcIdentity()` exposes `chooseVatFiler` (`src/renderer/src/screens/hmrc/client/useHmrcIdentity.ts`), but nothing on screen calls it, and nothing tells the client file that its VAT number is shared or which client was named to file: the groups are worked out only inside `reviewHmrcIdentities()` (`liveByFingerprint()`, not exported, `src/main/integrations/hmrc/sync/facts.ts:469`). This task gives the identity preview the facts; P8.62g sends them and P8.62h draws the choice.
   - Files: `src/main/integrations/hmrc/sync/facts.ts`, `src/main/integrations/hmrc/preview.ts`, `tests/main/integrations/hmrc/preview.test.ts`
   - Depends on: OD-30, P8.101, P8.62e (OD-64 lifts the Phase 2 gate)
@@ -7465,8 +7466,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/preview.test.ts tests/main/integrations/hmrc/facts.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `feat(integrations): say which clients share a VAT number in HMRC's identity preview`
+  - Note: facts.ts exports sharedVatNumber(db, clientId) (the live clients sharing the client's VAT number by fingerprint, id and display name in id order, and the one named to file, or null), and previewHmrcIdentity() carries it as shared, never the VRN; two preview tests (alone gives null; three sharing, then the filer, then clients leaving). Gates on 79680d2: typecheck, lint, npm test 3,598 of 3,598 (11 todo) and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.62g Send the shared VAT number with the client's HMRC identity
+- [x] P8.62g Send the shared VAT number with the client's HMRC identity — 9e92569
   - Why: C10.12a; 07 §30.2, §27.4, §30.7; split from P8.62f (plan rule 2): the read and the preview take P8.62f's three code files, and sending it needs the contract and the handler.
   - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/handlers.test.ts`
   - Depends on: P8.62f
@@ -7474,8 +7476,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/contract.test.ts tests/main/integrations/hmrc/boundary.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `feat(integrations): send the shared VAT number with the client's HMRC identity`
+  - Note: HmrcClientIdentity gains shared (the live clients sharing the VAT number, the one named to file, canChoose for managers and partners with the reason for staff), sent by hmrcSync.identity and confirmIdentity from previewHmrcIdentity(), never the VRN; six handler tests. The field is optional in the type so the two renderer identity fixtures still compile; the handler always sends it. Gates on 9e92569: typecheck, lint, npm test 3,604 of 3,604 (11 todo) and electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.62h Offer the choice of filing client on the client's HMRC tab
+- [x] P8.62h Offer the choice of filing client on the client's HMRC tab — 4779809
   - Why: C10.12c; 07 §30.2 (*VAT number on another client*), §27.4; `CLAUDE.md` *State Separation*; split from P8.62f (the read) and P8.62g (the channel): the view and its place on the tab.
   - Files: `src/renderer/src/screens/hmrc/client/VatFilerView.tsx` (new, proposed name), `src/renderer/src/screens/hmrc/ClientHmrcTab.tsx`, `tests/renderer/integrations/hmrc/client.test.tsx`
   - Depends on: P8.62g, P8.62e
@@ -7483,6 +7486,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `feat(integrations): offer the choice of filing client for a shared VAT number`
+  - Note: VatFilerView (visual only) draws 'This VAT number is on {n} clients. Choose the one that files.' with each client sharing it, the filer marked and This client files (disabled with the reason for staff), and ClientHmrcTab draws it first in the VAT section only when identity.shared is set, calling chooseVatFiler for this client; four tab tests over a fake bridge (absent when unshared, the group with no filer then the filer after choosing, another client named to file, staff's reason and no live button). Gates on 4779809: typecheck, lint, npm test 3,608 of 3,608 (11 todo), electron-vite build and smoke pass.
 
 - [x] P8.63 Add shadow mode, the sign-off and held changes — 1bbf0a1
   - Why: C10.13; 07 §29.4, §27.1 (the circuit breaker), §29.11; OD-42
@@ -7609,7 +7613,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `fix(integrations): keep a frozen HMRC row's as-at day on the day's second look`
   - Note: hmrcDeadlineFacts() now counts a look still running that has accepted the client's obligations when it works out asAt, so the day's second look names the same day and leaves a frozen row's basis alone; facts.test.ts covers it (pending, another endpoint and a finished look don't count). Gates on 0689f52 (with P8.65): typecheck, lint, npm test 3,383 of 3,383 (1 todo), electron-vite build pass.
 
-- [ ] P8.65e Raise a data issue when HMRC refuses an insolvent trader or doesn't know the VAT number
+- [x] P8.65e Raise a data issue when HMRC refuses an insolvent trader or doesn't know the VAT number — 1d0b923
   - Why: C10.15; 07 §29.9 (the scenario matrix: `INSOLVENT_TRADER` and `NOT_FOUND` give "0 writes, an issue"), §27.4 (403 `RULE_INSOLVENT_TRADER`: "managers told"; 404 for VAT obligations: "data issue"); a follow-up from P8.65 (batch 11; its note, and the `it.todo` at `tests/main/integrations/hmrc/matrix.test.ts:398`): the sync records the state (`insolvent`, `not_found`) and writes nothing to the client's deadlines, as it should, but raises no data issue, so nobody is told.
   - Files: `src/main/integrations/hmrc/sync/service.ts`, `tests/main/integrations/hmrc/matrix.test.ts`, `tests/main/integrations/hmrc/sync.test.ts`
   - Depends on: OD-30, P8.101, P8.65 (OD-64 lifts the Phase 2 gate)
@@ -7618,8 +7622,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(integrations): raise a data issue for an insolvent trader or an unknown VAT number`
   - Note: 07 §27.4's 404 row also asks for a previewed suggestion to end the VAT service at HMRC's last period end; that is P8.65f's suggestion, offered for this state too if P8.65f's preview reads it, otherwise left for the clean-slate review.
+  - Note: The sync raises one data issue on a VAT client when HMRC refuses its obligations as an insolvent trader, or answers every obligations call of the look with a 404, kept open over later looks and resolved by the next look whose obligations answer says otherwise; deadlines unchanged. The keys are hmrc-sync:<clientId>:hmrc_insolvent and :hmrc_not_found rather than the proposed hmrc:<clientId>:…, because the deadline plan resolves every hmrc:<clientId>: issue it did not raise itself (as P8.58b's rejected-answer issue does). Gates on 1d0b923: typecheck, lint, npm test 3,613 of 3,613 (10 todo), electron-vite build pass; no screen changed, so no smoke. Left: 'managers told' (a notification) and the relationship state insolvent/not_found are not set by the sync; the 404 row's previewed end-of-service suggestion is P8.65f's.
 
-- [ ] P8.65f Offer to end the VAT service when HMRC shows a final (`9999`) return
+- [x] P8.65f Offer to end the VAT service when HMRC shows a final (`9999`) return — a0a96ef
   - Why: C10.12, C10.15; 07 §27.4 (a `9999` obligation: "a previewed suggestion 'End the VAT service on {end}' and a plan problem"), §27.3, §29.9 (the synthetic case: "a `9999` final return (projection ends, previewed suggestion)"); a follow-up from P8.65 (batch 11; its note): the final return ends the projection (`src/shared/domain/deadlines.ts`, the `final` marker), but `preview.ts` offers no suggestion for it (`HMRC_SUGGESTION_IDS`, `src/main/integrations/hmrc/preview.ts:76`), so the VAT service stays on and nobody is asked.
   - Files: `src/main/integrations/hmrc/preview.ts`, `src/shared/contracts/hmrc.ts`, `tests/main/integrations/hmrc/preview.test.ts`
   - Depends on: OD-30, P8.101, P8.62, P8.65 (OD-64 lifts the Phase 2 gate)
@@ -7628,6 +7633,17 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `feat(integrations): offer to end the VAT service after HMRC's final return`
   - Note: 07 §27.4 also asks for a plan problem for the final return; the deadline rules (`src/shared/domain/deadlines.ts`) raise none, and adding it is a fourth file, so it is split into a lettered task when this one is built. The matrix's `9999` case (`matrix.test.ts`) can then assert the suggestion too.
+  - Note: A 9999 final return with the VAT service running past its end now offers endVatService (label VAT service, End the VAT service on {end}, value the end date); applying it, once the identity is confirmed and only for the date shown, sets the service's end date through saveService, audited as hmrc.applySuggestion, and Add the VAT service is no longer offered once the final period is over. Gates on a0a96ef: typecheck, lint, npm test 3,616 of 3,616 (10 todo), electron-vite build pass; no screen file changed, so no smoke. The plan problem 07 §27.4 also asks for is split into P8.65l (the deadline rules, a fourth file); the 404 state of P8.65e's note is not read.
+
+- [x] P8.65l Raise a plan problem for HMRC's final (`9999`) return while the VAT service runs past it — dadee0a
+  - Why: C10.12, C10.15; 07 §27.4 (a `9999` obligation: "a previewed suggestion 'End the VAT service on {end}' and a plan problem"), §29.9 (the synthetic `9999` case); split from P8.65f, whose suggestion is built in `preview.ts` (the plan problem is in the deadline rules, a fourth file): the rules end the projection at the final return (`src/shared/domain/deadlines.ts`, the `final` marker) but `deadlinePlanProblems()` says nothing, so the client file shows no reason the VAT service should end.
+  - Files: `src/shared/domain/deadlines.ts`, `tests/shared/compliance/deadlines.test.ts`, `tests/main/integrations/hmrc/matrix.test.ts`
+  - Depends on: OD-30, P8.101, P8.65, P8.65f (OD-64 lifts the Phase 2 gate)
+  - Acceptance: `deadlinePlanProblems()` gives one problem `{ service: 'vat', kind: 'vat_return', fix: 'services' }` when HMRC's VAT obligations (`facts.hmrc.vat`) include a `9999` final return and the VAT service runs with no end date or one after the final return's end: need "HMRC shows a final VAT return for the period ending {end}: end the VAT service there, or check the client’s VAT registration." (proposed wording); none once the service ends on or before that date, none with no final return, and a `0000` obligation is no final return; the occurrences are unchanged. Tests: those cases in `deadlines.test.ts`; the matrix's `9999` case asserts the plan problem and P8.65f's `endVatService` suggestion after the look.
+  - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts tests/main/integrations/hmrc/matrix.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/hmrc-batch11-followups`
+  - Commit: `feat(compliance): raise a plan problem for HMRC's final VAT return`
+  - Note: deadlinePlanProblems() raises one vat plan problem (fix services) when HMRC's VAT obligations include a 9999 final return and the VAT service runs with no end or one after it, none once it ends on or before that date or with no final return; occurrences unchanged; the matrix's 9999 case asserts it and the endVatService suggestion. Gates on dadee0a: typecheck, lint, npm test 3,617 of 3,617 (10 todo), electron-vite build pass; no screen file changed, so no smoke.
 
 - [x] P8.65a Inject every failure of §28 — 86af62c
   - Why: C10.15a; 07 §28 (every row), §29.9 (fault injection)
@@ -7640,7 +7656,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `test(integrations): inject every HMRC sync failure`
   - Note: Added tests/main/integrations/hmrc/faults.test.ts: a test per row of 07 §28 as its Test column asks (57 tests), over the real HmrcClient, token holder, sync service, fact source and rules with a fake HTTP layer, a fake single-use token endpoint and an injected clock, checking deadlines unchanged with the §29.6 checksum. Gates on 86af62c: typecheck, lint, npm test 3,440 of 3,440 (11 todo), electron-vite build pass; no screen changed, so no smoke. Left as it.todo: the OD-46 rows of tasks not built (P7.24, P7.26/P7.26a, P7.34, P7.38–P7.40, P7.41, P7.42, P7.53); hmrc_receipt_missing after a restore, one set of calls for a VRN two clients share, and the import undo naming HMRC, which no task builds yet. 30 of 40 empty lists is not held (no destructive step is planned): nothing is applied and each is flagged, as P8.65 recorded. Found: hmrcSyncFetch sends no userId, so Gov-Client-User-IDs has no value and every production background read would be held (headers-blocked).
 
-- [ ] P8.65g Name the connection's person in `Gov-Client-User-IDs` for the background sync
+- [x] P8.65g Name the connection's person in `Gov-Client-User-IDs` for the background sync — 827d251
   - Why: C7.9, C10.6; 07 §26.4 (`Gov-Client-User-IDs` is `os=<OS user>&aeterna-crm=<CRM user id>`; for a batch call "the person who connected is proposed", to be confirmed with SDST, §32 A4 (c)), OD-39; a follow-up from P8.65a (batch 11; found by `tests/main/integrations/hmrc/faults.test.ts`): `hmrcSyncFetch()` and the Income Tax fetch (`src/main/integrations/hmrc/sync/service.ts:264`, `:546`) send `userId: null`, so the collector (`src/main/integrations/hmrc/fph/collect.ts:205`) has no CRM user and gives a reason instead of a value. In the sandbox the header is only left out, but in production a header off HMRC's agreed list blocks the call (P8.9a), so every background read would stop as `headers-blocked` and the sync would never run.
   - Files: `src/main/integrations/hmrc/sync/service.ts`, `tests/main/integrations/hmrc/sync.test.ts`, `tests/main/integrations/hmrc/faults.test.ts`
   - Depends on: OD-30, P8.101, P8.9a, P8.58, P8.65a (OD-64 lifts the Phase 2 gate)
@@ -7649,8 +7665,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(integrations): name the connecting person in the background sync's user header`
   - Note: which CRM user HMRC wants for a batch call is still to be confirmed with SDST (07 §32 A4 (c)); the sandbox validation (P8.96) checks the header, and an answer that differs is filed then.
+  - Note: The due lists read each connection's connected_by in the same query, and every batch call (VAT and Income Tax) passes that person, so Gov-Client-User-IDs carries os=<OS user>&aeterna-crm=<id> while the API log still names no one; a connection whose person was removed makes no call and its clients are put off with CONNECTOR_GONE_MESSAGE in the ledger (outcome stopped). Gates on 827d251: typecheck, lint, npm test 3,620 of 3,620 (10 todo), electron-vite build pass; no screen changed, so no smoke. Which CRM user HMRC wants for a batch call is still to be confirmed with SDST (P8.96).
 
-- [ ] P8.65h Raise `hmrc_receipt_missing` after a backup is restored
+- [x] P8.65h Raise `hmrc_receipt_missing` after a backup is restored — 6b77c5e
   - Why: C10.15a; 07 §28 (a backup is restored: "After reconnecting, the first sync lists fulfilled obligations received after the backup was taken that have no `vat_returns` receipt, and raises `hmrc_receipt_missing` ('A return for {period} was received by HMRC on {date} but its receipt is not in this database')"); a follow-up from P8.65a (batch 11; the `it.todo` "a return filed after the backup gives hmrc_receipt_missing after reconnecting" in `tests/main/integrations/hmrc/faults.test.ts`): no task builds it.
   - Files: `src/main/integrations/hmrc/sync/service.ts`, `tests/main/integrations/hmrc/faults.test.ts`, `tests/main/integrations/hmrc/sync.test.ts`
   - Depends on: OD-30, P8.101, P8.36, P8.58, P8.65a (OD-64 lifts the Phase 2 gate)
@@ -7658,8 +7675,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/faults.test.ts tests/main/integrations/hmrc/sync.test.ts tests/main/integrations/hmrc/verify.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(integrations): flag HMRC receipts missing after a backup is restored`
+  - Note: The sync's phase 2 raises one hmrc_receipt_missing data issue on a VAT client per fulfilled obligation HMRC received on or after the day the restored backup was made (latest backup.restore audit entry's backup_made) with no accepted vat_returns row, with 07 §28's sentence (period end and received date in words, no period key or VRN), kept once over looks and resolved by the look that finds an accepted return; a database never restored, or returns received before the backup, raise nothing. The key is hmrc-sync:<clientId>:hmrc_receipt_missing:<period end> rather than the proposed hmrc:<clientId>:…, because the deadline plan resolves every hmrc:<clientId>: issue it did not raise itself (as P8.65e's refusal issues). Gates on 6b77c5e: typecheck, lint, npm test 3,625 of 3,625 (9 todo), electron-vite build pass; no screen changed, so no smoke. Left: resolution waits for the next look after a return is accepted (the after-filing check), not the submission itself.
 
-- [ ] P8.65i Make one set of HMRC calls for a VAT number two clients share
+- [x] P8.65i Make one set of HMRC calls for a VAT number two clients share — dffc31f
   - Why: C10.6, C10.15a; 07 §28 (one VRN on two live clients: "Two clients share a VRN: one set of calls, no deadlines for either; after choosing, only the filing client is fed"), §26.7 (pacing: due clients only, within HMRC's 3 requests per second per application); a follow-up from P8.65a (batch 11; the `it.todo` "one set of calls for a VRN two clients share" in `tests/main/integrations/hmrc/faults.test.ts`): the due list takes each client's relationship, so each client sharing a number is read on its own.
   - Files: `src/main/integrations/hmrc/sync/service.ts`, `tests/main/integrations/hmrc/faults.test.ts`, `tests/main/integrations/hmrc/sync.test.ts`
   - Depends on: OD-30, P8.101, P8.58, P8.65a (OD-64 lifts the Phase 2 gate)
@@ -7667,8 +7685,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/faults.test.ts tests/main/integrations/hmrc/sync.test.ts tests/main/integrations/hmrc/matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(integrations): read a shared VAT number from HMRC once per look`
+  - Note: The look groups due VAT clients by VAT fingerprint and connection and reads a shared number once, through the named filer or else the lowest id, staging the answers for every client of the group as its own snapshot (the client read counts the calls, the others 0); the faults it.todo is a passing test and sync.test.ts covers the filer, two connections and a failed shared read. Gates on dffc31f: typecheck, lint, npm test 3,630 of 3,630 (8 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.65j Name HMRC in the refusal to undo an import HMRC has changed
+- [x] P8.65j Name HMRC in the refusal to undo an import HMRC has changed — 22e1b5a
   - Why: C10.15a; 07 §28 (the workbook imported again after a sync: "Once HMRC has changed an imported row, that import can no longer be undone (`engine.ts:605-610`); the undo dialog names HMRC as the change"); a follow-up from P8.65a (batch 11; the `it.todo` "the undo refusal names HMRC as the change" in `tests/main/integrations/hmrc/faults.test.ts`): the refusal (`UndoBlockedError`, `src/main/import/core/engine.ts:610`) says "deadline row … was changed after the import ({columns})" and doesn't say HMRC made the change. Its home is the import engine's undo, not HMRC's code.
   - Files: `src/main/import/core/engine.ts`, `tests/main/import/engine.test.ts`, `tests/main/integrations/hmrc/faults.test.ts`
   - Depends on: OD-30, P8.101, P8.65a (OD-64 lifts the Phase 2 gate)
@@ -7676,6 +7695,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/import tests/main/integrations/hmrc/faults.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(import): name HMRC when it has changed an imported deadline`
+  - Note: The import undo's refusal now names HMRC ("was changed by HMRC's record after the import (...)") when an imported deadline row's rule is one of HMRC's, read from the row; a person's edit reads as before and the refusal changes nothing. engine.test.ts covers both, and the faults matrix's it.todo is now a passing test (import, sync, undo refused with HMRC named). Gates on 22e1b5a: typecheck, lint, npm test 3,633 of 3,633 (7 todo), electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P8.65k Hold a client whose obligations list comes back empty, instead of flagging every row
   - Why: C10.6, C10.15; 07 §28 (a mass change: "30 of 40 clients return 200 with an empty obligations list: nothing applied, outcome *held*, and the six-hourly check run afterwards also changes nothing"), §27.1 (the circuit breaker), §29.9 (the synthetic case "30 of 40 empty lists held"); a follow-up from P8.65 and P8.65a (batch 11; their notes): an empty list plans no destructive step, so the breaker never holds it; the look accepts the empty answer and flags every open HMRC row `hmrc_obligation_withdrawn` (the matrix's "30 of 40" test and `faults.test.ts` record that), where §28 asks for the look to be held.
@@ -7902,7 +7922,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(compliance): plan Income Tax quarterly updates and the tax return from HMRC`
   - Note: Pure rules for Income Tax from HMRC: one mtd_update per quarter slot combining the businesses (rule mtd.hmrc, projections on the standard quarters beyond HMRC's slots), the MTD years' tax return as self_assessment under sa.hmrc on sa.31jan's key, the supporting agent's SA wording, the not-signed-up plan problem, no projection while every business reports annually, and Income Tax's one-working-day filing grace in decideHmrc(), which now decides each synced kind on its own. Gates on abc4afc: typecheck, lint, npm test 3,546 of 3,546 (11 todo), electron-vite build pass; no screen changed, so no smoke. Left for P8.81 or a follow-up: the plan's hmrc.frozen is plan-wide, so while any one feed is stopped every existing hmrc: flag is kept and new ones other than hmrc_feed_stopped wait (a per-kind freeze needs applyFacts in src/main/records/compliance/deadlines.ts).
 
-- [ ] P8.80a Freeze each HMRC feed on its own
+- [x] P8.80a Freeze each HMRC feed on its own — 79fa228
   - Why: C11.10, C10.4; 07 §27.1 (*When the feed stops*: the stopped feed is frozen, "existing `hmrc:` flags kept"), §27.4 (the feed stops row); OD-48; a follow-up from P8.80 (batch 11; its note): the plan's `hmrc.frozen` is plan-wide (`views.some(…)`, `src/shared/domain/deadline-plan.ts:1159`), so while one feed is stopped (say Income Tax, authorisation lost) `syncHmrcIssues()` (`src/main/records/compliance/deadlines.ts:752`) raises no HMRC flag but `hmrc_feed_stopped` and resolves none for the other feed (VAT) too, which is still live.
   - Files: `src/shared/domain/deadline-plan.ts`, `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/hmrc-facts.test.ts`
   - Depends on: OD-30, P8.101, P8.56, P8.80 (OD-64 lifts the Phase 2 gate)
@@ -7910,6 +7930,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/compliance tests/shared/compliance tests/main/integrations/hmrc/itsa-sync.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(compliance): freeze each HMRC feed's flags on their own`
+  - Note: HmrcPlan gives frozenKinds (beside frozen); syncHmrcIssues() raises a planned flag unless its kind's feed is frozen (hmrc_feed_stopped always) and keeps a frozen kind's open hmrc: issues (kind from the key's period part or the flagged row, one query), so a live VAT feed raises and resolves its flags while a stopped Income Tax feed's are kept; every feed frozen resolves nothing, as before, and the VAT-only freeze tests pass unchanged. Gates on 79fa228: typecheck, lint, npm test 3,635 of 3,635 (7 todo), electron-vite build pass; no screen changed, so no smoke.
 
 - [x] P8.81 Sync Income Tax, gated by agent type — 0f80b9d
   - Why: C11.11; 07 §27.1, §27.3 (agent type, Income Tax status), §27.4 (Income Tax rows; filing grace), §27.5 (Income Tax calls)
@@ -7921,7 +7942,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): sync MTD Income Tax from HMRC`
   - Note: The sync stores Income Tax status, businesses, obligations (gone_since inside the tax year fetched in full), calculations, the SA balance and payments and the penalties under MTD-IT, as units of their own in the same look (phases, breaker, pacing, 8 calls a day), on the §27.5 schedule; a supporting agent (or one HMRC hasn't confirmed) never calls Calculations or SA Accounts; CLIENT_NOT_MTD_ENROLLED sets not_enrolled and 404 NO_OBLIGATIONS_FOUND no_obligations; a second look changes nothing; Income Tax's one-working-day filing grace stays decideHmrc()'s (P8.80) and schedule.ts's, tested here through the after-filing check. Gates on 0f80b9d: typecheck, lint, npm test 3,558 of 3,558 (11 todo), electron-vite build pass; no screen changed, so no smoke. Left for a follow-up: hmrcDeadlineFacts() (sync/facts.ts) does not yet build the itsa feed from these tables, so Income Tax rows don't reach the deadlines until it does (with P8.80's per-kind freeze), and afterFilingDue() reads only vat_obligations for 'received'.
 
-- [ ] P8.81a Feed Income Tax deadlines from the `itsa_*` tables, and check Income Tax filings against them
+- [x] P8.81a Feed Income Tax deadlines from the `itsa_*` tables, and check Income Tax filings against them — dda69f1
   - Why: C11.11, C10.4; 07 §27.1 (what the engine is given: a feed per service), §27.3 (Income Tax obligations and status), §27.5 (the after-filing check for Income Tax rows); a follow-up from P8.81 (batch 11; its note): the sync now fills `itsa_status`, `itsa_businesses` and `itsa_obligations` (P8.71–P8.73), but `hmrcDeadlineFacts()` (`src/main/integrations/hmrc/sync/facts.ts:532`) builds only the VAT feed, so `mtd_update` and the MTD `self_assessment` row never get HMRC's facts (P8.80's rules are never reached outside the tests), and `afterFilingDue()` (`src/main/integrations/hmrc/sync/schedule.ts:208`) looks only at `vat_obligations` for "received", so a filed Income Tax row is checked daily to the end of its window even after HMRC shows it received.
   - Files: `src/main/integrations/hmrc/sync/facts.ts`, `src/main/integrations/hmrc/sync/schedule.ts`, `tests/main/integrations/hmrc/itsa-sync.test.ts`
   - Depends on: OD-30, P8.101, P8.80a, P8.81 (OD-64 lifts the Phase 2 gate)
@@ -7930,6 +7951,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(integrations): feed Income Tax deadlines from HMRC's stored obligations`
   - Note: if the Income Tax feed needs its own identity confirmation beyond the relationship's (07 §27.1 confirms the business HMRC returns for the VAT number), the build agent records how it matched the NINO, and an open question goes to the clean-slate review.
+  - Note: hmrcDeadlineFacts() now gives hmrc.itsa beside hmrc.vat, each feed on its own: for a client with an MTD-IT relationship whose identifier_fp is the keyed fingerprint of the NINO it has now, the accepted obligations not gone, the statuses per tax year, the agent type (unconfirmed reads as supporting), the relationship's state, the latest accepted quarterly window and asAt, under the same setting, pilot list (the client's, as setPilot() keeps it on the VAT rows, or a marked MTD-IT row) and packaged-sandbox rule, stopped once fed and no longer, one query per table; the frozen counts count mtd.hmrc and sa.hmrc rows too; afterFilingDue() counts an mtd_update received when every business's quarter in its slot (ending within 10 days) is fulfilled, and a self_assessment when the year's tax return obligation is. Identity: the NINO is matched by its fingerprint only, with no person's confirmation (07 §27.1 asks for one only for a VAT number); whether Income Tax needs one is an open question for the clean-slate review. Gates on dda69f1: typecheck, lint, npm test 3,641 of 3,641 (7 todo), electron-vite build pass; no screen changed, so no smoke.
 
 - [x] P8.82 Declare, handle and classify the `hmrcItsa.*` channels — 63a3731
   - Why: C11.12; 07 §26.1 (contract), §30.7, §33 "Channels"

@@ -36,8 +36,9 @@ import type { HeaderSet, HeaderSetInput } from '@main/integrations/hmrc/fph/head
 import { HmrcClient } from '@main/integrations/hmrc/http/client'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { previewHmrcUpdates } from '@main/integrations/hmrc/preview'
-import { RECONNECT_MESSAGE, dueClients, hmrcSyncFetch, runLook, type LookInput, type LookResult } from '@main/integrations/hmrc/sync/service'
+import { REFUSAL_ISSUES, RECONNECT_MESSAGE, dueClients, hmrcSyncFetch, refusalIssueKey, runLook, type LookInput, type LookResult } from '@main/integrations/hmrc/sync/service'
 import { clearDeadlineFactSources, heldIssueKey } from '@main/records/compliance'
+import { clientDeadlines } from '@main/records/compliance/deadlines'
 import { partner, practice, staff, type Practice } from '../../compliance/helpers'
 
 // ── The fixtures ────────────────────────────────────────────────────────────
@@ -349,6 +350,7 @@ describe('the scenario matrix (07 §29.9)', () => {
       expect(obligationsStored(id)).toBe(0)
       if (f.status === 403) expect(resultOf(r.runId, id)).toEqual({ outcome: 'failed', error_code: (f.body as { code: string }).code })
       else expect(resultOf(r.runId, id)?.outcome).toBe('applied')
+      expect(issues).toContain(refusalIssueKey(id, f.status === 403 ? 'insolvent' : 'not_found'))
       await again(id, f.status === 403 ? 'failed' : 'unchanged')
       return
     }
@@ -394,8 +396,50 @@ describe('the scenario matrix (07 §29.9)', () => {
     await again(id)
   })
 
-  // §29.9 expects HMRC's refusal of an insolvent trader, and a VRN HMRC doesn't know, to raise a data issue as well; the sync writes nothing for them (above) but raises none yet.
-  it.todo('INSOLVENT_TRADER and NOT_FOUND each raise a data issue on the client')
+  // §29.9: HMRC's refusal of an insolvent trader, and a VRN HMRC doesn't know, write nothing and raise one data issue on the client (07 §27.4; P8.65e).
+  it.each([
+    { name: 'INSOLVENT_TRADER', refusal: 'insolvent' as const, outcome: 'failed' },
+    { name: 'NOT_FOUND', refusal: 'not_found' as const, outcome: 'unchanged' }
+  ])('$name raises one data issue on the client, and the second run changes nothing', async ({ name, refusal, outcome }) => {
+    const f = OBLIGATIONS[name]
+    at(f.clock!)
+    const id = await vatClient({ vrn: VRN(1), stagger: '1', hmrc: replay(f) })
+    await book()
+    const before = vatRows(id)
+    await look({ trigger: 'startup', firstLook: true })
+    expect(vatRows(id)).toEqual(before)
+
+    const raised = p.db
+      .prepare(`SELECT dedupe_key, source, kind, severity, status, title, detail, client_id, entity, entity_id FROM data_issues WHERE client_id = ? AND substr(dedupe_key, 1, 10) = 'hmrc-sync:'`)
+      .all(id)
+    const issue = REFUSAL_ISSUES[refusal]
+    expect(raised).toEqual([
+      {
+        dedupe_key: refusalIssueKey(id, refusal),
+        source: 'hmrc',
+        kind: issue.kind,
+        severity: issue.severity,
+        status: 'open',
+        title: issue.title,
+        detail: issue.detail,
+        client_id: id,
+        entity: 'client',
+        entity_id: String(id)
+      }
+    ])
+    expect(issue.title).toBe(
+      refusal === 'insolvent' ? 'HMRC: insolvent trader. Deadlines stay; an insolvency practitioner may now file.' : 'HMRC has no VAT record for this VAT number. Deregistered, or a wrong number?'
+    )
+    // No VRN, period key or body in the key, the title or the detail (07 §29.9).
+    for (const text of [refusalIssueKey(id, refusal), issue.title, issue.detail]) {
+      expect(text).not.toContain(VRN(1))
+      expect(text).not.toContain('{')
+    }
+
+    // Raised once however many looks see it: the second run is the same refusal, and changes nothing.
+    await again(id, outcome)
+    expect(openIssues(id).filter((k) => k === refusalIssueKey(id, refusal))).toHaveLength(1)
+  })
 })
 
 // ── The synthetic cases ─────────────────────────────────────────────────────
@@ -505,6 +549,10 @@ describe('the synthetic cases (07 §29.9)', () => {
     expect(rows.filter((d) => d.period_end > final.end && !before.some((b) => b.id === d.id))).toEqual([])
     const issues = openIssues(id)
     for (const d of rows.filter((x) => x.period_end > final.end && x.status === 'open')) expect(issues).toContain(heldIssueKey(id, d.id))
+    // The VAT service still runs past it: a previewed suggestion to end it there, and a plan problem (07 §27.4; P8.65f, P8.65l).
+    const suggestion = previewHmrcUpdates(p.db, partner, { environment: 'sandbox', clientId: id, now: now() }).suggestions.find((s) => s.id === 'endVatService')
+    expect(suggestion).toMatchObject({ value: final.end, action: expect.stringMatching(/^End the VAT service on /) })
+    expect(clientDeadlines(p.db, partner, id, now()).cannotWorkOut).toContainEqual(expect.objectContaining({ service: 'vat', fix: 'services', need: expect.stringMatching(/^HMRC shows a final VAT return for the period ending /) }))
     await again(id)
   })
 

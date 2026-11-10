@@ -63,6 +63,44 @@
  *               (`hmrc-sync:<clientId>:rejected:<endpoint>`, §28 *Partial or
  *               malformed data*; P8.58b), resolved in phase 2 when an answer
  *               for that endpoint is accepted again.
+ *   refusals    HMRC refusing a VAT client's obligations as an insolvent
+ *               trader (403 `RULE_INSOLVENT_TRADER`), or knowing nothing of
+ *               its VAT number (every obligations answer of the look a 404,
+ *               *nothing held*), writes nothing to its deadlines but raises
+ *               one data issue on the client (`hmrc-sync:<clientId>:
+ *               hmrc_insolvent` or `…:hmrc_not_found`; 07 §27.4, §29.9,
+ *               P8.65e), kept open however many looks see it, and resolved
+ *               by the next look whose obligations answer says otherwise.
+ *               Outside the `hmrc:<clientId>:` prefix the deadline plan
+ *               resolves as its own, as the unreadable answer's issue is.
+ *   a restore   once a database has been restored from a backup (the
+ *               latest `backup.restore` audit entry's `backup_made`), phase
+ *               2 of each VAT client whose obligations it accepted lists
+ *               the fulfilled obligations HMRC received on or after the day
+ *               the backup was made that have no accepted `vat_returns` row,
+ *               and raises one data issue for each (`hmrc-sync:<clientId>:
+ *               hmrc_receipt_missing:<period end>`, 07 §28 *A backup is
+ *               restored*; P8.65h), resolved by the look that finds an
+ *               accepted return for the period. Outside the `hmrc:<clientId>:`
+ *               prefix, as the refusal issues are. A database never
+ *               restored raises nothing.
+ *   the person  every batch call, VAT and Income Tax, names the person who
+ *               connected its account (`connected_by`, read with the due
+ *               list) in `Gov-Client-User-IDs`; the API log still names no
+ *               one. A connection whose person has been removed sends
+ *               nothing: its clients are put off with CONNECTOR_GONE_MESSAGE
+ *               in the ledger (07 §26.4, §32 A4 (c); P8.65g).
+ *   a shared    due VAT clients that hold one VAT number (by its keyed
+ *   number      fingerprint) on one connection are read once (07 §28 *One
+ *               VRN on two live clients*; P8.65i): each call is made
+ *               through one client's relationship (the filing client when
+ *               one is named, otherwise the lowest id), at the place in the
+ *               order of the group's first client, and its answer is staged
+ *               for every client of the group as that client's own
+ *               snapshot. The client read counts the calls in its result
+ *               and in its 8 a day; the others count 0. Whether any of them
+ *               is fed is the fact source's: none until a filer is named,
+ *               then only the filer.
  *
  * The schedule (the hourly job, after-filing checks, the catch-up at
  * start, which clients get their history) is schedule.ts's (P8.60, P8.60b);
@@ -115,15 +153,15 @@
  *               same answers changes nothing.
  */
 import type { SystemActor } from '../../../access/audit'
-import { raiseIssue, resolveIssue } from '../../../access/issues'
+import { raiseIssue, resolveIssue, resolveIssuesNotIn, type IssueSeverity } from '../../../access/issues'
 import { notify } from '../../../access/notify'
 import { isBusyError, type Db } from '../../../db/connection'
 import { appliedMigrations } from '../../../db/migrate'
 import { MIGRATIONS } from '../../../db/migrations'
-import { addDays, compareDates, daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { addDays, compareDates, daysBetween, formatCivilDate, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { readLease, LEASE_REFRESH_MS, type DataLease, type LeaseHolder } from '../../../app/lease'
-import { setSetting } from '../../../db/settings'
+import { getSetting, setSetting } from '../../../db/settings'
 import { regenerateDeadlines } from '../../../records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH, type VatApiClient } from '../apis/vat'
 import { BUSINESS_LIST_PATH, BUSINESS_PATH } from '../apis/itsa/business-details'
@@ -138,7 +176,7 @@ import { SEALED } from '../../../records/clients'
 import { MTD_INCOME_TAX_START, taxYearEnd, taxYearOf, taxYearStart } from '@shared/domain/deadlines'
 import { historicOpenDeadlines, notifyStillOpen, notifyVatPrompts } from '../notices'
 import { GROUP } from '../settings'
-import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts } from './facts'
+import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts, vatFingerprint } from './facts'
 import {
   HEARTBEAT_MS,
   beat,
@@ -226,6 +264,8 @@ export const BUSY_MESSAGE = 'Another look at HMRC is already running for this da
 export const CLOCK_MESSAGE = 'This computer’s clock is more than a day away from HMRC’s, so nothing was synced. Correct the clock and try again.'
 export const CLOCK_WARNING = 'This computer’s clock is more than 5 minutes away from HMRC’s.'
 export const HEALTH_KIND = 'hmrc.syncHealth'
+/** Why a client of a connection whose person has gone is put off (P8.65g): no call goes without a person in `Gov-Client-User-IDs`. */
+export const CONNECTOR_GONE_MESSAGE = 'The person who connected to HMRC is no longer a user here: a partner reconnects'
 
 // ── Fetching ────────────────────────────────────────────────────────────────
 
@@ -239,6 +279,12 @@ export interface SyncRequest {
   endpoint: VatEndpoint
   /** The query as sent. */
   query: Record<string, string | undefined>
+  /**
+   * The person who connected the account (`hmrc_connections.connected_by`),
+   * named in `Gov-Client-User-IDs` (07 §26.4, §32 A4 (c)); a batch call's API
+   * log row still names no one. A look always sends it.
+   */
+  userId?: number | null
   signal: AbortSignal
 }
 
@@ -261,7 +307,7 @@ export function hmrcSyncFetch(client: VatApiClient): SyncFetch {
       query: r.query,
       connectionId: r.connectionId,
       kind: 'batch',
-      userId: null,
+      userId: r.userId ?? null,
       clientId: r.clientId,
       runId: r.runId,
       signal: r.signal
@@ -314,6 +360,8 @@ export function leaseGuard(root: string, held: DataLease, self: LeaseHolder, now
 export interface DueClient {
   clientId: number
   connectionId: number
+  /** Who connected the account (`connected_by`); null once that person has been removed. */
+  connectedBy: number | null
   vrn: string
   lastGood: string | null
   /** 0: due soon or past due at HMRC; 1: filed, waiting for HMRC; 2: never synced; 3: the rest. */
@@ -333,7 +381,7 @@ export interface DueOptions {
 export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: DueOptions = {}): DueClient[] {
   const rows = db
     .prepare(
-      `SELECT r.client_id AS clientId, r.connection_id AS connectionId, c.vat_number AS vatNumber
+      `SELECT r.client_id AS clientId, r.connection_id AS connectionId, k.connected_by AS connectedBy, c.vat_number AS vatNumber
        FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
        WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state = 'ok' AND k.status = 'connected' AND k.environment = r.environment
        ORDER BY r.client_id, r.id`
@@ -341,6 +389,7 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     .all(environment) as Array<{
     clientId: number
     connectionId: number
+    connectedBy: number | null
     vatNumber: string | null
   }>
   const today = todayInLondon(now)
@@ -384,6 +433,7 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     out.push({
       clientId: r.clientId,
       connectionId: r.connectionId,
+      connectedBy: r.connectedBy,
       vrn: vrn.vrn,
       lastGood,
       rank
@@ -503,6 +553,8 @@ export interface ItsaSyncRequest {
   params: Record<string, string>
   /** The query as sent. */
   query: Record<string, string | undefined>
+  /** The person who connected the account, as for a VAT call (SyncRequest.userId). */
+  userId?: number | null
   signal: AbortSignal
 }
 
@@ -543,7 +595,7 @@ export function hmrcItsaSyncFetch(client: ItsaApiClient): ItsaSyncFetch {
         query: r.query,
         connectionId: r.connectionId,
         kind: 'batch',
-        userId: null,
+        userId: r.userId ?? null,
         clientId: r.clientId,
         runId: r.runId,
         signal: r.signal
@@ -560,6 +612,8 @@ export function hmrcItsaSyncFetch(client: ItsaApiClient): ItsaSyncFetch {
 export interface DueItsaClient {
   clientId: number
   connectionId: number
+  /** Who connected the account (`connected_by`); null once that person has been removed. */
+  connectedBy: number | null
   /** The `MTD-IT` relationship whose state the look keeps. */
   relationshipId: number
   /** The NINO, opened for the request path only; never stored or logged. */
@@ -577,12 +631,12 @@ export function dueItsaClients(db: Db, environment: HmrcEnvironment, now: Date, 
   if (!incomeTaxAvailableIn(environment, o.productionSubscribed)) return []
   const rows = db
     .prepare(
-      `SELECT r.id AS relationshipId, r.client_id AS clientId, r.connection_id AS connectionId, r.agent_type AS agentType, r.state, c.nino_enc AS ninoEnc
+      `SELECT r.id AS relationshipId, r.client_id AS clientId, r.connection_id AS connectionId, k.connected_by AS connectedBy, r.agent_type AS agentType, r.state, c.nino_enc AS ninoEnc
        FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
        WHERE r.environment = ? AND r.service = 'MTD-IT' AND r.state IN (${ITSA_READ_STATES.map((x) => `'${x}'`).join(', ')}) AND k.status = 'connected' AND k.environment = r.environment
        ORDER BY r.client_id, r.id`
     )
-    .all(environment) as Array<{ relationshipId: number; clientId: number; connectionId: number; agentType: 'main' | 'supporting' | null; state: ItsaReadState; ninoEnc: string | null }>
+    .all(environment) as Array<{ relationshipId: number; clientId: number; connectionId: number; connectedBy: number | null; agentType: 'main' | 'supporting' | null; state: ItsaReadState; ninoEnc: string | null }>
   const today = todayInLondon(now)
   const soon = new Set(
     (
@@ -613,6 +667,7 @@ export function dueItsaClients(db: Db, environment: HmrcEnvironment, now: Date, 
     out.push({
       clientId: r.clientId,
       connectionId: r.connectionId,
+      connectedBy: r.connectedBy,
       relationshipId: r.relationshipId,
       nino,
       agentType: r.agentType,
@@ -989,6 +1044,49 @@ const unitOptions = (u: Unit, state: ItsaReadState | null): ApplyOptions =>
 const vatStep = (c: PlannedCall): Step => ({ endpoint: c.endpoint, key: c.key, window: c.window, itsa: null, send: c.send })
 const itsaStep = (c: ItsaPlannedCall): Step => ({ endpoint: c.endpoint, key: c.key, window: c.window, itsa: c, send: c.send })
 
+/**
+ * The units a look calls for, in order, and for each the clients its answers
+ * are staged for (P8.65i): due VAT clients sharing a VAT fingerprint on one
+ * connection become one read, through the filing client when one is named
+ * and in the group, otherwise the lowest id, placed where the group's first
+ * client was. Every other unit is read for itself alone.
+ */
+function sharedReads(db: Db, units: readonly Unit[]): { reads: Unit[]; members: Map<Unit, Unit[]> } {
+  const groups = new Map<string, Unit[]>()
+  const keyOf = new Map<Unit, string>()
+  for (const u of units) {
+    if (u.service !== 'MTD-VAT') continue
+    const fp = vatFingerprint(u.vrn)
+    if (fp === null) continue
+    const key = `${u.connectionId}|${fp}`
+    keyOf.set(u, key)
+    const list = groups.get(key)
+    if (list) list.push(u)
+    else groups.set(key, [u])
+  }
+  const filers = getSetting<Record<string, number>>(db, GROUP, FACT_KEYS.vatFilers) ?? {}
+  const reads: Unit[] = []
+  const members = new Map<Unit, Unit[]>()
+  const placed = new Set<string>()
+  for (const u of units) {
+    const key = keyOf.get(u)
+    const group = key === undefined ? undefined : groups.get(key)
+    if (key === undefined || group === undefined || group.length < 2) {
+      reads.push(u)
+      members.set(u, [u])
+      continue
+    }
+    if (placed.has(key)) continue
+    placed.add(key)
+    const byId = [...group].sort((a, b) => a.clientId - b.clientId)
+    const filer = filers[key.slice(key.indexOf('|') + 1)]
+    const reader = byId.find((m) => m.clientId === filer) ?? byId[0]
+    reads.push(reader)
+    members.set(reader, byId)
+  }
+  return { reads, members }
+}
+
 const interval = (fn: () => void, ms: number): { stop: () => void } => {
   const timer = setInterval(fn, ms)
   timer.unref?.()
@@ -1081,6 +1179,121 @@ function resolveReadable(db: Db, clientId: number, results: readonly StageResult
     done.add(r.endpoint)
     resolveIssue(db, rejectedIssueKey(clientId, r.endpoint), null, now)
   }
+}
+
+/** HMRC's refusals of a VAT client's obligations that raise a data issue (07 §27.4, §29.9; P8.65e). */
+export type VatRefusal = 'insolvent' | 'not_found'
+
+/** HMRC's codes for an insolvent trader, on the VAT obligations (apis/vat.ts maps both to `insolvent`). */
+const INSOLVENT_CODES: ReadonlySet<string> = new Set(['RULE_INSOLVENT_TRADER', 'INSOLVENT_TRADER'])
+
+/** Each refusal's issue: its kind, how bad, and what a person reads (07 §27.4); no VRN, period key or body. */
+export const REFUSAL_ISSUES: Readonly<Record<VatRefusal, { kind: string; severity: IssueSeverity; title: string; detail: string }>> = {
+  insolvent: {
+    kind: 'hmrc_insolvent',
+    severity: 'error',
+    title: 'HMRC: insolvent trader. Deadlines stay; an insolvency practitioner may now file.',
+    detail: 'HMRC refused this client’s VAT obligations because the trader is insolvent. The last obligations HMRC gave are still used, and nothing is removed.'
+  },
+  not_found: {
+    kind: 'hmrc_not_found',
+    severity: 'warning',
+    title: 'HMRC has no VAT record for this VAT number. Deregistered, or a wrong number?',
+    detail: 'HMRC answered that it holds no VAT obligations for this client’s VAT number. Nothing is removed from the client’s deadlines.'
+  }
+}
+
+/** The dedupe key of a client's refusal issue; outside the `hmrc:<clientId>:` prefix applyFacts resolves. */
+export const refusalIssueKey = (clientId: number, refusal: VatRefusal): string => `hmrc-sync:${clientId}:${REFUSAL_ISSUES[refusal].kind}`
+
+/** Raises the refusal this look's obligations answer gave and resolves the other (both when it gave none); inside the caller's transaction. */
+function keepRefusal(db: Db, clientId: number, refusal: VatRefusal | null, now: Date): void {
+  for (const r of Object.keys(REFUSAL_ISSUES) as VatRefusal[]) {
+    const key = refusalIssueKey(clientId, r)
+    if (r !== refusal) {
+      resolveIssue(db, key, null, now)
+      continue
+    }
+    const issue = REFUSAL_ISSUES[r]
+    raiseIssue(db, { dedupeKey: key, source: 'hmrc', kind: issue.kind, severity: issue.severity, title: issue.title, detail: issue.detail, clientId, entity: 'client', entityId: clientId }, now)
+  }
+}
+
+/** What a VAT client's obligations answers say of its VAT number: unknown when every one was a 404 (*nothing held*); undefined when the look read none. */
+function obligationsRefusal(bodies: ReadonlyArray<{ step: Step; body: string }>): VatRefusal | null | undefined {
+  const read = bodies.filter((b) => b.step.endpoint === OBLIGATIONS_PATH)
+  if (read.length === 0) return undefined
+  return read.every((b) => b.body === 'null') ? 'not_found' : null
+}
+
+/** The kind of the data issue a return HMRC received after the restored backup was made, with no receipt here, raises (07 §28, P8.65h). */
+export const RECEIPT_MISSING_KIND = 'hmrc_receipt_missing'
+
+const receiptMissingPrefix = (clientId: number): string => `hmrc-sync:${clientId}:${RECEIPT_MISSING_KIND}:`
+
+/** The dedupe key of one period's missing receipt; outside the `hmrc:<clientId>:` prefix applyFacts resolves. Never a period key. */
+export const receiptMissingIssueKey = (clientId: number, periodEnd: CivilDate): string => `${receiptMissingPrefix(clientId)}${periodEnd}`
+
+/** 07 §28's sentence: the period in words and HMRC's received date; no VRN, period key or amount. */
+export const receiptMissingTitle = (periodEnd: CivilDate, received: CivilDate): string =>
+  `A return for the VAT period ending ${formatCivilDate(periodEnd, 'long')} was received by HMRC on ${formatCivilDate(received, 'long')} but its receipt is not in this database.`
+
+/** The London day the backup the database was last restored from was made (the latest `backup.restore` audit entry); null when it never was, or the entry has no date. */
+export function restoredBackupDay(db: Db): CivilDate | null {
+  const row = db.prepare("SELECT json_extract(after_json, '$.backup_made') AS made FROM audit_log WHERE action = 'backup.restore' ORDER BY id DESC LIMIT 1").get() as
+    | { made: unknown }
+    | undefined
+  if (row === undefined || typeof row.made !== 'string' || !Number.isFinite(Date.parse(row.made))) return null
+  return instantToLondonDate(row.made)
+}
+
+/**
+ * After a restore: raises one issue per fulfilled obligation HMRC received on
+ * or after the day the backup was made with no accepted return here, and
+ * resolves the ones that now have one (or no longer qualify); inside the
+ * caller's transaction, once the client's obligations are accepted.
+ */
+function keepReceipts(db: Db, environment: HmrcEnvironment, clientId: number, now: Date): void {
+  const since = restoredBackupDay(db)
+  const missing = new Set<string>()
+  if (since !== null) {
+    const rows = db
+      .prepare(
+        `SELECT o.period_end AS periodEnd, o.received_on AS received FROM vat_obligations o
+          WHERE o.client_id = ? AND o.environment = ? AND o.status = 'fulfilled' AND o.gone_since IS NULL AND o.received_on IS NOT NULL AND o.received_on >= ?
+            AND NOT EXISTS (SELECT 1 FROM vat_returns r WHERE r.obligation_id = o.id AND r.state = 'accepted')
+          ORDER BY o.period_end`
+      )
+      .all(clientId, environment, since) as Array<{ periodEnd: CivilDate; received: CivilDate }>
+    for (const r of rows) {
+      const key = receiptMissingIssueKey(clientId, r.periodEnd)
+      missing.add(key)
+      raiseIssue(
+        db,
+        {
+          dedupeKey: key,
+          source: 'hmrc',
+          kind: RECEIPT_MISSING_KIND,
+          severity: 'warning',
+          title: receiptMissingTitle(r.periodEnd, r.received),
+          detail: `This database was restored from a backup made on ${formatCivilDate(since, 'long')}, so a return filed after that has no receipt here. The receipt may be kept as a document on the client file.`,
+          clientId,
+          entity: 'client',
+          entityId: clientId
+        },
+        now
+      )
+    }
+  }
+  resolveIssuesNotIn(db, receiptMissingPrefix(clientId), missing, now)
+}
+
+/** Whether this look's obligations answers for the client were accepted (or found unchanged from the accepted one), none rejected. */
+function obligationsAccepted(db: Db, results: readonly StageResult[]): boolean {
+  const read = results.filter((r) => r.endpoint === OBLIGATIONS_PATH)
+  if (read.length === 0 || read.some((r) => r.outcome === 'rejected')) return false
+  const state = db.prepare('SELECT state FROM hmrc_snapshots WHERE id = ?')
+  return read.every((r) => (state.get(r.snapshotId) as { state: string } | undefined)?.state === 'accepted')
 }
 
 const errorCodeOf = (err: HmrcCallError): string => (err.hmrc?.code ?? err.outcome.toUpperCase().replace(/-/g, '_')).slice(0, 100)
@@ -1202,11 +1415,16 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       for (const c of itsa) units.push({ service: 'MTD-IT', ...c })
       units.sort((a, b) => a.rank - b.rank || (a.lastGood ?? '').localeCompare(b.lastGood ?? '') || a.clientId - b.clientId || (a.service === b.service ? 0 : a.service === 'MTD-VAT' ? -1 : 1))
     }
-    const due = units
-    totals.clientsDue = due.length
+    // A VAT number several due clients share on one connection is read once (P8.65i).
+    const { reads: due, members } = sharedReads(db, units)
+    const groupOf = (u: Unit): Unit[] => members.get(u) ?? [u]
+    totals.clientsDue = units.length
     progressed()
     const putOffOnce = (id: number): void => {
       if (!putOff.includes(id)) putOff.push(id)
+    }
+    const putOffGroup = (u: Unit): void => {
+      for (const m of groupOf(u)) putOffOnce(m.clientId)
     }
 
     // ── Phase 1: every due client's calls; its responses stored pending ──
@@ -1219,6 +1437,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
     let next = 0
     for (; next < due.length; next++) {
       const c = due[next]
+      const group = groupOf(c)
       if (halted() || current() !== null) break
       if (readOnly()) {
         stopWith('read_only', READ_ONLY_MESSAGE)
@@ -1235,9 +1454,26 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       const room = input.trigger === 'backfill' ? Infinity : CLIENT_DAY_CALLS - (spent.get(c.clientId) ?? 0)
       if (input.trigger !== 'backfill') steps = room >= (c.service === 'MTD-VAT' ? 2 : 1) ? steps.slice(0, room) : []
       if (steps.length === 0) {
-        putOffOnce(c.clientId)
+        putOffGroup(c)
         continue
       }
+      // The batch's Gov-Client-User-IDs names the person who connected; with them gone, nothing is sent (P8.65g).
+      if (c.connectedBy === null) {
+        for (const m of group)
+          writeClientResult(db, {
+            runId,
+            environment,
+            clientId: m.clientId,
+            service: m.service,
+            outcome: 'stopped',
+            errorCode: CONNECTOR_GONE_MESSAGE,
+            calls: 0,
+            obligationsSeen: 0
+          })
+        putOffGroup(c)
+        continue
+      }
+      const userId = c.connectedBy
       if (totals.calls + steps.length > LOOK_MAX_CALLS) {
         stopWith('call_limit')
         break
@@ -1245,6 +1481,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       const bodies: Array<{ step: Step; body: string }> = []
       let made = 0
       let failure: { code: string; serverError: boolean } | null = null
+      let refused: VatRefusal | null = null
       let itsaState: ItsaReadState | null = null
       let notEnrolled = false
       for (let i = 0; i < steps.length; i++) {
@@ -1267,6 +1504,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               endpoint: call.endpoint,
               params: call.params,
               query: call.send,
+              userId,
               signal: abort.signal
             })
           } else {
@@ -1278,6 +1516,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               runId,
               endpoint: step.endpoint as VatEndpoint,
               query: step.send,
+              userId,
               signal: abort.signal
             })
           }
@@ -1289,6 +1528,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               code: errorCodeOf(err),
               serverError: err.outcome === 'server-error'
             }
+            if (c.service === 'MTD-VAT' && step.endpoint === OBLIGATIONS_PATH && INSOLVENT_CODES.has(err.hmrc?.code ?? '')) refused = 'insolvent'
             if (err.outcome === 'throttled') {
               totals.throttled++
               if (totals.throttled > THROTTLE_STOP) stopWith('error', 'HMRC is throttling the sync; it will try again at the next look.')
@@ -1351,57 +1591,73 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         break
       }
       if (failure !== null || (!notEnrolled && bodies.length < steps.length)) {
-        writeClientResult(db, {
-          runId,
-          environment,
-          clientId: c.clientId,
-          service: c.service,
-          outcome: 'failed',
-          errorCode: failure?.code ?? 'STOPPED',
-          calls: made,
-          obligationsSeen: 0
-        })
-        totals.clientsDone++
-        progressed()
+        if (refused !== null) {
+          const at = now()
+          db.transaction(() => {
+            for (const m of group) keepRefusal(db, m.clientId, refused, at)
+          })()
+        }
+        for (const m of group) {
+          writeClientResult(db, {
+            runId,
+            environment,
+            clientId: m.clientId,
+            service: m.service,
+            outcome: 'failed',
+            errorCode: failure?.code ?? 'STOPPED',
+            calls: m === c ? made : 0,
+            obligationsSeen: 0
+          })
+          totals.clientsDone++
+          progressed()
+        }
         if (failure?.serverError && ++errorClients >= ERROR_CLIENTS_STOP) stopWith('error', 'HMRC answered with server errors for five clients; the rest stay due.')
         continue
       }
       try {
         const at = now()
         const service: HmrcService = c.service
-        const results = db.transaction(() => {
-          const stored = bodies.map((b) =>
-            stageResponse(
-              db,
-              {
-                environment,
-                clientId: c.clientId,
-                service,
-                runId,
-                endpoint: b.step.endpoint,
-                query: b.step.key,
-                window: b.step.window,
-                body: b.body
-              },
-              at
+        // Each client of a shared number gets the answers as its own snapshots (P8.65i).
+        const refusal = c.service === 'MTD-VAT' ? obligationsRefusal(bodies) : undefined
+        const results = db.transaction(() =>
+          group.map((m) => {
+            const stored = bodies.map((b) =>
+              stageResponse(
+                db,
+                {
+                  environment,
+                  clientId: m.clientId,
+                  service,
+                  runId,
+                  endpoint: b.step.endpoint,
+                  query: b.step.key,
+                  window: b.step.window,
+                  body: b.body
+                },
+                at
+              )
             )
-          )
-          raiseRejected(db, c.clientId, stored, at)
-          return stored
-        })()
-        staged.push({
-          unit: c,
-          results,
-          calls: made,
-          obligationsSeen: obligationsSeen(bodies.map((b) => ({ endpoint: b.step.endpoint, body: b.body, key: requestKey(b.step.key) }))),
-          itsaState
-        })
+            raiseRejected(db, m.clientId, stored, at)
+            if (refusal !== undefined) keepRefusal(db, m.clientId, refusal, at)
+            return stored
+          })
+        )()
+        const seen = obligationsSeen(bodies.map((b) => ({ endpoint: b.step.endpoint, body: b.body, key: requestKey(b.step.key) })))
+        group.forEach((m, k) =>
+          staged.push({
+            unit: m,
+            results: results[k],
+            calls: m === c ? made : 0,
+            obligationsSeen: seen,
+            itsaState
+          })
+        )
       } catch (err) {
         if (!isBusyError(err)) throw err
-        putOffOnce(c.clientId)
+        putOffGroup(c)
       }
     }
-    for (; next < due.length; next++) putOffOnce(due[next].clientId)
+    for (; next < due.length; next++) putOffGroup(due[next])
 
     if (halted() || current()?.reason === 'read_only' || clock) {
       for (const s of staged) putOffOnce(s.unit.clientId)
@@ -1476,6 +1732,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         const m = db.transaction(() => {
           const m = applyClient(db, environment, id, s.results, now(), true, unitOptions(s.unit, s.itsaState))
           resolveReadable(db, id, s.results, now())
+          if (s.unit.service === 'MTD-VAT' && obligationsAccepted(db, s.results)) keepReceipts(db, environment, id, now())
           const unchanged = !m.stateChanged && s.results.every((r) => r.outcome === 'unchanged') && m.diff.length === 0 && Object.values(m.counts).every((n) => n === 0)
           const differences = shadow && s.unit.service === 'MTD-VAT' ? shadowPlan(db, environment, id, now()) : null
           writeClientResult(db, {

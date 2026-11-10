@@ -1088,8 +1088,8 @@ export interface HmrcItsaClientQuery {
 // ── HMRC's suggestions, the identity confirmation and the shared VAT number ──
 
 /** What a suggestion is about (07 §27.3). */
-export type HmrcSuggestionId = 'vatStagger' | 'vatRegisteredOn' | 'vatScheme' | 'mtdVat' | 'vatService' | 'mtdIncomeTax'
-export const HMRC_SUGGESTION_IDS: readonly HmrcSuggestionId[] = ['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat', 'vatService', 'mtdIncomeTax']
+export type HmrcSuggestionId = 'vatStagger' | 'vatRegisteredOn' | 'vatScheme' | 'mtdVat' | 'vatService' | 'endVatService' | 'mtdIncomeTax'
+export const HMRC_SUGGESTION_IDS: readonly HmrcSuggestionId[] = ['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat', 'vatService', 'endVatService', 'mtdIncomeTax']
 
 /**
  * fill      the record is blank; HMRC's value is offered
@@ -1156,6 +1156,33 @@ export interface HmrcClientIdentity {
   /** Whether this person may confirm it now (managers and partners). */
   canConfirm: boolean
   /** Why it can't be confirmed now; null when it can, or is confirmed already. */
+  reason: string | null
+  /**
+   * The other live clients holding the same VAT number and the one named to
+   * file (07 §27.4, §30.2; OD-49); null when no other live client holds it.
+   * `hmrcSync.identity` and `hmrcSync.confirmIdentity` always send it; it is
+   * optional only so an identity drawn before the field existed still reads.
+   * Never the VRN.
+   */
+  shared?: HmrcSharedVatNumber | null
+}
+
+/** A live client that holds a VAT number another live client holds too. */
+export interface HmrcSharedVatClient {
+  id: number
+  /** 'Alder Bakeries Ltd (ALD001)'. */
+  name: string
+}
+
+/** The live clients sharing a VAT number, the one that files for it, and whether this person may choose (07 §27.4). */
+export interface HmrcSharedVatNumber {
+  /** Every live client holding the number, this one among them, in id order. */
+  clients: HmrcSharedVatClient[]
+  /** The one named to file (`hmrcSync.chooseVatFiler`), or null while none is. */
+  filer: HmrcSharedVatClient | null
+  /** Whether this person may choose the client that files (managers and partners). */
+  canChoose: boolean
+  /** Why they can't; null when they can. */
   reason: string | null
 }
 

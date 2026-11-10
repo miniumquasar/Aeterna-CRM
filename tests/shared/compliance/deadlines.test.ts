@@ -739,6 +739,21 @@ describe('deadlines from HMRC’s facts', () => {
     expect(vatOnly(deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: onlyOutside }), RANGE)).every(([, , r]) => r === 'vat.1m7d')).toBe(true)
   })
 
+  it('raises a plan problem for a 9999 final return while the VAT service runs past it, and none once it ends there (P8.65l)', () => {
+    const final = [...STAGGER_1.slice(0, 3), ob('2026-07-01', '2026-09-30', '2026-11-07', null, 'final')]
+    const need = 'HMRC shows a final VAT return for the period ending 30 Sep 2026: end the VAT service there, or check the client’s VAT registration.'
+    const running = vatClient({ vatStagger: '1', hmrc: { vat: feed(final) } })
+    expect(deadlinePlanProblems(running)).toEqual([{ service: 'vat', kind: 'vat_return', need, fix: 'services' }])
+    expect(deadlinePlanProblems(vatClient({ vatStagger: '1', services: [service('vat', null, '2027-03-31')], hmrc: { vat: feed(final) } })).map((p) => p.need)).toEqual([need])
+    // The service ends on or before the final return's end: nothing.
+    for (const ends of ['2026-09-30', '2026-06-30']) expect(deadlinePlanProblems(vatClient({ vatStagger: '1', services: [service('vat', null, ends)], hmrc: { vat: feed(final) } }))).toEqual([])
+    // No final return, or only a 0000 obligation: nothing.
+    expect(deadlinePlanProblems(vatClient({ vatStagger: '1', hmrc: { vat: feed(STAGGER_1) } }))).toEqual([])
+    expect(deadlinePlanProblems(vatClient({ vatStagger: '1', hmrc: { vat: feed([...STAGGER_1, ob('2026-01-01', '2026-12-31', '2027-01-31', null, 'outside')]) } }))).toEqual([])
+    // The occurrences are what they were without the problem.
+    expect(pick(deadlineOccurrences(running, RANGE), 'vat_return').map((o) => o.periodEnd)).toEqual(['2026-03-31', '2026-06-30', '2026-09-30'])
+  })
+
   it('keeps the rules’ periods outside HMRC’s knowledge while the feed is live, and only beyond the last HMRC period end once it has stopped', () => {
     // The window fetched in full starts 9 Nov 2025: the rules' quarter to 31 Dec 2025 (opening 1 Oct 2025) lies partly before it, and HMRC
     // listed none near it in this feed, so the rules keep it; the quarter to 31 Mar 2026 is HMRC's.

@@ -6,7 +6,9 @@
  * the client's link, or to HMRC's refusal as a sentence. The identity
  * confirmation sits under the authorisation and HMRC's suggestions open the
  * VAT section (C10.12): held until the business is confirmed, then applied
- * one at a time. Made-up data only, and never a call to HMRC.
+ * one at a time. A VAT number another live client holds opens the VAT
+ * section with the choice of filing client (C10.12c, 07 §27.4). Made-up data
+ * only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -20,6 +22,7 @@ import type {
   HmrcClientSuggestions,
   HmrcRelationshipInfo,
   HmrcRequestAuthorisationResult,
+  HmrcSharedVatNumber,
   HmrcSuggestionInfo
 } from '@shared/contracts/hmrc'
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
@@ -432,5 +435,102 @@ describe('the identity confirmation and HMRC’s suggestions on the tab', () => 
     expect(card.queryByRole('button', { name: 'This is the client' })).toBeNull()
     expect(await screen.findByTestId('client-hmrc-suggestion-vatStagger')).toBeTruthy()
     expect(screen.getByTestId('client-hmrc-suggestions-locked')).toBeTruthy()
+  })
+})
+
+describe('the choice of filing client for a shared VAT number', () => {
+  const ALDER = { id: 1, name: 'Alder Bakeries Ltd (ALD001)' }
+  const BIRCH = { id: 4, name: 'Birch Holdings Ltd (BIR001)' }
+  const REASON = 'A manager or partner chooses the client that files.'
+
+  function shared(over: Partial<HmrcSharedVatNumber> = {}): HmrcSharedVatNumber {
+    return { clients: [ALDER, BIRCH], filer: null, canChoose: true, reason: null, ...over }
+  }
+
+  function identity(over: Partial<HmrcClientIdentity> = {}): HmrcClientIdentity {
+    return {
+      environment: 'sandbox',
+      clientId: 1,
+      clientName: 'Alder Bakeries Ltd (ALD001)',
+      hmrcBusinessName: 'ALDER BAKERIES LIMITED',
+      seenAt: '2026-11-09T10:00:00.000Z',
+      namesMatch: true,
+      confirmed: true,
+      confirmedAt: '2026-11-09T11:00:00.000Z',
+      canConfirm: true,
+      reason: null,
+      shared: null,
+      ...over
+    }
+  }
+
+  const noSuggestions: Answer = () => ok({ environment: 'sandbox', clientId: 1, identityConfirmed: true, suggestions: [] } satisfies HmrcClientSuggestions)
+
+  it('is absent when no other live client holds the VAT number', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation()), 'hmrcSync.identity': () => ok(identity()), 'hmrcSync.suggestions': noSuggestions })
+    renderTab()
+    expect(await screen.findByTestId('client-hmrc-identity')).toBeTruthy()
+    expect(await screen.findByTestId('client-hmrc-suggestions')).toBeTruthy()
+    expect(screen.queryByTestId('client-hmrc-vat-filer')).toBeNull()
+  })
+
+  it('shows the group with no filer before the suggestions, then names this client once it is chosen', async () => {
+    let filer: HmrcSharedVatNumber['filer'] = null
+    const fake = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation()),
+      'hmrcSync.identity': () => ok(identity({ shared: shared({ filer }) })),
+      'hmrcSync.suggestions': noSuggestions,
+      'hmrcSync.chooseVatFiler': () => {
+        filer = ALDER
+        return ok({ filingClientId: 1, message: 'Alder Bakeries Ltd (ALD001) now files for the VAT number.' })
+      }
+    })
+    const user = userEvent.setup()
+    renderTab()
+    const card = await screen.findByTestId('client-hmrc-vat-filer')
+    const view = within(card)
+    expect(view.getByTestId('client-hmrc-vat-filer-title').textContent).toBe('This VAT number is on 2 clients. Choose the one that files.')
+    expect(view.getByTestId('client-hmrc-vat-filer-client-1').textContent).toContain('Alder Bakeries Ltd (ALD001)')
+    expect(view.getByTestId('client-hmrc-vat-filer-client-4').textContent).toContain('Birch Holdings Ltd (BIR001)')
+    expect(view.queryByTestId('client-hmrc-vat-filer-files')).toBeNull()
+    expect(card.textContent).not.toContain('GB999999973')
+    const vat = screen.getByTestId('client-vat')
+    expect(vat.firstElementChild).toBe(card)
+    expect(card.compareDocumentPosition(await within(vat).findByTestId('client-hmrc-suggestions')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await user.click(view.getByRole('button', { name: 'This client files' }))
+    expect(callsTo(fake, 'hmrcSync.chooseVatFiler')).toEqual([{ clientId: 1 }])
+    expect(await screen.findByTestId('client-hmrc-vat-filer-this')).toBeTruthy()
+    expect(within(screen.getByTestId('client-hmrc-vat-filer-client-1')).getByTestId('client-hmrc-vat-filer-files')).toBeTruthy()
+    expect(within(screen.getByTestId('client-hmrc-vat-filer')).queryByRole('button', { name: 'This client files' })).toBeNull()
+    expect(await screen.findByText('Filing client chosen')).toBeTruthy()
+  })
+
+  it('marks another client named to file, and still offers this one', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation()), 'hmrcSync.identity': () => ok(identity({ shared: shared({ filer: BIRCH }) })), 'hmrcSync.suggestions': noSuggestions })
+    renderTab()
+    const view = within(await screen.findByTestId('client-hmrc-vat-filer'))
+    expect(within(view.getByTestId('client-hmrc-vat-filer-client-4')).getByTestId('client-hmrc-vat-filer-files')).toBeTruthy()
+    expect(within(view.getByTestId('client-hmrc-vat-filer-client-1')).queryByTestId('client-hmrc-vat-filer-files')).toBeNull()
+    expect((view.getByRole('button', { name: 'This client files' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('shows staff the reason and no live button, and sends nothing', async () => {
+    const fake = bridge(
+      {
+        'hmrcAgent.authorisation': () => ok(authorisation({ canDeauthorise: false })),
+        'hmrcSync.identity': () => ok(identity({ canConfirm: false, shared: shared({ canChoose: false, reason: REASON }) })),
+        'hmrcSync.suggestions': noSuggestions
+      },
+      STAFF
+    )
+    const user = userEvent.setup()
+    renderTab()
+    const view = within(await screen.findByTestId('client-hmrc-vat-filer'))
+    expect(view.getByTestId('client-hmrc-vat-filer-reason').textContent).toBe(REASON)
+    const button = view.getByRole('button', { name: 'This client files' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    await user.click(button)
+    expect(callsTo(fake, 'hmrcSync.chooseVatFiler')).toEqual([])
   })
 })

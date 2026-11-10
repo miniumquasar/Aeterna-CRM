@@ -31,6 +31,7 @@ import {
   grantReauth,
   type ReauthContext,
 } from "@main/auth/reauth";
+import { recordChange } from "@main/access/audit";
 import { openDatabase, type Db } from "@main/db/connection";
 import { migrate } from "@main/db/migrate";
 import { MIGRATIONS } from "@main/db/migrations";
@@ -47,12 +48,13 @@ import {
   confirmHmrcIdentity,
   feedsDeadlines,
   hmrcDeadlineFacts,
+  groupIssueKey,
   nameVatFilingClient,
   registerHmrcDeadlineFacts,
   sharedIssueKey,
   vatFingerprint,
 } from "@main/integrations/hmrc";
-import { getLiabilities } from "@main/integrations/hmrc/apis/vat";
+import { getLiabilities, OBLIGATIONS_PATH } from "@main/integrations/hmrc/apis/vat";
 import { profileFor } from "@main/integrations/hmrc/config";
 import {
   getConnection,
@@ -111,11 +113,14 @@ import {
   BUSY_MESSAGE,
   CLOCK_MESSAGE,
   READ_ONLY_MESSAGE,
+  RECEIPT_MISSING_KIND,
   RECONNECT_MESSAGE,
   REJECTED_KIND,
   dueClients,
   hmrcSyncFetch,
   plannedCalls,
+  receiptMissingIssueKey,
+  receiptMissingTitle,
   rejectedIssueKey,
   runLook,
   type LookInput,
@@ -242,6 +247,8 @@ let seen: Array<{
 }>;
 let serial: number;
 let connectionId: number;
+/** The `Gov-Client-User-IDs` each HMRC call carried (not the token endpoint's), in order. */
+let userIdsSent: Array<string | undefined>;
 
 // The token endpoint: a refresh token is single use, as HMRC's is; each refresh issues the next pair.
 let liveRefresh: string;
@@ -319,6 +326,9 @@ const transport: HmrcRequest = async (url, init) => {
     method: init.method,
   };
   seen.push(entry);
+  userIdsSent.push(
+    (init.headers as Record<string, string>)["Gov-Client-User-IDs"],
+  );
   if (u.pathname === "/hello/user") a = probe;
   else {
     const m = /^\/organisations\/vat\/(\d{9})\/([a-z]+)(\/[0-9A-Z#]{4})?$/.exec(
@@ -416,6 +426,16 @@ const look = (
   );
 
 const VRN = (n: number): string => String(100000000 + n);
+
+/** A partner in a database of its own (a second PC's file has no seeded people): the batch's Gov-Client-User-IDs names who connected (P8.65g). */
+const aPerson = (db: Db): number =>
+  Number(
+    db
+      .prepare(
+        "INSERT INTO users (username, name, role) VALUES ('pat.partner', 'Pat Partner', 'partner')",
+      )
+      .run().lastInsertRowid,
+  );
 
 /** A connected agent services account (made-up ARN). */
 const connect = (arn = "XARN1234567", refreshToken = "rt-0"): number =>
@@ -548,6 +568,7 @@ beforeEach(() => {
   setSetting(p.db, "hmrc", FACT_KEYS.feedsDeadlines, "all");
   answers = new Map();
   seen = [];
+  userIdsSent = [];
   serial = 0;
   probe = { status: 200, body: { message: "Hello User" } };
   liveRefresh = "rt-0";
@@ -1389,7 +1410,7 @@ describe("§28 two PCs sync one database (Part B’s shared folder)", () => {
       scopes: ["read:vat"],
       refreshToken: "rt-0",
       grantedAt: now(),
-      connectedBy: null,
+      connectedBy: aPerson(first),
     }).id;
     for (let k = 1; k <= 2; k++) {
       const id = addClient(first, { code: `V00${k}` });
@@ -1499,7 +1520,7 @@ describe("§28 database locked or busy", () => {
         scopes: ["read:vat"],
         refreshToken: "rt-0",
         grantedAt: now(),
-        connectedBy: null,
+        connectedBy: aPerson(first),
       }).id;
       const ids: number[] = [];
       for (let n = 1; n <= 2; n++) {
@@ -1713,31 +1734,35 @@ describe("§28 a fraud header cannot be collected", () => {
       kind: "interactive",
       userId: staff.id,
     });
-  // A background read, for the batch's user (Gov-Client-User-IDs names one).
+  let clientId: number;
+  // A background read through the sync's own fetch, for the person who connected (P8.65g).
   const read = (client: HmrcClient): Promise<unknown> =>
-    client.call({
-      api: "vat",
-      method: "GET",
-      path: "/organisations/vat/{vrn}/obligations",
-      params: { vrn: VRN(1) },
-      query: { status: "O" },
+    hmrcSyncFetch(client)({
+      environment: "sandbox",
       connectionId,
-      kind: "batch",
-      userId: staff.id,
+      vrn: VRN(1),
+      clientId,
+      runId: 0,
+      endpoint: OBLIGATIONS_PATH,
+      query: { status: "O" },
+      userId: partner.id,
+      signal: new AbortController().signal,
     });
 
-  beforeEach(() => {
-    answers.set(VRN(1), (ask) =>
-      ask.method === "POST"
-        ? {
-            status: 201,
-            body: {
-              processingDate: "2026-10-27T10:00:05.000Z",
-              formBundleNumber: "256660290587",
-            },
-          }
-        : fine(ask),
-    );
+  beforeEach(async () => {
+    clientId = await vatClient({
+      vrn: VRN(1),
+      hmrc: (ask) =>
+        ask.method === "POST"
+          ? {
+              status: 201,
+              body: {
+                processingDate: "2026-10-27T10:00:05.000Z",
+                formBundleNumber: "256660290587",
+              },
+            }
+          : fine(ask),
+    });
   });
 
   it("a collector throws in production: the POST is not sent and reads are held for the run", async () => {
@@ -1785,6 +1810,50 @@ describe("§28 a fraud header cannot be collected", () => {
     await read(client);
     await post(client);
     expect(seen.map((s) => s.method)).toEqual(["GET", "POST"]);
+  });
+
+  it("a background look in production, nothing agreed: every call names the person who connected, none is blocked, and the log names no one", async () => {
+    const readable: HmrcPlatform = {
+      ...platform,
+      networkInterfaces: () => ({
+        Ethernet: [
+          {
+            address: "192.168.1.20",
+            netmask: "255.255.255.0",
+            family: "IPv4",
+            mac: "ea:43:1a:5d:21:45",
+            internal: false,
+            cidr: "192.168.1.20/24",
+          },
+        ],
+      }),
+    };
+    const client = hmrcClient({
+      environment: "production",
+      headerSet: (i) =>
+        buildHeaderSet({
+          ...i,
+          platform: readable,
+          licenceHash: () => "ab".repeat(32),
+          appVersion: "1.0.0",
+          agreedOmissions: [],
+        }),
+    });
+    const r = await look({ trigger: "startup" }, {}, client);
+    expect(r).toMatchObject({ outcome: "completed", applied: [clientId] });
+    const reads = seen.filter((s) => s.path.startsWith("/organisations/vat/"));
+    expect(reads.length).toBeGreaterThan(0);
+    expect(new Set(userIdsSent)).toEqual(
+      new Set([`os=Jane%20Doe&aeterna-crm=${partner.id}`]),
+    );
+    const logged = p.db
+      .prepare(
+        "SELECT DISTINCT user_id AS userId, connection_method AS method, omitted_headers AS omitted FROM hmrc_api_log",
+      )
+      .all();
+    expect(logged).toEqual([
+      { userId: null, method: "BATCH_PROCESS_DIRECT", omitted: "[]" },
+    ]);
   });
 });
 
@@ -1869,10 +1938,69 @@ describe("§28 one VRN on two live clients", () => {
     expect(checksum(p.db, b)).toBe(before[1]);
   });
 
-  // §28 asks for one set of calls for the shared VRN; the due list takes each client's relationship, so each client is read.
-  it.todo(
-    "one set of calls for a VRN two clients share (the due list reads each client today)",
-  );
+  it("one set of calls for a VRN two clients share: both get the same accepted snapshot; after a filer is named only it is fed, and a second look is unchanged (P8.65i)", async () => {
+    const a = await vatClient({
+      vrn: VRN(1),
+      hmrc: fine,
+      name: "Alder Bakeries Ltd",
+    });
+    const b = await vatClient({
+      vrn: VRN(1),
+      hmrc: fine,
+      name: "Alder Group Ltd",
+    });
+    const obligationCalls = (): number =>
+      seen.filter((s) => s.vrn === VRN(1) && s.path.endsWith("/obligations"))
+        .length;
+    const accepted = (clientId: number): string[] =>
+      (
+        p.db
+          .prepare(
+            "SELECT endpoint || '|' || request_key || '|' || content_hash AS k FROM hmrc_snapshots WHERE client_id = ? AND state = 'accepted' ORDER BY endpoint, request_key",
+          )
+          .all(clientId) as Array<{ k: string }>
+      ).map((r) => r.k);
+    const calls = (runId: number | null, clientId: number): number =>
+      (
+        p.db
+          .prepare(
+            "SELECT calls FROM hmrc_sync_client_results WHERE run_id = ? AND client_id = ?",
+          )
+          .get(runId, clientId) as { calls: number }
+      ).calls;
+    const first = await look({ trigger: "startup" });
+    expect(obligationCalls()).toBe(2);
+    const made = seen.filter((s) => s.vrn === VRN(1)).length;
+    expect(accepted(a).length).toBeGreaterThan(0);
+    expect(accepted(b)).toEqual(accepted(a));
+    // The lowest id is read while no filer is named; the other counts none.
+    expect([calls(first.runId, a), calls(first.runId, b)]).toEqual([made, 0]);
+    expect(vatRows(a).filter(isHmrc)).toHaveLength(0);
+    expect(vatRows(b).filter(isHmrc)).toHaveLength(0);
+
+    nameVatFilingClient(p.db, partner, { clientId: b, now: now() });
+    clock += 5 * 3_600_000;
+    const before = seen.length;
+    const named = await look({ trigger: "daily" });
+    expect(
+      seen
+        .slice(before)
+        .filter((s) => s.vrn === VRN(1) && s.path.endsWith("/obligations")),
+    ).toHaveLength(2);
+    // Read through the filer now.
+    expect(calls(named.runId, b)).toBe(seen.length - before);
+    expect(calls(named.runId, a)).toBe(0);
+    expect(vatRows(b).filter(isHmrc)).toHaveLength(2);
+    expect(vatRows(a).filter(isHmrc)).toHaveLength(0);
+    expect(openIssues(a)).toContain(groupIssueKey(a));
+
+    const sums = [checksum(p.db, a), checksum(p.db, b)];
+    clock += 5 * 3_600_000;
+    const again = await look({ trigger: "daily" });
+    expect(resultOf(again.runId, a)?.outcome).toBe("unchanged");
+    expect(resultOf(again.runId, b)?.outcome).toBe("unchanged");
+    expect([checksum(p.db, a), checksum(p.db, b)]).toEqual(sums);
+  });
 });
 
 describe("§28 the feed stops (switch off, environment switched, VAT service ended, authorisation lost)", () => {
@@ -1937,10 +2065,79 @@ describe("§28 a backup is restored (its refresh token was rotated since)", () =
     expect(vatRows(id).some(isHmrc)).toBe(true);
   });
 
-  // No task builds this yet: after reconnecting, the first sync lists fulfilled obligations received after the backup with no vat_returns receipt.
-  it.todo(
-    "a return filed after the backup gives hmrc_receipt_missing after reconnecting",
-  );
+  it("a return filed after the backup gives hmrc_receipt_missing after reconnecting", async () => {
+    // HMRC's record: Q2 received before the backup was made, Q3 open until it is filed after it.
+    const hmrc = { obligations: [Q2, Q3] };
+    const id = await vatClient({
+      vrn: VRN(1),
+      hmrc: (ask) => holding(hmrc.obligations)(ask),
+    });
+    // Other clients whose returns are still open, so one return closed is well under the run breaker's 20%.
+    for (let k = 2; k <= 6; k++) await vatClient({ vrn: VRN(k), hmrc: fine });
+    await look({ trigger: "startup" });
+    // The backup is made now; the database is later restored from it (restore.ts's audit entry, in the restored file).
+    const made = now().toISOString();
+    recordChange(
+      p.db,
+      partner,
+      {
+        action: "backup.restore",
+        entity: "backup",
+        summary: "Restored the backup",
+        after: { backup_made: made },
+      },
+      now(),
+    );
+    const before = checksum();
+    const receipts = (): Array<{ dedupe_key: string; title: string }> =>
+      p.db
+        .prepare(
+          "SELECT dedupe_key, title FROM data_issues WHERE client_id = ? AND kind = ? AND status IN ('open', 'in_progress') ORDER BY dedupe_key",
+        )
+        .all(id, RECEIPT_MISSING_KIND) as Array<{
+        dedupe_key: string;
+        title: string;
+      }>;
+
+    // After the backup, the return for Q3 was filed and HMRC received it on 3 Nov; the refresh token was rotated since.
+    setClock("2026-11-05T10:00:00Z");
+    hmrc.obligations = [Q2, { ...Q3, status: "F", received: "2026-11-03" }];
+    liveRefresh = "rt-9";
+    const stopped = await look(
+      { trigger: "startup", firstLook: true },
+      {},
+      hmrcClient({ tokens: realTokens() }),
+    );
+    expect(stopped).toMatchObject({
+      outcome: "stopped",
+      stopReason: "needs_reconnect",
+    });
+    expect(checksum()).toBe(before);
+    expect(receipts()).toEqual([]);
+
+    // Reconnecting, then the first sync: one issue, for the return received after the backup, none for Q2.
+    connect("XARN1234567", liveRefresh);
+    const r = await look({ trigger: "startup", firstLook: true });
+    expect(r.outcome).toBe("completed");
+    expect(receipts()).toEqual([
+      {
+        dedupe_key: receiptMissingIssueKey(id, "2026-09-30"),
+        title: receiptMissingTitle("2026-09-30", "2026-11-03"),
+      },
+    ]);
+    expect(receipts()[0].title).toBe(
+      "A return for the VAT period ending 30 September 2026 was received by HMRC on 3 November 2026 but its receipt is not in this database.",
+    );
+    // The deadlines are HMRC's: Q3 closed as filed on the day HMRC received it, Q2 as before.
+    expect(
+      vatRows(id).find((d) => d.period_end === "2026-09-30"),
+    ).toMatchObject({ status: "filed", done_on: "2026-11-03" });
+
+    // The next look keeps the one issue.
+    clock += 5 * 3_600_000;
+    await look({ trigger: "manual_client", only: [id] });
+    expect(receipts()).toHaveLength(1);
+  });
 });
 
 describe("§28 a mass change", () => {
@@ -2129,8 +2326,49 @@ describe("§28 the workbook is imported again after a sync", () => {
     expect(live()[0].due_date).toBe("2026-11-09");
   });
 
-  // §28 asks the undo dialog to name HMRC as the change; the refusal names the row and its columns today.
-  it.todo("the undo refusal names HMRC as the change");
+  it("the undo refusal names HMRC as the change", async () => {
+    const batch = commit();
+    const id = (
+      p.db
+        .prepare(`SELECT id FROM clients WHERE legacy_ref = 'C0001'`)
+        .get() as { id: number }
+    ).id;
+    const at = now().toISOString();
+    p.db
+      .prepare(
+        `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at) VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, 'ok', ?, ?, ?)`,
+      )
+      .run(id, connectionId, vatFingerprint(VRN(1)), at, at, at);
+    confirmHmrcIdentity(p.db, partner, {
+      environment: "sandbox",
+      clientId: id,
+      now: now(),
+    });
+    answers.set(VRN(1), holding([Q2, { ...Q3, due: "2026-11-09" }]));
+    await look({ trigger: "startup" });
+    const before = vatRows(id);
+
+    let error: unknown;
+    try {
+      undoImport(p.db, partner, batch.batchId, now());
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(UndoBlockedError);
+    const problems = (error as UndoBlockedError).problems;
+    expect(problems).toContainEqual(
+      expect.stringMatching(
+        /^deadlines row C0001:vat:2026-09-30 was changed by HMRC's record after the import \(.*\)$/,
+      ),
+    );
+    // The refusal changes nothing.
+    expect(vatRows(id)).toEqual(before);
+    expect(
+      p.db
+        .prepare(`SELECT status FROM import_batches WHERE id = ?`)
+        .get(batch.batchId),
+    ).toEqual({ status: "committed" });
+  });
 });
 
 describe("§28 licence read-only", () => {

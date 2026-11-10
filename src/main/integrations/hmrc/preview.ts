@@ -26,6 +26,10 @@
  *         mtdVat           obligations returned at all suggest `mtd_vat = 1`
  *         vatService       obligations with the VAT service off: the plan
  *                          problem `vat_service_off`, **Add the VAT service**
+ *                          (not once HMRC's final return's period is over)
+ *         endVatService    a `9999` final return (ceasing to trade) with the
+ *                          VAT service running past its end: **End the VAT
+ *                          service on {end}** (07 §27.4)
  *         mtdIncomeTax     the Income Tax status per tax year: MTD Mandated
  *                          or Voluntary suggests the service on from 6 April
  *                          of that year; Annual, MTD Exempt, Digitally
@@ -44,9 +48,11 @@
  *                                          `hmrc.applySuggestion`
  *   previewHmrcIdentity(db, actor, i)      the business name HMRC returns for
  *                                          the client's VAT number beside the
- *                                          client's own, and whether this
- *                                          person may confirm it; writes
- *                                          nothing
+ *                                          client's own, whether this
+ *                                          person may confirm it, and the
+ *                                          live clients sharing its VAT
+ *                                          number with the one named to file
+ *                                          (`shared`); writes nothing
  *   confirmPreviewedIdentity(db, actor, i) confirms it (confirmHmrcIdentity,
  *                                          audited) only when HMRC still
  *                                          returns the name the person saw;
@@ -69,11 +75,11 @@ import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
 import { updateClient } from '../../records/clients/clients'
 import { saveService } from '../../records/clients/services'
 import type { HmrcEnvironment } from './config'
-import { confirmHmrcIdentity, vatFingerprint } from './sync/facts'
+import { confirmHmrcIdentity, sharedVatNumber, vatFingerprint, type SharedVatNumber } from './sync/facts'
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
-export const HMRC_SUGGESTION_IDS = ['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat', 'vatService', 'mtdIncomeTax'] as const
+export const HMRC_SUGGESTION_IDS = ['vatStagger', 'vatRegisteredOn', 'vatScheme', 'mtdVat', 'vatService', 'endVatService', 'mtdIncomeTax'] as const
 export type HmrcSuggestionId = (typeof HMRC_SUGGESTION_IDS)[number]
 
 export const isHmrcSuggestionId = (v: unknown): v is HmrcSuggestionId => typeof v === 'string' && (HMRC_SUGGESTION_IDS as readonly string[]).includes(v)
@@ -136,6 +142,8 @@ export interface SuggestionFacts {
   record: { vatStagger: VatStagger | null; vatScheme: VatScheme | null; vatRegisteredOn: CivilDate | null; mtdVat: boolean }
   /** Whether the VAT service runs today. */
   vatService: boolean
+  /** The running VAT service's end date, if it has one; absent or null when it has none. */
+  vatServiceEndsOn?: CivilDate | null
   /** The running Making Tax Digital for Income Tax service, if any. */
   mtdIncomeTax: { id: number; startsOn: CivilDate | null } | null
   /** HMRC's VAT obligations not gone, `0000` marked `outside`. */
@@ -170,6 +178,8 @@ export interface HmrcIdentityPreview {
   canConfirm: boolean
   /** Why it can't be confirmed now; null when it can, or is confirmed already. */
   reason: string | null
+  /** The live clients sharing the client's VAT number and the one named to file (sharedVatNumber()); null when no other live client holds it. Never the VRN. */
+  shared: SharedVatNumber | null
 }
 
 // ── The suggestions (pure) ──────────────────────────────────────────────────
@@ -273,6 +283,32 @@ function schemeSuggestion(f: SuggestionFacts): HmrcSuggestion | null {
   }
 }
 
+/** The end of HMRC's `9999` final return (ceasing to trade), or null when there is none. */
+function finalReturnEnd(obligations: readonly HmrcObligation[]): CivilDate | null {
+  const ends = obligations.filter((o) => o.marker === 'final').map((o) => o.end)
+  return ends.sort(compareDates).pop() ?? null
+}
+
+/** A final return with the VAT service still running past its end: offer to end it there (07 §27.4). */
+function endVatServiceSuggestion(f: SuggestionFacts): HmrcSuggestion | null {
+  const end = finalReturnEnd(f.obligations)
+  if (end === null || !f.vatService) return null
+  const endsOn = f.vatServiceEndsOn ?? null
+  if (endsOn !== null && compareDates(endsOn, end) <= 0) return null
+  return {
+    id: 'endVatService',
+    label: 'VAT service',
+    kind: 'change',
+    problem: null,
+    from: endsOn === null ? 'On' : `On until ${d(endsOn)}`,
+    to: `Off after ${d(end)}`,
+    message: `HMRC shows a final VAT return for the period ending ${d(end)}.`,
+    action: `End the VAT service on ${d(end)}`,
+    value: end,
+    reminder: null
+  }
+}
+
 /** The VAT service's frequency HMRC's periods suggest. */
 function vatFrequency(obligations: readonly HmrcObligation[]): 'monthly' | 'quarterly' | 'annual' {
   const cadence = inferVatCadence(obligations)
@@ -346,7 +382,10 @@ export function hmrcSuggestions(f: SuggestionFacts, today: CivilDate): HmrcSugge
       reminder: null
     })
   }
-  if (returns && !f.vatService) {
+  // Once the final return's period is over the business has left VAT: adding the service back is no suggestion.
+  const finalEnd = finalReturnEnd(f.obligations)
+  const ceased = finalEnd !== null && compareDates(today, finalEnd) > 0
+  if (returns && !f.vatService && !ceased) {
     push({
       id: 'vatService',
       label: serviceLabel('vat'),
@@ -360,6 +399,7 @@ export function hmrcSuggestions(f: SuggestionFacts, today: CivilDate): HmrcSugge
       reminder: null
     })
   }
+  push(endVatServiceSuggestion(f))
   push(mtdIncomeTaxSuggestion(f, today))
   return out
 }
@@ -385,6 +425,14 @@ function clientRow(db: Db, clientId: number): ClientRow {
 
 const RUNNING = `active = 1 AND (ends_on IS NULL OR ends_on >= ?)`
 
+/** The client's running VAT service (the first, by id), or null. */
+function runningVat(db: Db, clientId: number, today: CivilDate): { id: number; ends_on: string | null } | null {
+  const row = db.prepare(`SELECT id, ends_on FROM client_services WHERE client_id = ? AND service = 'vat' AND ${RUNNING} ORDER BY id LIMIT 1`).get(clientId, today) as
+    | { id: number; ends_on: string | null }
+    | undefined
+  return row ?? null
+}
+
 function readFacts(db: Db, environment: HmrcEnvironment, client: ClientRow, today: CivilDate, itsa: readonly ItsaYearStatus[]): SuggestionFacts {
   const obligations = (
     db
@@ -403,13 +451,14 @@ function readFacts(db: Db, environment: HmrcEnvironment, client: ClientRow, toda
   const info = db.prepare('SELECT effective_registration_date, frs_category, frs_start_date FROM vat_customer_info WHERE environment = ? AND client_id = ?').get(environment, client.id) as
     | { effective_registration_date: string | null; frs_category: string | null; frs_start_date: string | null }
     | undefined
-  const vat = db.prepare(`SELECT id FROM client_services WHERE client_id = ? AND service = 'vat' AND ${RUNNING} LIMIT 1`).get(client.id, today)
+  const vat = runningVat(db, client.id, today)
   const mtd = db.prepare(`SELECT id, starts_on FROM client_services WHERE client_id = ? AND service = 'mtd_income_tax' AND ${RUNNING} ORDER BY id LIMIT 1`).get(client.id, today) as
     | { id: number; starts_on: string | null }
     | undefined
   return {
     record: { vatStagger: client.vat_stagger, vatScheme: client.vat_scheme, vatRegisteredOn: client.vat_registered_on, mtdVat: client.mtd_vat === 1 },
-    vatService: vat !== undefined,
+    vatService: vat !== null,
+    vatServiceEndsOn: vat?.ends_on ?? null,
     mtdIncomeTax: mtd ? { id: mtd.id, startsOn: mtd.starts_on } : null,
     obligations,
     info: info ? { registeredOn: info.effective_registration_date, frsCategory: info.frs_category, frsStartDate: info.frs_start_date } : null,
@@ -490,6 +539,12 @@ export function applyHmrcSuggestion(db: Db, actor: Actor, i: ApplySuggestionInpu
       case 'vatService':
         saveService(db, actor, { clientId, values: { service: 'vat', frequency: s.value as ServiceFrequency } }, i.now)
         break
+      case 'endVatService': {
+        const vat = runningVat(db, clientId, todayInLondon(i.now))
+        if (!vat) throw conflict('HMRC’s record or the client’s file has changed since this was shown: look at the suggestions again.')
+        saveService(db, actor, { clientId, id: vat.id, values: { endsOn: s.value as CivilDate } }, i.now)
+        break
+      }
       case 'mtdIncomeTax': {
         const running = readFacts(db, i.environment, clientRow(db, clientId), todayInLondon(i.now), i.itsa ?? []).mtdIncomeTax
         const on = s.value as CivilDate | null
@@ -558,7 +613,8 @@ export function previewHmrcIdentity(db: Db, actor: Actor, i: IdentityInput): Hmr
     confirmed: confirmedAt !== null,
     confirmedAt,
     canConfirm: confirmedAt === null && reason === null,
-    reason
+    reason,
+    shared: sharedVatNumber(db, client.id)
   }
 }
 
