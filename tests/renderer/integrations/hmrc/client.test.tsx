@@ -167,6 +167,26 @@ describe('the client file’s HMRC tab', () => {
     expect(vat.getByText('Authorised')).toBeTruthy()
     expect(vat.queryByRole('button', { name: 'De-authorise' })).toBeNull()
   })
+
+  it('gives HMRC’s answer on a row as its sentence and what to do, with the code only as a small line', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship({ state: 'not_found', lastGoodAt: null, failuresInARow: 1, lastErrorCode: 'CLIENT_REGISTRATION_NOT_FOUND' })] })) })
+    renderTab()
+    const answer = within(await screen.findByTestId('client-hmrc-MTD-VAT-answer'))
+    expect(answer.getByText('HMRC has no registration for this client’s details.')).toBeTruthy()
+    expect(answer.getByText('Check the details on the client’s record and try again.')).toBeTruthy()
+    expect(answer.getByText('HMRC’s code: CLIENT_REGISTRATION_NOT_FOUND')).toBeTruthy()
+    expect(screen.queryByText(/HMRC’s answer:/)).toBeNull()
+  })
+
+  it('falls back to a plain refusal for a code the app doesn’t know, never “couldn’t be reached”', async () => {
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship({ state: 'not_authorised', lastGoodAt: null, failuresInARow: 1, lastErrorCode: 'SOMETHING_NEW_FROM_HMRC' })] })) })
+    renderTab()
+    const answer = within(await screen.findByTestId('client-hmrc-MTD-VAT-answer'))
+    expect(answer.getByText('HMRC could not accept the request.')).toBeTruthy()
+    expect(answer.getByText('Tell your software supplier, quoting the code shown in Diagnostics.')).toBeTruthy()
+    expect(answer.getByText('HMRC’s code: SOMETHING_NEW_FROM_HMRC')).toBeTruthy()
+    expect(answer.queryByText(/could not be reached/)).toBeNull()
+  })
 })
 
 describe('the Request authorisation dialog', () => {

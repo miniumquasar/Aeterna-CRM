@@ -32,6 +32,7 @@ import {
   type HmrcRelationshipInfo,
   type HmrcRelationshipState
 } from '@shared/contracts/hmrc'
+import { explainHmrcError, isKnownHmrcErrorCode } from '@shared/domain/hmrc/errors'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { confirmAction, toast } from '@renderer/components/ui'
 import { call, errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
@@ -57,11 +58,35 @@ export interface HmrcServiceRow {
   checkedAt: string | null
   /** HMRC's error code when the last check failed. */
   lastErrorCode: string | null
+  /** That code as a person reads it (07 §26.3): what HMRC said and what to do; null when there is none. */
+  lastError: HmrcAnswer | null
   authorised: boolean
   /** A request the client hasn't answered yet. */
   waiting: HmrcAuthorisationRequestInfo | null
   /** The newest request, whatever became of it. */
   lastRequest: HmrcAuthorisationRequestInfo | null
+}
+
+/** HMRC's answer on a row, as a sentence and what to do, with the code kept for a secondary line. */
+export interface HmrcAnswer {
+  sentence: string
+  next: string
+  code: string
+}
+
+/**
+ * The plain sentence for the code kept on a relationship. A documented code
+ * gives its own sentence; `HTTP_{status}` falls back by its status; any other
+ * code HMRC sent is an answer it gave but the app doesn't know, so it reads
+ * as a refusal the software supplier should hear about (never as "couldn't be
+ * reached", which is for no answer at all).
+ */
+export function explainHmrcAnswer(code: string | null): HmrcAnswer | null {
+  const c = (code ?? '').trim()
+  if (!c) return null
+  const status = /^HTTP_(\d{3})$/.exec(c)
+  const e = isKnownHmrcErrorCode(c) ? explainHmrcError(c) : explainHmrcError(c, status ? Number(status[1]) : 400)
+  return { sentence: e.sentence, next: e.next, code: c }
 }
 
 /** The service and agent type the Request authorisation dialog opens on (07 §30.4). */
@@ -121,6 +146,7 @@ export function serviceRows(a: HmrcClientAuthorisation): HmrcServiceRow[] {
       connection: (authorised ? rel?.connection : null) ?? waiting?.connection ?? rel?.connection ?? null,
       checkedAt: rel?.lastAttemptAt ?? null,
       lastErrorCode: rel?.lastErrorCode ?? null,
+      lastError: explainHmrcAnswer(rel?.lastErrorCode ?? null),
       authorised,
       waiting,
       lastRequest
