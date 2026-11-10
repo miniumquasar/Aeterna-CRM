@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c09463b`; the app's code is as at `baa9e13` · **Last recorded pass:** 138, on `c09463b` (the full check of `feat/totp-setup`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/hmrc-batch11-followups`, from the integration branch at `451ccc2`; the app's code is as at `a0d8366` · **Last recorded pass:** 138, on `c09463b` (the full check of `feat/totp-setup`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 34 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 20 of 104 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 209 of 227 done |
-| **All** | | **336 of 816 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 210 of 227 done |
+| **All** | | **337 of 816 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -188,7 +188,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (8 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 298 (297 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 298 (298 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7697,7 +7697,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `fix(import): name HMRC when it has changed an imported deadline`
   - Note: The import undo's refusal now names HMRC ("was changed by HMRC's record after the import (...)") when an imported deadline row's rule is one of HMRC's, read from the row; a person's edit reads as before and the refusal changes nothing. engine.test.ts covers both, and the faults matrix's it.todo is now a passing test (import, sync, undo refused with HMRC named). Gates on 22e1b5a: typecheck, lint, npm test 3,633 of 3,633 (7 todo), electron-vite build pass; no screen changed, so no smoke.
 
-- [ ] P8.65k Hold a client whose obligations list comes back empty, instead of flagging every row
+- [x] P8.65k Hold a client whose obligations list comes back empty, instead of flagging every row — a0d8366
   - Why: C10.6, C10.15; 07 §28 (a mass change: "30 of 40 clients return 200 with an empty obligations list: nothing applied, outcome *held*, and the six-hourly check run afterwards also changes nothing"), §27.1 (the circuit breaker), §29.9 (the synthetic case "30 of 40 empty lists held"); a follow-up from P8.65 and P8.65a (batch 11; their notes): an empty list plans no destructive step, so the breaker never holds it; the look accepts the empty answer and flags every open HMRC row `hmrc_obligation_withdrawn` (the matrix's "30 of 40" test and `faults.test.ts` record that), where §28 asks for the look to be held.
   - Files: `src/shared/domain/deadline-plan.ts`, `tests/main/integrations/hmrc/matrix.test.ts`, `tests/main/integrations/hmrc/faults.test.ts`, `tests/shared/compliance/deadline-plan.test.ts`, `tests/main/compliance/hmrc-facts.test.ts`
   - Ruling: the owner, 10 November 2026, allows five code files for this task, in one commit, as a one-off exception to the three-file limit: only `deadline-plan.ts` is application code; the four test files assert the old behaviour, and every split leaves `npm test` failing at some commit (batch 12's blocked note).
@@ -7707,6 +7707,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/shared/compliance tests/main/integrations/hmrc/matrix.test.ts tests/main/integrations/hmrc/faults.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/hmrc-batch11-followups`
   - Commit: `fix(compliance): hold a client whose HMRC obligations list comes back empty`
+  - Note: The breaker (countBreaker in deadline-plan.ts) counts each open HMRC row the plan would flag withdrawn and holds a client when HMRC lists none of its open rows of a synced kind; for a held client each such row becomes a held retire step (kept as not needed with WITHDRAWN_REASON only when a partner accepts) and is not flagged, while a single period HMRC stops listing among others is still flagged; the four test files are updated under the owner's five-file ruling. Gates on a0d8366: typecheck, lint, npm test 3,669 of 3,669 (7 todo), electron-vite build pass; no screen changed, so no smoke. Left as found: with sync/service.ts unchanged, the matrix and faults 30-of-40 cases hold each emptied client by its own breaker (30 held steps, no flags, deadlines unchanged, the six-hourly check changes nothing) but not the whole run, since 30 held steps are under the run breaker's 20% of the open VAT rows; the snapshots are accepted, not held, as for any per-client hold.
 
 - [x] P8.65b Prove a second run changes nothing, check the invariant and scan for leaks — 9d6c635
   - Why: C10.15b; 07 §29.6, §29.5 (the invariant), §29.9 (no leaks)
