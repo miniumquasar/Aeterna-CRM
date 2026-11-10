@@ -71,6 +71,13 @@
  *               hmrc_insolvent` or `…:hmrc_not_found`; 07 §27.4, §29.9,
  *               P8.65e), kept open however many looks see it, and resolved
  *               by the next look whose obligations answer says otherwise.
+ *               The same transaction keeps the refusal as the state of
+ *               the client's `MTD-VAT` relationship (`insolvent` or
+ *               `not_found`, `state_since` only when it changes; P8.65m),
+ *               so the fact source gives the planner that feed state, and
+ *               sets it back to `ok` when a later obligations answer is
+ *               neither. A client in either state is still due at each
+ *               look, as an `ok` one is.
  *               Outside the `hmrc:<clientId>:` prefix the deadline plan
  *               resolves as its own, as the unreadable answer's issue is.
  *   a restore   once a database has been restored from a backup (the
@@ -357,6 +364,10 @@ export function leaseGuard(root: string, held: DataLease, self: LeaseHolder, now
 
 // ── Who is due, and in what order ───────────────────────────────────────────
 
+/** The `MTD-VAT` relationship states the sync reads: authorised, and the two refusals it keeps as the state (P8.65m). */
+const READ_STATES = ['ok', 'insolvent', 'not_found'] as const
+const READ_STATES_SQL = READ_STATES.map((s) => `'${s}'`).join(', ')
+
 export interface DueClient {
   clientId: number
   connectionId: number
@@ -383,8 +394,8 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     .prepare(
       `SELECT r.client_id AS clientId, r.connection_id AS connectionId, k.connected_by AS connectedBy, c.vat_number AS vatNumber
        FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
-       WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state = 'ok' AND k.status = 'connected' AND k.environment = r.environment
-       ORDER BY r.client_id, r.id`
+       WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state IN (${READ_STATES_SQL}) AND k.status = 'connected' AND k.environment = r.environment
+       ORDER BY r.client_id, r.state <> 'ok', r.id`
     )
     .all(environment) as Array<{
     clientId: number
@@ -1206,8 +1217,18 @@ export const REFUSAL_ISSUES: Readonly<Record<VatRefusal, { kind: string; severit
 /** The dedupe key of a client's refusal issue; outside the `hmrc:<clientId>:` prefix applyFacts resolves. */
 export const refusalIssueKey = (clientId: number, refusal: VatRefusal): string => `hmrc-sync:${clientId}:${REFUSAL_ISSUES[refusal].kind}`
 
-/** Raises the refusal this look's obligations answer gave and resolves the other (both when it gave none); inside the caller's transaction. */
-function keepRefusal(db: Db, clientId: number, refusal: VatRefusal | null, now: Date): void {
+/**
+ * Raises the refusal this look's obligations answer gave and resolves the other (both when it gave none), and keeps it as
+ * the state of the client's `MTD-VAT` relationships the sync reads: the refusal, or `ok` again when there is none
+ * (`state_since` only when the state changes, as keepItsaState() does); inside the caller's transaction.
+ */
+function keepRefusal(db: Db, environment: HmrcEnvironment, clientId: number, refusal: VatRefusal | null, now: Date): void {
+  const at = now.toISOString()
+  const state = refusal ?? 'ok'
+  db.prepare(
+    `UPDATE hmrc_relationships SET state = ?, state_since = ?, updated_at = ?
+     WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND state IN (${READ_STATES_SQL}) AND state <> ?`
+  ).run(state, at, at, environment, clientId, state)
   for (const r of Object.keys(REFUSAL_ISSUES) as VatRefusal[]) {
     const key = refusalIssueKey(clientId, r)
     if (r !== refusal) {
@@ -1594,7 +1615,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         if (refused !== null) {
           const at = now()
           db.transaction(() => {
-            for (const m of group) keepRefusal(db, m.clientId, refused, at)
+            for (const m of group) keepRefusal(db, environment, m.clientId, refused, at)
           })()
         }
         for (const m of group) {
@@ -1638,7 +1659,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               )
             )
             raiseRejected(db, m.clientId, stored, at)
-            if (refusal !== undefined) keepRefusal(db, m.clientId, refusal, at)
+            if (refusal !== undefined) keepRefusal(db, environment, m.clientId, refusal, at)
             return stored
           })
         )()
