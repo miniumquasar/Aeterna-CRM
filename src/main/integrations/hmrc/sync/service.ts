@@ -63,6 +63,16 @@
  *               (`hmrc-sync:<clientId>:rejected:<endpoint>`, §28 *Partial or
  *               malformed data*; P8.58b), resolved in phase 2 when an answer
  *               for that endpoint is accepted again.
+ *   refusals    HMRC refusing a VAT client's obligations as an insolvent
+ *               trader (403 `RULE_INSOLVENT_TRADER`), or knowing nothing of
+ *               its VAT number (every obligations answer of the look a 404,
+ *               *nothing held*), writes nothing to its deadlines but raises
+ *               one data issue on the client (`hmrc-sync:<clientId>:
+ *               hmrc_insolvent` or `…:hmrc_not_found`; 07 §27.4, §29.9,
+ *               P8.65e), kept open however many looks see it, and resolved
+ *               by the next look whose obligations answer says otherwise.
+ *               Outside the `hmrc:<clientId>:` prefix the deadline plan
+ *               resolves as its own, as the unreadable answer's issue is.
  *
  * The schedule (the hourly job, after-filing checks, the catch-up at
  * start, which clients get their history) is schedule.ts's (P8.60, P8.60b);
@@ -115,7 +125,7 @@
  *               same answers changes nothing.
  */
 import type { SystemActor } from '../../../access/audit'
-import { raiseIssue, resolveIssue } from '../../../access/issues'
+import { raiseIssue, resolveIssue, type IssueSeverity } from '../../../access/issues'
 import { notify } from '../../../access/notify'
 import { isBusyError, type Db } from '../../../db/connection'
 import { appliedMigrations } from '../../../db/migrate'
@@ -1083,6 +1093,51 @@ function resolveReadable(db: Db, clientId: number, results: readonly StageResult
   }
 }
 
+/** HMRC's refusals of a VAT client's obligations that raise a data issue (07 §27.4, §29.9; P8.65e). */
+export type VatRefusal = 'insolvent' | 'not_found'
+
+/** HMRC's codes for an insolvent trader, on the VAT obligations (apis/vat.ts maps both to `insolvent`). */
+const INSOLVENT_CODES: ReadonlySet<string> = new Set(['RULE_INSOLVENT_TRADER', 'INSOLVENT_TRADER'])
+
+/** Each refusal's issue: its kind, how bad, and what a person reads (07 §27.4); no VRN, period key or body. */
+export const REFUSAL_ISSUES: Readonly<Record<VatRefusal, { kind: string; severity: IssueSeverity; title: string; detail: string }>> = {
+  insolvent: {
+    kind: 'hmrc_insolvent',
+    severity: 'error',
+    title: 'HMRC: insolvent trader. Deadlines stay; an insolvency practitioner may now file.',
+    detail: 'HMRC refused this client’s VAT obligations because the trader is insolvent. The last obligations HMRC gave are still used, and nothing is removed.'
+  },
+  not_found: {
+    kind: 'hmrc_not_found',
+    severity: 'warning',
+    title: 'HMRC has no VAT record for this VAT number. Deregistered, or a wrong number?',
+    detail: 'HMRC answered that it holds no VAT obligations for this client’s VAT number. Nothing is removed from the client’s deadlines.'
+  }
+}
+
+/** The dedupe key of a client's refusal issue; outside the `hmrc:<clientId>:` prefix applyFacts resolves. */
+export const refusalIssueKey = (clientId: number, refusal: VatRefusal): string => `hmrc-sync:${clientId}:${REFUSAL_ISSUES[refusal].kind}`
+
+/** Raises the refusal this look's obligations answer gave and resolves the other (both when it gave none); inside the caller's transaction. */
+function keepRefusal(db: Db, clientId: number, refusal: VatRefusal | null, now: Date): void {
+  for (const r of Object.keys(REFUSAL_ISSUES) as VatRefusal[]) {
+    const key = refusalIssueKey(clientId, r)
+    if (r !== refusal) {
+      resolveIssue(db, key, null, now)
+      continue
+    }
+    const issue = REFUSAL_ISSUES[r]
+    raiseIssue(db, { dedupeKey: key, source: 'hmrc', kind: issue.kind, severity: issue.severity, title: issue.title, detail: issue.detail, clientId, entity: 'client', entityId: clientId }, now)
+  }
+}
+
+/** What a VAT client's obligations answers say of its VAT number: unknown when every one was a 404 (*nothing held*); undefined when the look read none. */
+function obligationsRefusal(bodies: ReadonlyArray<{ step: Step; body: string }>): VatRefusal | null | undefined {
+  const read = bodies.filter((b) => b.step.endpoint === OBLIGATIONS_PATH)
+  if (read.length === 0) return undefined
+  return read.every((b) => b.body === 'null') ? 'not_found' : null
+}
+
 const errorCodeOf = (err: HmrcCallError): string => (err.hmrc?.code ?? err.outcome.toUpperCase().replace(/-/g, '_')).slice(0, 100)
 
 /** One look of the sync. Never throws for HMRC's or the network's sake: the result says what happened. */
@@ -1245,6 +1300,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
       const bodies: Array<{ step: Step; body: string }> = []
       let made = 0
       let failure: { code: string; serverError: boolean } | null = null
+      let refused: VatRefusal | null = null
       let itsaState: ItsaReadState | null = null
       let notEnrolled = false
       for (let i = 0; i < steps.length; i++) {
@@ -1289,6 +1345,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               code: errorCodeOf(err),
               serverError: err.outcome === 'server-error'
             }
+            if (c.service === 'MTD-VAT' && step.endpoint === OBLIGATIONS_PATH && INSOLVENT_CODES.has(err.hmrc?.code ?? '')) refused = 'insolvent'
             if (err.outcome === 'throttled') {
               totals.throttled++
               if (totals.throttled > THROTTLE_STOP) stopWith('error', 'HMRC is throttling the sync; it will try again at the next look.')
@@ -1351,6 +1408,11 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         break
       }
       if (failure !== null || (!notEnrolled && bodies.length < steps.length)) {
+        if (refused !== null) {
+          const at = now()
+          const id = c.clientId
+          db.transaction(() => keepRefusal(db, id, refused, at))()
+        }
         writeClientResult(db, {
           runId,
           environment,
@@ -1387,6 +1449,8 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
             )
           )
           raiseRejected(db, c.clientId, stored, at)
+          const refusal = c.service === 'MTD-VAT' ? obligationsRefusal(bodies) : undefined
+          if (refusal !== undefined) keepRefusal(db, c.clientId, refusal, at)
           return stored
         })()
         staged.push({

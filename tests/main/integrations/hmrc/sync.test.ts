@@ -16,6 +16,7 @@ import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PE
 import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
 import { HmrcCallError, HmrcClient } from '../../../../src/main/integrations/hmrc/http/client'
+import { HmrcError } from '../../../../src/main/integrations/hmrc/http/errors'
 import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import { STALE_HEARTBEAT_MS, getRun, lastGoodSync } from '../../../../src/main/integrations/hmrc/sync/ledger'
 import {
@@ -26,12 +27,14 @@ import {
   LEASE_MESSAGE,
   READ_ONLY_MESSAGE,
   RECONNECT_MESSAGE,
+  REFUSAL_ISSUES,
   REJECTED_KIND,
   databaseHealth,
   dueClients,
   hmrcSyncFetch,
   dryRun,
   plannedCalls,
+  refusalIssueKey,
   rejectedIssueKey,
   rejectedIssueTitle,
   runLook,
@@ -678,6 +681,63 @@ describe('§28: an answer that can’t be read (P8.58b)', () => {
         title: rejectedIssueTitle(LIABILITIES_PATH),
         detail: "HMRC's VAT answer could not be read: a liability has no type or amount."
       })
+    ])
+  })
+})
+
+describe('HMRC refusing the VAT number (P8.65e; 07 §27.4, §29.9)', () => {
+  const DAY = 86_400_000
+  const insolvent = new HmrcCallError('failed', 'HMRC refused the request.', { hmrc: new HmrcError({ status: 403, code: 'RULE_INSOLVENT_TRADER' }) })
+
+  /** HMRC's answers, the obligations refused as an insolvent trader or held for no VAT record (a 404, *nothing held*). */
+  const refusing =
+    (refusal: 'insolvent' | 'not_found') =>
+    async (r: SyncRequest): Promise<SyncResponse> => {
+      calls.push(r)
+      clock += 200
+      if (r.endpoint === OBLIGATIONS_PATH) {
+        if (refusal === 'insolvent') throw insolvent
+        return { body: 'null' }
+      }
+      return answer(r)
+    }
+  const refusalIssues = (id: number): Array<{ dedupe_key: string; kind: string; status: string }> =>
+    db.prepare("SELECT dedupe_key, kind, status FROM data_issues WHERE client_id = ? AND kind IN ('hmrc_insolvent', 'hmrc_not_found') ORDER BY id").all(id) as Array<{
+      dedupe_key: string
+      kind: string
+      status: string
+    }>
+  const deadlines = (id: number): unknown[] => db.prepare('SELECT id, kind, period_end, due_date, status FROM deadlines WHERE client_id = ? ORDER BY id').all(id)
+
+  it.each(['insolvent', 'not_found'] as const)('%s: one issue, kept open over two looks with the deadlines unchanged, then resolved once HMRC answers again', async (refusal) => {
+    clients = addVatClients(1)
+    const [a] = clients
+    await runLook(deps(), { trigger: 'startup' })
+    const before = deadlines(a)
+    expect(refusalIssues(a)).toEqual([])
+
+    for (let k = 0; k < 2; k++) {
+      clock += DAY
+      await runLook(deps({ fetch: refusing(refusal) }), { trigger: 'manual_client', only: [a] })
+      expect(deadlines(a)).toEqual(before)
+      expect(refusalIssues(a)).toEqual([{ dedupe_key: refusalIssueKey(a, refusal), kind: REFUSAL_ISSUES[refusal].kind, status: 'open' }])
+    }
+
+    // HMRC answers the obligations again: the issue is resolved, and not raised again.
+    clock += DAY
+    await runLook(deps(), { trigger: 'manual_client', only: [a] })
+    expect(refusalIssues(a)).toEqual([{ dedupe_key: refusalIssueKey(a, refusal), kind: REFUSAL_ISSUES[refusal].kind, status: 'resolved' }])
+  })
+
+  it('an insolvent trader HMRC later has no record of: the one issue is resolved as the other is raised', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    await runLook(deps({ fetch: refusing('insolvent') }), { trigger: 'startup' })
+    clock += DAY
+    await runLook(deps({ fetch: refusing('not_found') }), { trigger: 'manual_client', only: [a] })
+    expect(refusalIssues(a)).toEqual([
+      { dedupe_key: refusalIssueKey(a, 'insolvent'), kind: 'hmrc_insolvent', status: 'resolved' },
+      { dedupe_key: refusalIssueKey(a, 'not_found'), kind: 'hmrc_not_found', status: 'open' }
     ])
   })
 })
