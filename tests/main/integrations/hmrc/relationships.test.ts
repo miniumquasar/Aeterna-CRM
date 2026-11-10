@@ -417,6 +417,68 @@ describe('checking the relationship', () => {
     expect(rawRelationships()[0]).toMatchObject({ state, last_error_code: code, failures_in_a_row: 0 })
   })
 
+  describe('an authorised VAT answer and the state the obligations look sets (P8.65s)', () => {
+    const storeState = (state: string, since: string): void => {
+      db.prepare('UPDATE hmrc_relationships SET state = ?, state_since = ?').run(state, since)
+    }
+
+    it.each(['insolvent', 'not_found'] as const)('a %s row stays so, with its since, while the rest of the row is updated', async (state) => {
+      replies.push(FIX.noContent)
+      await checkAuthorisation(deps(), { clientId, facts: VAT })
+      storeState(state, '2026-10-01T09:00:00.000Z')
+      db.prepare("UPDATE hmrc_relationships SET agent_type = NULL, failures_in_a_row = 3, last_error_code = 'SERVER_ERROR'").run()
+      clock += 60_000
+      replies.push(FIX.noContent)
+      const r = await checkAuthorisation(deps(), { clientId, facts: VAT })
+      expect(r).toMatchObject({ state: 'ok', connectionId: connA, agentType: 'main' })
+      expect(r.relationships.map((x) => x.state)).toEqual([state])
+      expect(rawRelationships()[0]).toMatchObject({
+        state,
+        state_since: '2026-10-01T09:00:00.000Z',
+        agent_type: 'main',
+        last_attempt_at: '2026-11-09T10:01:00.100Z',
+        last_good_at: '2026-11-09T10:01:00.100Z',
+        failures_in_a_row: 0,
+        last_error_code: null
+      })
+    })
+
+    it('an ok row stays ok, and a not_authorised one becomes ok', async () => {
+      replies.push(FIX.noContent)
+      await checkAuthorisation(deps(), { clientId, facts: VAT })
+      const since = rawRelationships()[0].state_since
+      clock += 60_000
+      replies.push(FIX.noContent)
+      await checkAuthorisation(deps(), { clientId, facts: VAT })
+      expect(rawRelationships()[0]).toMatchObject({ state: 'ok', state_since: since })
+      storeState('not_authorised', '2026-10-01T09:00:00.000Z')
+      clock += 60_000
+      replies.push(FIX.noContent)
+      await checkAuthorisation(deps(), { clientId, facts: VAT })
+      expect(rawRelationships()[0]).toMatchObject({ state: 'ok', state_since: '2026-11-09T10:02:00.150Z' })
+    })
+
+    it('an Income Tax row is set to ok whatever it held', async () => {
+      replies.push(FIX.noContent)
+      await checkAuthorisation(deps(), { clientId, facts: IT })
+      storeState('not_found', '2026-10-01T09:00:00.000Z')
+      replies.push(FIX.noContent)
+      await checkAuthorisation(deps(), { clientId, facts: IT })
+      expect(rawRelationships()[0]).toMatchObject({ state: 'ok', agent_type: 'main' })
+      expect(rawRelationships()[0].state_since).not.toBe('2026-10-01T09:00:00.000Z')
+    })
+
+    it('a refusal still sets its state over an ok row', async () => {
+      replies.push(FIX.noContent)
+      await checkAuthorisation(deps(), { clientId, facts: VAT })
+      replies.push(FIX.clientRegNotFound)
+      expect((await checkAuthorisation(deps(), { clientId, facts: VAT })).state).toBe('not_found')
+      replies.push(err(403, 'VAT_CLIENT_INSOLVENT'))
+      expect((await checkAuthorisation(deps(), { clientId, facts: VAT })).state).toBe('insolvent')
+      expect(rawRelationships()[0]).toMatchObject({ state: 'insolvent', last_error_code: 'VAT_CLIENT_INSOLVENT' })
+    })
+  })
+
   it('counts failures in a row and throws when no connection answered, keeping the state', async () => {
     replies.push(FIX.noContent)
     await checkAuthorisation(deps(), { clientId, facts: VAT })
