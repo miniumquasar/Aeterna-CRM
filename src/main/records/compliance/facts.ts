@@ -22,8 +22,9 @@
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '@shared/contracts/clients'
 import type { ClientStatus } from '@shared/domain/client-status'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { confirmationMadeUpTo, type DeadlineFacts, type HmrcDeadlineFacts } from '@shared/domain/deadlines'
+import { DEADLINE_RULES_VERSION, confirmationMadeUpTo, type DeadlineFacts, type HmrcDeadlineFacts } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
+import { getSetting, setSetting } from '../../db/settings'
 
 export interface ClientFactsRow {
   id: number
@@ -122,6 +123,12 @@ export interface DeadlineFactSource {
    * London day the facts are for, for anything that holds only while fresh.
    */
   supply: (db: Db, clientIds: readonly number[], today: CivilDate) => ReadonlyMap<number, SuppliedDeadlineFacts>
+  /**
+   * The version of how the source reads what it supplies (HMRC's parser,
+   * PARSER_VERSION). When it differs from the one the last six-hourly check
+   * ran under, the next check runs with trigger `parser_upgrade` (07 §27.1).
+   */
+  version?: string
 }
 
 const sources = new Map<string, DeadlineFactSource>()
@@ -133,6 +140,44 @@ const sources = new Map<string, DeadlineFactSource>()
  */
 export function registerDeadlineFactSource(source: DeadlineFactSource): void {
   sources.set(source.id, source)
+}
+
+/** What the last six-hourly check ran under: the deadline rules' version and each versioned source's. */
+interface RulesInputs {
+  rules: string
+  sources: Record<string, string>
+}
+
+const INPUTS_GROUP = 'compliance'
+const INPUTS_KEY = 'checkedUnder'
+
+function currentInputs(): RulesInputs {
+  const out: Record<string, string> = {}
+  for (const s of sources.values()) if (typeof s.version === 'string') out[s.id] = s.version
+  return { rules: DEADLINE_RULES_VERSION, sources: out }
+}
+
+/**
+ * What the six-hourly check runs as (07 §27.1, §27.2): `rules_bump` when the
+ * deadline rules' version differs from the one the last check ran under,
+ * `parser_upgrade` when a source's version does, otherwise null (an ordinary
+ * check). The versions now are written as the ones checked under, so call it
+ * inside the check's transaction: a check that fails writes nothing. The
+ * first check ever is an ordinary one.
+ */
+export function checkTriggerFor(db: Db): 'rules_bump' | 'parser_upgrade' | null {
+  const now = currentInputs()
+  const v = getSetting<unknown>(db, INPUTS_GROUP, INPUTS_KEY)
+  const stored = v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Partial<RulesInputs>) : null
+  if (stored === null || JSON.stringify(stored) !== JSON.stringify(now)) setSetting(db, INPUTS_GROUP, INPUTS_KEY, now)
+  if (stored === null) return null
+  if (typeof stored.rules === 'string' && stored.rules !== now.rules) return 'rules_bump'
+  const before = stored.sources !== null && typeof stored.sources === 'object' ? stored.sources : {}
+  for (const [id, version] of Object.entries(now.sources)) {
+    const was = before[id]
+    if (typeof was === 'string' && was !== version) return 'parser_upgrade'
+  }
+  return null
 }
 
 /** Forgets every fact source (tests). */

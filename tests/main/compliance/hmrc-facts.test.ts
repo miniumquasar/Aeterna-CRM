@@ -827,6 +827,36 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
       ])
     })
 
+    it('runs the six-hourly check as a rules bump or a parser upgrade when either changed since the last check, and records the held plan under it', () => {
+      const recorded: HeldDeadlinePlan[] = []
+      registerHeldPlanRecorder('test', (_db, plan) => recorded.push(plan))
+      registerDeadlineFactSource({ id: 'integrations.hmrc.versioned', version: 'vat-1.0/1', supply: () => new Map() })
+      const checkedUnder = (rules: string, parser: string): void => {
+        p.db.prepare("DELETE FROM settings WHERE \"group\" = 'compliance' AND key = 'checkedUnder'").run()
+        p.db
+          .prepare("INSERT INTO settings (\"group\", key, value) VALUES ('compliance', 'checkedUnder', ?)")
+          .run(JSON.stringify({ rules, sources: { 'integrations.hmrc.versioned': parser } }))
+      }
+      const heldBy = (setUp: () => void): void => {
+        clearVat(alder)
+        p.db.prepare("DELETE FROM data_issues WHERE dedupe_key LIKE 'hmrc:%'").run()
+        feeds.delete(alder)
+        run(alder, 'client_change')
+        feeds.set(alder, feed([Q2_RECEIVED, ob('2026-07-01', '2026-09-30', '2026-11-07', null, 'final')]))
+        setUp()
+        regenerateAllDeadlines(p.db, { actor: null, now })
+      }
+      heldBy(() => checkedUnder('2026.01', 'vat-1.0/1'))
+      heldBy(() => checkedUnder(V, 'vat-0.9/1'))
+      // The versions now are the ones checked under: the next check is an ordinary one.
+      heldBy(() => undefined)
+      expect(recorded.map((r) => [r.trigger, r.clientId, r.held])).toEqual([
+        ['rules_bump', alder, 3],
+        ['parser_upgrade', alder, 3],
+        ['six_hourly_check', alder, 3]
+      ])
+    })
+
     it('never passes a client HMRC does not feed through the breaker', async () => {
       const before = vat(alder)
       await p.ok('partner', 'clients.update', { id: alder, values: { vatStagger: '2' } })
