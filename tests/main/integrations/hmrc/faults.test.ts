@@ -2326,8 +2326,49 @@ describe("§28 the workbook is imported again after a sync", () => {
     expect(live()[0].due_date).toBe("2026-11-09");
   });
 
-  // §28 asks the undo dialog to name HMRC as the change; the refusal names the row and its columns today.
-  it.todo("the undo refusal names HMRC as the change");
+  it("the undo refusal names HMRC as the change", async () => {
+    const batch = commit();
+    const id = (
+      p.db
+        .prepare(`SELECT id FROM clients WHERE legacy_ref = 'C0001'`)
+        .get() as { id: number }
+    ).id;
+    const at = now().toISOString();
+    p.db
+      .prepare(
+        `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at) VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, 'ok', ?, ?, ?)`,
+      )
+      .run(id, connectionId, vatFingerprint(VRN(1)), at, at, at);
+    confirmHmrcIdentity(p.db, partner, {
+      environment: "sandbox",
+      clientId: id,
+      now: now(),
+    });
+    answers.set(VRN(1), holding([Q2, { ...Q3, due: "2026-11-09" }]));
+    await look({ trigger: "startup" });
+    const before = vatRows(id);
+
+    let error: unknown;
+    try {
+      undoImport(p.db, partner, batch.batchId, now());
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(UndoBlockedError);
+    const problems = (error as UndoBlockedError).problems;
+    expect(problems).toContainEqual(
+      expect.stringMatching(
+        /^deadlines row C0001:vat:2026-09-30 was changed by HMRC's record after the import \(.*\)$/,
+      ),
+    );
+    // The refusal changes nothing.
+    expect(vatRows(id)).toEqual(before);
+    expect(
+      p.db
+        .prepare(`SELECT status FROM import_batches WHERE id = ?`)
+        .get(batch.batchId),
+    ).toEqual({ status: "committed" });
+  });
 });
 
 describe("§28 licence read-only", () => {

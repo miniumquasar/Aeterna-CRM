@@ -5,7 +5,8 @@
  * conflicts; a hand-entered client is matched and only its blanks filled;
  * sealed values are sealed and compared without ever being written in
  * clear; codes come from the workbook when free, else the app's scheme;
- * undo puts everything back and is refused, naming the row, after an edit.
+ * undo puts everything back and is refused, naming the row, after an edit,
+ * and naming HMRC when HMRC's record now holds an imported deadline.
  */
 import { describe, expect, it } from 'vitest'
 import { commitImport, FingerprintMismatchError, planImport, UndoBlockedError, undoImport } from '@main/import/core/engine'
@@ -242,6 +243,44 @@ describe('commit and undo', () => {
     expect((error as UndoBlockedError).message).toMatch(/can’t be undone/)
     expect((error as UndoBlockedError).problems).toEqual(['client Acme Trading Ltd (CL0001) was changed after the import (name)'])
     expect(count(db, 'clients')).toBe(1)
+  })
+
+  describe('a deadline row the import wrote', () => {
+    const deadline: RowIntent = {
+      table: 'deadlines',
+      key: 'C0001:vat:2026-09-30',
+      source: { sheet: 'VAT', row: 2, id: 'C0001' },
+      match: ['client_id', 'kind', 'period_end', 'source'],
+      policy: 'sync',
+      values: { client_id: { $client: 'C0001' }, kind: 'vat_return', period_end: '2026-09-30', period_start: '2026-07-01', source: '', due_date: '2026-11-07', basis: 'From the workbook', rule: 'workbook', origin: 'imported', status: 'open' }
+    }
+    const refusal = (db: ReturnType<typeof freshDb>['db'], batchId: number): readonly string[] => {
+      try {
+        undoImport(db, partner, batchId, NOW)
+      } catch (e) {
+        expect(e).toBeInstanceOf(UndoBlockedError)
+        return (e as UndoBlockedError).problems
+      }
+      throw new Error('the undo was not refused')
+    }
+    const deadlineRow = (db: ReturnType<typeof freshDb>['db']) => db.prepare('SELECT rule, due_date FROM deadlines').get()
+
+    it("names HMRC when HMRC's record now holds it, and changes nothing", () => {
+      const { db } = freshDb()
+      const b = commit(db, [...intents(), deadline])
+      db.prepare("UPDATE deadlines SET rule = 'vat.hmrc@2026.12', due_date = '2026-11-09'").run()
+      expect(refusal(db, b.batchId)).toEqual(["deadlines row C0001:vat:2026-09-30 was changed by HMRC's record after the import (due date, rule)"])
+      expect(deadlineRow(db)).toEqual({ rule: 'vat.hmrc@2026.12', due_date: '2026-11-09' })
+      expect(count(db, 'clients')).toBe(1)
+    })
+
+    it('does not name HMRC when a person edited it', () => {
+      const { db } = freshDb()
+      const b = commit(db, [...intents(), deadline])
+      db.prepare("UPDATE deadlines SET due_date = '2026-11-10'").run()
+      expect(refusal(db, b.batchId)).toEqual(['deadlines row C0001:vat:2026-09-30 was changed after the import (due date)'])
+      expect(deadlineRow(db)).toEqual({ rule: 'workbook', due_date: '2026-11-10' })
+    })
   })
 
   it('is refused after work was added for an imported client, but not over rows the app wrote by itself', () => {
