@@ -29,6 +29,7 @@ import {
   ledgerRange,
   obligationsQuery,
   penceOf,
+  readCustomerInfo,
   submitReturn,
   type VatTarget
 } from '../../../../src/main/integrations/hmrc/apis/vat'
@@ -95,7 +96,7 @@ const FIX = {
     body: {
       approvedInformation: {
         customerDetails: { organisationName: 'Ancient Ltd', effectiveRegistrationDate: '2017-01-02', isInsolvent: false },
-        flatRateScheme: { FRSCategory: '001', FRSPercentage: 12.5, startDate: '2017-01-02', limitedCostTrader: true }
+        flatRateScheme: { frsCategory: '001', frsPercentage: 12.5, startDate: '2017-01-02', limitedCostTrader: true }
       }
     }
   },
@@ -354,6 +355,21 @@ describe('penalties, financial details and customer information', () => {
     replies.push(FIX.information, { status: 200, body: { approvedInformation: { customerDetails: { firstName: 'Ada', lastName: 'Lovelace' } } } })
     expect(await getCustomerInfo(client(), target)).toEqual({ effectiveRegistrationDate: '2017-01-02', frsCategory: '001', frsStartDate: '2017-01-02', businessName: 'Ancient Ltd' })
     expect(await getCustomerInfo(client(), target)).toEqual({ effectiveRegistrationDate: null, frsCategory: null, frsStartDate: null, businessName: 'Ada Lovelace' })
+  })
+
+  it('reads the Flat Rate Scheme from a document shaped like HMRC’s published example, and the old capitalised key only as a fallback (P8.38a)', () => {
+    /** Built from the example in HMRC's OpenAPI file for the VAT API (schema FlatRateScheme), with made-up names. */
+    const documented = {
+      approvedInformation: {
+        customerDetails: { title: '0001', firstName: 'Ronald', middleName: 'Alan', lastName: 'Doe', organisationName: 'Doe Ltd', tradingName: 'Doe Trading', effectiveRegistrationDate: '2017-01-02', isInsolvent: false },
+        PPOB: { address: { line1: 'VAT ADDR 1', postCode: 'SW1A 2BQ', countryCode: 'GB' } },
+        flatRateScheme: { frsCategory: '003', frsPercentage: 59.99, startDate: '2001-01-01', limitedCostTrader: true }
+      }
+    }
+    expect(readCustomerInfo(documented)).toMatchObject({ effectiveRegistrationDate: '2017-01-02', frsCategory: '003', frsStartDate: '2001-01-01' })
+    expect(readCustomerInfo({ approvedInformation: { flatRateScheme: { FRSCategory: '010', startDate: '2019-04-01' } } })).toMatchObject({ frsCategory: '010', frsStartDate: '2019-04-01' })
+    expect(readCustomerInfo({ approvedInformation: { flatRateScheme: { frsCategory: '003', FRSCategory: '010' } } }).frsCategory).toBe('003')
+    expect(readCustomerInfo({ approvedInformation: { flatRateScheme: { frsPercentage: 12.5, startDate: '2019-04-01' } } })).toMatchObject({ frsCategory: null, frsStartDate: null })
   })
 })
 
