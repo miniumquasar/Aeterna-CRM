@@ -179,6 +179,8 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns`, `1220_hmrc_payment_journeys`, `1221_hmrc_sync_runs`, `1222_hmrc_sync_client_results`, `1223_hmrc_snapshots`, `1224_itsa_status`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1227_itsa_calculations`, `1228_sa_account_snapshots`, `1229_sa_penalties` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties` | `assistant_conversations` (`assistant_conversations_client` in 1203) |
 
+**HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1229, is in the code and has its full entry below (§6.3.5 to §6.3.17, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Two more are *proposed* and have target entries only: clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) and compliance `0504_accounting_periods` (§6.3.18, P7.45). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
+
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
@@ -275,6 +277,8 @@ Tables are grouped by the data dictionary's domains (`DICTIONARY_DOMAINS`, `src/
 Who the practice acts for: the client record, its services, sources of income, other names and links between clients. (7 tables: `clients`, `client_services`, `client_income_sources`, `client_other_names`, `client_links`, `ch_company_state`, `ch_changes`.)
 
 #### 6.1.1 `clients` — Clients
+
+> **The stop dates (target, Phase 7).** Not in the code. Clients migration `0415_client_stop_dates` (P7.38, with its dictionary task P7.38a; OD-46 part 4; design `docs/07_Onboarding_Corrections.md` §36.5) adds two nullable civil-date columns, each `CHECK`ed as a real calendar date: **`ceased_on`**, the day the business ceased to exist (struck off or dissolved, or for an unincorporated business its final cessation, with no further returns expected), not before incorporation and at most 366 days ahead; and **`trading_ceased_on`**, the day trading stopped while the company is still on the register. Both are separate from `relationship_ended_on` (the AML relationship's end) and `company_status` (overwritten by the daily Companies House check). Neither is written by `clients.update`: only `deadlines.stop` and `deadlines.undoStop`, through the clients domain's `setStopDates()`. P7.38 writes the full column rows here, in the task that adds the migration.
 
 | | |
 |---|---|
@@ -804,7 +808,7 @@ Columns:
 | `title` | TEXT |  |  |  | For an 'other' deadline: what it is. |
 | `due_date` | TEXT | yes |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
 | `basis` | TEXT | yes |  | not blank | Why it is due then, in a sentence, and the rule (with its version) that made it. |
-| `rule` | TEXT | yes | `''` |  | The rule that worked a generated row out, with the rules' version (`vat.1m7d@2026.10`). `retired:{old rule}` marks a generated row the rules no longer give that was kept as not needed rather than deleted, because it had a note, a hand assignment or a linked HMRC submission, or was overdue; it is brought back, open, on the same row if the rules give its key again (P7.23, `src/shared/domain/deadline-plan.ts`). |
+| `rule` | TEXT | yes | `''` |  | The rule that worked a generated row out, with the rules' version (`vat.1m7d@2026.10`). `retired:{old rule}` marks a generated row the rules no longer give that was kept as not needed rather than deleted, because it had a note, a hand assignment or a linked HMRC submission, or was overdue; it is brought back, open, on the same row if the rules give its key again (P7.23, `src/shared/domain/deadline-plan.ts`). An HMRC-confirmed row's rule is `vat.hmrc@{version}`, `mtd.hmrc@…` or `sa.hmrc@…` (07 §27.1; no new `origin`). *Target (P7.34, `src/main/records/compliance/manual.ts`; 07 §36.6):* `manual` marks a row a person added (origin `manual`); `manual:override:{origin}:{old rule}` marks a generated or imported row whose due date a manager changed with a reason (origin then `manual`), and keeps what *Undo the override* restores. The rules never insert beside, update or remove a row whose origin is `manual`, and a rule with any of these prefixes never matches an HMRC rule (`src/main/records/compliance/health.ts`). |
 | `origin` | TEXT | yes | `'generated'` | one of `generated`, `manual`, `imported` |  |
 | `status` | TEXT | yes | `'open'` | one of `open`, `filed`, `not_needed` |  |
 | `assignee_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
@@ -1695,6 +1699,10 @@ Indexes:
 |---|---|---|---|---|
 | `sqlite_autoindex_sa_penalties_1` | client_id, environment | yes |  | The UNIQUE constraint: the sync's upsert; also serves the CASCADE on client delete. |
 | `sa_penalties_at_stake` | environment, client_id | no | `active_points > 0 OR lpp_estimated_pence > 0` | The clients with points or late-payment penalties accruing: the points at stake and the risk reasons. |
+
+#### 6.3.18 `accounting_periods` — Accounting periods (target, Phase 7)
+
+Not in the code. Compliance migration `0504_accounting_periods` (P7.45, with its dictionary task P7.45a; OD-46 part 5; 0503 is P5.2's): one row per period of account (scope `accounts`) or Corporation Tax period only (scope `ct`) that a person, Companies House or a stop fixed for a client. Columns: client (→ `clients.id`, deleted with the client), scope, starts on, ends on, change (`shortened`, `extended`, `one_off`, `first`, `final`, `correction`), the accounting reference date when the period was made up to a date within 7 days of it (CA 2006 s390(3)), the AA01 notice date (required for a person's `shortened` or `extended` change), a required reason, evidence, origin (`person`, `companies_house`, `stop`), a limit exception (`over_18_months`, `align_group`, `administration`, `secretary_of_state`) with its reason, timestamps and who. No two periods of one client and scope overlap (`checkAccountingPeriod()`, `src/shared/domain/accounting-periods.ts`). The client's year end stays as the pattern after the last fixed period. Design: `docs/07_Onboarding_Corrections.md` §36.7. P7.45 writes the full entry here, in the task that adds the migration and its dictionary entry (`CLAUDE.md`).
 
 ### 6.4 Payroll and pensions
 

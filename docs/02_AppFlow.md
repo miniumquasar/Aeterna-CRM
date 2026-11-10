@@ -2,7 +2,7 @@
 
 The screen-by-screen state machine of AETERNA CRM: how the process starts, how the window decides what to show, every route, its states and transitions, and the dialogs that change stored data.
 
-> **Status of this document.** Specification, reverse-engineered from the code on branch `docs/spec-driven-baseline` (the last pass then: 19, on `17f12eb`; later passes are in `docs/PASSES.md`); §11.18's passwords row follows P3.94a (`758d029`, `bf2609b`), brought in line on 1 Nov 2026 (P1.16b); §11.20's *Actions* row and §11.22's *Empty* row were completed on 2 Nov 2026 (P3.94y) with a bar and a line the code already drew at `8a01ebf`. Every statement names the file it comes from. Where the code falls short of a production standard the requirement is written as a **target** and marked **GAP-AF-nn**; the consolidated register is in §15.
+> **Status of this document.** Specification, reverse-engineered from the code on branch `docs/spec-driven-baseline` (the last pass then: 19, on `17f12eb`; later passes are in `docs/PASSES.md`); §11.18's passwords row follows P3.94a (`758d029`, `bf2609b`), brought in line on 1 Nov 2026 (P1.16b); §11.20's *Actions* row and §11.22's *Empty* row were completed on 2 Nov 2026 (P3.94y) with a bar and a line the code already drew at `8a01ebf`. The HMRC and deadline screens and flows (§3.4's HMRC job, §11.6's windows and badges, §11.17a, §12.1, §13.2's additions and §13.6 to §13.11, §14's HMRC notices) were added on 10 Nov 2026 (P8.102) from 07 §30 and §36: what the code already does is *current*, with its file; the rest is *target*. Every statement names the file it comes from. Where the code falls short of a production standard the requirement is written as a **target** and marked **GAP-AF-nn**; the consolidated register is in §15.
 >
 > `docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and ownership) remain the detailed references until they are folded into the numbered documents. This document does not repeat them; it points to them.
 
@@ -177,13 +177,16 @@ Registered by each domain with `registerJob()` (`src/main/jobs.ts`); never run i
 | `licence.reminder` | 90 s / 60 min | One desktop notification a day from 30 days before the end and through grace; an in-app notification to the `managers` audience, which partners also receive (`src/main/records/insights/notifications.ts:36-37`) | registered `src/main/ipc/licence.ts:67`; tick in `src/main/licence/reminders.ts` |
 | `backup.daily` | 60 s / 5 min | Scheduled backups; `backup.changed` | `src/main/ipc/backup.ts` |
 | `system.health` | 30 s / 60 s | Database health; `system.statusChanged` | `src/main/ipc/system.ts` |
-| `compliance.deadlines` (`DEADLINE_CHECK`) | 60 s / 6 h | Regenerates deadlines | `src/main/ipc/compliance.ts:44` |
+| `compliance.deadlines` (`DEADLINE_CHECK`) | 60 s / 6 h | Regenerates deadlines | `src/main/ipc/compliance.ts:74` |
+| `integrations.hmrcSync` (`HMRC_SYNC_JOB`) | 2 min plus 0–10 min from a hash of the device id (OD-66) / 1 h; looks never overlap, and the sync ledger refuses a second look on the same database | Looks at HMRC for the clients due (over 4 h since their last good sync; at start, a catch-up of everything over 1 h old when the last completed look is over an hour old or was interrupted); with no client due, gives at most 50 VAT clients a London day their first-connection history. A filed VAT row of a connected client is checked again at 07:30 on the next working day, an Income Tax row 65 min after it was marked filed, then daily until HMRC shows it received and for 5 working days past the filing grace (compliance's filed listener `integrations.hmrcAfterFiling` only wakes the schedule). Notes the minutes the app is open each London day (`app_meta` `hmrc_open_minutes`) for the staleness thresholds of 07 §29.8. Emits `hmrcSync.progressed` and `hmrcData.changed`; after every look it starts, the `hmrc.syncFinished`, `hmrc.changesHeld`, `hmrc.reconnect` and `hmrc.stale` notices (§14). Nothing runs until a connection exists | registered `src/main/ipc/hmrc.ts:1784` (`registerHmrcHandlers`); schedule `src/main/integrations/hmrc/sync/schedule.ts`; one look `sync/service.ts` |
 | `aml.reviews` (`REVIEW_CHECK`) | 120 s / 12 h | AML review notices | `src/main/ipc/aml.ts:30` |
 | `comms.followUps` (`FOLLOW_UP_CHECK`) | 90 s / 12 h | Follow-up notices, to the person who logged the item while they can sign in and may still see the client (a manager, a partner, or the member of staff it is assigned to), otherwise to the person the client is assigned to, otherwise to the `managers` audience; a notice raised earlier for someone else is marked done (`expired`, “Replaced by a newer notice”) as the new one is raised (P1.46a, `followUpNotices()` in `src/main/records/comms/communications.ts`) | `src/main/ipc/comms.ts:36` |
 | `comms.startup` | once, 5 s after start | Built-in templates added; documents from an earlier build's folder brought in | `src/main/ipc/comms.ts:72-90` |
 | `references.reminders` (`REFERENCES_REMINDERS`) | 180 s / 12 h | Renewal and authorisation notices | `src/main/ipc/references.ts:55` |
 | `integrations.companiesHouse` | watch start/stop | `companiesHouse.changed`, `companiesHouse.checkProgressed` | `src/main/ipc/integrations.ts` |
 | `appearance.osTheme` | OS event | `appearance.osChanged`; recolours the window | `src/main/ipc/appearance.ts` |
+
+Not a job, but HMRC's at start: before any job starts, a VAT return still `sending` (cut off by a crash, or brought back by a restore) is marked `unknown` and never re-posted; the start-up log says how many (`markSendingReturnsUnknown`, `src/main/index.ts:153`; 07 §28). *Refresh from HMRC* on a client file is the sync's one-client look, at most every 5 minutes per client, read from the ledger so a second PC or a restart keeps the limit (`refreshClient`, `schedule.ts`; channel `hmrcSync.refreshClient`).
 
 ---
 
@@ -433,6 +436,7 @@ stateDiagram-v2
 | Vault | `vault.unlock`, `vault.changePassphrase`, `vault.withdrawConsent` |
 | Your notifications | `notifications.refresh`, `notifications.markRead`, `notifications.markDone`, `notifications.reopen`, `notifications.saveSettings` |
 | This PC's appearance | `appearance.set` |
+| HMRC (OD-37; §12.1) | `hmrcConnection.disconnect`, `hmrcApiLog.export` |
 
 ---
 
@@ -674,6 +678,9 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Loading | Table `loading` | current |
 | Empty | "No open deadlines" (with **Open the client list**, **See filed and not needed**); done view "Nothing closed yet" / "Nothing matches"; window "Nothing overdue" / "Nothing due in the {window}" | current |
 | Error | `LoadProblem` "The deadlines couldn’t be loaded" with Try again | current |
+| Due windows | `DUE_WINDOWS` is `overdue`, `week`, `month`, `quarter`, `all` (`src/shared/contracts/compliance.ts:50`). Target (07 §36.3, §30.5; C6.14, C15.10b, C15.11): the chips read Overdue, Next 7 days, Next 30 days, **Next 90 days** (the default), **Later** (due more than 90 days ahead, with its own facet count), All open; overdue rows sit in their own section above the list and are no longer added to every other window (the Overdue chip stays); a footer under every window says "N more due later. Show", which switches to *Later*. The list limit stays 500 (2,000 at most) | target |
+| Badges | Target: **Period in progress** on a row whose period has not ended (year-in-progress rows, 07 §36.2 (b)); **Added by hand** (origin `manual`, rule `manual`) and **Changed by hand** (rule `manual:override:…`, §13.8); the **HMRC** chip on a row HMRC's sync keeps, and **HMRC, stale** when the client's feed has stopped (07 §29.8) | target |
+| Health check (managers) | `deadlines.health` exists, managers and partners, read-only counts with no names (`src/main/ipc/compliance.ts:91`, `src/main/records/compliance/health.ts`); no screen calls it yet. Target: **Health check** on this screen's header for managers and partners opens the read-only panel of §13.11 (C6.18b) | gap (channel current, screen target) |
 
 ### 11.7 `hmrc` — HMRC
 
@@ -830,6 +837,29 @@ Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_f
 | `references` | `references.forClient`, `vault.withdrawConsent`; `IdentifierDialog` `references.saveIdentifier` / `removeIdentifier`; `AuthorisationDialog` `references.saveAuthorisation` / `removeAuthorisation` / `setAuthorisationCode` / `revealAuthorisationCode`; `ConsentDialog` `vault.recordConsent`; `VaultPanel` | "Loading the references…" | "No references held on the client record yet", "No further references yet", "No agent authorisations recorded", "No permission on record" | "The references" | — |
 | `companiesHouse` | `clients.get`, `companiesHouse.forClient`, `companiesHouse.company`; `UpdateFromCompaniesHouseDialog` `companiesHouse.preview`, `companiesHouse.applyToClient` | "Loading Companies House…", live `Skeleton`, "Reading Companies House…" | "Not checked yet", "The register can’t be read yet", "No officers are on the register.", "None on the register.", "Nothing filed yet." | "The client", "Companies House"; live read `LoadProblem` "Companies House couldn’t be read" | `settings { section: 'companiesHouse' }`, `clientFile { tab: 'overview' }` |
 | `issues` | `issues.list { clientId }` | "Loading the issues…" | "No data issues for this client" | "The issues" | — |
+| `hmrc` | `hmrcAgent.authorisation`, `hmrcAgent.refresh`, `.cancel`, `.deauthorise`; `hmrcSync.identity`, `.confirmIdentity`, `.chooseVatFiler`, `.suggestions`, `.applySuggestion`; `hmrcVat.client`; `hmrcPay.journeys`, `.start`, `.check`; `hmrcItsa.client`; the two dialogs (§13.6, §13.7); events `hmrcConnection.changed`, `hmrcData.changed` | One per card: "Reading the client’s HMRC record…", "Reading the business HMRC returns…", "Reading what HMRC’s record suggests…", "Reading the client’s VAT periods…", "…VAT account…", "…VAT penalties…", "Reading the client’s Income Tax…" | "Not connected to HMRC", "Not authorised", "No business name from HMRC yet", "Nothing to suggest", "No VAT periods yet", "Nothing owed on record", "No penalties on record", "No businesses on record", "No quarterly updates or tax return yet", "No estimate yet" | Each card's own `LoadProblem` ("The client’s HMRC record couldn’t be read", …) with Try again | `settings { section: 'hmrc' }` (**Open Settings → HMRC**, managers and partners); HMRC's payment page in the browser (**Pay now**) — §11.17a |
+
+The `deadlines` tab's target additions (07 §30.5, §36.3, §36.5–§36.7; C15.12, C15.16, C15.24, C15.30, C15.30a): the open card in two groups, *Due within 12 months* and *Later: periods under way*, each with a count; **Add a deadline** (§13.8); **Stop deadlines…** (managers, §13.9) and the banner "Deadlines stopped from {date}" (or, for a winding-down client without a date, "Add the date it stopped (Stop deadlines…)"); "{n} open deadlines are hidden because {client} is a former client"; the **Accounting periods** card with **Change the accounting period…** (managers, §13.10); the Historic periods card (P5.12). None of these is in the code yet.
+
+### 11.17a The client file's HMRC tab
+
+`clientFile { clientId, tab: 'hmrc' }`, staff for their own clients, managers and partners for all, enforced in main (07 §30.2, §30.7; OD-36). A thin container, `src/renderer/src/screens/hmrc/ClientHmrcTab.tsx`, drawing, top to bottom, the cards below from their hooks; owned by the integrations domain. Every write is a `WriteButton`, so a read-only licence shows `ReadOnlyNote` "…request or end the client’s HMRC authorisation" and refuses in main (OD-37).
+
+| Part | Behaviour | Status |
+|---|---|---|
+| Header | The environment badge (**Sandbox** amber, **Production** green; `EnvironmentBadge`), "Agent services account {ARN}" ("and {n} more" when there are several), **Refresh from HMRC** (`hmrcAgent.refresh`: re-checks the authorisation) (`client/AuthorisationView.tsx`) | current |
+| Header, target | "HMRC as at {time}" and **Refresh from HMRC** as the sync's one-client look (`hmrcSync.refreshClient`, at most every 5 minutes, §3.4); the *HMRC, stale* state when the client's feed has stopped, saying why and since when (07 §29.8) | target |
+| Not connected | `EmptyState` "Not connected to HMRC" — managers and partners get **Open Settings → HMRC**; staff are told a partner connects it | current |
+| Authorisation | One row per service (VAT; Income Tax with a *Main agent* or *Supporting agent* badge): HMRC's status, "Under {ARN}", "checked {time}"; a waiting request's "Sent {time}; the client’s link expires on {date}" with **Cancel request**; **Request authorisation…** (§13.7) when not authorised; **De-authorise** (partners, re-auth) when authorised. "Not authorised" with **Request authorisation** when no service is | current |
+| Identity | The business HMRC returns for the VRN, with **This is the client** (managers and partners; once, before the feed starts; 07 §27.1) (`client/IdentityView.tsx`, `useHmrcIdentity.ts`) | current |
+| VAT number on another client | Only when another live client holds the VRN: the choice of filing client (managers and partners; 07 §27.4) (`client/VatFilerView.tsx`) | current |
+| Suggestions from HMRC | Registration date, Flat Rate Scheme, VAT periods: each applied only when chosen (`hmrcSync.applySuggestion`), which re-reads the deadlines (`client/SuggestionsView.tsx`) | current |
+| VAT periods | Open and filed obligations by their dates, *Received by HMRC {date}*, *Late*, *Projected* beyond HMRC; never a period key; **Prepare VAT return…** on an open, ended period opens §13.6 (`vat/ObligationsView.tsx`) | current |
+| VAT owed, Payments | Liabilities, payments HMRC holds and the payments started here; **Pay now** "Open HMRC’s payment page (you will be paying)" (`hmrcPay.start`, OD-38) (`vat/LiabilitiesPaymentsView.tsx`) | current |
+| Penalties | Penalty points ("2 of 4 points; a £200 penalty at 4") and late-payment penalties with HMRC's prompts (`vat/PenaltiesView.tsx`) | current |
+| Income Tax | Status for this year (and next, when HMRC has set it), businesses, quarterly updates and tax return, in-year estimate with its disclaimer, Self Assessment account and penalties (main agent); a *Supporting agent* chip where it applies (`itsa/IncomeTaxView.tsx`) | current |
+| No VAT number | Target: a state linking to the client's record (today the VAT cards are empty) | target |
+| Errors | HMRC's refusals as the plain sentences of 07 §26.3 (`explainHmrcError`) | current |
 
 ### 11.18 `import` — Import (partners)
 
@@ -930,8 +960,40 @@ Not in the code. The screen table (Channels, Tiles, Actions, Transitions, Loadin
 | `companiesHouse` | Companies House | manager | `companiesHouse.settings`, `companiesHouse.status`, `companiesHouse.testKey`, `companiesHouse.saveSettings`, `companiesHouse.checkNow`; events `companiesHouse.changed`, `companiesHouse.checkProgressed` | "Reading the Companies House settings…" | — | "The Companies House settings couldn’t be read"; "The Companies House watch couldn’t be read" |
 | `assistant` | Assistant | manager | `assistant.settings`, `assistant.saveSettings`, `assistant.status` | "Checking the assistant…" | — | "The assistant couldn’t be checked"; "The assistant’s settings couldn’t be read" |
 | `import` | Import | partner | `import.status` | "Reading the import’s status…" | — | "The import’s status couldn’t be read" |
+| `hmrc` | HMRC | manager | `hmrcConnection.settings`, `.status`, `.saveSettings`, `.enterLicenceSecret`, `.connect`, `.disconnect`, `.diagnostics`, `.testConnection`, `.testHeaders`; `hmrcSync.status`, `.shadowDiff`, `.markExplained`, `.signOff`, `.setFeed`, `.setPilot`, `.held`, `.acceptHeld`, `.rejectHeld`, `.report`, `.coverage`; `hmrcApiLog.list`, `.export`; `hmrcSandbox.*` (run from source only); events `hmrcConnection.changed`, `hmrcSync.progressed` — §12.1 | "Reading the HMRC connection…", "Reading HMRC’s shadow mode…", "Reading HMRC’s report and coverage…", "Reading HMRC’s diagnostics…", "Reading the HMRC API log…" | "Not connected to HMRC"; "No sync has finished yet"; "Nothing is held"; "No deprecation notices" | "The HMRC settings couldn’t be read"; "HMRC’s shadow mode couldn’t be read"; "HMRC’s report and coverage couldn’t be read"; "HMRC’s diagnostics couldn’t be read"; "The HMRC API log couldn’t be read" |
 
-Every `LoadProblem` above offers Try again. Section transitions: Account → `settings { section: 'people' }`; Firm → `practice`; Notifications → `activity { tab: 'notifications' }`; Assistant → `assistant`; Import → `import`, `data`; Licence → `licence`.
+Every `LoadProblem` above offers Try again. Section transitions: Account → `settings { section: 'people' }`; Firm → `practice`; Notifications → `activity { tab: 'notifications' }`; Assistant → `assistant`; Import → `import`, `data`; Licence → `licence`; HMRC → the browser for HMRC's sign-in, HMRC's *Manage authority* page and the Developer Hub's *Fraud prevention* page.
+
+### 12.1 Settings → HMRC
+
+Section `hmrc`, managers and partners (07 §30.1, §30.7; OD-36). A thin container, `src/renderer/src/screens/settings/HmrcSection.tsx`, drawing six parts in this order from their hooks (`src/renderer/src/screens/hmrc/settings/`, `hmrc/sandbox/`); owned by the integrations domain. Managers read; every change is a partner's with the password entered again (`requireRecentReauth` in main, `withReauth` in the renderer). While the licence is read-only, every HMRC write is refused except **Disconnect** and the API log's export, flagged `allowWhenReadOnly` (`src/shared/contracts/hmrc.ts:1626`, `:1633`; OD-37).
+
+```mermaid
+stateDiagram-v2
+    [*] --> NotConnected
+    state "Not connected" as NotConnected
+    state "Waiting for HMRC's sign-in (browser)" as Waiting
+    state "Connected" as Connected
+    state "Needs reconnecting" as Reconnect
+    NotConnected --> Waiting: Connect to HMRC (partner, re-auth; hmrcConnection.connect)
+    Waiting --> Connected: HMRC's loopback answer (hmrcConnection.changed)
+    Waiting --> NotConnected: refused, cancelled or timed out
+    Connected --> Reconnect: refresh token refused, or the 18-month authority ended
+    Reconnect --> Waiting: Reconnect (partner, re-auth)
+    Connected --> NotConnected: Disconnect (partner, re-auth; allowed read-only)
+    Reconnect --> NotConnected: Disconnect
+```
+
+| Part | Behaviour | Status |
+|---|---|---|
+| Connection (`HmrcSettingsView`, `useHmrcSettings`) | The environment badge (**Sandbox** amber, **Production** green) and the environment switch (partner, re-auth); one card per connection with its status (*Connected*, *Needs reconnecting*, *Not connected*), the agent reference number, "Authority ends on {date}", the scopes granted, who connected and when; **Connect to HMRC** / **Reconnect** with the agent reference number field and the agent services account notice above the button; **Disconnect** (partner, re-auth), which forgets the tokens here and points to HMRC's *Manage authority* page. Banners: "Production needs a licence" (the trial uses the sandbox only, OD-37), "No client ID and secret yet", "Waiting for HMRC’s sign-in" | current |
+| Credentials | A packaged build: the secret supplied with the licence, read-only, with **Enter the HMRC block…** (`hmrcConnection.enterLicenceSecret`, OD-32 (a)). Run from source against the sandbox: client ID and secret ("Saved, ends {last four}") with **Replace…** and **Save the credentials** | current |
+| Sync (`ShadowView`, `useHmrcShadow`) | The status line (07 §29.8); **HMRC may update deadlines**: Off (shadow mode), Pilot (with **Pilot clients**) or Every client, enabled only after the sign-off (**Sign off and add to the pilot**, **Sign off every client**, 07 §29.4; OD-42); the shadow ledger; **What HMRC would change**, client by client, with **Mark explained** / **Mark all explained** and "Only those not explained"; **Held changes** with **Accept** / **Reject** (partners; managers read only) | current |
+| Sync, target | **Sync every client now** (managers and partners; channel `hmrcSync.syncNow` exists, nothing in the section calls it yet) | target |
+| Coverage (`ReportView`, `useHmrcReport`) | *Last sync*: the run's counts, the add-up and VAT invariant checks, periods that disagree with HMRC and differences with a reason (07 §29.5); *Coverage*: the tile of §29.7 with the clients missing a latest or next period | current |
+| Diagnostics (`DiagnosticsView`, `useHmrcDiagnostics`) | Calls to HMRC today and 429s; **Test connection** (Hello World three ways); **Check the fraud-prevention headers** (the collector's check on this PC in both environments, HMRC's Test API in the sandbox only, the Developer Hub link in production; C13.8); deprecation notices with their dates | current |
+| API log (`ApiLogView`, `useHmrcApiLog`) | Filters (from, to, API, status, error code, client), **Show the next {n}**, **Save as CSV…** (`hmrcApiLog.export`, allowed read-only); retained 24 months (OD-44) | current |
+| Sandbox tools (`SandboxToolsView`, `useSandboxTools`) | Only in a copy run from source, partners only, against the sandbox only: the test scenario picker, **Create test user**, answering an authorisation request as the client would. An installed copy draws nothing here and calls nothing (07 §26.5) | current |
 
 ---
 
@@ -1000,6 +1062,9 @@ stateDiagram-v2
 | Too early (filing guard, DC-19, P7.25) | Accounts, CT600, VAT returns, SA100, SA800, SA900 and P11D only: while the period runs, Save is refused as a form problem, "This period ends on {date}; it can’t be filed yet."; once it has ended, a "Filed on" date on or before its last day is refused under the field, "This period ended on {date}, so it can only have been filed after that." CT payment, payroll year end, confirmation statement, CIS, MTD updates, re-declarations and *other* may be filed early. The rule is `filingOpensOn()` (`src/shared/domain/deadlines.ts`) | current |
 | After | Toast "{kind} marked {filed}" with **Undo** (`deadlines.reopen`, quiet) | current |
 | Closing while saving | Blocked; backdrop does not close | current |
+| The next one (07 §36.4, C15.9) | After filing or marking not needed, the result's note says one of "Next: {kind} for {period}, due {date}, is on the list"; "…was due on {date}; it is now on the list as overdue"; "…is waiting for a partner to accept held changes"; "No next {kind}: {the service ended on d / deadlines stopped from d / it does not recur}" — never "is on the list" for a row not written | target |
+| Reopen of a row the rules no longer give | Reopens as origin `manual` with the basis "Reopened by {name}; the rules no longer give this period" (DC-18) | target |
+| By hand (07 §36.6, C15.16a) | **Edit** and **Remove** on a row added by hand; **Change the due date…** (managers, with a reason) on an open generated or imported row; **Return to the worked-out date** on an override (managers) — §13.8 | target |
 
 ### 13.3 Restore from a backup
 
@@ -1064,6 +1129,118 @@ Source: `src/renderer/src/screens/practice/kit.tsx` (`VaultUnlock`, `VaultLine`)
 | Person, invite, reset password | `people.*`; `people.resetPassword` with re-auth | `screens/auth/people/*` |
 | Identifier, authorisation, consent, login | `practice.*Identifier`, `references.*`, `vault.recordConsent`, `vault.saveLogin` / `removeLogin` | `screens/practice/*Dialog.tsx` |
 | Import commit and undo | `import.commit`, `import.undo` | `screens/import/ImportFlow.tsx`, `kit.tsx` |
+| VAT return, Request authorisation | §13.6, §13.7 | `screens/hmrc/vat/VatReturnDialog.tsx`, `screens/hmrc/client/RequestAuthorisationDialog.tsx` |
+| Add or edit a deadline, Stop deadlines, Change the accounting period (target) | §13.8 to §13.10 | target: `screens/compliance/manual/`, `stop/`, `periods/` (07 §33 C15.16, C15.24, C15.30) |
+
+### 13.6 The VAT return dialog
+
+Opened by **Prepare VAT return…** on the client file's HMRC tab (§11.17a). `useVatReturn.ts` holds every call and state, `VatReturnView.tsx` and `ReceiptView.tsx` draw them, `VatReturnDialog.tsx` joins the two (07 §30.3, §25.4; OD-36, OD-51). Staff prepare for their own clients; filing is a manager's or a partner's with the password entered again.
+
+```mermaid
+stateDiagram-v2
+    [*] --> choose: hmrcVat.returnForm
+    state "Choose the period" as choose
+    state "Enter boxes 1-9" as enter
+    state "Review" as review
+    state "Client's approval" as approval
+    state "Declaration" as declaration
+    state "Confirm it's you" as confirm
+    state "Sending the return to HMRC" as submitting
+    choose --> enter: Next
+    enter --> review: Next (live checks pass)
+    review --> approval: Next
+    approval --> declaration: Next (date and method given)
+    declaration --> confirm: Submit (ticked)
+    confirm --> submitting: password (manager or partner)
+    submitting --> receipt: accepted
+    submitting --> refused: HMRC's code
+    submitting --> unknown: no answer
+    unknown --> receipt: hmrcVat.checkReturn finds it
+    refused --> enter: correct and send again (when the code allows)
+    enter --> choose: Back
+    review --> enter: Back
+    approval --> review: Back
+    declaration --> approval: Back
+    receipt --> [*]
+```
+
+| State | Behaviour | Status |
+|---|---|---|
+| Loading / problem / unavailable | "Reading the client’s VAT periods…"; `LoadProblem` "The VAT return couldn’t be opened"; *unavailable* when there is no usable VAT number or no period ready | current |
+| Choose the period | Open obligations whose end has passed, by their dates; `TAX_PERIOD_NOT_ENDED` is prevented. A period with a return `sending` or `unknown` can't be chosen; a manager or partner may ask HMRC (`hmrcVat.checkReturn`); a partner may send anyway (override, re-auth; 07 §28) | current |
+| Enter | Boxes 1, 2, 4, 6–9 typed; 3 = 1 + 2 and 5 = \|3 − 4\| worked out; ranges and whole pounds for 6–9 checked as typed (`checkVatReturnBoxes`). The draft (boxes and approval) is kept in the window's memory for the period while the app runs, never sent or written elsewhere, forgotten once HMRC accepts | current |
+| Review, approval, declaration | All nine boxes and the period; when and how the client approved (date, method, optional document from the client file, OD-51); the agent declaration of 07 §25.4 verbatim with its version, **Submit** only once ticked | current |
+| Sending | "Sending the return to HMRC…"; the `vat_returns` row is already `sending`; the dialog can't be closed | current |
+| Receipt | Processing date, form bundle number, how to pay and the charge reference; **Pay now** (`hmrcPay.start`) when box 5 is to pay and not by Direct Debit; the deadline is marked filed, the submission logged with the form bundle number, and the receipt saved on the client file | current |
+| Refused | HMRC's code as a sentence (`explainHmrcError`), with whether the figures can be corrected and sent again | current |
+| Outcome unknown | "We didn't hear back from HMRC. We're checking whether the return arrived."; no automatic resend; the period stays blocked until the check settles or a partner overrides. A return left `sending` at start-up becomes `unknown` (§3.4) | current |
+| Amending | No API: VAT Notice 700/45 is explained (*amend*) | current |
+
+### 13.7 The Request authorisation dialog
+
+Opened by **Request authorisation…** on a service row of the client file's HMRC tab. `useRequestAuthorisation.ts` holds the state, `RequestAuthorisationDialog.tsx` draws it (07 §30.4, §30.7). Staff for their own clients; main checks the person may work on the client.
+
+| Step (`RequestStep`) | Behaviour | Status |
+|---|---|---|
+| `loading` / `problem` | "Reading the client’s record…"; `LoadProblem` "The client’s record couldn’t be read" | current |
+| `choose` | VAT, Income Tax as main agent, or Income Tax as supporting agent; the agent services account when there are several | current |
+| `facts` | VAT: the VRN and VAT registration date from the record, editable. Income Tax: the NINO (revealed from the record only on request, an audited read) and the postcode as HMRC holds it. Checked as typed (`checkVatNumber`, `checkNino`); held only while the dialog is open | current |
+| `confirm` | Income Tax: confirm the postcode is HMRC's, since the record's may differ (`POSTCODE_DOES_NOT_MATCH`) | current |
+| `result` | The client's link with **Copy** and **Email it to the client** (the HMRC authorisation template, `templates.merge`), "Expires on {date}" (21 days); a request already waiting comes back recovered (`DUPLICATE_AUTHORISATION_REQUEST`) | current |
+| `refused` | `ALREADY_AUTHORISED`, `CLIENT_REGISTRATION_NOT_FOUND`, `VAT_REG_DATE_DOES_NOT_MATCH` and the rest, each as a sentence; a mismatch raises a data issue on the record | current |
+
+### 13.8 Add, edit and remove a deadline by hand (target)
+
+07 §36.6; OD-53; tasks C15.14 to C15.16a. Channels `deadlines.add`, `deadlines.edit`, `deadlines.revertToRules`, `deadlines.remove` (proposed): writes, client-scoped, refused while read-only, audited with before and after values.
+
+| Dialog or action | Behaviour | Status |
+|---|---|---|
+| **Add a deadline** (client file → Deadlines; anyone with access to the client) | Kind, title (required for *other*, at most 120 characters), period end or tax year, period start, due date (at most 5 years ahead; a past date warns it is overdue), why, assignee (another person needs a manager). An exact key already stored in any status is refused: "There is already a {kind} for {period} ({status}). Open it instead."; a near duplicate (same kind, period end within 10 days) asks to confirm. A key the rules give: with the rule's date it is stored as generated; with another date it is an override (managers, with a reason); anyone else is refused, "The rules give this {kind} for {period}, due {date}. A manager can change its date with a reason." Otherwise stored as *Added by hand* with the basis "Added by {name} on {date}: {why}" | target |
+| **Edit** (a manual row) | Title, due date, period (only onto a free key) and why | target |
+| **Change the due date…** (managers, an open generated or imported row) | With a reason; the row becomes *Changed by hand* (rule `manual:override:{origin}:{old rule}`), keeping its id, assignee, note, task link and notice; its basis states the worked-out date | target |
+| **Return to the worked-out date** (managers) | Restores the recorded origin and rule; refused with the `manual_off_rules` note when the rules no longer give the key | target |
+| **Remove** (an open manual row with no HMRC link; its creator or a manager) | Confirm; a filed or not-needed row is refused, "Reopen or mark not needed" | target |
+
+### 13.9 Stop deadlines (target)
+
+07 §36.5; tasks C15.22 to C15.24a, C15.31, C15.32c. Managers and partners, on the client file's Deadlines tab; channels `deadlines.previewStop`, `deadlines.stop`, `deadlines.undoStop` (proposed). Also offered by the client edit dialog when Ceased or Dissolved is chosen (C15.30a).
+
+```mermaid
+stateDiagram-v2
+    [*] --> Facts
+    state "Which fact: ceased, trading stopped, or both" as Facts
+    state "Preview (deadlines.previewStop)" as Preview
+    state "Partner confirms (re-auth)" as Partner
+    state "Stopped (banner)" as Stopped
+    Facts --> Preview: dates given (Companies House's cessation date suggested, never applied)
+    Preview --> Facts: Back
+    Preview --> Stopped: Stop (deadlines.stop)
+    Preview --> Partner: the breaker would hold a connected client
+    Partner --> Stopped: confirmed, applied whole
+    Stopped --> [*]: Undo (deadlines.undoStop)
+```
+
+| Step | Behaviour | Status |
+|---|---|---|
+| Facts | `ceased_on` (the business ceased: no further returns) and/or `trading_ceased_on` (still on the register); `ceased_on` not before incorporation and at most 366 days ahead. Neither date can be set through `clients.update` ("Use *Stop deadlines…* on the client file to set or clear this date") | target |
+| Preview | The rows kept with the note "the business stopped on {date}: check whether this final one is needed", the rows removed or retired, the final CT period proposed from the trading stop (declinable with a reason), the imported and manual rows to keep or mark not needed, the optional status change (only for a date today or earlier), and the breaker count for a connected client | target |
+| Stop | One transaction; the banner "Deadlines stopped from {date}" | target |
+| Undo | Clears the dates, puts back the status the stop changed (refused if it has changed since: "{client} is now {status}; change the status first or keep the stop"), revives retired rows on the same ids, offers the rows marked not needed for reopening | target |
+
+### 13.10 Change the accounting period (target)
+
+07 §36.7; tasks C15.28 to C15.30a, C15.32b, C15.32d. Managers (a period over 18 months, or a second extension within 5 years, needs a partner with the exception and evidence); channels `accountingPeriods.list`, `.preview`, `.save`, `.remove` (proposed). Opened from the *Accounting periods* card on the client file's Deadlines tab, which lists each period with its source (*Recorded*, *From a filing*, *Worked out*, *Assumed shortened*) and the Companies House notes (*Record Companies House's period*, *Use Companies House's date*).
+
+| Step | Behaviour | Status |
+|---|---|---|
+| Mode | This period only; change the year end from now on; the year end was recorded wrongly (`correction`, re-derives every unfiled period) | target |
+| Details | Start and end, the change (`shortened`, `extended`, …), the AA01 notice date (required for a shortened or extended change), the 7-day reference-date option, reason and evidence; the validation of `checkAccountingPeriod()` (end after start, no overlap, nothing filed or paid in the periods touched — "Reopen it first" — the s392 limits) and its warnings (a short first period, an annual VAT client, a difference from Companies House) | target |
+| Preview (`accountingPeriods.preview`) | The rows moved in place, added, retired and removed, and the breaker count for a connected client (a hold needs a partner's confirmation with re-auth, then applies whole) | target |
+| Assumed shortened | A bare year-end edit that leaves the new end ambiguous is taken as shortened, with *Confirm as shortened* and *It was extended*, each opening this dialog prefilled (C15.30) | target |
+
+### 13.11 The deadline health check (target screen)
+
+`deadlines.health` (managers and partners, read-only; `src/main/ipc/compliance.ts:91`) runs `deadlineHealth()` (`src/main/records/compliance/health.ts`): counts only, never a name, a code or an id, with the background check's last run (C6.18d). It is current; the screen is not. Target (C6.18b, C6.18c): **Health check** on the Deadlines screen's header opens a panel listing each check (H1 to H8 and the named checks, then H9 to H18 as 07 §36.9 adds them) with its count and breakdown, a `Loading` line while it runs and a `LoadProblem` with Try again if it fails (the words are `03_UI_Spec.md`'s, P8.103), and nothing it shows can change data. Taken before and after a re-import and every sync (07 §29.2, §29.3).
 
 ---
 
@@ -1097,6 +1274,7 @@ stateDiagram-v2
 | Open | `openNotification(n)` navigates to `n.route` with `n.routeParams` when the id is a known route; otherwise toast "This notification doesn’t open a screen" | current |
 | Full list | **See all notifications** → `activity { tab: 'notifications' }` (§11.14) | current |
 | Licence reminders | In-app for partners and managers (audience `managers`) ("The licence ends on {date}" …); desktop once a day; desktop click → `licence` via `licence.reminderOpened` | current |
+| HMRC notices | The kinds and audiences of 07 §30.6: `hmrc.reconnect`, `hmrc.syncFinished`, `hmrc.changesHeld` and `hmrc.stale` after every look the schedule starts (§3.4); `hmrc.authorisationChanged`, `hmrc.vatPrompt`, `hmrc.stillOpen` and `hmrc.insolvent` from the look's results; `hmrc.deprecation` once per API version. Each opens `settings { section: 'hmrc' }`, or the client file on its `hmrc`, `deadlines` or `references` tab (`src/main/integrations/hmrc/notices.ts`) | current |
 
 ---
 
