@@ -741,19 +741,47 @@ function uncount(counts: RegenerateResult, step: DeadlineStep, before: StoredDea
 }
 
 /**
+ * The open `hmrc:<clientId>:` issues of a frozen feed's kinds, which a
+ * recheck keeps as they are (07 §27.1, when the feed stops). An issue's kind
+ * is its key's period part (`hmrc:12:hmrc_after_service:vat_return:2026-12-31`)
+ * or, for one on a stored row (a flag or a held change), that row's kind.
+ * One query for the client.
+ */
+function frozenIssueKeys(db: Db, clientId: number, frozen: ReadonlySet<DeadlineKind>): string[] {
+  const prefix = hmrcIssuePrefix(clientId)
+  const open = db
+    .prepare(
+      `SELECT i.dedupe_key AS key, d.kind AS kind FROM data_issues i
+       LEFT JOIN deadlines d ON i.entity = 'deadline' AND d.id = CAST(i.entity_id AS INTEGER) AND d.client_id = ?
+       WHERE i.dedupe_key LIKE ? ESCAPE '\\' AND i.status IN ('open', 'in_progress')`
+    )
+    .all(clientId, `${prefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`) as Array<{ key: string; kind: DeadlineKind | null }>
+  return open
+    .filter(({ key, kind }) => {
+      const parts = key.slice(prefix.length).split(':')
+      const of = parts.length === 3 ? (parts[1] as DeadlineKind) : kind
+      return of !== null && frozen.has(of)
+    })
+    .map(({ key }) => key)
+}
+
+/**
  * Raises the plan's HMRC flags and resolves the ones no longer true, all
  * with the prefix `hmrc:<clientId>:`; a held change's issue stays open until
- * a partner accepts or rejects it. While the feed is frozen only
- * `hmrc_feed_stopped` is raised, and every existing flag is kept as it is
- * (07 §27.1, when the feed stops). A flag on a period this plan inserted
- * (`inserted`, the new rows' ids by kind and period end) is raised on the
- * new row, as the next run raises it; one on a period with no row is keyed
- * by the period, with no entity id.
+ * a partner accepts or rejects it. Each feed is frozen on its own
+ * (`hmrc.frozenKinds`): for a frozen feed's kinds only `hmrc_feed_stopped`
+ * is raised, and every existing flag of those kinds is kept as it is, while
+ * the live feed's flags are raised and resolved as usual; with every feed
+ * frozen nothing is resolved at all (07 §27.1, when the feed stops). A flag
+ * on a period this plan inserted (`inserted`, the new rows' ids by kind and
+ * period end) is raised on the new row, as the next run raises it; one on a
+ * period with no row is keyed by the period, with no entity id.
  */
 function syncHmrcIssues(db: Db, clientId: number, hmrc: HmrcPlan, held: ReadonlySet<number>, inserted: ReadonlyMap<string, number>, now: Date): void {
+  const frozen = new Set<DeadlineKind>(hmrc.frozenKinds)
   const raised = new Set<string>()
   for (const planned of hmrc.flags) {
-    if (hmrc.frozen && planned.code !== 'hmrc_feed_stopped') continue
+    if (frozen.has(planned.kind) && planned.code !== 'hmrc_feed_stopped') continue
     const flag = planned.deadlineId === null ? { ...planned, deadlineId: inserted.get(`${planned.kind}|${planned.periodEnd}`) ?? null } : planned
     const dedupeKey = flagIssueKey(clientId, flag)
     raised.add(dedupeKey)
@@ -773,8 +801,9 @@ function syncHmrcIssues(db: Db, clientId: number, hmrc: HmrcPlan, held: Readonly
       now
     )
   }
-  if (hmrc.frozen) return
+  if (hmrc.synced.every((kind) => frozen.has(kind))) return
   for (const id of held) raised.add(heldIssueKey(clientId, id))
+  if (frozen.size) for (const key of frozenIssueKeys(db, clientId, frozen)) raised.add(key)
   resolveIssuesNotIn(db, hmrcIssuePrefix(clientId), raised, now)
 }
 

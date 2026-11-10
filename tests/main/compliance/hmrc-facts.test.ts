@@ -18,7 +18,7 @@ import {
   type DeadlineTrigger,
   type HeldDeadlinePlan
 } from '@main/records/compliance'
-import { DEADLINE_RULES_VERSION, type HmrcFeed, type HmrcObligation } from '@shared/domain/deadlines'
+import { DEADLINE_RULES_VERSION, type HmrcFeed, type HmrcItsaFeed, type HmrcItsaObligation, type HmrcObligation } from '@shared/domain/deadlines'
 import { NOW, partner, practice, staff, type Practice } from './helpers'
 
 const V = DEADLINE_RULES_VERSION
@@ -73,8 +73,9 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
   let p: Practice
   let alder: number
   let now: Date
-  /** What the fake source supplies: each client's VAT feed. */
+  /** What the fake source supplies: each client's VAT feed, and its Income Tax feed. */
   const feeds = new Map<number, HmrcFeed | null>()
+  const itsaFeeds = new Map<number, HmrcItsaFeed>()
   let reads = 0
 
   const run = (clientId: number, trigger: DeadlineTrigger = 'sync', whole = false) => regenerateDeadlines(p.db, clientId, { actor: partner, now, trigger, ...(whole ? { whole } : {}) })
@@ -105,17 +106,18 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
   /** A row as a person or the import left it. */
   const put = (
     clientId: number,
-    row: { end: string; due: string; start?: string | null; origin?: string; status?: string; rule?: string; historic?: boolean; doneOn?: string | null; reason?: string | null; note?: string | null }
+    row: { end: string; due: string; kind?: string; start?: string | null; origin?: string; status?: string; rule?: string; historic?: boolean; doneOn?: string | null; reason?: string | null; note?: string | null }
   ): number => {
     const t = now.toISOString()
     const r = p.db
       .prepare(
         `INSERT INTO deadlines (client_id, kind, period_end, period_start, source, due_date, basis, rule, origin, status, assignee_id, done_on, done_at, not_needed_reason, note, historic,
            created_at, updated_at, created_by, updated_by)
-         VALUES (?, 'vat_return', ?, ?, '', ?, 'As recorded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`
+         VALUES (?, ?, ?, ?, '', ?, 'As recorded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`
       )
       .run(
         clientId,
+        row.kind ?? 'vat_return',
         row.end,
         row.start ?? null,
         row.due,
@@ -141,14 +143,18 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
 
   beforeEach(async () => {
     feeds.clear()
+    itsaFeeds.clear()
     reads = 0
     now = NOW
     registerDeadlineFactSource({
       id: 'integrations.hmrc.test',
       supply(_db, clientIds) {
         reads += 1
-        const out = new Map<number, { hmrc: { vat: HmrcFeed | null } }>()
-        for (const id of clientIds) if (feeds.has(id)) out.set(id, { hmrc: { vat: feeds.get(id)! } })
+        const out = new Map<number, { hmrc: { vat: HmrcFeed | null; itsa?: HmrcItsaFeed } }>()
+        for (const id of clientIds) {
+          const itsa = itsaFeeds.get(id)
+          if (feeds.has(id) || itsa) out.set(id, { hmrc: { vat: feeds.get(id) ?? null, ...(itsa ? { itsa } : {}) } })
+        }
         return out
       }
     })
@@ -520,6 +526,111 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
         expect(openFlags(alder)).toEqual([['hmrc_manual_slot', 'warning', manual]])
       }
     )
+  })
+
+  describe('each feed frozen on its own (P8.80a)', () => {
+    /** Birch: a sole trader on VAT stagger 1 and MTD for Income Tax, looked after by staff. */
+    const BIRCH = { vatStagger: '1', assignedToId: staff.id }
+    const iq = (start: string, end: string, due: string, received: string | null = null): HmrcItsaObligation => ({ ...ob(start, end, due, received), kind: 'quarterly', taxYear: '2026-27', business: 'XAIS00000000001' })
+    /** HMRC's 2026-27 for Birch: the first quarter received, the rest and the tax return outstanding. */
+    const BIRCH_ITSA = [
+      iq('2026-04-06', '2026-07-05', '2026-08-07', '2026-08-01'),
+      iq('2026-07-06', '2026-10-05', '2026-11-07'),
+      iq('2026-10-06', '2027-01-05', '2027-02-07'),
+      iq('2027-01-06', '2027-04-05', '2027-05-07'),
+      { ...ob('2026-04-06', '2027-04-05', '2028-01-31'), kind: 'tax_return', taxYear: '2026-27', business: null } satisfies HmrcItsaObligation
+    ]
+    const itsaFeed = (extra: Partial<HmrcItsaFeed> = {}): HmrcItsaFeed => ({
+      state: 'ok',
+      complete: { from: '2026-04-06', to: '2027-04-05' },
+      obligations: BIRCH_ITSA,
+      statuses: [{ taxYear: '2026-27', status: 'mtd_mandated' }],
+      agentType: 'main',
+      ...extra
+    })
+    const kindOf = (id: number): string => (p.db.prepare('SELECT kind FROM deadlines WHERE id = ?').get(id) as { kind: string }).kind
+    /** The open flags as [code, kind of the row, row id]. */
+    const flagsOf = (clientId: number): Array<[string, string, number]> => openFlags(clientId).map(([code, , id]) => [code, kindOf(id), id] as [string, string, number]).sort()
+    const openOf = (clientId: number, kind: string, rule: string): number[] =>
+      (p.db.prepare("SELECT id FROM deadlines WHERE client_id = ? AND kind = ? AND status = 'open' AND rule = ? ORDER BY id").all(clientId, kind, rule) as Array<{ id: number }>).map((r) => r.id)
+
+    let birch: number
+    let vatManual: number
+    let mtdManual: number
+    beforeEach(async () => {
+      birch = await p.client('Birch Joinery', BIRCH, ['vat', 'mtd_income_tax'], 'sole_trader')
+      clearVat(birch)
+      // A manual row in a VAT slot and one in an Income Tax slot, each with another end: both flagged hmrc_manual_slot while both feeds are live.
+      vatManual = put(birch, { end: '2026-10-03', due: '2026-11-10', origin: 'manual' })
+      mtdManual = put(birch, { kind: 'mtd_update', end: '2026-10-03', start: '2026-07-06', due: '2026-11-07', origin: 'manual' })
+      feeds.set(birch, feed(ALDER_2026))
+      itsaFeeds.set(birch, itsaFeed())
+      run(birch)
+      expect(flagsOf(birch)).toEqual(
+        [
+          ['hmrc_manual_slot', 'vat_return', vatManual],
+          ['hmrc_manual_slot', 'mtd_update', mtdManual]
+        ].sort()
+      )
+    })
+
+    it('raises and resolves the VAT flags while the Income Tax feed is stopped, and keeps every Income Tax flag as it is', () => {
+      // The VAT flag no longer true (its row has gone), a new one in another VAT slot, and HMRC stops updating Income Tax.
+      p.db.prepare('DELETE FROM deadlines WHERE id = ?').run(vatManual)
+      const vatNew = put(birch, { end: '2026-12-28', due: '2027-02-04', origin: 'manual' })
+      itsaFeeds.set(birch, itsaFeed({ state: 'stopped', obligations: BIRCH_ITSA.slice(0, 2) }))
+      const mtdRows = p.db.prepare("SELECT * FROM deadlines WHERE client_id = ? AND kind IN ('mtd_update', 'self_assessment') ORDER BY id").all(birch)
+      run(birch)
+      const stopped = [...openOf(birch, 'mtd_update', `mtd.hmrc@${V}`), ...openOf(birch, 'self_assessment', `sa.hmrc@${V}`)]
+      expect(stopped.length).toBeGreaterThan(0)
+      expect(flagsOf(birch)).toEqual(
+        [
+          ['hmrc_manual_slot', 'vat_return', vatNew],
+          ['hmrc_manual_slot', 'mtd_update', mtdManual],
+          ...stopped.map((id) => ['hmrc_feed_stopped', kindOf(id), id])
+        ].sort()
+      )
+      expect(issues(birch).find((i) => i.dedupe_key === `hmrc:${birch}:hmrc_manual_slot:${vatManual}`)?.status).toBe('resolved')
+      // The stopped feed's rows are kept as they were, but for the basis that says HMRC no longer updates them.
+      const after = p.db.prepare("SELECT * FROM deadlines WHERE client_id = ? AND kind IN ('mtd_update', 'self_assessment') ORDER BY id").all(birch) as Array<Record<string, unknown>>
+      expect(after.map(({ id, period_end, due_date, status, rule }) => ({ id, period_end, due_date, status, rule }))).toEqual(
+        (mtdRows as Array<Record<string, unknown>>).map(({ id, period_end, due_date, status, rule }) => ({ id, period_end, due_date, status, rule }))
+      )
+
+      // A recheck changes nothing; once the Income Tax feed is live again its stopped flags clear and its own flags are worked out again.
+      const flags = issues(birch)
+      run(birch)
+      expect(issues(birch)).toEqual(flags)
+      itsaFeeds.set(birch, itsaFeed())
+      run(birch)
+      expect(flagsOf(birch)).toEqual(
+        [
+          ['hmrc_manual_slot', 'vat_return', vatNew],
+          ['hmrc_manual_slot', 'mtd_update', mtdManual]
+        ].sort()
+      )
+    })
+
+    it('raises only hmrc_feed_stopped and resolves nothing while both feeds are stopped, as before', () => {
+      p.db.prepare('DELETE FROM deadlines WHERE id = ?').run(vatManual)
+      put(birch, { end: '2026-12-28', due: '2027-02-04', origin: 'manual' })
+      feeds.set(birch, feed(ALDER_2026, { state: 'stopped' }))
+      itsaFeeds.set(birch, itsaFeed({ state: 'not_authorised' }))
+      run(birch)
+      const stopped = [
+        ...openOf(birch, 'vat_return', HMRC_RULE),
+        ...openOf(birch, 'mtd_update', `mtd.hmrc@${V}`),
+        ...openOf(birch, 'self_assessment', `sa.hmrc@${V}`)
+      ]
+      expect(issues(birch).filter((i) => i.status === 'open').map((i) => i.dedupe_key).sort()).toEqual(
+        [
+          `hmrc:${birch}:hmrc_manual_slot:${vatManual}`,
+          `hmrc:${birch}:hmrc_manual_slot:${mtdManual}`,
+          ...stopped.map((id) => `hmrc:${birch}:hmrc_feed_stopped:${id}`)
+        ].sort()
+      )
+      expect(issues(birch).filter((i) => i.status !== 'open')).toEqual([])
+    })
   })
 
   describe('HMRC’s filing date over the sweep’s (P8.56d)', () => {

@@ -83,7 +83,8 @@
  *   - a `stopped` (or not authorised) feed is frozen: no insert, update,
  *     close or removal of HMRC rows or of any row up to the horizon is
  *     planned, each open HMRC row is flagged hmrc_feed_stopped, and the
- *     existing `hmrc:` flags are kept (`hmrc.frozen`, while any feed is);
+ *     existing `hmrc:` flags of its kinds are kept (`hmrc.frozenKinds`; the
+ *     other feed's are raised and resolved as usual);
  *   - the breaker counts the destructive steps on the synced kinds and on
  *     HMRC rows (close, file, supersede, remove, retire, rekey or move, and
  *     a due date moved later by more than 7 days) and marks the client held
@@ -343,8 +344,15 @@ export interface DeadlineBreaker {
 export interface HmrcPlan {
   /** The kinds HMRC feeds for the client. */
   synced: DeadlineKind[]
-  /** The feed is stopped: HMRC rows are kept as they are, and the existing `hmrc:` flags are neither raised again nor resolved. */
+  /** Some feed is stopped (or not authorised): `frozenKinds` says which kinds it freezes. */
   frozen: boolean
+  /**
+   * The synced kinds whose feed is frozen (07 §27.1, *When the feed stops*):
+   * their HMRC rows are kept as they are, and their existing `hmrc:` flags
+   * are neither raised again nor resolved, while the other feed's flags are
+   * raised and resolved as usual. Empty while every feed is live.
+   */
+  frozenKinds: DeadlineKind[]
   flags: HmrcFlag[]
   breaker: DeadlineBreaker
   /** Open rows closed as filed on HMRC's received date. */
@@ -1155,8 +1163,9 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   const hmrcPlan: HmrcPlan | null = hmrc
     ? {
         synced,
-        // Any frozen feed keeps every existing `hmrc:` flag: none is resolved while one feed is stopped.
+        // Each frozen feed keeps its own kinds' `hmrc:` flags; the other feed's are raised and resolved as usual.
         frozen: views.some((v) => FROZEN_STATES.has(v.feed.state)),
+        frozenKinds: views.filter((v) => FROZEN_STATES.has(v.feed.state)).map((v) => v.kind),
         flags: hmrc.flags,
         breaker: countBreaker(steps, stored, new Set<DeadlineKind>(synced)),
         filed,
