@@ -4,7 +4,7 @@ import os, re, subprocess
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PLAN = REPO + '/docs/06_Plan.md'
 PASSES = REPO + '/docs/PASSES.md'
-ID = r'P\d+\.\d+[a-z]?'
+ID = r'P\d+\.\d+[a-z]*'
 # The recovery sheet's warning, in two pieces so this file never holds it (as scripts/secret-scan.mjs).
 SHEET = ['Keep this sheet', 'sealed and locked away']
 INTEGRATION = 'claude/aeterna-crm-build'
