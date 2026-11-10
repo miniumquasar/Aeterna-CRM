@@ -307,7 +307,8 @@ export function registerIntegrationsHandlers(): void {
     let context: string
     let instruction: string
     if (subject.kind === 'forecast') {
-      context = forecastContext(ctx.db, actor, ctx.now())
+      // The Forecast is a manager's screen (OD-3 (a)), and so is its briefing.
+      context = forecastContext(ctx.db, requireRole(actor, 'manager', 'see the Forecast'), ctx.now())
       instruction = FORECAST_INSTRUCTION
     } else if (subject.kind === 'client') {
       context = clientContext(ctx.db, actor, requiredId((subject as { clientId?: unknown }).clientId, 'clientId', 'The client'), ctx.now())

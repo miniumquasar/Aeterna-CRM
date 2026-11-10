@@ -230,6 +230,8 @@ describe('a conversation', () => {
     expect(await p.refused('manager', 'assistant.pullModel', { model: 'not a model' })).toMatchObject({ code: 'invalid', field: 'model' })
     expect(await p.refused('staff', 'assistant.briefing', { kind: 'nonsense' } as never)).toMatchObject({ code: 'invalid' })
     expect(await p.refused('staff', 'assistant.briefing', { kind: 'client', clientId: p.beta })).toMatchObject({ code: 'forbidden' })
+    // The Forecast is a manager's screen, so staff are refused its briefing before any forecast is read (P1.51b).
+    expect(await p.refused('staff', 'assistant.briefing', { kind: 'forecast' })).toMatchObject({ code: 'forbidden', message: 'Only a manager or a partner can see the Forecast.' })
     const settings = await p.ok('manager', 'assistant.saveSettings', { model: 'phi3' })
     expect(settings.model).toBe('phi3')
     expect(await p.refused('staff', 'assistant.saveSettings', { model: 'phi3' })).toMatchObject({ code: 'forbidden' })

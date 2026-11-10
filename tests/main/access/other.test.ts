@@ -488,14 +488,15 @@ describe('client scoping, by a second route', () => {
       shows: (r, k) => JSON.stringify(r.reply.toolCalls ?? []).includes(nameOf(k))
     }))
 
-  // The oldest overdue deadline is named in the forecast the assistant is given.
-  it('assistant.briefing keeps a member of staff to the clients assigned to them in the forecast’s briefing', () =>
+  // The oldest overdue deadline is named in the forecast the assistant is given; like the Forecast, its briefing is a manager's (P1.51b).
+  it('assistant.briefing refuses a member of staff the forecast’s briefing', () =>
     checkClientScoping('assistant.briefing', {
       arrange: (k) => {
         overdue(k)
         return { kind: 'forecast' }
       },
-      shows: (briefing, k) => briefing.context.includes(nameOf(k))
+      shows: (briefing, k) => briefing.context.includes(nameOf(k)),
+      minRole: 'manager'
     }))
 
   // The client was the outsider's when the checks ran, and has since been given to Sam Staff (P1.47c).
