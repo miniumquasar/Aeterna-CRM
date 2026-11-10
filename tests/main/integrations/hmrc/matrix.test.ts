@@ -42,6 +42,8 @@ import { todayInLondon } from '@shared/domain/dates'
 import { clearDeadlineFactSources, heldIssueKey, regenerateAllDeadlines } from '@main/records/compliance'
 import { clientDeadlines } from '@main/records/compliance/deadlines'
 import { partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 // ── The fixtures ────────────────────────────────────────────────────────────
 
@@ -288,6 +290,7 @@ beforeEach(() => {
   probe = { status: 200, body: { message: 'Hello User' } }
   at('2018-07-25')
   connections = [connect('XARN1234567')]
+  setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
 })
 afterEach(() => {
   clearDeadlineFactSources()
@@ -550,6 +553,8 @@ describe('the synthetic cases (07 §29.9)', () => {
   it('403 under one connection and 200 under another: the refused client is skipped, the other applied', async () => {
     at(Q2.clock!)
     connections.push(connect('XARN7654321'))
+    // The second ARN joins the basis the setting was moved on under, as a fresh sign-off would.
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
     const [first, second] = connections
     const refusedUnderFirst: Hmrc = (ask) => (ask.connectionId === first ? OTHER.NOT_AUTHORISED : replay(Q2)(ask))
     const a = await vatClient({ vrn: VRN(1), stagger: '1', hmrc: refusedUnderFirst, connectionId: first })

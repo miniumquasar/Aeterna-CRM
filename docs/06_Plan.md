@@ -7933,6 +7933,38 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/feed-setting.test.ts tests/main/integrations/hmrc/shadow.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-hmrc-sync`
   - Commit: `fix(integrations): reset a feed setting saved without its basis`
+- [ ] P8.63ga Give the hand-written feed settings in facts, faults, matrix tests their basis
+  - Why: split from P8.63g (plan rule 2): once a `pilot` or `all` saved with no basis is reset to `off`, every test fixture that writes the setting by hand must also write the basis it was moved on under (`feedBasis()` of the current environment and ARNs, written after the connections are saved), or the fixture stops feeding. Harmless before P8.63g, so it lands first on the same branch.
+  - Files: `tests/main/integrations/hmrc/facts.test.ts`, `tests/main/integrations/hmrc/faults.test.ts`, `tests/main/integrations/hmrc/matrix.test.ts`
+  - Depends on: P8.63a
+  - Acceptance: each hand write of `pilot` or `all` in these files is followed by the basis as `setFeed()` would record it (after the fixture's connections and environment are set); no assertion changes; the tests pass before and after P8.63g.
+  - Verify: `npm test -- tests/main/integrations/hmrc/facts.test.ts tests/main/integrations/hmrc/faults.test.ts tests/main/integrations/hmrc/matrix.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/review-142-hmrc-sync`
+  - Commit: `test(integrations): give hand-written feed settings their basis (a)`
+- [ ] P8.63gb Give the hand-written feed settings in verify, report, itsa-sync tests their basis
+  - Why: split from P8.63g (plan rule 2): once a `pilot` or `all` saved with no basis is reset to `off`, every test fixture that writes the setting by hand must also write the basis it was moved on under (`feedBasis()` of the current environment and ARNs, written after the connections are saved), or the fixture stops feeding. Harmless before P8.63g, so it lands first on the same branch.
+  - Files: `tests/main/integrations/hmrc/verify.test.ts`, `tests/main/integrations/hmrc/report.test.ts`, `tests/main/integrations/hmrc/itsa-sync.test.ts`
+  - Depends on: P8.63a
+  - Acceptance: each hand write of `pilot` or `all` in these files is followed by the basis as `setFeed()` would record it (after the fixture's connections and environment are set); no assertion changes; the tests pass before and after P8.63g.
+  - Verify: `npm test -- tests/main/integrations/hmrc/verify.test.ts tests/main/integrations/hmrc/report.test.ts tests/main/integrations/hmrc/itsa-sync.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/review-142-hmrc-sync`
+  - Commit: `test(integrations): give hand-written feed settings their basis (b)`
+- [ ] P8.63gc Give the hand-written feed settings in handlers, held-plans, schedule tests their basis
+  - Why: split from P8.63g (plan rule 2): once a `pilot` or `all` saved with no basis is reset to `off`, every test fixture that writes the setting by hand must also write the basis it was moved on under (`feedBasis()` of the current environment and ARNs, written after the connections are saved), or the fixture stops feeding. Harmless before P8.63g, so it lands first on the same branch.
+  - Files: `tests/main/integrations/hmrc/handlers.test.ts`, `tests/main/integrations/hmrc/held-plans.test.ts`, `tests/main/integrations/hmrc/schedule.test.ts`
+  - Depends on: P8.63a
+  - Acceptance: each hand write of `pilot` or `all` in these files is followed by the basis as `setFeed()` would record it (after the fixture's connections and environment are set); no assertion changes; the tests pass before and after P8.63g.
+  - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/main/integrations/hmrc/held-plans.test.ts tests/main/integrations/hmrc/schedule.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/review-142-hmrc-sync`
+  - Commit: `test(integrations): give hand-written feed settings their basis (c)`
+- [ ] P8.63gd Give the hand-written feed settings in shadow, workbook tests their basis
+  - Why: split from P8.63g (plan rule 2): once a `pilot` or `all` saved with no basis is reset to `off`, every test fixture that writes the setting by hand must also write the basis it was moved on under (`feedBasis()` of the current environment and ARNs, written after the connections are saved), or the fixture stops feeding. Harmless before P8.63g, so it lands first on the same branch.
+  - Files: `tests/main/integrations/hmrc/shadow.test.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P8.63a
+  - Acceptance: each hand write of `pilot` or `all` in these files is followed by the basis as `setFeed()` would record it (after the fixture's connections and environment are set); no assertion changes; the tests pass before and after P8.63g.
+  - Verify: `npm test -- tests/main/integrations/hmrc/shadow.test.ts tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/review-142-hmrc-sync`
+  - Commit: `test(integrations): give hand-written feed settings their basis (d)`
 
 - [ ] P8.63h Run the rules when the feed setting or the environment changes
   - Why: pass 142 (the clean-slate review since pass 46); 07 §27.1 (the per-client test runs inside `applyFacts` for "the feed setting, an environment switch …", recorded with its trigger), §27.2 row 1221. `setFeed` and `setPilot` (`facts.ts:399-437`) and the environment switch run no regeneration, so their deadline changes wait for the next check or look and are recorded under that trigger.

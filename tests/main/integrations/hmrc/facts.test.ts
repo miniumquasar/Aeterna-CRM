@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearDeadlineFactSources, regenerateDeadlines } from '@main/records/compliance'
-import { setSetting } from '@main/db/settings'
+import { getSetting, setSetting } from '@main/db/settings'
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
 import {
   FACT_KEYS,
@@ -27,6 +27,8 @@ import {
 import type { HmrcEnvironment } from '@main/integrations/hmrc/config'
 import { lastAcceptedSyncs, lastGoodSyncs } from '@main/integrations/hmrc/sync/ledger'
 import { NOW, TODAY, partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const VRN_A = '100000001'
 const VRN_B = '200000002'
@@ -44,8 +46,15 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
   let alder: number
 
   const at = NOW.toISOString()
-  const env = (e: HmrcEnvironment): void => setSetting(p.db, 'hmrc', 'environment', e)
-  const mode = (m: FeedMode): void => setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, m)
+  /** Switches the environment; a feed setting on is moved on again under it, as a fresh sign-off would. */
+  const env = (e: HmrcEnvironment): void => {
+    setSetting(p.db, 'hmrc', 'environment', e)
+    if (getSetting(p.db, 'hmrc', 'feeds_deadlines_basis') !== null) setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, e))
+  }
+  const mode = (m: FeedMode): void => {
+    setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, m)
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', m === 'off' ? null : savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
+  }
 
   /** The relationship an authorisation check leaves for the number (the fingerprint of `vrn`). */
   const relationship = (clientId: number, vrn: string, o: { environment?: HmrcEnvironment; state?: string; pilot?: boolean } = {}): void => {

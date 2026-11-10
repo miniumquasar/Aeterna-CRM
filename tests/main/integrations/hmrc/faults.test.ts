@@ -158,6 +158,8 @@ import {
   staff,
   type Practice,
 } from "../../compliance/helpers";
+import { feedBasis as savedFeedBasis } from "@main/integrations/hmrc/sync/facts";
+import { currentEnvironment as savedFeedEnvironment } from "@main/integrations/hmrc/settings";
 
 // ── The fake HMRC ───────────────────────────────────────────────────────────
 
@@ -578,6 +580,7 @@ beforeEach(() => {
   tokenQueue = [];
   setClock("2026-10-27T10:00:00Z");
   connectionId = connect();
+  setSetting(p.db, "hmrc", "feeds_deadlines_basis", savedFeedBasis(p.db, savedFeedEnvironment(p.db)));
 });
 afterEach(() => {
   clearDeadlineFactSources();
