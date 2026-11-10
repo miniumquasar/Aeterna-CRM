@@ -6442,12 +6442,30 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 - [ ] P8.16e Say when the licence-supplied HMRC credentials last changed
   - Why: pass 142 (the clean-slate review since pass 46); 07 §30.1 *Credentials* ("Packaged builds (OD-32 (a)): \"Supplied with your licence; last changed {date}\", read-only"). `HmrcSettingsView.tsx:210` shows "Supplied with your licence. They can’t be changed here." with no date, and `HmrcCredentialsInfo` (`src/shared/contracts/hmrc.ts:143-148`) carries no changed-at, so a partner can't tell whether a licence update rotated the secret.
-  - Files: `src/main/integrations/hmrc/settings.ts`, `src/shared/contracts/hmrc.ts`, `src/renderer/src/screens/hmrc/settings/HmrcSettingsView.tsx`
+  - Files: `src/main/integrations/hmrc/settings.ts`, `src/shared/contracts/hmrc.ts`, `tests/main/integrations/hmrc/settings.test.ts`
   - Depends on: P8.16d, P8.1f
-  - Acceptance: `enterLicenceSecret` records the instant it replaces the production secret (a key in the `hmrc` settings group beside `production_secret_generation`, named in 05_Schema §6.11.11 in the same task); `HmrcCredentialsInfo` gains `changedAt` (null before the first); the packaged-build card reads "Supplied with your licence; last changed {date}" (the date alone when null is not shown). A test that pins the credentials shape is a fourth file, so the build agent splits it into a lettered task.
-  - Verify: `npm test -- tests/main/integrations/hmrc/settings.test.ts tests/renderer/integrations/hmrc/settings.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke` (a screen changed)
+  - Acceptance: `enterLicenceSecret` records the instant it replaces the production secret (a key in the `hmrc` settings group beside `production_secret_generation`, named in 05_Schema §6.11.11 in the same task); a typed production secret (a development build) clears it, as it clears the generation; `readSettings` gives each environment's credentials `changedAt` (null before the first, and always null for the sandbox), and `HmrcCredentialsInfo` gains it. The main settings test pins the new shape and the recorded instant. Split at the build (a required field breaks the three renderer fixtures that build `HmrcSettingsInfo`, and the card is a fourth file): the contract's field is optional here, the card and its test are P8.16ea, and P8.16eb makes the field required with the other two fixtures.
+  - Verify: `npm test -- tests/main/integrations/hmrc/settings.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-hmrc`
   - Commit: `fix(hmrc): say when the licence-supplied credentials last changed`
+
+- [ ] P8.16ea Show when the licence-supplied HMRC credentials last changed on the card
+  - Why: P8.16e (split at the build); 07 §30.1 *Credentials* ("Packaged builds (OD-32 (a)): \"Supplied with your licence; last changed {date}\", read-only").
+  - Files: `src/renderer/src/screens/hmrc/settings/HmrcSettingsView.tsx`, `tests/renderer/integrations/hmrc/settings.test.tsx`
+  - Depends on: P8.16e
+  - Acceptance: in a packaged build the credentials card reads "Supplied with your licence; last changed {date}. They can’t be changed here." when the production credentials carry `changedAt`, and "Supplied with your licence. They can’t be changed here." while it is null; the renderer test's fixture carries `changedAt`, and a test covers both lines.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/settings.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke` (a screen changed)
+  - Branch: `fix/review-142-hmrc`
+  - Commit: `fix(hmrc): show on the card when the licence-supplied credentials last changed`
+
+- [ ] P8.16eb Make the credentials' changed-at a required field
+  - Why: P8.16e (split at the build): its `changedAt` is optional only until every renderer fixture that builds `HmrcSettingsInfo` carries it.
+  - Files: `src/shared/contracts/hmrc.ts`, `tests/renderer/integrations/hmrc/sandbox.test.tsx`, `tests/renderer/integrations/hmrc/diagnostics.test.tsx`
+  - Depends on: P8.16ea
+  - Acceptance: `HmrcCredentialsInfo.changedAt` is `string | null`, required; the sandbox and diagnostics tests' fixtures carry it.
+  - Verify: `npm run typecheck`, `npm run lint`, `npm test`
+  - Branch: `fix/review-142-hmrc`
+  - Commit: `refactor(hmrc): make the credentials' changed-at a required field`
 
 - [x] P8.17 Build the Diagnostics and API log views: hook and presenters — 2599651
   - Why: C7.17; 07 §30.1 (Diagnostics, API log), §26.4 (Diagnostics)
