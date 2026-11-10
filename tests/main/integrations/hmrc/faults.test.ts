@@ -2141,7 +2141,7 @@ describe("§28 a backup is restored (its refresh token was rotated since)", () =
 });
 
 describe("§28 a mass change", () => {
-  it("30 of 40 clients return 200 with an empty obligations list: nothing applied, and the six-hourly check afterwards changes nothing", async () => {
+  it("30 of 40 clients return 200 with an empty obligations list: each emptied client is held, nothing applied or flagged, and the six-hourly check afterwards changes nothing (P8.65k)", async () => {
     const empty = { now: false };
     const ids: number[] = [];
     for (let k = 0; k < 40; k++) {
@@ -2154,32 +2154,47 @@ describe("§28 a mass change", () => {
       );
     }
     await look({ trigger: "startup" });
+    const openHmrc = (id: number): number[] =>
+      vatRows(id)
+        .filter((d) => d.status === "open" && d.rule.startsWith("vat.hmrc@"))
+        .map((d) => d.id);
+    const opened = new Map(ids.map((id) => [id, openHmrc(id)]));
+    for (const id of ids) expect(opened.get(id)!.length).toBeGreaterThan(0);
     empty.now = true;
     clock += 86_400_000;
     const before = checksum();
     const r = await look({ trigger: "daily" });
-    // HMRC's empty lists are never acted on: no destructive step is planned, so there is nothing for the breaker to hold, and a person is told for each.
+    // Each emptied client's own breaker holds it (HMRC lists none of its open VAT periods): every open HMRC row waits for a partner, none is flagged withdrawn.
+    // The run is not held: 30 held steps are under 20% of the open VAT rows.
+    const heldSteps = ids.slice(0, 30).reduce((n, id) => n + opened.get(id)!.length, 0);
     expect(r.totals).toMatchObject({
       removed: 0,
       closed: 0,
       superseded: 0,
       moved: 0,
       added: 0,
+      flagged: 0,
+      held: heldSteps,
     });
     expect(checksum()).toBe(before);
-    expect(
-      ids.filter((id) =>
-        openIssues(id).some((k) =>
-          k.startsWith(`hmrc:${id}:hmrc_obligation_withdrawn:`),
-        ),
-      ),
-    ).toEqual(ids.slice(0, 30));
+    const withdrawn = (id: number): boolean =>
+      openIssues(id).some((k) =>
+        k.startsWith(`hmrc:${id}:hmrc_obligation_withdrawn:`),
+      );
+    expect(ids.filter(withdrawn)).toEqual([]);
+    for (const id of ids.slice(0, 30))
+      expect(openIssues(id).filter((k) => k.startsWith(`hmrc:${id}:held:`))).toEqual(
+        opened.get(id)!.map((d) => `hmrc:${id}:held:${d}`).sort(),
+      );
+    for (const id of ids.slice(30))
+      expect(openIssues(id).filter((k) => k.startsWith(`hmrc:${id}:held:`))).toEqual([]);
     regenerateAllDeadlines(p.db, {
       actor: null,
       now: now(),
       trigger: "six_hourly_check",
     });
     expect(checksum()).toBe(before);
+    expect(ids.filter(withdrawn)).toEqual([]);
   });
 
   it("a due date moved 30 days later on every client: held", async () => {

@@ -19,6 +19,7 @@ import {
   type HeldDeadlinePlan
 } from '@main/records/compliance'
 import { DEADLINE_RULES_VERSION, type HmrcFeed, type HmrcItsaFeed, type HmrcItsaObligation, type HmrcObligation } from '@shared/domain/deadlines'
+import { WITHDRAWN_REASON } from '@shared/domain/deadline-plan'
 import { NOW, partner, practice, staff, type Practice } from './helpers'
 
 const V = DEADLINE_RULES_VERSION
@@ -713,7 +714,7 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
   })
 
   describe('the breaker, for every trigger (07 §27.1, §28)', () => {
-    it('keeps 30 of 40 clients whose obligations list came back empty exactly as they were, and the six-hourly check afterwards changes nothing', async () => {
+    it('holds 30 of 40 clients whose obligations list came back empty, flags nothing withdrawn, and the six-hourly check afterwards changes nothing; a partner accepting keeps the rows as not needed (P8.65k)', async () => {
       const ids = [alder]
       for (let i = 1; i < 40; i += 1) ids.push(await p.client(`Client ${String(i).padStart(2, '0')} Ltd`, { ...ALDER, companyNumber: `1${String(i).padStart(7, '0')}` }, ['vat']))
       for (const id of ids) feeds.set(id, feed(ALDER_2026))
@@ -724,14 +725,29 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
       for (const id of empty) feeds.set(id, feed([]))
       regenerateAllDeadlines(p.db, { actor: partner, now, trigger: 'sync' })
       expect(snapshot()).toEqual(before)
-      // Each of the 30 shows why: its open HMRC rows are flagged, never removed.
-      for (const id of empty) expect(openFlags(id).map(([kind]) => kind)).toEqual(['hmrc_obligation_withdrawn', 'hmrc_obligation_withdrawn'])
+      // Each of the 30 is held by its own breaker: every open HMRC row waits for a partner, and none is flagged withdrawn.
+      const openHmrc = (id: number): VatRow[] => vat(id).filter((r) => r.rule === HMRC_RULE && r.status === 'open')
+      for (const id of empty) {
+        const open = openHmrc(id)
+        expect(open).toHaveLength(2)
+        expect(openFlags(id)).toEqual(open.map((r) => ['hmrc_change_held', 'warning', r.id]))
+        expect(issues(id).filter((i) => i.status === 'open').map((i) => i.dedupe_key)).toEqual(open.map((r) => heldIssueKey(id, r.id)))
+      }
       for (const id of ids.slice(30)) expect(openFlags(id)).toEqual([])
 
       const audited = audits()
       regenerateAllDeadlines(p.db, { actor: partner, now })
       expect(snapshot()).toEqual(before)
       expect(audits()).toBe(audited)
+      for (const id of empty) expect(openFlags(id).map(([kind]) => kind)).toEqual(['hmrc_change_held', 'hmrc_change_held'])
+
+      // A partner accepts one client's held look: its open HMRC rows are kept as not needed, never deleted, and nothing is flagged.
+      const kept = openHmrc(alder).map((r) => r.id)
+      run(alder, 'sync', true)
+      expect(vat(alder).filter((r) => kept.includes(r.id)).map((r) => [r.status, r.rule, r.not_needed_reason])).toEqual(
+        kept.map(() => ['not_needed', `retired:${HMRC_RULE}`, WITHDRAWN_REASON])
+      )
+      expect(openFlags(alder)).toEqual([])
     })
 
     it('holds a due date moved 30 days later on every client, keeps it held without planning it again, and applies it when a partner accepts', async () => {

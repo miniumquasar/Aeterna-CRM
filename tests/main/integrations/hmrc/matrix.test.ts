@@ -37,7 +37,7 @@ import { HmrcClient } from '@main/integrations/hmrc/http/client'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { previewHmrcUpdates } from '@main/integrations/hmrc/preview'
 import { REFUSAL_ISSUES, RECONNECT_MESSAGE, dueClients, hmrcSyncFetch, refusalIssueKey, runLook, type LookInput, type LookResult } from '@main/integrations/hmrc/sync/service'
-import { clearDeadlineFactSources, heldIssueKey } from '@main/records/compliance'
+import { clearDeadlineFactSources, heldIssueKey, regenerateAllDeadlines } from '@main/records/compliance'
 import { clientDeadlines } from '@main/records/compliance/deadlines'
 import { partner, practice, staff, type Practice } from '../../compliance/helpers'
 
@@ -590,7 +590,7 @@ describe('the synthetic cases (07 §29.9)', () => {
     await again(id)
   })
 
-  it('30 of 40 clients with an empty obligations list: every row is held as it is, never removed, and the 30 are flagged', async () => {
+  it('30 of 40 clients with an empty obligations list: each emptied client is held, nothing is flagged or changed, and the six-hourly check afterwards changes nothing (P8.65k)', async () => {
     const f = Q2
     at(f.clock!)
     const empty = { now: false }
@@ -602,16 +602,26 @@ describe('the synthetic cases (07 §29.9)', () => {
     const first = await look({ trigger: 'startup' })
     expect(first.outcome).toBe('completed')
     for (const id of ids) expect(vatRows(id).filter(isHmrc)).toHaveLength(listOf(f).length)
+    const openHmrc = new Map(ids.map((id) => [id, vatRows(id).filter((d) => isHmrc(d) && d.status === 'open').map((d) => d.id)]))
+    for (const id of ids) expect(openHmrc.get(id)!.length).toBeGreaterThan(0)
     empty.now = true
     clock += 86_400_000
     const before = JSON.stringify(ids.map(vatRows))
     const r = await look({ trigger: 'daily' })
-    // An obligation HMRC stops listing is never acted on: its row stays open as it was, and a person is told (no destructive step, so nothing for the breaker to hold).
+    // Each emptied client's own breaker holds it (HMRC lists none of its open VAT periods): its open HMRC rows wait for a partner, none is flagged withdrawn.
+    // The run is not held: 30 held steps are under 20% of the open VAT rows.
     expect(r.outcome).toBe('completed')
-    expect(r.totals).toMatchObject({ removed: 0, closed: 0, superseded: 0, moved: 0, flagged: 30 })
+    expect(r.totals).toMatchObject({ removed: 0, closed: 0, superseded: 0, moved: 0, flagged: 0, held: ids.slice(0, 30).reduce((n, id) => n + openHmrc.get(id)!.length, 0) })
     expect(JSON.stringify(ids.map(vatRows))).toBe(before)
     const withdrawn = (id: number): boolean => openIssues(id).some((k) => k.startsWith(`hmrc:${id}:hmrc_obligation_withdrawn:`))
-    expect(ids.filter(withdrawn)).toEqual(ids.slice(0, 30))
+    expect(ids.filter(withdrawn)).toEqual([])
+    const heldKeys = (id: number): string[] => openIssues(id).filter((k) => k.startsWith(`hmrc:${id}:held:`))
+    for (const id of ids.slice(0, 30)) expect(heldKeys(id)).toEqual(openHmrc.get(id)!.map((d) => heldIssueKey(id, d)).sort())
+    for (const id of ids.slice(30)) expect(heldKeys(id)).toEqual([])
+    // The six-hourly check afterwards changes nothing either.
+    regenerateAllDeadlines(p.db, { actor: null, now: now(), trigger: 'six_hourly_check' })
+    expect(JSON.stringify(ids.map(vatRows))).toBe(before)
+    expect(ids.filter(withdrawn)).toEqual([])
     // The second run changes nothing.
     for (const id of [ids[0], ids[39]]) await again(id)
   })
