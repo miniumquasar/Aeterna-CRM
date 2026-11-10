@@ -176,7 +176,7 @@ import { MIGRATIONS } from '../../../db/migrations'
 import { addDays, compareDates, daysBetween, formatCivilDate, instantToLondonDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { readLease, LEASE_REFRESH_MS, type DataLease, type LeaseHolder } from '../../../app/lease'
-import { getSetting, setSetting } from '../../../db/settings'
+import { getSetting } from '../../../db/settings'
 import { regenerateDeadlines } from '../../../records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH, type VatApiClient } from '../apis/vat'
 import { BUSINESS_LIST_PATH, BUSINESS_PATH } from '../apis/itsa/business-details'
@@ -192,7 +192,7 @@ import { MTD_INCOME_TAX_START, taxYearEnd, taxYearOf, taxYearStart } from '@shar
 import { historicOpenDeadlines, notifyInsolvent, notifyStillOpen, notifyVatPrompts } from '../notices'
 import { log } from '../../../app/logger'
 import { GROUP } from '../settings'
-import { FACT_KEYS, feedsDeadlines, hmrcDeadlineFacts, vatFingerprint } from './facts'
+import { FACT_KEYS, feedModeFor, feedsDeadlines, hmrcDeadlineFacts, vatFingerprint } from './facts'
 import {
   HEARTBEAT_MS,
   beat,
@@ -980,7 +980,8 @@ export function dryRun(db: Db, environment: HmrcEnvironment, clientId: number, r
 
 /**
  * Shadow mode (07 §29.4, P8.63): the client's deadlines worked out again as
- * if HMRC fed it (the setting at `all`, the plan applied whole, the breaker
+ * if HMRC fed it (worked out under `all` by feedModeFor(), the setting
+ * never written; the plan applied whole, the breaker
  * not splitting it), measured against the deadlines as they stand (the plan
  * without HMRC), in a savepoint that is rolled back: nothing is written. The
  * difference, one entry per step HMRC would take; null when HMRC would not
@@ -990,11 +991,10 @@ export function shadowPlan(db: Db, environment: HmrcEnvironment, clientId: numbe
   let out: DiffEntry[] | null = null
   try {
     db.transaction(() => {
-      setSetting(db, GROUP, FACT_KEYS.feedsDeadlines, 'all')
-      const feed = hmrcDeadlineFacts(db, [clientId], todayInLondon(now)).get(clientId)?.hmrc?.vat
+      const feed = hmrcDeadlineFacts(db, [clientId], todayInLondon(now), { mode: 'all' }).get(clientId)?.hmrc?.vat
       if (feed === undefined || feed === null || feed.state === 'stopped') throw ROLLBACK
       const before = capture(db, clientId)
-      regenerateDeadlines(db, clientId, { actor: HMRC_ACTOR, now, trigger: 'sync', whole: true })
+      feedModeFor(db, 'all', () => regenerateDeadlines(db, clientId, { actor: HMRC_ACTOR, now, trigger: 'sync', whole: true }))
       out = compare(before, capture(db, clientId)).diff
       throw ROLLBACK
     })()

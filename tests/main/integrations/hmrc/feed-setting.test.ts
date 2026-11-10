@@ -24,6 +24,7 @@ import {
   signOffsThatCount
 } from '@main/integrations/hmrc/sync/facts'
 import { SIGN_OFF_KEY, type ShadowSignOff, type SignOffScope } from '@main/integrations/hmrc/sync/shadow'
+import { shadowPlan } from '@main/integrations/hmrc/sync/service'
 import { PARSER_VERSION } from '@main/integrations/hmrc/sync/store'
 import { clearDeadlineFactSources, regenerateDeadlines } from '@main/records/compliance'
 import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
@@ -233,5 +234,24 @@ describe('the HMRC feed setting and the pilot list (P8.63a)', () => {
     expect(() => setFeed(p.db, partner, ctx, { mode: 'all', now: NOW })).toThrow(/signed off for every client/)
     signOff('all', [alder, birch], { daysAgo: -1 / 24 })
     expect(setFeed(p.db, partner, ctx, { mode: 'all', now: NOW }).mode).toBe('all')
+  })
+
+  it('resets a pilot or all saved without its basis to off, audited "no basis", and the shadow look still plans (P8.63g)', () => {
+    // A hand edit, a restore or an older copy: the mode with nothing it was moved on under.
+    setSetting(p.db, 'hmrc', KEYS.feedsDeadlines, 'all')
+    expect(feedsDeadlines(p.db, NOW)).toBe('off')
+    expect(storedFeedMode(p.db)).toBe('off')
+    expect(fedClients()).toEqual([])
+    const reset = p.audit('hmrc.feedReset')
+    expect(reset).toHaveLength(1)
+    expect(reset[0].after).toMatchObject({ mode: 'off', reason: 'no basis' })
+    setSetting(p.db, 'hmrc', KEYS.feedsDeadlines, 'pilot')
+    expect(feedsDeadlines(p.db, NOW)).toBe('off')
+    expect(p.audit('hmrc.feedReset')).toHaveLength(2)
+    // The shadow look works as if every client were fed, writing nothing: no setting, no reset.
+    expect(shadowPlan(p.db, 'production', alder, NOW)).not.toBeNull()
+    expect(storedFeedMode(p.db)).toBe('off')
+    expect(getSetting(p.db, 'hmrc', KEYS.feedBasis)).toBeNull()
+    expect(p.audit('hmrc.feedReset')).toHaveLength(2)
   })
 })

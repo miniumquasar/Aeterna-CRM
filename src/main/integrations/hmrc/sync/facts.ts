@@ -86,9 +86,12 @@
  *                            of them differs now it goes back to `off`,
  *                            written and audited, until the next sign-off.
  *                            The environment switch resets it in settings.ts.
- *                            A mode written with no basis (only the shadow
- *                            look's rolled-back savepoint, shadowPlan()) is
- *                            taken as written.
+ *                            A `pilot` or `all` saved with no basis (a
+ *                            restore, a hand edit, an older copy) has nothing
+ *                            checked, so it is treated as changed: back to
+ *                            `off`, written and audited ("no basis"). The
+ *                            shadow look (shadowPlan()) never writes the
+ *                            setting: it works under feedModeFor() instead.
  *       setFeed()            a partner, with the password just entered, moves
  *                            the setting. Moving on (to `pilot` from `off`,
  *                            or to `all`) needs a recorded sign-off
@@ -206,11 +209,11 @@ const HMRC_MADE_SQL = `(kind = 'vat_return' AND rule GLOB ?) OR (kind IN ('mtd_u
 
 /** Who HMRC feeds now, its resets checked (see the header); `off` when nothing (or nothing valid) is saved. */
 export function feedsDeadlines(db: Db, now: Date = new Date()): FeedMode {
+  if (override !== null && override.db === db) return override.mode
   const mode = storedFeedMode(db)
   if (mode === 'off') return mode
   const basis = storedBasis(db)
-  if (basis === null) return mode
-  const reason = staleReason(basis, feedBasis(db, currentEnvironment(db)))
+  const reason = basis === null ? 'no basis' : staleReason(basis, feedBasis(db, currentEnvironment(db)))
   if (reason === null) return mode
   const reset = (): void => {
     setSetting(db, GROUP, KEYS.feedsDeadlines, 'off')
@@ -235,6 +238,23 @@ export function feedsDeadlines(db: Db, now: Date = new Date()): FeedMode {
   return 'off'
 }
 
+/** The mode the shadow look works under, in place of the saved setting; never written. */
+let override: { db: Db; mode: FeedMode } | null = null
+
+/**
+ * Runs fn as if the feed setting were `mode`, without writing it (the shadow
+ * look, shadowPlan(): the fact source reads this instead of the setting).
+ */
+export function feedModeFor<T>(db: Db, mode: FeedMode, fn: () => T): T {
+  const before = override
+  override = { db, mode }
+  try {
+    return fn()
+  } finally {
+    override = before
+  }
+}
+
 // ── The feed setting (OD-47, P8.63a) ────────────────────────────────────────
 
 /** What the feed setting was moved on under; a change in any of it returns the setting to `off`. */
@@ -246,13 +266,14 @@ export interface FeedBasis {
   rulesVersion: string
 }
 
-export type FeedResetReason = 'environment' | 'arn' | 'parser' | 'rules'
+export type FeedResetReason = 'environment' | 'arn' | 'parser' | 'rules' | 'no basis'
 
 const RESET_WORDS: Readonly<Record<FeedResetReason, string>> = {
   environment: 'the HMRC environment changed',
   arn: 'the agent services account (ARN) changed',
   parser: 'the way HMRC’s answers are read changed',
-  rules: 'the deadline rules changed'
+  rules: 'the deadline rules changed',
+  'no basis': 'it was saved without the sign-off it was moved on under'
 }
 
 /** The basis the setting would be moved on under now. */
