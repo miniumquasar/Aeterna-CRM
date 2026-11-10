@@ -1,6 +1,6 @@
 # AETERNA CRM — user guide
 
-For everyone in the practice. Installing the app, upgrading it and uninstalling it are in [INSTALLING.md](INSTALLING.md); backups, people, the vault, the licence and the Companies House key are in [ADMIN-GUIDE.md](ADMIN-GUIDE.md), for partners and managers.
+For everyone in the practice. Installing the app, upgrading it and uninstalling it are in [INSTALLING.md](INSTALLING.md); backups, people, the vault, the licence and the Companies House key are in [ADMIN-GUIDE.md](ADMIN-GUIDE.md), for partners and managers; the HMRC connection, the client file's HMRC tab and filing a VAT return are in [HMRC.md](HMRC.md).
 
 AETERNA CRM keeps everything about the practice's clients on the practice's own computer: the clients and their registers, deadlines, HMRC submissions, AML checks, tasks, invoices and work in progress, communications, references and the vault. Nothing is kept in the cloud, and the database is encrypted.
 
@@ -63,11 +63,12 @@ Tab and Shift Tab move between controls, with an outline showing where you are; 
 
 ## 4. Clients and the client file
 
-**The client list** shows current clients first, with the search looking through everyone. Open a client to see the client file: everything about them in tabs — Overview, Contacts, Registers (payroll, workplace pensions, Self Assessment, income sources, linked clients and other names), Deadlines, Work, AML, Communications, Documents, References, Companies House and Issues.
+**The client list** shows current clients first, with the search looking through everyone. Open a client to see the client file: everything about them in tabs — Overview, Contacts, Registers (payroll, workplace pensions, Self Assessment, income sources, linked clients and other names), Deadlines, Work, AML, Communications, Documents, References, Companies House, HMRC and Issues.
 
 - **References** (UTR, VAT number, company number, NI number, PAYE and Accounts Office references) are checked as you type. One that fails its check is kept as you typed it, with a note, and flagged under Issues; the flag closes by itself once it is corrected.
 - **Sensitive values** — NI numbers, Companies House authentication codes, ID document numbers — are sealed in the database and shown only when asked for.
 - **Clients you no longer act for** (Former client, Ceased, Dissolved) stay on file in full but drop out of everyday work: deadlines, risk, forecasts and reminders leave them out; what they still owe stays in Billing. To take a client back on, give them a current status.
+- **The HMRC tab**, once a partner has connected the practice to HMRC: the client's authorisation, VAT periods, liabilities, payments and penalties, Income Tax status, **Prepare VAT return…** and **Pay now** ([HMRC.md](HMRC.md) §5 to §7).
 - **Quick actions** on the file start an email, log a call or add a task for that client.
 
 ## 5. Deadlines, tasks and the calendar
@@ -75,7 +76,7 @@ Tab and Shift Tab move between controls, with an outline showing where you are; 
 Deadlines are worked out for each client from the statutory rules — accounts and confirmation statements at Companies House, corporation tax, VAT returns, PAYE, Self Assessment and the rest — from the dates on the client's registers, and kept up to date as those change. Compliance → Deadlines lists every open one; Home, Calendar, Forecast and Reports count from the same list, so their numbers agree.
 
 - Filter by due date (overdue, this week, this month, a quarter), kind, and who looks after the client; filed deadlines are under Done.
-- Mark a deadline filed from its row or from the client file. HMRC submissions are logged under Compliance → HMRC with the reference HMRC gave.
+- Mark a deadline filed from its row or from the client file. HMRC submissions are logged under Compliance → HMRC with the reference HMRC gave; a VAT return filed from the client's HMRC tab is logged there by itself. For clients HMRC feeds, HMRC's own periods and dates keep their VAT and Income Tax deadlines right ([HMRC.md](HMRC.md) §3).
 - Tasks have a due date, a priority and an assignee, and can be linked to a deadline or a client. Mark one done from any list; Undo is offered for a moment.
 - Notifications (the bell) tell you about deadlines and AML reviews coming due, and about anything that needs a look.
 

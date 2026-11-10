@@ -1,0 +1,174 @@
+# HMRC
+
+AETERNA CRM connects to HMRC through the practice's own agent services account. Once a partner has connected it, each client's VAT periods, liabilities, payments and penalties, and their Making Tax Digital for Income Tax status, come from HMRC; VAT returns are filed from the client file; and HMRC's own periods and dates keep the deadline list right. Nothing is sent to HMRC unless the practice connects, and what is sent is only what each request needs: a client's VAT number or National Insurance number, the figures of a return a person files, and the fraud-prevention headers HMRC requires on every call.
+
+This guide is for the partners and managers who set the connection up (sections 1 to 4) and for everyone who uses it on the client file (sections 5 to 7). Section 8 lists what the owner has to do with HMRC outside the app, and section 9 is the place for the terms-of-use evidence pack HMRC asks to see. The other guides: [ADMIN-GUIDE.md](ADMIN-GUIDE.md) and [USER-GUIDE.md](USER-GUIDE.md).
+
+## Where it stands
+
+- **Sandbox first.** The connection works against HMRC's test service (the *sandbox*). HMRC's live service (*production*) is switched on only after HMRC has approved the software for VAT (Making Tax Digital) and the production pilot has run. Until then, everything below describes what the sandbox shows.
+- **Release 1:** authorisation (Agent Authorisation), VAT (Making Tax Digital), Check a UK VAT number, Pay now (Initiate payment), and the sync with its checks.
+- **Release 2: Income Tax, read-only.** Built and shown in the sandbox; in production only after HMRC's Software Developer Support Team confirms access. Filing Income Tax through HMRC is not offered.
+- **Not from HMRC.** Corporation Tax, PAYE, P11D and CIS have no HMRC interface for software of this kind, so their deadlines stay worked out by the app's rules. Accounts and confirmation statements come from Companies House ([COMPANIES-HOUSE.md](COMPANIES-HOUSE.md)).
+- **Not on screen yet.** *Sync every client now* and *Check this VAT number* at onboarding work in the app's main process but have no button yet; the hourly sync and the client file's *Refresh from HMRC* cover the first in the meantime.
+
+## 1. Before connecting
+
+- **An agent services account.** HMRC asks agents to authorise software with their agent services account user ID, not an old Government Gateway agent ID. The connect button shows this reminder above it.
+- **A partner.** Only a partner connects, reconnects or disconnects, with their password entered again.
+- **A licence, for production.** The free trial connects to the sandbox only. For HMRC's live service the practice needs an entered licence key and the **HMRC block** that comes with it.
+- **The HMRC block.** The vendor issues the application's production credentials sealed inside a block of text sent with the licence key. A partner pastes the whole block into Settings → HMRC → *The HMRC block*; the app checks it belongs to this practice's licence and keeps the secret sealed in the encrypted database. The credentials are then shown as "Supplied with your licence. They can't be changed here." A new licence key comes with a new block, pasted the same way.
+
+## 2. Settings → HMRC (managers and partners)
+
+Managers see everything here; only a partner changes anything, with their password entered again. From top to bottom:
+
+- **The header:** the environment badge (**Sandbox** amber, **Production** green) and the connected agent services account.
+- **The connection card,** one for each agent services account the practice connects: *Connected*, *Needs reconnecting* or *Not connected*; the agent reference number (a letter, ARN and seven digits); the scopes granted; "Authority ends on {date}", 18 months after connecting; who connected and when.
+  - **Connect to HMRC** opens HMRC's sign-in in the PC's own browser. The app never fills in or reads HMRC's pages. Sign in with the agent services account user ID and grant the access asked for; the page says "Finish signing in to HMRC in your browser" and updates itself when HMRC hands back.
+  - **Reconnect** does the same for a connection HMRC no longer accepts, or before its authority ends.
+  - **Disconnect** forgets the connection's HMRC tokens on this PC. The authority stays in place at HMRC until it ends or is withdrawn on HMRC's *Manage authority* page, linked under the button.
+- **Credentials and environment.** In an installed copy, the credentials are the ones supplied with the licence. A partner switches between the sandbox and production; sandbox data is kept apart and never shown as real.
+- **HMRC may update deadlines.** See section 3.
+- **The report and coverage:** what the last sync did, client by client, with the checks that the counts add up, and the clients missing a latest or next period.
+- **Diagnostics:**
+  - **Test connection** asks HMRC's Hello World service whether it can be reached, whether the application's credentials work and whether the connection's sign-in works.
+  - **Check the fraud-prevention headers** checks that this PC can collect each header HMRC requires and, in the sandbox, asks HMRC's test service to check them. In production, HMRC's Developer Hub has the result.
+  - Deprecation notices, when HMRC says an API version the app uses is being retired, with the dates.
+  - Calls to HMRC today, and how many HMRC answered "too many requests".
+- **The API log:** every call the app has made to HMRC, with its time, the person, the client, the API, HMRC's status and error code; never a token, a request or answer body, a VAT number or a National Insurance number. Filter it by days, API, status, error code and client, and **Save as CSV…**.
+- **Sandbox tools** appear only in a copy run from source, for a partner, against the sandbox: test users, test scenarios, and answering an authorisation request as the client would. An installed copy shows nothing there and calls nothing.
+
+## 3. HMRC and the deadlines: shadow mode, the pilot and held changes
+
+The deadline list works without HMRC, from each client's record and the app's rules. Once a client's VAT or Income Tax is fed by HMRC, HMRC's periods and dates take over up to the latest period HMRC holds; beyond it the rules still project, and a projected deadline becomes HMRC's when HMRC opens the period. A return HMRC shows as received closes its deadline with the date HMRC received it.
+
+HMRC is let change deadlines in three steps, each a partner's decision:
+
+1. **Off (shadow mode)** to begin with. Each look works out what HMRC *would* change and shows it under **What HMRC would change**, client by client, without writing anything. A partner marks each difference as explained. Shadow mode can be signed off once it has run for at least 14 days and 10 looks.
+2. **Pilot clients.** A partner signs off shadow mode for some clients and adds them to the pilot; HMRC then updates those clients' deadlines only.
+3. **Every client.** Once shadow mode is signed off for every client, HMRC may update every fed client's deadlines.
+
+Switching the environment, connecting a different agent reference number, or a change to how the app reads HMRC's answers puts the setting back to off.
+
+**Held changes.** If a look would close or move too many deadlines at once, for a client or across the run, the change is held. Nothing in it is written until a partner accepts or rejects it; managers see held changes but can't decide them.
+
+What HMRC never does on its own:
+
+- It never deletes a deadline it confirmed. When HMRC stops answering for a client, its open deadlines stay, marked *HMRC, stale*, and a person decides.
+- It never changes the client's VAT stagger, registration date, Flat Rate Scheme or services, or adds a service: those are suggestions on the client file, applied by a person (section 5).
+- Periods HMRC holds from before the practice took the client on are shown as HMRC's record from before the practice's time, and left out of the practice's figures.
+
+## 4. When the sync runs, and what it tells you
+
+- **The hourly look.** The first look starts a few minutes after the app opens and fetches whatever was last fetched over an hour ago; after that, each hour, whatever was fetched over four hours ago. A look stops at 600 calls or 60 minutes and carries on at the next. It paces itself at about one call a second, keeping room for what a person asks for.
+- **After a filing,** HMRC is asked again until it shows the return received.
+- **Nothing runs** while the licence is read-only, while the connection needs reconnecting, without the data folder's lease on a shared folder, or when the database's health check fails.
+- **Notifications.** Managers are told when a sync run finishes and when a client's HMRC data goes stale (counted in working days the app was open). Partners and managers are told when the connection needs reconnecting and 60, 30 and 7 days before its authority ends. Partners are told of a held change and of an API version HMRC is retiring. The client's assignee is told of HMRC's VAT prompts (late returns, penalty points) and of a change in the client's authorisation.
+
+### Who may do what
+
+| Action | Staff | Manager | Partner |
+|---|---|---|---|
+| See a client's HMRC data; *Refresh from HMRC* | Own clients | All | All |
+| Request, cancel or check authorisation | Own clients | All | All |
+| Confirm the business HMRC returns is the client; choose the filing client for a shared VAT number | — | Yes | Yes |
+| De-authorise a client | — | — | Yes, password again |
+| Prepare a VAT return | Own clients | All | All |
+| File a VAT return | — | Yes, password again | Yes, password again |
+| Override a return whose outcome is unknown | — | — | Yes, password again |
+| Pay now | Own clients | All | All |
+| See Settings → HMRC; read and export the API log | — | Yes | Yes |
+| Connect, reconnect, disconnect; the HMRC block; the environment; *HMRC may update deadlines*, the pilot, the sign-off and held changes | — | — | Yes, password again |
+
+The app enforces these in its main process, not only on screen.
+
+**While the licence is read-only,** every change sent to HMRC is refused, and so are the settings; only **Disconnect** and the API log's **Save as CSV…** keep working ([ADMIN-GUIDE.md](ADMIN-GUIDE.md) §5).
+
+## 5. The client file's HMRC tab
+
+The tab shows the environment badge, the connected agent services account and "HMRC as at {time}". **Refresh from HMRC** fetches the client's data again, at most every 5 minutes.
+
+- **Authorisation.** One row for each service (VAT; Income Tax as the main or a supporting agent) with HMRC's status, the connection it is under and when it was checked.
+  - **Request authorisation** asks which service (and, for Income Tax, main or supporting agent) and the client's known facts: for VAT, the VAT number and the VAT registration date; for Income Tax, the National Insurance number and the postcode *as HMRC holds it*, confirmed in a second step because the record's address may differ. HMRC gives a link for the client, valid for 21 days: **Copy** it, or **Email it to the client** with the practice's template.
+  - **Cancel request** withdraws a request still waiting; **De-authorise** (a partner) ends the authorisation at HMRC.
+  - If HMRC refuses because a detail doesn't match what it holds (the VAT number, registration date, National Insurance number or postcode), the refusal is shown as a sentence and raised as a data issue on the client.
+- **Identity.** Before HMRC's record feeds a client, the tab shows the business HMRC returns for the VAT number; a manager or partner presses **This is the client** once. If the VAT number is on another client too (a VAT group, say), they choose which client files, and the others are flagged as group members.
+- **HMRC's suggestions:** where HMRC's record differs from the client's (the VAT stagger, registration date, Flat Rate Scheme, the VAT and MTD services), each difference is offered to apply. Nothing changes until a person applies it, and each change is in the audit log.
+- **VAT:**
+  - the periods, open and filed, with start, end and due dates, *Received by HMRC {date}*, *Late*, and *Projected* beyond what HMRC holds;
+  - liabilities and payments, with **Pay now** (below);
+  - penalty points ("2 of 4 points; a £200 penalty at 4"), late-payment penalties and HMRC's prompts;
+  - each with when HMRC said so.
+- **Income Tax** (read-only): the client's status for this tax year and, once HMRC has set it, the next; their businesses; the quarterly updates and the tax return; and, for the main agent only, HMRC's in-year estimate with HMRC's own disclaimer, the account balance, payments on account and penalties. A supporting agent sees a *Supporting agent* chip and none of the main agent's figures.
+- **When there's nothing to show,** the tab says why: not connected (managers get a button to Settings), not authorised (with **Request authorisation**), no VAT number (with a link to the record), the VAT number on another client, or HMRC data gone stale and since when.
+
+## 6. Filing a VAT return
+
+**Prepare VAT return…** is offered on an open VAT period that has ended.
+
+1. **Choose the period.** Only open periods whose end has passed are offered, by their dates. A period whose return may already be with HMRC can't be chosen while the app checks.
+2. **Enter the nine boxes.** The checks run as you type: box 3 is boxes 1 and 2 together, box 5 is the difference between boxes 3 and 4, and boxes 6 to 9 are whole pounds. The figures are kept on this PC as a draft until sent.
+3. **Review** the boxes and the period.
+4. **The client's approval.** Record when and how the client approved these figures, with the document if there is one. It comes first because HMRC's declaration says the client approved them.
+5. **The declaration.** HMRC's agent declaration, word for word, with a tick. **Submit** is enabled only once it is ticked.
+6. **Confirm it's you.** A manager or partner enters their password again. The return is then sent and can't be called back.
+
+**The receipt** shows HMRC's processing date, the form bundle number, how to pay and the charge reference, with **Pay now**. The deadline is marked filed, the return is logged under Compliance → HMRC with the form bundle number as its reference, and the receipt is kept with the client's documents.
+
+**If HMRC refuses the return,** its reason is shown as a sentence with what to do. **If HMRC doesn't answer,** the app says "We didn't hear back from HMRC. We're checking whether the return arrived.", reads the client's periods again, and never sends the return again by itself. A new return for that period is refused until the check settles, or a partner overrides it.
+
+**Correcting a return** isn't possible through HMRC's interface: correct it on the next return, or tell HMRC in writing, as VAT Notice 700/45 explains. The dialog says so.
+
+## 7. Pay now
+
+**Pay now** ("Open HMRC's payment page (you will be paying)") starts HMRC's own payment journey for a VAT liability or a Self Assessment balance and opens HMRC's page in the browser with the amount filled in. The person paying enters their card or bank details on HMRC's page. The app never sees them and never moves money: it only records HMRC's status (in progress, completed, failed) until the payment shows in HMRC's ledger. Sending the payment link to the client isn't offered until HMRC confirms that agents may.
+
+## When something goes wrong
+
+Every HMRC error is shown as one plain sentence and what to do next; HMRC's own code is kept in the API log and Diagnostics for the supplier.
+
+| You see | What to do |
+|---|---|
+| HMRC did not accept this connection's sign-in / HMRC no longer accepts this connection | A partner reconnects in Settings → HMRC. |
+| This HMRC sign-in is not an agent services account | Connect again with the practice's agent services account user ID. |
+| The practice is not authorised at HMRC to act for this client for this service | Use **Request authorisation** on the client's HMRC tab. |
+| The postcode / VAT registration date does not match the one HMRC holds | Check the client's record, and the postcode HMRC holds, and try again. |
+| HMRC already holds a return for this VAT period | Check the client's filed returns; an accepted return can't be sent again. |
+| Box 3 is not the total of boxes 1 and 2 (and the other box checks) | Correct the return and submit it again. |
+| HMRC is receiving too many requests just now / HMRC's service is not available just now | Nothing to do; the app tries again later. |
+| HMRC could not be reached from this PC | Check the internet connection; the app tries again later. |
+| HMRC did not recognise the version of its service the app asked for, or anything that says to tell your software supplier | Contact support (below), quoting the code shown in Diagnostics. |
+
+Support: info@bitopi.co.uk or 07555 221010. Leave clients' details out; the code and the time from the API log are enough.
+
+## 8. The owner's actions with HMRC
+
+These are done by the owner outside the app, on the owner's own PC. No client ID, client secret, password or other credential is ever written here, in the repository, in a document or in a chat; the research bundle stays outside the repository. `06_Plan.md` ticks each one with its date (its *Build order* section), and `07_Onboarding_Corrections.md` §32 has them in full, A1's commands included.
+
+| | Action | Done on |
+|---|---|---|
+| A1 | Make one sandbox API call **before about 11 January 2027**, then at least every 6 months until the weekly sandbox regression runs. HMRC deletes a sandbox application that has made no call for 6 months, with its subscriptions, redirect address and credentials. Generate a fresh secret on the Developer Hub if the old one isn't to hand (keep it in a password manager, delete the old one), check *Create Test User* is subscribed, make the call, then note the date here and set a reminder for 5 months later | |
+| A2 | Prune the sandbox subscriptions: unsubscribe Customs Declarations 2.0 and Customs Declarations Information 2.0 (they block production credentials) and the customs, transit, excise, ISA, Relief at Source, IRR, SDES and Pillar 2 APIs; subscribe Hello World 1.0 and keep Create Test User 1.0; keep Agent Authorisation at 2.0; register for Check a UK VAT number 2.0 (HMRC takes about 2 weeks) | |
+| A3 | Register the four fallback redirect addresses, `http://localhost:8096/hmrc-callback` to port 8099 | |
+| A4 | Write to HMRC's Software Developer Support Team with questions (a) to (j) of 07 §32: production access for the read-only Income Tax view; the rate limit for a desktop product sold to many firms; `Gov-Client-User-IDs` for background calls; the Multi-Factor header; agent use of Initiate payment; `Gov-Vendor-License-IDs` during a trial; uses of Check a UK VAT number; how the VAT obligations dates filter; a per-Windows-user device id; annual-accounting VAT obligations for agents. The answer to (a) decides when Income Tax goes live | |
+| A5 | Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC" | |
+| A6 | Publish a product-specific privacy policy and terms on bitopi.co.uk, and publish them again once the HMRC data is added to the drafts in `docs/legal/` | |
+| A7 | Name the responsible individual and have the registration evidence ready | |
+| A8 | Keep the research bundle outside the repository. When development starts against the sandbox, generate a fresh sandbox secret, switch to it and delete the old one | |
+| A9 | Count the deadline problems on a copy of the database, as 07 §23.4 sets out, delete the copy, and send the counts without names | |
+
+The last sandbox call (A1): *not yet recorded here*.
+
+## 9. The terms-of-use evidence pack
+
+HMRC's terms of use ask the software to show, before production, how it meets them. The pack is written here when the work it describes is in place (`06_Plan.md` P8.93). It will cover:
+
+- error handling to the specification: one mapper from every documented code to a plain sentence and an action;
+- encryption: tokens and the client secret sealed inside the encrypted database;
+- roles: the table in section 4, enforced in the main process;
+- export and delete of HMRC data;
+- the accessibility statement;
+- the honest answer about clients' HMRC sign-ins: where they are held at all, it is only with the client's written permission, kept apart in the vault, and never used by the software; the HMRC connection never reads the vault.
+
+*Not written yet.*
