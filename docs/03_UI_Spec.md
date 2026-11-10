@@ -981,6 +981,48 @@ Seven files render their own `<table>`: the chart kit's `FiguresTable` and `Heat
 
 ---
 
+## 9a. HMRC and deadline states
+
+How the HMRC integration (`07_Onboarding_Corrections.md` Part C, §30) and the year in progress, stopping deadlines, deadlines by hand and accounting periods (07 §36, OD-46) show on screen, in the design system's terms (C14.3). The screens, their flows and their channels are in `02_AppFlow.md` (§11.6 *Deadlines*, §11.17 and §11.17a the client file and its HMRC tab, §12.1 *Settings → HMRC*, §13.2 and §13.6 to §13.11 the dialogs); this section fixes only the words, the components and the tones, so that every screen draws the same state the same way. The rules of §9 hold throughout: a state is `<GlassBadge tone dot>Word</GlassBadge>`, the word always says what the tone means, a whole row is never coloured, and danger is kept for overdue, late and lost items. A tone marked *proposed* is this document's suggestion and becomes current when a task draws it.
+
+### 9a.1 Where a value comes from
+
+| State | Word on screen | Drawn as | When it shows | Status |
+|---|---|---|---|---|
+| The HMRC chip | **HMRC** | `GlassBadge size="sm" tone="info" dot` (*proposed*), with a `Tooltip` "From HMRC's record as at {time}" | On a deadline HMRC's sync created or adopted and still keeps (07 §27; OD-40): the Deadlines worklist, the client file's Deadlines tab and the deadline dialog. HMRC's due date wins for these rows, so the chip is the reason a date may differ from the worked-out one | Target (C15.11; `02_AppFlow.md` §11.6 *Badges*) |
+| *HMRC, stale* | **HMRC, stale** | `GlassBadge size="sm" tone="warning" dot` (*proposed*), with a `Tooltip` "HMRC is no longer updating this client (as at {last good sync})" | Replaces the HMRC chip on an open HMRC row once the client's feed has stopped (switched off, environment switched, VAT service ended, authorisation lost; 07 §27.1, §29.8; OD-48 (a)). The row keeps its dates and stays on every list; the warning `hmrc_feed_stopped` asks a person to keep, file or mark it not needed. On the client file's HMRC tab the same state is a `Banner tone="warning"` that says why and since when (07 §30.2) | Target (`02_AppFlow.md` §11.6, §11.17a *Header, target*) |
+| "as at {time}" | **HMRC as at {time}** | Muted subtitle text (`text-fg-muted`), time as `formatDateTime` | Beside every value read from HMRC (07 §29.8): the HMRC tab's cards, the identity card ("HMRC as at 2 Nov 2026, 07:42", `hmrc/client/IdentityView.tsx:33`), Settings → HMRC's status line | Current on the identity card; target on every HMRC value |
+| *Projected* | **Projected** | `GlassBadge size="sm" tone="neutral" dot` | **HMRC only**: a VAT period beyond the latest one HMRC holds, worked out by the rules until HMRC creates the obligation and the row is adopted in place (`hmrc/vat/ObligationsView.tsx:81-86`). The word is never used for a year-in-progress row the rules store (07 §36.9 *Coverage*): that is *Period in progress* below. The *Coming up* projection (C6.15) is withdrawn and has no word | Current |
+| The environment badge | **Sandbox** / **Production** | `EnvironmentBadge`: `GlassBadge tone dot`, **Sandbox** `warning` (amber), **Production** `success` (green) (`hmrc/settings/HmrcSettingsView.tsx:19`, `:36-41`; labels `HMRC_ENVIRONMENT_LABELS`, `useHmrcSettings.ts:36`) | First in the header of Settings → HMRC (07 §30.1) and of the client file's HMRC tab (`hmrc/client/AuthorisationView.tsx:71`), so a person always sees which HMRC service they are talking to before acting. Never shown on deadline rows | Current |
+
+### 9a.2 The deadline worklist and the client file
+
+| State | Word on screen | Drawn as | When it shows | Status |
+|---|---|---|---|---|
+| Due windows | **Overdue**, **Next 7 days**, **Next 30 days**, **Next 90 days**, **Later**, **All open** | The worklist's chips (`Chip`, `compliance/kit.tsx:86`), each with its count | Today `DUE_WINDOWS` is `overdue`, `week`, `month`, `quarter`, `all` (`src/shared/contracts/compliance.ts:50-62`). Target (07 §36.3, §30.5; C6.14, C15.10b, C15.11): **Next 90 days** is the default; **Later** (due more than 90 days ahead) is a window with its own facet count; overdue rows sit in their own section above the list and are not added to every other window | Current for five windows; target for *Later*, the default and the overdue section |
+| *N more due later* | **{N} more due later. Show** | Muted footer line under the table with a ghost `GlassButton size="sm"` **Show**, which switches to *Later* | Under every window that leaves rows out because they are due later (07 §36.3) | Target (C15.11) |
+| *Period in progress* | **Period in progress** | `GlassBadge size="sm" tone="neutral" dot` (*proposed*) beside the status badge | A row whose period has not ended: the year-in-progress rows the rules store early (07 §36.2 (b), §36.3). Not a warning: the row is not late, and it never counts towards *Due soon* until its own due date does | Target (C15.10, C15.11) |
+| *Added by hand* | **Added by hand** | `GlassBadge size="sm" tone="neutral" dot` (*proposed*), `Tooltip` with the basis "Added by {name} on {date}: {why}" | Origin `manual`, rule `manual` (07 §36.6; `02_AppFlow.md` §13.8) | Target (C15.11) |
+| *Changed by hand* | **Changed by hand** | `GlassBadge size="sm" tone="neutral" dot` (*proposed*), `Tooltip` with the worked-out date the override replaced; the deadline dialog offers **Return to the worked-out date** (managers) | Rule `manual:override:{origin}:{old rule}`: a manager moved the due date with a reason (07 §36.6) | Target (C15.11) |
+| The open card's groups | **Due within 12 months** ({n}), **Later: periods under way** ({n}) | Two headed groups in the client file's Deadlines card, each heading with its count | The client file's open deadlines (07 §36.3, §30.5); a group with nothing in it is left out, and both empty is the existing "Nothing open" `EmptyState` | Target (C15.10, C15.12) |
+| *Deadlines stopped from* | **Deadlines stopped from {date}** | `Banner tone="warning"` (`components/system/Banner.tsx`) at the top of the client file's Deadlines tab, with **Undo** (managers, a `WriteButton`; `deadlines.undoStop`, `02_AppFlow.md` §13.9) | `ceased_on` or `trading_ceased_on` is set (07 §36.5). A winding-down client without `ceased_on` gets a `Banner tone="warning"` "Add the date it stopped (Stop deadlines…)" instead; a former client's hidden rows are counted in a muted line ("{n} open deadlines are hidden because {client} is a former client") | Target (C15.12) |
+| *Assumed shortened* | **Assumed shortened** | In the *Accounting periods* card, the source column reads *Recorded*, *From a filing*, *Worked out* or *Assumed shortened*; *Assumed shortened* is a `GlassBadge size="sm" tone="warning" dot` (*proposed*), the others plain muted text | A bare year-end edit whose new end was taken as shortened (plan problem `period_change_assumed`, 07 §36.7); from C15.30 it offers **Confirm as shortened** and **It was extended**, each opening *Change the accounting period…* prefilled | Target (C15.6b, C15.30) |
+| How far off | **Due today**, **Tomorrow**, **In {n} days** (under 60 days), **In {n} months** (up to 23 months), **In {n} years** (24 months on); **1 day overdue**, **{n} days overdue** | Muted second line of `DueCell` (`compliance/kit.tsx:57-68`), danger and medium weight when overdue; also the deadline dialog and global search | `dueInWords` (`src/shared/domain/deadlines.ts:1502-1511`): months are `round(days / 30.4)`, so a row 13 to 23 months ahead (a year-in-progress row) reads "In 18 months", never "In 2 years" (C15.1) | Current |
+
+### 9a.3 The VAT return's approval and declaration steps
+
+The VAT return dialog (`02_AppFlow.md` §13.6; 07 §30.3; `hmrc/vat/VatReturnView.tsx`, from `useVatReturn()`) is a `GlassModal` that moves through steps; the steps are `VatReturnStep` (`hmrc/vat/useVatReturn.ts:59`). Two steps exist because the declaration HMRC requires states that the client approved the figures (OD-51).
+
+| Step | Shows | Moves on when | Status |
+|---|---|---|---|
+| Client's approval | "When and how the client approved these figures. The declaration says they did." Three `Field`s: **The client approved the figures on** (`DateInput`, not after today, required); **How they approved them** (`Select`: Email, Signed the printout, In a meeting, By phone, Other, `useVatReturn.ts:91`; *Other* adds **In your words**, required); **The approval, from the client file** (optional, a document on the client file). Errors sit under their field | Every required field is valid | Current |
+| Declaration | A `GlassPanel` summary (net VAT as `<Amount>`, "Client approved {date} · {how}"), the agent services account the return is filed under (a `Select` when there are several; a danger line when none is connected), and the agent declaration of 07 §25.4 verbatim as the label of a `Checkbox`. **Submit to HMRC** is a `WriteButton`, enabled only once the tick is given (07 §30.3 calls it **Submit**). Staff see the figures and "A manager or a partner files the return…" instead (OD-36) | The tick is given and **Submit to HMRC** pressed | Current |
+| Confirm it's you | "Enter your password again to file the return." (manager or partner) | The password is confirmed; then "Sending the return to HMRC…", which cannot be cancelled | Current |
+
+The approval is saved with the return (`vat_returns.client_approved_on`, `client_approval_method`, `client_approval_document_id`) and the declaration's version with who confirmed it (`declaration_version`, `confirmed_by`, `confirmed_at`), so the receipt can say who approved what.
+
+---
+
 ## 10. GAP register
 
 | Id | Area | Gap | Required | Where |
