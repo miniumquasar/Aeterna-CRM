@@ -1849,7 +1849,8 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'ended_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
       { name: 'end_reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
-      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'second_factor_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['user_id'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
@@ -1935,6 +1936,26 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'tasks_deadline', unique: false, origin: 'index', columns: ['deadline_id'], partial: true, sql: 'CREATE INDEX tasks_deadline ON tasks(deadline_id) WHERE deadline_id IS NOT NULL' },
       { name: 'tasks_done', unique: false, origin: 'index', columns: ['done_at'], partial: true, sql: 'CREATE INDEX tasks_done ON tasks(done_at) WHERE done_at IS NOT NULL' },
       { name: 'tasks_open_due', unique: false, origin: 'index', columns: ['due_date'], partial: true, sql: "CREATE INDEX tasks_open_due ON tasks(due_date) WHERE status IN ('open', 'in_progress')" }
+    ]
+  },
+  {
+    name: 'user_totp',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'user_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'secret_enc', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'confirmed_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'last_used_step', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'reference', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['user_id'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_user_totp_1', unique: true, origin: 'unique', columns: ['reference'], partial: false, sql: null }
     ]
   },
   {
@@ -3326,6 +3347,7 @@ export interface SessionsRow {
   ended_at: string | null
   end_reason: string | null
   created_at: string
+  second_factor_at: string | null
 }
 
 /** A row of `settings`. */
@@ -3365,6 +3387,17 @@ export interface TasksRow {
   updated_at: string
   created_by: number | null
   updated_by: number | null
+}
+
+/** A row of `user_totp`. */
+export interface UserTotpRow {
+  user_id: number
+  secret_enc: string
+  confirmed_at: string | null
+  last_used_step: number | null
+  reference: string
+  created_at: string
+  updated_at: string
 }
 
 /** A row of `users`. */
@@ -3592,6 +3625,7 @@ export interface Tables {
   settings: SettingsRow
   sign_in_events: SignInEventsRow
   tasks: TasksRow
+  user_totp: UserTotpRow
   users: UsersRow
   vat_customer_info: VatCustomerInfoRow
   vat_liabilities: VatLiabilitiesRow
