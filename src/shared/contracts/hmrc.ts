@@ -55,6 +55,18 @@
  * person's action, for anyone who may work on the client. No result carries
  * a period key, a token or the secret.
  *
+ * `hmrcItsa.*` (P8.82; 07 §25.1, §25.4, §27.3, §30.2, §30.7, OD-36): the
+ * client file's Income Tax section, read from the record without calling
+ * HMRC: the status for this tax year and, once HMRC has set it, the next;
+ * the businesses, each with "reporting annually until {date}" while HMRC's
+ * latency lets it report annually; the quarterly updates and the tax return
+ * obligation; and, for a main agent only, the in-year estimate with HMRC's
+ * disclaimer, the account balance with the payments on account, the
+ * payments, and the penalties. For a supporting agent, or one whose type
+ * HMRC hasn't confirmed, the main-agent parts are null, as the sync never
+ * reads them. Staff see the clients assigned to them, managers and partners
+ * every client. No result carries a NINO, a token or the secret.
+ *
  * `hmrcPay.*` (P8.42; 07 §25.1 Initiate payment, §30.2, §30.7, OD-38): *Pay
  * now*, which opens HMRC's own payment page in the system browser, and the
  * journeys it started, with HMRC's status. Staff for their own clients. No
@@ -916,6 +928,163 @@ export interface HmrcPaymentCheckResult {
   changed: boolean
 }
 
+// ── Income Tax (MTD) ─────────────────────────────────────────────────────────
+
+/** HMRC's Income Tax status for a tax year, as the CRM stores it (07 §27.3). */
+export type HmrcItsaStatusName = 'mtd_mandated' | 'mtd_voluntary' | 'annual' | 'mtd_exempt' | 'digitally_exempt' | 'dormant' | 'no_status'
+
+/** One tax year's Income Tax status, as HMRC last gave it. */
+export interface HmrcItsaStatusInfo {
+  /** '2026-27'. */
+  taxYear: string
+  status: HmrcItsaStatusName
+  /** HMRC's words for why, as given; null when HMRC gives none. */
+  statusReason: string | null
+  /** When HMRC set it (an instant, as HMRC gave it). */
+  submittedOn: string | null
+  /** The qualifying income HMRC used, in whole pence. */
+  qualifyingIncomePence: number | null
+  lastSeenAt: string
+}
+
+/** A business's type, as the CRM stores HMRC's. */
+export type HmrcItsaBusinessType = 'self_employment' | 'uk_property' | 'foreign_property' | 'property_unspecified'
+
+/** One self-employment or property business HMRC holds. */
+export interface HmrcItsaBusinessInfo {
+  id: number
+  /** HMRC's business id ('XAIS12345678901'), which the quarterly updates name. */
+  businessId: string
+  typeOfBusiness: HmrcItsaBusinessType
+  tradingName: string | null
+  commencementDate: CivilDate | null
+  cessationDate: CivilDate | null
+  accountingType: 'cash' | 'accruals' | null
+  /** Quarters to the 5th (standard) or to the month end (calendar). */
+  quarterlyPeriodType: 'standard' | 'calendar' | null
+  /** "Reporting annually until {date}": while HMRC's latency lets the business report annually; null otherwise. */
+  reportingAnnuallyUntil: CivilDate | null
+  /** HMRC's latency in full: until when, and annual or quarterly in each of the two years it covers. */
+  latency: { endDate: CivilDate; years: Array<{ taxYear: string; reporting: 'annual' | 'quarterly' }> } | null
+  lastSeenAt: string
+}
+
+/** One Income Tax obligation as HMRC last gave it: a business's quarterly update, or the year's tax return. */
+export interface HmrcItsaObligationInfo {
+  id: number
+  kind: 'quarterly' | 'tax_return'
+  taxYear: string
+  /** The business a quarterly update is for; null for the tax return. */
+  businessId: string | null
+  typeOfBusiness: HmrcItsaBusinessType | null
+  periodStart: CivilDate
+  periodEnd: CivilDate
+  dueDate: CivilDate
+  status: 'open' | 'fulfilled'
+  /** "Received by HMRC {date}": only for a fulfilled obligation. */
+  receivedOn: CivilDate | null
+  /** Open after its due date, or received after it. */
+  late: boolean
+  /** Since when HMRC has stopped returning it; null while HMRC returns it. */
+  goneSince: string | null
+  lastSeenAt: string
+}
+
+/** The in-year estimate's amounts, in whole pence. */
+export interface HmrcItsaEstimateAmounts {
+  totalIncomeReceivedPence: number | null
+  totalTaxableIncomePence: number | null
+  incomeTaxChargedPence: number | null
+  totalNicsPence: number | null
+  totalIncomeTaxAndNicsDuePence: number | null
+  totalTaxDeductedPence: number | null
+}
+
+/** The in-year estimate (main agent only), always shown with HMRC's disclaimer (07 §25.4). */
+export interface HmrcItsaEstimateInfo {
+  taxYear: string
+  /** When HMRC calculated it (an instant, as HMRC gave it). */
+  calculatedAt: string
+  /** The disclaimer's date: the day HMRC calculated it, in London. */
+  calculatedOn: CivilDate
+  outcome: 'processed' | 'error' | null
+  /** Null until the calculation's summary has been read from HMRC. */
+  amounts: HmrcItsaEstimateAmounts | null
+  /** HMRC's suggested wording, with the date filled in; shown with every estimate. */
+  disclaimer: string
+}
+
+/** The Self Assessment account's balance (main agent only), in whole pence. */
+export interface HmrcItsaBalanceInfo {
+  overduePence: number | null
+  overdueSince: CivilDate | null
+  payableNowPence: number | null
+  payableDueOn: CivilDate | null
+  pendingPence: number | null
+  pendingDueOn: CivilDate | null
+  totalBalancePence: number | null
+  codedOutPence: number | null
+  availableCreditPence: number | null
+  /** The payments on account not yet paid, earliest due first. */
+  paymentsOnAccount: Array<{ taxYear: string | null; description: string | null; dueOn: CivilDate; outstandingPence: number }>
+  retrievedAt: string
+}
+
+/** The payments HMRC holds on the account (main agent only), newest first. */
+export interface HmrcItsaPaymentsInfo {
+  count: number
+  totalPaidPence: number
+  unallocatedPence: number
+  payments: Array<{ receivedOn: CivilDate | null; amountPence: number | null; method: string | null }>
+  retrievedAt: string
+}
+
+/** The Income Tax penalties under MTD (main agent only), as HMRC last gave them. */
+export interface HmrcItsaPenaltiesInfo {
+  activePoints: number
+  inactivePoints: number
+  /** The points at which a penalty is charged; null when HMRC gave no late-submission summary. */
+  threshold: number | null
+  chargesPence: number
+  lppPostedPence: number
+  lppEstimatedPence: number
+  lastSeenAt: string
+}
+
+/** The client file's Income Tax section (07 §30.2), from the record. */
+export interface HmrcClientItsa {
+  environment: HmrcEnvironmentName
+  clientId: number
+  /** HMRC's Income Tax APIs are open in this environment (Release 2, OD-31). */
+  available: boolean
+  /** The record holds a National Insurance number (never the number itself). */
+  hasNino: boolean
+  /** The practice is authorised for MTD-IT for the client under a connection. */
+  authorised: boolean
+  /** Main or supporting; null until HMRC has confirmed it, which reads as supporting. */
+  agentType: HmrcAgentType | null
+  /** This tax year ('2026-27'), in London. */
+  taxYear: string
+  thisYear: HmrcItsaStatusInfo | null
+  /** Only once HMRC has set it. */
+  nextYear: HmrcItsaStatusInfo | null
+  businesses: HmrcItsaBusinessInfo[]
+  /** Newest period first. */
+  obligations: HmrcItsaObligationInfo[]
+  /** Main agent only: null otherwise, or before HMRC has calculated one. */
+  estimate: HmrcItsaEstimateInfo | null
+  /** Main agent only. */
+  balance: HmrcItsaBalanceInfo | null
+  /** Main agent only. */
+  payments: HmrcItsaPaymentsInfo | null
+  /** Main agent only. */
+  penalties: HmrcItsaPenaltiesInfo | null
+}
+
+export interface HmrcItsaClientQuery {
+  clientId: number
+}
+
 // ── HMRC's suggestions, the identity confirmation and the shared VAT number ──
 
 /** What a suggestion is about (07 §27.3). */
@@ -1364,6 +1533,9 @@ export interface HmrcContract {
   /** Checks the client's VAT number with HMRC (onboarding). Staff for their own clients. */
   'hmrcVat.checkNumber': ChannelSpec<HmrcVatCheckNumberInput, HmrcVatNumberCheckResult>
 
+  /** The client's Income Tax section, from the record (no call to HMRC). Staff for their own clients. */
+  'hmrcItsa.client': ChannelSpec<HmrcItsaClientQuery, HmrcClientItsa>
+
   /** The client's Pay now journeys. Staff for their own clients. */
   'hmrcPay.journeys': ChannelSpec<HmrcClientPaymentsQuery, HmrcClientPayments>
   /** Pay now: starts HMRC's payment journey and opens HMRC's page in the browser. Staff for their own clients. */
@@ -1445,6 +1617,8 @@ export const hmrcChannels = {
   'hmrcVat.submit': { kind: 'write' },
   'hmrcVat.checkReturn': { kind: 'write' },
   'hmrcVat.checkNumber': { kind: 'write' },
+
+  'hmrcItsa.client': { kind: 'read' },
 
   'hmrcPay.journeys': { kind: 'read' },
   'hmrcPay.start': { kind: 'write' },

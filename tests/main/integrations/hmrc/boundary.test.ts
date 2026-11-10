@@ -27,8 +27,10 @@
  *      sync's own (`hmrcSync.status` to `hmrcSync.coverage`, P8.63b: each
  *      names clients, so each is client-scoped; managers and partners for
  *      the Settings → HMRC ones, partners with the password for the
- *      decisions, staff for their own clients' refresh): their
- *      proveClientScoping() fixtures are at the end, and the access matrix
+ *      decisions, staff for their own clients' refresh), and the client
+ *      file's Income Tax section (`hmrcItsa.client`, P8.82), which also
+ *      never returns the NINO on the record: their proveClientScoping()
+ *      fixtures are at the end, and the access matrix
  *      (tests/main/access-matrix.test.ts) classifies them from there.
  *
  * The code is read with TypeScript's parser, so a comment doesn't count;
@@ -47,6 +49,8 @@ import type { Db } from '@main/db/connection'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { HMRC_PROFILES } from '@main/integrations/hmrc/config'
 import { saveConnection } from '@main/integrations/hmrc/connections'
+import { SEALED } from '@main/records/clients'
+import { encryptField } from '@main/security/field-crypto'
 import { confirmHmrcIdentity, vatFingerprint } from '@main/integrations/hmrc'
 import { previewHmrcUpdates } from '@main/integrations/hmrc/preview'
 import { VAT_AGENT_DECLARATION_VERSION } from '@main/integrations/hmrc/vat-return'
@@ -458,6 +462,39 @@ function vatPeriod(db: Db, clientId: number): number {
   return (db.prepare("SELECT id FROM vat_obligations WHERE client_id = ? AND environment = 'sandbox' AND period_key = ?").get(clientId, PLANTED.periodKey) as { id: number }).id
 }
 
+/** A made-up National Insurance number, which no Income Tax answer may carry. */
+const ITSA_NINO = 'TC663795B'
+
+/**
+ * An Income Tax client the practice is the main agent for, as the Income Tax
+ * sync stores it (made up): the NINO on the record (sealed), an MTD-IT
+ * relationship under the connection, this year's status, the tax return
+ * obligation, an in-year estimate, the account's balance and the penalties.
+ * Called again for the same client, nothing more is added.
+ */
+function incomeTax(db: Db, clientId: number, connectionId: number): void {
+  const seen = '2026-11-01T09:00:00.000Z'
+  db.prepare('UPDATE clients SET nino_enc = ? WHERE id = ?').run(encryptField(ITSA_NINO, SEALED.clientNino), clientId)
+  db.prepare(
+    `INSERT OR IGNORE INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, agent_type, state, state_since)
+     VALUES ('sandbox', ?, 'MTD-IT', ?, ?, 'main', 'ok', ?)`
+  ).run(clientId, connectionId, 'c'.repeat(64), seen)
+  db.prepare(`INSERT OR IGNORE INTO itsa_status (environment, client_id, tax_year, status, first_seen_at, last_seen_at) VALUES ('sandbox', ?, '2026-27', 'mtd_voluntary', ?, ?)`).run(clientId, seen, seen)
+  db.prepare(
+    `INSERT OR IGNORE INTO itsa_obligations (environment, client_id, kind, tax_year, period_start, period_end, due_date, status, first_seen_at, last_seen_at)
+     VALUES ('sandbox', ?, 'tax_return', '2026-27', '2026-04-06', '2027-04-05', '2028-01-31', 'open', ?, ?)`
+  ).run(clientId, seen, seen)
+  db.prepare(
+    `INSERT OR IGNORE INTO itsa_calculations (environment, client_id, calculation_id, calculation_type, tax_year, requested_by, calculated_at, outcome, first_seen_at, last_seen_at)
+     VALUES ('sandbox', ?, ?, 'in_year', '2026-27', 'customer', '2026-10-20T09:00:00Z', 'processed', ?, ?)`
+  ).run(clientId, `${String(clientId).padStart(8, '0')}`, seen, seen)
+  db.prepare(
+    `INSERT OR IGNORE INTO sa_account_snapshots (environment, client_id, part, summary, details, retrieved_at, changed_at)
+     VALUES ('sandbox', ?, 'balance_and_transactions', ?, '[]', ?, ?)`
+  ).run(clientId, JSON.stringify({ totalBalancePence: 150_000, nextPaymentsOnAccount: [{ taxYear: '2026-27', description: 'ITSA- POA 1', dueOn: '2027-01-31', outstandingPence: 75_000 }] }), seen, seen)
+  db.prepare(`INSERT OR IGNORE INTO sa_penalties (environment, client_id, active_points, threshold, first_seen_at, last_seen_at) VALUES ('sandbox', ?, 1, 4, ?, ?)`).run(clientId, seen, seen)
+}
+
 /** A return for the client's period, with the client's approval and the declaration ticked. */
 const vatReturnInput = (clientId: number, obligationId: number, connectionId: number) => ({
   clientId,
@@ -597,6 +634,11 @@ const INPUTS: Readonly<Record<string, (k: Kit, exportPath: string) => unknown>> 
   'hmrcVat.checkReturn': (k) => ({ obligationId: vatPeriod(k.db, k.clientId), connectionId: k.connectionId }),
   'hmrcVat.checkNumber': (k) => {
     vatPeriod(k.db, k.clientId)
+    return { clientId: k.clientId }
+  },
+  // The Income Tax section (P8.82), with the main agent's parts, so they are scanned too.
+  'hmrcItsa.client': (k) => {
+    incomeTax(k.db, k.clientId, k.connectionId)
     return { clientId: k.clientId }
   },
   'hmrcPay.journeys': (k) => ({ clientId: k.clientId }),
@@ -1001,6 +1043,20 @@ describe('the sync’s hmrcSync channels and client access (P8.63b; 07 §29.4, �
       },
       shows: (c, k) => c.lines.some((l) => l.client.id === k.clientId),
       minRole: 'manager'
+    }
+  })
+})
+
+describe('the hmrcItsa channel and client access (P8.82; 07 §30.2, §30.7, OD-36)', () => {
+  proveClientScoping({
+    'hmrcItsa.client': {
+      arrange: (k) => {
+        incomeTax(k.db, k.clientId, agentPractice(k))
+        return { clientId: k.clientId }
+      },
+      // The client's section, with the main agent's parts, and never the NINO on the record.
+      shows: (v, k) =>
+        v.clientId === k.clientId && v.agentType === 'main' && v.hasNino && v.obligations.length > 0 && v.estimate !== null && v.penalties !== null && !JSON.stringify(v).includes(ITSA_NINO)
     }
   })
 })
