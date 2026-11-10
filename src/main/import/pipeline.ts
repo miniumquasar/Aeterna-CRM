@@ -73,7 +73,7 @@ export async function commitPreviewed(db: Db, actor: Actor, file: SourceFile, ex
   return db.transaction((): ImportCommitResult => {
     const done = commitImport(db, actor, bundle.sourceSystem, projection.intents, expectedFingerprint, { adapter: { id: adapter.id, version: adapter.version }, file: bundle.file, today }, now)
     const touched = new Set(done.clientIds)
-    const deadlines = touched.size ? regenerateAllDeadlines(db, { actor, now }, (row) => touched.has(row.id)) : { clients: 0, added: 0, removed: 0, updated: 0 }
+    const deadlines = touched.size ? regenerateAllDeadlines(db, { actor, now, trigger: 'import' }, (row) => touched.has(row.id)) : { clients: 0, added: 0, removed: 0, updated: 0 }
     return { batchId: done.batchId, totals: done.totals, clientMatching: done.clientMatching, deadlines: { clients: deadlines.clients, added: deadlines.added } }
   })()
 }
@@ -93,7 +93,7 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date = ne
     const done = undoInEngine(db, actor, batchId, now)
     const touched = new Set(done.clientIds)
     for (const id of touched) resettleClientReferences(db, actor, id, now)
-    if (touched.size) regenerateAllDeadlines(db, { actor, now }, (row) => touched.has(row.id))
+    if (touched.size) regenerateAllDeadlines(db, { actor, now, trigger: 'import' }, (row) => touched.has(row.id))
     return { batchId: done.batchId, reverted: done.reverted }
   })()
 }
