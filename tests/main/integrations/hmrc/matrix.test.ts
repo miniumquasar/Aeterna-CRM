@@ -38,6 +38,7 @@ import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { previewHmrcUpdates } from '@main/integrations/hmrc/preview'
 import { REFUSAL_ISSUES, RECONNECT_MESSAGE, dueClients, hmrcSyncFetch, refusalIssueKey, runLook, type LookInput, type LookResult } from '@main/integrations/hmrc/sync/service'
 import { clearDeadlineFactSources, heldIssueKey } from '@main/records/compliance'
+import { clientDeadlines } from '@main/records/compliance/deadlines'
 import { partner, practice, staff, type Practice } from '../../compliance/helpers'
 
 // ── The fixtures ────────────────────────────────────────────────────────────
@@ -548,6 +549,10 @@ describe('the synthetic cases (07 §29.9)', () => {
     expect(rows.filter((d) => d.period_end > final.end && !before.some((b) => b.id === d.id))).toEqual([])
     const issues = openIssues(id)
     for (const d of rows.filter((x) => x.period_end > final.end && x.status === 'open')) expect(issues).toContain(heldIssueKey(id, d.id))
+    // The VAT service still runs past it: a previewed suggestion to end it there, and a plan problem (07 §27.4; P8.65f, P8.65l).
+    const suggestion = previewHmrcUpdates(p.db, partner, { environment: 'sandbox', clientId: id, now: now() }).suggestions.find((s) => s.id === 'endVatService')
+    expect(suggestion).toMatchObject({ value: final.end, action: expect.stringMatching(/^End the VAT service on /) })
+    expect(clientDeadlines(p.db, partner, id, now()).cannotWorkOut).toContainEqual(expect.objectContaining({ service: 'vat', fix: 'services', need: expect.stringMatching(/^HMRC shows a final VAT return for the period ending /) }))
     await again(id)
   })
 

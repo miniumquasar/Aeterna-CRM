@@ -1363,6 +1363,12 @@ export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
     if (!f.vatStagger) {
       if (!fromHmrc) out.push({ service: 'vat', kind: 'vat_return', need: 'Add the VAT periods (the stagger) to the client’s record to work out the VAT return deadlines.', fix: 'record' })
     } else if (f.vatStagger === 'annual' && !f.yearEnd && !fromHmrc) out.push({ service: 'vat', kind: 'vat_return', need: 'Add the year end to the client’s record: an annual VAT return is taken to follow it.', fix: 'record' })
+    // HMRC's final (9999) return with the service running past it: the service should end there (07 §27.4).
+    const finalEnd = (f.hmrc?.vat?.obligations ?? []).filter((o) => o.marker === 'final' && parseCivilDate(o.end)).map((o) => o.end).sort(compareDates).pop()
+    const vat = serviceOf(f, 'vat')
+    if (finalEnd && !(vat?.endsOn && compareDates(vat.endsOn, finalEnd) <= 0)) {
+      out.push({ service: 'vat', kind: 'vat_return', need: `HMRC shows a final VAT return for the period ending ${d(finalEnd)}: end the VAT service there, or check the client’s VAT registration.`, fix: 'services' })
+    }
   }
   if (has('self_assessment') && !(f.type === 'individual' || f.type === 'sole_trader')) {
     out.push({
