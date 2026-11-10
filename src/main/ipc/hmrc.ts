@@ -112,8 +112,9 @@
  * §30.7, OD-36, OD-40, OD-49), through integrations/hmrc/preview.ts and
  * sync/facts.ts:
  *
- *   look        identity (the business name HMRC returns beside the record)
- *               and suggestions (what HMRC's record suggests for the file;
+ *   look        identity (the business name HMRC returns beside the record,
+ *               and the live clients sharing its VAT number with the one
+ *               named to file, never the VRN) and suggestions (what HMRC's record suggests for the file;
  *               writes nothing): staff for their own clients, managers and
  *               partners for all.
  *   apply       applySuggestion: one previewed change, as the person's own,
@@ -1578,7 +1579,10 @@ const suggestionsInfo = (p: HmrcUpdatePreview): HmrcClientSuggestions => ({
   }))
 })
 
-const identityInfo = (p: HmrcIdentityPreview): HmrcClientIdentity => ({
+/** Why a person can't choose the client that files for a shared VAT number. */
+const VAT_FILER_CHOOSERS = 'Only a manager or partner can choose the client that files.'
+
+const identityInfo = (p: HmrcIdentityPreview, actor: Actor): HmrcClientIdentity => ({
   environment: p.environment,
   clientId: p.clientId,
   clientName: p.clientName,
@@ -1588,7 +1592,16 @@ const identityInfo = (p: HmrcIdentityPreview): HmrcClientIdentity => ({
   confirmed: p.confirmed,
   confirmedAt: p.confirmedAt,
   canConfirm: p.canConfirm,
-  reason: p.reason
+  reason: p.reason,
+  shared:
+    p.shared === null
+      ? null
+      : {
+          clients: p.shared.clients.map((c) => ({ id: c.id, name: c.name })),
+          filer: p.shared.filer === null ? null : { id: p.shared.filer.id, name: p.shared.filer.name },
+          canChoose: roleAtLeast(actor.role, 'manager'),
+          reason: roleAtLeast(actor.role, 'manager') ? null : VAT_FILER_CHOOSERS
+        }
 })
 
 /** nameVatFilingClient's refusals, which it raises as plain errors, as their sentence. */
@@ -2349,7 +2362,7 @@ export function registerHmrcHandlers(): void {
 
   handle('hmrcSync.identity', (req, ctx) => {
     const { actor, clientId: client } = syncClient(ctx, record(req).clientId)
-    return identityInfo(previewHmrcIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client }))
+    return identityInfo(previewHmrcIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client }), actor)
   })
 
   handle('hmrcSync.confirmIdentity', (req, ctx) => {
@@ -2357,7 +2370,7 @@ export function registerHmrcHandlers(): void {
     const body = record(req)
     const { clientId: client } = syncClient({ db: ctx.db, actor }, body.clientId)
     const businessName = requiredText(body.businessName, 'businessName', 'The business name you were shown', { max: 200 })
-    return identityInfo(confirmPreviewedIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, businessName, now: ctx.now() }))
+    return identityInfo(confirmPreviewedIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, businessName, now: ctx.now() }), actor)
   })
 
   handle('hmrcSync.chooseVatFiler', (req, ctx) => {
