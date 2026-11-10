@@ -68,6 +68,7 @@ import { resolveIssue } from '../../access/issues'
 import { assertClientAccess } from '../../access/policy'
 import { requireRecentReauth, type ReauthContext } from '../../auth/reauth'
 import type { Db } from '../../db/connection'
+import type { VatObligationsRow, VatReturnsRow } from '../../db/schema.generated'
 import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
 import { storeGeneratedDocument } from '../../records/comms/documents'
 import { recordApiSubmission } from '../../records/compliance'
@@ -172,49 +173,11 @@ export interface SubmitVatReturnResult {
 
 // ── Rows ────────────────────────────────────────────────────────────────────
 
-interface ReturnRow {
-  id: number
-  environment: string
-  client_id: number
-  obligation_id: number
-  deadline_id: number | null
-  box1_pence: number
-  box2_pence: number
-  box3_pence: number
-  box4_pence: number
-  box5_pence: number
-  box6_pence: number
-  box7_pence: number
-  box8_pence: number
-  box9_pence: number
-  payload_sha256: string
-  declaration_version: string
-  confirmed_by: number
-  confirmed_at: string
-  client_approved_on: string
-  client_approval_method: string
-  client_approval_document_id: number | null
-  state: string
-  processed_at: string | null
-  form_bundle_number: string | null
-  payment_indicator: string | null
-  charge_ref_number: string | null
-  refusal_code: string | null
-  created_at: string
-  updated_at: string
-}
+/** A VAT return as stored: every column of vat_returns. */
+type ReturnRow = VatReturnsRow
 
-interface ObligationRow {
-  id: number
-  environment: string
-  client_id: number
-  period_start: string
-  period_end: string
-  due_date: string
-  status: string
-  received_on: string | null
-  period_key: string
-}
+/** A VAT obligation as the return reads it. */
+type ObligationRow = Pick<VatObligationsRow, 'id' | 'environment' | 'client_id' | 'period_start' | 'period_end' | 'due_date' | 'status' | 'received_on' | 'period_key'>
 
 const boxesOf = (r: ReturnRow): VatReturnBoxes => {
   const boxes = {} as VatReturnBoxes
