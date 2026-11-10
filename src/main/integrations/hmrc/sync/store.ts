@@ -70,6 +70,7 @@
 import { createHash } from 'node:crypto'
 import { isCivilDate, type CivilDate } from '@shared/domain/dates'
 import type { Db } from '../../../db/connection'
+import type { HmrcSnapshotsRow } from '../../../db/schema.generated'
 import type { HmrcEnvironment } from '../config'
 import {
   INFORMATION_PATH,
@@ -244,21 +245,27 @@ export interface StoreOptions {
   parserVersion?: string
 }
 
-interface SnapshotRow {
-  id: number
+/** A snapshot as the store reads it, its CHECKed text columns narrowed to their values. */
+type SnapshotRow = Pick<
+  HmrcSnapshotsRow,
+  | 'id'
+  | 'environment'
+  | 'client_id'
+  | 'service'
+  | 'run_id'
+  | 'endpoint'
+  | 'request_key'
+  | 'window_from'
+  | 'window_to'
+  | 'body'
+  | 'content_hash'
+  | 'parser_version'
+  | 'state'
+  | 'fetched_at'
+> & {
   environment: HmrcEnvironment
-  client_id: number
   service: HmrcService
-  run_id: number | null
-  endpoint: string
-  request_key: string
-  window_from: string | null
-  window_to: string | null
-  body: string
-  content_hash: string
-  parser_version: string
   state: 'pending' | 'accepted' | 'held' | 'rejected' | 'superseded'
-  fetched_at: string
 }
 
 const isStored = (endpoint: string): endpoint is SnapshotEndpoint => (SNAPSHOT_ENDPOINTS as readonly string[]).includes(endpoint)

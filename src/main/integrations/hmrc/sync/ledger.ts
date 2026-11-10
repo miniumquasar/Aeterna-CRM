@@ -38,6 +38,7 @@
 import { instantToLondonDate, todayInLondon } from '@shared/domain/dates'
 import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
 import type { Db } from '../../../db/connection'
+import type { HmrcSyncRunsRow } from '../../../db/schema.generated'
 import type { HeldDeadlinePlan } from '../../../records/compliance'
 import type { HmrcEnvironment } from '../config'
 import { PARSER_VERSION, type HmrcService } from './store'
@@ -324,14 +325,15 @@ export function callsToday(db: Db, environment: HmrcEnvironment, now: Date): Map
   return out
 }
 
-export interface RunRow {
-  id: number
-  trigger: string
-  startedAt: string
-  heartbeatAt: string
-  finishedAt: string | null
-  outcome: RunOutcome | 'running'
-  stopReason: StopReason | null
+/** A run as RUN_COLUMNS reads it: its columns under their camelCase aliases, the outcome and stop reason narrowed to their values. */
+export type RunRow = {
+  id: HmrcSyncRunsRow['id']
+  trigger: HmrcSyncRunsRow['trigger_kind']
+  startedAt: HmrcSyncRunsRow['started_at']
+  heartbeatAt: HmrcSyncRunsRow['heartbeat_at']
+  finishedAt: HmrcSyncRunsRow['finished_at']
+  outcome: HmrcSyncRunsRow['outcome'] & (RunOutcome | 'running')
+  stopReason: (HmrcSyncRunsRow['stop_reason'] & StopReason) | null
 }
 
 const RUN_COLUMNS = 'id, trigger_kind AS trigger, started_at AS startedAt, heartbeat_at AS heartbeatAt, finished_at AS finishedAt, outcome, stop_reason AS stopReason'

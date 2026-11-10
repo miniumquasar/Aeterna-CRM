@@ -59,6 +59,7 @@ import { liveClientsSql } from '@shared/domain/client-status'
 import { filingGraceEnds, HMRC_HISTORY_MONTHS, isRetired, matchSlots, SLOT_DAYS, type StoredDeadline } from '@shared/domain/deadline-plan'
 import type { HmrcFeed, HmrcFeedState, HmrcObligation } from '@shared/domain/deadlines'
 import type { Db } from '../../../db/connection'
+import type { DeadlinesRow, HmrcSyncClientResultsRow } from '../../../db/schema.generated'
 import { deadlineCoverage, hmrcIssuePrefix, type CoverageLine, type CoverageOrigin, type DeadlineCoverage } from '../../../records/compliance'
 import type { HmrcEnvironment } from '../config'
 import { currentEnvironment } from '../settings'
@@ -100,23 +101,33 @@ export interface VatInvariant {
   explained: Array<InvariantFinding & { because: InvariantExplanation }>
 }
 
-interface DeadlineDbRow {
-  id: number
-  client_id: number
+/** A VAT deadline as the invariant reads it, its CHECKed text columns narrowed to the domain's values. */
+type DeadlineDbRow = Pick<
+  DeadlinesRow,
+  | 'id'
+  | 'client_id'
+  | 'kind'
+  | 'period_end'
+  | 'period_start'
+  | 'tax_year'
+  | 'source'
+  | 'due_date'
+  | 'basis'
+  | 'rule'
+  | 'origin'
+  | 'status'
+  | 'assignee_id'
+  | 'note'
+  | 'done_on'
+  | 'historic'
+> & {
   kind: StoredDeadline['kind']
   period_end: CivilDate
   period_start: CivilDate | null
-  tax_year: string | null
-  source: string
   due_date: CivilDate
-  basis: string
-  rule: string
   origin: StoredDeadline['origin']
   status: StoredDeadline['status']
-  assignee_id: number | null
-  note: string | null
   done_on: CivilDate | null
-  historic: number
 }
 
 interface OpenIssue {
@@ -363,22 +374,27 @@ export interface ReconciliationReport {
   statusLine: string
 }
 
-interface ClientResultDbRow {
-  client_id: number
+/** A client's result in a run, its CHECKed text columns narrowed to their values. */
+type ClientResultDbRow = Pick<
+  HmrcSyncClientResultsRow,
+  | 'client_id'
+  | 'service'
+  | 'outcome'
+  | 'error_code'
+  | 'calls'
+  | 'obligations_seen'
+  | 'added'
+  | 'closed'
+  | 'moved'
+  | 'reversioned'
+  | 'superseded'
+  | 'removed'
+  | 'flagged'
+  | 'held'
+  | 'diff'
+> & {
   service: HmrcService
   outcome: ClientOutcome
-  error_code: string | null
-  calls: number
-  obligations_seen: number
-  added: number
-  closed: number
-  moved: number
-  reversioned: number
-  superseded: number
-  removed: number
-  flagged: number
-  held: number
-  diff: string
 }
 
 function diffOf(text: string): DiffEntry[] {
