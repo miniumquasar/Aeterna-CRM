@@ -22,6 +22,7 @@ import { STALE_HEARTBEAT_MS, getRun, lastGoodSync } from '../../../../src/main/i
 import {
   BUSY_MESSAGE,
   CLOCK_MESSAGE,
+  CONNECTOR_GONE_MESSAGE,
   CLOCK_WARNING,
   HEALTH_KIND,
   LEASE_MESSAGE,
@@ -773,6 +774,41 @@ describe('the breaker', () => {
   })
 })
 
+describe('the person named in Gov-Client-User-IDs (P8.65g)', () => {
+  const resultsOf = (runId: number | null): Array<{ clientId: number; outcome: string; errorCode: string | null; calls: number }> =>
+    db.prepare('SELECT client_id AS clientId, outcome, error_code AS errorCode, calls FROM hmrc_sync_client_results WHERE run_id = ? ORDER BY client_id').all(runId) as Array<{
+      clientId: number
+      outcome: string
+      errorCode: string | null
+      calls: number
+    }>
+
+  it('reads who connected with the due list, and every call of the look names them', async () => {
+    clients = addVatClients(2)
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.connectedBy)).toEqual([1, 1])
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(r).toMatchObject({ outcome: 'completed', applied: clients })
+    expect(calls).toHaveLength(12)
+    expect(new Set(calls.map((c) => c.userId))).toEqual(new Set([1]))
+  })
+
+  it('a connection whose person was removed makes no call: its clients are put off with the reason', async () => {
+    const gone = Number(db.prepare("INSERT INTO users (username, name, role) VALUES ('lee.leaver', 'Lee Leaver', 'staff')").run().lastInsertRowid)
+    db.prepare('UPDATE hmrc_connections SET connected_by = ? WHERE id = ?').run(gone, connectionId)
+    clients = addVatClients(2)
+    db.prepare('DELETE FROM users WHERE id = ?').run(gone)
+    expect(dueClients(db, 'sandbox', now()).map((d) => d.connectedBy)).toEqual([null, null])
+    const r = await runLook(deps(), { trigger: 'startup' })
+    expect(calls).toEqual([])
+    expect(r).toMatchObject({ outcome: 'completed', applied: [], putOff: clients })
+    expect(resultsOf(r.runId)).toEqual(clients.map((clientId) => ({ clientId, outcome: 'stopped', errorCode: CONNECTOR_GONE_MESSAGE, calls: 0 })))
+    expect(obligationsOf(clients[0])).toBe(0)
+    // Reconnected by a partner, the next look reads them.
+    db.prepare('UPDATE hmrc_connections SET connected_by = 1 WHERE id = ?').run(connectionId)
+    expect((await runLook(deps(), { trigger: 'startup' })).applied).toEqual(clients)
+  })
+})
+
 describe('two instances on one database file', () => {
   let dir: string
   let first: Db
@@ -784,7 +820,9 @@ describe('two instances on one database file', () => {
     first = openDatabase({ file, key: TEST_DB_KEY }).db
     migrate(first, MIGRATIONS)
     second = openDatabase({ file, key: TEST_DB_KEY }).db
-    connectionId = saveConnection(first, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: now(), connectedBy: null }).id
+    // The batch's Gov-Client-User-IDs names the person who connected (P8.65g).
+    const person = Number(first.prepare("INSERT INTO users (username, name, role) VALUES ('pat.partner', 'Pat Partner', 'partner')").run().lastInsertRowid)
+    connectionId = saveConnection(first, { environment: 'sandbox', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: now(), connectedBy: person }).id
     clients = addVatClients(2, first)
   })
 

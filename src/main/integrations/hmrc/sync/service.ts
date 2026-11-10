@@ -73,6 +73,12 @@
  *               by the next look whose obligations answer says otherwise.
  *               Outside the `hmrc:<clientId>:` prefix the deadline plan
  *               resolves as its own, as the unreadable answer's issue is.
+ *   the person  every batch call, VAT and Income Tax, names the person who
+ *               connected its account (`connected_by`, read with the due
+ *               list) in `Gov-Client-User-IDs`; the API log still names no
+ *               one. A connection whose person has been removed sends
+ *               nothing: its clients are put off with CONNECTOR_GONE_MESSAGE
+ *               in the ledger (07 §26.4, §32 A4 (c); P8.65g).
  *
  * The schedule (the hourly job, after-filing checks, the catch-up at
  * start, which clients get their history) is schedule.ts's (P8.60, P8.60b);
@@ -236,6 +242,8 @@ export const BUSY_MESSAGE = 'Another look at HMRC is already running for this da
 export const CLOCK_MESSAGE = 'This computer’s clock is more than a day away from HMRC’s, so nothing was synced. Correct the clock and try again.'
 export const CLOCK_WARNING = 'This computer’s clock is more than 5 minutes away from HMRC’s.'
 export const HEALTH_KIND = 'hmrc.syncHealth'
+/** Why a client of a connection whose person has gone is put off (P8.65g): no call goes without a person in `Gov-Client-User-IDs`. */
+export const CONNECTOR_GONE_MESSAGE = 'The person who connected to HMRC is no longer a user here: a partner reconnects'
 
 // ── Fetching ────────────────────────────────────────────────────────────────
 
@@ -249,6 +257,12 @@ export interface SyncRequest {
   endpoint: VatEndpoint
   /** The query as sent. */
   query: Record<string, string | undefined>
+  /**
+   * The person who connected the account (`hmrc_connections.connected_by`),
+   * named in `Gov-Client-User-IDs` (07 §26.4, §32 A4 (c)); a batch call's API
+   * log row still names no one. A look always sends it.
+   */
+  userId?: number | null
   signal: AbortSignal
 }
 
@@ -271,7 +285,7 @@ export function hmrcSyncFetch(client: VatApiClient): SyncFetch {
       query: r.query,
       connectionId: r.connectionId,
       kind: 'batch',
-      userId: null,
+      userId: r.userId ?? null,
       clientId: r.clientId,
       runId: r.runId,
       signal: r.signal
@@ -324,6 +338,8 @@ export function leaseGuard(root: string, held: DataLease, self: LeaseHolder, now
 export interface DueClient {
   clientId: number
   connectionId: number
+  /** Who connected the account (`connected_by`); null once that person has been removed. */
+  connectedBy: number | null
   vrn: string
   lastGood: string | null
   /** 0: due soon or past due at HMRC; 1: filed, waiting for HMRC; 2: never synced; 3: the rest. */
@@ -343,7 +359,7 @@ export interface DueOptions {
 export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: DueOptions = {}): DueClient[] {
   const rows = db
     .prepare(
-      `SELECT r.client_id AS clientId, r.connection_id AS connectionId, c.vat_number AS vatNumber
+      `SELECT r.client_id AS clientId, r.connection_id AS connectionId, k.connected_by AS connectedBy, c.vat_number AS vatNumber
        FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
        WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state = 'ok' AND k.status = 'connected' AND k.environment = r.environment
        ORDER BY r.client_id, r.id`
@@ -351,6 +367,7 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     .all(environment) as Array<{
     clientId: number
     connectionId: number
+    connectedBy: number | null
     vatNumber: string | null
   }>
   const today = todayInLondon(now)
@@ -394,6 +411,7 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     out.push({
       clientId: r.clientId,
       connectionId: r.connectionId,
+      connectedBy: r.connectedBy,
       vrn: vrn.vrn,
       lastGood,
       rank
@@ -513,6 +531,8 @@ export interface ItsaSyncRequest {
   params: Record<string, string>
   /** The query as sent. */
   query: Record<string, string | undefined>
+  /** The person who connected the account, as for a VAT call (SyncRequest.userId). */
+  userId?: number | null
   signal: AbortSignal
 }
 
@@ -553,7 +573,7 @@ export function hmrcItsaSyncFetch(client: ItsaApiClient): ItsaSyncFetch {
         query: r.query,
         connectionId: r.connectionId,
         kind: 'batch',
-        userId: null,
+        userId: r.userId ?? null,
         clientId: r.clientId,
         runId: r.runId,
         signal: r.signal
@@ -570,6 +590,8 @@ export function hmrcItsaSyncFetch(client: ItsaApiClient): ItsaSyncFetch {
 export interface DueItsaClient {
   clientId: number
   connectionId: number
+  /** Who connected the account (`connected_by`); null once that person has been removed. */
+  connectedBy: number | null
   /** The `MTD-IT` relationship whose state the look keeps. */
   relationshipId: number
   /** The NINO, opened for the request path only; never stored or logged. */
@@ -587,12 +609,12 @@ export function dueItsaClients(db: Db, environment: HmrcEnvironment, now: Date, 
   if (!incomeTaxAvailableIn(environment, o.productionSubscribed)) return []
   const rows = db
     .prepare(
-      `SELECT r.id AS relationshipId, r.client_id AS clientId, r.connection_id AS connectionId, r.agent_type AS agentType, r.state, c.nino_enc AS ninoEnc
+      `SELECT r.id AS relationshipId, r.client_id AS clientId, r.connection_id AS connectionId, k.connected_by AS connectedBy, r.agent_type AS agentType, r.state, c.nino_enc AS ninoEnc
        FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
        WHERE r.environment = ? AND r.service = 'MTD-IT' AND r.state IN (${ITSA_READ_STATES.map((x) => `'${x}'`).join(', ')}) AND k.status = 'connected' AND k.environment = r.environment
        ORDER BY r.client_id, r.id`
     )
-    .all(environment) as Array<{ relationshipId: number; clientId: number; connectionId: number; agentType: 'main' | 'supporting' | null; state: ItsaReadState; ninoEnc: string | null }>
+    .all(environment) as Array<{ relationshipId: number; clientId: number; connectionId: number; connectedBy: number | null; agentType: 'main' | 'supporting' | null; state: ItsaReadState; ninoEnc: string | null }>
   const today = todayInLondon(now)
   const soon = new Set(
     (
@@ -623,6 +645,7 @@ export function dueItsaClients(db: Db, environment: HmrcEnvironment, now: Date, 
     out.push({
       clientId: r.clientId,
       connectionId: r.connectionId,
+      connectedBy: r.connectedBy,
       relationshipId: r.relationshipId,
       nino,
       agentType: r.agentType,
@@ -1293,6 +1316,22 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         putOffOnce(c.clientId)
         continue
       }
+      // The batch's Gov-Client-User-IDs names the person who connected; with them gone, nothing is sent (P8.65g).
+      if (c.connectedBy === null) {
+        writeClientResult(db, {
+          runId,
+          environment,
+          clientId: c.clientId,
+          service: c.service,
+          outcome: 'stopped',
+          errorCode: CONNECTOR_GONE_MESSAGE,
+          calls: 0,
+          obligationsSeen: 0
+        })
+        putOffOnce(c.clientId)
+        continue
+      }
+      const userId = c.connectedBy
       if (totals.calls + steps.length > LOOK_MAX_CALLS) {
         stopWith('call_limit')
         break
@@ -1323,6 +1362,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               endpoint: call.endpoint,
               params: call.params,
               query: call.send,
+              userId,
               signal: abort.signal
             })
           } else {
@@ -1334,6 +1374,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               runId,
               endpoint: step.endpoint as VatEndpoint,
               query: step.send,
+              userId,
               signal: abort.signal
             })
           }

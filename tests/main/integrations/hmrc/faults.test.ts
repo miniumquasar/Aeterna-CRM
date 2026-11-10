@@ -52,7 +52,7 @@ import {
   sharedIssueKey,
   vatFingerprint,
 } from "@main/integrations/hmrc";
-import { getLiabilities } from "@main/integrations/hmrc/apis/vat";
+import { getLiabilities, OBLIGATIONS_PATH } from "@main/integrations/hmrc/apis/vat";
 import { profileFor } from "@main/integrations/hmrc/config";
 import {
   getConnection,
@@ -242,6 +242,8 @@ let seen: Array<{
 }>;
 let serial: number;
 let connectionId: number;
+/** The `Gov-Client-User-IDs` each HMRC call carried (not the token endpoint's), in order. */
+let userIdsSent: Array<string | undefined>;
 
 // The token endpoint: a refresh token is single use, as HMRC's is; each refresh issues the next pair.
 let liveRefresh: string;
@@ -319,6 +321,9 @@ const transport: HmrcRequest = async (url, init) => {
     method: init.method,
   };
   seen.push(entry);
+  userIdsSent.push(
+    (init.headers as Record<string, string>)["Gov-Client-User-IDs"],
+  );
   if (u.pathname === "/hello/user") a = probe;
   else {
     const m = /^\/organisations\/vat\/(\d{9})\/([a-z]+)(\/[0-9A-Z#]{4})?$/.exec(
@@ -416,6 +421,16 @@ const look = (
   );
 
 const VRN = (n: number): string => String(100000000 + n);
+
+/** A partner in a database of its own (a second PC's file has no seeded people): the batch's Gov-Client-User-IDs names who connected (P8.65g). */
+const aPerson = (db: Db): number =>
+  Number(
+    db
+      .prepare(
+        "INSERT INTO users (username, name, role) VALUES ('pat.partner', 'Pat Partner', 'partner')",
+      )
+      .run().lastInsertRowid,
+  );
 
 /** A connected agent services account (made-up ARN). */
 const connect = (arn = "XARN1234567", refreshToken = "rt-0"): number =>
@@ -548,6 +563,7 @@ beforeEach(() => {
   setSetting(p.db, "hmrc", FACT_KEYS.feedsDeadlines, "all");
   answers = new Map();
   seen = [];
+  userIdsSent = [];
   serial = 0;
   probe = { status: 200, body: { message: "Hello User" } };
   liveRefresh = "rt-0";
@@ -1389,7 +1405,7 @@ describe("§28 two PCs sync one database (Part B’s shared folder)", () => {
       scopes: ["read:vat"],
       refreshToken: "rt-0",
       grantedAt: now(),
-      connectedBy: null,
+      connectedBy: aPerson(first),
     }).id;
     for (let k = 1; k <= 2; k++) {
       const id = addClient(first, { code: `V00${k}` });
@@ -1499,7 +1515,7 @@ describe("§28 database locked or busy", () => {
         scopes: ["read:vat"],
         refreshToken: "rt-0",
         grantedAt: now(),
-        connectedBy: null,
+        connectedBy: aPerson(first),
       }).id;
       const ids: number[] = [];
       for (let n = 1; n <= 2; n++) {
@@ -1713,31 +1729,35 @@ describe("§28 a fraud header cannot be collected", () => {
       kind: "interactive",
       userId: staff.id,
     });
-  // A background read, for the batch's user (Gov-Client-User-IDs names one).
+  let clientId: number;
+  // A background read through the sync's own fetch, for the person who connected (P8.65g).
   const read = (client: HmrcClient): Promise<unknown> =>
-    client.call({
-      api: "vat",
-      method: "GET",
-      path: "/organisations/vat/{vrn}/obligations",
-      params: { vrn: VRN(1) },
-      query: { status: "O" },
+    hmrcSyncFetch(client)({
+      environment: "sandbox",
       connectionId,
-      kind: "batch",
-      userId: staff.id,
+      vrn: VRN(1),
+      clientId,
+      runId: 0,
+      endpoint: OBLIGATIONS_PATH,
+      query: { status: "O" },
+      userId: partner.id,
+      signal: new AbortController().signal,
     });
 
-  beforeEach(() => {
-    answers.set(VRN(1), (ask) =>
-      ask.method === "POST"
-        ? {
-            status: 201,
-            body: {
-              processingDate: "2026-10-27T10:00:05.000Z",
-              formBundleNumber: "256660290587",
-            },
-          }
-        : fine(ask),
-    );
+  beforeEach(async () => {
+    clientId = await vatClient({
+      vrn: VRN(1),
+      hmrc: (ask) =>
+        ask.method === "POST"
+          ? {
+              status: 201,
+              body: {
+                processingDate: "2026-10-27T10:00:05.000Z",
+                formBundleNumber: "256660290587",
+              },
+            }
+          : fine(ask),
+    });
   });
 
   it("a collector throws in production: the POST is not sent and reads are held for the run", async () => {
@@ -1785,6 +1805,50 @@ describe("§28 a fraud header cannot be collected", () => {
     await read(client);
     await post(client);
     expect(seen.map((s) => s.method)).toEqual(["GET", "POST"]);
+  });
+
+  it("a background look in production, nothing agreed: every call names the person who connected, none is blocked, and the log names no one", async () => {
+    const readable: HmrcPlatform = {
+      ...platform,
+      networkInterfaces: () => ({
+        Ethernet: [
+          {
+            address: "192.168.1.20",
+            netmask: "255.255.255.0",
+            family: "IPv4",
+            mac: "ea:43:1a:5d:21:45",
+            internal: false,
+            cidr: "192.168.1.20/24",
+          },
+        ],
+      }),
+    };
+    const client = hmrcClient({
+      environment: "production",
+      headerSet: (i) =>
+        buildHeaderSet({
+          ...i,
+          platform: readable,
+          licenceHash: () => "ab".repeat(32),
+          appVersion: "1.0.0",
+          agreedOmissions: [],
+        }),
+    });
+    const r = await look({ trigger: "startup" }, {}, client);
+    expect(r).toMatchObject({ outcome: "completed", applied: [clientId] });
+    const reads = seen.filter((s) => s.path.startsWith("/organisations/vat/"));
+    expect(reads.length).toBeGreaterThan(0);
+    expect(new Set(userIdsSent)).toEqual(
+      new Set([`os=Jane%20Doe&aeterna-crm=${partner.id}`]),
+    );
+    const logged = p.db
+      .prepare(
+        "SELECT DISTINCT user_id AS userId, connection_method AS method, omitted_headers AS omitted FROM hmrc_api_log",
+      )
+      .all();
+    expect(logged).toEqual([
+      { userId: null, method: "BATCH_PROCESS_DIRECT", omitted: "[]" },
+    ]);
   });
 });
 
