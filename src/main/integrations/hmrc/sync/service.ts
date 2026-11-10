@@ -76,8 +76,10 @@
  *               `not_found`, `state_since` only when it changes; P8.65m),
  *               so the fact source gives the planner that feed state, and
  *               sets it back to `ok` when a later obligations answer is
- *               neither. A client in either state is still due at each
- *               look, as an `ok` one is.
+ *               neither. An insolvent client is due again only 30 days
+ *               after HMRC last refused it (`INSOLVENT_RECHECK_DAYS`;
+ *               P8.65r); a `not_found` one at each look, as an `ok` one
+ *               is; a person's *Refresh from HMRC* takes either at once.
  *               Outside the `hmrc:<clientId>:` prefix the deadline plan
  *               resolves as its own, as the unreadable answer's issue is.
  *   a restore   once a database has been restored from a backup (the
@@ -252,6 +254,8 @@ export const RUN_MAX_SHARE = 0.2
 export const LATER_DAYS = 7
 /** Liabilities and payments are read daily while an obligation fell due within this many days. */
 export const RECENT_DUE_DAYS = 45
+/** An insolvent trader is read again this many days after HMRC last refused it (07 §27.4, P8.65r). */
+export const INSOLVENT_RECHECK_DAYS = 30
 /** A weekly read is made again after this long. */
 export const WEEK_MS = 7 * 86_400_000
 /**
@@ -403,6 +407,22 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     connectedBy: number | null
     vatNumber: string | null
   }>
+  // An insolvent trader (with no authorised row beside it) waits from the later of its state's start and the last look HMRC refused it in.
+  const insolvent = new Map(
+    (
+      db
+        .prepare(
+          `SELECT r.client_id AS clientId, max(max(r.state_since), coalesce((SELECT max(s.started_at) FROM hmrc_sync_client_results x JOIN hmrc_sync_runs s ON s.id = x.run_id
+             WHERE x.environment = r.environment AND x.client_id = r.client_id AND x.service = 'MTD-VAT' AND x.outcome = 'failed' AND x.error_code IN (${INSOLVENT_CODES_SQL})), '')) AS since
+           FROM hmrc_relationships r
+           WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state = 'insolvent'
+             AND NOT EXISTS (SELECT 1 FROM hmrc_relationships o WHERE o.environment = r.environment AND o.client_id = r.client_id AND o.service = 'MTD-VAT' AND o.state = 'ok')
+           GROUP BY r.client_id`
+        )
+        .all(environment) as Array<{ clientId: number; since: string }>
+    ).map((r) => [r.clientId, r.since])
+  )
+  const recheck = now.getTime() - INSOLVENT_RECHECK_DAYS * 86_400_000
   const today = todayInLondon(now)
   const soonest = addDays(today, SOON_DAYS)
   const soon = new Set(
@@ -438,7 +458,9 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     const vrn = vrnForMtd(r.vatNumber)
     if (!vrn.ok) continue
     const lastGood = good.get(r.clientId) ?? null
-    const due = forced.has(r.clientId) || (only?.has(r.clientId) ?? false) || lastGood === null || Date.parse(lastGood) <= threshold
+    const since = insolvent.get(r.clientId)
+    const waited = since === undefined ? lastGood === null || Date.parse(lastGood) <= threshold : Date.parse(since) <= recheck
+    const due = forced.has(r.clientId) || (only?.has(r.clientId) ?? false) || waited
     if (!due) continue
     const rank = soon.has(r.clientId) ? 0 : waiting.has(r.clientId) ? 1 : lastGood === null ? 2 : 3
     out.push({
@@ -1197,6 +1219,7 @@ export type VatRefusal = 'insolvent' | 'not_found'
 
 /** HMRC's codes for an insolvent trader, on the VAT obligations (apis/vat.ts maps both to `insolvent`). */
 const INSOLVENT_CODES: ReadonlySet<string> = new Set(['RULE_INSOLVENT_TRADER', 'INSOLVENT_TRADER'])
+const INSOLVENT_CODES_SQL = [...INSOLVENT_CODES].map((c) => `'${c}'`).join(', ')
 
 /** Each refusal's issue: its kind, how bad, and what a person reads (07 §27.4); no VRN, period key or body. */
 export const REFUSAL_ISSUES: Readonly<Record<VatRefusal, { kind: string; severity: IssueSeverity; title: string; detail: string }>> = {
