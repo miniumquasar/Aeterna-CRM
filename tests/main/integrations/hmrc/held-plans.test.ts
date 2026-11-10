@@ -18,6 +18,8 @@ import { raiseIssue, resolveIssue } from '../../../../src/main/access/issues'
 import type { Db } from '../../../../src/main/db/connection'
 import { CHANGES_HELD_KIND, SYNC_FINISHED_KIND, clientHeldSubject, notifyHeldPlan, notifySyncRun } from '../../../../src/main/integrations/hmrc/notices'
 import { closeRun, getRun, lastGoodSync, noSteps, noTotals, openRun, recordHeldPlan, writeClientResult, type HeldPlanTrigger } from '../../../../src/main/integrations/hmrc/sync/ledger'
+import { reconciliationReport } from '../../../../src/main/integrations/hmrc/sync/report'
+import { catchUpAtStart } from '../../../../src/main/integrations/hmrc/sync/schedule'
 import { PARSER_VERSION } from '../../../../src/main/integrations/hmrc/sync/store'
 import type { HeldDeadlinePlan } from '../../../../src/main/records/compliance'
 import { addClient, createTestDb } from '../../../helpers/db'
@@ -132,6 +134,44 @@ describe('recordHeldPlan', () => {
     record('client_change')
     expect(lastGoodSync(db, 'sandbox', clientId)).toBeNull()
     expect(openRun(db, { environment: 'sandbox', trigger: 'daily', pcName: 'PC-1', appVersion: '1.2.3', now })).not.toBeNull()
+  })
+})
+
+/** A look of the sync's own that started `minutesAgo` before `now` and ended a minute later with `outcome`. */
+const look = (minutesAgo: number, outcome: 'completed' | 'interrupted'): number => {
+  const started = new Date(now.getTime() - minutesAgo * 60_000)
+  const runId = openRun(db, { environment: 'sandbox', trigger: 'daily', pcName: 'PC-1', appVersion: '1.2.3', now: started })!.runId
+  writeClientResult(db, { runId, environment: 'sandbox', clientId, service: 'MTD-VAT', outcome: 'unchanged', calls: 3, obligationsSeen: 2 })
+  closeRun(db, runId, { outcome, totals: { ...noTotals(), clientsDue: 1, clientsDone: 1 } }, new Date(started.getTime() + 60_000))
+  return runId
+}
+
+describe('a held plan is not the latest look (P8.61e)', () => {
+  it('the report of the latest look stays on the look after a plan held for a client edit', () => {
+    const lookId = look(30, 'completed')
+    const heldId = record('client_change')
+    expect(reconciliationReport(db, null, now)).toMatchObject({ runId: lookId })
+    // Asked for by its run id, the held plan's run is still shown.
+    expect(reconciliationReport(db, heldId, now)).toMatchObject({ runId: heldId })
+  })
+
+  it('a held plan has no report of its own as the latest when no look has run', () => {
+    record('six_hourly_check')
+    expect(reconciliationReport(db, null, now)).toBeNull()
+  })
+
+  it('an interrupted look followed by a held plan still catches up at start', () => {
+    // A completed look within the hour: only the interruption makes it catch up.
+    look(40, 'completed')
+    look(20, 'interrupted')
+    record('six_hourly_check')
+    expect(catchUpAtStart(db, 'sandbox', now)).toBe(true)
+  })
+
+  it('a completed look within the hour followed by a held plan does not catch up', () => {
+    look(30, 'completed')
+    record('client_change')
+    expect(catchUpAtStart(db, 'sandbox', now)).toBe(false)
   })
 })
 

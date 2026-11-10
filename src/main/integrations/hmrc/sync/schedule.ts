@@ -68,7 +68,7 @@ import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import type { Db } from '../../../db/connection'
 import type { HmrcEnvironment } from '../config'
 import { notifyLookEnded } from '../notices'
-import { lastCompletedRun, lastGoodSyncs } from './ledger'
+import { lastCompletedRun, lastGoodSyncs, SYNC_TRIGGERS } from './ledger'
 import { dueClients, type LookInput, type LookResult } from './service'
 
 /** The job's name in src/main/jobs.ts. */
@@ -154,11 +154,11 @@ export function firstLookDelayMs(deviceId: string): number {
   return FIRST_LOOK_BASE_MS + (n % (FIRST_LOOK_SPREAD_MS / 1000 + 1)) * 1000
 }
 
-/** Whether the first look after start takes everything over an hour old: the last completed look is over an hour old (or none), or the latest look was interrupted or left running. */
+/** Whether the first look after start takes everything over an hour old: the last completed look is over an hour old (or none), or the latest look was interrupted or left running. A plan held for another trigger is not a look (P8.61e). */
 export function catchUpAtStart(db: Db, environment: HmrcEnvironment, now: Date): boolean {
-  const latest = db.prepare(`SELECT outcome FROM hmrc_sync_runs WHERE environment = ? ORDER BY started_at DESC, id DESC LIMIT 1`).get(environment) as
-    | { outcome: string }
-    | undefined
+  const latest = db
+    .prepare(`SELECT outcome FROM hmrc_sync_runs WHERE environment = ? AND trigger_kind IN (${SYNC_TRIGGERS.map(() => '?').join(', ')}) ORDER BY started_at DESC, id DESC LIMIT 1`)
+    .get(environment, ...SYNC_TRIGGERS) as { outcome: string } | undefined
   if (latest && (latest.outcome === 'interrupted' || latest.outcome === 'running')) return true
   const done = lastCompletedRun(db, environment)
   if (!done) return true

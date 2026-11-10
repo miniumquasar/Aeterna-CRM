@@ -63,7 +63,7 @@ import { deadlineCoverage, hmrcIssuePrefix, type CoverageLine, type CoverageOrig
 import type { HmrcEnvironment } from '../config'
 import { currentEnvironment } from '../settings'
 import { hmrcDeadlineFacts, type FactOptions } from './facts'
-import { getRun, noSteps, type ClientOutcome, type DiffEntry, type RunOutcome, type StepCounts, type StopReason } from './ledger'
+import { getRun, noSteps, SYNC_TRIGGERS, type ClientOutcome, type DiffEntry, type RunOutcome, type StepCounts, type StopReason } from './ledger'
 import type { HmrcService } from './store'
 
 /** The counts a run and its client rows carry, in the order the report gives them. */
@@ -402,9 +402,13 @@ export function statusLine(r: { synced: number; due: number; at: string; counts:
   )
 }
 
-/** The environment's latest look that is no longer running, or null. */
+/** The environment's latest look of the sync's own that is no longer running, or null; a plan held for another trigger is not a look (P8.61e). */
 function latestFinishedRun(db: Db, environment: HmrcEnvironment): number | null {
-  const r = db.prepare(`SELECT id FROM hmrc_sync_runs WHERE environment = ? AND outcome <> 'running' ORDER BY started_at DESC, id DESC LIMIT 1`).get(environment) as { id: number } | undefined
+  const r = db
+    .prepare(
+      `SELECT id FROM hmrc_sync_runs WHERE environment = ? AND outcome <> 'running' AND trigger_kind IN (${SYNC_TRIGGERS.map(() => '?').join(', ')}) ORDER BY started_at DESC, id DESC LIMIT 1`
+    )
+    .get(environment, ...SYNC_TRIGGERS) as { id: number } | undefined
   return r?.id ?? null
 }
 
