@@ -76,7 +76,8 @@ import { NOTE_MAX } from '@main/integrations/hmrc/sync/shadow'
 import { raiseIssue } from '@main/access/issues'
 import { clientSecret, currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
-import { configureHmrcHandlers, ITSA_IN_YEAR_DISCLAIMER, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
+import { startJobs, stopJobs } from '@main/jobs'
+import { configureHmrcHandlers, hmrcSyncSchedule, ITSA_IN_YEAR_DISCLAIMER, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
 import { SEALED } from '@main/records/clients'
 import { encryptField } from '@main/security/field-crypto'
 import { isReadOnly } from '@main/licence/gate'
@@ -1396,6 +1397,24 @@ describe('the hmrcVat and hmrcPay channels while read-only (07 §30.7, OD-37)', 
     expect(await k.ipc.ok('hmrcVat.client', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, obligations: [{ id: k.obligationId }] })
     expect(await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, periods: [{ obligationId: k.obligationId }] })
     expect(await k.ipc.ok('hmrcPay.journeys', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, journeys: [{ id: k.journeyId }] })
+  })
+})
+
+describe('the running sync schedule reads Pay now journeys left in progress (P8.60ca; 07 §25.1, §26.4)', () => {
+  it('records HMRC’s status of a journey whose tab was closed', async () => {
+    const k = vatPractice(null)
+    startJobs({ db: k.db, log: k.ipc.log, now: () => k.clock.now, emit: () => undefined })
+    try {
+      const s = hmrcSyncSchedule()
+      expect(s).not.toBeNull()
+      await s?.tick()
+    } finally {
+      stopJobs()
+    }
+    const row = k.db.prepare('SELECT status, status_checked_at FROM hmrc_payment_journeys WHERE id = ?').get(k.journeyId) as { status: string; status_checked_at: string | null }
+    // The job's schedule keeps the wall clock; what matters is that HMRC was asked and its answer recorded.
+    expect(row.status).toBe('InProgress')
+    expect(row.status_checked_at).not.toBeNull()
   })
 })
 

@@ -1527,6 +1527,8 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
     readOnly: isReadOnly,
     now,
     log,
+    // Each scheduled look also reads the Pay now journeys left in progress (P8.60c, P8.60ca; 07 §25.1, §26.4).
+    payments: (d, environment) => payDeps(d, environment, now),
     look:
       wiring.syncLook ??
       ((d, environment, input) =>
