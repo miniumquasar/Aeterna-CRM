@@ -21,6 +21,7 @@ import { DEADLINE_KIND_INFO, type DeadlineKind } from '@shared/domain/deadlines'
 import { vatPrompts, type VatPrompt, type VatPromptLiability, type VatPromptObligation } from '@shared/domain/hmrc/hints'
 import { completeSubject, notify } from '../../access/notify'
 import type { Db } from '../../db/connection'
+import type { HmrcConnectionsRow } from '../../db/schema.generated'
 import type { HmrcAuthorisationApplied } from '../../references'
 import type { AgentService, AgentType, InvitationStatus } from './apis/agent-authorisation'
 import { HMRC_APIS, type HmrcApi, type HmrcEnvironment } from './config'
@@ -501,12 +502,13 @@ export function grantWarning(daysLeft: number): (typeof GRANT_WARNING_DAYS)[numb
   return daysLeft <= 7 ? 7 : daysLeft <= 30 ? 30 : 60
 }
 
-interface ConnectionRow {
-  id: number
-  arn: string
-  status: 'connected' | 'needs_reconnect' | 'disconnected'
-  grantedAt: string
-  grantExpiresAt: string
+/** A connection as notifyReconnect reads it: its columns under their camelCase aliases, the status narrowed to its values. */
+type ConnectionRow = {
+  id: HmrcConnectionsRow['id']
+  arn: HmrcConnectionsRow['arn']
+  status: HmrcConnectionsRow['status'] & ('connected' | 'needs_reconnect' | 'disconnected')
+  grantedAt: HmrcConnectionsRow['granted_at']
+  grantExpiresAt: HmrcConnectionsRow['grant_expires_at']
 }
 
 export interface ReconnectRun {
