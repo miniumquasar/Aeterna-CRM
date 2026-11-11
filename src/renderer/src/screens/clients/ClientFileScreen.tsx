@@ -3,7 +3,10 @@
  * looks after them and their partner, the key references with copy buttons
  * (sealed ones masked until shown) and quick actions — then the tabs every
  * domain fills (clientFileTabs.ts). A client that isn't there, or isn't the
- * person's, says so calmly; the tabs stay, each saying the same.
+ * person's, says so calmly; the tabs stay, each saying the same. The route's
+ * `edit` param opens the edit dialog at that group on arrival (the HMRC
+ * tab's **Open the client's details** sends `edit: 'references'`, where the
+ * VAT number is); closing the dialog takes the param out of the route.
  */
 import { Suspense, useState } from 'react'
 import { ArrowLeft, FolderOpen, ListPlus, Mail, Pencil, Phone, TriangleAlert, UserCog } from 'lucide-react'
@@ -12,6 +15,7 @@ import { companyStatusLabel, companyStatusNeedsLook } from '@shared/domain/clien
 import { formatAccountsOfficeReference, formatUtr, formatVatNumber } from '@shared/domain/references'
 import { roleAtLeast } from '@shared/domain/roles'
 import { GlassBadge, GlassButton, GlassPanel, Loading, PageHeader, Skeleton, Tabs } from '@renderer/components/ui'
+import { useReadOnly } from '@renderer/components/licence/useLicence'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { ApiCallError, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
@@ -23,6 +27,7 @@ import { ClientEditDialog } from './ClientEditDialog'
 import { KeyReference, PersonChip, SealedReference, StatusBadge } from './kit/ui'
 
 type EditAt = 'details' | 'references' | 'contact' | 'practice'
+const EDIT_AT: readonly EditAt[] = ['details', 'references', 'contact', 'practice']
 
 export default function ClientFileScreen({ params }: ScreenProps): JSX.Element {
   const actor = useActor()
@@ -31,6 +36,17 @@ export default function ClientFileScreen({ params }: ScreenProps): JSX.Element {
   const current = tabs.find((t) => t.id === params.tab) ?? tabs[0]
   const client = useApiQuery('clients.get', { id: clientId ?? 0 }, { enabled: clientId !== null })
   const [editing, setEditing] = useState<EditAt | null>(null)
+  const readOnly = useReadOnly().readOnly
+  // The route can ask for the edit dialog; while read-only it gets what Edit gives, which is nothing.
+  const asked = readOnly ? null : (EDIT_AT.find((g) => g === params.edit) ?? null)
+  const openAt = editing ?? asked
+  const closeEdit = (): void => {
+    setEditing(null)
+    if (params.edit === undefined) return
+    // Out of the route, replaced, so Back doesn't reopen the dialog.
+    const { edit: _edit, ...rest } = params
+    navigate('clientFile', rest, { replace: true })
+  }
   const back = (
     <GlassButton variant="ghost" icon={ArrowLeft} onClick={() => navigate('clients')}>
       All clients
@@ -124,7 +140,7 @@ export default function ClientFileScreen({ params }: ScreenProps): JSX.Element {
           <Tab clientId={clientId} />
         </Suspense>
       </Tabs>
-      {editing && c && <ClientEditDialog client={c} startAt={editing} onClose={() => setEditing(null)} />}
+      {openAt && c && <ClientEditDialog client={c} startAt={openAt} onClose={closeEdit} />}
     </>
   )
 }

@@ -193,6 +193,34 @@ describe('the client file', () => {
     expect(await screen.findByText('No services yet')).toBeTruthy()
   })
 
+  it('opens the edit dialog at the group the route asks for, and takes the ask out of the route on closing', async () => {
+    installBridge({
+      'clients.get': () => ok(client()),
+      'clients.services': () => ok([]),
+      'clients.contacts': () => ok([]),
+      'clients.registers': () => ok({ payroll: [], pensions: [], sa: null, incomeSources: [], links: [], otherNames: [], members: [] })
+    })
+    /** Draws the client file from the route, as the app does. */
+    function Routed(): JSX.Element {
+      return <ClientFileScreen params={useRouter((s) => s.location.params)} />
+    }
+    useRouter.getState().navigate('clients')
+    useRouter.getState().navigate('clientFile', { clientId: 1, edit: 'references' })
+    const user = userEvent.setup()
+    renderWithApp(<Routed />)
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByRole('textbox', { name: /^VAT number/ })).toBeTruthy()
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(useRouter.getState().location).toEqual({ id: 'clientFile', params: { clientId: 1 } })
+    // Replaced, not pushed: Back goes to the client list, not to the ask.
+    expect(useRouter.getState().back).toHaveLength(2)
+
+    useRouter.getState().navigate('clientFile', { clientId: 1, edit: 'nowhere' }, { replace: true })
+    await screen.findByRole('heading', { level: 1, name: 'Alder Bakeries Ltd' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('says calmly when the client isn’t there, keeping the tabs', async () => {
     installBridge({ 'clients.get': () => refuse('not_found', 'That client no longer exists.') })
     renderWithApp(<ClientFileScreen params={{ clientId: 9 }} />)
