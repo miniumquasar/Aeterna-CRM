@@ -7,7 +7,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { CircleAlert, CircleCheck, KeyRound, LockKeyhole, ShieldOff, Timer, UserX } from 'lucide-react'
-import { IDLE_CHOICES, MIN_PASSWORD_LENGTH, idleLabel, passwordProblem, type Account, type SignInEvent, type SignInOutcome } from '@shared/contracts/auth'
+import { IDLE_CHOICES, MIN_PASSWORD_LENGTH, idleLabel, passwordProblem, signInFailureLabel, signInFailureNote, type Account, type SignInEvent, type SignInOutcome } from '@shared/contracts/auth'
 import { ROLE_LABELS } from '@shared/domain/roles'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Avatar, Field, GlassBadge, GlassButton, Loading, LoadProblem, Select, toast } from '@renderer/components/ui'
@@ -172,6 +172,7 @@ function IdleChoice({ account }: { account: Account }): JSX.Element {
   )
 }
 
+/** The words for an outcome with no label of its own in the auth contract; a wrong password or code takes `signInFailureLabel`'s (OD-75 (b)). */
 const OUTCOME: Record<SignInOutcome, { label: string; icon: typeof CircleCheck; tone: string }> = {
   success: { label: 'Signed in', icon: CircleCheck, tone: 'text-success' },
   wrong_password: { label: 'Wrong password', icon: CircleAlert, tone: 'text-warning' },
@@ -190,12 +191,13 @@ function RecentSignIns({ events }: { events: SignInEvent[] }): JSX.Element {
           {events.map((e) => {
             const o = OUTCOME[e.outcome]
             const Icon = o.icon
+            const note = signInFailureNote(e.outcome, e.detail)
             return (
               <li key={e.id} className="flex items-start gap-3 px-4 py-2.5">
                 <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${o.tone}`} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium text-fg">{o.label}</p>
-                  {e.detail && <p className="text-xs text-fg-muted">{e.detail}</p>}
+                  <p className="text-[13px] font-medium text-fg">{signInFailureLabel(e.outcome, e.detail) ?? o.label}</p>
+                  {note && <p className="text-xs text-fg-muted first-letter:uppercase">{note}</p>}
                 </div>
                 <span className="shrink-0 text-xs text-fg-subtle" title={formatDateTime(e.at)}>
                   {formatRelative(e.at)}
