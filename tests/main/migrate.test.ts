@@ -17,6 +17,10 @@ import {
 } from "@main/db/migrations/0700_aml/0703_instant_shape";
 import { RANGE_0800_0999_INSTANTS } from "@main/db/migrations/0900_references/0902_instant_shape";
 import { RANGE_1000_1199_INSTANTS } from "@main/db/migrations/1100_insights/1103_instant_shape";
+import {
+  RANGE_1200_1299_GIVEN_INSTANTS,
+  RANGE_1200_1299_INSTANTS,
+} from "@main/db/migrations/1200_integrations/1233_instant_shape";
 import { createMemoryLogger } from "@main/app/logger";
 
 const tables = (db: ReturnType<typeof openMemoryDatabase>): string[] =>
@@ -1081,6 +1085,199 @@ describe("the shape of new instants in import and insights", () => {
       fresh.lines.filter((l) => l.includes("Migration 1103_instant_shape:")),
     ).toEqual([
       expect.stringMatching(/ INFO Migration 1103_instant_shape: 0 existing row\(s\)/),
+    ]);
+  });
+});
+
+/**
+ * OD-9, GAP-SC-06: 1233_instant_shape gives every table of integrations
+ * (1200–1299) the triggers instantTriggers() writes, for every instant the app
+ * writes itself; the three Companies House and HMRC give are stored as given.
+ * The rows already there are left alone.
+ */
+describe("the shape of new instants in integrations", () => {
+  const REFUSED = /must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ/;
+  const GOOD = "2026-10-20T15:36:18.992Z";
+  const BAD = [
+    "2026-10-20",
+    "2026-10-20T15:36:18.992",
+    "2026-10-20T15:36:18Z",
+    "2026-13-01T00:00:00.000Z",
+    "yesterday",
+  ];
+  const upTo = (id: string): typeof MIGRATIONS =>
+    MIGRATIONS.filter((m) => compareMigrationIds(m.id, id) <= 0);
+  type Db = ReturnType<typeof openMemoryDatabase>;
+  const instantColumns = (db: Db, table: string): string[] =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>)
+      .map((c) => c.name)
+      .filter((n) => n.endsWith("_at"));
+  const tableNames = (db: Db): string[] =>
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .pluck()
+      .all() as string[];
+  const pair = (db: Db, table: string): Array<{ name: string; sql: string }> =>
+    db
+      .prepare(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? AND name GLOB '*_instant_*' ORDER BY name",
+      )
+      .all(table) as Array<{ name: string; sql: string }>;
+  /** A made-up company's last check. */
+  const state = (db: Db, number: string, checkedAt: string) =>
+    db
+      .prepare("INSERT INTO ch_company_state (company_number, company_name, checked_at) VALUES (?, 'Made-up Ltd', ?)")
+      .run(number, checkedAt);
+  const change = (db: Db, key: string, foundAt: string, publishedAt: string | null = null) =>
+    db
+      .prepare(
+        "INSERT INTO ch_changes (company_number, source, category, summary, change_key, published_at, found_at) VALUES ('00000001', 'stream', 'other', 'Made-up change', ?, ?, ?)",
+      )
+      .run(key, publishedAt, foundAt);
+  const run = (db: Db, startedAt: string) =>
+    db
+      .prepare(
+        "INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, rules_version, parser_version, app_version) VALUES ('sandbox', 'daily', 'MADE-UP-PC', ?, ?, '1', '1', '0.0.0')",
+      )
+      .run(startedAt, startedAt);
+
+  it("names every *_at column of every table the range makes and gives each both triggers", () => {
+    const before = openMemoryDatabase();
+    migrate(before, upTo("1199_end"));
+    const older = new Set(tableNames(before));
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    const made = tableNames(db).filter(
+      (t) => !older.has(t) && instantColumns(db, t).length > 0,
+    );
+    expect(Object.keys(RANGE_1200_1299_INSTANTS).sort()).toEqual(made);
+    // The range adds no instant to a lower range's table.
+    const grown = [...older].filter(
+      (t) => instantColumns(db, t).join() !== instantColumns(before, t).join(),
+    );
+    expect(grown).toEqual([]);
+    for (const table of made) {
+      const given = RANGE_1200_1299_GIVEN_INSTANTS[table] ?? [];
+      const columns = instantColumns(db, table).filter((c) => !given.includes(c));
+      expect(RANGE_1200_1299_INSTANTS[table], table).toEqual(columns);
+      for (const c of given) expect(instantColumns(db, table), table).toContain(c);
+      const own = pair(db, table);
+      expect(own.map((t) => t.name)).toEqual([
+        `${table}_instant_insert`,
+        `${table}_instant_update`,
+      ]);
+      expect(own[1].sql).toContain(`BEFORE UPDATE OF ${columns.join(", ")} ON ${table}`);
+      for (const c of given)
+        for (const t of own) expect(t.sql, `${table}.${c}`).not.toContain(`NEW.${c}`);
+    }
+    expect(Object.keys(RANGE_1200_1299_GIVEN_INSTANTS).sort()).toEqual([
+      "ch_changes",
+      "itsa_calculations",
+      "vat_returns",
+    ]);
+  });
+
+  it("refuses a badly shaped instant on insert, in integrations, and takes a good one or NULL", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    for (const bad of BAD) {
+      expect(() => state(db, "00000001", bad), bad).toThrow(REFUSED);
+      expect(() => change(db, `bad-${bad}`, bad), bad).toThrow(REFUSED);
+      expect(() => run(db, bad), bad).toThrow(REFUSED);
+    }
+    state(db, "00000001", GOOD);
+    change(db, "good", GOOD);
+    const id = Number(run(db, GOOD).lastInsertRowid);
+    // A run still going has no finished_at: NULL is taken, and the NOW default is itself the stored shape.
+    expect(
+      db.prepare("SELECT finished_at FROM hmrc_sync_runs WHERE id = ?").pluck().get(id),
+    ).toBeNull();
+    expect(db.prepare("SELECT created_at FROM ch_company_state").pluck().get()).toMatch(
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/,
+    );
+  });
+
+  it("takes the instants Companies House and HMRC give as they are", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    change(db, "stream-1", GOOD, "2017-03-02T16:05:33");
+    expect(db.prepare("SELECT published_at FROM ch_changes").pluck().get()).toBe(
+      "2017-03-02T16:05:33",
+    );
+    db.prepare("UPDATE ch_changes SET published_at = '2017-03-02T16:05:34Z'").run();
+    expect(db.prepare("SELECT published_at FROM ch_changes").pluck().get()).toBe(
+      "2017-03-02T16:05:34Z",
+    );
+  });
+
+  it("refuses changing an instant to a badly shaped one", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    state(db, "00000001", GOOD);
+    const id = Number(run(db, GOOD).lastInsertRowid);
+    for (const bad of BAD) {
+      expect(
+        () => db.prepare("UPDATE ch_company_state SET checked_at = ?").run(bad),
+        bad,
+      ).toThrow(REFUSED);
+      expect(
+        () =>
+          db
+            .prepare("UPDATE hmrc_sync_runs SET outcome = 'completed', finished_at = ? WHERE id = ?")
+            .run(bad, id),
+        bad,
+      ).toThrow(REFUSED);
+    }
+    const later = "2026-10-20T15:40:00.000Z";
+    db.prepare("UPDATE ch_company_state SET checked_at = ?").run(later);
+    db.prepare("UPDATE hmrc_sync_runs SET outcome = 'completed', finished_at = ? WHERE id = ?").run(
+      later,
+      id,
+    );
+    expect(db.prepare("SELECT checked_at FROM ch_company_state").pluck().get()).toBe(later);
+    expect(db.prepare("SELECT finished_at FROM hmrc_sync_runs").pluck().get()).toBe(later);
+  });
+
+  it("leaves instants already written alone, and checks only the ones an update changes", () => {
+    const db = openMemoryDatabase();
+    migrate(db, upTo("1232_itsa_biss"));
+    state(db, "00000001", "2026-10-20");
+    change(db, "old", "2026-10-20 15:36:18");
+    const log = createMemoryLogger();
+    migrate(db, MIGRATIONS, log);
+    expect(
+      log.lines.filter((l) => l.includes("Migration 1233_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(
+        / WARN Migration 1233_instant_shape: 2 existing row\(s\) .* left as they are/,
+      ),
+    ]);
+    expect(db.prepare("SELECT checked_at FROM ch_company_state").pluck().get()).toBe(
+      "2026-10-20",
+    );
+    expect(db.prepare("SELECT found_at FROM ch_changes").pluck().get()).toBe(
+      "2026-10-20 15:36:18",
+    );
+
+    // A change to other columns, or to another instant, leaves the old value alone.
+    db.prepare("UPDATE ch_company_state SET problem = 'Made-up problem'").run();
+    db.prepare("UPDATE ch_company_state SET updated_at = ?").run(GOOD);
+    expect(
+      db.prepare("SELECT problem, checked_at FROM ch_company_state").get(),
+    ).toEqual({ problem: "Made-up problem", checked_at: "2026-10-20" });
+    // Changing one to another bad shape is refused; to a good one, taken.
+    expect(() =>
+      db.prepare("UPDATE ch_changes SET found_at = '2026-10-21'").run(),
+    ).toThrow(REFUSED);
+    db.prepare("UPDATE ch_changes SET found_at = ?").run(GOOD);
+    expect(db.prepare("SELECT found_at FROM ch_changes").pluck().get()).toBe(GOOD);
+
+    const fresh = createMemoryLogger();
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh);
+    expect(
+      fresh.lines.filter((l) => l.includes("Migration 1233_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(/ INFO Migration 1233_instant_shape: 0 existing row\(s\)/),
     ]);
   });
 });
