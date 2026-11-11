@@ -10,8 +10,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-/** The count at the commit that landed P1.29. Lower it, never raise it. */
-const BASELINE = 68
+/** 68 when P1.29 landed; 66 after P1.30. Lower it, never raise it. */
+const BASELINE = 66
 
 const ROOT = join(__dirname, '..', '..')
 const SRC = join(ROOT, 'src', 'main')

@@ -39,38 +39,31 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { assertClientAccess, seesAllClients } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { TasksRow } from '../../db/schema.generated'
 import { wordsMatchSql } from '../../db/sql'
 import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
 import { CLIENT_COLUMNS, activePerson, changedWords, has, idList, insertRow, limitOf, onlyChanged, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
 
-interface TaskDbRow extends Omit<ClientColumns, 'client_id'> {
-  id: number
-  client_id: number | null
-  deadline_id: number | null
-  title: string
-  notes: string | null
-  assignee_id: number | null
-  due_date: string | null
-  priority: TaskPriority
-  status: TaskStatus
-  done_at: string | null
-  done_by: number | null
-  created_at: string
-  updated_at: string
-  created_by: number | null
-  updated_by: number | null
-  assignee_name: string | null
-  done_by_name: string | null
-  created_by_name: string | null
-  d_kind: DeadlineKind | null
-  d_period_end: string | null
-  d_period_start: string | null
-  d_tax_year: string | null
-  d_title: string | null
-  d_due_date: string | null
-  d_status: DeadlineStatus | null
-}
+/** A task as SELECT_TASK reads it: its own columns, its client's, the joined people's names and its deadline's. */
+type TaskDbRow = Pick<
+  TasksRow,
+  'id' | 'client_id' | 'deadline_id' | 'title' | 'notes' | 'assignee_id' | 'due_date' | 'done_at' | 'done_by' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'
+> &
+  Omit<ClientColumns, 'client_id'> & {
+    priority: TaskPriority
+    status: TaskStatus
+    assignee_name: string | null
+    done_by_name: string | null
+    created_by_name: string | null
+    d_kind: DeadlineKind | null
+    d_period_end: string | null
+    d_period_start: string | null
+    d_tax_year: string | null
+    d_title: string | null
+    d_due_date: string | null
+    d_status: DeadlineStatus | null
+  }
 
 /** A task with its client, the person it is with, who closed and who added it, and its deadline: `t`, `c`, `a`, `b`, `cr` and `d`. */
 const FROM_TASK = `

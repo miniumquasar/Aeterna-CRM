@@ -15,30 +15,23 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess, clientScopeSql, requirePartnerToDelete } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { WipEntriesRow } from '../../db/schema.generated'
 import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalBoolean, optionalInteger, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
 import { CLIENT_COLUMNS, activePerson, changedWords, dateRange, has, idList, insertRow, limitOf, onlyChanged, optionalWholeNumber, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
 
-export interface WipDbRow extends ClientColumns {
-  id: number
-  client_id: number
-  entry_date: string
-  kind: WipKind
-  description: string
-  service: string | null
-  minutes: number | null
-  rate_pence: number | null
-  value_pence: number
-  billable: number
-  person_id: number | null
-  invoice_id: number | null
-  created_at: string
-  updated_at: string
-  person_name: string | null
-  invoice_number: string | null
-  invoice_status: 'draft' | 'open' | 'paid' | 'cancelled' | null
-}
+/** An entry as SELECT_WIP reads it: its own columns, its client's and the joined person and invoice. */
+export type WipDbRow = Pick<
+  WipEntriesRow,
+  'id' | 'client_id' | 'entry_date' | 'description' | 'service' | 'minutes' | 'rate_pence' | 'value_pence' | 'billable' | 'person_id' | 'invoice_id' | 'created_at' | 'updated_at'
+> &
+  ClientColumns & {
+    kind: WipKind
+    person_name: string | null
+    invoice_number: string | null
+    invoice_status: 'draft' | 'open' | 'paid' | 'cancelled' | null
+  }
 
 /** An entry with its client, the person who did it and the invoice it is on: `w`, `c`, `p` and `i`. */
 const FROM_WIP = `
