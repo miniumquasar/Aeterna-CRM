@@ -22,6 +22,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
+    setupFiles: ['tests/helpers/renderer-setup.ts'],
     restoreMocks: true,
     testTimeout: 20_000,
     hookTimeout: 20_000
