@@ -1733,7 +1733,7 @@ describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 0
 
 // ── HMRC's suggestions, the identity and the shared VAT number (P8.62b) ──────
 
-const HMRC_SYNC: Channel[] = ['hmrcSync.identity', 'hmrcSync.suggestions', 'hmrcSync.applySuggestion', 'hmrcSync.confirmIdentity', 'hmrcSync.chooseVatFiler']
+const HMRC_SYNC: Channel[] = ['hmrcSync.identity', 'hmrcSync.checkIdentityChange', 'hmrcSync.suggestions', 'hmrcSync.applySuggestion', 'hmrcSync.confirmIdentity', 'hmrcSync.chooseVatFiler']
 /**
  * The sync's own channels (C10.13b, P8.63b; 07 §33): Settings → HMRC's Sync
  * and Coverage and the client file's refresh. Their handlers are tested in
@@ -1809,6 +1809,8 @@ function syncInput(channel: Channel, k: SyncKit): never {
     case 'hmrcSync.suggestions':
     case 'hmrcSync.chooseVatFiler':
       return { clientId: k.clientId } as never
+    case 'hmrcSync.checkIdentityChange':
+      return { clientId: k.clientId, vatNumber: SYNC_VRN, name: 'Alder Bakeries Ltd', tradingName: null, vatRegisteredOn: null } as never
     case 'hmrcSync.confirmIdentity':
       return { clientId: k.clientId, businessName: HMRC_BUSINESS } as never
     case 'hmrcSync.applySuggestion':
@@ -1836,7 +1838,7 @@ async function syncAnswer(o: { role: Role; assignedTo: Role | null; channel: Cha
 }
 
 /** The channels a member of staff uses on their own clients, and the two a manager's or a partner's. */
-const SYNC_STAFF_WORK: Channel[] = ['hmrcSync.identity', 'hmrcSync.suggestions', 'hmrcSync.applySuggestion']
+const SYNC_STAFF_WORK: Channel[] = ['hmrcSync.identity', 'hmrcSync.checkIdentityChange', 'hmrcSync.suggestions', 'hmrcSync.applySuggestion']
 const SYNC_DECISIONS: Channel[] = ['hmrcSync.confirmIdentity', 'hmrcSync.chooseVatFiler']
 
 describe('who may use the hmrcSync channels (P8.62b; 07 §30.7, OD-36, OD-49)', () => {
@@ -1844,7 +1846,7 @@ describe('who may use the hmrcSync channels (P8.62b; 07 §30.7, OD-36, OD-49)', 
     expect(HMRC_SYNC.filter((c) => SYNC_OWN.includes(c))).toEqual([])
     expect([...HMRC_SYNC].sort()).toEqual((Object.keys(hmrcChannels).filter((c) => c.startsWith('hmrcSync.') && !SYNC_OWN.includes(c)) as Channel[]).sort())
     expect([...SYNC_STAFF_WORK, ...SYNC_DECISIONS].sort()).toEqual([...HMRC_SYNC].sort())
-    expect(HMRC_SYNC.filter((c) => CHANNELS[c].kind === 'read').sort()).toEqual(['hmrcSync.identity', 'hmrcSync.suggestions'])
+    expect(HMRC_SYNC.filter((c) => CHANNELS[c].kind === 'read').sort()).toEqual(['hmrcSync.checkIdentityChange', 'hmrcSync.identity', 'hmrcSync.suggestions'])
   })
 
   it('serves staff on their own clients, without the password asked for again, and sends nothing to HMRC', async () => {
@@ -2077,11 +2079,100 @@ describe('the warning, the possible matches and the recommended action on the cl
   })
 })
 
+describe('an edit checked against the practice’s data before it is saved (P8.62o; OD-78, the owner’s addition; 07 §27.1, §28, §30.7)', () => {
+  const OTHER_VRN = '500000005'
+  const edit = (k: SyncKit, o: Record<string, unknown> = {}) => ({ clientId: k.clientId, vatNumber: SYNC_VRN, name: 'Alder Bakeries Ltd', tradingName: null, vatRegisteredOn: '2019-04-01', ...o })
+  const silent = (answer: unknown, ...numbers: string[]): void => {
+    for (const n of numbers) expect(JSON.stringify(answer)).not.toContain(n)
+  }
+
+  it('answers an edit that fits with the facts and nothing to warn of, writes nothing and never sends the VAT number back', async () => {
+    const k = syncPractice('staff')
+    k.signIn('staff')
+    sentTo = []
+    const before = { record: clientRecord(k), audit: k.ipc.auditCount() }
+    const r = await k.ipc.ok('hmrcSync.checkIdentityChange', edit(k, { vatNumber: `GB ${SYNC_VRN.slice(0, 3)} ${SYNC_VRN.slice(3)}` }))
+    expect(r).toMatchObject({ clientId: k.clientId, vatNumberChanged: false, hmrcRecord: 'fits', warning: null, possibleMatches: [], otherPossibleMatches: 0 })
+    expect(r.facts.map((f) => f.id)).toEqual(['name', 'registrationDate', 'postcode', 'authorisation'])
+    expect(r.facts[0]).toMatchObject({ record: 'Alder Bakeries Ltd', hmrc: HMRC_BUSINESS, agreement: 'match' })
+    expect(typeof r.recommended.sentence).toBe('string')
+    expect(Object.keys(r).sort()).toEqual(['clientId', 'facts', 'hmrcRecord', 'otherPossibleMatches', 'possibleMatches', 'recommended', 'vatNumberChanged', 'warning'])
+    silent(r, SYNC_VRN)
+    expect({ record: clientRecord(k), audit: k.ipc.auditCount() }).toEqual(before)
+    expect(sentTo).toEqual([])
+
+    // The edited values are the ones compared, not the stored ones.
+    const moved = await k.ipc.ok('hmrcSync.checkIdentityChange', edit(k, { name: 'Elm Carpentry Ltd', vatRegisteredOn: '2020-01-01' }))
+    expect(moved.hmrcRecord).toBe('differs')
+    expect(moved.facts.find((f) => f.id === 'registrationDate')).toMatchObject({ agreement: 'differs' })
+    expect(moved.warning).not.toBeNull()
+    silent(moved, SYNC_VRN)
+  })
+
+  it('names another client the edited VAT number or name matches, and says what a changed number does', async () => {
+    const k = syncPractice('staff')
+    const birch = addClient(k.db, { name: 'Birch Joinery Ltd', code: 'BIR001' })
+    k.db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(OTHER_VRN, birch)
+    k.signIn('manager')
+
+    const r = await k.ipc.ok('hmrcSync.checkIdentityChange', edit(k, { vatNumber: `GB${OTHER_VRN}` }))
+    expect(r).toMatchObject({ vatNumberChanged: true, hmrcRecord: 'otherNumber', otherPossibleMatches: 0 })
+    expect(r.possibleMatches).toEqual([{ id: birch, name: 'Birch Joinery Ltd (BIR001)', shares: ['vatNumber'], sharesText: 'The same VAT number' }])
+    expect(r.warning).toContain('The VAT number is changing')
+    expect(r.warning).toContain('Birch Joinery Ltd (BIR001)')
+    silent(r, SYNC_VRN, OTHER_VRN)
+
+    const byName = await k.ipc.ok('hmrcSync.checkIdentityChange', edit(k, { name: 'Birch Joinery Limited' }))
+    expect(byName.vatNumberChanged).toBe(false)
+    expect(byName.possibleMatches).toMatchObject([{ id: birch, shares: ['name'] }])
+    expect(clientRecord(k)).toMatchObject({ name: 'Alder Bakeries Ltd', vat_number: SYNC_VRN })
+  })
+
+  it('counts, and never names, a match a member of staff may not open, and refuses them a client that isn’t theirs', async () => {
+    const k = syncPractice('staff')
+    const birch = addClient(k.db, { name: 'Birch Joinery Ltd', code: 'BIR001' })
+    k.db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(OTHER_VRN, birch)
+    k.signIn('staff')
+
+    const own = await k.ipc.ok('hmrcSync.checkIdentityChange', edit(k, { vatNumber: OTHER_VRN }))
+    expect(own).toMatchObject({ possibleMatches: [], otherPossibleMatches: 1 })
+    expect(`${own.warning} ${own.recommended.sentence}`).not.toContain('Birch')
+    expect(own.warning).toContain('another client')
+    silent(own, SYNC_VRN, OTHER_VRN)
+
+    expect(await k.ipc.call('hmrcSync.checkIdentityChange', { ...edit(k), clientId: birch })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+  })
+
+  it('still gives the practice’s own matches for a client with no HMRC relationship', async () => {
+    const k = practice()
+    const elm = addClient(k.db, { name: 'Elm Carpentry Ltd', code: 'ELM001', assignedTo: actorFor('staff').id })
+    const oak = addClient(k.db, { name: 'Oak Flooring Ltd', code: 'OAK001', assignedTo: actorFor('staff').id })
+    k.db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(OTHER_VRN, oak)
+    k.signIn('staff')
+    sentTo = []
+
+    const r = await k.ipc.ok('hmrcSync.checkIdentityChange', { clientId: elm, vatNumber: OTHER_VRN, name: 'Oak Flooring Limited', tradingName: null, vatRegisteredOn: null })
+    expect(r).toMatchObject({ clientId: elm, vatNumberChanged: true, hmrcRecord: 'otherNumber', otherPossibleMatches: 0 })
+    expect(r.possibleMatches).toEqual([{ id: oak, name: 'Oak Flooring Ltd (OAK001)', shares: ['vatNumber', 'name'], sharesText: 'The same VAT number and the same name' }])
+    silent(r, OTHER_VRN)
+
+    // With no VAT number at all the name alone is checked, and HMRC has nothing to compare.
+    const noNumber = await k.ipc.ok('hmrcSync.checkIdentityChange', { clientId: elm, vatNumber: null, name: 'Elm Carpentry Ltd', tradingName: 'Oak Flooring Ltd', vatRegisteredOn: null })
+    expect(noNumber).toMatchObject({ vatNumberChanged: false, hmrcRecord: 'none' })
+    expect(noNumber.possibleMatches).toMatchObject([{ id: oak, shares: ['name'] }])
+    expect(sentTo).toEqual([])
+  })
+})
+
 describe('inputs the hmrcSync channels refuse (P8.62b; 07 §33)', () => {
   const cases: Array<[string, Channel, (k: SyncKit) => unknown, string, string | undefined]> = [
     ['no client', 'hmrcSync.identity', () => ({}), 'invalid', 'clientId'],
     ['a client that isn’t a number', 'hmrcSync.suggestions', () => ({ clientId: 'Alder' }), 'invalid', 'clientId'],
     ['a client that isn’t whole', 'hmrcSync.chooseVatFiler', () => ({ clientId: 1.5 }), 'invalid', 'clientId'],
+    ['no client to check an edit for', 'hmrcSync.checkIdentityChange', () => ({ vatNumber: SYNC_VRN, name: 'Alder Bakeries Ltd' }), 'invalid', 'clientId'],
+    ['an edit with no name', 'hmrcSync.checkIdentityChange', (k) => ({ clientId: k.clientId, vatNumber: SYNC_VRN, name: ' ' }), 'invalid', 'name'],
+    ['an edited VAT number too long to be one', 'hmrcSync.checkIdentityChange', (k) => ({ clientId: k.clientId, vatNumber: '4'.repeat(41), name: 'Alder Bakeries Ltd' }), 'invalid', 'vatNumber'],
+    ['an edited registration date that isn’t a date', 'hmrcSync.checkIdentityChange', (k) => ({ clientId: k.clientId, name: 'Alder Bakeries Ltd', vatRegisteredOn: '2019-02-30' }), 'invalid', 'vatRegisteredOn'],
     ['no client to confirm', 'hmrcSync.confirmIdentity', () => ({ businessName: HMRC_BUSINESS }), 'invalid', 'clientId'],
     ['no business name', 'hmrcSync.confirmIdentity', (k) => ({ clientId: k.clientId }), 'invalid', 'businessName'],
     ['a business name too long to be one shown', 'hmrcSync.confirmIdentity', (k) => ({ clientId: k.clientId, businessName: 'A'.repeat(201) }), 'invalid', 'businessName'],

@@ -127,7 +127,10 @@
  *               its VAT number with the one named to file, never the VRN)
  *               and suggestions (what HMRC's record suggests for the file;
  *               writes nothing): staff for their own clients, managers and
- *               partners for all.
+ *               partners for all. checkIdentityChange is the same look for
+ *               the VAT number, name, trading name and registration date
+ *               about to be saved (P8.62o): the number is neither logged
+ *               nor sent back.
  *   apply       applySuggestion: one previewed change, as the person's own,
  *               through the clients domain, only once the identity is
  *               confirmed and only for the value shown; staff for their own
@@ -188,6 +191,7 @@ import {
   type HmrcAuthorisationRequestInfo,
   type HmrcClientAuthorisation,
   type HmrcClientIdentity,
+  type HmrcIdentityChangeCheck,
   type HmrcIdentityShare,
   type HmrcClientRef,
   type HmrcClientSuggestions,
@@ -301,7 +305,16 @@ import { clientId, clientSecret, currentEnvironment, enterLicenceSecret, readSet
 import { checkClientVatNumber } from '../integrations/hmrc/vat-check-run'
 import { listVatReturnDrafts, saveVatReturnDraft, type VatReturnDraft } from '../integrations/hmrc/vat-drafts'
 import { nameVatFilingClient, registerHmrcDeadlineFacts } from '../integrations/hmrc'
-import { applyHmrcSuggestion, confirmPreviewedIdentity, previewHmrcIdentity, previewHmrcUpdates, type HmrcIdentityPreview, type HmrcUpdatePreview } from '../integrations/hmrc/preview'
+import {
+  applyHmrcSuggestion,
+  confirmPreviewedIdentity,
+  previewHmrcIdentity,
+  previewHmrcUpdates,
+  previewIdentityChange,
+  type HmrcIdentityChangePreview,
+  type HmrcIdentityPreview,
+  type HmrcUpdatePreview
+} from '../integrations/hmrc/preview'
 import { hmrcPlatform } from '../integrations/hmrc/platform'
 import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcRefreshTooSoon, HmrcSyncSchedule, lastRefresh, REFRESH_EVERY_MS, staleness, type ScheduleDeps } from '../integrations/hmrc/sync/schedule'
 import { hmrcSyncFetch, ITSA_READ_STATES, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
@@ -1686,17 +1699,44 @@ function mayOpen(db: Db, actor: Actor, id: number): boolean {
   }
 }
 
+/** The possible matches the person may not open, and a sentence with their names taken out. */
+function hiddenMatches(db: Db, actor: Actor, match: HmrcIdentityPreview['match']): { hidden: HmrcIdentityPreview['match']['possibleMatches']; unnamed(text: string): string } {
+  const hidden = match.possibleMatches.filter((m) => !mayOpen(db, actor, m.clientId))
+  const unnamed = (text: string): string =>
+    hidden
+      .reduce((t, m) => t.split(m.displayName).join('another client'), text)
+      .replace(/(^|\. )another client/g, (_all, lead: string) => `${lead}Another client`)
+  return { hidden, unnamed }
+}
+
+/**
+ * The check of an edit as the screen gets it (the owner's addition to OD-78;
+ * P8.62o): the same rule for a possible match the person may not open, and
+ * nothing of the VAT number sent in.
+ */
+const identityChangeInfo = (db: Db, p: HmrcIdentityChangePreview, actor: Actor): HmrcIdentityChangeCheck => {
+  const { hidden, unnamed } = hiddenMatches(db, actor, p.match)
+  return {
+    clientId: p.clientId,
+    vatNumberChanged: p.vatNumberChanged,
+    hmrcRecord: p.hmrcRecord,
+    facts: p.match.facts.map((f) => ({ id: f.id, label: f.label, record: f.record, hmrc: f.hmrc, agreement: f.agreement })),
+    warning: p.warning === null ? null : unnamed(p.warning),
+    possibleMatches: p.match.possibleMatches
+      .filter((m) => !hidden.includes(m))
+      .map((m) => ({ id: m.clientId, name: m.displayName, shares: [...m.shares], sharesText: sharesText(m.shares) })),
+    otherPossibleMatches: hidden.length,
+    recommended: { action: p.match.recommended.action, sentence: unnamed(p.match.recommended.sentence) }
+  }
+}
+
 /**
  * The identity as the screen gets it (OD-78 (c); P8.62l). A possible match the
  * person may not open is counted, never named: its name is also taken out of
  * the warning and the recommendation, which main wrote with every name in.
  */
 const identityInfo = (db: Db, p: HmrcIdentityPreview, actor: Actor): HmrcClientIdentity => {
-  const hidden = p.match.possibleMatches.filter((m) => !mayOpen(db, actor, m.clientId))
-  const unnamed = (text: string): string =>
-    hidden
-      .reduce((t, m) => t.split(m.displayName).join('another client'), text)
-      .replace(/(^|\. )another client/g, (_all, lead: string) => `${lead}Another client`)
+  const { hidden, unnamed } = hiddenMatches(db, actor, p.match)
   return {
     environment: p.environment,
     clientId: p.clientId,
@@ -2509,6 +2549,19 @@ export function registerHmrcHandlers(): void {
   handle('hmrcSync.identity', (req, ctx) => {
     const { actor, clientId: client } = syncClient(ctx, record(req).clientId)
     return identityInfo(ctx.db, previewHmrcIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client }), actor)
+  })
+
+  // A look, not a change: nothing is written, and the VAT number sent in is neither logged nor sent back.
+  handle('hmrcSync.checkIdentityChange', (req, ctx) => {
+    const body = record(req)
+    const { actor, clientId: client } = syncClient(ctx, body.clientId)
+    const change = {
+      vatNumber: optionalText(body.vatNumber, 'vatNumber', 'The VAT number', { max: 40 }),
+      name: requiredText(body.name, 'name', 'The client’s name', { max: 200 }),
+      tradingName: optionalText(body.tradingName, 'tradingName', 'The trading name', { max: 200 }),
+      vatRegisteredOn: optionalDate(body.vatRegisteredOn, 'vatRegisteredOn', 'The VAT registration date')
+    }
+    return identityChangeInfo(ctx.db, previewIdentityChange(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, ...change }), actor)
   })
 
   handle('hmrcSync.confirmIdentity', (req, ctx) => {
