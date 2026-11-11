@@ -16,6 +16,7 @@ import {
   RANGE_0600_0799_INSTANTS,
 } from "@main/db/migrations/0700_aml/0703_instant_shape";
 import { RANGE_0800_0999_INSTANTS } from "@main/db/migrations/0900_references/0902_instant_shape";
+import { RANGE_1000_1199_INSTANTS } from "@main/db/migrations/1100_insights/1103_instant_shape";
 import { createMemoryLogger } from "@main/app/logger";
 
 const tables = (db: ReturnType<typeof openMemoryDatabase>): string[] =>
@@ -895,6 +896,191 @@ describe("the shape of new instants in comms and references", () => {
       fresh.lines.filter((l) => l.includes("Migration 0902_instant_shape:")),
     ).toEqual([
       expect.stringMatching(/ INFO Migration 0902_instant_shape: 0 existing row\(s\)/),
+    ]);
+  });
+});
+
+/**
+ * OD-9, GAP-SC-06: 1103_instant_shape gives every table of import, insights
+ * and analytics (1000–1199) the triggers instantTriggers() writes; the rows
+ * already there are left alone.
+ */
+describe("the shape of new instants in import and insights", () => {
+  const REFUSED = /must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ/;
+  const GOOD = "2026-10-20T15:36:18.992Z";
+  const BAD = [
+    "2026-10-20",
+    "2026-10-20T15:36:18.992",
+    "2026-10-20T15:36:18Z",
+    "2026-13-01T00:00:00.000Z",
+    "yesterday",
+  ];
+  const SHA = "a".repeat(64);
+  const upTo = (id: string): typeof MIGRATIONS =>
+    MIGRATIONS.filter((m) => compareMigrationIds(m.id, id) <= 0);
+  type Db = ReturnType<typeof openMemoryDatabase>;
+  const instantColumns = (db: Db, table: string): string[] =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>)
+      .map((c) => c.name)
+      .filter((n) => n.endsWith("_at"));
+  const tableNames = (db: Db): string[] =>
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .pluck()
+      .all() as string[];
+  const pair = (db: Db, table: string): Array<{ name: string; sql: string }> =>
+    db
+      .prepare(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? AND name GLOB '*_instant_*' ORDER BY name",
+      )
+      .all(table) as Array<{ name: string; sql: string }>;
+  /** A made-up import of a made-up workbook. */
+  const batch = (db: Db, uid: string, committedAt: string) =>
+    db
+      .prepare(
+        "INSERT INTO import_batches (batch_uid, adapter_id, adapter_version, source_system, file_name, file_sha256, file_size, plan_date, plan_fingerprint, status, committed_at) VALUES (?, 'workbook', '1', 'workbook', 'Made-up workbook.xlsx', ?, 100, '2026-10-20', ?, 'committed', ?)",
+      )
+      .run(uid, SHA, SHA, committedAt);
+  const link = (db: Db, key: string, at: string) =>
+    db
+      .prepare(
+        "INSERT INTO import_links (source_system, entity_table, external_key, entity_id, updated_at) VALUES ('workbook', 'clients', ?, 1, ?)",
+      )
+      .run(key, at);
+  const change = (db: Db, batchId: number, at: string) =>
+    db
+      .prepare(
+        "INSERT INTO import_changes (batch_id, entity_table, entity_id, external_key, action, created_at) VALUES (?, 'clients', 1, 'TC0001', 'insert', ?)",
+      )
+      .run(batchId, at);
+  const seen = (db: Db, key: string, at: string) =>
+    db
+      .prepare(
+        "INSERT INTO notification_seen (recipient, seen_key, seen_at) VALUES ('user:1', ?, ?)",
+      )
+      .run(key, at);
+
+  it("names every *_at column of every table the range makes and gives each both triggers", () => {
+    const before = openMemoryDatabase();
+    migrate(before, upTo("0999_end"));
+    const older = new Set(tableNames(before));
+    const db = openMemoryDatabase();
+    migrate(db, upTo("1199_end"));
+    const made = tableNames(db).filter(
+      (t) => !older.has(t) && instantColumns(db, t).length > 0,
+    );
+    expect(Object.keys(RANGE_1000_1199_INSTANTS).sort()).toEqual(made);
+    // The range adds no instant to a lower range's table.
+    const grown = [...older].filter(
+      (t) => instantColumns(db, t).join() !== instantColumns(before, t).join(),
+    );
+    expect(grown).toEqual([]);
+    for (const table of made) {
+      const columns = instantColumns(db, table);
+      expect(RANGE_1000_1199_INSTANTS[table], table).toEqual(columns);
+      const own = pair(db, table);
+      expect(own.map((t) => t.name)).toEqual([
+        `${table}_instant_insert`,
+        `${table}_instant_update`,
+      ]);
+      expect(own[1].sql).toContain(`BEFORE UPDATE OF ${columns.join(", ")} ON ${table}`);
+    }
+    // Later migrations keep them: no later range rebuilds these tables.
+    const full = openMemoryDatabase();
+    migrate(full, MIGRATIONS);
+    for (const table of made)
+      expect(pair(full, table).map((t) => t.sql), table).toEqual(
+        pair(db, table).map((t) => t.sql),
+      );
+  });
+
+  it("refuses a badly shaped instant on insert, in import and insights, and takes a good one or NULL", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    for (const bad of BAD) {
+      expect(() => batch(db, `bad-${bad}`, bad), bad).toThrow(REFUSED);
+      expect(() => link(db, "TC0001", bad), bad).toThrow(REFUSED);
+      expect(() => seen(db, "deadline:42:2026-11-30:soon", bad), bad).toThrow(REFUSED);
+    }
+    const id = Number(batch(db, "batch-1", GOOD).lastInsertRowid);
+    for (const bad of BAD) expect(() => change(db, id, bad), bad).toThrow(REFUSED);
+    change(db, id, GOOD);
+    link(db, "TC0001", GOOD);
+    seen(db, "deadline:42:2026-11-30:soon", GOOD);
+    // A batch not undone has no undone_at: NULL is taken, and the NOW default is itself the stored shape.
+    expect(
+      db.prepare("SELECT undone_at, created_at FROM import_batches WHERE id = ?").get(id),
+    ).toEqual({ undone_at: null, created_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) });
+    expect(db.prepare("SELECT seen_at FROM notification_seen").pluck().get()).toBe(GOOD);
+  });
+
+  it("refuses changing an instant to a badly shaped one", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    const id = Number(batch(db, "batch-1", GOOD).lastInsertRowid);
+    link(db, "TC0001", GOOD);
+    for (const bad of BAD) {
+      expect(
+        () =>
+          db
+            .prepare("UPDATE import_batches SET status = 'undone', undone_at = ? WHERE id = ?")
+            .run(bad, id),
+        bad,
+      ).toThrow(REFUSED);
+      expect(
+        () => db.prepare("UPDATE import_links SET updated_at = ?").run(bad),
+        bad,
+      ).toThrow(REFUSED);
+    }
+    db.prepare("UPDATE import_batches SET status = 'undone', undone_at = ? WHERE id = ?").run(
+      GOOD,
+      id,
+    );
+    db.prepare("UPDATE import_links SET updated_at = ?").run(GOOD);
+    expect(db.prepare("SELECT undone_at FROM import_batches").pluck().get()).toBe(GOOD);
+    expect(db.prepare("SELECT updated_at FROM import_links").pluck().get()).toBe(GOOD);
+  });
+
+  it("leaves instants already written alone, and checks only the ones an update changes", () => {
+    const db = openMemoryDatabase();
+    migrate(db, upTo("1102_notification_client"));
+    batch(db, "batch-1", "2026-10-20");
+    seen(db, "deadline:42:2026-11-30:soon", "2026-10-20 15:36:18");
+    const log = createMemoryLogger();
+    migrate(db, MIGRATIONS, log);
+    expect(
+      log.lines.filter((l) => l.includes("Migration 1103_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(
+        / WARN Migration 1103_instant_shape: 2 existing row\(s\) .* left as they are/,
+      ),
+    ]);
+    expect(db.prepare("SELECT committed_at FROM import_batches").pluck().get()).toBe(
+      "2026-10-20",
+    );
+    expect(db.prepare("SELECT seen_at FROM notification_seen").pluck().get()).toBe(
+      "2026-10-20 15:36:18",
+    );
+
+    // A change to other columns, or to another instant, leaves the old value alone.
+    db.prepare("UPDATE import_batches SET stats_json = '{\"clients\":1}' WHERE id = 1").run();
+    db.prepare("UPDATE import_batches SET status = 'undone', undone_at = ? WHERE id = 1").run(GOOD);
+    expect(
+      db.prepare("SELECT status, committed_at FROM import_batches WHERE id = 1").get(),
+    ).toEqual({ status: "undone", committed_at: "2026-10-20" });
+    // Changing one to another bad shape is refused; to a good one, taken.
+    expect(() =>
+      db.prepare("UPDATE notification_seen SET seen_at = '2026-10-21'").run(),
+    ).toThrow(REFUSED);
+    db.prepare("UPDATE notification_seen SET seen_at = ?").run(GOOD);
+    expect(db.prepare("SELECT seen_at FROM notification_seen").pluck().get()).toBe(GOOD);
+
+    const fresh = createMemoryLogger();
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh);
+    expect(
+      fresh.lines.filter((l) => l.includes("Migration 1103_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(/ INFO Migration 1103_instant_shape: 0 existing row\(s\)/),
     ]);
   });
 });
