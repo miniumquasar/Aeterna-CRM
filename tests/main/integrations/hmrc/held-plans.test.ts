@@ -9,11 +9,11 @@
  * them over (`HeldDeadlinePlan`); nothing reaches HMRC.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
+import { DEADLINE_RULES_VERSION, type HmrcItsaFeed, type HmrcItsaObligation } from '@shared/domain/deadlines'
 import { setSetting } from '@main/db/settings'
 import { FACT_KEYS, HMRC_FACT_SOURCE, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
-import { clearDeadlineFactSources, clearHeldPlanRecorders, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
+import { clearDeadlineFactSources, clearHeldPlanRecorders, registerDeadlineFactSource, registerHeldPlanRecorder, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
 import { raiseIssue, resolveIssue } from '../../../../src/main/access/issues'
 import type { Db } from '../../../../src/main/db/connection'
 import { CHANGES_HELD_KIND, SYNC_FINISHED_KIND, clientHeldSubject, notifyHeldPlan, notifySyncRun } from '../../../../src/main/integrations/hmrc/notices'
@@ -45,14 +45,11 @@ let db: Db
 let clientId: number
 const now = new Date('2026-11-09T10:00:00.000Z')
 
-const plan = (trigger: HeldPlanTrigger, over: Partial<HeldDeadlinePlan> = {}): HeldDeadlinePlan => ({
-  clientId,
-  trigger,
-  held: 2,
-  why: 'over a fifth of the open VAT returns would change',
-  steps: ['VAT return for the period ending 30 Sept 2026: remove it', 'VAT return for the period ending 31 Dec 2026: move its due date to 7 Feb 2027'],
-  ...over
-})
+/** A held plan; its steps are VAT's unless `services` says otherwise. */
+const plan = (trigger: HeldPlanTrigger, over: Partial<HeldDeadlinePlan> = {}): HeldDeadlinePlan => {
+  const steps = over.steps ?? ['VAT return for the period ending 30 Sept 2026: remove it', 'VAT return for the period ending 31 Dec 2026: move its due date to 7 Feb 2027']
+  return { clientId, trigger, held: steps.length, why: 'over a fifth of the open VAT returns would change', steps, services: [{ service: 'MTD-VAT', steps }], ...over }
+}
 
 const record = (trigger: HeldPlanTrigger, over: Partial<HeldDeadlinePlan> = {}): number =>
   recordHeldPlan(db, { environment: 'sandbox', plan: plan(trigger, over), pcName: 'PC-1', appVersion: '1.2.3' }, now)
@@ -130,6 +127,42 @@ describe('recordHeldPlan', () => {
     expect(getRun(db, runId)).toMatchObject({ trigger, outcome: 'held', clientsDue: 1, clientsDone: 1, held: 2 })
     // Nothing else is written.
     expect(db.prepare('SELECT count(*) AS n FROM notifications').get()).toEqual({ n: 0 })
+  })
+
+  it('writes one client result per service whose steps it held, each with its own steps and count (P8.80b)', () => {
+    const vatStep = 'VAT return for the period ending 30 Sept 2026: remove it'
+    const itStep = (q: string): string => `MTD quarterly update for the period ending ${q}: remove it`
+    const steps = [vatStep, itStep('5 Jan 2027'), itStep('5 Apr 2027')]
+    const runId = record('client_change', {
+      held: 3,
+      steps,
+      services: [
+        { service: 'MTD-VAT', steps: [vatStep] },
+        { service: 'MTD-IT', steps: [itStep('5 Jan 2027'), itStep('5 Apr 2027')] }
+      ]
+    })
+    expect(db.prepare('SELECT held FROM hmrc_sync_runs WHERE id = ?').get(runId)).toEqual({ held: 3 })
+    expect(db.prepare('SELECT service, outcome, calls, held, diff FROM hmrc_sync_client_results WHERE run_id = ? ORDER BY id').all(runId)).toEqual([
+      { service: 'MTD-VAT', outcome: 'held', calls: 0, held: 1, diff: JSON.stringify([{ change: 'held', step: vatStep }]) },
+      {
+        service: 'MTD-IT',
+        outcome: 'held',
+        calls: 0,
+        held: 2,
+        diff: JSON.stringify([
+          { change: 'held', step: itStep('5 Jan 2027') },
+          { change: 'held', step: itStep('5 Apr 2027') }
+        ])
+      }
+    ])
+  })
+
+  it('writes an Income Tax plan under MTD-IT alone, and a plan naming no service under MTD-VAT', () => {
+    const it1 = 'MTD quarterly update for the period ending 5 Jan 2027: remove it'
+    const itRun = record('import', { held: 1, steps: [it1], services: [{ service: 'MTD-IT', steps: [it1] }] })
+    expect(db.prepare('SELECT service, held FROM hmrc_sync_client_results WHERE run_id = ?').all(itRun)).toEqual([{ service: 'MTD-IT', held: 1 }])
+    const bare = record('import', { services: [] })
+    expect(db.prepare('SELECT service, held FROM hmrc_sync_client_results WHERE run_id = ?').all(bare)).toEqual([{ service: 'MTD-VAT', held: 2 }])
   })
 
   it('does not count as a look: no last good sync, and it never blocks a look from starting', () => {
@@ -383,5 +416,96 @@ describe('the held-plan recorder registered with HMRC’s fact source', () => {
     expect(held()).toEqual([])
     // The rest of the plan applied in the same run: HMRC's received quarter is on the client's deadlines.
     expect(p.db.prepare(`SELECT status FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end = '2026-06-30'`).get(alder)).toEqual({ status: 'filed' })
+  })
+})
+
+/**
+ * A client edit whose Income Tax steps the breaker holds (P8.80b; 07 §27.2 row 1222, results per client and service): a
+ * fake fact source hands compliance an Income Tax feed that moves the year's open quarters a month later, and the recorder writes the
+ * plan through recordHeldPlan(). Every number is made up; nothing reaches HMRC.
+ */
+describe('a held Income Tax plan, recorded under MTD-IT', () => {
+  let p: Practice
+  let birch: number
+  let itsa: HmrcItsaFeed | null = null
+  const ob = (start: string, end: string, due: string, kind: HmrcItsaObligation['kind'], received: string | null = null): HmrcItsaObligation => ({
+    start,
+    end,
+    due,
+    status: received ? 'fulfilled' : 'open',
+    received,
+    marker: null,
+    kind,
+    taxYear: '2026-27',
+    business: kind === 'quarterly' ? 'XAIS00000000001' : null
+  })
+  /** HMRC's 2026-27: the first quarter received, the other three and the tax return outstanding, each quarter due on `due`. */
+  const year = (due: [string, string, string]): HmrcItsaObligation[] => [
+    ob('2026-04-06', '2026-07-05', '2026-08-07', 'quarterly', '2026-08-01'),
+    ob('2026-07-06', '2026-10-05', due[0], 'quarterly'),
+    ob('2026-10-06', '2027-01-05', due[1], 'quarterly'),
+    ob('2027-01-06', '2027-04-05', due[2], 'quarterly'),
+    ob('2026-04-06', '2027-04-05', '2028-01-31', 'tax_return')
+  ]
+  const AS_RULED = year(['2026-11-07', '2027-02-07', '2027-05-07'])
+  /** The same year with each open quarter due a month later: three due dates moved later by over a week, more than the breaker lets through. */
+  const A_MONTH_LATER = year(['2026-12-07', '2027-03-07', '2027-06-07'])
+  const feed = (obligations: HmrcItsaObligation[]): HmrcItsaFeed => ({
+    state: 'ok',
+    complete: { from: '2026-04-06', to: '2027-04-05' },
+    obligations,
+    statuses: [{ taxYear: '2026-27', status: 'mtd_mandated' }],
+    agentType: 'main'
+  })
+  const edit = () => regenerateDeadlines(p.db, birch, { actor: partner, now: NOW, trigger: 'client_change' })
+
+  beforeEach(async () => {
+    p = practice()
+    itsa = null
+    // Only the fake supplies HMRC's feeds and only this recorder writes: the real source, registered first, would answer
+    // for a client it never fetched, and its recorder would write the plan a second time.
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+    registerDeadlineFactSource({
+      id: 'integrations.hmrc.test',
+      supply(_db, clientIds) {
+        const out = new Map<number, { hmrc: { vat: null; itsa: HmrcItsaFeed } }>()
+        for (const id of clientIds) if (itsa && id === birch) out.set(id, { hmrc: { vat: null, itsa } })
+        return out
+      }
+    })
+    registerHeldPlanRecorder('ledger', (db, plan, now) => {
+      recordHeldPlan(db, { environment: 'production', plan, pcName: 'OFFICE-PC', appVersion: '4.5.6' }, now)
+    })
+    birch = await p.client('Birch Joinery', { assignedToId: staff.id }, ['mtd_income_tax'], 'sole_trader')
+    itsa = feed(AS_RULED)
+    edit()
+  })
+  afterEach(() => {
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+  })
+
+  it('records the held Income Tax steps as one MTD-IT result, and none under MTD-VAT', () => {
+    itsa = feed(A_MONTH_LATER)
+    edit()
+    const runs = p.db.prepare('SELECT id, trigger_kind, outcome, held FROM hmrc_sync_runs').all() as Array<{ id: number; trigger_kind: string; outcome: string; held: number }>
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({ trigger_kind: 'client_change', outcome: 'held' })
+    const results = p.db.prepare('SELECT client_id, service, outcome, calls, held, diff FROM hmrc_sync_client_results WHERE run_id = ?').all(runs[0]!.id) as Array<{
+      client_id: number
+      service: string
+      outcome: string
+      calls: number
+      held: number
+      diff: string
+    }>
+    expect(results.map(({ diff: _diff, ...r }) => r)).toEqual([{ client_id: birch, service: 'MTD-IT', outcome: 'held', calls: 0, held: runs[0]!.held }])
+    expect(runs[0]!.held).toBe(3)
+    expect((JSON.parse(results[0]!.diff) as Array<{ change: string; step: string }>).map((d) => d.step)).toEqual([
+      'MTD quarterly update for the period ending 5 Oct 2026: move its due date to 7 Dec 2026',
+      'MTD quarterly update for the period ending 5 Jan 2027: move its due date to 7 Mar 2027',
+      'MTD quarterly update for the period ending 5 Apr 2027: move its due date to 7 Jun 2027'
+    ])
   })
 })

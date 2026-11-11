@@ -67,6 +67,7 @@
  *                too, so it comes back with the right person).
  */
 import { serviceLabel, type PersonRef } from '@shared/contracts/clients'
+import type { HmrcAgentService } from '@shared/contracts/hmrc'
 import {
   DEFAULT_DEADLINE_LIMIT,
   DUE_WINDOWS,
@@ -628,13 +629,26 @@ export const heldIssueKey = (clientId: number, deadlineId: number): string => `$
 const flagIssueKey = (clientId: number, flag: Pick<HmrcFlag, 'code' | 'deadlineId' | 'kind' | 'periodEnd'>): string =>
   flag.deadlineId === null ? `${hmrcIssuePrefix(clientId)}${flag.code}:${flag.kind}:${flag.periodEnd}` : `${hmrcIssuePrefix(clientId)}${flag.code}:${flag.deadlineId}`
 
-/** What a plan the breaker held tells the ledger: the client, the trigger, how many steps it held now, why, and each step in words. */
+/** The HMRC service a held step belongs to: Income Tax's kinds under MTD-IT, the VAT return (and anything else) under MTD-VAT. */
+export const heldStepService = (kind: DeadlineKind): HmrcAgentService => (kind === 'mtd_update' || kind === 'self_assessment' ? 'MTD-IT' : 'MTD-VAT')
+
+/** The steps a plan held under one HMRC service, in words. */
+export interface HeldServiceSteps {
+  service: HmrcAgentService
+  steps: string[]
+}
+
+/**
+ * What a plan the breaker held tells the ledger: the client, the trigger, how many steps it held now, why, each step in
+ * words, and the same steps by the service they belong to (07 §27.2 row 1222: results per client and service; P8.80b).
+ */
 export interface HeldDeadlinePlan {
   clientId: number
   trigger: Exclude<DeadlineTrigger, 'sync'>
   held: number
   why: string
   steps: string[]
+  services: HeldServiceSteps[]
 }
 
 export type HeldPlanRecorder = (db: Db, plan: HeldDeadlinePlan, now: Date) => void
@@ -1007,12 +1021,15 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
     for (const id of heldBefore) if (ctx.whole && applied.has(id)) resolveIssue(db, heldIssueKey(client.id, id), null, ctx.now)
     const why = hmrc.breaker.why ?? 'held for a partner'
     const heldSteps: string[] = []
+    const heldByService = new Map<HmrcAgentService, string[]>()
     for (const i of newlyHeld) {
       const step = plan.steps[i]
       if (step.action === 'insert') continue
       const before = byId.get(step.id)
       const words = before ? `${deadlineWords(before)}: ${stepWords(step)}` : stepWords(step)
       heldSteps.push(words)
+      const service = before ? heldStepService(before.kind) : 'MTD-VAT'
+      heldByService.set(service, [...(heldByService.get(service) ?? []), words])
       raiseIssue(
         db,
         {
@@ -1037,7 +1054,8 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
     syncHmrcIssues(db, client.id, hmrc, stillOpen, inserted, ctx.now)
     const trigger = ctx.trigger ?? 'client_change'
     if (heldSteps.length && trigger !== 'sync') {
-      for (const recordHeld of heldRecorders.values()) recordHeld(db, { clientId: client.id, trigger, held: heldSteps.length, why, steps: heldSteps }, ctx.now)
+      const services = [...heldByService].map(([service, steps]) => ({ service, steps }))
+      for (const recordHeld of heldRecorders.values()) recordHeld(db, { clientId: client.id, trigger, held: heldSteps.length, why, steps: heldSteps, services }, ctx.now)
     }
   }
 
