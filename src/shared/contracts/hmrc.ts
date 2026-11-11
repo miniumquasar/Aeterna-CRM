@@ -55,6 +55,13 @@
  * person's action, for anyone who may work on the client. No result carries
  * a period key, a token or the secret.
  *
+ * `hmrcVat.saveDraft` (P8.45h; OD-68 (a), 07 §30.3, §30.7) keeps the figures
+ * a person has prepared for a period, and the client's approval as far as it
+ * is recorded, in the encrypted database: nothing is sent to HMRC, any box
+ * may still be empty, and the dialog's form brings the draft back, with who
+ * prepared it and when, on any PC. Staff for their own clients, so a manager
+ * or a partner files what a member of staff prepared.
+ *
  * `hmrcItsa.*` (P8.82; 07 §25.1, §25.4, §27.3, §30.2, §30.7, OD-36): the
  * client file's Income Tax section, read from the record without calling
  * HMRC: the status for this tax year and, once HMRC has set it, the next;
@@ -118,7 +125,7 @@
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { CivilDate } from '../domain/dates'
-import type { VatReturnBoxes } from '../domain/hmrc/vat-return'
+import type { VatBox, VatReturnBoxes } from '../domain/hmrc/vat-return'
 import type { PersonRef } from './clients'
 import type { CoverageOrigin, CoveragePeriod } from './compliance'
 
@@ -778,6 +785,43 @@ export interface HmrcVatPeriodChoice {
   blockedMessage: string | null
   /** The last day of the filing grace, while blocked. */
   graceEnds: CivilDate | null
+  /** The draft kept for the period (OD-68), or null when none is. The form always says which. */
+  draft?: HmrcVatReturnDraftInfo | null
+}
+
+/** The nine boxes of a draft, in whole pence; null where nothing has been entered yet. */
+export type HmrcVatDraftBoxes = Record<VatBox, number | null>
+
+/** The client's approval as far as a draft has it (OD-51); every part may be empty. */
+export interface HmrcVatDraftApproval {
+  approvedOn: CivilDate | null
+  method: string | null
+  documentId: number | null
+}
+
+/** A prepared VAT return kept between sittings (07 §30.3, OD-68): never sent to HMRC, and never with a period key. */
+export interface HmrcVatReturnDraftInfo {
+  clientId: number
+  /** The period, as `returnForm` names it. */
+  obligationId: number
+  boxes: HmrcVatDraftBoxes
+  approval: HmrcVatDraftApproval
+  /** Who first saved it; null once that person is deleted. */
+  preparedBy: PersonRef | null
+  preparedAt: string
+  /** Who saved it last, and when. */
+  updatedBy: PersonRef | null
+  updatedAt: string
+}
+
+export interface HmrcVatSaveDraftInput {
+  clientId: number
+  /** The period, as `returnForm` names it. */
+  obligationId: number
+  /** The boxes as they stand, in whole pence; a box left out or null is kept empty. */
+  boxes?: Partial<HmrcVatDraftBoxes> | null
+  /** The client's approval as far as recorded; a part left out or null is kept empty. */
+  approval?: Partial<HmrcVatDraftApproval> | null
 }
 
 /** What the VAT return dialog opens with (07 §30.3). */
@@ -1570,6 +1614,8 @@ export interface HmrcContract {
   'hmrcVat.client': ChannelSpec<HmrcVatClientQuery, HmrcClientVat>
   /** What the VAT return dialog opens with: the periods, connections and the declaration. Staff for their own clients. */
   'hmrcVat.returnForm': ChannelSpec<HmrcVatClientQuery, HmrcVatReturnForm>
+  /** Keeps a prepared return's figures for a period; nothing is sent to HMRC. Staff for their own clients. */
+  'hmrcVat.saveDraft': ChannelSpec<HmrcVatSaveDraftInput, HmrcVatReturnDraftInfo>
   /** Files a VAT return. Managers and partners, with the password entered again; an override is a partner's. */
   'hmrcVat.submit': ChannelSpec<HmrcVatSubmitInput, HmrcVatSubmitResult>
   /** Asks HMRC whether a return it didn't answer arrived; never sends one. Managers and partners. */
@@ -1658,6 +1704,8 @@ export const hmrcChannels = {
 
   'hmrcVat.client': { kind: 'read' },
   'hmrcVat.returnForm': { kind: 'read' },
+  // Audited once when a draft is first saved and once when another person takes it over (vat-drafts.ts), never per save (OD-68).
+  'hmrcVat.saveDraft': { kind: 'write', audited: false },
   'hmrcVat.submit': { kind: 'write' },
   'hmrcVat.checkReturn': { kind: 'write' },
   'hmrcVat.checkNumber': { kind: 'write' },

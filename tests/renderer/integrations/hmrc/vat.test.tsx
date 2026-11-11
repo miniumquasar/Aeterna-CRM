@@ -14,7 +14,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import type { CivilDate } from '@shared/domain/dates'
 import type { VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
-import type { HmrcClientAuthorisation, HmrcClientVat, HmrcVatNumberCheckResult, HmrcVatReturnForm, HmrcVatReturnInfo, HmrcVatSubmitResult } from '@shared/contracts/hmrc'
+import type { HmrcClientAuthorisation, HmrcClientVat, HmrcVatNumberCheckResult, HmrcVatReturnDraftInfo, HmrcVatReturnForm, HmrcVatReturnInfo, HmrcVatSaveDraftInput, HmrcVatSubmitResult } from '@shared/contracts/hmrc'
 import { useReauthStore } from '@renderer/components/session/reauth'
 import { Toaster } from '@renderer/components/ui'
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
@@ -23,7 +23,7 @@ import { VatReturnDialog } from '@renderer/screens/hmrc/vat/VatReturnDialog'
 import { useClientVat } from '@renderer/screens/hmrc/vat/useClientVat'
 import { VAT_UNKNOWN_TEXT } from '@renderer/screens/hmrc/vat/useVatReturn'
 import { useRouter } from '@renderer/stores/router'
-import { callsTo, client, installBridge, ok, PARTNER, renderWithApp, type Answer } from '../../clients/kit'
+import { callsTo, client, installBridge, ok, PARTNER, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 const STAFF = { id: 3, username: 'sam.staff', name: 'Sam Staff', role: 'staff' as const }
 const DECLARATION = 'I confirm that my client has received a copy of the information contained in this return and approved the information as being correct and complete to the best of their knowledge and belief.'
@@ -53,6 +53,27 @@ function form(over: Partial<HmrcVatReturnForm> = {}): HmrcVatReturnForm {
     canOverride: false,
     ...over
   }
+}
+
+/** A draft a member of staff prepared: boxes 1, 2 and 4 entered, the approval by email. */
+function draft(over: Partial<HmrcVatReturnDraftInfo> = {}): HmrcVatReturnDraftInfo {
+  return {
+    clientId: 1,
+    obligationId: PERIOD.obligationId,
+    boxes: { box1: 100_000, box2: 0, box3: 100_000, box4: 25_000, box5: 75_000, box6: null, box7: null, box8: null, box9: null },
+    approval: { approvedOn: '2026-10-15' as CivilDate, method: 'Email', documentId: null },
+    preparedBy: { id: 3, name: 'Sam Staff' },
+    preparedAt: '2026-11-08T09:00:00.000Z',
+    updatedBy: { id: 3, name: 'Sam Staff' },
+    updatedAt: '2026-11-08T09:05:00.000Z',
+    ...over
+  }
+}
+
+/** Main's answer to a save: the draft as sent, prepared by Sam Staff. */
+const saved: Answer = (req) => {
+  const input = req as HmrcVatSaveDraftInput
+  return ok(draft({ boxes: { ...draft().boxes, ...input.boxes }, approval: { ...draft().approval, ...input.approval }, updatedAt: '2026-11-09T10:00:00.000Z' }))
 }
 
 function vatReturn(over: Partial<HmrcVatReturnInfo> = {}): HmrcVatReturnInfo {
@@ -103,6 +124,7 @@ function bridge(table: Record<string, Answer> = {}, actor: Actor = PARTNER): Ret
     'auth.session': () => ok({ reauthUntil: '2099-01-01T00:00:00.000Z' }),
     'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
     'hmrcVat.returnForm': () => ok(form()),
+    'hmrcVat.saveDraft': saved,
     'documents.list': () => ok({ documents: [] }),
     'hmrcPay.journeys': () => ok({ environment: 'sandbox', clientId: 1, journeys: [], payNowLabel: 'Open HMRC’s payment page (you will be paying)', pollScheduleMs: [] }),
     ...table
@@ -382,6 +404,75 @@ describe('the VAT return dialog', () => {
     await waitFor(() => expect(callsTo(fake, 'hmrcVat.checkReturn')).toEqual([{ obligationId: PERIOD.obligationId, connectionId: 7 }]))
     expect(await screen.findByText('Still checking with HMRC')).toBeTruthy()
     expect(callsTo(fake, 'hmrcVat.submit')).toHaveLength(1)
+  })
+
+  it('starts a period from the draft kept for it, so a manager sees what a member of staff prepared', async () => {
+    const user = userEvent.setup()
+    const fake = bridge({ 'hmrcVat.returnForm': () => ok(form({ periods: [BLOCKED, { ...PERIOD, draft: draft() }] })) })
+    renderDialog(vi.fn(), PERIOD.obligationId)
+    await atStep('choose')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await atStep('enter')
+    expect(box('box1').value).toContain('1,000')
+    expect(box('box4').value).toContain('250')
+    expect(box('box5').textContent).toContain('750.00')
+    expect(box('box6').value).toBe('')
+    expect(screen.getByTestId('hmrc-vat-draft-note').textContent).toMatch(/^Draft prepared by Sam Staff, saved .*2026.*\. It hasn’t been sent to HMRC\.$/)
+    for (const [name, value] of [['box6', '5000'], ['box7', '1250'], ['box8', '0'], ['box9', '0']] as const) await user.type(box(name), value)
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await atStep('review')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await atStep('approval')
+    // The approval the draft holds is there too.
+    expect((screen.getByTestId('hmrc-vat-approved-on') as HTMLInputElement).value).toBe('2026-10-15')
+    expect((screen.getByTestId('hmrc-vat-approval-method') as HTMLSelectElement).value).toBe('Email')
+    // Opening a draft and reading it saves nothing; finishing the boxes was saved before Review.
+    expect(callsTo(fake, 'hmrcVat.saveDraft')).toEqual([{ clientId: 1, obligationId: PERIOD.obligationId, boxes: BOXES, approval: { approvedOn: '2026-10-15', method: 'Email', documentId: null } }])
+  })
+
+  it('saves the draft a moment after a box is left, half-entered as it is', async () => {
+    const user = userEvent.setup()
+    const fake = bridge()
+    renderDialog(vi.fn(), PERIOD.obligationId)
+    await atStep('choose')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await atStep('enter')
+    expect(screen.queryByTestId('hmrc-vat-draft-note')).toBeNull()
+    await user.type(box('box1'), '1000')
+    expect(callsTo(fake, 'hmrcVat.saveDraft')).toEqual([])
+    await user.tab()
+    await waitFor(() => expect(callsTo(fake, 'hmrcVat.saveDraft')).toHaveLength(1), { timeout: 4000 })
+    expect(callsTo(fake, 'hmrcVat.saveDraft')[0]).toEqual({
+      clientId: 1,
+      obligationId: PERIOD.obligationId,
+      boxes: { box1: 100_000, box2: null, box3: null, box4: null, box5: null, box6: null, box7: null, box8: null, box9: null },
+      approval: { approvedOn: null, method: null, documentId: null }
+    })
+    expect((await screen.findByTestId('hmrc-vat-draft-note')).textContent).toContain('Draft prepared by Sam Staff, saved')
+    // Nothing more is saved until something changes.
+    await user.tab()
+    await new Promise((resolve) => setTimeout(resolve, 1300))
+    expect(callsTo(fake, 'hmrcVat.saveDraft')).toHaveLength(1)
+  })
+
+  it('keeps what was typed and says why when the draft can’t be saved', async () => {
+    const user = userEvent.setup()
+    const fake = bridge({ 'hmrcVat.saveDraft': () => refuse('read_only', 'The practice’s licence has ended, so nothing can be changed.') })
+    renderDialog(vi.fn(), PERIOD.obligationId)
+    await atStep('choose')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await atStep('enter')
+    await enterBoxes(user)
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await atStep('review')
+    await waitFor(() => expect(screen.getByTestId('hmrc-vat-draft-error').textContent).toBe('The draft wasn’t saved: The practice’s licence has ended, so nothing can be changed. What you entered is still here.'))
+    expect(callsTo(fake, 'hmrcVat.saveDraft')).toHaveLength(1)
+    expect(within(screen.getByTestId('hmrc-vat-review')).getAllByText('£1,000.00')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await atStep('enter')
+    expect(box('box1').value).toContain('1,000')
+    expect(box('box7').value).toContain('1,250')
+    expect(screen.queryByTestId('hmrc-vat-draft-note')).toBeNull()
   })
 
   it('explains how to correct a return already sent (VAT Notice 700/45)', async () => {

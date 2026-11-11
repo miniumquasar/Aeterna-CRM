@@ -2111,6 +2111,47 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'vat_return_drafts',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'obligation_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'box1_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box2_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box3_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box4_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box5_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box6_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box7_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box8_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'box9_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'client_approved_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'client_approval_method', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'client_approval_document_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'prepared_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['obligation_id'], table: 'vat_obligations', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['client_approval_document_id'], table: 'documents', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['prepared_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'vat_return_drafts_approval_document', unique: false, origin: 'index', columns: ['client_approval_document_id'], partial: true, sql: 'CREATE INDEX vat_return_drafts_approval_document ON vat_return_drafts(client_approval_document_id) WHERE client_approval_document_id IS NOT NULL' },
+      { name: 'vat_return_drafts_obligation', unique: false, origin: 'index', columns: ['obligation_id'], partial: false, sql: 'CREATE INDEX vat_return_drafts_obligation ON vat_return_drafts(obligation_id)' },
+      { name: 'vat_return_drafts_one', unique: true, origin: 'index', columns: ['client_id', 'environment', 'obligation_id'], partial: false, sql: 'CREATE UNIQUE INDEX vat_return_drafts_one ON vat_return_drafts(client_id, environment, obligation_id)' },
+      { name: 'vat_return_drafts_prepared_by', unique: false, origin: 'index', columns: ['prepared_by'], partial: true, sql: 'CREATE INDEX vat_return_drafts_prepared_by ON vat_return_drafts(prepared_by) WHERE prepared_by IS NOT NULL' },
+      { name: 'vat_return_drafts_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX vat_return_drafts_updated_by ON vat_return_drafts(updated_by) WHERE updated_by IS NOT NULL' }
+    ]
+  },
+  {
     name: 'vat_returns',
     strict: true,
     withoutRowid: false,
@@ -3492,6 +3533,30 @@ export interface VatPenaltiesRow {
   last_seen_at: string
 }
 
+/** A row of `vat_return_drafts`. */
+export interface VatReturnDraftsRow {
+  id: number
+  environment: string
+  client_id: number
+  obligation_id: number
+  box1_pence: number | null
+  box2_pence: number | null
+  box3_pence: number | null
+  box4_pence: number | null
+  box5_pence: number | null
+  box6_pence: number | null
+  box7_pence: number | null
+  box8_pence: number | null
+  box9_pence: number | null
+  client_approved_on: string | null
+  client_approval_method: string | null
+  client_approval_document_id: number | null
+  prepared_by: number | null
+  updated_by: number | null
+  created_at: string
+  updated_at: string
+}
+
 /** A row of `vat_returns`. */
 export interface VatReturnsRow {
   id: number
@@ -3632,6 +3697,7 @@ export interface Tables {
   vat_obligations: VatObligationsRow
   vat_payments: VatPaymentsRow
   vat_penalties: VatPenaltiesRow
+  vat_return_drafts: VatReturnDraftsRow
   vat_returns: VatReturnsRow
   vault_keys: VaultKeysRow
   wip_entries: WipEntriesRow

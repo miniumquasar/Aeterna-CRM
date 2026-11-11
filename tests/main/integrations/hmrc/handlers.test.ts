@@ -1206,6 +1206,14 @@ const returnInput = (k: VatKit, o: Record<string, unknown> = {}) => ({
   ...o
 })
 
+/** A draft for the kit's period, part prepared: boxes 2 and 4 and the client's approval still to come. */
+const draftInput = (k: VatKit, o: Record<string, unknown> = {}) => ({
+  clientId: k.clientId,
+  obligationId: k.obligationId,
+  boxes: { box1: 10_000, box2: null, box3: 10_000, box5: 8_000, box6: 50_000, box7: 10_000, box8: 0, box9: 0 },
+  ...o
+})
+
 /** What each hmrcVat and hmrcPay channel is sent: a working input. */
 function vatInput(channel: Channel, k: VatKit): never {
   switch (channel) {
@@ -1216,6 +1224,8 @@ function vatInput(channel: Channel, k: VatKit): never {
       return { clientId: k.clientId } as never
     case 'hmrcVat.submit':
       return returnInput(k) as never
+    case 'hmrcVat.saveDraft':
+      return draftInput(k) as never
     case 'hmrcVat.checkReturn':
       return { obligationId: k.obligationId, connectionId: k.connectionId } as never
     case 'hmrcPay.start':
@@ -1257,7 +1267,7 @@ async function unsettledReturn(k: VatKit): Promise<void> {
 const FILE: Channel = 'hmrcVat.submit'
 const CHECK_RETURN: Channel = 'hmrcVat.checkReturn'
 /** The channels a member of staff uses on their own clients. */
-const STAFF_WORK: Channel[] = ['hmrcVat.client', 'hmrcVat.returnForm', 'hmrcVat.checkNumber', 'hmrcPay.journeys', 'hmrcPay.start', 'hmrcPay.check']
+const STAFF_WORK: Channel[] = ['hmrcVat.client', 'hmrcVat.returnForm', 'hmrcVat.saveDraft', 'hmrcVat.checkNumber', 'hmrcPay.journeys', 'hmrcPay.start', 'hmrcPay.check']
 
 describe('who may use the hmrcVat and hmrcPay channels (07 §30.7)', () => {
   it('covers every hmrcVat and hmrcPay channel, as a member of staff’s work, filing or checking a return', () => {
@@ -1268,8 +1278,8 @@ describe('who may use the hmrcVat and hmrcPay channels (07 §30.7)', () => {
     for (const channel of STAFF_WORK) {
       const a = await vatAnswer({ role: 'staff', assignedTo: 'staff', channel, reauth: false })
       expect(a.answer, channel).toBe('served')
-      // The section, the dialog and the journeys are read from the record alone; the rest ask HMRC.
-      if (['hmrcVat.client', 'hmrcVat.returnForm', 'hmrcPay.journeys'].includes(channel)) expect(a.sent, channel).toBe(0)
+      // The section, the dialog and the journeys are read from the record alone, and a draft is never sent; the rest ask HMRC.
+      if (['hmrcVat.client', 'hmrcVat.returnForm', 'hmrcVat.saveDraft', 'hmrcPay.journeys'].includes(channel)) expect(a.sent, channel).toBe(0)
       else expect(a.sent, channel).toBeGreaterThan(0)
     }
   })
@@ -1374,6 +1384,10 @@ describe('inputs the hmrcVat and hmrcPay channels refuse (07 §33)', () => {
     ['a client that isn’t whole', 'hmrcPay.journeys', () => ({ clientId: 1.5 }), 'invalid', 'clientId'],
     ['a box in fractions of a penny', FILE, (k) => returnInput(k, { boxes: { ...returnInput(k).boxes, box1: 100.5 } }), 'invalid', 'box1'],
     ['a box missing', FILE, (k) => returnInput(k, { boxes: { box1: 10_000 } }), 'invalid', 'box2'],
+    ['a draft with no VAT period', 'hmrcVat.saveDraft', (k) => draftInput(k, { obligationId: undefined }), 'invalid', 'obligationId'],
+    ['a draft box in fractions of a penny', 'hmrcVat.saveDraft', (k) => draftInput(k, { boxes: { box1: 100.5 } }), 'invalid', 'box1'],
+    ['a draft box 6 with pence', 'hmrcVat.saveDraft', (k) => draftInput(k, { boxes: { box6: 50_050 } }), 'invalid', 'box6'],
+    ['a draft approval date that isn’t a date', 'hmrcVat.saveDraft', (k) => draftInput(k, { approval: { approvedOn: '30/10/2026' } }), 'invalid', 'approval.approvedOn'],
     ['no client approval', FILE, (k) => returnInput(k, { approval: undefined }), 'invalid', 'approval'],
     ['an approval date that isn’t a date', FILE, (k) => returnInput(k, { approval: { approvedOn: '30/10/2026', method: 'Email' } }), 'invalid', 'approval.approvedOn'],
     ['an override that isn’t yes or no', FILE, (k) => returnInput(k, { override: 'yes' }), 'invalid', 'override'],
@@ -1398,6 +1412,7 @@ describe('inputs the hmrcVat and hmrcPay channels refuse (07 §33)', () => {
     }
     expect(k.ipc.auditCount()).toBe(before)
     expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_returns').get()).toEqual({ n: 0 })
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_return_drafts').get()).toEqual({ n: 0 })
     expect(opened).toEqual([])
   })
 
@@ -1416,7 +1431,7 @@ describe('the hmrcVat and hmrcPay channels while read-only (07 §30.7, OD-37)', 
   const WRITES = HMRC_VAT.filter((c) => CHANNELS[c].kind === 'write')
 
   it('flags none of the writes as allowed', () => {
-    expect([...WRITES].sort()).toEqual(['hmrcPay.check', 'hmrcPay.start', 'hmrcVat.checkNumber', 'hmrcVat.checkReturn', 'hmrcVat.submit'])
+    expect([...WRITES].sort()).toEqual(['hmrcPay.check', 'hmrcPay.start', 'hmrcVat.checkNumber', 'hmrcVat.checkReturn', 'hmrcVat.saveDraft', 'hmrcVat.submit'])
     expect(WRITES.filter((c) => CHANNELS[c].allowWhenReadOnly)).toEqual([])
   })
 
@@ -1433,9 +1448,123 @@ describe('the hmrcVat and hmrcPay channels while read-only (07 §30.7, OD-37)', 
     expect(opened).toEqual([])
     expect(k.ipc.auditCount()).toBe(before)
     expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_returns').get()).toEqual({ n: 0 })
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_return_drafts').get()).toEqual({ n: 0 })
     expect(await k.ipc.ok('hmrcVat.client', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, obligations: [{ id: k.obligationId }] })
     expect(await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, periods: [{ obligationId: k.obligationId }] })
     expect(await k.ipc.ok('hmrcPay.journeys', { clientId: k.clientId })).toMatchObject({ clientId: k.clientId, journeys: [{ id: k.journeyId }] })
+  })
+
+  it('still shows a draft prepared before the practice became read-only, and refuses a change to it', async () => {
+    const k = vatPractice('staff')
+    k.signIn('staff')
+    await k.ipc.ok('hmrcVat.saveDraft', draftInput(k) as never)
+    k.clock.days(61) // the trial has ended
+    k.signIn('staff')
+    expect(isReadOnly()).toBe(true)
+    expect(await k.ipc.call('hmrcVat.saveDraft', draftInput(k, { boxes: { box1: 99_900 } }) as never)).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    expect((await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId })).periods[0].draft).toMatchObject({ boxes: { box1: 10_000 } })
+  })
+})
+
+describe('a prepared VAT return draft, saved and brought back with the dialog (P8.45h; OD-68 (a), 07 §30.3, §30.7)', () => {
+  const EMPTY = { box1: null, box2: null, box3: null, box4: null, box5: null, box6: null, box7: null, box8: null, box9: null }
+
+  it('opens the dialog with no draft before one is saved', async () => {
+    const k = vatPractice('staff')
+    k.signIn('staff')
+    expect((await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId })).periods).toMatchObject([{ obligationId: k.obligationId, draft: null }])
+  })
+
+  it('keeps what staff prepared, blanks included, sends nothing, and gives a manager the draft with who prepared it and when', async () => {
+    const k = vatPractice('staff')
+    k.signIn('staff')
+    sentTo = []
+    const saved = await k.ipc.ok('hmrcVat.saveDraft', draftInput(k) as never)
+    const preparedAt = k.clock.now.toISOString()
+    const expected = {
+      clientId: k.clientId,
+      obligationId: k.obligationId,
+      boxes: { ...EMPTY, box1: 10_000, box3: 10_000, box5: 8_000, box6: 50_000, box7: 10_000, box8: 0, box9: 0 },
+      approval: { approvedOn: null, method: null, documentId: null },
+      preparedBy: { id: actorFor('staff').id, name: actorFor('staff').name },
+      preparedAt,
+      updatedBy: { id: actorFor('staff').id, name: actorFor('staff').name },
+      updatedAt: preparedAt
+    }
+    expect(saved).toEqual(expected)
+    expect(sentTo).toEqual([])
+
+    // A manager, as on another PC, opens the same draft and carries it on; who prepared it stays.
+    k.clock.days(1)
+    k.signIn('manager')
+    const form = await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId })
+    expect(form.periods).toHaveLength(1)
+    expect(form.periods[0].draft).toEqual(expected)
+    const carried = await k.ipc.ok('hmrcVat.saveDraft', draftInput(k, { boxes: { ...expected.boxes, box2: 0, box4: 2_000 }, approval: { approvedOn: '2026-10-30', method: 'Email' } }) as never)
+    expect(carried).toMatchObject({
+      boxes: { box2: 0, box4: 2_000 },
+      approval: { approvedOn: '2026-10-30', method: 'Email', documentId: null },
+      preparedBy: { id: actorFor('staff').id },
+      preparedAt,
+      updatedBy: { id: actorFor('manager').id, name: actorFor('manager').name },
+      updatedAt: k.clock.now.toISOString()
+    })
+    expect((await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId })).periods[0].draft).toEqual(carried)
+    expect(sentTo).toEqual([])
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_return_drafts').get()).toEqual({ n: 1 })
+  })
+
+  it('records a draft once when it is prepared and once when another person takes it over, never per save and never with a figure', async () => {
+    const k = vatPractice('staff')
+    const audits = (): Array<{ actor_id: number }> => k.db.prepare("SELECT * FROM audit_log WHERE action = 'hmrcVat.saveDraft' AND client_id = ? ORDER BY id").all(k.clientId) as Array<{ actor_id: number }>
+    k.signIn('staff')
+    await k.ipc.ok('hmrcVat.saveDraft', draftInput(k) as never)
+    await k.ipc.ok('hmrcVat.saveDraft', draftInput(k, { boxes: { box1: 12_345_67 } }) as never)
+    expect(audits()).toHaveLength(1)
+    k.signIn('manager')
+    await k.ipc.ok('hmrcVat.saveDraft', draftInput(k, { boxes: { box1: 12_345_67 } }) as never)
+    await k.ipc.ok('hmrcVat.saveDraft', draftInput(k, { boxes: { box1: 12_345_67, box4: 76_543_21 } }) as never)
+    expect(audits().map((a) => a.actor_id)).toEqual([actorFor('staff').id, actorFor('manager').id])
+    const text = JSON.stringify(audits())
+    for (const figure of ['1234567', '7654321', '10000', PERIOD_KEY]) expect(text, figure).not.toContain(figure)
+  })
+
+  it('names the period by its obligation, never by a period key, in what it takes and what it gives', async () => {
+    const k = vatPractice('staff')
+    k.signIn('staff')
+    const saved = await k.ipc.call('hmrcVat.saveDraft', draftInput(k) as never)
+    const form = await k.ipc.call('hmrcVat.returnForm', { clientId: k.clientId })
+    expect(saved).toMatchObject({ ok: true })
+    for (const r of [saved, form]) {
+      expect(JSON.stringify(r)).not.toContain(PERIOD_KEY)
+      expect(JSON.stringify(r).toLowerCase()).not.toContain('periodkey')
+    }
+    // A period key in place of the obligation is refused on the field.
+    expect(await k.ipc.call('hmrcVat.saveDraft', draftInput(k, { obligationId: PERIOD_KEY }) as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'obligationId' } })
+    expect(await k.ipc.call('hmrcVat.saveDraft', { ...draftInput(k, { obligationId: undefined }), periodKey: PERIOD_KEY } as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'obligationId' } })
+  })
+
+  it('refuses a draft for another client’s period', async () => {
+    const k = vatPractice(null)
+    const other = addClient(k.db, { name: 'Dogwood Vat Ltd', assignedTo: null })
+    k.signIn('manager')
+    expect(await k.ipc.call('hmrcVat.saveDraft', draftInput(k, { clientId: other }) as never)).toMatchObject({ ok: false, error: { code: 'not_found' } })
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_return_drafts').get()).toEqual({ n: 0 })
+  })
+
+  it('takes no draft for a period whose return may be with HMRC, and drops the draft once HMRC accepts the return', async () => {
+    const k = vatPractice(null)
+    k.signIn('partner')
+    await k.ipc.ok('hmrcVat.saveDraft', draftInput(k) as never)
+    await unsettledReturn(k)
+    k.signIn('partner')
+    expect(await k.ipc.call('hmrcVat.saveDraft', draftInput(k) as never)).toMatchObject({ ok: false, error: { code: 'conflict', field: 'obligationId' } })
+    // The draft is still there while the outcome isn't known.
+    expect((await k.ipc.ok('hmrcVat.returnForm', { clientId: k.clientId })).periods[0]).toMatchObject({ blocked: true, draft: { boxes: { box1: 10_000 } } })
+    await k.reauth()
+    expect(await k.ipc.ok('hmrcVat.submit', returnInput(k, { override: true }) as never)).toMatchObject({ state: 'accepted' })
+    expect(k.db.prepare('SELECT COUNT(*) AS n FROM vat_return_drafts').get()).toEqual({ n: 0 })
+    expect(await k.ipc.call('hmrcVat.saveDraft', draftInput(k) as never)).toMatchObject({ ok: false, error: { code: 'conflict', field: 'obligationId' } })
   })
 })
 
@@ -1497,6 +1626,7 @@ describe('what the hmrcVat and hmrcPay channels give back (07 §26.6, §30.2)', 
       results[name] = r
     }
     await call('section', 'hmrcVat.client', { clientId: k.clientId })
+    await call('save a draft', 'hmrcVat.saveDraft', draftInput(k))
     await call('dialog', 'hmrcVat.returnForm', { clientId: k.clientId })
     postMode = 'timeout'
     await call('file, not answered', FILE, returnInput(k))

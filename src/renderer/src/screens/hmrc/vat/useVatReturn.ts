@@ -20,10 +20,14 @@
  *   box 5 = |3 − 4|), and every box is checked as it is typed with the
  *   shared rules (`checkVatReturnBoxes`: HMRC's ranges, whole pounds for 6
  *   to 9), so a return HMRC would refuse for its boxes is caught here.
- * - The draft (the boxes and the approval) is kept in this window's memory
- *   for the period while the app runs, so closing and reopening the dialog
- *   loses nothing; it is never sent anywhere, never written to disk outside
- *   the encrypted database, and is forgotten once HMRC accepts the return.
+ * - The draft (the boxes and the approval, as far as each is entered) is
+ *   kept in the encrypted database (OD-68 (a)): a period starts from the
+ *   draft `hmrcVat.returnForm` sends, and is saved through
+ *   `hmrcVat.saveDraft` a moment after a box or the approval is left, before
+ *   Review, and when the dialog closes. So a restart keeps it and a manager
+ *   on another PC opens what a member of staff prepared. A save that fails
+ *   says why in main's words and keeps what was typed on screen. It is never
+ *   sent to HMRC, and main removes it once HMRC accepts the return.
  * - The client's approval (date, method, optional document from the client
  *   file) is required before the declaration, because the declaration says
  *   the client "approved the information" (OD-51).
@@ -46,7 +50,7 @@
  *   Notice 700/45 instead (KB §E4).
  */
 import { useEffect, useRef, useState } from 'react'
-import type { HmrcConnectionRef, HmrcEnvironmentName, HmrcPaymentStatus, HmrcVatPeriodChoice, HmrcVatReturnForm, HmrcVatSubmitInput, HmrcVatSubmitResult } from '@shared/contracts/hmrc'
+import type { HmrcConnectionRef, HmrcEnvironmentName, HmrcPaymentStatus, HmrcVatPeriodChoice, HmrcVatReturnDraftInfo, HmrcVatReturnForm, HmrcVatSaveDraftInput, HmrcVatSubmitInput, HmrcVatSubmitResult } from '@shared/contracts/hmrc'
 import { compareDates, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { explainHmrcError } from '@shared/domain/hmrc/errors'
 import { VAT_BOXES, VAT_BOX_LABELS, box3For, box5For, checkVatReturnBoxes, vatReturnDirection, type VatBox, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
@@ -101,6 +105,9 @@ export const VAT_AMENDING_TEXT: readonly string[] = [
 
 /** What the dialog says while a period can't be chosen (07 §30.3). */
 export const VAT_PERIOD_BLOCKED_TEXT = 'A return for this period may already be with HMRC; we’re checking.'
+
+/** How long after a box or the approval is left its draft is saved (OD-68). */
+export const VAT_DRAFT_SAVE_DELAY_MS = 1000
 
 /** What an unknown outcome says (07 §30.3). */
 export const VAT_UNKNOWN_TEXT = 'We didn’t hear back from HMRC. We’re checking whether the return arrived.'
@@ -181,8 +188,12 @@ export interface VatReturnState {
   boxErrors: Partial<Record<VatBox, string>>
   /** Box 5 is VAT to pay, a repayment, or nothing. */
   direction: 'pay' | 'reclaim' | 'nil' | null
-  /** The figures were kept from earlier for this period. */
-  draftRestored: boolean
+  /** The draft kept for the period: who prepared it and when it was last saved; null when none is kept. */
+  draftNote: { preparedBy: string | null; savedAt: string } | null
+  /** Why the last save of the draft failed, in main's words; what was typed stays on screen. */
+  draftSaveError: string | null
+  /** A box or the approval was left: the draft is saved a moment later. */
+  fieldLeft: () => void
 
   approvedOn: CivilDate | null
   setApprovedOn: (d: CivilDate | null) => void
@@ -234,22 +245,6 @@ export interface VatReturnState {
   close: () => void
 }
 
-interface VatReturnDraft {
-  boxes: Partial<Record<VatBox, number | null>>
-  approvedOn: CivilDate | null
-  method: VatApprovalMethod | ''
-  methodOther: string
-  documentId: number | null
-}
-
-/**
- * The drafts, by environment, client and period: in this window's memory
- * only, never sent and never written to disk, so client figures don't sit
- * outside the encrypted database.
- */
-const drafts = new Map<string, VatReturnDraft>()
-const draftKey = (environment: string, clientId: number, obligationId: number): string => `${environment}:${clientId}:${obligationId}`
-
 const EMPTY_BOXES: Record<VatBox, number | null> = { box1: null, box2: null, box3: null, box4: null, box5: null, box6: null, box7: null, box8: null, box9: null }
 
 /** The entered boxes with 3 and 5 worked out once the boxes they use are there. */
@@ -258,6 +253,21 @@ export function withWorkedOutBoxes(entered: Partial<Record<VatBox, number | null
   for (const box of VAT_ENTERED_BOXES) b[box] = entered[box] ?? null
   b.box3 = b.box1 !== null && b.box2 !== null ? box3For(b.box1, b.box2) : null
   b.box5 = b.box3 !== null && b.box4 !== null ? box5For(b.box3, b.box4) : null
+  return b
+}
+
+/**
+ * The boxes as a draft keeps them: a box that breaks its own rule (out of
+ * HMRC's range, pence where whole pounds are needed) is left empty, since
+ * main refuses it and the dialog already says so under the box.
+ */
+export function draftBoxesOf(entered: Partial<Record<VatBox, number | null>>): Record<VatBox, number | null> {
+  const bad = new Set(checkVatReturnBoxes(withWorkedOutBoxes(entered)).filter((p) => p.kind !== 'missing').map((p) => p.box))
+  if (bad.size === 0) return withWorkedOutBoxes(entered)
+  const kept: Partial<Record<VatBox, number | null>> = { ...entered }
+  for (const box of bad) kept[box] = null
+  const b = withWorkedOutBoxes(kept)
+  for (const p of checkVatReturnBoxes(b)) if (p.kind !== 'missing') b[p.box] = null
   return b
 }
 
@@ -274,6 +284,7 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
   const checkMutation = useApiMutation('hmrcVat.checkReturn', { invalidates: [...invalidates] })
   const payStart = useApiMutation('hmrcPay.start', { invalidates: ['hmrcPay.journeys'] })
   const payCheck = useApiMutation('hmrcPay.check', { invalidates: ['hmrcPay.journeys'] })
+  const saveMutation = useApiMutation('hmrcVat.saveDraft', { invalidates: ['hmrcVat.returnForm'] })
 
   const [step, setStep] = useState<Exclude<VatReturnStep, 'loading' | 'problem' | 'unavailable'>>('choose')
   const [obligationId, setObligationId] = useState<number | null>(startOn)
@@ -282,7 +293,13 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
   const [entered, setEntered] = useState<Partial<Record<VatBox, number | null>>>({})
   const [typingErrors, setTypingErrors] = useState<Partial<Record<VatBox, string>>>({})
   const [showMissing, setShowMissing] = useState(false)
-  const [draftRestored, setDraftRestored] = useState(false)
+  /** The draft as the database holds it, from the form or the last save. */
+  const [savedDraft, setSavedDraft] = useState<HmrcVatReturnDraftInfo | null>(null)
+  /** The period and draft the fields were last filled from. */
+  const [loadedFrom, setLoadedFrom] = useState<{ obligationId: number; updatedAt: string | null } | null>(null)
+  /** Something was typed since the last save. */
+  const [dirty, setDirty] = useState(false)
+  const [draftSaveError, setDraftSaveError] = useState<string | null>(null)
   const [approvedOn, setApprovedOnState] = useState<CivilDate | null>(null)
   const [method, setMethodState] = useState<VatApprovalMethod | ''>('')
   const [methodOther, setMethodOtherState] = useState('')
@@ -297,6 +314,12 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
   const [paying, setPaying] = useState(false)
   const payTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const mounted = useRef(true)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saving = useRef(false)
+  const saveAgain = useRef(false)
+  /** What a save sends, as of the last render; null when there is nothing to save. */
+  const toSave = useRef<HmrcVatSaveDraftInput | null>(null)
+  const saveNowRef = useRef<() => void>(() => undefined)
   // Pay now's words and HMRC's status schedule, once there is a receipt to pay from.
   const pay = useApiQuery('hmrcPay.journeys', { clientId }, { enabled: step === 'receipt' })
 
@@ -305,6 +328,8 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
     return () => {
       mounted.current = false
       if (payTimer.current) clearTimeout(payTimer.current)
+      // A save still waiting for its moment is made as the dialog goes.
+      if (saveTimer.current) saveNowRef.current()
     }
   }, [])
 
@@ -313,14 +338,6 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
   const today = todayInLondon()
   const period = f?.periods.find((p) => p.obligationId === obligationId) ?? null
   const boxes = withWorkedOutBoxes(entered)
-  const key = f && obligationId !== null ? draftKey(f.environment, clientId, obligationId) : null
-
-  // Keep the draft for the period as it is typed; it is never sent.
-  useEffect(() => {
-    if (!key || result?.state === 'accepted') return
-    drafts.set(key, { boxes: entered, approvedOn, method, methodOther, documentId })
-  }, [key, entered, approvedOn, method, methodOther, documentId, result])
-
   const connected = (f?.connections ?? []).filter((c) => c.status === 'connected').map(({ id, arn }) => ({ id, arn }))
   const connectionId = connectionChoice !== null && connected.some((c) => c.id === connectionChoice) ? connectionChoice : (connected[0]?.id ?? null)
   const canFile = f?.canFile ?? false
@@ -338,15 +355,20 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
   const method_ = method === 'Other' ? methodOther.trim() : method
   const approvalMethodText = method_
 
-  const restore = (id: number): void => {
-    if (!f) return
-    const d = drafts.get(draftKey(f.environment, clientId, id))
-    setEntered(d?.boxes ?? {})
-    setApprovedOnState(d?.approvedOn ?? null)
-    setMethodState(d?.method ?? '')
-    setMethodOtherState(d?.methodOther ?? '')
-    setDocumentIdState(d?.documentId ?? null)
-    setDraftRestored(!!d && Object.values(d.boxes).some((v) => v !== null && v !== undefined))
+  /** Fills the fields from a period's draft, or empties them when it has none. */
+  const restore = (d: HmrcVatReturnDraftInfo | null): void => {
+    const kept = d?.approval.method ?? null
+    const known = VAT_APPROVAL_METHODS.find((m) => m !== 'Other' && m === kept)
+    const from: Partial<Record<VatBox, number | null>> = {}
+    for (const box of VAT_ENTERED_BOXES) from[box] = d?.boxes[box] ?? null
+    setEntered(from)
+    setApprovedOnState(d?.approval.approvedOn ?? null)
+    setMethodState(known ?? (kept ? 'Other' : ''))
+    setMethodOtherState(known || !kept ? '' : kept)
+    setDocumentIdState(d?.approval.documentId ?? null)
+    setSavedDraft(d)
+    setDirty(false)
+    setDraftSaveError(null)
     setTypingErrors({})
     setShowMissing(false)
     setApprovalErrors({})
@@ -354,22 +376,80 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
     setTicked(false)
   }
 
+  // A period starts from the draft the form sends. A later reading of the form
+  // replaces the fields only when it brings a different draft and nothing has
+  // been typed since the last save, so what is on screen is never lost to it.
+  const sentDraft = period?.draft ?? null
+  if (f && obligationId !== null && (loadedFrom?.obligationId !== obligationId || loadedFrom.updatedAt !== (sentDraft?.updatedAt ?? null))) {
+    const another = loadedFrom?.obligationId !== obligationId
+    setLoadedFrom({ obligationId, updatedAt: sentDraft?.updatedAt ?? null })
+    if (another || (!dirty && result === null && (sentDraft?.updatedAt ?? null) !== (savedDraft?.updatedAt ?? null))) restore(sentDraft)
+  }
+
+  // A draft can be saved for a period that can be chosen, until the return is on its way.
+  const savable = !!f && period !== null && loadedFrom?.obligationId === period.obligationId && !period.blocked && result?.state !== 'accepted' && step !== 'confirm' && step !== 'submitting' && step !== 'receipt'
+  const draftInput: HmrcVatSaveDraftInput | null =
+    savable && dirty && period ? { clientId, obligationId: period.obligationId, boxes: draftBoxesOf(entered), approval: { approvedOn, method: method_ || null, documentId } } : null
+
+  const saveNow = async (): Promise<void> => {
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = null
+    if (saving.current) {
+      saveAgain.current = true
+      return
+    }
+    const input = toSave.current
+    if (!input) return
+    saving.current = true
+    toSave.current = null
+    if (mounted.current) setDirty(false)
+    try {
+      const d = await saveMutation.mutateAsync(input)
+      if (mounted.current) {
+        setSavedDraft(d)
+        setDraftSaveError(null)
+      }
+    } catch (err) {
+      // Main's sentence; what was typed stays in the fields and is tried again.
+      if (mounted.current) {
+        setDirty(true)
+        setDraftSaveError(errorMessage(err))
+      }
+    } finally {
+      saving.current = false
+      if (saveAgain.current) {
+        saveAgain.current = false
+        if (mounted.current) saveSoon(0)
+      }
+    }
+  }
+
+  const saveSoon = (wait = VAT_DRAFT_SAVE_DELAY_MS): void => {
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => saveNowRef.current(), wait)
+  }
+
+  useEffect(() => {
+    toSave.current = draftInput
+    saveNowRef.current = () => void saveNow()
+  })
+
   const choosePeriod = (id: number): void => {
     const p = f?.periods.find((x) => x.obligationId === id)
     if (!p || p.blocked) return
+    void saveNow()
     setObligationId(id)
     setOverride(false)
     setStepError(null)
-    restore(id)
   }
 
   const sendAnyway = (id: number): void => {
     const p = f?.periods.find((x) => x.obligationId === id)
     if (!p || !p.blocked || !f?.canOverride) return
+    void saveNow()
     setObligationId(id)
     setOverride(true)
     setStepError(null)
-    restore(id)
   }
 
   const checkPeriod = async (id: number): Promise<void> => {
@@ -417,6 +497,7 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
       setServerBoxError(null)
       const broken = checkVatReturnBoxes(boxes).length > 0 || VAT_ENTERED_BOXES.some((b) => typingErrors[b])
       if (broken) return
+      void saveNow()
       setStep('review')
       return
     }
@@ -428,6 +509,7 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
       const e = approvalProblems()
       setApprovalErrors(e)
       if (Object.keys(e).length > 0) return
+      void saveNow()
       setTicked(false)
       setStep('declaration')
       return
@@ -480,8 +562,9 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
     setStep('submitting')
     try {
       const r = await withReauth(() => submitMutation.mutateAsync(input), { action })
-      if (r.state === 'accepted' && key) drafts.delete(key)
       if (!mounted.current) return
+      // Main removed the draft with the acceptance.
+      if (r.state === 'accepted') setSavedDraft(null)
       setResult(r)
       setStep(r.state === 'accepted' ? 'receipt' : r.state)
     } catch (err) {
@@ -515,7 +598,7 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
       if (!mounted.current) return
       const settled = r.settled.find((x) => x.obligationId === period.obligationId)
       if (settled && result) {
-        if (key) drafts.delete(key)
+        setSavedDraft(null)
         setResult({ ...result, state: 'accepted', vatReturn: settled, message: 'HMRC has the return: it arrived after all.' })
         setStep('receipt')
       } else if (!r.blocked) {
@@ -596,6 +679,7 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
     setBox: (box: VatBox, pence: number | null) => {
       if (VAT_DERIVED_BOXES.includes(box)) return
       setEntered((e) => ({ ...e, [box]: pence }))
+      setDirty(true)
       setServerBoxError(null)
     },
     setBoxTypingError: (box: VatBox, message: string | null) =>
@@ -607,25 +691,33 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
       }),
     boxErrors,
     direction: boxes.box3 !== null && boxes.box4 !== null ? vatReturnDirection(boxes.box3, boxes.box4) : null,
-    draftRestored,
+    draftNote: savedDraft && result?.state !== 'accepted' ? { preparedBy: savedDraft.preparedBy?.name ?? null, savedAt: savedDraft.updatedAt } : null,
+    draftSaveError,
+    fieldLeft: () => {
+      if (dirty) saveSoon()
+    },
     approvedOn,
     setApprovedOn: (d: CivilDate | null) => {
       setApprovedOnState(d)
+      setDirty(true)
       setApprovalErrors(({ approvedOn: _gone, ...rest }) => rest)
     },
     method,
     setMethod: (m: VatApprovalMethod) => {
       setMethodState(m)
+      setDirty(true)
       setApprovalErrors(({ method: _a, methodOther: _b, ...rest }) => rest)
     },
     methodOther,
     setMethodOther: (v: string) => {
       setMethodOtherState(v)
+      setDirty(true)
       setApprovalErrors(({ methodOther: _gone, ...rest }) => rest)
     },
     documentId,
     setDocumentId: (id: number | null) => {
       setDocumentIdState(id)
+      setDirty(true)
       setApprovalErrors(({ documentId: _gone, ...rest }) => rest)
     },
     documents: (docs.data?.documents ?? []).filter((d) => d.present).map((d) => ({ id: d.id, label: `${d.fileName} (${d.categoryLabel})` })),
@@ -659,7 +751,9 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
     checkingOutcome,
     closable,
     close: () => {
-      if (closable) onClose()
+      if (!closable) return
+      void saveNow()
+      onClose()
     }
   }
 

@@ -161,6 +161,14 @@ describe('the hmrcVat and hmrcPay channels and client access (P8.42; 07 §30.7)'
       },
       shows: (f, k) => f.clientId === k.clientId && f.periods.length > 0
     },
+    // A prepared draft (P8.45h, OD-68): staff for their own clients; it shows nothing of the client to anyone refused.
+    'hmrcVat.saveDraft': {
+      arrange: (k) => {
+        agentPractice(k)
+        return { clientId: k.clientId, obligationId: vatPeriod(k.db, k.clientId), boxes: { box1: 10_000, box6: 50_000 } }
+      },
+      shows: 'refused'
+    },
     'hmrcVat.submit': {
       arrange: (k) => {
         withPasswordEntered(k)

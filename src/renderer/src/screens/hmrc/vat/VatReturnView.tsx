@@ -13,7 +13,7 @@
 import { ArrowLeft, Info, RefreshCw, Send } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Amount, Checkbox, DateInput, Field, GlassBadge, GlassButton, GlassModal, GlassPanel, Loading, LoadProblem, MoneyInput, Select, TextInput } from '@renderer/components/ui'
-import { formatDate } from '@renderer/lib/format'
+import { formatDate, formatDateTime } from '@renderer/lib/format'
 import { VAT_BOXES, type VatBox } from '@shared/domain/hmrc/vat-return'
 import {
   VAT_AMENDING_TEXT,
@@ -70,6 +70,7 @@ export function VatReturnView(s: VatReturnState): JSX.Element {
             {s.override ? ' · sent while an earlier attempt isn’t settled' : ''}
           </p>
         )}
+        {(s.step === 'enter' || s.step === 'review' || s.step === 'approval' || s.step === 'declaration') && <DraftNote s={s} />}
         <Body s={s} />
         {s.stepError && (
           <p className="text-[13px] text-danger" role="alert" data-testid="hmrc-vat-return-error">
@@ -78,6 +79,25 @@ export function VatReturnView(s: VatReturnState): JSX.Element {
         )}
       </div>
     </GlassModal>
+  )
+}
+
+/** Who prepared the draft and when it was last saved, and why a save failed. */
+function DraftNote({ s }: { s: VatReturnState }): JSX.Element | null {
+  if (!s.draftNote && !s.draftSaveError) return null
+  return (
+    <div className="flex flex-col gap-1">
+      {s.draftNote && (
+        <p className="text-[13px] text-fg-muted" data-testid="hmrc-vat-draft-note">
+          {s.draftNote.preparedBy ? `Draft prepared by ${s.draftNote.preparedBy}, saved ${formatDateTime(s.draftNote.savedAt)}` : `Draft saved ${formatDateTime(s.draftNote.savedAt)}`}. It hasn’t been sent to HMRC.
+        </p>
+      )}
+      {s.draftSaveError && (
+        <p className="text-[13px] text-danger" role="alert" data-testid="hmrc-vat-draft-error">
+          The draft wasn’t saved: {s.draftSaveError} What you entered is still here.
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -195,14 +215,13 @@ function Enter({ s }: { s: VatReturnState }): JSX.Element {
   const order = VAT_BOXES.filter((b) => VAT_ENTERED_BOXES.includes(b) || VAT_DERIVED_BOXES.includes(b))
   return (
     <div className="flex flex-col gap-4">
-      {s.draftRestored && <p className="text-[13px] text-fg-muted">The figures entered earlier for this period are back. They haven’t been sent.</p>}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2" onBlur={s.fieldLeft}>
         {order.map((box) => (
           <BoxRow key={box} s={s} box={box} />
         ))}
       </div>
       <Direction s={s} />
-      <p className="text-[13px] text-fg-muted">The figures are kept on this PC while the app is open and are never sent until the return is filed.</p>
+      <p className="text-[13px] text-fg-muted">The figures are saved as a draft in the practice’s database and are never sent until the return is filed.</p>
     </div>
   )
 }
@@ -253,7 +272,7 @@ function Review({ s }: { s: VatReturnState }): JSX.Element {
 
 function Approval({ s }: { s: VatReturnState }): JSX.Element {
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" onBlur={s.fieldLeft}>
       <Field label="The client approved the figures on" error={s.approvalErrors.approvedOn} required>
         <DateInput value={s.approvedOn} onChange={s.setApprovedOn} max={s.today} data-testid="hmrc-vat-approved-on" />
       </Field>
@@ -282,7 +301,7 @@ function Declaration({ s }: { s: VatReturnState }): JSX.Element {
     return (
       <div className="flex flex-col gap-3" data-testid="hmrc-vat-prepare-only">
         <BoxesTable s={s} />
-        <p>The figures and the client’s approval are ready. A manager or a partner files the return: ask one to open this period’s VAT return on this PC, where the draft is kept while the app is open.</p>
+        <p>The figures and the client’s approval are ready. A manager or a partner files the return: ask one to open this period’s VAT return, where they will find this draft.</p>
       </div>
     )
   }
