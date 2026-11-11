@@ -15,13 +15,25 @@
  * IncomeTaxView.tsx draws what this returns; it holds no state of its own
  * (CLAUDE.md, State Separation). No NINO is ever held here.
  *
+ * Before HMRC's record feeds the client's Income Tax deadlines, a manager or
+ * partner confirms once that the person HMRC returns is this client (OD-74
+ * (b); 07 §27.1, §30.2): `identity` is `hmrcSync.identity` for `MTD-IT`,
+ * HMRC's businesses beside the record's income sources with main's warning,
+ * possible matches and recommended action, and **This is the client** sends
+ * back the key of the list shown (`hmrcSync.confirmIdentity`). It is asked
+ * only of an authorised client with a NINO; main decides who may confirm,
+ * and its refusal (a role, a list that has changed) is a toast with its
+ * sentence, after which the list is read again.
+ *
  *   const s = useIncomeTax(clientId)
  *   if (s.state === 'ready' && s.mainAgent) s.estimate?.disclaimer
  */
 import { useQueryClient } from '@tanstack/react-query'
 import type { CivilDate } from '@shared/domain/dates'
+import type { Channel } from '@shared/ipc/contract'
 import type {
   HmrcAgentType,
+  HmrcClientIdentity,
   HmrcEnvironmentName,
   HmrcItsaBalanceInfo,
   HmrcItsaBusinessInfo,
@@ -33,11 +45,15 @@ import type {
   HmrcItsaStatusInfo,
   HmrcItsaStatusName
 } from '@shared/contracts/hmrc'
-import type { Tone } from '@renderer/components/ui'
-import { useApiEvent, useApiQuery } from '@renderer/lib/api'
+import { toast, type Tone } from '@renderer/components/ui'
+import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { navigate } from '@renderer/stores/router'
 
-/** The query a change to the client's HMRC data refreshes. */
-export const CLIENT_ITSA_QUERIES = ['hmrcItsa.client'] as const
+/** The queries a change to the client's HMRC data refreshes. */
+export const CLIENT_ITSA_QUERIES = ['hmrcItsa.client', 'hmrcSync.identity'] as const
+
+/** What a confirmed Income Tax identity can change: the section, and the deadlines HMRC's record now feeds. */
+export const ITSA_CONFIRMED_QUERIES: readonly Channel[] = [...CLIENT_ITSA_QUERIES, 'deadlines.forClient', 'deadlines.list', 'deadlines.summary']
 
 /** HMRC's status for a tax year in HMRC's own Income Tax wording (KB §F13). */
 export const ITSA_STATUS_LABEL: Record<HmrcItsaStatusName, string> = {
@@ -106,6 +122,21 @@ export interface ItsaAgentChip {
   note: string
 }
 
+/** The identity confirmation, read: what main sent, and the two things a person can do with it. */
+export interface ItsaIdentityReady {
+  state: 'ready'
+  /** `hmrcSync.identity` for `MTD-IT`, as main sent it: never a NINO or an HMRC business id. */
+  identity: HmrcClientIdentity
+  /** While the confirmation is being saved. */
+  confirming: boolean
+  /** Confirms the person HMRC returns is this client, for the list shown. */
+  onConfirm: () => void
+  /** Opens the file of another client on the same National Insurance number. */
+  onOpenClient: (clientId: number) => void
+}
+
+export type ItsaIdentityState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | ItsaIdentityReady
+
 export interface IncomeTaxReady {
   state: 'ready'
   clientId: number
@@ -135,6 +166,8 @@ export interface IncomeTaxReady {
   penalties: HmrcItsaPenaltiesInfo | null
   /** "2 of 4 points": the late-submission points against HMRC's threshold; null without penalties. */
   pointsLine: string | null
+  /** The one-time identity confirmation (OD-74 (b)); null where none is asked: not open here, no NINO, or not authorised. */
+  identity: ItsaIdentityState | null
   refresh: () => void
   refreshing: boolean
 }
@@ -189,11 +222,27 @@ export function itsaObligationRows(obligations: HmrcItsaObligationInfo[], busine
 export function useIncomeTax(clientId: number): IncomeTaxState {
   const queryClient = useQueryClient()
   const itsa = useApiQuery('hmrcItsa.client', { clientId })
+  // Asked only where there is a person to confirm: an authorised client with a NINO, in a copy where Income Tax is open.
+  const asked = itsa.data !== undefined && itsa.data.available && itsa.data.hasNino && itsa.data.authorised
+  const identity = useApiQuery('hmrcSync.identity', { clientId, service: 'MTD-IT' }, { enabled: asked })
+  const confirmMutation = useApiMutation('hmrcSync.confirmIdentity', { invalidates: ITSA_CONFIRMED_QUERIES })
   const refreshAll = (): void => {
     for (const channel of CLIENT_ITSA_QUERIES) void queryClient.invalidateQueries({ queryKey: [channel] })
   }
   useApiEvent('hmrcData.changed', refreshAll)
   useApiEvent('hmrcConnection.changed', refreshAll)
+
+  // Sent with the key of the list the person was shown; main refuses it once HMRC's list or the record has changed.
+  const confirm = async (shown: HmrcClientIdentity): Promise<void> => {
+    if (!shown.itsa) return
+    try {
+      await confirmMutation.mutateAsync({ clientId, service: 'MTD-IT', listKey: shown.itsa.listKey })
+      toast.success('Confirmed as this client', { description: 'HMRC’s record can now update the client’s Income Tax deadlines.' })
+    } catch (err) {
+      toast.error('The person couldn’t be confirmed', { description: errorMessage(err) })
+      void identity.refetch()
+    }
+  }
 
   if (itsa.isPending) return { state: 'loading' }
   if (itsa.isError) return { state: 'error', error: itsa.error, retry: () => void itsa.refetch(), retrying: itsa.isFetching }
@@ -231,6 +280,19 @@ export function useIncomeTax(clientId: number): IncomeTaxState {
     payments: mainAgent ? d.payments : null,
     penalties: mainAgent ? d.penalties : null,
     pointsLine: mainAgent ? itsaPointsLine(d.penalties) : null,
+    identity: !asked
+      ? null
+      : identity.isPending
+        ? { state: 'loading' }
+        : identity.isError
+          ? { state: 'error', error: identity.error, retry: () => void identity.refetch(), retrying: identity.isFetching }
+          : {
+              state: 'ready',
+              identity: identity.data,
+              confirming: confirmMutation.isPending,
+              onConfirm: () => void confirm(identity.data),
+              onOpenClient: (id) => navigate('clientFile', { clientId: id })
+            },
     refresh: () => void itsa.refetch(),
     refreshing: itsa.isFetching
   }

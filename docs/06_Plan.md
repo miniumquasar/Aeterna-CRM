@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `21cda08`; the app's code is as at `c8c421f` · **Last recorded pass:** 155, on `21cda08` (the full check of `fix/od-80-withdrawn-accept`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/od-74-itsa-identity`, from the integration branch at `3e12f45`; the app's code is as at `8c12ede` · **Last recorded pass:** 155, on `21cda08` (the full check of `fix/od-80-withdrawn-accept`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 310 of 335 done |
-| **All** | | **449 of 936 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 314 of 336 done |
+| **All** | | **453 of 937 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 419 (408 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (412 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -8948,7 +8948,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): mount the Income Tax section on the HMRC tab`
   - Note: ClientHmrcTab.tsx draws IncomeTaxView from useIncomeTax() after the VAT section; tests render the tab for a main agent and a supporting agent. Gates on f163cfa: typecheck, lint, npm test 3,584 of 3,584 (11 todo), electron-vite build and smoke pass.
 
-- [ ] P8.83b Ask for a one-time identity confirmation before the Income Tax feed starts
+- [x] P8.83b Ask for a one-time identity confirmation before the Income Tax feed starts — 66c5b63
   - Why: OD-74 (b), the owner's ruling of 10 Nov 2026; 07 §27.1 (asks a confirmation only for a VAT number), §28 (*A client's VRN or NINO is corrected*) and §27.2 row 1212 (a confirmation per service). The Income Tax feed starts on the NINO's fingerprint alone (P8.81a's note), so a mistyped NINO that belongs to another client of the practice would feed the wrong person's deadlines.
   - Files: `src/main/integrations/hmrc/sync/facts.ts`, `src/main/integrations/hmrc/preview.ts`, `tests/main/integrations/hmrc/preview.test.ts`; `docs/07_Onboarding_Corrections.md` (§27.1, §28) — the document edit is not a code file
   - Depends on: OD-74, P8.81a, P8.59k, P8.62n
@@ -8956,8 +8956,19 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/preview.test.ts tests/main/integrations/hmrc/facts.test.ts tests/main/integrations/hmrc/itsa-sync.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `feat/od-74-itsa-identity`
   - Commit: `feat(integrations): ask for an identity confirmation before the Income Tax feed starts`
+  - Note: The fact source feeds Income Tax only for an MTD-IT relationship confirmed for the NINO held now (confirmHmrcIdentity with the service); previewHmrcIdentity and confirmPreviewedIdentity take the service and for MTD-IT show HMRC's business list beside the record's name and income sources, the other live clients on the same NINO and a recommended action, never the NINO or a business id; 07 §27.1 and §28 say so. Gates on 66c5b63: npm run gate (typecheck, lint, related tests) pass; no screen changed. As for VAT, an unconfirmed client never fed has no Income Tax feed at all (a stopped feed with HMRC's obligations would still plan them); it is stopped only where rows HMRC made exist, and the reason is itsaFeedWaits() and the preview's itsa.feedWaits. Left: a never-confirmed client HMRC says is not signed up gets no plan problem from the feed; itsa_businesses carries no fingerprint, so after a NINO change the list shown is the old NINO's until the next sync; Income Tax rows made under an old NINO are frozen but not flagged hmrc_identifier_changed. itsa-sync.test.ts needed its fixture confirmed: P8.83ba.
 
-- [ ] P8.83c Send the Income Tax identity over `hmrcSync.identity` and `confirmIdentity`
+- [x] P8.83ba Confirm the identity in the Income Tax sync suite's fed client — 2426245
+  - Why: OD-74 (b); split from P8.83b under rule 2 (its three files were `sync/facts.ts`, `preview.ts` and `preview.test.ts`), whose Acceptance leaves the suites that feed Income Tax without confirming to lettered tasks. `itsa-sync.test.ts`'s `fedItsaClient` made its relationship on the NINO's fingerprint alone, so five of its feed tests would fail once P8.83b lands.
+  - Files: `tests/main/integrations/hmrc/itsa-sync.test.ts`
+  - Depends on: OD-74, P8.81a
+  - Acceptance: `fedItsaClient` gives its `MTD-IT` relationship a person's confirmation for the NINO it holds (the time; migration 1231's trigger keeps the fingerprint with it), and no assertion is weakened or removed. The suite passes before P8.83b's change and after it, so this is committed first and every commit on the branch passes its gate.
+  - Verify: `npm test -- tests/main/integrations/hmrc/itsa-sync.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
+  - Branch: `feat/od-74-itsa-identity`
+  - Commit: `test(integrations): confirm the identity of the Income Tax sync suite's fed client`
+  - Note: fedItsaClient gives its MTD-IT relationship a person's confirmation for the NINO it holds; no assertion changed. Committed before P8.83b so each commit passes: the suite is green with and without P8.83b's change. Gates on 2426245: npm run gate (typecheck, lint, related tests) pass.
+
+- [x] P8.83c Send the Income Tax identity over `hmrcSync.identity` and `confirmIdentity` — 1212aa5
   - Why: OD-74 (b); 07 §30.2, §30.7.
   - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/handlers.test.ts`
   - Depends on: P8.83b, P8.82a, P8.62o
@@ -8965,8 +8976,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/main/access`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `feat/od-74-itsa-identity`
   - Commit: `feat(integrations): send the Income Tax identity over hmrcSync.identity`
+  - Note: hmrcSync.identity and confirmIdentity take an optional service (MTD-VAT by default, as HmrcIdentityQuery and a two-part HmrcConfirmIdentityInput); for MTD-IT the identity carries itsa (HMRC's businesses, the record's income sources, feedWaits and listKey), never the NINO or a business id, and the confirmation sends listKey back and is refused when the list has changed. 07 §30.7 updated. Gates on 1212aa5: npm run gate (typecheck, lint, related tests) and the task's Verify (handlers.test.ts, tests/main/access) pass; no screen changed, so no smoke.
 
-- [ ] P8.83d Show the Income Tax identity confirmation in the client's Income Tax section
+- [x] P8.83d Show the Income Tax identity confirmation in the client's Income Tax section — 8c12ede
   - Why: OD-74 (b); 07 §30.2; `CLAUDE.md` (*State Separation*).
   - Files: `src/renderer/src/screens/hmrc/itsa/IncomeTaxView.tsx`, `src/renderer/src/screens/hmrc/itsa/useIncomeTax.ts`, `tests/renderer/integrations/hmrc/itsa.test.tsx`
   - Depends on: P8.83c, P8.83a
@@ -8974,6 +8986,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/renderer/integrations/hmrc/itsa.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `feat/od-74-itsa-identity`
   - Commit: `feat(hmrc): show the Income Tax identity confirmation`
+  - Note: Until confirmed, the Income Tax section opens with Confirm the person HMRC returns (hmrcSync.identity for MTD-IT): HMRC's businesses beside the record's income sources, main's warning, possible matches, recommended sentence, why the feed waits and This is the client (sends listKey), or main's reason; once confirmed the status card says Confirmed on {time}; 02, 03 and 07 §30.2 updated. Gates on 8c12ede: npm run gate (typecheck, lint, related tests) and npm run smoke pass. The confirmation is asked only of an authorised client with a NINO where Income Tax is open (the status card says why otherwise); the recommended action is a sentence with no button, as there is no HMRC check of a NINO; smoke has no made-up client with an unconfirmed Income Tax identity, so the card itself is covered by itsa.test.tsx only.
 
 - [ ] P8.83e Add the `itsa_biss` table (integrations migration 1232)
   - Why: OD-73 (a), the owner's ruling of 10 Nov 2026; GAP-21; 01 §4.14 (BISS in Release 2), 07 §25.1 ("the only in-year profit figure a supporting agent may see"). `src/main/integrations/hmrc/apis/itsa/biss.ts` (P8.79) is called only by its test.

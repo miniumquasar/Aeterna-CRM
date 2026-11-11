@@ -69,12 +69,29 @@
  *                                          it); and the live clients sharing
  *                                          the number with the one named to
  *                                          file (`shared`); writes nothing
+ *                                          With the service `MTD-IT`
+ *                                          (OD-74 (b), P8.83b) it is the
+ *                                          person HMRC returns for the
+ *                                          client's NINO: HMRC's business
+ *                                          list (`itsa_businesses`: type,
+ *                                          trading name, start) beside the
+ *                                          record's name and income sources,
+ *                                          the other live clients holding the
+ *                                          same NINO as the possible matches,
+ *                                          a warning, one recommended action
+ *                                          and why the Income Tax feed waits
+ *                                          (`itsa.feedWaits`). The NINO is
+ *                                          never in it, and no business id.
  *   confirmPreviewedIdentity(db, actor, i) confirms it (confirmHmrcIdentity,
  *                                          audited) only when HMRC still
  *                                          returns the name (or none) and
  *                                          the registration date the person
  *                                          saw; neither is written to the
- *                                          record
+ *                                          record. For `MTD-IT` the key of
+ *                                          what was shown (`matchKey`: the
+ *                                          business list, the income sources
+ *                                          and the match) must be sent back
+ *                                          and still be the same
  *   previewIdentityChange(db, actor, i)    the same match for the VAT
  *                                          number, name, trading name and
  *                                          registration date a person is
@@ -100,7 +117,8 @@
  * (P8.71) lands; until then the caller passes the statuses in, and none
  * suggests nothing.
  */
-import { VAT_SCHEME_LABELS, VAT_STAGGER_LABELS, serviceLabel, type ServiceFrequency, type VatScheme, type VatStagger } from '@shared/contracts/clients'
+import { createHash } from 'node:crypto'
+import { INCOME_SOURCE_LABELS, VAT_SCHEME_LABELS, VAT_STAGGER_LABELS, serviceLabel, type ServiceFrequency, type VatScheme, type VatStagger } from '@shared/contracts/clients'
 import { clientDisplayName, liveClientsSql } from '@shared/domain/client-status'
 import { addDays, addYears, compareDates, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { inferVatCadence, taxYearOf, taxYearStart, type HmrcObligation } from '@shared/domain/deadlines'
@@ -108,13 +126,13 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess } from '../../access/policy'
 import type { Db } from '../../db/connection'
-import type { ClientsRow, HmrcRelationshipsRow } from '../../db/schema.generated'
+import type { ClientsRow, HmrcRelationshipsRow, ItsaBusinessesRow } from '../../db/schema.generated'
 import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
 import { updateClient } from '../../records/clients/clients'
 import { saveService } from '../../records/clients/services'
 import type { HmrcEnvironment } from './config'
 import { identityMatchKey, matchHmrcIdentity, type IdentityMatch } from './identity-match'
-import { confirmHmrcIdentity, sharedVatNumber, vatFingerprint, type SharedVatNumber } from './sync/facts'
+import { confirmHmrcIdentity, itsaFeedWaits, ninoFingerprint, sharedVatNumber, vatFingerprint, type SharedVatNumber } from './sync/facts'
 import { checkedVatName, knownIdentity } from './vat-check-run'
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -205,9 +223,37 @@ export interface HmrcUpdatePreview {
   suggestions: HmrcSuggestion[]
 }
 
+/** The services a person confirms an identity for: the business of a VAT number, the person of a NINO. */
+export type IdentityService = 'MTD-VAT' | 'MTD-IT'
+
+/** One business HMRC lists for the person, as shown beside the record: never its HMRC id. */
+export interface ItsaIdentityBusiness {
+  /** `self_employment`, `uk_property`, `foreign_property` or `property_unspecified`, as `itsa_businesses` keeps it. */
+  type: string
+  /** 'Self-employment'. */
+  typeLabel: string
+  tradingName: string | null
+  startedOn: CivilDate | null
+  ceasedOn: CivilDate | null
+}
+
+/** What an Income Tax identity is confirmed on (OD-74 (b)). */
+export interface ItsaIdentity {
+  /** HMRC's business list for the NINO, running businesses first. */
+  businesses: ItsaIdentityBusiness[]
+  /** The record's active income sources. */
+  incomeSources: Array<{ kind: string; label: string; detail: string | null }>
+  /** Why the Income Tax feed waits (itsaFeedWaits()); null once confirmed, or when there is no relationship for the NINO. */
+  feedWaits: string | null
+}
+
 export interface HmrcIdentityPreview {
   clientId: number
   environment: HmrcEnvironment
+  /** The service the identity is for. */
+  service: IdentityService
+  /** For `MTD-IT`: HMRC's businesses and the record's income sources; null for VAT. */
+  itsa: ItsaIdentity | null
   /** The client's name on the record ('Alder Bakeries Ltd (ALD001)'). */
   clientName: string
   /** The name Check a UK VAT number returned for the VAT number, when a person has run it: shown, never written to the record. HMRC's VAT customer information has none. */
@@ -652,6 +698,8 @@ export const IDENTITY_CHANGED = 'The client’s details or HMRC’s record have 
 export interface IdentityInput {
   environment: HmrcEnvironment
   clientId: number
+  /** The service the identity is for; VAT unless the caller says. */
+  service?: IdentityService
 }
 
 /** The postcode the last Check a UK VAT number returned, as its audit entry keeps it; only read when that check's name is the one kept. */
@@ -704,6 +752,7 @@ function matchFor(
 export function previewHmrcIdentity(db: Db, actor: Actor, i: IdentityInput): HmrcIdentityPreview {
   assertClientAccess(db, actor, i.clientId)
   const client = clientRow(db, i.clientId)
+  if (i.service === 'MTD-IT') return previewItsaIdentity(db, actor, i, client)
   const info = db.prepare('SELECT business_name, effective_registration_date, last_seen_at FROM vat_customer_info WHERE environment = ? AND client_id = ?').get(i.environment, client.id) as
     | { business_name: string | null; effective_registration_date: string | null; last_seen_at: string }
     | undefined
@@ -729,6 +778,8 @@ export function previewHmrcIdentity(db: Db, actor: Actor, i: IdentityInput): Hmr
   return {
     clientId: client.id,
     environment: i.environment,
+    service: 'MTD-VAT',
+    itsa: null,
     clientName: clientDisplayName(client),
     hmrcBusinessName: name,
     seenAt: name === null ? null : (info?.last_seen_at ?? null),
@@ -743,6 +794,143 @@ export function previewHmrcIdentity(db: Db, actor: Actor, i: IdentityInput): Hmr
     shared
   }
 }
+
+const BUSINESS_TYPE_LABELS: Readonly<Record<string, string>> = {
+  self_employment: 'Self-employment',
+  uk_property: 'UK property',
+  foreign_property: 'Foreign property',
+  property_unspecified: 'Property'
+}
+
+/** The record's income source kinds that stand for a business type of HMRC's. */
+const SOURCES_OF: Readonly<Record<string, readonly string[]>> = {
+  self_employment: ['self_employment', 'cis_subcontractor'],
+  uk_property: ['property'],
+  foreign_property: ['property', 'foreign'],
+  property_unspecified: ['property', 'foreign']
+}
+
+const namesList = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
+
+/**
+ * The person HMRC returns for the client's NINO beside the record (OD-74
+ * (b); 07 §27.1, §28): HMRC's business list, the record's name and income
+ * sources, and the other live clients holding the same NINO (counted by its
+ * keyed fingerprint; listed in `match.possibleMatches` with no `shares`,
+ * which has no word for a NINO). Offered to a manager or partner once HMRC
+ * has answered for the NINO held and listed a business; a difference changes
+ * the warning and the recommended action, never whether it can be confirmed.
+ * Writes nothing; the NINO and HMRC's business ids never leave.
+ */
+function previewItsaIdentity(db: Db, actor: Actor, i: IdentityInput, client: ClientRow): HmrcIdentityPreview {
+  const sealed = db.prepare('SELECT nino_enc FROM clients WHERE id = ?').get(client.id) as { nino_enc: string | null }
+  const fp = ninoFingerprint(sealed.nino_enc)
+  const row =
+    fp === null
+      ? undefined
+      : (db
+          .prepare(
+            `SELECT identity_confirmed_at, identity_confirmed_fp, state FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-IT' AND identifier_fp = ?
+             ORDER BY (identity_confirmed_fp IS NULL OR identity_confirmed_fp <> identifier_fp), state <> 'ok', id`
+          )
+          .get(i.environment, client.id, fp) as Pick<HmrcRelationshipsRow, 'identity_confirmed_at' | 'identity_confirmed_fp' | 'state'> | undefined)
+  const confirmedAt = row !== undefined && row.identity_confirmed_fp === fp ? row.identity_confirmed_at : null
+  const businesses = (
+    db
+      .prepare(
+        `SELECT type_of_business, trading_name, commencement_date, cessation_date FROM itsa_businesses WHERE environment = ? AND client_id = ?
+         ORDER BY cessation_date IS NOT NULL, commencement_date, type_of_business, trading_name, business_id`
+      )
+      .all(i.environment, client.id) as Array<Pick<ItsaBusinessesRow, 'type_of_business' | 'trading_name' | 'commencement_date' | 'cessation_date'>>
+  ).map(
+    (b): ItsaIdentityBusiness => ({
+      type: b.type_of_business,
+      typeLabel: BUSINESS_TYPE_LABELS[b.type_of_business] ?? 'Business',
+      tradingName: b.trading_name?.trim() || null,
+      startedOn: b.commencement_date,
+      ceasedOn: b.cessation_date
+    })
+  )
+  const incomeSources = (db.prepare('SELECT kind, detail FROM client_income_sources WHERE client_id = ? AND active = 1 ORDER BY kind, detail, id').all(client.id) as Array<{ kind: string; detail: string }>).map(
+    (r) => ({ kind: r.kind, label: (INCOME_SOURCE_LABELS as Record<string, string>)[r.kind] ?? r.kind, detail: r.detail.trim() || null })
+  )
+  // HMRC has answered for the NINO once the sync has read its obligations (`ok`, or `no_obligations` while every business reports annually).
+  const answered = row !== undefined && (row.state === 'ok' || row.state === 'no_obligations')
+  let reason: string | null = null
+  if (confirmedAt === null) {
+    if (fp === null) reason = 'The client has no National Insurance number HMRC’s Income Tax (MTD) service takes.'
+    else if (row === undefined) reason = 'Check the client’s authorisation with HMRC for this National Insurance number first.'
+    else if (!answered) reason = 'HMRC hasn’t confirmed the client’s authorisation for this National Insurance number: check the authorisation first.'
+    else if (businesses.length === 0) reason = 'HMRC hasn’t returned the person’s businesses yet: refresh from HMRC first.'
+    else if (!roleAtLeast(actor.role, 'manager')) reason = 'Only a manager or partner can confirm the person HMRC returns.'
+  }
+
+  // Another live client with the same NINO: one person is one client, so one of the two numbers is likely mistyped.
+  const sharers =
+    fp === null
+      ? []
+      : (
+          db.prepare(`SELECT c.id, c.code, c.name, c.nino_enc FROM clients c WHERE c.id <> ? AND c.nino_enc IS NOT NULL AND ${liveClientsSql('c')} ORDER BY c.id`).all(client.id) as Array<
+            Pick<ClientsRow, 'id' | 'code' | 'name' | 'nino_enc'>
+          >
+        )
+          .filter((c) => ninoFingerprint(c.nino_enc) === fp)
+          .map((c) => ({ clientId: c.id, displayName: clientDisplayName(c), shares: [] }))
+  const running = businesses.filter((b) => b.ceasedOn === null)
+  const kinds = new Set(incomeSources.map((s) => s.kind))
+  const unmatched = [...new Set(running.filter((b) => !(SOURCES_OF[b.type] ?? []).some((k) => kinds.has(k))).map((b) => b.typeLabel))]
+  const authorisation = answered ? 'match' : row === undefined || row.state === 'unknown' ? 'unknown' : 'differs'
+  const notes: string[] = []
+  if (authorisation !== 'match') notes.push('HMRC hasn’t confirmed the client’s authorisation for this National Insurance number.')
+  if (sharers.length) notes.push(`The same National Insurance number is on ${namesList(sharers.map((x) => x.displayName))}.`)
+  if (answered && businesses.length === 0) notes.push('HMRC has listed no business for this National Insurance number.')
+  else if (businesses.length > 0 && incomeSources.length === 0) notes.push('The record has no income sources to compare with HMRC’s businesses.')
+  else if (unmatched.length) notes.push(`HMRC lists ${namesList(unmatched)}, which ${unmatched.length === 1 ? 'is' : 'are'} not among the record’s income sources.`)
+  const recommended: IdentityMatch['recommended'] = sharers.length
+    ? { action: 'checkWithHmrc', sentence: `Check the National Insurance number: it is on ${namesList(sharers.map((x) => x.displayName))} too, and one person is one client.` }
+    : unmatched.length && incomeSources.length > 0
+      ? { action: 'checkWithHmrc', sentence: 'Check the National Insurance number and the client’s income sources: HMRC’s businesses differ from the record’s.' }
+      : { action: 'confirm', sentence: 'Confirm that this is the client if HMRC’s businesses are theirs.' }
+  const match: IdentityMatch = {
+    basis: 'facts',
+    facts: [
+      {
+        id: 'authorisation',
+        label: 'Authorisation',
+        record: null,
+        hmrc: row === undefined ? null : answered ? 'Authorised' : row.state === 'not_authorised' ? 'Not authorised' : row.state === 'unknown' ? 'Not checked yet' : 'Not confirmed',
+        agreement: authorisation
+      }
+    ],
+    possibleMatches: sharers,
+    warning: notes.length ? notes.join(' ') : null,
+    recommended
+  }
+  return {
+    clientId: client.id,
+    environment: i.environment,
+    service: 'MTD-IT',
+    itsa: { businesses, incomeSources, feedWaits: itsaFeedWaits(db, i.environment, client.id) },
+    clientName: clientDisplayName(client),
+    hmrcBusinessName: null,
+    seenAt: null,
+    hmrcRegisteredOn: null,
+    match,
+    // What the person is shown: HMRC's list, the record's sources and the match. A change in any of it is another key.
+    matchKey: createHash('sha256')
+      .update(JSON.stringify(['MTD-IT', identityMatchKey(match), businesses.map((b) => [b.type, b.tradingName, b.startedOn, b.ceasedOn]), incomeSources.map((s) => [s.kind, s.detail])]))
+      .digest('hex'),
+    namesMatch: false,
+    confirmed: confirmedAt !== null,
+    confirmedAt,
+    canConfirm: confirmedAt === null && reason === null,
+    reason,
+    shared: null
+  }
+}
+
+/** The refusal when HMRC's business list is no longer the one the person was shown. */
+export const ITSA_LIST_CHANGED = 'HMRC’s business list or the client’s details have changed since this was shown: look again before confirming.'
 
 export interface ConfirmPreviewedInput extends IdentityInput {
   /** The business name the person was shown; null when HMRC gave none. */
@@ -763,6 +951,18 @@ export interface ConfirmPreviewedInput extends IdentityInput {
  * record, and nothing else about the record changes.
  */
 export function confirmPreviewedIdentity(db: Db, actor: Actor, i: ConfirmPreviewedInput): HmrcIdentityPreview {
+  if (i.service === 'MTD-IT') {
+    return db.transaction((): HmrcIdentityPreview => {
+      const preview = previewHmrcIdentity(db, actor, i)
+      if (preview.confirmed) return preview
+      if (!preview.canConfirm) throw (roleAtLeast(actor.role, 'manager') ? conflict : forbidden)(preview.reason ?? 'This can’t be confirmed now.')
+      if (typeof i.matchKey !== 'string' || i.matchKey === '') throw invalid('The business list you were shown wasn’t given.', 'matchKey')
+      // Worked out again just now, inside this transaction: a sync or another person's edit since it was shown changes the key.
+      if (preview.matchKey !== i.matchKey) throw conflict(ITSA_LIST_CHANGED)
+      confirmHmrcIdentity(db, actor, { environment: i.environment, clientId: i.clientId, service: 'MTD-IT', now: i.now })
+      return previewHmrcIdentity(db, actor, i)
+    })()
+  }
   if (i.businessName !== null && (typeof i.businessName !== 'string' || i.businessName.trim() === '')) throw invalid('The business name you were shown wasn’t given.', 'businessName')
   if (i.registeredOn !== undefined && i.registeredOn !== null && typeof i.registeredOn !== 'string') throw invalid('The registration date you were shown wasn’t given.', 'registeredOn')
   return db.transaction((): HmrcIdentityPreview => {

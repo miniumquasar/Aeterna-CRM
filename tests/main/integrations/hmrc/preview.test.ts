@@ -5,14 +5,20 @@
  * nothing reaches HMRC or the network. The suggestions are checked pure
  * first, then read from the tables, and a preview is shown to write
  * nothing: applying is a person's step, one previewed change at a time.
+ * The Income Tax identity (OD-74 (b), P8.83b) is checked the same way, with
+ * made-up National Insurance numbers.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { HmrcObligation } from '@shared/domain/deadlines'
 import { nameVatFilingClient, vatFingerprint } from '@main/integrations/hmrc'
 import { matchHmrcIdentity, NO_NAME_WARNING, type IdentityMatchInput } from '@main/integrations/hmrc/identity-match'
-import { sharedVatNumber } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment } from '@main/integrations/hmrc/settings'
+import { ITSA_CONFIRM_FIRST, hmrcDeadlineFacts, itsaFeedWaits, ninoFingerprint, sharedVatNumber } from '@main/integrations/hmrc/sync/facts'
+import { SEALED } from '@main/records/clients'
+import { encryptField } from '@main/security/field-crypto'
 import {
   IDENTITY_CHANGED,
+  ITSA_LIST_CHANGED,
   applyHmrcSuggestion,
   confirmPreviewedIdentity,
   hmrcSuggestions,
@@ -639,5 +645,201 @@ describe('Previewing and applying HMRC’s suggestions, and the identity confirm
     expect(() => previewHmrcUpdates(p.db, staff, { environment, clientId: other, now: NOW })).toThrow()
     expect(() => previewHmrcIdentity(p.db, staff, { environment, clientId: other })).toThrow()
     expect(previewHmrcUpdates(p.db, partner, { environment, clientId: other, now: NOW }).suggestions).toEqual([])
+  })
+})
+
+describe('The Income Tax identity confirmation before the feed starts (P8.83b, OD-74 (b))', () => {
+  const NINO = 'TC663795B'
+  const OTHER_NINO = 'AB123456C'
+  let p: Practice
+  let rowan: number
+  let environment: ReturnType<typeof currentEnvironment>
+  const at = NOW.toISOString()
+
+  const setNino = (clientId: number, nino: string): void => {
+    p.db.prepare('UPDATE clients SET nino_enc = ? WHERE id = ?').run(encryptField(nino, SEALED.clientNino), clientId)
+  }
+  const fp = (nino: string): string => ninoFingerprint(encryptField(nino, SEALED.clientNino))!
+  const relationship = (clientId: number, nino: string, state = 'ok'): void => {
+    p.db
+      .prepare(
+        `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, agent_type, state, state_since, created_at, updated_at)
+         VALUES (?, ?, 'MTD-IT', NULL, ?, 'main', ?, ?, ?, ?)`
+      )
+      .run(environment, clientId, fp(nino), state, at, at, at)
+  }
+  const business = (clientId: number, id: string, type: string, name: string | null, start: string | null, ceased: string | null = null): void => {
+    p.db
+      .prepare(
+        `INSERT INTO itsa_businesses (environment, client_id, business_id, type_of_business, trading_name, commencement_date, cessation_date, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(environment, clientId, id, type, name, start, ceased, at, at)
+  }
+  const source = (clientId: number, kind: string, detail: string): void => {
+    p.db.prepare('INSERT INTO client_income_sources (client_id, kind, detail) VALUES (?, ?, ?)').run(clientId, kind, detail)
+  }
+  const quarter = (clientId: number): void => {
+    p.db
+      .prepare(
+        `INSERT INTO itsa_obligations (environment, client_id, kind, tax_year, business_id, type_of_business, period_start, period_end, due_date, status, received_on, first_seen_at, last_seen_at)
+         VALUES (?, ?, 'quarterly', '2026-27', 'XAIS12345678910', 'self_employment', '2026-04-06', '2026-07-05', '2026-08-07', 'open', NULL, ?, ?)`
+      )
+      .run(environment, clientId, at, at)
+  }
+  /** A row HMRC made for the client, as an earlier feed would have left it. */
+  const hmrcMadeRow = (clientId: number): void => {
+    p.db
+      .prepare(
+        `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, due_date, basis, rule, created_at, updated_at)
+         VALUES (?, 'mtd_update', '2026-07-05', '2026-04-06', '2026-27', '2026-08-07', 'From HMRC', 'mtd.hmrc@test', ?, ?)`
+      )
+      .run(clientId, at, at)
+  }
+  const feed = (clientId = rowan) => hmrcDeadlineFacts(p.db, [clientId], TODAY, { packaged: false, mode: 'all', now: NOW }).get(clientId)?.hmrc?.itsa
+  const identity = (actor = manager, clientId = rowan) => previewHmrcIdentity(p.db, actor, { environment, clientId, service: 'MTD-IT' })
+  const confirm = (actor = manager, matchKey: string | undefined = identity(actor).matchKey) =>
+    confirmPreviewedIdentity(p.db, actor, { environment, clientId: rowan, service: 'MTD-IT', businessName: null, matchKey, now: NOW })
+
+  beforeEach(async () => {
+    p = practice()
+    environment = currentEnvironment(p.db)
+    rowan = await p.client('Rowan Ashby', { assignedToId: staff.id }, [], 'sole_trader')
+    setNino(rowan, NINO)
+    relationship(rowan, NINO)
+    business(rowan, 'XAIS12345678910', 'self_employment', 'Ashby Carpentry', '2019-04-06')
+    business(rowan, 'XPIS12345678911', 'uk_property', null, '2021-04-06')
+    business(rowan, 'XAIS00000000001', 'self_employment', 'Ashby Market Stall', '2012-04-06', '2018-04-05')
+    source(rowan, 'self_employment', 'Carpentry')
+    source(rowan, 'property', 'Flat in Leeds')
+    quarter(rowan)
+  })
+
+  it('shows HMRC’s business list beside the record’s name and income sources, and never the NINO or a business id', () => {
+    const before = (p.db.prepare('SELECT count(*) AS n FROM audit_log').get() as { n: number }).n
+    const shown = identity(staff)
+    expect(shown).toMatchObject({ service: 'MTD-IT', clientName: expect.stringContaining('Rowan Ashby'), confirmed: false, canConfirm: false, hmrcBusinessName: null, shared: null })
+    expect(shown.reason).toBe('Only a manager or partner can confirm the person HMRC returns.')
+    // Running businesses first, each with its type, trading name and start.
+    expect(shown.itsa?.businesses).toEqual([
+      { type: 'self_employment', typeLabel: 'Self-employment', tradingName: 'Ashby Carpentry', startedOn: '2019-04-06', ceasedOn: null },
+      { type: 'uk_property', typeLabel: 'UK property', tradingName: null, startedOn: '2021-04-06', ceasedOn: null },
+      { type: 'self_employment', typeLabel: 'Self-employment', tradingName: 'Ashby Market Stall', startedOn: '2012-04-06', ceasedOn: '2018-04-05' }
+    ])
+    expect(shown.itsa?.incomeSources).toEqual([
+      { kind: 'property', label: 'Property', detail: 'Flat in Leeds' },
+      { kind: 'self_employment', label: 'Self-employment', detail: 'Carpentry' }
+    ])
+    expect(shown.match).toMatchObject({ possibleMatches: [], warning: null, recommended: { action: 'confirm' } })
+    const sent = JSON.stringify(shown)
+    for (const secret of [NINO, fp(NINO), 'XAIS12345678910', 'XPIS12345678911']) expect(sent).not.toContain(secret)
+    expect((p.db.prepare('SELECT count(*) AS n FROM audit_log').get() as { n: number }).n).toBe(before)
+    // The VAT preview is unchanged by default, and carries no Income Tax part.
+    expect(previewHmrcIdentity(p.db, staff, { environment, clientId: rowan })).toMatchObject({ service: 'MTD-VAT', itsa: null })
+  })
+
+  it('feeds no Income Tax deadlines until a person confirms, and says why', () => {
+    expect(feed()).toBeUndefined()
+    expect(itsaFeedWaits(p.db, environment, rowan)).toBe(ITSA_CONFIRM_FIRST)
+    expect(ITSA_CONFIRM_FIRST).toBe('Confirm the person HMRC returns first')
+    expect(identity().itsa?.feedWaits).toBe(ITSA_CONFIRM_FIRST)
+
+    const done = confirm()
+    expect(done).toMatchObject({ confirmed: true, canConfirm: false, reason: null })
+    expect(done.itsa?.feedWaits).toBeNull()
+    expect(itsaFeedWaits(p.db, environment, rowan)).toBeNull()
+    expect(feed()).toMatchObject({ state: 'ok', agentType: 'main' })
+    expect(feed()?.obligations).toHaveLength(1)
+  })
+
+  it('stops the feed of a relationship fed before, which is not carried over: it waits for its confirmation', () => {
+    // As an earlier build left it: rows HMRC made on the NINO's fingerprint alone, with no person's confirmation.
+    hmrcMadeRow(rowan)
+    expect(feed()).toMatchObject({ state: 'stopped', complete: null })
+    expect(identity()).toMatchObject({ confirmed: false, canConfirm: true })
+    expect(identity().itsa?.feedWaits).toBe(ITSA_CONFIRM_FIRST)
+    confirm()
+    expect(feed()?.state).toBe('ok')
+  })
+
+  it('lets only a manager or partner confirm, audited, for the list shown', () => {
+    expect(() => confirm(staff)).toThrow(/manager or partner/)
+    expect(() => confirm(manager, undefined as never)).not.toThrow()
+    expect(p.audit('hmrc.confirmIdentity')).toHaveLength(1)
+    expect(p.audit('hmrc.confirmIdentity')[0]).toMatchObject({
+      client_id: rowan,
+      summary: 'Confirmed the person HMRC returns for the National Insurance number is this client',
+      after: { environment, service: 'MTD-IT' }
+    })
+    expect(JSON.stringify(p.audit('hmrc.confirmIdentity'))).not.toContain(NINO)
+    expect(p.db.prepare(`SELECT identity_confirmed_by AS who, identity_confirmed_fp AS fp FROM hmrc_relationships WHERE service = 'MTD-IT'`).get()).toEqual({ who: manager.id, fp: fp(NINO) })
+    // Confirming again changes nothing.
+    confirm(partner)
+    expect(p.audit('hmrc.confirmIdentity')).toHaveLength(1)
+  })
+
+  it('refuses a confirmation without the key of the list shown, or once HMRC’s list has changed', () => {
+    expect(() => confirmPreviewedIdentity(p.db, manager, { environment, clientId: rowan, service: 'MTD-IT', businessName: null, now: NOW })).toThrow(/business list you were shown/)
+    const seen = identity().matchKey
+    business(rowan, 'XFIS12345678912', 'foreign_property', null, '2026-04-06')
+    expect(identity().matchKey).not.toBe(seen)
+    expect(() => confirm(manager, seen)).toThrow(ITSA_LIST_CHANGED)
+    expect(p.audit('hmrc.confirmIdentity')).toHaveLength(0)
+    expect(feed()).toBeUndefined()
+    confirm(manager, identity().matchKey)
+    expect(p.audit('hmrc.confirmIdentity')).toHaveLength(1)
+  })
+
+  it('lists another live client with the same NINO as a possible match and recommends checking the number', async () => {
+    const twin = await p.client('R Ashby Carpentry', {}, [], 'sole_trader')
+    setNino(twin, NINO)
+    const gone = await p.client('Rowan Ashby (old file)', {}, [], 'sole_trader')
+    setNino(gone, NINO)
+    p.db.prepare(`UPDATE clients SET status = 'former_client' WHERE id = ?`).run(gone)
+    const shown = identity()
+    expect(shown.match.possibleMatches).toEqual([{ clientId: twin, displayName: expect.stringContaining('R Ashby Carpentry'), shares: [] }])
+    expect(shown.match.warning).toMatch(/same National Insurance number is on R Ashby Carpentry/)
+    expect(shown.match.recommended).toMatchObject({ action: 'checkWithHmrc', sentence: expect.stringMatching(/^Check the National Insurance number/) })
+    // A difference never blocks the confirmation: the person decides.
+    expect(shown.canConfirm).toBe(true)
+    expect(JSON.stringify(shown)).not.toContain(NINO)
+  })
+
+  it('warns when HMRC’s businesses are not among the record’s income sources', () => {
+    p.db.prepare(`DELETE FROM client_income_sources WHERE kind = 'property'`).run()
+    const shown = identity()
+    expect(shown.match.warning).toBe('HMRC lists UK property, which is not among the record’s income sources.')
+    expect(shown.match.recommended.action).toBe('checkWithHmrc')
+    p.db.prepare('DELETE FROM client_income_sources').run()
+    expect(identity().match).toMatchObject({ warning: 'The record has no income sources to compare with HMRC’s businesses.', recommended: { action: 'confirm' } })
+  })
+
+  it('asks again when the NINO changes, the old confirmation feeding nothing', () => {
+    confirm()
+    expect(feed()?.state).toBe('ok')
+    setNino(rowan, OTHER_NINO)
+    // No relationship for the new number yet: nothing to confirm, and nothing fed.
+    expect(feed()).toBeUndefined()
+    expect(identity()).toMatchObject({ confirmed: false, canConfirm: false, reason: expect.stringMatching(/authorisation with HMRC for this National Insurance number/) })
+    // The relationship moves to the new number, as the authorisation check leaves it: the confirmation is asked again.
+    p.db.prepare(`UPDATE hmrc_relationships SET identifier_fp = ? WHERE service = 'MTD-IT'`).run(fp(OTHER_NINO))
+    expect(feed()).toBeUndefined()
+    expect(itsaFeedWaits(p.db, environment, rowan)).toBe(ITSA_CONFIRM_FIRST)
+    expect(identity()).toMatchObject({ confirmed: false, canConfirm: true })
+    confirm()
+    expect(feed()?.state).toBe('ok')
+    expect(p.audit('hmrc.confirmIdentity')[1]?.summary).toBe('Confirmed the person HMRC returns for the new National Insurance number is this client')
+  })
+
+  it('says why an Income Tax identity can’t be confirmed yet', async () => {
+    p.db.prepare('DELETE FROM itsa_businesses').run()
+    expect(identity(partner).reason).toMatch(/businesses yet: refresh from HMRC/)
+    p.db.prepare(`UPDATE hmrc_relationships SET state = 'not_authorised' WHERE service = 'MTD-IT'`).run()
+    expect(identity(partner).reason).toMatch(/hasn’t confirmed the client’s authorisation/)
+    p.db.prepare('DELETE FROM hmrc_relationships').run()
+    expect(identity(partner).reason).toMatch(/Check the client’s authorisation/)
+    expect(itsaFeedWaits(p.db, environment, rowan)).toBeNull()
+    const none = await p.client('Hazel Wood', {}, [], 'sole_trader')
+    expect(identity(partner, none).reason).toBe('The client has no National Insurance number HMRC’s Income Tax (MTD) service takes.')
+    expect(() => identity(staff, none)).toThrow()
   })
 })

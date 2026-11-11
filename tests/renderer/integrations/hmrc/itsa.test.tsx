@@ -5,14 +5,18 @@
  * with "Reporting annually until {date}", the quarterly updates and the tax
  * return, and for a main agent the in-year estimate with HMRC's disclaimer,
  * the account with payments on account, and the penalties; for a supporting
- * agent the chip, and none of the main agent's parts. Made-up data only, and
- * never a call to HMRC.
+ * agent the chip, and none of the main agent's parts. Until a manager or
+ * partner has confirmed the person HMRC returns (OD-74 (b)), the section
+ * opens with the confirmation: HMRC's businesses beside the record's income
+ * sources, main's warning and recommended action, and **This is the client**,
+ * or why not. Made-up data only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CivilDate } from '@shared/domain/dates'
-import type { HmrcClientItsa } from '@shared/contracts/hmrc'
+import type { HmrcClientIdentity, HmrcClientItsa } from '@shared/contracts/hmrc'
+import { Toaster } from '@renderer/components/ui'
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
 import { IncomeTaxView } from '@renderer/screens/hmrc/itsa/IncomeTaxView'
 import { itsaAgentChip, itsaPointsLine, useIncomeTax } from '@renderer/screens/hmrc/itsa/useIncomeTax'
@@ -147,10 +151,61 @@ function itsa(over: Partial<HmrcClientItsa> = {}): HmrcClientItsa {
 
 const SUPPORTING: Partial<HmrcClientItsa> = { agentType: 'supporting', estimate: null, balance: null, payments: null, penalties: null }
 
-function bridge(answer: Answer): ReturnType<typeof installBridge> {
+const CONFIRMED_AT = '2026-11-10T09:30:00.000Z'
+const FEED_WAITS = 'Confirm the person HMRC returns first.'
+
+/** `hmrcSync.identity` for `MTD-IT`: confirmed unless told otherwise. No NINO and no business id, as main sends it. */
+function identity(over: Partial<HmrcClientIdentity> = {}): HmrcClientIdentity {
+  return {
+    environment: 'sandbox',
+    clientId: 1,
+    service: 'MTD-IT',
+    clientName: 'Rowan Alder (ALD002)',
+    hmrcBusinessName: null,
+    seenAt: null,
+    namesMatch: false,
+    confirmed: true,
+    confirmedAt: CONFIRMED_AT,
+    canConfirm: false,
+    reason: null,
+    shared: null,
+    basis: 'facts',
+    hmrcRegisteredOn: null,
+    facts: [{ id: 'authorisation', label: 'Authorisation', record: null, hmrc: 'Authorised', agreement: 'match' }],
+    warning: null,
+    possibleMatches: [],
+    otherPossibleMatches: 0,
+    recommended: { action: 'confirm', sentence: 'Confirm that this is the client if HMRC’s businesses are theirs.' },
+    itsa: {
+      businesses: [
+        { typeLabel: 'Self-employment', tradingName: 'Alder Joinery', startedOn: '2019-04-06', ceasedOn: null },
+        { typeLabel: 'UK property', tradingName: null, startedOn: '2026-06-01', ceasedOn: null }
+      ],
+      incomeSources: [
+        { label: 'Self-employment', detail: 'Joinery' },
+        { label: 'UK property', detail: null }
+      ],
+      feedWaits: null,
+      listKey: 'key-1'
+    },
+    ...over
+  }
+}
+
+/** Not confirmed yet, as a manager or partner sees it. */
+function unconfirmed(over: Partial<HmrcClientIdentity> = {}): HmrcClientIdentity {
+  const base = identity({ confirmed: false, confirmedAt: null, canConfirm: true })
+  return { ...base, itsa: base.itsa ? { ...base.itsa, feedWaits: FEED_WAITS } : null, ...over }
+}
+
+const isItsaIdentity = (req: unknown): boolean => (req as { service?: string }).service === 'MTD-IT'
+
+function bridge(answer: Answer, more: Record<string, Answer> = {}): ReturnType<typeof installBridge> {
   return installBridge({
     'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
-    'hmrcItsa.client': answer
+    'hmrcItsa.client': answer,
+    'hmrcSync.identity': () => ok(identity()),
+    ...more
   })
 }
 
@@ -257,12 +312,163 @@ describe('the Income Tax section', () => {
   })
 })
 
+describe('the Income Tax identity confirmation', () => {
+  it('opens the section with the confirmation until it is made: HMRC’s businesses beside the record, the warning and the recommended action', async () => {
+    const warning = 'HMRC lists UK property, which is not among the record’s income sources. The same National Insurance number is on Rowan Alder (ALD009).'
+    const sentence = 'Check the National Insurance number: it is on Rowan Alder (ALD009) too, and one person is one client.'
+    const b = bridge(() => ok(itsa()), {
+      'hmrcSync.identity': () =>
+        ok(
+          unconfirmed({
+            warning,
+            recommended: { action: 'checkWithHmrc', sentence },
+            possibleMatches: [{ id: 9, name: 'Rowan Alder (ALD009)', shares: [], sharesText: 'has the same National Insurance number' }],
+            otherPossibleMatches: 1
+          })
+        )
+    })
+    renderWithApp(<Section clientId={1} />)
+    const card = await screen.findByTestId('client-itsa-identity')
+    expect(callsTo(b, 'hmrcSync.identity')).toEqual([{ clientId: 1, service: 'MTD-IT' }])
+    // First in the section, before the status.
+    expect(screen.getByTestId('client-itsa').firstElementChild).toBe(card)
+    expect(card.compareDocumentPosition(screen.getByTestId('client-itsa-status')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    const record = within(screen.getByTestId('client-itsa-identity-record'))
+    expect(record.getByText('Rowan Alder (ALD002)')).toBeTruthy()
+    expect(record.getByText(/Joinery/)).toBeTruthy()
+    expect(record.getByText('UK property')).toBeTruthy()
+    const hmrc = screen.getByTestId('client-itsa-identity-hmrc')
+    expect(hmrc.textContent).toMatch(/Alder Joinery · Self-employment · started .*2019/)
+    expect(hmrc.textContent).toMatch(/UK property · started .*2026/)
+
+    expect(screen.getByTestId('client-itsa-identity-warning').textContent).toBe(warning)
+    expect(screen.getByTestId('client-itsa-identity-recommended').textContent).toBe(`Recommended: ${sentence}`)
+    expect(within(screen.getByTestId('client-itsa-identity-match-9')).getByText('has the same National Insurance number')).toBeTruthy()
+    expect(screen.getByTestId('client-itsa-identity-matches').textContent).toContain('1 other client that isn’t yours to open')
+    expect(screen.getByTestId('client-itsa-identity-waits').textContent).toBe(FEED_WAITS)
+    expect(within(card).getByRole('button', { name: 'This is the client' })).toBeTruthy()
+    expect(screen.queryByTestId('client-itsa-identity-confirmed')).toBeNull()
+    // The rest of the section is still drawn below, and no NINO or business id is in the confirmation.
+    expect(screen.getByTestId('client-itsa-businesses')).toBeTruthy()
+    expect(card.textContent).not.toMatch(/XAIS|XPIS|[A-Z]{2}\d{6}[A-D]/)
+  })
+
+  it('says so when HMRC has listed no business and the record has no income sources', async () => {
+    bridge(() => ok(itsa()), {
+      'hmrcSync.identity': () =>
+        ok(unconfirmed({ canConfirm: false, reason: 'HMRC hasn’t returned the person’s businesses yet: refresh from HMRC first.', itsa: { businesses: [], incomeSources: [], feedWaits: FEED_WAITS, listKey: 'key-0' } }))
+    })
+    renderWithApp(<Section clientId={1} />)
+    const card = await screen.findByTestId('client-itsa-identity')
+    expect(within(card).getByText('No income sources on the record')).toBeTruthy()
+    expect(within(card).getByText('No businesses from HMRC yet')).toBeTruthy()
+    expect(screen.getByTestId('client-itsa-identity-reason').textContent).toMatch(/refresh from HMRC first/)
+    expect(within(card).queryByRole('button', { name: 'This is the client' })).toBeNull()
+  })
+
+  it('confirms with the key of the list shown, then shows “Confirmed on” and the section as before', async () => {
+    let confirmed = false
+    const b = bridge(() => ok(itsa()), {
+      'hmrcSync.identity': () => ok(confirmed ? identity() : unconfirmed()),
+      'hmrcSync.confirmIdentity': () => {
+        confirmed = true
+        return ok(identity())
+      }
+    })
+    renderWithApp(<Section clientId={1} />)
+    const card = await screen.findByTestId('client-itsa-identity')
+    await userEvent.setup().click(within(card).getByRole('button', { name: 'This is the client' }))
+    expect((await screen.findByTestId('client-itsa-identity-confirmed')).textContent).toMatch(/^Confirmed on .*2026/)
+    expect(callsTo(b, 'hmrcSync.confirmIdentity')).toEqual([{ clientId: 1, service: 'MTD-IT', listKey: 'key-1' }])
+    await waitFor(() => expect(screen.queryByTestId('client-itsa-identity')).toBeNull())
+    // The section is read again after the confirmation.
+    await waitFor(() => expect(callsTo(b, 'hmrcItsa.client').length).toBe(2))
+    expect(screen.getByTestId('client-itsa').firstElementChild).toBe(screen.getByTestId('client-itsa-status'))
+    expect(screen.getByTestId('client-itsa-disclaimer').textContent).toBe(DISCLAIMER)
+  })
+
+  it('shows main’s refusal when HMRC’s list has changed, and reads the list again', async () => {
+    const refusal = 'HMRC’s business list or the client’s details have changed since this was shown: look again before confirming.'
+    const b = bridge(() => ok(itsa()), {
+      'hmrcSync.identity': () => ok(unconfirmed()),
+      'hmrcSync.confirmIdentity': () => refuse('conflict', refusal)
+    })
+    renderWithApp(
+      <>
+        <Section clientId={1} />
+        <Toaster />
+      </>
+    )
+    const card = await screen.findByTestId('client-itsa-identity')
+    await userEvent.setup().click(within(card).getByRole('button', { name: 'This is the client' }))
+    expect(await screen.findByText(refusal)).toBeTruthy()
+    await waitFor(() => expect(callsTo(b, 'hmrcSync.identity').length).toBe(2))
+    expect(screen.getByTestId('client-itsa-identity')).toBeTruthy()
+    expect(screen.queryByTestId('client-itsa-identity-confirmed')).toBeNull()
+  })
+
+  it('shows a confirmed client “Confirmed on {date}” and no confirmation', async () => {
+    bridge(() => ok(itsa()))
+    renderWithApp(<Section clientId={1} />)
+    expect((await screen.findByTestId('client-itsa-identity-confirmed')).textContent).toMatch(/^Confirmed on .*2026/)
+    expect(screen.queryByTestId('client-itsa-identity')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'This is the client' })).toBeNull()
+  })
+
+  it('tells staff why they can’t confirm, with no button', async () => {
+    const reason = 'Only a manager or partner can confirm the person HMRC returns.'
+    const b = bridge(() => ok(itsa(SUPPORTING)), { 'hmrcSync.identity': () => ok(unconfirmed({ canConfirm: false, reason })) })
+    renderWithApp(<Section clientId={1} />)
+    const card = await screen.findByTestId('client-itsa-identity')
+    expect(screen.getByTestId('client-itsa-identity-reason').textContent).toBe(reason)
+    expect(within(card).queryByRole('button', { name: 'This is the client' })).toBeNull()
+    expect(screen.getByTestId('client-itsa-identity-hmrc').textContent).toContain('Alder Joinery')
+    expect(callsTo(b, 'hmrcSync.confirmIdentity')).toEqual([])
+  })
+
+  it('asks for no confirmation where there is no one to confirm: not authorised', async () => {
+    const b = bridge(() => ok(itsa({ authorised: false, agentType: null, ...SUPPORTING })), { 'hmrcSync.identity': () => ok(unconfirmed()) })
+    renderWithApp(<Section clientId={1} />)
+    await screen.findByTestId('client-itsa')
+    expect(screen.queryByTestId('client-itsa-identity')).toBeNull()
+    expect(screen.queryByTestId('client-itsa-identity-confirmed')).toBeNull()
+    expect(callsTo(b, 'hmrcSync.identity')).toEqual([])
+  })
+
+  it('keeps the section when the identity can’t be read, with Try again', async () => {
+    let fail = true
+    bridge(() => ok(itsa()), { 'hmrcSync.identity': () => (fail ? refuse('unavailable', 'HMRC’s record couldn’t be opened.') : ok(unconfirmed())) })
+    renderWithApp(<Section clientId={1} />)
+    expect(await screen.findByText('The person HMRC returns couldn’t be read')).toBeTruthy()
+    expect(screen.getByTestId('client-itsa-status')).toBeTruthy()
+    fail = false
+    await userEvent.setup().click(screen.getByRole('button', { name: /try again/i }))
+    expect(await screen.findByTestId('client-itsa-identity')).toBeTruthy()
+  })
+})
+
 describe('the client’s HMRC tab', () => {
+  it('opens the Income Tax section with its confirmation, asked for Income Tax beside the VAT identity', async () => {
+    const b = installBridge({
+      'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+      'clients.get': () => ok(client()),
+      'hmrcItsa.client': () => ok(itsa()),
+      'hmrcSync.identity': (req) => (isItsaIdentity(req) ? ok(unconfirmed()) : refuse('unavailable', 'Not answered in this test.'))
+    })
+    renderWithApp(<ClientHmrcTab clientId={1} />)
+    const card = await screen.findByTestId('client-itsa-identity')
+    expect(screen.getByTestId('client-itsa').contains(card)).toBe(true)
+    expect(callsTo(b, 'hmrcSync.identity')).toContainEqual({ clientId: 1, service: 'MTD-IT' })
+    expect(callsTo(b, 'hmrcSync.identity')).toContainEqual({ clientId: 1 })
+  })
+
   it('draws the Income Tax section after the VAT section, for a main agent', async () => {
     installBridge({
       'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
       'clients.get': () => ok(client()),
-      'hmrcItsa.client': () => ok(itsa())
+      'hmrcItsa.client': () => ok(itsa()),
+      'hmrcSync.identity': (req) => (isItsaIdentity(req) ? ok(identity()) : refuse('unavailable', 'Not answered in this test.'))
     })
     renderWithApp(<ClientHmrcTab clientId={1} />)
     const section = await screen.findByTestId('client-itsa')
@@ -276,7 +482,8 @@ describe('the client’s HMRC tab', () => {
     installBridge({
       'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
       'clients.get': () => ok(client()),
-      'hmrcItsa.client': () => ok(itsa(SUPPORTING))
+      'hmrcItsa.client': () => ok(itsa(SUPPORTING)),
+      'hmrcSync.identity': (req) => (isItsaIdentity(req) ? ok(identity()) : refuse('unavailable', 'Not answered in this test.'))
     })
     renderWithApp(<ClientHmrcTab clientId={1} />)
     await screen.findByTestId('client-itsa')

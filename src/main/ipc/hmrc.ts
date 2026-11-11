@@ -130,7 +130,10 @@
  *               partners for all. checkIdentityChange is the same look for
  *               the VAT number, name, trading name and registration date
  *               about to be saved (P8.62o): the number is neither logged
- *               nor sent back.
+ *               nor sent back. identity takes a service: for `MTD-IT`
+ *               (OD-74 (b); P8.83c) it is HMRC's business list beside the
+ *               record's income sources and the key of what is shown,
+ *               never the NINO or a business id.
  *   apply       applySuggestion: one previewed change, as the person's own,
  *               through the clients domain, only once the identity is
  *               confirmed and only for the value shown; staff for their own
@@ -138,7 +141,9 @@
  *   decide      confirmIdentity (only for the name, or none, and the
  *               registration date shown; neither is written to the record) and chooseVatFiler (the client that
  *               files for a VAT number more than one live client holds):
- *               managers and partners.
+ *               managers and partners. For `MTD-IT` confirmIdentity takes
+ *               the key of the list shown and is refused once HMRC's list
+ *               or the record's income sources have changed.
  *
  * Every one of the writes is refused while the practice is read-only and is
  * recorded in the audit log.
@@ -174,6 +179,7 @@
  */
 import {
   HMRC_AGENT_SERVICES,
+  type HmrcAgentService,
   HMRC_AGENT_TYPES,
   HMRC_ARN,
   HMRC_ENVIRONMENT_NAMES,
@@ -1640,6 +1646,9 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
 
 const SYNC_LOOK = 'see what HMRC holds for a client'
 
+/** The service an identity is asked or confirmed for: VAT unless the caller names one. */
+const identityService = (body: Record<string, unknown>): HmrcAgentService => optionalOneOf(body.service, HMRC_AGENT_SERVICES, 'service', 'The HMRC service') ?? 'MTD-VAT'
+
 /** The person may look at the client's HMRC record: staff for their own, managers and partners for all. */
 function syncClient(ctx: { db: Db; actor: Actor | null }, value: unknown): { actor: Actor; clientId: number } {
   const actor = requireRole(ctx.actor, 'staff', SYNC_LOOK)
@@ -1690,6 +1699,9 @@ const sharesText = (shares: readonly HmrcIdentityShare[]): string => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** What an Income Tax possible match shares: it is listed for the NINO alone, which `shares` has no word for. */
+const SAME_NINO = 'The same National Insurance number'
+
 /** Whether the person may open the client's file (assertClientAccess, as an answer). */
 function mayOpen(db: Db, actor: Actor, id: number): boolean {
   try {
@@ -1739,6 +1751,17 @@ const identityChangeInfo = (db: Db, p: HmrcIdentityChangePreview, actor: Actor):
 const identityInfo = (db: Db, p: HmrcIdentityPreview, actor: Actor): HmrcClientIdentity => {
   const { hidden, unnamed } = hiddenMatches(db, actor, p.match)
   return {
+    service: p.service,
+    // For Income Tax: HMRC's businesses and the record's income sources, in words only (no business id, no NINO), and the key of what is shown.
+    itsa:
+      p.itsa === null
+        ? null
+        : {
+            businesses: p.itsa.businesses.map((b) => ({ typeLabel: b.typeLabel, tradingName: b.tradingName, startedOn: b.startedOn, ceasedOn: b.ceasedOn })),
+            incomeSources: p.itsa.incomeSources.map((s) => ({ label: s.label, detail: s.detail })),
+            feedWaits: p.itsa.feedWaits,
+            listKey: p.matchKey
+          },
     environment: p.environment,
     clientId: p.clientId,
     clientName: p.clientName,
@@ -1764,7 +1787,7 @@ const identityInfo = (db: Db, p: HmrcIdentityPreview, actor: Actor): HmrcClientI
     warning: p.match.warning === null ? null : unnamed(p.match.warning),
     possibleMatches: p.match.possibleMatches
       .filter((m) => !hidden.includes(m))
-      .map((m) => ({ id: m.clientId, name: m.displayName, shares: [...m.shares], sharesText: sharesText(m.shares) })),
+      .map((m) => ({ id: m.clientId, name: m.displayName, shares: [...m.shares], sharesText: p.service === 'MTD-IT' ? SAME_NINO : sharesText(m.shares) })),
     otherPossibleMatches: hidden.length,
     recommended: { action: p.match.recommended.action, sentence: unnamed(p.match.recommended.sentence) }
   }
@@ -2557,8 +2580,10 @@ export function registerHmrcHandlers(): void {
   })
 
   handle('hmrcSync.identity', (req, ctx) => {
-    const { actor, clientId: client } = syncClient(ctx, record(req).clientId)
-    return identityInfo(ctx.db, previewHmrcIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client }), actor)
+    const body = record(req)
+    const service = identityService(body)
+    const { actor, clientId: client } = syncClient(ctx, body.clientId)
+    return identityInfo(ctx.db, previewHmrcIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, service }), actor)
   })
 
   // A look, not a change: nothing is written, and the VAT number sent in is neither logged nor sent back.
@@ -2578,6 +2603,11 @@ export function registerHmrcHandlers(): void {
     const actor = requireRole(ctx.actor, 'manager', 'confirm the business HMRC returns')
     const body = record(req)
     const { clientId: client } = syncClient({ db: ctx.db, actor }, body.clientId)
+    if (identityService(body) === 'MTD-IT') {
+      // What the person was shown: HMRC's business list beside the record's income sources, as its key.
+      const matchKey = requiredText(body.listKey, 'listKey', 'The business list you were shown', { max: 64 })
+      return identityInfo(ctx.db, confirmPreviewedIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, service: 'MTD-IT', businessName: null, matchKey, now: ctx.now() }), actor)
+    }
     // What the person was shown: the name, or null when HMRC gave none, and HMRC's registration date, which a nameless confirmation rests on.
     const businessName = body.businessName === null ? null : requiredText(body.businessName, 'businessName', 'The business name you were shown', { max: 200 })
     if (businessName === null && body.registeredOn === undefined) throw invalid('The registration date you were shown wasn’t given.', 'registeredOn')

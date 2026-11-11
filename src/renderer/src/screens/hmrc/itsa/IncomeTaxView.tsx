@@ -6,19 +6,28 @@
  * obligation; and, for a main agent, the in-year estimate with HMRC's
  * disclaimer, the Self Assessment account with the payments on account, the
  * payments, and the penalties. A *Supporting agent* chip where it applies.
- * HMRC's Income Tax wording only (KB §F13). Visual only (CLAUDE.md, State
- * Separation): everything comes from useIncomeTax().
+ * HMRC's Income Tax wording only (KB §F13). Until a manager or partner has
+ * confirmed the person HMRC returns (OD-74 (b); 07 §27.1), the section opens
+ * with the confirmation: HMRC's businesses beside the record's income
+ * sources, main's warning and recommended action, and **This is the
+ * client**; anyone else sees why they can't. Once confirmed, the status card
+ * says "Confirmed on {date}". Visual only (CLAUDE.md, State Separation):
+ * everything comes from useIncomeTax().
  */
-import { Building2, CalendarClock, Calculator } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Building2, CalendarClock, Calculator, TriangleAlert, Users } from 'lucide-react'
+import type { CivilDate } from '@shared/domain/dates'
+import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Amount, EmptyState, GlassBadge, GlassCard, Loading, LoadProblem } from '@renderer/components/ui'
-import { formatDate, formatDateTime } from '@renderer/lib/format'
-import type { IncomeTaxReady, IncomeTaxState, ItsaObligationRow } from './useIncomeTax'
+import { formatDate, formatDateTime, plural } from '@renderer/lib/format'
+import type { IncomeTaxReady, IncomeTaxState, ItsaIdentityReady, ItsaIdentityState, ItsaObligationRow } from './useIncomeTax'
 
 export function IncomeTaxView(props: IncomeTaxState): JSX.Element {
   if (props.state === 'loading') return <Loading label="Reading the client’s Income Tax…" />
   if (props.state === 'error') return <LoadProblem size="sm" title="The client’s Income Tax couldn’t be read" error={props.error} onRetry={props.retry} retrying={props.retrying} />
   return (
     <section className="flex flex-col gap-4" aria-label="Income Tax" data-testid="client-itsa">
+      {props.identity && !confirmedIdentity(props.identity) && <Identity i={props.identity} />}
       <Status s={props} />
       <Businesses s={props} />
       <Obligations s={props} />
@@ -33,7 +42,120 @@ export function IncomeTaxView(props: IncomeTaxState): JSX.Element {
   )
 }
 
+/** The confirmation once made; null while it is being read, couldn't be, or is still asked. */
+const confirmedIdentity = (i: ItsaIdentityState): ItsaIdentityReady | null => (i.state === 'ready' && i.identity.confirmed ? i : null)
+
+/** The one-time confirmation of the person HMRC returns, before HMRC's record feeds the Income Tax deadlines. */
+function Identity({ i }: { i: ItsaIdentityState }): JSX.Element {
+  if (i.state === 'loading') return <Loading label="Reading the person HMRC returns…" />
+  if (i.state === 'error') return <LoadProblem size="sm" title="The person HMRC returns couldn’t be read" error={i.error} onRetry={i.retry} retrying={i.retrying} />
+  const id = i.identity
+  const businesses = id.itsa?.businesses ?? []
+  const sources = id.itsa?.incomeSources ?? []
+  const matches = id.possibleMatches ?? []
+  const others = id.otherPossibleMatches ?? 0
+  return (
+    <GlassCard title="Confirm the person HMRC returns" subtitle="Once, before HMRC’s record updates the client’s Income Tax deadlines" data-testid="client-itsa-identity">
+      <div className="flex flex-col gap-4">
+        <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2">
+          <div className="flex flex-col gap-1" data-testid="client-itsa-identity-record">
+            <dt className="text-fg-muted">This client’s record</dt>
+            <dd className="font-medium text-fg">{id.clientName}</dd>
+            {sources.length === 0 ? (
+              <dd className="text-fg-muted">No income sources on the record</dd>
+            ) : (
+              sources.map((source, n) => (
+                <dd key={n} className="text-fg">
+                  {source.label}
+                  {source.detail ? <span className="text-fg-muted"> · {source.detail}</span> : null}
+                </dd>
+              ))
+            )}
+          </div>
+          <div className="flex flex-col gap-1" data-testid="client-itsa-identity-hmrc">
+            <dt className="text-fg-muted">HMRC’s businesses</dt>
+            {businesses.length === 0 ? (
+              <dd className="text-fg-muted">No businesses from HMRC yet</dd>
+            ) : (
+              businesses.map((b, n) => (
+                <dd key={n} className="text-fg">
+                  {b.tradingName ?? b.typeLabel}
+                  <span className="text-fg-muted">
+                    {b.tradingName ? ` · ${b.typeLabel}` : ''}
+                    {b.startedOn ? ` · started ${formatDate(b.startedOn as CivilDate)}` : ''}
+                    {b.ceasedOn ? ` · ceased ${formatDate(b.ceasedOn as CivilDate)}` : ''}
+                  </span>
+                </dd>
+              ))
+            )}
+          </div>
+        </dl>
+        {id.warning && (
+          <div className="flex items-start gap-2 rounded-xl border border-warning/25 bg-warning-soft px-4 py-3" role="note" data-testid="client-itsa-identity-warning">
+            <TriangleAlert size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+            <p className="text-[13px] leading-5 text-fg">{id.warning}</p>
+          </div>
+        )}
+        {(matches.length > 0 || others > 0) && (
+          <div className="flex flex-col gap-1" data-testid="client-itsa-identity-matches">
+            <p className="text-[13px] text-fg-muted">Other clients that may be the same person</p>
+            <ul className="flex flex-col divide-y divide-line/10" aria-label="Other clients that may be the same person">
+              {matches.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-[13px]" data-testid={`client-itsa-identity-match-${m.id}`}>
+                  <Users size={14} strokeWidth={1.8} className="shrink-0 text-fg-muted" aria-hidden />
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded text-accent-text underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    onClick={() => i.onOpenClient(m.id)}
+                    aria-label={`Open ${m.name}`}
+                  >
+                    {m.name}
+                    <ArrowUpRight size={13} strokeWidth={1.8} aria-hidden />
+                  </button>
+                  <span className="text-fg-muted">{m.sharesText}</span>
+                </li>
+              ))}
+              {others > 0 && (
+                <li className="py-2 text-[13px] text-fg-muted">
+                  {matches.length > 0 ? 'And ' : ''}
+                  {plural(others, 'other client')} that {others === 1 ? 'isn’t' : 'aren’t'} yours to open. A manager or partner can look.
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+        {id.recommended && (
+          <p className="text-[13px] text-fg" data-testid="client-itsa-identity-recommended">
+            <span className="text-fg-muted">Recommended: </span>
+            {id.recommended.sentence}
+          </p>
+        )}
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] text-fg-muted" data-testid="client-itsa-identity-waits">
+            {id.itsa?.feedWaits ?? `HMRC’s record doesn’t update ${id.clientName}’s Income Tax deadlines until a manager or partner confirms this person is the client.`}
+          </p>
+          {id.canConfirm ? (
+            <div>
+              <WriteButton size="sm" variant="primary" icon={BadgeCheck} loading={i.confirming} onClick={i.onConfirm} data-print="hide">
+                This is the client
+              </WriteButton>
+            </div>
+          ) : (
+            id.reason && (
+              <p className="text-[13px] text-fg-muted" data-testid="client-itsa-identity-reason">
+                {id.reason}
+              </p>
+            )
+          )}
+          <ReadOnlyNote what="confirm the person HMRC returns" />
+        </div>
+      </div>
+    </GlassCard>
+  )
+}
+
 function Status({ s }: { s: IncomeTaxReady }): JSX.Element {
+  const confirmed = s.identity ? confirmedIdentity(s.identity) : null
   const subtitle = s.asAt ? `Making Tax Digital for Income Tax · HMRC as at ${formatDateTime(s.asAt)}` : 'Making Tax Digital for Income Tax · not read from HMRC yet'
   return (
     <GlassCard
@@ -53,6 +175,12 @@ function Status({ s }: { s: IncomeTaxReady }): JSX.Element {
         {s.available && !s.hasNino && <p className="text-[13px] text-fg-muted">The client’s record has no National Insurance number, which HMRC needs for Income Tax.</p>}
         {s.available && s.hasNino && !s.authorised && <p className="text-[13px] text-fg-muted">The practice isn’t authorised for Making Tax Digital for Income Tax for this client yet. Request authorisation above.</p>}
         {s.agentChip && <p className="text-[13px] text-fg-muted">{s.agentChip.note}</p>}
+        {confirmed && (
+          <p className="flex items-center gap-2 text-[13px] text-success" data-testid="client-itsa-identity-confirmed">
+            <BadgeCheck size={16} strokeWidth={1.8} aria-hidden />
+            {confirmed.identity.confirmedAt ? `Confirmed on ${formatDateTime(confirmed.identity.confirmedAt)}` : 'Confirmed as this client'}
+          </p>
+        )}
         <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2">
           {s.statuses.map((row) => (
             <div key={row.label} className="flex flex-col gap-1" data-testid={`client-itsa-year-${row.taxYear}`}>
