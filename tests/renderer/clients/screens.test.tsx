@@ -5,13 +5,15 @@
  * type from the name, a client of that name already), the edit dialog
  * (only what changed is sent, a failing reference warned about but saved,
  * the VAT registration date entered and cleared, a refusal shown under its
- * field) and the client file (references, a
+ * field, an edit that changes what HMRC's identity rests on checked and
+ * asked about before it is saved) and the client file (references, a
  * sealed value shown on request, a missing client), and every save held
  * back with a reason while AETERNA CRM is read-only. Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { HmrcIdentityChangeCheck } from '@shared/contracts/hmrc'
 import ClientFileScreen from '@renderer/screens/clients/ClientFileScreen'
 import ClientsScreen from '@renderer/screens/clients/ClientsScreen'
 import { ClientEditDialog } from '@renderer/screens/clients/ClientEditDialog'
@@ -30,6 +32,21 @@ afterEach(() => {
   cleanup()
   delete window.aeterna
 })
+
+/** What hmrcSync.checkIdentityChange answers; with no changes, nothing to report. */
+function identityCheck(over: Partial<HmrcIdentityChangeCheck> = {}): HmrcIdentityChangeCheck {
+  return {
+    clientId: 1,
+    vatNumberChanged: false,
+    hmrcRecord: 'none',
+    facts: [],
+    warning: null,
+    possibleMatches: [],
+    otherPossibleMatches: 0,
+    recommended: { action: 'confirm', sentence: 'Nothing to do.' },
+    ...over
+  }
+}
 
 describe('the client list', () => {
   it('shows current clients, says how many matches are among no-longer clients, and opens a client file', async () => {
@@ -127,7 +144,10 @@ describe('the edit dialog', () => {
   })
 
   it('sends the VAT registration date when entered, and null when cleared', async () => {
-    const bridge = installBridge({ 'clients.update': (req) => ok({ client: client({ vatRegisteredOn: (req as { values: { vatRegisteredOn: string | null } }).values.vatRegisteredOn }), notes: [] }) })
+    const bridge = installBridge({
+      'hmrcSync.checkIdentityChange': () => ok(identityCheck()),
+      'clients.update': (req) => ok({ client: client({ vatRegisteredOn: (req as { values: { vatRegisteredOn: string | null } }).values.vatRegisteredOn }), notes: [] })
+    })
     const user = userEvent.setup()
     renderWithApp(<ClientEditDialog client={client()} startAt="references" onClose={() => undefined} />)
     fireEvent.change(screen.getByLabelText(/^VAT registration date/), { target: { value: '2027-04-01' } })
@@ -154,6 +174,75 @@ describe('the edit dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('The code CL0002 is already used by Birch & Sons. Choose another.')).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('asks before saving a VAT number another client holds, and Go back saves nothing', async () => {
+    const bridge = installBridge({
+      'hmrcSync.checkIdentityChange': () =>
+        ok(
+          identityCheck({
+            vatNumberChanged: true,
+            hmrcRecord: 'otherNumber',
+            warning: 'Another client has this VAT number. HMRC’s feed stops for this client until the business is confirmed again.',
+            possibleMatches: [{ id: 2, name: 'Birch & Sons (CL0002)', shares: ['vatNumber'], sharesText: 'The same VAT number' }],
+            otherPossibleMatches: 1,
+            recommended: { action: 'correctVatNumber', sentence: 'Check which client the VAT number belongs to before saving.' }
+          })
+        ),
+      'clients.update': () => ok({ client: client({ vatNumber: 'GB999999999' }), notes: [] })
+    })
+    const user = userEvent.setup()
+    let closed = false
+    renderWithApp(<ClientEditDialog client={client()} startAt="references" onClose={() => (closed = true)} />)
+    const vat = screen.getByRole('textbox', { name: /^VAT number/ })
+    await user.clear(vat)
+    await user.type(vat, '999999999')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Check this before saving' })
+    expect(callsTo(bridge, 'hmrcSync.checkIdentityChange')).toEqual([{ clientId: 1, vatNumber: '999999999', name: 'Alder Bakeries Ltd', tradingName: 'The Bread Shed', vatRegisteredOn: null }])
+    expect(within(question).getByText(/Another client has this VAT number\./)).toBeTruthy()
+    expect(within(question).getByText('Birch & Sons (CL0002): The same VAT number')).toBeTruthy()
+    expect(within(question).getByText('1 more that you can’t open')).toBeTruthy()
+    expect(within(question).getByText('Check which client the VAT number belongs to before saving.')).toBeTruthy()
+    await user.click(within(question).getByRole('button', { name: 'Go back' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(callsTo(bridge, 'clients.update')).toEqual([])
+    expect(closed).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Check this before saving' })).getByRole('button', { name: 'Save anyway' }))
+    await waitFor(() => expect(callsTo(bridge, 'clients.update')).toEqual([{ id: 1, values: { vatNumber: '999999999' } }]))
+    await waitFor(() => expect(closed).toBe(true))
+  })
+
+  it('saves an edit that touches none of the identity fields at once, without the check', async () => {
+    const bridge = installBridge({ 'clients.update': () => ok({ client: client({ email: 'hello@alder.example' }), notes: [] }) })
+    const user = userEvent.setup()
+    renderWithApp(<ClientEditDialog client={client()} startAt="contact" onClose={() => undefined} />)
+    const email = screen.getByRole('textbox', { name: /^Email/ })
+    await user.clear(email)
+    await user.type(email, 'hello@alder.example')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(callsTo(bridge, 'clients.update')).toEqual([{ id: 1, values: { email: 'hello@alder.example' } }]))
+    expect(callsTo(bridge, 'hmrcSync.checkIdentityChange')).toEqual([])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('says when the check couldn’t be made, and still lets the person save', async () => {
+    const bridge = installBridge({
+      'hmrcSync.checkIdentityChange': () => refuse('internal', 'The check didn’t finish.'),
+      'clients.update': () => ok({ client: client({ name: 'Alder Bakers Ltd' }), notes: [] })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ClientEditDialog client={client()} startAt="details" onClose={() => undefined} />)
+    const name = screen.getByRole('textbox', { name: /^Client name/ })
+    await user.clear(name)
+    await user.type(name, 'Alder Bakers Ltd')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    const question = await screen.findByRole('alertdialog', { name: 'The check couldn’t be made' })
+    expect(within(question).getByText(/The check didn’t finish\..*You can still save them\./s)).toBeTruthy()
+    await user.click(within(question).getByRole('button', { name: 'Save anyway' }))
+    await waitFor(() => expect(callsTo(bridge, 'clients.update')).toEqual([{ id: 1, values: { name: 'Alder Bakers Ltd' } }]))
   })
 
   it('offers Former client instead when records the practice must keep stop a delete', async () => {

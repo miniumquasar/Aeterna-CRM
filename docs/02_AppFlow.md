@@ -832,7 +832,7 @@ What the daily check found, under the page header *Companies House* ("The daily 
 
 ### 11.17 `clientFile` — Client file and its tabs
 
-Header channel: `clients.get`. Header actions: **All clients** → `clients`; **Email** → `communications { clientId, compose: 'email' }`; **Log a call** → `communications { clientId, log: 'call' }`; **New task** → `tasks { clientId, new: 'task' }`; **Edit** (WriteButton) → `ClientEditDialog` (`clients.update`, `clients.setStatus`, `clients.delete` after `clients.deleteCheck`; on delete → `clients`); **Assign** (when `can.assign`); "{n} references to look at"; sealed values reveal with `clients.reveal`. Tabs change with `navigate('clientFile', { clientId, tab }, { replace: true })`; the screen stays mounted.
+Header channel: `clients.get`. Header actions: **All clients** → `clients`; **Email** → `communications { clientId, compose: 'email' }`; **Log a call** → `communications { clientId, log: 'call' }`; **New task** → `tasks { clientId, new: 'task' }`; **Edit** (WriteButton) → `ClientEditDialog` (`clients.update`, `clients.setStatus`, `clients.delete` after `clients.deleteCheck`; on delete → `clients`; when the VAT number, the name, the trading name or the VAT registration date differs from the stored value, **Save changes** first calls `hmrcSync.checkIdentityChange` (`useIdentityRecheck`; OD-78, 07 §28): a warning or a possible match with another client opens *Check this before saving*, which shows them with the recommended action and offers **Save anyway** and **Go back**; with nothing to report the save goes straight through, as does a save that touches none of the four; a check that fails opens *The check couldn’t be made* with the same two buttons and never blocks the save); **Assign** (when `can.assign`); "{n} references to look at"; sealed values reveal with `clients.reveal`. Tabs change with `navigate('clientFile', { clientId, tab }, { replace: true })`; the screen stays mounted.
 
 | Header state | Shown | Status |
 |---|---|---|
@@ -1144,7 +1144,7 @@ Source: `src/renderer/src/screens/practice/kit.tsx` (`VaultUnlock`, `VaultLine`)
 | Dialog | Channels | Source |
 |---|---|---|
 | Add a client / Paste a list | `clients.quickAdd`; `clients.importPreview`, `clients.importRows` | `screens/clients/QuickAddDialog.tsx`, `PasteImportDialog.tsx` |
-| Edit client | `clients.update`, `clients.setStatus`, `clients.deleteCheck`, `clients.delete` | `screens/clients/ClientEditDialog.tsx` |
+| Edit client | `clients.update`, `clients.setStatus`, `clients.deleteCheck`, `clients.delete`; `hmrcSync.checkIdentityChange` before a save that changes the VAT number, the name, the trading name or the VAT registration date (`screens/clients/useIdentityRecheck.ts`) | `screens/clients/ClientEditDialog.tsx` |
 | Task, WIP entry, receipt | `tasks.save` / `delete`; `wip.save` / `delete`; `receipts.save` / `delete` | `screens/work/*Dialog.tsx` |
 | HMRC submission, AML check, data issue | `hmrc.save` / `delete`; `aml.save` / `delete`; `issues.setNote`, `issues.setStatus` | `screens/compliance/SubmissionDialog.tsx`, `screens/aml/*` |
 | Person, invite, reset password | `people.*`; `people.resetPassword` with re-auth | `screens/auth/people/*` |
