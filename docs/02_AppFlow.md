@@ -162,7 +162,7 @@ On success a start-up notice says "The practice database was unlocked with its r
 |---|---|---|---|
 | Renderer process crashes | Reloaded, at most 3 times in a minute (`MAX_CRASHES_PER_MINUTE`); then a plain page "AETERNA CRM stopped" — "AETERNA CRM’s window stopped working several times in a minute, so it hasn’t been reopened. Everything saved before then is safe. …" | `src/main/app/window.ts` | current |
 | Window's page destroyed (the window closed) | The window's session is ended (`endSessionForSender`). A renderer crash is not this path: it reloads the same page (row above) | `wc.on('destroyed')` in `src/main/app/window.ts`; `onPageGone` in `src/main/index.ts` step 8 | current |
-| Window hangs | No `unresponsive` handler | `src/main/app/window.ts` | target (GAP-AF-12) |
+| Window hangs | On `unresponsive` it is logged and a crash report written at once. If the page is still stuck 10 s later (`HANG_ASK_DELAY_MS`) a message box, "AETERNA CRM has stopped responding", offers **Wait** / **Reload**; Wait asks again after another 10 s, Reload stops the page's process so the crash row above loads it again. On `responsive` it is logged and an open question closes | `watchForHang` in `src/main/app/window.ts`; `onPageHung` in `src/main/index.ts` | current (P2.5) |
 | Quit | `stopAssistantDownloads`, `stopJobs`, `closeDb` on `will-quit` | `src/main/index.ts` | current |
 
 ### 3.4 Background jobs started at step 9
