@@ -319,6 +319,32 @@ describe('the HMRC section in Settings', () => {
       expect(heldCard.queryByRole('button', { name: 'Reject' })).toBeNull()
     })
 
+    it('shows HMRC’s as-at in the header once a look has finished, and nothing before the first', async () => {
+      renderAs('partner')
+      await screen.findByTestId('hmrc-account')
+      await screen.findByTestId('hmrc-report')
+      expect(screen.queryByTestId('hmrc-as-at')).toBeNull()
+      cleanup()
+      const s = syncStatus(true)
+      installBridge({
+        'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+        'auth.session': () => ok({ reauthUntil: null }),
+        'hmrcConnection.settings': () => ok(settings),
+        'hmrcConnection.status': () => ok(status({ connections: [connection] })),
+        'hmrcSync.status': () => ok({ ...s, lastCompletedAt: '2026-11-02T07:42:00.000Z' }),
+        'hmrcSync.shadowDiff': () => ok(shadow(true)),
+        'hmrcSync.held': () => ok(held(true)),
+        'hmrcSync.report': () => ok({ report: null }),
+        'hmrcSync.coverage': () => ok(coverage),
+        'hmrcConnection.diagnostics': () => ok({ environment: 'sandbox', requestsToday: 0, throttledToday: 0, deprecations: [], asAt: '2026-11-02T10:00:00.000Z' }),
+        'hmrcApiLog.list': () => ok({ environment: 'sandbox', entries: [], total: 0, nextBeforeId: null, apis: [], statuses: [], errorCodes: [], clients: [] })
+      })
+      renderWithApp(<HmrcSection />)
+      const asAt = await screen.findByTestId('hmrc-as-at')
+      expect(asAt.textContent).toMatch(/^HMRC as at .*2 Nov 2026.*\.$/)
+      expect(within(screen.getByTestId('hmrc-settings')).getByTestId('hmrc-as-at')).toBe(asAt)
+    })
+
     /** Opens the environment switch's confirmation with `n` rows HMRC made that moving the feed to off (and so the switch) would freeze. */
     async function confirmSwitch(n: number): Promise<ReturnType<typeof within>> {
       const s = syncStatus(true)

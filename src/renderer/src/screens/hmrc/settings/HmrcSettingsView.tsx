@@ -61,6 +61,11 @@ function Header({ s }: { s: HmrcSettingsReady }): JSX.Element {
           'No agent services account is connected.'
         )}
       </p>
+      {s.lastLookAt && (
+        <p className="text-[13px] text-fg-muted" data-testid="hmrc-as-at">
+          HMRC as at {formatDateTime(s.lastLookAt)}.
+        </p>
+      )}
       {s.settings.canChange && (
         <div className="flex flex-col gap-1.5" data-print="hide">
           <Segmented

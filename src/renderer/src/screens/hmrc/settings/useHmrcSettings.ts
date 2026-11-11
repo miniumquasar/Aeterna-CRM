@@ -53,6 +53,8 @@ export interface HmrcSettingsReady {
   connections: HmrcConnectionInfo[]
   /** The agent services account the header names: the first connected one, else the first held. */
   account: HmrcConnectionInfo | null
+  /** When HMRC's last look finished (`hmrcSync.status`'s `lastCompletedAt`), for the header's "HMRC as at"; null before the first look. */
+  lastLookAt: string | null
   manageAuthorityUrl: string
   /** The agent reference number typed for a new connection. */
   arn: string
@@ -108,6 +110,7 @@ export function useHmrcSettings(): HmrcSettingsState {
     if (p !== null || last === null) return
     toast.success('The HMRC sync finished', { description: syncFinishedDescription(last) })
     for (const channel of HMRC_CONNECTION_QUERIES) void queryClient.invalidateQueries({ queryKey: [channel] })
+    void queryClient.invalidateQueries({ queryKey: ['hmrcSync.status'] })
   })
   const invalidates = HMRC_CONNECTION_QUERIES
   const connectMutation = useApiMutation('hmrcConnection.connect', { invalidates })
@@ -241,6 +244,7 @@ export function useHmrcSettings(): HmrcSettingsState {
     environment,
     connections,
     account,
+    lastLookAt: syncStatus.data?.lastCompletedAt ?? null,
     manageAuthorityUrl: HMRC_MANAGE_AUTHORITY_URL[environment],
     arn,
     setArn,
