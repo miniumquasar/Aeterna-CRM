@@ -1,29 +1,79 @@
 /**
  * The database key: 32 random bytes, as 64 hex characters, in
  * database-key.json beside the database. It is created once, on the first
- * run, and never replaced: a key file that exists is only ever read, and a
- * database that exists without its key file is never given a new one.
+ * run, and its key is never replaced: a database that exists without its key
+ * file is never given a new one.
+ *
+ * The file holds the key wrapped by the operating system's key store (OD-11;
+ * Electron safeStorage in the app: DPAPI on Windows), so a copy of the data
+ * folder alone doesn't open the database:
+ *
+ *   { "version": 2, "wrappedKey": "<base64>", "createdAt": "2026-10-20T15:36:18.992Z" }
+ *
+ * Earlier builds wrote the key in the clear, and a PC without a key store
+ * still does:
  *
  *   { "version": 1, "key": "<64 hex>", "createdAt": "2026-10-20T15:36:18.992Z" }
+ *
+ * A plain file is still read, and wrapPlainKeyFile() rewrites it wrapped (the
+ * one time a key file is written over, with the same key). A wrapped file
+ * opens only for the account and PC that wrapped it; anywhere else the key
+ * comes from the recovery sheet.
  */
 import { randomBytes } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { PlainError } from '../app/plain-error'
 
-export interface KeyFileContents {
+export interface PlainKeyFileContents {
   version: 1
   key: string
   createdAt: string
+}
+
+export interface WrappedKeyFileContents {
+  version: 2
+  /** The key as the OS key store sealed it, in base64. */
+  wrappedKey: string
+  createdAt: string
+}
+
+export type KeyFileContents = PlainKeyFileContents | WrappedKeyFileContents
+
+/**
+ * The operating system's key store, injected: Electron safeStorage in the
+ * app, a fake in tests. `unprotect` throws when the bytes were sealed by
+ * another account or PC.
+ */
+export interface KeyProtector {
+  available(): boolean
+  protect(plain: string): Buffer
+  unprotect(sealed: Buffer): string
+}
+
+let protector: KeyProtector | null = null
+
+/** Sets the key store every key file is read and written through from now on (null: none, files stay plain). */
+export function useKeyProtector(next: KeyProtector | null): void {
+  protector = next
+}
+
+function keyStore(): KeyProtector | null {
+  try {
+    return protector?.available() ? protector : null
+  } catch {
+    return null
+  }
 }
 
 /**
  * Why the key couldn't be had:
  *   missing      the database is there but its key file isn't
  *   unreadable   the key file is there but damaged
+ *   locked       the key file is wrapped and this account's key store can't unwrap it
  *   exists       a key file is already there, so a new one wasn't written
  */
-export type KeyFileProblem = 'missing' | 'unreadable' | 'exists'
+export type KeyFileProblem = 'missing' | 'unreadable' | 'locked' | 'exists'
 
 export class KeyFileError extends PlainError {
   readonly reason: KeyFileProblem
@@ -55,7 +105,9 @@ export function readDatabaseKey(path: string): string | null {
       { cause }
     )
   }
-  const key = (parsed as Partial<KeyFileContents> | null)?.key
+  const wrapped = (parsed as Partial<WrappedKeyFileContents> | null)?.wrappedKey
+  if (typeof wrapped === 'string' && wrapped.length > 0) return unwrap(path, wrapped)
+  const key = (parsed as Partial<PlainKeyFileContents> | null)?.key
   if (!isDatabaseKey(key)) {
     throw new KeyFileError(
       'unreadable',
@@ -64,6 +116,76 @@ export function readDatabaseKey(path: string): string | null {
     )
   }
   return key
+}
+
+function unwrap(path: string, wrapped: string): string {
+  const locked = (cause?: unknown): KeyFileError =>
+    new KeyFileError(
+      'locked',
+      `The database key file (${path}) was protected by another Windows account or another computer, so it can’t be opened here. It has not been changed. ` +
+        'Unlock the database with its recovery sheet.',
+      { cause }
+    )
+  const store = keyStore()
+  if (!store) throw locked()
+  let key: string
+  try {
+    key = store.unprotect(Buffer.from(wrapped, 'base64'))
+  } catch (cause) {
+    throw locked(cause)
+  }
+  if (!isDatabaseKey(key)) throw locked()
+  return key
+}
+
+/** The file's text for `key`: wrapped when there is a key store, plain when there is none. */
+function contentsFor(key: string, createdAt: string): string {
+  const store = keyStore()
+  const contents: KeyFileContents = store
+    ? { version: 2, wrappedKey: store.protect(key).toString('base64'), createdAt }
+    : { version: 1, key, createdAt }
+  return `${JSON.stringify(contents, null, 2)}\n`
+}
+
+function writeFlushed(file: string, text: string): void {
+  const fd = openSync(file, 'wx', 0o600)
+  try {
+    writeSync(fd, text)
+    fsyncSync(fd)
+  } finally {
+    closeSync(fd)
+  }
+}
+
+function tempBeside(path: string): string {
+  return `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
+}
+
+/**
+ * Rewrites a plain key file wrapped by the key store, keeping its key and its
+ * date. The wrapped file is written in full under a temporary name, flushed,
+ * read back and unwrapped, and only then renamed over the plain one, so a
+ * crash leaves either the plain file or a complete wrapped one. Returns true
+ * when it rewrote the file; false when there is no key store, no file, or the
+ * file is already wrapped. Throws a KeyFileError for a file that can't be read.
+ */
+export function wrapPlainKeyFile(path: string): boolean {
+  const store = keyStore()
+  if (!store || !existsSync(path)) return false
+  const key = readDatabaseKey(path)
+  if (!key) return false
+  const parsed = JSON.parse(readFileSync(path, 'utf8')) as { wrappedKey?: unknown; createdAt?: unknown }
+  if (parsed.wrappedKey) return false
+  const createdAt = typeof parsed.createdAt === 'string' ? parsed.createdAt : new Date().toISOString()
+  const temp = tempBeside(path)
+  try {
+    writeFlushed(temp, contentsFor(key, createdAt))
+    if (readDatabaseKey(temp) !== key) throw new KeyFileError('unreadable', 'The protected key didn’t read back as it was written, so the key file was left as it was.')
+    renameSync(temp, path)
+  } finally {
+    rmSync(temp, { force: true })
+  }
+  return true
 }
 
 /**
@@ -86,15 +208,8 @@ export function writeDatabaseKey(path: string, key: string, now: Date = new Date
   if (existsSync(path)) {
     throw new KeyFileError('exists', `A database key file already exists at ${path}; it has not been replaced.`)
   }
-  const contents: KeyFileContents = { version: 1, key, createdAt: now.toISOString() }
-  const temp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
-  const fd = openSync(temp, 'wx', 0o600)
-  try {
-    writeSync(fd, `${JSON.stringify(contents, null, 2)}\n`)
-    fsyncSync(fd)
-  } finally {
-    closeSync(fd)
-  }
+  const temp = tempBeside(path)
+  writeFlushed(temp, contentsFor(key, now.toISOString()))
   try {
     try {
       linkSync(temp, path) // fails if the target exists: never overwrites

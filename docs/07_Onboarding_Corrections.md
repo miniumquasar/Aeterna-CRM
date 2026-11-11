@@ -604,7 +604,7 @@ The figures above come from scratch data. The real counts settle which causes ma
 
 1. Close AETERNA CRM on every PC.
 2. Copy `aeterna.db` (and `aeterna.db-wal` and `aeterna.db-shm`, if present) from the data folder into a new, empty folder. Never open the original.
-3. Open the copy read-only with a SQLCipher 4 tool, for example DB Browser for SQLite (SQLCipher build): encryption *SQLCipher 4 defaults*, key type *Raw key*, key `0x` followed by the 64 hexadecimal characters in `database-key.json` in the data folder. The app opens the file with `PRAGMA cipher = 'sqlcipher'; PRAGMA legacy = 4; PRAGMA key = "x'<64 hex>'";` (`src/main/db/connection.ts:52-56`). The recovery sheet's 13 groups are an encoding of the same key with check characters, not the key itself.
+3. Open the copy read-only with a SQLCipher 4 tool, for example DB Browser for SQLite (SQLCipher build): encryption *SQLCipher 4 defaults*, key type *Raw key*, key `0x` followed by the 64 hexadecimal characters of the database key. Since P1.20 (OD-11) `database-key.json` holds the key wrapped by the Windows key store, not in the clear, so on a PC with a key store the characters can no longer be read from the file; only a plain file from an earlier build, or from a PC without a key store, shows them. The app opens the file with `PRAGMA cipher = 'sqlcipher'; PRAGMA legacy = 4; PRAGMA key = "x'<64 hex>'";` (`src/main/db/connection.ts:52-56`). The recovery sheet's 13 groups are an encoding of the same key with check characters, not the key itself.
 4. Run H1–H8 and copy only the numbers. H1 also lists the workbook's stagger spellings; look at them, but send only the counts.
 5. Delete the copy. Never put the key, the file or the results with names into the repository or a chat.
 
