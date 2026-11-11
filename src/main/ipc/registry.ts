@@ -15,11 +15,15 @@
  *
  * After a write (unless its flags say `audited: false`), the registry checks
  * that if rows changed, an audit entry was added too; one that wasn't goes
- * to `onUnauditedWrite` (logged in the app; createTestIpc fails the test).
+ * to `onUnauditedWrite` (createTestIpc fails the test). Without that hook, as
+ * in the app, it is logged as an error and raised as a data issue, one per
+ * channel; the handler ran outside any transaction of the registry's, so the
+ * write can't be rolled back and the call still returns its result.
  */
 import { CHANNELS, isChannel, type Channel, type Req, type Res } from '@shared/ipc/contract'
 import { fail, ok, type Result } from '@shared/ipc/result'
 import { INVOKE_CHANNEL } from '@shared/ipc/transport'
+import { raiseIssue } from '../access/issues'
 import { log as appLog, type Logger } from '../app/logger'
 import { getDb, type Db } from '../db/connection'
 import { emit as emitEvent, type Emit } from '../events'
@@ -55,7 +59,7 @@ export interface RegistryDeps {
   now: () => Date
   emit: Emit
   isReadOnly: () => boolean
-  /** A write changed rows without adding an audit entry. Defaults to a warning in the log. */
+  /** A write changed rows without adding an audit entry. Without it, the registry logs an error and raises a data issue. */
   onUnauditedWrite?: (channel: Channel) => void
 }
 
@@ -68,6 +72,32 @@ interface WriteMark {
 function writeMark(db: Db): WriteMark {
   const row = db.prepare('SELECT total_changes() AS changes, (SELECT max(id) FROM audit_log) AS lastAuditId').get() as { changes: number; lastAuditId: number | null }
   return { changes: row.changes, lastAuditId: row.lastAuditId ?? 0 }
+}
+
+/** The data issue for a channel that wrote without auditing: one per channel, however often it happens. */
+export const unauditedWriteKey = (channel: Channel): string => `unaudited_write:${channel}`
+
+/** Logs the unaudited write and puts it on Data issues. Never throws: the call it follows has already done its work. */
+function reportUnauditedWrite(deps: RegistryDeps, db: Db, channel: Channel, now: Date): void {
+  deps.log.error(`${channel} changed stored data without an audit entry (recordChange).`)
+  try {
+    raiseIssue(
+      db,
+      {
+        dedupeKey: unauditedWriteKey(channel),
+        source: 'audit',
+        kind: 'unaudited_write',
+        severity: 'error',
+        title: 'A change was saved without an entry in the audit log',
+        detail: `The action “${channel}” changed stored data, but nothing was added to the audit log, so the log doesn’t show who made the change or when. The change itself was saved. Tell support: this needs a fix in the app.`,
+        entity: 'channel',
+        entityId: channel
+      },
+      now
+    )
+  } catch (err) {
+    deps.log.error(`The data issue for the unaudited write by ${channel} couldn’t be raised`, err)
+  }
 }
 
 export function defaultRegistryDeps(): RegistryDeps {
@@ -110,7 +140,7 @@ export async function dispatch(deps: RegistryDeps, senderId: number, channel: un
       const after = writeMark(db)
       if (after.changes > mark.changes && after.lastAuditId === mark.lastAuditId) {
         if (deps.onUnauditedWrite) deps.onUnauditedWrite(channel)
-        else deps.log.warn(`${channel} changed stored data without an audit entry (recordChange).`)
+        else reportUnauditedWrite(deps, db, channel, deps.now())
       }
     }
     return ok(data)
