@@ -1,5 +1,14 @@
 # Recovered from the Claude conversation
 
+> **Reference only.** This folder is set aside. It is not part of the app: it is not built,
+> not tested and not shipped, and nothing in `src/`, `tests/`, `tools/` or `scripts/` may
+> import from it (ESLint reports any such import as an error). It is kept, by the owner's
+> decision of 11 November 2026 (OD-10 in `docs/06_Plan.md`), only as the record of where the
+> ported logic and wording came from. To use something here, read it and write it again in
+> `src/`; do not import it or copy the file in. The files are left as they were recovered and
+> are not maintained, so check `MANIFEST.md` for how far each can be trusted.
+> `docs/04_TRD.md` §4.1 gives the reasons.
+
 Everything recoverable from the shared conversation "Building the world's best app"
 (claude.ai/share/8b352b9d-5350-4353-8edc-236d7b28879d, 19 April to 20 October 2026), in
 which Claude rebuilt the Companies House CRM v5 into **AETERNA CRM**, through Level 4F of
@@ -85,4 +94,5 @@ it had written by then are in `project/`, for example `src/main/app-menu.ts`,
 `src/shared/client-status.ts` and migration `0021_no_longer_clients.ts`.
 
 Never commit the master workbook, `database-key.json`, the licence signing key
-(`~/.aeterna-licensing`) or a printed recovery sheet. This repository is public.
+(`~/.aeterna-licensing`) or a printed recovery sheet. The repository is private, but treat
+it as if it were public.
