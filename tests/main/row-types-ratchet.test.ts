@@ -10,8 +10,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-/** 68 when P1.29 landed; 66 after P1.30; 65 after P1.30a. Lower it, never raise it. */
-const BASELINE = 65
+/** 68 when P1.29 landed; 66 after P1.30; 65 after P1.30a; 61 after P1.31. Lower it, never raise it. */
+const BASELINE = 61
 
 const ROOT = join(__dirname, '..', '..')
 const SRC = join(ROOT, 'src', 'main')

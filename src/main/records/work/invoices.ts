@@ -59,6 +59,7 @@ import { assertClientAccess, clientScopeSql, requirePartnerToDelete } from '../.
 import { firmName, readFirm } from '../../auth'
 import type { BackupPlatform } from '../../backup/platform'
 import type { Db } from '../../db/connection'
+import type { InvoiceLinesRow, InvoicesRow } from '../../db/schema.generated'
 import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredId, requiredText } from '../../ipc/input'
@@ -71,46 +72,18 @@ import { SELECT_RECEIPT, toReceiptRow, type ReceiptDbRow } from './receipts'
 import { readBillingSettings, takeNextNumber } from './settings'
 import { SELECT_WIP, toWipEntry, type WipDbRow } from './wip'
 
-interface InvoiceDbRow extends ClientRecord {
-  id: number
-  client_id: number
-  kind: InvoiceKind
-  status: InvoiceStatus
-  number: string | null
-  prefix: string | null
-  sequence: number | null
-  credits_invoice_id: number | null
-  invoice_date: string | null
-  due_date: string | null
-  reference: string | null
-  notes: string | null
-  net_pence: number
-  vat_pence: number
-  gross_pence: number
-  paid_on: string | null
-  cancelled_reason: string | null
-  cancelled_at: string | null
-  issued_at: string | null
-  issued_by: number | null
-  created_at: string
-  updated_at: string
-  created_by: number | null
-  updated_by: number | null
-  issued_by_name: string | null
-  created_by_name: string | null
-  credits_number: string | null
-}
+/** An invoice as SELECT_INVOICE reads it: its own columns (enums narrowed), its client's, and the joined names and credited number. */
+type InvoiceDbRow = Omit<InvoicesRow, 'kind' | 'status'> &
+  ClientRecord & {
+    kind: InvoiceKind
+    status: InvoiceStatus
+    issued_by_name: string | null
+    created_by_name: string | null
+    credits_number: string | null
+  }
 
-interface LineDbRow {
-  id: number
-  invoice_id: number
-  position: number
-  description: string
-  service: string | null
-  net_pence: number
-  vat_rate: VatRate
-  vat_pence: number
-}
+/** A line as `SELECT * FROM invoice_lines` reads it, its VAT rate narrowed. */
+type LineDbRow = Omit<InvoiceLinesRow, 'vat_rate'> & { vat_rate: VatRate }
 
 /** An invoice with its client, who issued and who added it, and the invoice a credit note is against: `i`, `c`, `iss`, `cr` and `ci`. */
 const FROM_INVOICE = `
