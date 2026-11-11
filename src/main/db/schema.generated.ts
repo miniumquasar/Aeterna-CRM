@@ -1351,6 +1351,35 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'itsa_biss',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'environment', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'business_id', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'type_of_business', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'tax_year', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'income_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'expenses_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'additions_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'deductions_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'net_profit_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'taxable_profit_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'net_loss_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'taxable_loss_pence', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'first_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'last_seen_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_itsa_biss_1', unique: true, origin: 'unique', columns: ['client_id', 'environment', 'business_id', 'tax_year'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'itsa_businesses',
     strict: true,
     withoutRowid: false,
@@ -3092,6 +3121,26 @@ export interface InvoicesRow {
   updated_by: number | null
 }
 
+/** A row of `itsa_biss`. */
+export interface ItsaBissRow {
+  id: number
+  environment: string
+  client_id: number
+  business_id: string
+  type_of_business: string
+  tax_year: string
+  income_pence: number | null
+  expenses_pence: number | null
+  additions_pence: number | null
+  deductions_pence: number | null
+  net_profit_pence: number
+  taxable_profit_pence: number
+  net_loss_pence: number
+  taxable_loss_pence: number
+  first_seen_at: string
+  last_seen_at: string
+}
+
 /** A row of `itsa_businesses`. */
 export interface ItsaBusinessesRow {
   id: number
@@ -3669,6 +3718,7 @@ export interface Tables {
   invites: InvitesRow
   invoice_lines: InvoiceLinesRow
   invoices: InvoicesRow
+  itsa_biss: ItsaBissRow
   itsa_businesses: ItsaBusinessesRow
   itsa_calculations: ItsaCalculationsRow
   itsa_obligations: ItsaObligationsRow

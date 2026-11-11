@@ -2887,6 +2887,95 @@ describe('what the hmrcItsa channel gives back (P8.82a; 07 §25.4, §26.6, §30.
   })
 })
 
+// ── The year-to-date profit per business (P8.83h) ───────────────────────────
+
+/** A year-to-date summary as the Income Tax sync stores HMRC's (itsa_biss, P8.83g), for itsaPractice's one business. All made up. */
+function addYearToDate(k: ItsaKit, o: { taxYear?: string; income: number | null; expenses: number | null; profit?: number; loss?: number; seenAt: string }): void {
+  k.db
+    .prepare(
+      `INSERT INTO itsa_biss (environment, client_id, business_id, type_of_business, tax_year, income_pence, expenses_pence,
+                              net_profit_pence, taxable_profit_pence, net_loss_pence, taxable_loss_pence, first_seen_at, last_seen_at)
+       VALUES ('sandbox', ?, 'XAIS12345678901', 'self_employment', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(k.clientId, o.taxYear ?? '2026-27', o.income, o.expenses, o.profit ?? 0, o.profit ?? 0, o.loss ?? 0, o.loss ?? 0, o.seenAt, o.seenAt)
+}
+
+describe('the year-to-date profit per business over hmrcItsa.client (P8.83h; OD-73 (a), 07 §25.1, §30.2)', () => {
+  const SEEN_AT = '2026-11-05T08:30:00.000Z'
+
+  it('gives a main agent each business’s income, expenses and net profit in pence, with HMRC’s as-at and the in-year disclaimer', async () => {
+    const k = itsaPractice('staff', 'main')
+    addYearToDate(k, { income: 4_250_000, expenses: 1_175_050, profit: 3_074_950, seenAt: SEEN_AT })
+    k.signIn('staff')
+    const v = await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })
+    expect(v.businesses).toHaveLength(1)
+    expect(v.businesses[0]?.yearToDate).toEqual({
+      taxYear: '2026-27',
+      incomePence: 4_250_000,
+      expensesPence: 1_175_050,
+      netProfitPence: 3_074_950,
+      netLossPence: 0,
+      taxableProfitPence: 3_074_950,
+      taxableLossPence: 0,
+      asAt: SEEN_AT,
+      disclaimer: ITSA_IN_YEAR_DISCLAIMER('2026-11-05')
+    })
+    // The estimate keeps its own disclaimer, dated the day HMRC calculated it.
+    expect(v.estimate?.disclaimer).toBe(ITSA_IN_YEAR_DISCLAIMER(ITSA_CALCULATED_ON))
+  })
+
+  for (const agentType of ['supporting', null] as const) {
+    it(`gives ${agentType === null ? 'an agent HMRC hasn’t confirmed' : 'a supporting agent'} the same figures, a loss as HMRC’s loss, and still none of the main agent’s parts`, async () => {
+      const k = itsaPractice('staff', agentType)
+      addYearToDate(k, { income: 900_000, expenses: 1_260_000, loss: 360_000, seenAt: SEEN_AT })
+      for (const role of ['staff', 'partner'] as const) {
+        k.signIn(role)
+        const v = await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })
+        expect(v, role).toMatchObject({ agentType, estimate: null, balance: null, payments: null, penalties: null })
+        expect(v.businesses[0]?.yearToDate, role).toEqual({
+          taxYear: '2026-27',
+          incomePence: 900_000,
+          expensesPence: 1_260_000,
+          netProfitPence: 0,
+          netLossPence: 360_000,
+          taxableProfitPence: 0,
+          taxableLossPence: 360_000,
+          asAt: SEEN_AT,
+          disclaimer: ITSA_IN_YEAR_DISCLAIMER('2026-11-05')
+        })
+        const text = JSON.stringify(v)
+        for (const leak of ['150000', '75000', '340000', 'ITSA- POA 1', 'Bank transfer']) expect(text, `${role} ${leak}`).not.toContain(leak)
+      }
+    })
+  }
+
+  it('sends nothing for a business with no stored summary, or one stored only for another tax year or another client', async () => {
+    const k = itsaPractice('staff', 'main')
+    k.signIn('staff')
+    const none = await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })
+    expect(none.businesses).toHaveLength(1)
+    expect(none.businesses[0]).not.toHaveProperty('yearToDate')
+    expect(JSON.stringify(none.businesses)).not.toContain('yearToDate')
+
+    addYearToDate(k, { taxYear: '2025-26', income: 100_000, expenses: 40_000, profit: 60_000, seenAt: SEEN_AT })
+    const other = addClient(k.db, { name: 'Rowan Income Tax', assignedTo: actorFor('staff').id })
+    addYearToDate({ ...k, clientId: other } as ItsaKit, { income: 700_000, expenses: 200_000, profit: 500_000, seenAt: SEEN_AT })
+    const still = await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })
+    expect(still.businesses[0]).not.toHaveProperty('yearToDate')
+    expect(JSON.stringify(still)).not.toContain('500000')
+  })
+
+  it('keeps income and expenses null when HMRC gave none, and reads the record without a call to HMRC', async () => {
+    const k = itsaPractice('staff', 'supporting')
+    addYearToDate(k, { income: null, expenses: null, seenAt: SEEN_AT })
+    k.signIn('staff')
+    sentTo = []
+    const v = await k.ipc.ok('hmrcItsa.client', { clientId: k.clientId })
+    expect(v.businesses[0]?.yearToDate).toMatchObject({ incomePence: null, expensesPence: null, netProfitPence: 0, netLossPence: 0, asAt: SEEN_AT })
+    expect(sentTo).toEqual([])
+  })
+})
+
 // ── The Income Tax identity over hmrcSync (P8.83c) ──────────────────────────
 
 /**

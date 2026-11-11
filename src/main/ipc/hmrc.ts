@@ -77,7 +77,12 @@
  *               and, once HMRC has set it, the next; the businesses; the
  *               quarterly updates and the tax return obligation; from the
  *               record, no call to HMRC; staff for their own clients,
- *               managers and partners for all. The in-year estimate (with
+ *               managers and partners for all. Each business carries
+ *               HMRC's year-to-date income, expenses and profit or loss
+ *               for this tax year once the sync has stored a summary
+ *               (itsa_biss; OD-73 (a)), with HMRC's as-at and the same
+ *               disclaimer, for main and supporting agents alike; a
+ *               business with none carries nothing. The in-year estimate (with
  *               HMRC's disclaimer, ITSA_IN_YEAR_DISCLAIMER), the account
  *               balance and payments and the penalties are read only for a
  *               main agent: for a supporting agent, or a type HMRC hasn't
@@ -219,6 +224,7 @@ import {
   type HmrcItsaEstimateInfo,
   type HmrcItsaPaymentsInfo,
   type HmrcItsaStatusName,
+  type HmrcItsaYearToDateInfo,
   type HmrcConnectionInfo,
   type HmrcConnectionRef,
   type HmrcConnectionStatus,
@@ -256,6 +262,7 @@ import type {
   ClientsRow,
   HmrcApiLogRow,
   HmrcConnectionsRow,
+  ItsaBissRow,
   ItsaBusinessesRow,
   ItsaObligationsRow,
   ItsaStatusRow,
@@ -1340,7 +1347,37 @@ function annualUntil(b: ItsaBusinessDbRow, today: CivilDate, taxYear: string): C
   return indicator === 'annual' ? b.latency_end_date : null
 }
 
-const businessInfo = (b: ItsaBusinessDbRow, today: CivilDate, taxYear: string): HmrcItsaBusinessInfo => ({
+type ItsaBissDbRow = Pick<
+  ItsaBissRow,
+  'business_id' | 'tax_year' | 'income_pence' | 'expenses_pence' | 'net_profit_pence' | 'net_loss_pence' | 'taxable_profit_pence' | 'taxable_loss_pence' | 'last_seen_at'
+>
+
+/**
+ * A business's year-to-date figures as the sync last stored them (`itsa_biss`,
+ * P8.83g), under the in-year disclaimer dated the London day HMRC was last
+ * seen to give them. The same for a main and a supporting agent (07 §25.1).
+ */
+function yearToDateInfo(r: ItsaBissDbRow): HmrcItsaYearToDateInfo {
+  let seenOn: CivilDate
+  try {
+    seenOn = instantToLondonDate(r.last_seen_at)
+  } catch {
+    seenOn = todayInLondon()
+  }
+  return {
+    taxYear: r.tax_year,
+    incomePence: r.income_pence,
+    expensesPence: r.expenses_pence,
+    netProfitPence: r.net_profit_pence,
+    netLossPence: r.net_loss_pence,
+    taxableProfitPence: r.taxable_profit_pence,
+    taxableLossPence: r.taxable_loss_pence,
+    asAt: r.last_seen_at,
+    disclaimer: ITSA_IN_YEAR_DISCLAIMER(seenOn)
+  }
+}
+
+const businessInfo = (b: ItsaBusinessDbRow, today: CivilDate, taxYear: string, summary: ItsaBissDbRow | undefined): HmrcItsaBusinessInfo => ({
   id: b.id,
   businessId: b.business_id,
   typeOfBusiness: b.type_of_business,
@@ -1360,6 +1397,7 @@ const businessInfo = (b: ItsaBusinessDbRow, today: CivilDate, taxYear: string): 
           ]
         }
       : null,
+  ...(summary ? { yearToDate: yearToDateInfo(summary) } : {}),
   lastSeenAt: b.last_seen_at
 })
 
@@ -1484,6 +1522,12 @@ function clientItsa(db: Db, environment: HmrcEnvironment, client: number, now: D
        FROM itsa_businesses WHERE client_id = ? AND environment = ? ORDER BY commencement_date IS NULL, commencement_date, id`
     )
     .all(client, environment) as ItsaBusinessDbRow[]
+  const summaries = db
+    .prepare(
+      `SELECT business_id, tax_year, income_pence, expenses_pence, net_profit_pence, net_loss_pence, taxable_profit_pence, taxable_loss_pence, last_seen_at
+       FROM itsa_biss WHERE client_id = ? AND environment = ? AND tax_year = ?`
+    )
+    .all(client, environment, taxYear) as ItsaBissDbRow[]
   const obligations = db
     .prepare(
       `SELECT id, kind, tax_year, business_id, type_of_business, period_start, period_end, due_date, status, received_on, gone_since, last_seen_at
@@ -1510,7 +1554,14 @@ function clientItsa(db: Db, environment: HmrcEnvironment, client: number, now: D
     taxYear,
     thisYear: statusInfo(taxYear),
     nextYear: statusInfo(nextTaxYear),
-    businesses: businesses.map((b) => businessInfo(b, today, taxYear)),
+    businesses: businesses.map((b) =>
+      businessInfo(
+        b,
+        today,
+        taxYear,
+        summaries.find((y) => y.business_id === b.business_id)
+      )
+    ),
     obligations: obligations.map((o) => ({
       id: o.id,
       kind: o.kind,

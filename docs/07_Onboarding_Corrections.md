@@ -972,7 +972,7 @@ Moving from `off` to `pilot` or `all`, or adding clients to the pilot, needs a r
 
 ### 27.2 Tables (integrations range 1210–1249, each *proposed*)
 
-1201 and 1202 are taken and 1203 is reserved by P1.34, so HMRC starts at 1210, and its tables are 1210–1230. Ids follow the build order of §33 (C7, C8, C9, C10, C11), so each migration lands after the ones below it; 1230 came later, with OD-68, and 1231, which adds a column to 1212's table and no table, with OD-72. Every table is STRICT and carries `environment` with a CHECK (`sandbox`, `production`). Each is described in `05_Schema.md` and the import dictionary in its **migration pair**: the migration task and its lettered task are one unit, built on one branch, and `npm test` is run once both are done (the explorer test fails on a table with no description, `tests/main/import/explorer.test.ts:14-19`); both are ticked together. Integrations tables may reference clients, users and deadlines, and reference deadlines only `ON DELETE SET NULL`, never RESTRICT or CASCADE: `applyFacts` hard-deletes rows, and the six-hourly check runs every client in one transaction (`deadlines.ts:565-583`). Compliance never references integrations.
+1201 and 1202 are taken and 1203 is reserved by P1.34, so HMRC starts at 1210, and its tables are 1210–1230 and 1232. Ids follow the build order of §33 (C7, C8, C9, C10, C11), so each migration lands after the ones below it; 1230 came later, with OD-68, and 1231, which adds a column to 1212's table and no table, with OD-72, and 1232 with OD-73. Every table is STRICT and carries `environment` with a CHECK (`sandbox`, `production`). Each is described in `05_Schema.md` and the import dictionary in its **migration pair**: the migration task and its lettered task are one unit, built on one branch, and `npm test` is run once both are done (the explorer test fails on a table with no description, `tests/main/import/explorer.test.ts:14-19`); both are ticked together. Integrations tables may reference clients, users and deadlines, and reference deadlines only `ON DELETE SET NULL`, never RESTRICT or CASCADE: `applyFacts` hard-deletes rows, and the six-hourly check runs every client in one transaction (`deadlines.ts:565-583`). Compliance never references integrations.
 
 | Id | Table | Holds | Notes |
 |---|---|---|---|
@@ -998,6 +998,7 @@ Moving from `off` to `pilot` or `all`, or adding clients to the pilot, needs a r
 | 1229 | `sa_penalties` | Income Tax penalty points and late-payment penalties | Main agent only |
 | 1230 | `vat_return_drafts` | A VAT return being prepared (OD-68 (a)): the obligation row, the 9 boxes (pence, each may be empty), the client's approval as far as recorded (date, method, optional document; OD-51), who prepared it, who last changed it, created and updated | At most one per environment, client and obligation. Never sent to HMRC; removed once HMRC accepts the return (§30.3). Not a filing attempt, so, unlike `vat_returns`, it is deleted with the client (§26.6). No period key, VRN or token. Dictionary: managers |
 | 1231 | `hmrc_relationships` (column `identity_confirmed_fp`) | The keyed fingerprint (64 hex digits, as `identifier_fp`) of the VRN or NINO an identity confirmation was given for (OD-72 (b)); null until a person confirms. The migration moves each entry of the `hmrc` settings map `identity_confirmations` to its confirmed row and removes the map; a confirmed row with no stored fingerprint loses its confirmation and its place on the pilot list, and is confirmed again | No new table. Triggers, since 1212 is released: a confirmation time never stands without its fingerprint, and a row joins the pilot list only when it is confirmed for the number it holds. Never the VRN or NINO. Dictionary: hidden, as `identifier_fp` |
+| 1232 | `itsa_biss` | HMRC's year-to-date summary (Business Income Source Summary, §25.1; OD-73 (a)) per client, business (`businessId`, type of business) and tax year: income, expenses, additions, deductions, net and taxable profit and loss (pence), first seen, last seen | One row per environment, client, business and tax year, replaced by the sync. Read for main **and supporting** agents: the only in-year profit figure a supporting agent may see (§27.3). HMRC's figures, shown as HMRC's; never changes a deadline or the record. No NINO. Deleted with the client (§26.6). Dictionary: managers |
 
 Outside the range: compliance **0503 `deadline_historic`** (P5.2, Part A) is needed by the gap fill and the reconciliation, clients **0414 `vat_registered_on`** if the owner chooses it (OD-35), and OD-46's clients **0415 `ceased_on` and `trading_ceased_on`** and compliance **0504 `accounting_periods`** (§36); 0411–0413 are reserved by P1.35, P1.38 and P1.40. There is no token table and no device table: the refresh token is a column on `hmrc_connections`, and the device id lives on the device (§26.4).
 
@@ -1091,7 +1092,8 @@ Calls per client:
   - status for this year and next: weekly, and daily from 6 to 30 April;
   - businesses: weekly;
   - this year's quarterly obligations: daily;
-  - the tax return obligation: weekly, and daily through January.
+  - the tax return obligation: weekly, and daily through January;
+  - each stored business's year-to-date summary (Business Income Source Summary, §25.1; OD-73 (a), P8.83g) for this tax year: once a London day, after the client's other calls, while the relationship is `ok`, for main and supporting agents. It is inside the 8 calls per client per day, changes no deadline, and a summary HMRC refuses or has nothing for fails nothing.
 
 **Volume (estimate):** for 300 VAT clients, obligations are 600 calls a day, liabilities and payments about 300 (half the clients at a time), information and penalties about 90; 100 Income Tax clients add 130–230. That is about **1,100–1,300 calls a day** (§26.7).
 
@@ -1285,7 +1287,7 @@ Shadow mode for every client first (§29.4). Then `pilot` on 5 clients, then on 
 - **Income Tax (R2):**
   - until it is made, the identity confirmation first (§27.1; OD-74 (b)): HMRC's businesses beside the record's income sources, with **This is the client** for a manager or partner; then "Confirmed on {time}";
   - the status for this year and, when HMRC has set it, next year;
-  - the businesses;
+  - the businesses, each with HMRC's year-to-date profit or loss for the tax year (income, expenses and the net and taxable figure from the quarterly updates HMRC has received so far, "HMRC as at {time}"; `itsa_biss`, §27.2 row 1232; OD-73 (a)), for main and supporting agents alike: it is the only in-year profit figure a supporting agent may see (§25.1). A business HMRC has no summary for yet says so;
   - the quarterly updates and tax return obligation;
   - the in-year estimate with the disclaimer (main agent);
   - the account balance, payments on account and penalties (main agent);
