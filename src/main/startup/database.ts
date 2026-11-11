@@ -17,6 +17,12 @@ import type { DataPaths } from '../app/paths'
 import type { BackupStartup, KeyRecovery } from '../backup/startup'
 import { DatabaseOpenError, openDatabase, type OpenedDatabase } from '../db/connection'
 import { KeyFileError, isDatabaseKey, loadOrCreateDatabaseKey } from '../db/key-file'
+import { readdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { snapshotDatabase } from '../backup/database-copy'
+import { pendingMigrations, type Migration } from '../db/migrate'
+import type { Db } from '../db/connection'
+import { PlainError } from '../app/plain-error'
 
 export interface DatabaseStartupDeps {
   applyPendingRestore: (ctx: BackupStartup) => void | Promise<void>
@@ -71,4 +77,49 @@ export async function openPracticeDatabase(paths: DataPaths, deps: DatabaseStart
     const recovered = await recover('wrong_key', err)
     return { ...open(recovered), key: recovered, keySource: 'recovery_sheet' }
   }
+}
+
+/** How many pre-upgrade copies are kept in the data folder (04_TRD §7): the newest three. */
+export const PRE_UPGRADE_COPIES_KEPT = 3
+
+const PRE_UPGRADE = /^aeterna-pre-upgrade-\d{8}-\d{6}\.db$/
+
+/** The copy's file name: `aeterna-pre-upgrade-YYYYMMDD-HHMMSS.db` (UTC). */
+export function preUpgradeCopyName(now: Date): string {
+  const t = now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+  return `aeterna-pre-upgrade-${t}.db`
+}
+
+export class PreUpgradeCopyError extends PlainError {}
+
+/**
+ * Before pending migrations run, the database is copied into the data
+ * folder (R-03), so an upgrade that goes wrong leaves the old database
+ * behind. With nothing pending, no copy is made and null is returned. If the
+ * copy can't be made, start-up stops here and no migration runs. Only the
+ * newest PRE_UPGRADE_COPIES_KEPT copies are kept.
+ */
+export function copyBeforeMigrations(
+  db: Db,
+  paths: Pick<DataPaths, 'root' | 'database'>,
+  migrations: readonly Migration[],
+  deps: { now: () => Date; line: (message: string) => void; snapshot?: typeof snapshotDatabase }
+): string | null {
+  const pending = pendingMigrations(db, migrations)
+  if (!pending.length) return null
+  const name = preUpgradeCopyName(deps.now())
+  const target = join(paths.root, name)
+  try {
+    ;(deps.snapshot ?? snapshotDatabase)(db, paths.database, target)
+  } catch (err) {
+    rmSync(target, { force: true })
+    throw new PreUpgradeCopyError(
+      `The database couldn’t be copied before it was brought up to date (${(err as Error).message}), so nothing was changed. Close any other copy of the app and start it again.`,
+      { cause: err }
+    )
+  }
+  deps.line(`pre-upgrade copy made before ${pending.length} migration(s): ${name}`)
+  const old = readdirSync(paths.root).filter((f) => PRE_UPGRADE.test(f)).sort().reverse().slice(PRE_UPGRADE_COPIES_KEPT)
+  for (const f of old) rmSync(join(paths.root, f), { force: true })
+  return target
 }
