@@ -129,7 +129,13 @@ export function saveFirm(db: Db, actor: Actor | null, input: unknown, now: Date 
   const existing = readFirm(db)
   const has = (f: FirmField): boolean => Object.prototype.hasOwnProperty.call(body, f)
   if (!has('name')) throw invalid('Enter the firm’s name.', 'name')
-  const country = has('country') ? checkFirmField('country', body.country as string | null).value : (existing?.country ?? 'United Kingdom')
+  /** What was sent for a field, refused unless it is text or nothing. */
+  const sent = (field: FirmField): string | null | undefined => {
+    const raw = body[field]
+    if (raw !== null && raw !== undefined && typeof raw !== 'string') throw invalid(`${FIRM_FIELD_LABELS[field]} must be text.`, field)
+    return raw
+  }
+  const country = has('country') ? checkFirmField('country', sent('country')).value : (existing?.country ?? 'United Kingdom')
 
   const next: Record<FirmField, string | null> = Object.fromEntries(FIRM_FIELDS.map((f) => [f, existing ? existing[f] : f === 'country' ? 'United Kingdom' : null])) as Record<
     FirmField,
@@ -137,9 +143,7 @@ export function saveFirm(db: Db, actor: Actor | null, input: unknown, now: Date 
   >
   for (const field of FIRM_FIELDS) {
     if (!has(field)) continue
-    const raw = body[field]
-    if (raw !== null && raw !== undefined && typeof raw !== 'string') throw invalid(`${FIRM_FIELD_LABELS[field]} must be text.`, field)
-    const check = checkFirmField(field, raw as string | null | undefined, country)
+    const check = checkFirmField(field, sent(field), country)
     if (check.problem) throw invalid(check.problem, field)
     next[field] = check.value
   }
