@@ -383,7 +383,9 @@ describe('the scenario matrix (07 §29.9)', () => {
     }
     expect(relationshipState(id)).toEqual({ state: 'ok', feed: 'ok' })
 
-    expect(resultOf(r.runId, id)?.outcome).toBe('applied')
+    // A client with a step its own breaker held is `held`, otherwise `applied` (P8.65v).
+    const heldSteps = issues.some((k) => k.startsWith(`hmrc:${id}:held:`))
+    expect(resultOf(r.runId, id)?.outcome).toBe(heldSteps ? 'held' : 'applied')
     // Every count from the fixture: each obligation stored once, and each one exactly one row keyed by HMRC's end:
     // filed on HMRC's received date (the row the rules had there is closed, keeping its rule), or open as HMRC has it.
     expect(obligationsStored(id)).toBe(list.length)
@@ -701,7 +703,9 @@ describe('the synthetic cases (07 §29.9)', () => {
     await book()
     const before = vatRows(id)
     const r = await look({ trigger: 'startup' })
-    expect(resultOf(r.runId, id)?.outcome).toBe('applied')
+    // A row the rules had after it waits for a partner, so the client is `held` (P8.65v).
+    const waits = openIssues(id).some((k) => k.startsWith(`hmrc:${id}:held:`))
+    expect(resultOf(r.runId, id)?.outcome).toBe(waits ? 'held' : 'applied')
     const final = listOf(f).find((o) => o.periodKey === '9999')!
     const rows = vatRows(id)
     expect(rows.find((d) => d.period_end === final.end)).toMatchObject({ status: 'open', due_date: final.due, rule: expect.stringMatching(/^vat\.hmrc@/), basis: expect.stringMatching(/^Final VAT return/) })

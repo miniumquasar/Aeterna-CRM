@@ -1895,7 +1895,8 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
             environment,
             clientId: id,
             service: s.unit.service,
-            outcome: differences !== null ? 'shadow' : unchanged ? 'unchanged' : 'applied',
+            // A client the per-client breaker held is `held` (05_Schema §6.9.10, P8.65v).
+            outcome: differences !== null ? 'shadow' : m.counts.held > 0 ? 'held' : unchanged ? 'unchanged' : 'applied',
             calls: s.calls,
             obligationsSeen: s.obligationsSeen,
             counts: m.counts,

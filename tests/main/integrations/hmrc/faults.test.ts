@@ -2264,6 +2264,11 @@ describe("§28 a mass change", () => {
       opened.get(gone)!.map((d) => `hmrc:${gone}:held:${d}`).sort(),
     );
     for (const id of ids.slice(1)) expect(heldKeys(id)).toEqual([]);
+    // The held client's result is `held`, no other is, and the run is `completed` (P8.65v).
+    const outcomes = resultsOf(r.runId);
+    expect(outcomes[ids.indexOf(gone)]).toBe("held");
+    expect(outcomes.filter((o) => o === "held")).toHaveLength(1);
+    expect(getRun(p.db, r.runId!)).toMatchObject({ outcome: "completed" });
     expect(ids.filter(withdrawn)).toEqual([]);
     expect(checksum()).toBe(before);
     expect(snapshots().pending).toBeUndefined();

@@ -3255,7 +3255,7 @@ Columns:
 | `started_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When it started; stands in for `created_at`. |
 | `heartbeat_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `started_at` | Moved on every 30 seconds while the look runs; a stale one marks the run `interrupted` at the next start. |
 | `finished_at` | TEXT |  |  | null exactly while `running`; not before `started_at` | When it finished (set in `finally`). |
-| `outcome` | TEXT | yes | `'running'` | one of `running`, `completed`, `stopped`, `interrupted`, `held`, `shadow` | `held`: the breaker held the run or clients in it; `shadow`: shadow mode, planned and reported, nothing applied. |
+| `outcome` | TEXT | yes | `'running'` | one of `running`, `completed`, `stopped`, `interrupted`, `held`, `shadow` | `held`: the breaker held the run itself (a look in which the breaker held only some clients is `completed`, those clients' results `held`, P8.65v); `shadow`: shadow mode, planned and reported, nothing applied. |
 | `stop_reason` | TEXT |  |  | one of `read_only`, `lease_lost`, `resumed`, `call_limit`, `time_limit`, `needs_reconnect`, `health_gate`, `error`; set exactly when `stopped` | Why a stopped look stopped (§27.5: *stopped (read-only)*, the lease re-check, `powerMonitor` resume, the 600-call and 60-minute limits). |
 | `clients_due` | INTEGER | yes | `0` | ≥ 0 | Clients due in the look. |
 | `clients_done` | INTEGER | yes | `0` | ≥ 0, at most `clients_due` | Clients finished; the rest stay due. |
