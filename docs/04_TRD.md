@@ -182,8 +182,16 @@ The packaged `app.asar` from pass 19 has 193 entries directly under `node_module
 
 The advisories GAP-TRD-01 names (context isolation, `contextBridge`, protocol-handler cross-origin reads) are fixed at 41.10.7. Fuses were re-verified by the installer build (`npm run dist:win:linux`).
 
+**`exceljs` and `uuid` 8.3.2: assessed by P1.8 on 11 Nov 2026.** GHSA-w5hq-g745-h8pq is a missing buffer bounds check in `uuid`'s v3, v5 and v6 functions when the caller passes an output buffer (`buf`). Findings:
+
+- `exceljs` 4.4.0 calls `uuid` from one file only, `lib/xlsx/xform/sheet/cf-ext/cf-rule-ext-xform.js`, and only `v4()` with no arguments (to make an `x14Id` for a conditional-formatting rule). `v4` is not one of the affected functions and no buffer is passed.
+- The app's own code (`src/`, including `src/main/import/adapters/master-workbook.ts` and the workbook export) does not import `uuid`; its identifiers come from other sources.
+- So no call path from workbook import or export reaches `uuid` v3, v5 or v6, or passes a buffer to any `uuid` function.
+
+**Decision: accept, with this reason.** npm's only proposed fix is `exceljs` 3.4.0, a semver-major downgrade that would lose current features and carry older advisories of its own. Replacing `exceljs` is not justified by an unreachable advisory. Revisit if `exceljs` releases a version that depends on `uuid` 11.1.1 or later, or if app code ever calls `uuid` v3, v5 or v6 with a buffer. `npm audit --omit=dev` will keep listing the advisory until then; P1.36's audit gate runs at `critical`, so it does not fail on it.
+
 - **GAP-TRD-01 (high).** The shipped Electron 41.2.1 predates fixes for advisories that bear directly on this app's isolation model, `contextIsolation` and `contextBridge` (§9.8). **Required:** move to a patched Electron 41.x release (or later), rerun the full check and installer passes, and re-verify the fuses.
-- **GAP-TRD-02 (medium).** Shipped `nodemailer` and `exceljs` (through `uuid`) carry advisories. **Required:** upgrade `nodemailer` to a fixed release. For `exceljs`, assess whether the `uuid` code path is reachable from workbook import, and record the decision.
+- **GAP-TRD-02 (medium; `exceljs` half assessed by P1.8, 11 Nov 2026).** Shipped `nodemailer` and `exceljs` (through `uuid`) carry advisories. `nodemailer` is upgraded (P1.7). For `exceljs`, see the assessment below: the vulnerable path is not reachable, and the decision is to accept.
 - **GAP-TRD-03 (medium; developer machines and CI only).** `vite`, `vitest`, `tinypool` and `extract-zip` carry advisories. **Required:** upgrade within the toolchain's compatibility (vitest 5 is semver-major).
 
 ---
@@ -1129,7 +1137,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | ID | Area | Gap | Required | Severity |
 |---|---|---|---|---|
 | GAP-TRD-01 | Dependencies | Shipped Electron 41.2.1 has published advisories, including context-isolation and `contextBridge` bypasses fixed in 41.2.2 (`npm audit`, 28 Oct 2026) | Upgrade to a patched Electron, rerun the full check and installer passes, re-verify fuses | High |
-| GAP-TRD-02 | Dependencies | Shipped `nodemailer` 10.0.15 (address parser, fixed in 10.1.4) and `exceljs` 4.4.0 through `uuid` 8.3.2 carry advisories | Upgrade `nodemailer`; assess and record the `exceljs`/`uuid` exposure | Medium |
+| GAP-TRD-02 | Dependencies | Shipped `nodemailer` 10.0.15 (address parser, fixed in 10.1.4) and `exceljs` 4.4.0 through `uuid` 8.3.2 carry advisories | `nodemailer` upgraded (P1.7); `exceljs`/`uuid` assessed and accepted, not reachable (§2.7, P1.8) | Medium |
 | GAP-TRD-03 | Dependencies | Dev toolchain advisories: `vite` 7.3.6, `vitest` 3.2.7 (`tinypool` critical), `extract-zip` | Upgrade within compatibility | Medium |
 | GAP-TRD-04 | Supply chain | No audit gate, no Dependabot or Renovate, no SBOM | Add `npm audit --omit=dev --audit-level=high` to CI, an update bot, and an SBOM per installer | Medium |
 | GAP-TRD-05 | Dependencies | `package-lock.json` root lists 7 renderer libraries as `dependencies`; `package.json` has them as `devDependencies` | Regenerate the lockfile | Low |
