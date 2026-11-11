@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { recoveryGroups } from '@shared/contracts/backup'
+import { RENDERER_ERRORS_A_MINUTE, RENDERER_ERROR_MAX_BYTES } from '@shared/contracts/system'
 import { createMemoryLogger } from '@main/app/logger'
 import { clearStartupNotices, startupNotices } from '@main/app/notices'
 import { makeBackup } from '@main/backup/create'
@@ -18,11 +19,13 @@ import { applyPendingRestore } from '@main/backup/startup'
 import { UnlockRefused, unlockWithSheet } from '@main/backup/unlock'
 import { applyKey } from '@main/db/connection'
 import { readDatabaseKey } from '@main/db/key-file'
+import { reportRendererError, rendererErrorText, resetRendererErrorLimit } from '@main/ipc/system'
 import { keyFingerprint } from '@main/security/recovery-sheet'
 import { removeWithRetry, renameWithRetry, withRetry, writeFileAtomic } from '@main/system/atomic-write'
 import { listCrashReports, watchMainProcess, writeCrashReport } from '@main/system/crash-reports'
 import { databaseHealth } from '@main/system/health'
-import { actorFor } from '../../helpers/db'
+import { actorFor, createTestDb } from '../../helpers/db'
+import { createTestIpc } from '../../helpers/ipc'
 import { KEY, OTHER_KEY, cleanUp, practice, scratch } from './helpers'
 
 afterEach(() => {
@@ -133,6 +136,76 @@ describe('crash reports', () => {
     expect([...handlers.keys()].sort()).toEqual(['uncaughtExceptionMonitor', 'unhandledRejection'])
     handlers.get('unhandledRejection')?.('a made-up rejection')
     expect(listCrashReports(folder).latest[0]).toMatchObject({ kind: 'main', summary: 'a made-up rejection' })
+  })
+})
+
+describe('the page’s own errors', () => {
+  const at = (seconds: number): Date => new Date(Date.UTC(2026, 10, 11, 9, 0, seconds))
+  const read = (folder: string): Array<{ kind: string; summary: string; detail: string }> =>
+    readdirSync(folder)
+      .sort()
+      .map((n) => JSON.parse(readFileSync(join(folder, n), 'utf8')) as { kind: string; summary: string; detail: string })
+
+  it('are saved as page crash reports: the kind, the screen’s path, the message and the stack', () => {
+    resetRendererErrorLimit()
+    const folder = scratch('crash-')
+    const saved = reportRendererError({ kind: 'boundary', message: 'Made-up failure\nsecond line', stack: 'Error: Made-up failure\n    at Screen (screen.tsx:1:1)', route: '/clients/12?q=typed#tab' }, at(0), folder)
+    expect(saved).toEqual({ saved: true })
+    const [report] = read(folder)
+    expect(report.kind).toBe('page')
+    expect(report.summary).toBe('Page boundary: Made-up failure')
+    expect(report.detail).toContain('Screen: /clients/12\n')
+    expect(report.detail).not.toContain('typed')
+    expect(report.detail).toContain('at Screen (screen.tsx:1:1)')
+    expect(listCrashReports(folder).latest[0]).toMatchObject({ kind: 'page', summary: 'Page boundary: Made-up failure' })
+  })
+
+  it('are cut to 8 KB, never inside a character', () => {
+    expect(RENDERER_ERROR_MAX_BYTES).toBe(8192)
+    const text = rendererErrorText({ kind: 'error', message: 'Too long', stack: '€😀'.repeat(5000) })
+    expect(Buffer.byteLength(text, 'utf8')).toBeLessThanOrEqual(RENDERER_ERROR_MAX_BYTES)
+    expect(Buffer.byteLength(text, 'utf8')).toBeGreaterThan(RENDERER_ERROR_MAX_BYTES - 8)
+    expect(Buffer.from(text, 'utf8').toString('utf8')).toBe(text)
+    expect(Buffer.byteLength(rendererErrorText({ kind: 'error', message: 'x'.repeat(50_000) }), 'utf8')).toBe(RENDERER_ERROR_MAX_BYTES)
+  })
+
+  it('take no other field, so a record can’t ride along, and refuse a malformed report', () => {
+    expect(() => rendererErrorText({ kind: 'error', message: 'm', client: { name: 'A made-up client' } })).toThrow(/only its kind, message, stack and route/)
+    expect(() => rendererErrorText({ kind: 'error', message: 'm', values: {} })).toThrow(/only its kind/)
+    expect(() => rendererErrorText({ kind: 'other', message: 'm' })).toThrow(/where the error was caught/)
+    expect(() => rendererErrorText({ kind: 'error' })).toThrow(/no message/)
+    expect(() => rendererErrorText({ kind: 'error', message: { name: 'x' } })).toThrow(/no message/)
+    expect(() => rendererErrorText({ kind: 'error', message: 'm', stack: 5 })).toThrow(/stack must be text/)
+    expect(() => rendererErrorText({ kind: 'error', message: 'm', route: ['/'] })).toThrow(/route must be text/)
+    expect(() => rendererErrorText(null)).toThrow()
+    expect(rendererErrorText({ kind: 'unhandledrejection', message: '' })).toBe('Page unhandledrejection: no message')
+  })
+
+  it('are saved 20 a minute at most; the rest are dropped until the minute passes', () => {
+    resetRendererErrorLimit()
+    const folder = scratch('crash-')
+    expect(RENDERER_ERRORS_A_MINUTE).toBe(20)
+    for (let i = 0; i < 20; i++) expect(reportRendererError({ kind: 'error', message: `Made-up ${i}` }, at(i), folder)).toEqual({ saved: true })
+    expect(reportRendererError({ kind: 'error', message: 'One too many' }, at(30), folder)).toEqual({ saved: false })
+    expect(readdirSync(folder)).toHaveLength(20)
+    // A malformed report is refused, not counted.
+    expect(() => reportRendererError({ kind: 'error', message: 'm', extra: 1 }, at(31), folder)).toThrow()
+    // A minute after the first, one more fits.
+    expect(reportRendererError({ kind: 'error', message: 'Later' }, at(60), folder)).toEqual({ saved: true })
+    expect(reportRendererError({ kind: 'error', message: 'Again too many' }, at(60), folder)).toEqual({ saved: false })
+    expect(readdirSync(folder)).toHaveLength(21)
+  })
+
+  it('are taken signed out and while read-only, through the declared channel', async () => {
+    resetRendererErrorLimit()
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db, { readOnly: true })
+    // No crash folder is set in a test, so nothing is written: the channel answers all the same.
+    expect(await ipc.ok('system.reportRendererError', { kind: 'error', message: 'Made-up failure' })).toEqual({ saved: false })
+    const refused = await ipc.call('system.reportRendererError', { kind: 'error', message: 'm', client: 'A made-up client' } as never)
+    expect(refused.ok ? null : refused.error.code).toBe('invalid')
+    expect(ipc.auditCount()).toBe(0)
+    db.close()
   })
 })
 

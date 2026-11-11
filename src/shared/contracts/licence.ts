@@ -29,7 +29,9 @@
  *       its passphrase and withdrawing a client's permission
  *       (vault.unlock, .changePassphrase, .withdrawConsent);
  *       disconnecting from HMRC, which forgets the practice's HMRC tokens
- *       on this PC (hmrcConnection.disconnect; OD-37).
+ *       on this PC (hmrcConnection.disconnect; OD-37);
+ *       the window's page reporting an error of its own, saved as a crash
+ *       report on this PC (system.reportRendererError).
  *     Every other setting is refused with the rest: email (its settings,
  *     test email and Microsoft 365 sign-in), Companies House, the
  *     assistant, billing numbering and defaults, practice identifiers,
