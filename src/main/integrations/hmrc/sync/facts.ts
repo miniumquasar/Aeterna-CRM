@@ -20,10 +20,12 @@
  *         identity      a client is fed only when a person has confirmed
  *                       once (confirmHmrcIdentity()) that the business HMRC
  *                       returns for the number is this client, for the VAT
- *                       number it has now: the confirmation is kept with the
- *                       number's keyed fingerprint, and the relationship's
- *                       `identifier_fp` must match it too. A changed number
- *                       starts no feed until it is confirmed again.
+ *                       number it has now: the confirmation is kept on its
+ *                       relationship row with the number's keyed fingerprint
+ *                       (`identity_confirmed_fp`, OD-72), and the row feeds
+ *                       only while that, its `identifier_fp` and the client's
+ *                       number now are one. A changed number starts no feed
+ *                       until it is confirmed again; no setting is read.
  *         one VRN       a VRN on two or more live clients feeds none of them
  *                       until a person names the client that files
  *                       (nameVatFilingClient()); then only that one.
@@ -68,8 +70,14 @@
  *         `vat_group_member`         on each of the others once one is named:
  *                                    "VAT group member (files under {client})"
  *         `hmrc_identifier_changed`  on each row HMRC made for a client whose
- *                                    VAT number is no longer the one confirmed;
- *                                    left for a person to resolve
+ *                                    VAT number is no longer the one confirmed
+ *                                    (no relationship's `identity_confirmed_fp`
+ *                                    is its number's); left for a person to
+ *                                    resolve
+ *       First it forgets a filing choice (`vat_filers`) whose client is being
+ *       deleted, is gone or no longer holds the number, in the same change,
+ *       so the remaining sharers are flagged `vat_number_shared` again and
+ *       land in `replan` (OD-72, P8.59k).
  *
  *   sharedVatNumber(db, clientId)
  *       The live clients sharing the client's VAT number (id and display
@@ -179,8 +187,6 @@ export { FEED_MODES, type FeedMode } from '../settings'
 export const FACT_KEYS = {
   /** 'off', 'pilot' or 'all'; off until a recorded sign-off (P8.63a). Kept by settings.ts. */
   feedsDeadlines: KEYS.feedsDeadlines,
-  /** `{ "<environment>:<clientId>:MTD-VAT": "<fingerprint>" }`: the number each confirmation was for. */
-  identities: 'identity_confirmations',
   /** `{ "<fingerprint>": clientId }`: the client that files for a VRN on more than one client. */
   vatFilers: 'vat_filers'
 } as const
@@ -505,7 +511,7 @@ export function setPilot(
     const toAdd = add.filter((id) => !onList.has(id))
     const toRemove = remove.filter((id) => onList.has(id))
     if (toAdd.length > 0) {
-      const confirmed = db.prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identity_confirmed_at IS NOT NULL LIMIT 1`)
+      const confirmed = db.prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identity_confirmed_fp = identifier_fp LIMIT 1`)
       const unconfirmed = toAdd.filter((id) => confirmed.get(environment, id) === undefined)
       if (unconfirmed.length > 0) throw invalid(`Confirm the business HMRC returns for ${clientNames(db, unconfirmed)} first.`, 'clientIds')
       const missing = uncovered(db, environment, toAdd)
@@ -515,7 +521,7 @@ export function setPilot(
     const frozen = toRemove.length > 0 ? previewPilotChange(db, toRemove, { ...o, now: i.now }).frozen : 0
     const at = i.now.toISOString()
     const set = db.prepare(
-      `UPDATE hmrc_relationships SET feeds_deadlines = ?, updated_at = ? WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND (? = 0 OR identity_confirmed_at IS NOT NULL)`
+      `UPDATE hmrc_relationships SET feeds_deadlines = ?, updated_at = ? WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND (? = 0 OR identity_confirmed_fp = identifier_fp)`
     )
     for (const id of toAdd) set.run(1, at, environment, id, 1)
     for (const id of toRemove) set.run(0, at, environment, id, 0)
@@ -548,8 +554,6 @@ export function vatFingerprint(vatNumber: string | null | undefined): string | n
   const r = vrnForMtd(vatNumber)
   return r.ok ? fingerprintField(r.vrn, FINGERPRINT_CONTEXT['MTD-VAT']) : null
 }
-
-const identityKey = (environment: HmrcEnvironment, clientId: number): string => `${environment}:${clientId}:MTD-VAT`
 
 function readMap<T>(db: Db, key: string): Record<string, T> {
   const v = getSetting<unknown>(db, GROUP, key)
@@ -621,7 +625,8 @@ interface RelationshipFacts {
   client_id: number
   identifier_fp: string | null
   state: string
-  identity_confirmed_at: string | null
+  /** The number's fingerprint the confirmation was given for; null while unconfirmed. */
+  identity_confirmed_fp: string | null
   feeds_deadlines: number
   agent_type: 'main' | 'supporting' | null
 }
@@ -774,7 +779,6 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
   )
   const mode = c.modeNow()
   const onPilot = (clientId: number, r: RelationshipFacts): boolean => (o.mode !== undefined && o.pilot !== undefined ? o.pilot.has(clientId) : r.feeds_deadlines === 1)
-  const confirmed = readMap<string>(db, FACT_KEYS.identities)
   const filers = readMap<number>(db, FACT_KEYS.vatFilers)
   const groups = liveByFingerprint(db)
   const asAtOf = asAtDays(c, 'MTD-VAT', OBLIGATIONS_PATH)
@@ -783,9 +787,9 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
     const list = listedAndGone(obligations.get(clientId) ?? [])
     let feed: HmrcFeed | null = null
     const fp = numbers.get(clientId) ?? null
-    if (mode !== 'off' && fp !== null && confirmed[identityKey(environment, clientId)] === fp && filesFor(groups, filers, fp, clientId)) {
+    if (mode !== 'off' && fp !== null && filesFor(groups, filers, fp, clientId)) {
       // Rows for the number it has now, confirmed; on the pilot list unless every client is fed. An authorised row first.
-      const rows = (relationships.get(clientId) ?? []).filter((r) => r.identifier_fp === fp && r.identity_confirmed_at !== null && (mode === 'all' || onPilot(clientId, r)))
+      const rows = (relationships.get(clientId) ?? []).filter((r) => r.identifier_fp === fp && r.identity_confirmed_fp === fp && (mode === 'all' || onPilot(clientId, r)))
       const row = rows.find((r) => r.state === 'ok') ?? rows.find((r) => FEED_STATE_OF[r.state] !== undefined)
       const state = row ? FEED_STATE_OF[row.state] : undefined
       if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, ...list, asAt: asAtOf(clientId) }
@@ -801,7 +805,7 @@ function relationshipsOf(c: Ctx, service: HmrcService): Map<number, Relationship
   return byClient(
     c.db
       .prepare(
-        `SELECT client_id, identifier_fp, state, identity_confirmed_at, feeds_deadlines, agent_type FROM hmrc_relationships
+        `SELECT client_id, identifier_fp, state, identity_confirmed_fp, feeds_deadlines, agent_type FROM hmrc_relationships
          WHERE environment = ? AND service = ? AND client_id IN (${IDS}) ORDER BY client_id, id`
       )
       .all(c.environment, service, c.ids) as RelationshipFacts[],
@@ -958,13 +962,36 @@ function identityStates(db: Db): Map<number, 'shared' | 'group'> {
   return out
 }
 
+/**
+ * The filing choices that still stand, the rest forgotten in the same change
+ * (OD-72): one whose client is being deleted (`without`), no longer exists or
+ * no longer holds the number is removed from `vat_filers`. A client that only
+ * stopped being live keeps its entry (it feeds nobody meanwhile: filesFor()).
+ */
+function keptVatFilers(db: Db, without: number | null): Record<string, number> {
+  const filers = readMap<number>(db, FACT_KEYS.vatFilers)
+  const entries = Object.entries(filers)
+  if (entries.length === 0) return filers
+  const numbers = new Map(
+    (db.prepare(`SELECT id, vat_number FROM clients WHERE id IN (${IDS})`).all(JSON.stringify(entries.map(([, id]) => id))) as Array<{ id: number; vat_number: string | null }>).map((r) => [
+      r.id,
+      vatFingerprint(r.vat_number)
+    ])
+  )
+  const kept = entries.filter(([fp, id]) => id !== without && numbers.get(id) === fp)
+  if (kept.length === entries.length) return filers
+  const out = Object.fromEntries(kept)
+  setSetting(db, GROUP, FACT_KEYS.vatFilers, out)
+  return out
+}
+
 /** Raises and resolves the identity issues (see the header); inside the caller's transaction, if any. */
 export function reviewHmrcIdentities(db: Db, now: Date, o: ReviewOptions = {}): ReviewResult {
   const run = (): ReviewResult => {
     const result: ReviewResult = { shared: 0, groupMembers: 0, changed: 0, replan: [] }
     const before = identityStates(db)
     const groups = liveByFingerprint(db, o.without ?? null)
-    const filers = readMap<number>(db, FACT_KEYS.vatFilers)
+    const filers = keptVatFilers(db, o.without ?? null)
     const sharedKeys = new Set<string>()
     const groupKeys = new Set<string>()
     for (const [fp, group] of groups) {
@@ -1022,14 +1049,13 @@ export function reviewHmrcIdentities(db: Db, now: Date, o: ReviewOptions = {}): 
       .sort((a, b) => a - b)
 
     // A VAT number that is no longer the one confirmed: the rows HMRC made under the old one, for a person to check.
-    const confirmed = readMap<string>(db, FACT_KEYS.identities)
     const byClient = new Map<number, string[]>()
-    for (const [key, fp] of Object.entries(confirmed)) {
-      const m = /^(sandbox|production):(\d+):MTD-VAT$/.exec(key)
-      if (m === null || typeof fp !== 'string') continue
-      const list = byClient.get(Number(m[2]))
-      if (list) list.push(fp)
-      else byClient.set(Number(m[2]), [fp])
+    for (const r of db
+      .prepare(`SELECT client_id, identity_confirmed_fp AS fp FROM hmrc_relationships WHERE service = 'MTD-VAT' AND identity_confirmed_fp IS NOT NULL ORDER BY client_id, id`)
+      .all() as Array<{ client_id: number; fp: string }>) {
+      const list = byClient.get(r.client_id)
+      if (list) list.push(r.fp)
+      else byClient.set(r.client_id, [r.fp])
     }
     if (byClient.size > 0) {
       const ids = JSON.stringify([...byClient.keys()])
@@ -1075,9 +1101,9 @@ export interface ConfirmIdentityInput {
 
 /**
  * A person confirms that the business HMRC returns for the client's VAT
- * number is this client (07 §27.1, OD-49): recorded on the client's VAT
- * relationships for that number, kept with the number's fingerprint, and
- * audited. Rows HMRC made under a number confirmed before are flagged
+ * number is this client (07 §27.1, OD-49): who, when and the number's
+ * fingerprint, written in one statement on the client's VAT relationships
+ * for that number (OD-72; no setting is touched), and audited. Rows HMRC made under a number confirmed before are flagged
  * first (reviewHmrcIdentities), so a changed number never passes silently.
  */
 export function confirmHmrcIdentity(db: Db, actor: Actor, i: ConfirmIdentityInput): void {
@@ -1088,18 +1114,17 @@ export function confirmHmrcIdentity(db: Db, actor: Actor, i: ConfirmIdentityInpu
     const fp = vatFingerprint(client.vat_number)
     if (fp === null) throw new Error('The client has no VAT number HMRC’s VAT (MTD) service takes.')
     const at = i.now.toISOString()
-    const r = db
-      .prepare(
-        `UPDATE hmrc_relationships SET identity_confirmed_by = ?, identity_confirmed_at = ?, updated_at = ?
-         WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ?`
-      )
-      .run(actor.id, at, at, i.environment, i.clientId, fp)
-    if (r.changes === 0) throw new Error('Check the client’s authorisation with HMRC for this VAT number first.')
+    const before = db
+      .prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identity_confirmed_fp IS NOT NULL LIMIT 1`)
+      .get(i.environment, i.clientId)
+    if (db.prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ? LIMIT 1`).get(i.environment, i.clientId, fp) === undefined)
+      throw new Error('Check the client’s authorisation with HMRC for this VAT number first.')
+    // Before the new confirmation replaces the old one: the rows HMRC made under the number confirmed before are flagged.
     reviewHmrcIdentities(db, i.now)
-    const confirmed = readMap<string>(db, FACT_KEYS.identities)
-    const key = identityKey(i.environment, i.clientId)
-    const before = confirmed[key] ?? null
-    setSetting(db, GROUP, FACT_KEYS.identities, { ...confirmed, [key]: fp }, actor.id)
+    db.prepare(
+      `UPDATE hmrc_relationships SET identity_confirmed_by = ?, identity_confirmed_at = ?, identity_confirmed_fp = ?, updated_at = ?
+       WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ?`
+    ).run(actor.id, at, fp, at, i.environment, i.clientId, fp)
     recordChange(
       db,
       actor,
@@ -1108,7 +1133,7 @@ export function confirmHmrcIdentity(db: Db, actor: Actor, i: ConfirmIdentityInpu
         entity: 'client',
         entityId: i.clientId,
         clientId: i.clientId,
-        summary: before === null ? 'Confirmed the business HMRC returns for the VAT number is this client' : 'Confirmed the business HMRC returns for the new VAT number is this client',
+        summary: before === undefined ? 'Confirmed the business HMRC returns for the VAT number is this client' : 'Confirmed the business HMRC returns for the new VAT number is this client',
         after: { environment: i.environment, service: 'MTD-VAT' }
       },
       i.now

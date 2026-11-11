@@ -719,3 +719,164 @@ describe("dateCheck()'s CHECK", () => {
     }
   })
 })
+
+/**
+ * 1231_hmrc_identity_fp keeps the fingerprint an HMRC identity confirmation
+ * was given for on its relationship (OD-72 (b)): the settings map
+ * `identity_confirmations` moves to the rows and goes, and triggers tie the
+ * confirmation time and the pilot list to the fingerprint.
+ */
+describe("an HMRC identity confirmation's fingerprint", () => {
+  const FP = 'a'.repeat(64)
+  const OTHER = 'b'.repeat(64)
+  const AT = '2026-11-01T09:00:00.000Z'
+  const NO_FINGERPRINT = /needs the fingerprint of the number it was given for/
+  const NOT_CONFIRMED = /before its identity is confirmed for the number it has now/
+  const MAP = `SELECT value FROM settings WHERE "group" = 'hmrc' AND key = 'identity_confirmations'`
+
+  interface Rel {
+    environment?: string
+    service?: string
+    fp?: string | null
+    at?: string | null
+    feeds?: number
+  }
+  function addRelationship(db: Db, clientId: number, r: Rel = {}): number {
+    const fp = r.fp === undefined ? FP : r.fp
+    return Number(
+      db
+        .prepare(
+          `INSERT INTO hmrc_relationships (environment, client_id, service, identifier_fp, state, state_since, identity_confirmed_at, feeds_deadlines) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(r.environment ?? 'sandbox', clientId, r.service ?? 'MTD-VAT', fp, fp === null ? 'unknown' : 'ok', AT, r.at ?? null, r.feeds ?? 0).lastInsertRowid
+    )
+  }
+  const row = (db: Db, id: number): unknown =>
+    db.prepare('SELECT identity_confirmed_at AS at, identity_confirmed_fp AS fp, feeds_deadlines AS feeds FROM hmrc_relationships WHERE id = ?').get(id)
+
+  it('carries every stored confirmation over to its relationship, and removes the map', () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '1230_vat_return_drafts') <= 0))
+    const [a, b, c, d] = [addClient(db), addClient(db), addClient(db), addClient(db)]
+    const sandboxVat = addRelationship(db, a, { at: AT, feeds: 1 })
+    const productionVat = addRelationship(db, a, { environment: 'production', fp: OTHER, at: AT })
+    // Confirmed for the number it had before: the confirmation moves as it was given.
+    const changedNumber = addRelationship(db, b, { fp: OTHER, at: AT, feeds: 1 })
+    const incomeTax = addRelationship(db, b, { service: 'MTD-IT', at: AT })
+    // Never confirmed, though the map names its client: nothing to carry.
+    const unconfirmed = addRelationship(db, c)
+    // Confirmed, with no entry in the map: asked again.
+    const noEntry = addRelationship(db, d, { at: AT, feeds: 1 })
+    db.prepare(`INSERT INTO settings ("group", key, value) VALUES ('hmrc', 'identity_confirmations', ?), ('hmrc', 'vat_filers', ?)`).run(
+      JSON.stringify({
+        [`sandbox:${a}:MTD-VAT`]: FP,
+        [`production:${a}:MTD-VAT`]: OTHER,
+        [`sandbox:${b}:MTD-VAT`]: FP,
+        [`sandbox:${b}:MTD-IT`]: FP,
+        [`sandbox:${c}:MTD-VAT`]: FP,
+        'sandbox:999999:MTD-VAT': FP,
+        [`sandbox:${d}:MTD-VAT`]: 'not a fingerprint'
+      }),
+      JSON.stringify({ sandbox: { [FP]: a } })
+    )
+
+    const log = createMemoryLogger()
+    migrate(db, MIGRATIONS, log)
+
+    expect(row(db, sandboxVat)).toEqual({ at: AT, fp: FP, feeds: 1 })
+    expect(row(db, productionVat)).toEqual({ at: AT, fp: OTHER, feeds: 0 })
+    expect(row(db, changedNumber)).toEqual({ at: AT, fp: FP, feeds: 1 })
+    expect(row(db, incomeTax)).toEqual({ at: AT, fp: FP, feeds: 0 })
+    expect(row(db, unconfirmed)).toEqual({ at: null, fp: null, feeds: 0 })
+    expect(row(db, noEntry)).toEqual({ at: null, fp: null, feeds: 0 })
+    expect(db.prepare(MAP).get()).toBeUndefined()
+    expect(JSON.parse(db.prepare(`SELECT value FROM settings WHERE "group" = 'hmrc' AND key = 'vat_filers'`).pluck().get() as string)).toEqual({ sandbox: { [FP]: a } })
+    expect(log.lines.filter((l) => l.includes('Migration 1231_hmrc_identity_fp:'))).toEqual([
+      expect.stringMatching(/ WARN Migration 1231_hmrc_identity_fp: 4 HMRC identity confirmation\(s\) moved to their relationship; 3 with no confirmed relationship dropped; 1 confirmed relationship\(s\) with no stored fingerprint cleared/)
+    ])
+  })
+
+  it('upgrades a database with no map, or one that is not a map, and says nothing was moved', () => {
+    for (const value of [undefined, '"gone"', 'null', '[]']) {
+      const db = openMemoryDatabase()
+      migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '1230_vat_return_drafts') <= 0))
+      if (value !== undefined) db.prepare(`INSERT INTO settings ("group", key, value) VALUES ('hmrc', 'identity_confirmations', ?)`).run(value)
+      const log = createMemoryLogger()
+      migrate(db, MIGRATIONS, log)
+      expect(db.prepare(MAP).get(), String(value)).toBeUndefined()
+      expect(log.lines.filter((l) => l.includes('Migration 1231_hmrc_identity_fp:'))).toEqual([expect.stringMatching(/ INFO Migration 1231_hmrc_identity_fp: 0 HMRC identity confirmation\(s\) moved/)])
+    }
+  })
+
+  it('takes a keyed fingerprint or nothing', () => {
+    const { db } = createTestDb()
+    const id = addRelationship(db, addClient(db), { at: AT })
+    const set = db.prepare('UPDATE hmrc_relationships SET identity_confirmed_fp = ? WHERE id = ?')
+    for (const value of ['abc', 'A'.repeat(64), 'g'.repeat(64), 'a'.repeat(63)]) expect(() => set.run(value, id), value).toThrow(/CHECK constraint/)
+    set.run(OTHER, id)
+    expect(row(db, id)).toEqual({ at: AT, fp: OTHER, feeds: 0 })
+  })
+
+  it('never keeps a confirmation time without its fingerprint', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    // A time given with no fingerprint confirms the number the row holds.
+    const added = addRelationship(db, client, { at: AT })
+    expect(row(db, added)).toEqual({ at: AT, fp: FP, feeds: 0 })
+    const later = addRelationship(db, client, { service: 'MTD-IT' })
+    expect(row(db, later)).toEqual({ at: null, fp: null, feeds: 0 })
+    db.prepare('UPDATE hmrc_relationships SET identity_confirmed_at = ? WHERE id = ?').run(AT, later)
+    expect(row(db, later)).toEqual({ at: AT, fp: FP, feeds: 0 })
+    // The number changes: the confirmation stays the old number's until it is given again.
+    db.prepare('UPDATE hmrc_relationships SET identifier_fp = ? WHERE id = ?').run(OTHER, later)
+    expect(row(db, later)).toEqual({ at: AT, fp: FP, feeds: 0 })
+    db.prepare('UPDATE hmrc_relationships SET identity_confirmed_at = ? WHERE id = ?').run(AT, later)
+    expect(row(db, later)).toEqual({ at: AT, fp: OTHER, feeds: 0 })
+    // Written together, the fingerprint given is the one kept.
+    db.prepare('UPDATE hmrc_relationships SET identity_confirmed_at = ?, identity_confirmed_fp = ? WHERE id = ?').run(AT, FP, later)
+    expect(row(db, later)).toEqual({ at: AT, fp: FP, feeds: 0 })
+
+    // With no number there is nothing to confirm, and a fingerprint is never cleared under a time.
+    const other = addClient(db)
+    expect(() => addRelationship(db, other, { fp: null, at: AT })).toThrow(NO_FINGERPRINT)
+    const blank = addRelationship(db, other, { fp: null })
+    expect(() => db.prepare('UPDATE hmrc_relationships SET identity_confirmed_at = ? WHERE id = ?').run(AT, blank)).toThrow(NO_FINGERPRINT)
+    expect(() => db.prepare('UPDATE hmrc_relationships SET identity_confirmed_fp = NULL WHERE id = ?').run(added)).toThrow(NO_FINGERPRINT)
+    db.prepare('UPDATE hmrc_relationships SET identity_confirmed_at = NULL, identity_confirmed_fp = NULL WHERE id = ?').run(added)
+    expect(row(db, added)).toEqual({ at: null, fp: null, feeds: 0 })
+  })
+
+  it('puts a row on the pilot list only when it is confirmed for the number it holds', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    const feed = db.prepare('UPDATE hmrc_relationships SET feeds_deadlines = ? WHERE id = ?')
+    const id = addRelationship(db, client, { at: AT })
+    feed.run(1, id)
+    expect(row(db, id)).toEqual({ at: AT, fp: FP, feeds: 1 })
+
+    // The number changes: the row stays listed, and can't be listed again until it is confirmed again.
+    db.prepare('UPDATE hmrc_relationships SET identifier_fp = ?, state = ? WHERE id = ?').run(OTHER, 'ok', id)
+    expect(row(db, id)).toEqual({ at: AT, fp: FP, feeds: 1 })
+    feed.run(0, id)
+    expect(() => feed.run(1, id)).toThrow(NOT_CONFIRMED)
+    db.prepare('UPDATE hmrc_relationships SET identity_confirmed_at = ? WHERE id = ?').run(AT, id)
+    feed.run(1, id)
+    expect(row(db, id)).toEqual({ at: AT, fp: OTHER, feeds: 1 })
+
+    // A new row is held to the same rule.
+    expect(row(db, addRelationship(db, client, { service: 'MTD-IT', at: AT, feeds: 1 }))).toEqual({ at: AT, fp: FP, feeds: 1 })
+    const insert = db.prepare(
+      `INSERT INTO hmrc_relationships (environment, client_id, service, identifier_fp, state, state_since, identity_confirmed_at, identity_confirmed_fp, feeds_deadlines) VALUES ('production', ?, 'MTD-VAT', ?, 'ok', ?, ?, ?, 1)`
+    )
+    expect(() => insert.run(client, FP, AT, AT, OTHER)).toThrow(NOT_CONFIRMED)
+    insert.run(client, FP, AT, AT, FP)
+  })
+
+  it('goes with its client', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    addRelationship(db, client, { at: AT })
+    db.prepare('DELETE FROM clients WHERE id = ?').run(client)
+    expect(db.prepare('SELECT count(*) FROM hmrc_relationships').pluck().get()).toBe(0)
+  })
+})
