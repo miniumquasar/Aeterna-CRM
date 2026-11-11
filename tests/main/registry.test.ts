@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearHandlers, handle, dispatch } from '@main/ipc/registry'
+import { clearHandlers, handle, dispatch, unauditedWriteKey } from '@main/ipc/registry'
 import { UserFacingError } from '@main/ipc/errors'
 import { createTestDb } from '../helpers/db'
 import { createTestIpc } from '../helpers/ipc'
@@ -128,13 +128,56 @@ describe('the audit check on writes', () => {
       return { setupNeeded: false, setupComplete: true, signedIn: true, actor: ctx.actor, firmName: null }
     })
     await expect(ipc.call('setup.finish', undefined)).rejects.toThrow(/setup.finish changed stored data without an audit entry/)
-    // In the app it is logged, and the call still succeeds.
+  })
+
+  it('in the app, logs an error and raises one data issue per channel, and the call still succeeds', async () => {
+    const { db } = createTestDb()
+    createTestIpc(db)
+    clearHandlers()
+    let n = 0
+    handle('setup.finish', (_req, ctx) => {
+      ctx.db.prepare('INSERT INTO settings ("group", key, value) VALUES (?, ?, ?)').run('t', `k${n++}`, '1')
+      return { setupNeeded: false, setupComplete: true, signedIn: true, actor: ctx.actor, firmName: null }
+    })
     const lenient = createTestIpc(db, { register: false, allowUnaudited: true })
     lenient.signInAs('partner')
-    const warned: string[] = []
-    const r = await dispatch({ ...lenient.deps, onUnauditedWrite: undefined, log: { ...lenient.log, warn: (m: string) => void warned.push(m) } }, lenient.senderId, 'setup.finish', undefined)
-    expect(r.ok).toBe(true)
-    expect(warned.join('\n')).toMatch(/without an audit entry/)
+    const errors: string[] = []
+    // No hook, as in production.
+    const deps = { ...lenient.deps, onUnauditedWrite: undefined, log: { ...lenient.log, error: (m: string) => void errors.push(m) } }
+    const issues = (): Array<{ dedupe_key: string; source: string; kind: string; severity: string; status: string; entity_id: string }> =>
+      db.prepare("SELECT dedupe_key, source, kind, severity, status, entity_id FROM data_issues WHERE source = 'audit'").all() as never
+    expect(issues()).toEqual([])
+
+    const r = await dispatch(deps, lenient.senderId, 'setup.finish', undefined)
+    expect(r).toMatchObject({ ok: true, data: { setupComplete: true } })
+    expect(errors.join('\n')).toMatch(/setup\.finish changed stored data without an audit entry/)
+    expect(issues()).toEqual([
+      { dedupe_key: unauditedWriteKey('setup.finish'), source: 'audit', kind: 'unaudited_write', severity: 'error', status: 'open', entity_id: 'setup.finish' }
+    ])
+    expect(unauditedWriteKey('setup.finish')).toBe('unaudited_write:setup.finish')
+
+    // The same channel again refreshes its issue instead of adding another.
+    expect((await dispatch(deps, lenient.senderId, 'setup.finish', undefined)).ok).toBe(true)
+    expect(issues()).toHaveLength(1)
+    expect(n).toBe(2)
+  })
+
+  it('still returns the result when the data issue can’t be raised', async () => {
+    const { db } = createTestDb()
+    createTestIpc(db)
+    clearHandlers()
+    handle('setup.finish', (_req, ctx) => {
+      ctx.db.prepare('INSERT INTO settings ("group", key, value) VALUES (?, ?, ?)').run('t', 'k', '1')
+      ctx.db.exec('ALTER TABLE data_issues RENAME TO data_issues_gone')
+      return { setupNeeded: false, setupComplete: true, signedIn: true, actor: ctx.actor, firmName: null }
+    })
+    const lenient = createTestIpc(db, { register: false, allowUnaudited: true })
+    lenient.signInAs('partner')
+    const errors: string[] = []
+    const deps = { ...lenient.deps, onUnauditedWrite: undefined, log: { ...lenient.log, error: (m: string) => void errors.push(m) } }
+    expect(await dispatch(deps, lenient.senderId, 'setup.finish', undefined)).toMatchObject({ ok: true })
+    expect(errors).toHaveLength(2)
+    expect(errors[1]).toMatch(/couldn’t be raised/)
   })
 
   it('is satisfied by a write that audits, or one that changes nothing', async () => {
