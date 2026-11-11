@@ -198,7 +198,7 @@ import { HmrcCallError } from '../http/client'
 import { decryptField } from '../../../security/field-crypto'
 import { SEALED } from '../../../records/clients'
 import { MTD_INCOME_TAX_START, taxYearEnd, taxYearOf, taxYearStart } from '@shared/domain/deadlines'
-import { historicOpenDeadlines, notifyInsolvent, notifyStillOpen, notifyVatPrompts } from '../notices'
+import { historicOpenDeadlines, notifyInsolvent, notifyStillOpen, notifyVatPrompts, RUN_HELD_CLIENTS_CODE, RUN_HELD_STEPS_CODE } from '../notices'
 import { log } from '../../../app/logger'
 import { GROUP } from '../settings'
 import { FACT_KEYS, feedModeFor, feedsDeadlines, hmrcDeadlineFacts, vatFingerprint } from './facts'
@@ -1833,11 +1833,11 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         putOffOnce(s.unit.clientId)
       }
     }
-    runHeld =
-      destructive > RUN_MAX_STEPS ||
-      (destructive > 0 && destructive > RUN_MAX_SHARE * open) ||
-      (heldClients >= RUN_MIN_HELD_CLIENTS && heldClients > RUN_MAX_SHARE * staged.length)
+    const heldBySteps = destructive > RUN_MAX_STEPS || (destructive > 0 && destructive > RUN_MAX_SHARE * open)
+    runHeld = heldBySteps || (heldClients >= RUN_MIN_HELD_CLIENTS && heldClients > RUN_MAX_SHARE * staged.length)
     if (runHeld) {
+      // Why the look was held, on each held result, for the held-run notice (P8.65w).
+      const heldCode = heldBySteps ? RUN_HELD_STEPS_CODE : RUN_HELD_CLIENTS_CODE
       for (const s of staged) {
         const m = measured.get(s)!
         const ids = s.results.filter((r) => r.outcome === 'pending').map((r) => r.snapshotId)
@@ -1850,6 +1850,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
             clientId: s.unit.clientId,
             service: s.unit.service,
             outcome: 'held',
+            errorCode: heldCode,
             calls: s.calls,
             obligationsSeen: s.obligationsSeen,
             counts,

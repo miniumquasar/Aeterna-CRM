@@ -53,7 +53,9 @@ import {
   notifySyncRun,
   notifyVatPrompts,
   relationshipChange,
-  requestChange
+  requestChange,
+  RUN_HELD_CLIENTS_CODE,
+  RUN_HELD_STEPS_CODE
 } from '../../../../src/main/integrations/hmrc/notices'
 import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import type { HmrcResponse } from '../../../../src/main/integrations/hmrc/platform'
@@ -657,7 +659,7 @@ describe('hmrc.syncFinished and hmrc.changesHeld', () => {
   let clock: number
 
   /** A look the ledger finished: its outcome, totals and per-client results. */
-  function look(outcome: RunOutcome, totals: Partial<RunTotals> = {}, results: Array<{ clientId: number; outcome: ClientOutcome; held?: number }> = [], stopReason: StopReason | null = null): number {
+  function look(outcome: RunOutcome, totals: Partial<RunTotals> = {}, results: Array<{ clientId: number; outcome: ClientOutcome; held?: number; errorCode?: string }> = [], stopReason: StopReason | null = null): number {
     clock += 3_600_000
     const opened = openRun(db, { environment: 'sandbox', trigger: 'daily', pcName: 'PC-1', appVersion: '1.0.0', now: new Date(clock) })!
     for (const r of results) {
@@ -667,6 +669,7 @@ describe('hmrc.syncFinished and hmrc.changesHeld', () => {
         clientId: r.clientId,
         service: 'MTD-VAT',
         outcome: r.outcome,
+        errorCode: r.errorCode ?? null,
         calls: 3,
         obligationsSeen: 2,
         counts: { added: 0, closed: 0, moved: 0, reversioned: 0, superseded: 0, removed: 0, flagged: 0, held: r.held ?? 0 }
@@ -742,8 +745,8 @@ describe('hmrc.syncFinished and hmrc.changesHeld', () => {
 
   it('a held look tells partners and managers; the next good look completes the held notice', () => {
     const held = look('held', { held: 130 }, [
-      { clientId: clients[0], outcome: 'held', held: 70 },
-      { clientId: clients[1], outcome: 'held', held: 60 }
+      { clientId: clients[0], outcome: 'held', held: 70, errorCode: RUN_HELD_STEPS_CODE },
+      { clientId: clients[1], outcome: 'held', held: 60, errorCode: RUN_HELD_STEPS_CODE }
     ])
     expect(notifySyncRun(db, held, at())).toEqual({ finished: true, held: 1, closed: 0 })
     expect(rowsOf(SYNC_FINISHED_KIND)[0]).toMatchObject({ severity: 'danger', title: 'The HMRC sync held changes for a partner' })
@@ -768,6 +771,17 @@ describe('hmrc.syncFinished and hmrc.changesHeld', () => {
     expect(openKeys(CHANGES_HELD_KIND)).toHaveLength(1)
     expect(notifySyncRun(db, look('completed'), at()).closed).toBe(2)
     expect(openKeys(CHANGES_HELD_KIND)).toEqual([])
+  })
+
+  it('a look held by the clients’ share names the clients’ share, not the deadlines (P8.65w)', () => {
+    const held = look('held', { held: 2 }, [
+      { clientId: clients[0], outcome: 'held', held: 1, errorCode: RUN_HELD_CLIENTS_CODE },
+      { clientId: clients[1], outcome: 'held', held: 1, errorCode: RUN_HELD_CLIENTS_CODE }
+    ])
+    expect(notifySyncRun(db, held, at())).toEqual({ finished: true, held: 1, closed: 0 })
+    const [notice] = rowsOf(CHANGES_HELD_KIND)
+    expect(notice.body).toContain('would have held changes for more clients than the breaker allows (over a fifth of the clients looked at, and at least 5) for 2 clients, so nothing changed for anyone.')
+    expect(notice.body).not.toContain('more deadlines')
   })
 
   it('a client the breaker held tells partners once per look, until nothing of it is held', () => {

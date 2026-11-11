@@ -685,6 +685,11 @@ export interface SyncRunNotices {
   closed: number
 }
 
+/** The store's code on a held run's results: the run breaker's steps held the look… */
+export const RUN_HELD_STEPS_CODE = 'RUN_HELD_STEPS'
+/** …or the per-client breaker held too large a share of the clients (P8.65q, P8.65w). */
+export const RUN_HELD_CLIENTS_CODE = 'RUN_HELD_CLIENTS'
+
 /**
  * The notices of one finished look: `hmrc.syncFinished` to managers (once per
  * finish time) and `hmrc.changesHeld` to partners when the breaker held the
@@ -704,10 +709,11 @@ export function notifySyncRun(db: Db, runId: number, now: Date = new Date()): Sy
   // A completed look with no client due looked at nobody: the hourly tick tells no one.
   if (r.outcome === 'completed' && r.clientsDue === 0) return out
   const env = r.environment
-  const results = db.prepare('SELECT client_id AS clientId, outcome, held FROM hmrc_sync_client_results WHERE run_id = ?').all(runId) as Array<{
+  const results = db.prepare('SELECT client_id AS clientId, outcome, held, error_code AS errorCode FROM hmrc_sync_client_results WHERE run_id = ?').all(runId) as Array<{
     clientId: number
     outcome: string
     held: number
+    errorCode: string | null
   }>
   const failed = results.filter((c) => c.outcome === 'failed').length
   db.transaction(() => {
@@ -730,6 +736,11 @@ export function notifySyncRun(db: Db, runId: number, now: Date = new Date()): Sy
       const subject = runHeldSubject(env, runId)
       if (!raised(db, subject)) {
         const clients = results.filter((c) => c.outcome === 'held').length
+        // The run records why on its held results (P8.65w): the clients' share, or the steps.
+        const byClients = results.some((c) => c.outcome === 'held' && c.errorCode === RUN_HELD_CLIENTS_CODE)
+        const why = byClients
+          ? 'would have held changes for more clients than the breaker allows (over a fifth of the clients looked at, and at least 5)'
+          : 'would have changed more deadlines than the breaker allows (over 100, or over a fifth of the open VAT returns)'
         notify(
           db,
           {
@@ -737,7 +748,7 @@ export function notifySyncRun(db: Db, runId: number, now: Date = new Date()): Sy
             kind: CHANGES_HELD_KIND,
             severity: 'danger',
             title: 'The HMRC sync held its changes for a partner',
-            body: `The look at HMRC${where(env)} would have changed more deadlines than the breaker allows (over 100, or over a fifth of the open VAT returns)${clients ? ` for ${plural(clients, 'client')}` : ''}, so nothing changed for anyone. Accept or reject the changes in Settings → HMRC.`,
+            body: `The look at HMRC${where(env)} ${why}${clients ? ` for ${plural(clients, 'client')}` : ''}, so nothing changed for anyone. Accept or reject the changes in Settings → HMRC.`,
             subjectKey: subject,
             dedupeKey: subject,
             ...SETTINGS_ROUTE
