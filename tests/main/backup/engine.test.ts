@@ -206,7 +206,10 @@ describe('testing a backup', () => {
     writeFileSync(other, 'hello')
     await expect(inspectBackup(other)).rejects.toThrow(/isn’t an AETERNA CRM backup/)
     writeFileSync(other, Buffer.concat([Buffer.from('AETBAK02'), Buffer.alloc(40)]))
-    await expect(inspectBackup(other)).rejects.toThrow(/before version 1.0/)
+    const refusal = await inspectBackup(other).then(() => '', (e: Error) => e.message)
+    expect(refusal).toBe('This backup was made by the earlier build of AETERNA CRM, which this one replaced, and can’t be restored here. To bring that data in, import the master client workbook in Settings → Import.')
+    // GAP R-04: the earlier build was 5.0.0, so the message names no version at all.
+    expect(refusal).not.toMatch(/version|\d/)
   })
 })
 

@@ -128,11 +128,22 @@ export interface Release {
 /** What changed, newest first. Add a release at the top when the version in package.json goes up. */
 export const WHATS_NEW: readonly Release[] = [
   {
+    version: '5.1.0',
+    title: 'HMRC, Companies House checks and a second sign-in step',
+    items: [
+      'The version number now carries on from the earlier AETERNA CRM, which ended at 5.0.0. This is the rebuilt app that was first released as 1.0.0.',
+      'Settings → HMRC connects the practice to HMRC, so a client’s VAT and Income Tax obligations, what they owe and their returns can be brought into the client file.',
+      'Settings → Companies House checks client companies against the public register and shows what has changed on each client file.',
+      'Settings → Your sign-in can add a second step: a six-digit code from an authenticator app, asked for after your password.',
+      'Deadlines follow the statutory rules more closely: confirmation statements run from the last made-up-to date, and the next deadline goes on the list when one is closed.'
+    ]
+  },
+  {
     version: '1.0.0',
     title: 'The first release',
     items: [
       'AETERNA CRM, rebuilt from the ground up: clients and their registers, deadlines from the statutory rules, HMRC submissions, AML checks, tasks, billing and work in progress, communications, references and the vault, with everything kept on the practice’s own computer.',
-      'Day, Night and Auto, five colour themes and glass surfaces, with Effects, Reduce motion and Reduce transparency in Settings → Appearance.',
+      'Day, Night and Auto, eight colour themes and glass surfaces, with Effects, Reduce motion and Reduce transparency in Settings → Appearance.',
       'Sign-in for each person with roles, invitations and automatic sign-out; the first-run wizard sets the practice up in six steps.',
       'Daily verified backups, a recovery sheet for the encryption key, and restore on a new PC.',
       'A 60-day free trial, then a licence per firm; read-only after it ends, never locked out of the data.',

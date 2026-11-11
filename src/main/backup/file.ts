@@ -20,7 +20,7 @@ import type { BackupKind } from '@shared/contracts/backup'
 import { BackupCryptoError, canonicalJson, headerMac, macMatches, openBuffer, readChunk, sealBuffer, type BackupKeys } from './crypto'
 
 export const MAGIC = Buffer.from('AETBAK03', 'ascii')
-/** Backups from the earlier build (before AETERNA CRM 1.0), whose schema this version can't open. */
+/** Backups from the earlier build of AETERNA CRM (the 5.0 line this build replaced), whose schema this version can't open. */
 const EARLIER_MAGIC = Buffer.from('AETBAK02', 'ascii')
 const PREFIX = MAGIC.length + 4
 const MAX_HEADER = 64 * 1024
@@ -152,7 +152,7 @@ export async function readBackupHeader(path: string): Promise<{ header: BackupHe
     const fileSize = (await fh.stat()).size
     const prefix = await readChunk(fh, PREFIX)
     if (prefix.length >= EARLIER_MAGIC.length && prefix.subarray(0, EARLIER_MAGIC.length).equals(EARLIER_MAGIC)) {
-      throw new BackupFileError('This backup was made by the software AETERNA CRM replaced, before version 1.0, and can’t be restored in this version.')
+      throw new BackupFileError('This backup was made by the earlier build of AETERNA CRM, which this one replaced, and can’t be restored here. To bring that data in, import the master client workbook in Settings → Import.')
     }
     if (prefix.length < PREFIX || !prefix.subarray(0, MAGIC.length).equals(MAGIC)) throw new BackupFileError('This isn’t an AETERNA CRM backup file.')
     const length = prefix.readUInt32BE(MAGIC.length)

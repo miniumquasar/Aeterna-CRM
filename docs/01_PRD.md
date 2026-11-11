@@ -1,6 +1,6 @@
 # 01 — Product Requirements Document (PRD)
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, written against `8a01ebf` and committed as `50457fa` (docs only; no code changed between them), when the last recorded pass was **19, on `17f12eb`**; what it says about the Import screen's passwords panel (§4.11, US-IMP-07, GAP-15) follows the code as at `bf2609b` (P3.94a), brought in line on 1 Nov 2026 (P1.16b); Part C of `docs/07_Onboarding_Corrections.md` (the HMRC integration, the deadline horizon, deadlines by hand, stopping deadlines and accounting periods) brought in on 2 Nov 2026 under the owner's decisions OD-30 to OD-53 (P8.101), all of it **Target**; later passes are in `docs/PASSES.md` · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 · **Code baseline:** branch `docs/spec-driven-baseline`, written against `8a01ebf` and committed as `50457fa` (docs only; no code changed between them), when the last recorded pass was **19, on `17f12eb`**; what it says about the Import screen's passwords panel (§4.11, US-IMP-07, GAP-15) follows the code as at `bf2609b` (P3.94a), brought in line on 1 Nov 2026 (P1.16b); Part C of `docs/07_Onboarding_Corrections.md` (the HMRC integration, the deadline horizon, deadlines by hand, stopping deadlines and accounting periods) brought in on 2 Nov 2026 under the owner's decisions OD-30 to OD-53 (P8.101), all of it **Target**; later passes are in `docs/PASSES.md` · **App version:** `5.1.0` (`package.json:4`; `1.0.0` until P1.23, OD-1 (a))
 
 > **How this document relates to the others.** This is the first of the numbered specification set named in `CLAUDE.md` (01 PRD, 02 AppFlow, 03 UI Spec, 04 TRD, 05 Schema, 06 Plan). It was written by reading the code: every statement of current behaviour cites the file it comes from. Until their content is folded into the numbered set, **`docs/ARCHITECTURE.md` (the build contract), `docs/BUILDING.md` (per-domain helpers) and `docs/DOMAINS.md` (the 15 domains and who owns what) remain the detailed references.** Where this PRD and the code disagree, the code describes what happens today and this PRD describes what is required.
 
@@ -187,7 +187,7 @@ Acceptance criteria:
 - Every screen that loads data shows Loading, an empty state with a next step, or a load problem with Try again (`docs/ARCHITECTURE.md`, Copy and UX rules).
 - The design gallery route exists only in development builds (`routes.ts`, `devOnly: true`).
 - **GAP-03.** There is no automated accessibility check (no axe-core in `e2e/`, `scripts/` or `package.json`). **Target:** an automated WCAG 2.2 AA check on every route in Day and Night in the smoke run, failing the build on a serious violation.
-- **GAP-04 (minor).** What's new for 1.0.0 says "five colour themes" (`src/renderer/src/screens/about/guides.ts:135`); eight ship. **Required:** correct the text.
+- **GAP-04 (closed).** What's new for 1.0.0 said "five colour themes"; eight ship. Corrected in `src/renderer/src/screens/about/guides.ts` (P1.23), which also added the entry for 5.1.0.
 
 ### 4.2 auth — sign-in, people, firm, setup
 
@@ -730,7 +730,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-31 | Release | Windows ARM64 not built | Verified: `electron-builder.yml:71-72` |
 | KL-32 | Release | Asar-integrity refusal and install / upgrade / uninstall only provable on real Windows | Reported |
 | KL-33 | Release | GitHub Actions workflow present but never run | Reported (file exists: `.github/workflows/build.yml`) |
-| KL-34 | Release | App version is `1.0.0`, while the earlier build was 5.0.0 | `1.0.0` verified: `package.json:4`; 5.0.0 verified: `package.json:4` on the branch `archive/earlier-build-5.0.0`, the earlier build's history, kept here unmerged from 3 Nov 2026 |
+| KL-34 | Release | Closed by OD-1 (a) (11 Nov 2026; P1.23): the app version is `5.1.0`, continuing the earlier build's line (5.0.0). It was `1.0.0` | `5.1.0` verified: `package.json:4`; 5.0.0 verified: `package.json:4` on the branch `archive/earlier-build-5.0.0`, the earlier build's history, kept here unmerged from 3 Nov 2026 |
 | KL-35 | Integrations (HMRC, **Target**) | HMRC's rate limit is 3 requests a second per application, and one production application serves every installation at every firm. A desktop limiter paces only its own PC, so throttling starts whenever four or more installations sync at once: a ceiling of about 10 live firms until HMRC raises the limit (owner action A4 b) or a vendor relay is built (OD-32 (b)) | Known limitation of the design: `docs/07_Onboarding_Corrections.md` §26.7, §31 item 7 |
 | KL-36 | Integrations (HMRC, **Target**) | The Income Tax market window: HMRC "is no longer accepting production credential access requests for new 2026–27 quarterly update products". Release 2 (Income Tax read-only) is built in the sandbox; production waits for HMRC's answer on read-only agent access and on 2027-28 (owner action A4 a; P8.99) | Known limitation of the design: `docs/07_Onboarding_Corrections.md` §25.3, §31 item 8 |
 
@@ -743,7 +743,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-01 | Vendor legal entity not recorded; EULA and privacy notice are drafts | Confirm entity; record it; solicitor review |
 | GAP-02 | Admin guide and `ROLE_DESCRIPTIONS` said licence and vault are partner matters; code allows managers | One rule in code and documents: done, the words follow the code (OD-5 (a); P1.53) |
 | GAP-03 | No automated accessibility check | WCAG 2.2 AA check in the smoke run |
-| GAP-04 | What's new says five colour themes; eight ship | Correct `guides.ts` |
+| GAP-04 | What's new said five colour themes; eight ship | Closed: `guides.ts` says eight (P1.23) |
 | GAP-05 | Forecast, Reports, Security: manager route, staff-scoped handlers | One rule, tested: done, the handlers refuse staff, the Forecast briefing too (OD-3 (a); P1.51, P1.51a, P1.51b) |
 | GAP-06 | No second factor | Closed: optional TOTP sign-in built (OD-33 (b); P8.95–P8.95d); with P8.95e it also closed GAP-21 |
 | GAP-07 | Client fee not settable through handlers | Add to `ClientInput` or drop the fallback |

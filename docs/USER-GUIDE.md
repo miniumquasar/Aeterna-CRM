@@ -103,4 +103,5 @@ Reports has the practice report (as a PDF, named for the licensed firm) and the 
 
 - **A notice at the top of the screen** says what needs attention: a backup that failed, the licence ending, the database locked or not saving, the recovery sheet not yet saved.
 - **Try again** appears on any screen that couldn't load.
+- **A backup from the earlier build of AETERNA CRM** (the one this app replaced) can't be restored here: its files are laid out differently, and the app says so when you choose one. The supported route is the master client workbook: a partner or manager imports it in Settings → Import, or in the setup wizard's Import step.
 - **About and help** (the foot of the sidebar, or Help → Guides and help) has the short guides, what's new, and a support form that writes an email to info@bitopi.co.uk with this copy's version and system, for your mail app. Or ring 07555 221010.
