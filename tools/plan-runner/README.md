@@ -12,7 +12,7 @@ Each script finds the repository from its own location, so it works from any clo
 | `record_merge.py <branch> "<scope>" "<result>" "<found>"` | Adds the merge's *Full check* row to `docs/PASSES.md` and sets the plan header's baseline and last pass. | On the integration branch, straight after a merge whose check ran. Then commit both files as `docs(passes): record pass N, the full check of <branch>'s merge` |
 | `next_runs.py <max> [prelude ids]` | Prints the next batch as JSON (`{runs, deps}`): the undone tasks of the plan's *shortest path to HMRC* bullet (OD-65), in order and grouped into branch runs. Tasks that wait on something outside the batch are listed on stderr and left out. | Before each batch |
 | `common.py` | Shared helpers: parsing, recounting, setting the header, and the recovery-sheet guard. | — |
-| `build-hmrc-path.workflow` | The Claude Code workflow script that runs a batch. Tasks run serially, one agent each: implement, run the gates, commit, tick and push. Each branch is then merged by one agent with a Full check. On "blocked" the task's dependants are skipped; on "failed" the batch stops. | One batch at a time |
+| `build-hmrc-path.workflow` | The Claude Code workflow script that runs a batch. Tasks run serially, one agent each: implement, run `npm run gate`, commit, tick and push. Each branch is then merged by one agent with a Full check (`npm run gate -- --full` and the smoke test). A task listed in `docsOnly` runs at low effort, on the smaller model if `docsModel` names one. On "blocked" the task's dependants are skipped; on "failed" the batch stops. | One batch at a time |
 
 ## Running a batch
 
@@ -23,6 +23,8 @@ Each script finds the repository from its own location, so it works from any clo
    - `scratch`: the session's scratchpad folder; commit messages go to `<scratch>/msgs` and patches to `<scratch>/patches`
    - `trailers`: the two attribution lines this session's instructions give for commit messages, joined with `\n`
    - `runs` and `deps`: taken from `batch.json`
+   - `docsOnly` (optional): the batch's tasks whose *Files* line names only documents (`docs/**`, `*.md`, `.cursorrules`). They change no code, so they run at low effort.
+   - `docsModel` (optional): the id of a smaller model for the `docsOnly` tasks, given by the session. Without it they run on the session's model.
 
    Never write a model name into this folder.
 4. If a batch is interrupted (a usage limit, a restarted worker, or a manual stop), look at `git status` on the branch it was on before resuming. Resume with `resumeFromRunId` and the same args. A task the journal shows as done returns at once.
