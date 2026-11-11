@@ -5,7 +5,8 @@
 # whole process.
 #
 # Runs:
-#   - every push and pull request: typecheck, lint and tests on Linux;
+#   - every push to any branch, and every pull request: the secret scan,
+#     typecheck, lint, tests and the app build on Linux;
 #   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
 #     Run workflow): the same, then the installer, its checks and its
 #     checksums, kept as the run's download ("artifact") for 30 days.
@@ -23,7 +24,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -42,7 +43,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Typecheck, lint and tests
+    name: Secret scan, typecheck, lint, tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -52,9 +53,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Scan every tracked file for secrets
+        run: node scripts/secret-scan.mjs --all
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: npx electron-vite build
 
   windows:
     name: Windows installer (x64)
