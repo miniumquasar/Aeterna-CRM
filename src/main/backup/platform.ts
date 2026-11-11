@@ -111,7 +111,7 @@ export const electronPlatform: BackupPlatform = {
   async renderPdf(html) {
     return withSheetWindow(html, async (wc) => {
       try {
-        return await wc.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } })
+        return await wc.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } })
       } catch {
         throw new SheetDrawingError('The recovery sheet couldn’t be made into a PDF.')
       }
