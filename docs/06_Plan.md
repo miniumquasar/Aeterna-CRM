@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/od-80-withdrawn-accept`, from the integration branch at `3ed6b30`; the app's code is as at `c8c421f` · **Last recorded pass:** 154, on `43030c4` (the full check of `fix/od-71-rejected-held`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `21cda08`; the app's code is as at `c8c421f` · **Last recorded pass:** 155, on `21cda08` (the full check of `fix/od-80-withdrawn-accept`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
