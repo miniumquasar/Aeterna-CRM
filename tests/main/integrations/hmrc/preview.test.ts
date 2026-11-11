@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { HmrcObligation } from '@shared/domain/deadlines'
 import { nameVatFilingClient, vatFingerprint } from '@main/integrations/hmrc'
+import { matchHmrcIdentity, NO_NAME_WARNING, type IdentityMatchInput } from '@main/integrations/hmrc/identity-match'
 import { sharedVatNumber } from '@main/integrations/hmrc/sync/facts'
 import {
   applyHmrcSuggestion,
@@ -345,10 +346,11 @@ describe('Previewing and applying HMRC’s suggestions, and the identity confirm
   })
 
   it('ends the VAT service at HMRC’s last period end when HMRC has no VAT record for the number, only when applied (P8.65o)', () => {
+    // The identity was confirmed while the authorisation was ok (P8.62k); HMRC then lost the VAT record.
+    confirm()
     p.db.prepare(`UPDATE hmrc_relationships SET state = 'not_found' WHERE client_id = ?`).run(alder)
     // Every stored obligation gone: the last period end still counts.
     p.db.prepare(`UPDATE vat_obligations SET gone_since = ? WHERE client_id = ?`).run(at, alder)
-    confirm()
     const before = { audit: auditCount(), client: client(alder), services: services(alder) }
     expect(preview().suggestions.filter((s) => s.id === 'endVatService')).toEqual([
       expect.objectContaining({
@@ -417,6 +419,140 @@ describe('Previewing and applying HMRC’s suggestions, and the identity confirm
 
     p.db.prepare(`UPDATE clients SET status = 'former_client' WHERE id = ?`).run(group)
     expect(sharedVatNumber(p.db, alder)).toBeNull()
+  })
+
+  describe('the identity on what HMRC returns (P8.62k, OD-78 (c))', () => {
+    const identity = (actor = staff) => previewHmrcIdentity(p.db, actor, { environment, clientId: alder })
+    const nameless = (registered: string | null = '2019-04-01'): void => {
+      p.db.prepare('UPDATE vat_customer_info SET business_name = NULL, effective_registration_date = ? WHERE client_id = ?').run(registered, alder)
+    }
+    const registeredOn = (id: number, on: string | null): void => {
+      p.db.prepare('UPDATE clients SET vat_registered_on = ? WHERE id = ?').run(on, id)
+    }
+    const fact = (id: string, actor = staff) => identity(actor).match.facts.find((f) => f.id === id)
+
+    it('offers the confirmation with no name when the registration date matches, with the warning that HMRC gives no name', () => {
+      nameless()
+      registeredOn(alder, '2019-04-01')
+      const shown = identity(manager)
+      expect(shown).toMatchObject({ hmrcBusinessName: null, hmrcRegisteredOn: '2019-04-01', canConfirm: true, reason: null })
+      expect(shown.match).toMatchObject({ basis: 'facts', possibleMatches: [], recommended: { action: 'confirm' } })
+      expect(shown.match.warning).toBe(NO_NAME_WARNING)
+      expect(fact('registrationDate')).toMatchObject({ agreement: 'match', record: '1 Apr 2019', hmrc: '1 Apr 2019' })
+      expect(fact('name')).toMatchObject({ agreement: 'unknown', hmrc: null })
+      expect(fact('authorisation')).toMatchObject({ agreement: 'match', hmrc: 'Authorised' })
+
+      const before = { client: client(alder), services: services(alder) }
+      expect(() => confirmPreviewedIdentity(p.db, manager, { environment, clientId: alder, businessName: 'ALDER BAKERIES LIMITED', registeredOn: '2019-04-01', now: NOW })).toThrow(/different business name/)
+      expect(() => confirmPreviewedIdentity(p.db, manager, { environment, clientId: alder, businessName: null, registeredOn: '2020-01-01', now: NOW })).toThrow(/different registration date/)
+      expect(p.audit('hmrc.confirmIdentity')).toHaveLength(0)
+      expect(confirmPreviewedIdentity(p.db, manager, { environment, clientId: alder, businessName: null, registeredOn: '2019-04-01', now: NOW })).toMatchObject({ confirmed: true })
+      expect(p.audit('hmrc.confirmIdentity')).toHaveLength(1)
+      expect({ client: client(alder), services: services(alder) }).toEqual(before)
+    })
+
+    it('still offers it with no name and no date on the record, recommending a check with HMRC', () => {
+      nameless()
+      const shown = identity(partner)
+      expect(shown.canConfirm).toBe(true)
+      expect(shown.match).toMatchObject({ basis: 'facts', recommended: { action: 'checkWithHmrc' } })
+      expect(shown.match.warning).toContain(NO_NAME_WARNING)
+      expect(shown.match.warning).toContain('no VAT registration date')
+      expect(fact('registrationDate')).toMatchObject({ agreement: 'unknown', record: null })
+    })
+
+    it('recommends confirming when the Check name agrees, and updating the date when only the date differs', () => {
+      registeredOn(alder, '2019-04-01')
+      expect(identity(manager).match).toMatchObject({ basis: 'name', warning: null, recommended: { action: 'confirm' } })
+      registeredOn(alder, '2018-01-01')
+      const shown = identity(manager)
+      expect(shown.canConfirm).toBe(true)
+      expect(shown.match.recommended).toMatchObject({ action: 'updateRegistrationDate' })
+      expect(shown.match.warning).toMatch(/registration date, 1 Apr 2019, differs/)
+      expect((client(alder) as { vat_registered_on: string }).vat_registered_on).toBe('2018-01-01')
+    })
+
+    it('never blocks the confirmation when the Check name differs: it warns and recommends correcting the VAT number', () => {
+      p.db.prepare(`UPDATE vat_customer_info SET business_name = 'BIRCH JOINERY LIMITED' WHERE client_id = ?`).run(alder)
+      const shown = identity(manager)
+      expect(shown).toMatchObject({ canConfirm: true, namesMatch: false })
+      expect(shown.match).toMatchObject({ basis: 'name', recommended: { action: 'correctVatNumber' } })
+      expect(fact('name')).toMatchObject({ agreement: 'differs', hmrc: 'BIRCH JOINERY LIMITED' })
+      expect(shown.match.warning).toMatch(/differs from the client’s record/)
+      expect(confirmPreviewedIdentity(p.db, manager, { environment, clientId: alder, businessName: 'BIRCH JOINERY LIMITED', registeredOn: '2019-04-01', now: NOW }).confirmed).toBe(true)
+    })
+
+    it('names another live client with the same name key as the name HMRC gave, or as this client', async () => {
+      const birch = await p.client('Birch Joinery Ltd', { vatNumber: 'GB 200000002' }, [])
+      const twin = await p.client('The Alder Bakeries Limited', {}, [])
+      const gone = await p.client('Birch Joinery Limited', {}, [])
+      p.db.prepare(`UPDATE clients SET status = 'former_client' WHERE id = ?`).run(gone)
+      p.db.prepare(`UPDATE vat_customer_info SET business_name = 'BIRCH JOINERY LIMITED' WHERE client_id = ?`).run(alder)
+      const shown = identity(manager)
+      expect(shown.match.possibleMatches).toEqual([
+        { clientId: birch, displayName: expect.stringContaining('Birch Joinery Ltd'), shares: ['hmrcName'] },
+        { clientId: twin, displayName: expect.stringContaining('The Alder Bakeries Limited'), shares: ['name'] }
+      ])
+      expect(shown.match.recommended.action).toBe('correctVatNumber')
+      expect(shown.match.recommended.sentence).toContain('Birch Joinery Ltd')
+      expect(shown.match.warning).toContain('has the same name as this client')
+      expect(JSON.stringify(shown)).not.toContain('200000002')
+    })
+
+    it('recommends choosing the client that files for a shared number, until one is named', async () => {
+      nameless()
+      registeredOn(alder, '2019-04-01')
+      const group = await p.client('Alder Group Holdings Ltd', { vatNumber: VRN }, [])
+      registeredOn(group, '2019-04-01')
+      const shown = identity(manager)
+      expect(shown.canConfirm).toBe(true)
+      expect(shown.match.possibleMatches).toEqual([{ clientId: group, displayName: expect.stringContaining('Alder Group Holdings Ltd'), shares: ['vatNumber', 'registrationDate'] }])
+      expect(shown.match.recommended.action).toBe('chooseFiler')
+      expect(shown.match.warning).toContain('The same VAT number is on')
+      nameVatFilingClient(p.db, partner, { clientId: alder, now: NOW })
+      expect(identity(manager).match.recommended.action).toBe('confirm')
+      const all = JSON.stringify(identity(manager))
+      expect(all).not.toContain(VRN)
+      expect(all).not.toContain(vatFingerprint(VRN))
+    })
+
+    it('lets staff read the match but not confirm, and waits for an authorisation that is ok and for HMRC’s answer', () => {
+      nameless()
+      const before = auditCount()
+      const shown = identity(staff)
+      expect(shown).toMatchObject({ canConfirm: false, reason: 'Only a manager or partner can confirm the business HMRC returns.' })
+      expect(shown.match.recommended.action).toBe('checkWithHmrc')
+      expect(() => confirmPreviewedIdentity(p.db, staff, { environment, clientId: alder, businessName: null, registeredOn: '2019-04-01', now: NOW })).toThrow(/manager or partner/)
+      expect(auditCount()).toBe(before)
+
+      p.db.prepare(`UPDATE hmrc_relationships SET state = 'not_authorised'`).run()
+      expect(identity(manager)).toMatchObject({ canConfirm: false, reason: expect.stringMatching(/authorisation/) })
+      expect(fact('authorisation', manager)).toMatchObject({ agreement: 'differs', hmrc: 'Not authorised' })
+      expect(() => confirmPreviewedIdentity(p.db, manager, { environment, clientId: alder, businessName: null, now: NOW })).toThrow(/authorisation/)
+    })
+
+    it('matches purely: a date that fits another client, a postcode, and nothing listed for a client sharing nothing', () => {
+      const input = (o: Partial<IdentityMatchInput> = {}): IdentityMatchInput => ({
+        record: { names: ['Alder Bakeries Ltd', 'Alder’s'], vatRegisteredOn: '2018-01-01', postcode: 'ab1 2cd', companiesHouseName: 'ALDER BAKERIES LIMITED', companiesHousePostcode: null },
+        hmrc: { registeredOn: '2019-04-01', checkName: null, checkPostcode: null, authorisation: 'ok' },
+        others: [
+          { id: 7, displayName: 'Alder’s (ALD007)', names: ['Alder’s'], vatRegisteredOn: '2019-04-01', sameVatNumber: false },
+          { id: 8, displayName: 'Cedar Ltd (CED008)', names: ['Cedar Ltd'], vatRegisteredOn: '2019-04-01', sameVatNumber: false }
+        ],
+        filerNamed: false,
+        ...o
+      })
+      const byDate = matchHmrcIdentity(input())
+      expect(byDate.possibleMatches).toEqual([{ clientId: 7, displayName: 'Alder’s (ALD007)', shares: ['name', 'registrationDate'] }])
+      expect(byDate.recommended).toEqual({ action: 'correctVatNumber', sentence: expect.stringContaining('Alder’s (ALD007)') })
+      const checked = matchHmrcIdentity(input({ hmrc: { registeredOn: '2018-01-01', checkName: 'Alder Bakeries Limited', checkPostcode: 'AB1 2CD', authorisation: 'ok' }, others: [] }))
+      expect(checked).toMatchObject({ basis: 'name', warning: null, possibleMatches: [], recommended: { action: 'confirm' } })
+      expect(checked.facts.map((f) => f.agreement)).toEqual(['match', 'match', 'match', 'match'])
+      const postcode = matchHmrcIdentity(input({ hmrc: { registeredOn: '2018-01-01', checkName: 'Alder Bakeries Limited', checkPostcode: 'ZZ9 9ZZ', authorisation: 'ok' }, others: [] }))
+      expect(postcode.facts.find((f) => f.id === 'postcode')?.agreement).toBe('differs')
+      expect(postcode.recommended.action).toBe('confirm')
+      expect(postcode.warning).toMatch(/postcode/)
+    })
   })
 
   it('keeps a member of staff to their own clients', async () => {
