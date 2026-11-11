@@ -220,6 +220,8 @@ import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import { VAT_BOXES, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
+import { SEALED } from '../records/clients'
+import { decryptField } from '../security/field-crypto'
 import { assertClientAccess, requireRole } from '../access/policy'
 import { dataPaths } from '../app/paths'
 import { runtimeInfo } from '../app/runtime'
@@ -906,9 +908,24 @@ function knownFacts(body: Record<string, unknown>, withAgentType: boolean): Agen
   return { service: 'MTD-IT', nino: ninoOf(body), postcode: postcodeOf(body), agentType: withAgentType ? agentTypeOf(body) : 'main' }
 }
 
-function deauthoriseFacts(body: Record<string, unknown>): DeauthoriseClient {
+const NO_RECORD_NINO = 'The client record has no National Insurance number HMRC would take. Add it to the record, then try again.'
+
+/** The client's NINO from its sealed record, opened here in main only (07 §27.3): never one the window sends. */
+function recordNino(db: Db, client: number): string {
+  const row = db.prepare('SELECT nino_enc FROM clients WHERE id = ?').get(client) as { nino_enc: string | null } | undefined
+  try {
+    const nino = decryptField(row?.nino_enc, SEALED.clientNino)
+    if (nino !== null) return normaliseNino(nino)
+  } catch {
+    // A NINO that can't be opened, or isn't HMRC's shape, is refused like a missing one.
+  }
+  throw new UserFacingError('invalid', NO_RECORD_NINO, 'nino')
+}
+
+/** What De-authorise names: the VRN as given, or, for Income Tax, the NINO on the named client's record (any `nino` in the body is ignored). */
+function deauthoriseFacts(db: Db, client: number, body: Record<string, unknown>): DeauthoriseClient {
   if (serviceOf(body) === 'MTD-VAT') return { service: 'MTD-VAT', vrn: vrnOf(body) }
-  return { service: 'MTD-IT', nino: ninoOf(body), agentType: agentTypeOf(body) }
+  return { service: 'MTD-IT', nino: recordNino(db, client), agentType: agentTypeOf(body) }
 }
 
 /** The form field each of HMRC's concerns is about. */
@@ -2128,7 +2145,7 @@ export function registerHmrcHandlers(): void {
     requireRecentReauth(ctx, 'de-authorise a client at HMRC')
     const environment = currentEnvironment(ctx.db)
     const connection = liveConnection(ctx.db, environment, body.connectionId)
-    const facts = deauthoriseFacts(body)
+    const facts = deauthoriseFacts(ctx.db, client, body)
     let result: Awaited<ReturnType<typeof deauthorise>>
     try {
       result = await deauthorise(relationshipDeps(ctx.db, partner, environment, ctx.now), { connectionId: connection.id, clientId: client, client: facts }, { kind: 'interactive', userId: partner.id })

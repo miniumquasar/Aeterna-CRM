@@ -1025,6 +1025,8 @@ describe('what the hmrcAgent channels give back (07 §26.6, §30.2)', () => {
     const k = agentPractice(null)
     k.signIn('partner')
     await k.reauth()
+    // De-authorise reads the NINO from the record (P8.29g), so the client has one.
+    k.db.prepare('UPDATE clients SET nino_enc = ? WHERE id = ?').run(encryptField(NINO, SEALED.clientNino), k.clientId)
     const results: Record<string, unknown> = {}
     const calls: Array<[string, Channel, unknown]> = [
       ['request VAT', 'hmrcAgent.request', { clientId: k.clientId, connectionId: k.connectionId, ...VAT_FACTS }],
@@ -1065,6 +1067,40 @@ describe('what the hmrcAgent channels give back (07 §26.6, §30.2)', () => {
     const badNino = await k.ipc.call('hmrcAgent.check', { clientId: k.clientId, service: 'MTD-IT', nino: 'QQ123', postcode: 'TS1 1PA' })
     expect(badNino).toMatchObject({ ok: false, error: { code: 'invalid', field: 'nino' } })
     expect(JSON.stringify([badVrn, badNino])).not.toMatch(/12345|QQ123/)
+    expect(sentTo).toEqual([])
+  })
+
+  it('de-authorises Income Tax with the NINO on the client’s record, never one the window sends (P8.29g; 07 §27.3)', async () => {
+    const k = agentPractice(null)
+    k.signIn('partner')
+    await k.reauth()
+    k.db.prepare('UPDATE clients SET nino_enc = ? WHERE id = ?').run(encryptField(NINO, SEALED.clientNino), k.clientId)
+    const bodies: string[] = []
+    hmrc = async (url, init) => {
+      bodies.push(`${url}\n${init.body ?? ''}`)
+      return AGENT_ANSWERS(url, init)
+    }
+    /** Another person's NINO, made up: one the window must not be able to end a relationship with. */
+    const OTHER = 'WP472816B'
+    await k.ipc.ok('hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', nino: OTHER, agentType: 'main' })
+    await k.ipc.ok('hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', agentType: 'supporting' })
+    const sent = bodies.filter((b) => b.includes('/deauthorise-client'))
+    expect(sent).toHaveLength(2)
+    for (const b of sent) {
+      expect(b).toContain(NINO)
+      expect(b).not.toContain(OTHER)
+    }
+  })
+
+  it('refuses to de-authorise Income Tax for a client whose record has no NINO, with a sentence, before anything is sent (P8.29g)', async () => {
+    const k = agentPractice(null)
+    k.signIn('partner')
+    await k.reauth()
+    sentTo = []
+    const r = await k.ipc.call('hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', nino: NINO_TYPED, agentType: 'main' })
+    expect(r).toMatchObject({ ok: false, error: { code: 'invalid', field: 'nino' } })
+    if (!r.ok) expect(r.error.message).toMatch(/^[A-Z].*\.$/)
+    expect(JSON.stringify(r).toLowerCase()).not.toContain(NINO.toLowerCase())
     expect(sentTo).toEqual([])
   })
 })
