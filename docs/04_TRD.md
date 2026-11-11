@@ -152,13 +152,14 @@ The packaged `app.asar` from pass 19 has 193 entries directly under `node_module
 
 | Where | Says | Source |
 |---|---|---|
-| `package.json` `engines` | `node >=22` | `package.json:11-13` |
-| CI | `actions/setup-node@v4`, `node-version: 22` | `.github/workflows/build.yml` |
+| `package.json` `engines` | `node >=22.22.2` (P1.11) | `package.json:11-13` |
+| `.nvmrc` | `22.22.2` | `.nvmrc` |
+| CI | `actions/setup-node@v4`, `node-version-file: .nvmrc` (all three jobs) | `.github/workflows/build.yml` |
 | Release guide | Node.js 22 and Visual Studio Build Tools (C++) on a Windows build PC | `docs/RELEASING.md` §2 |
-| Tests | Run under **Electron's Node 24.14.1** (`ELECTRON_RUN_AS_NODE=1`), so one native SQLite build serves app and tests | `scripts/electron-node.mjs`, `package.json` `test` |
+| Tests | Run under **Electron's Node** (24.18.0 with Electron 41.10.7) (`ELECTRON_RUN_AS_NODE=1`), so one native SQLite build serves app and tests | `scripts/electron-node.mjs`, `package.json` `test` |
 | Tool minimums from the lock | `electron-vite`, `vite`, `@vitejs/plugin-react`: `^20.19.0 \|\| >=22.12.0`; `@electron/rebuild`: `>=22.12.0`; `jsdom`: `^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0` | `package-lock.json` |
 
-**GAP-TRD-06.** The declared `>=22` is looser than the tools need: on the 22 line, `@electron/rebuild` needs 22.12.0 and `jsdom` 22.22.2. The DOM tests also run under Electron's Node 24.14.1, which is outside jsdom's declared `^24.15.0`. They pass today (pass 18: 1,491 tests), but nothing guarantees that. There is no `.nvmrc` or `.node-version`, and no `engine-strict`. **Required:** set `engines.node` to the true minimum (`>=22.22.2`), add `.nvmrc`, and either pin jsdom to a release whose range includes the Electron Node in use, or record the exception in this document.
+**GAP-TRD-06.** The declared `>=22` is looser than the tools need: on the 22 line, `@electron/rebuild` needs 22.12.0 and `jsdom` 22.22.2. The DOM tests also run under Electron's Node 24.14.1, which is outside jsdom's declared `^24.15.0`. They pass today (pass 18: 1,491 tests), but nothing guarantees that. There is no `.nvmrc` or `.node-version`, and no `engine-strict`. **Resolved by P1.11:** `engines.node` is `>=22.22.2`, `.nvmrc` names 22.22.2 and CI reads it. jsdom's range and Electron's Node: since the upgrade to Electron 41.10.7 the tests run under Node 24.18.0, inside jsdom's `^24.15.0`, so no exception is needed and jsdom is not pinned for this. An Electron upgrade that brings a Node outside jsdom's declared range must re-check this and either move jsdom or record an exception here. Developers on Node 22 below 22.22.2 (no `engine-strict`) get an `EBADENGINE` warning from npm, not a failure.
 
 ### 2.7 Known advisories (point-in-time)
 
