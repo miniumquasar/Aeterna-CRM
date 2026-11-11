@@ -49,8 +49,11 @@ export const SECRETS = Object.entries(PLANTED)
 /** A made-up authorisation request id, in HMRC's shape. */
 export const INVITATION = 'CS5AK7O8FPC43'
 
-/** The business name HMRC's stand-in returns for the VAT number, made up. */
-export const BUSINESS_NAME = 'ALDER BOUNDARY LIMITED'
+/**
+ * The business name HMRC's stand-in returns for the VAT number, made up. Check a UK VAT number is where the name
+ * comes from (OD-78: `/information` has none), so the name the identity confirmation shows is the check's.
+ */
+export const BUSINESS_NAME = 'Alder Boundary Ltd'
 
 /** A made-up Pay now journey id, in HMRC's shape (a version 4 UUID). */
 export const JOURNEY = '2d8f6c1a-4b7e-4c3d-9a5f-0e1b2c3d4e5f'
@@ -89,7 +92,7 @@ export const LEAKY_BODY = JSON.stringify({
   expiresOn: '2026-11-23T00:00:00.00',
   created: '2026-11-02T10:00:00.000',
   // Check a UK VAT number's answer, so hmrcVat.checkNumber has a business to compare (P8.42).
-  target: { vatNumber: '101747696', name: 'Alder Boundary Ltd', address: { line1: '1 Abbey Road', postcode: 'TS1 1AA', countryCode: 'GB' } },
+  target: { vatNumber: '101747696', name: BUSINESS_NAME, address: { line1: '1 Abbey Road', postcode: 'TS1 1AA', countryCode: 'GB' } },
   processingDate: '2026-11-02T10:00:00Z',
   // Initiate payment's start and status answers, so the hmrcPay channels have a journey (HMRC's page is the one Pay now may open).
   clientJourneyId: JOURNEY,
@@ -175,7 +178,11 @@ export function payJourney(db: Db, clientId: number, at: Date): number {
   return (db.prepare("SELECT id FROM hmrc_payment_journeys WHERE environment = 'sandbox' AND journey_id = ?").get(JOURNEY) as { id: number }).id
 }
 
-/** HMRC's side of the client's identity: a VAT relationship for its number and the business name HMRC returned (P8.62a). */
+/**
+ * HMRC's side of the client's identity: a VAT relationship for its number,
+ * its authorisation `ok` (the confirmation is offered only then, P8.62k),
+ * and the business name HMRC returned (P8.62a).
+ */
 export function identityShown(db: Db, clientId: number, at: Date): { clientId: number; businessName: string } {
   vatPeriod(db, clientId)
   const fp = vatFingerprint(VAT_FACTS.vrn)
@@ -186,6 +193,13 @@ export function identityShown(db: Db, clientId: number, at: Date): { clientId: n
        VALUES ('sandbox', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?, ?)`
     ).run(clientId, fp, when, when, when)
   }
+  // An earlier channel's authorisation check may have left another state: the identity is confirmed on an accepted authorisation.
+  db.prepare("UPDATE hmrc_relationships SET state = 'ok', state_since = ?, updated_at = ? WHERE environment = 'sandbox' AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ? AND state <> 'ok'").run(
+    when,
+    when,
+    clientId,
+    fp
+  )
   db.prepare(
     `INSERT OR IGNORE INTO vat_customer_info (environment, client_id, effective_registration_date, business_name, first_seen_at, last_seen_at) VALUES ('sandbox', ?, NULL, ?, ?, ?)`
   ).run(clientId, BUSINESS_NAME, when, when)

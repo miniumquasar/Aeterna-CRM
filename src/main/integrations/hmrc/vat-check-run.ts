@@ -24,6 +24,17 @@
  *             deregistered or mistyped). A check that matches resolves the
  *             issue. Every check is audited, with HMRC's consultation number
  *             when there is one.
+ *   keep      The name HMRC returns is kept for the identity confirmation
+ *             (OD-78 (c), P8.62j), because HMRC's VAT customer information
+ *             has none: in `vat_customer_info.business_name` for the client
+ *             and environment, which the sync's upsert leaves as it is. The
+ *             check's audit entry carries the environment and the keyed
+ *             fingerprint of the number checked, so the name is known to be
+ *             that number's: checkedVatName() gives it, with the time HMRC
+ *             returned it, only while the client still holds the number. A
+ *             check that finds no registration clears the name; a name kept
+ *             for a number the client no longer holds is cleared at the
+ *             next look (forgetVatNameOfAnotherNumber(), from the store).
  *
  * Nothing HMRC returns is written to the client record: a person decides
  * what to correct. The confirmation that the business HMRC returns is this
@@ -43,7 +54,11 @@ import type { Db } from '../../db/connection'
 import type { ClientsRow } from '../../db/schema.generated'
 import { invalid } from '../../ipc/errors'
 import { nameKey } from '../../records/clients'
-import { lookupVatNumber, NOT_REGISTERED_SENTENCE, type VatCheckClient, type VatNumberCheck } from './apis/vat-check'
+import { fingerprintField } from '../../security/field-crypto'
+import { checkableVrn, lookupVatNumber, NOT_REGISTERED_SENTENCE, type VatCheckClient, type VatNumberCheck } from './apis/vat-check'
+import type { HmrcEnvironment } from './config'
+import { FINGERPRINT_CONTEXT } from './relationships'
+import { currentEnvironment } from './settings'
 
 /** Periodic re-checks wait for SDST to confirm the API may be used so (A4 g). */
 export const PERIODIC_VAT_CHECKS_ALLOWED = false
@@ -57,6 +72,8 @@ export type VatCheckTrigger = 'person' | 'periodic'
 export interface VatCheckRunDeps {
   db: Db
   hmrc: VatCheckClient
+  /** The environment `hmrc` calls, which the name is kept under; the current one when not given. */
+  environment?: HmrcEnvironment
   now?: () => Date
 }
 
@@ -188,6 +205,81 @@ export function knownIdentity(db: Db, clientId: number): KnownIdentity & { vatNu
   }
 }
 
+/** The audit action of a check; its `after` carries the environment and the fingerprint of the number checked. */
+const CHECK_ACTION = 'hmrcVatCheck.run'
+
+/**
+ * The keyed fingerprint of a VAT number as a check takes it (9 or 12 digits),
+ * or null when it is not one. For a 9-digit number it is the fingerprint the
+ * relationships keep; the number itself is never stored with the check.
+ */
+export function checkedNumberFingerprint(vatNumber: string | null | undefined): string | null {
+  const vrn = checkableVrn(vatNumber)
+  return vrn === null ? null : fingerprintField(vrn, FINGERPRINT_CONTEXT['MTD-VAT'])
+}
+
+/** The name Check a UK VAT number returned for the number the client holds, and when HMRC returned it. */
+export interface CheckedVatName {
+  name: string
+  /** When the check that returned it was made (an instant, ISO 8601 UTC). */
+  seenAt: string
+}
+
+/** The last check of the client's VAT number in the environment, as its audit entry records it; null when nobody has checked. */
+function lastCheck(db: Db, environment: HmrcEnvironment, clientId: number): { registered: boolean; numberFp: string | null; at: string } | null {
+  const last = db
+    .prepare(`SELECT after_json, created_at FROM audit_log WHERE client_id = ? AND action = ? AND json_extract(after_json, '$.environment') = ? ORDER BY id DESC LIMIT 1`)
+    .get(clientId, CHECK_ACTION, environment) as { after_json: string | null; created_at: string } | undefined
+  if (!last?.after_json) return null
+  const after = JSON.parse(last.after_json) as { outcome?: unknown; numberFp?: unknown }
+  return { registered: after.outcome !== 'not_registered', numberFp: typeof after.numberFp === 'string' ? after.numberFp : null, at: last.created_at }
+}
+
+/** True when the client holds the VAT number the check was made for. */
+function holdsCheckedNumber(db: Db, clientId: number, check: { numberFp: string | null }): boolean {
+  const held = db.prepare('SELECT vat_number FROM clients WHERE id = ?').get(clientId) as { vat_number: string | null } | undefined
+  return check.numberFp !== null && checkedNumberFingerprint(held?.vat_number) === check.numberFp
+}
+
+/**
+ * The name a person's check last returned for the client's VAT number in the
+ * environment (OD-78 (c)), or null: when nobody has checked, when the last
+ * check found no registration, or when the client's VAT number is no longer
+ * the one checked. Reads only.
+ */
+export function checkedVatName(db: Db, environment: HmrcEnvironment, clientId: number): CheckedVatName | null {
+  const kept = db.prepare('SELECT business_name FROM vat_customer_info WHERE client_id = ? AND environment = ?').get(clientId, environment) as { business_name: string | null } | undefined
+  if (!kept?.business_name) return null
+  const check = lastCheck(db, environment, clientId)
+  return check !== null && check.registered && holdsCheckedNumber(db, clientId, check) ? { name: kept.business_name, seenAt: check.at } : null
+}
+
+/**
+ * Clears a name a check kept for a VAT number the client no longer holds, so
+ * the identity confirmation never shows another number's business. The
+ * sync's store calls it at every look it accepts for the client. A row no
+ * check wrote is left alone. True when a name was cleared.
+ */
+export function forgetVatNameOfAnotherNumber(db: Db, environment: HmrcEnvironment, clientId: number): boolean {
+  const kept = db.prepare('SELECT business_name FROM vat_customer_info WHERE client_id = ? AND environment = ?').get(clientId, environment) as { business_name: string | null } | undefined
+  if (!kept?.business_name) return false
+  const check = lastCheck(db, environment, clientId)
+  if (check === null || (check.registered && holdsCheckedNumber(db, clientId, check))) return false
+  return db.prepare('UPDATE vat_customer_info SET business_name = NULL WHERE client_id = ? AND environment = ?').run(clientId, environment).changes > 0
+}
+
+/** Keeps the name a check returned (or clears it, given null) for the client and environment; no other column changes. */
+function keepCheckedName(db: Db, environment: HmrcEnvironment, clientId: number, name: string | null, at: string): void {
+  if (name === null) {
+    db.prepare('UPDATE vat_customer_info SET business_name = NULL WHERE client_id = ? AND environment = ?').run(clientId, environment)
+    return
+  }
+  db.prepare(
+    `INSERT INTO vat_customer_info (environment, client_id, business_name, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (client_id, environment) DO UPDATE SET business_name = excluded.business_name, last_seen_at = max(vat_customer_info.last_seen_at, excluded.last_seen_at)`
+  ).run(environment, clientId, name, at, at)
+}
+
 function mismatchDetail(check: { name: string; postcode: string | null }, cmp: VatCheckComparison): { title: string; detail: string } {
   const parts: string[] = []
   if (cmp.nameMismatch) parts.push(`HMRC holds the name “${check.name}”, which matches neither the client record nor Companies House.`)
@@ -203,8 +295,9 @@ function mismatchDetail(check: { name: string; postcode: string | null }, cmp: V
  * Checks the client's VAT number with HMRC on a person's action, compares
  * HMRC's name and postcode with the record and Companies House, and raises a
  * data issue on a mismatch or a number HMRC has no registration for (or
- * resolves it on a match). The VatCheckError and HmrcCallError of the client
- * pass through unchanged, with nothing recorded.
+ * resolves it on a match). HMRC's name is kept for the identity confirmation,
+ * and cleared when HMRC has no registration. The VatCheckError and
+ * HmrcCallError of the client pass through unchanged, with nothing recorded.
  */
 export async function checkClientVatNumber(d: VatCheckRunDeps, actor: Actor, i: VatCheckRunInput): Promise<VatCheckRunResult> {
   const trigger = i.trigger ?? 'person'
@@ -229,7 +322,10 @@ export async function checkClientVatNumber(d: VatCheckRunDeps, actor: Actor, i: 
   const now = d.now?.() ?? new Date()
   const key = vatCheckIssueKey(i.clientId)
   return d.db.transaction((): VatCheckRunResult => {
+    const environment = d.environment ?? currentEnvironment(d.db)
+    const numberFp = checkedNumberFingerprint(known.vatNumber)
     if (!check.registered) {
+      keepCheckedName(d.db, environment, i.clientId, null, now.toISOString())
       const issue = raiseIssue(
         d.db,
         {
@@ -246,9 +342,15 @@ export async function checkClientVatNumber(d: VatCheckRunDeps, actor: Actor, i: 
         },
         now
       )
-      recordChange(d.db, actor, { action: 'hmrcVatCheck.run', entity: 'client', entityId: i.clientId, clientId: i.clientId, summary: 'Checked the VAT number with HMRC: no registration', after: { outcome: 'not_registered' } }, now)
+      recordChange(
+        d.db,
+        actor,
+        { action: CHECK_ACTION, entity: 'client', entityId: i.clientId, clientId: i.clientId, summary: 'Checked the VAT number with HMRC: no registration', after: { outcome: 'not_registered', environment, numberFp } },
+        now
+      )
       return { outcome: 'not_registered', message: NOT_REGISTERED_SENTENCE, issueId: issue.id }
     }
+    keepCheckedName(d.db, environment, i.clientId, check.name.trim() || null, now.toISOString())
     const comparison = compareVatCheck(check, known)
     const mismatch = comparison.nameMismatch || comparison.postcodeMismatch
     let issueId: number | null = null
@@ -266,12 +368,12 @@ export async function checkClientVatNumber(d: VatCheckRunDeps, actor: Actor, i: 
       d.db,
       actor,
       {
-        action: 'hmrcVatCheck.run',
+        action: CHECK_ACTION,
         entity: 'client',
         entityId: i.clientId,
         clientId: i.clientId,
         summary: mismatch ? 'Checked the VAT number with HMRC: the details differ' : 'Checked the VAT number with HMRC: the details match',
-        after: { outcome: mismatch ? 'mismatch' : 'match', name: check.name, postcode: check.postcode, consultationNumber: check.consultationNumber, processingDate: check.processingDate, comparison }
+        after: { outcome: mismatch ? 'mismatch' : 'match', environment, numberFp, name: check.name, postcode: check.postcode, consultationNumber: check.consultationNumber, processingDate: check.processingDate, comparison }
       },
       now
     )

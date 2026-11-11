@@ -95,7 +95,7 @@ const FIX = {
     status: 200,
     body: {
       approvedInformation: {
-        customerDetails: { organisationName: 'Ancient Ltd', effectiveRegistrationDate: '2017-01-02', isInsolvent: false },
+        customerDetails: { effectiveRegistrationDate: '2017-01-02' },
         flatRateScheme: { frsCategory: '001', frsPercentage: 12.5, startDate: '2017-01-02', limitedCostTrader: true }
       }
     }
@@ -351,10 +351,17 @@ describe('penalties, financial details and customer information', () => {
     await expect(getFinancialDetails(client(), target, 'XM/../x')).rejects.toThrow(/letters and digits/)
   })
 
-  it('reads the registration date, the Flat Rate Scheme and the business name', async () => {
-    replies.push(FIX.information, { status: 200, body: { approvedInformation: { customerDetails: { firstName: 'Ada', lastName: 'Lovelace' } } } })
-    expect(await getCustomerInfo(client(), target)).toEqual({ effectiveRegistrationDate: '2017-01-02', frsCategory: '001', frsStartDate: '2017-01-02', businessName: 'Ancient Ltd' })
-    expect(await getCustomerInfo(client(), target)).toEqual({ effectiveRegistrationDate: null, frsCategory: null, frsStartDate: null, businessName: 'Ada Lovelace' })
+  it('reads the registration date and the Flat Rate Scheme from a body shaped like HMRC’s, and no name (OD-78, P8.62i)', async () => {
+    /** HMRC's published Information schema has only customerDetails.effectiveRegistrationDate and flatRateScheme. */
+    replies.push(FIX.information, { status: 200, body: { approvedInformation: { customerDetails: {} } } })
+    expect(await getCustomerInfo(client(), target)).toEqual({ effectiveRegistrationDate: '2017-01-02', frsCategory: '001', frsStartDate: '2017-01-02', businessName: null })
+    expect(await getCustomerInfo(client(), target)).toEqual({ effectiveRegistrationDate: null, frsCategory: null, frsStartDate: null, businessName: null })
+  })
+
+  it('reads no name even from a body that carries one, since HMRC’s schema has none (OD-78, P8.62i)', () => {
+    const named = { organisationName: 'Ancient Ltd', tradingName: 'Ancient Trading', firstName: 'Ada', lastName: 'Lovelace', effectiveRegistrationDate: '2017-01-02' }
+    expect(readCustomerInfo({ approvedInformation: { customerDetails: named } })).toEqual({ effectiveRegistrationDate: '2017-01-02', frsCategory: null, frsStartDate: null, businessName: null })
+    expect(readCustomerInfo({ customerDetails: named }).businessName).toBeNull()
   })
 
   it('reads the Flat Rate Scheme from a document shaped like HMRC’s published example, and the old capitalised key only as a fallback (P8.38a)', () => {

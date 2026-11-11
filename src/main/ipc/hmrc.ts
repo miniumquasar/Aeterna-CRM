@@ -121,16 +121,22 @@
  * sync/facts.ts:
  *
  *   look        identity (the business name HMRC returns beside the record,
- *               and the live clients sharing its VAT number with the one
- *               named to file, never the VRN) and suggestions (what HMRC's record suggests for the file;
+ *               the facts compared, the warning, the possible matches among
+ *               the clients the person may open, the rest counted, and the
+ *               recommended action (OD-78 (c)), and the live clients sharing
+ *               its VAT number with the one named to file, never the VRN)
+ *               and suggestions (what HMRC's record suggests for the file;
  *               writes nothing): staff for their own clients, managers and
- *               partners for all.
+ *               partners for all. checkIdentityChange is the same look for
+ *               the VAT number, name, trading name and registration date
+ *               about to be saved (P8.62o): the number is neither logged
+ *               nor sent back.
  *   apply       applySuggestion: one previewed change, as the person's own,
  *               through the clients domain, only once the identity is
  *               confirmed and only for the value shown; staff for their own
  *               clients.
- *   decide      confirmIdentity (only for the name shown; the name is never
- *               written to the record) and chooseVatFiler (the client that
+ *   decide      confirmIdentity (only for the name, or none, and the
+ *               registration date shown; neither is written to the record) and chooseVatFiler (the client that
  *               files for a VAT number more than one live client holds):
  *               managers and partners.
  *
@@ -185,6 +191,8 @@ import {
   type HmrcAuthorisationRequestInfo,
   type HmrcClientAuthorisation,
   type HmrcClientIdentity,
+  type HmrcIdentityChangeCheck,
+  type HmrcIdentityShare,
   type HmrcClientRef,
   type HmrcClientSuggestions,
   type HmrcHeldChanges,
@@ -297,7 +305,16 @@ import { clientId, clientSecret, currentEnvironment, enterLicenceSecret, readSet
 import { checkClientVatNumber } from '../integrations/hmrc/vat-check-run'
 import { listVatReturnDrafts, saveVatReturnDraft, type VatReturnDraft } from '../integrations/hmrc/vat-drafts'
 import { nameVatFilingClient, registerHmrcDeadlineFacts } from '../integrations/hmrc'
-import { applyHmrcSuggestion, confirmPreviewedIdentity, previewHmrcIdentity, previewHmrcUpdates, type HmrcIdentityPreview, type HmrcUpdatePreview } from '../integrations/hmrc/preview'
+import {
+  applyHmrcSuggestion,
+  confirmPreviewedIdentity,
+  previewHmrcIdentity,
+  previewHmrcUpdates,
+  previewIdentityChange,
+  type HmrcIdentityChangePreview,
+  type HmrcIdentityPreview,
+  type HmrcUpdatePreview
+} from '../integrations/hmrc/preview'
 import { hmrcPlatform } from '../integrations/hmrc/platform'
 import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcRefreshTooSoon, HmrcSyncSchedule, lastRefresh, REFRESH_EVERY_MS, staleness, type ScheduleDeps } from '../integrations/hmrc/sync/schedule'
 import { hmrcSyncFetch, ITSA_READ_STATES, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
@@ -1659,27 +1676,98 @@ const suggestionsInfo = (p: HmrcUpdatePreview): HmrcClientSuggestions => ({
 /** Why a person can't choose the client that files for a shared VAT number. */
 const VAT_FILER_CHOOSERS = 'Only a manager or partner can choose the client that files.'
 
-const identityInfo = (p: HmrcIdentityPreview, actor: Actor): HmrcClientIdentity => ({
-  environment: p.environment,
-  clientId: p.clientId,
-  clientName: p.clientName,
-  hmrcBusinessName: p.hmrcBusinessName,
-  seenAt: p.seenAt,
-  namesMatch: p.namesMatch,
-  confirmed: p.confirmed,
-  confirmedAt: p.confirmedAt,
-  canConfirm: p.canConfirm,
-  reason: p.reason,
-  shared:
-    p.shared === null
-      ? null
-      : {
-          clients: p.shared.clients.map((c) => ({ id: c.id, name: c.name })),
-          filer: p.shared.filer === null ? null : { id: p.shared.filer.id, name: p.shared.filer.name },
-          canChoose: roleAtLeast(actor.role, 'manager'),
-          reason: roleAtLeast(actor.role, 'manager') ? null : VAT_FILER_CHOOSERS
-        }
-})
+/** What another client shares with this one, in words. */
+const SHARE_WORDS: Record<HmrcIdentityShare, string> = {
+  vatNumber: 'the same VAT number',
+  name: 'the same name',
+  hmrcName: 'the name HMRC gave',
+  registrationDate: 'HMRC’s registration date'
+}
+const sharesText = (shares: readonly HmrcIdentityShare[]): string => {
+  const w = shares.map((s) => SHARE_WORDS[s])
+  const text = w.length <= 1 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** Whether the person may open the client's file (assertClientAccess, as an answer). */
+function mayOpen(db: Db, actor: Actor, id: number): boolean {
+  try {
+    assertClientAccess(db, actor, id)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The possible matches the person may not open, and a sentence with their names taken out. */
+function hiddenMatches(db: Db, actor: Actor, match: HmrcIdentityPreview['match']): { hidden: HmrcIdentityPreview['match']['possibleMatches']; unnamed(text: string): string } {
+  const hidden = match.possibleMatches.filter((m) => !mayOpen(db, actor, m.clientId))
+  const unnamed = (text: string): string =>
+    hidden
+      .reduce((t, m) => t.split(m.displayName).join('another client'), text)
+      .replace(/(^|\. )another client/g, (_all, lead: string) => `${lead}Another client`)
+  return { hidden, unnamed }
+}
+
+/**
+ * The check of an edit as the screen gets it (the owner's addition to OD-78;
+ * P8.62o): the same rule for a possible match the person may not open, and
+ * nothing of the VAT number sent in.
+ */
+const identityChangeInfo = (db: Db, p: HmrcIdentityChangePreview, actor: Actor): HmrcIdentityChangeCheck => {
+  const { hidden, unnamed } = hiddenMatches(db, actor, p.match)
+  return {
+    clientId: p.clientId,
+    vatNumberChanged: p.vatNumberChanged,
+    hmrcRecord: p.hmrcRecord,
+    facts: p.match.facts.map((f) => ({ id: f.id, label: f.label, record: f.record, hmrc: f.hmrc, agreement: f.agreement })),
+    warning: p.warning === null ? null : unnamed(p.warning),
+    possibleMatches: p.match.possibleMatches
+      .filter((m) => !hidden.includes(m))
+      .map((m) => ({ id: m.clientId, name: m.displayName, shares: [...m.shares], sharesText: sharesText(m.shares) })),
+    otherPossibleMatches: hidden.length,
+    recommended: { action: p.match.recommended.action, sentence: unnamed(p.match.recommended.sentence) }
+  }
+}
+
+/**
+ * The identity as the screen gets it (OD-78 (c); P8.62l). A possible match the
+ * person may not open is counted, never named: its name is also taken out of
+ * the warning and the recommendation, which main wrote with every name in.
+ */
+const identityInfo = (db: Db, p: HmrcIdentityPreview, actor: Actor): HmrcClientIdentity => {
+  const { hidden, unnamed } = hiddenMatches(db, actor, p.match)
+  return {
+    environment: p.environment,
+    clientId: p.clientId,
+    clientName: p.clientName,
+    hmrcBusinessName: p.hmrcBusinessName,
+    seenAt: p.seenAt,
+    namesMatch: p.namesMatch,
+    confirmed: p.confirmed,
+    confirmedAt: p.confirmedAt,
+    canConfirm: p.canConfirm,
+    reason: p.reason,
+    shared:
+      p.shared === null
+        ? null
+        : {
+            clients: p.shared.clients.map((c) => ({ id: c.id, name: c.name })),
+            filer: p.shared.filer === null ? null : { id: p.shared.filer.id, name: p.shared.filer.name },
+            canChoose: roleAtLeast(actor.role, 'manager'),
+            reason: roleAtLeast(actor.role, 'manager') ? null : VAT_FILER_CHOOSERS
+          },
+    basis: p.match.basis,
+    hmrcRegisteredOn: p.hmrcRegisteredOn,
+    facts: p.match.facts.map((f) => ({ id: f.id, label: f.label, record: f.record, hmrc: f.hmrc, agreement: f.agreement })),
+    warning: p.match.warning === null ? null : unnamed(p.match.warning),
+    possibleMatches: p.match.possibleMatches
+      .filter((m) => !hidden.includes(m))
+      .map((m) => ({ id: m.clientId, name: m.displayName, shares: [...m.shares], sharesText: sharesText(m.shares) })),
+    otherPossibleMatches: hidden.length,
+    recommended: { action: p.match.recommended.action, sentence: unnamed(p.match.recommended.sentence) }
+  }
+}
 
 /** nameVatFilingClient's refusals, which it raises as plain errors, as their sentence. */
 const VAT_FILER_REFUSALS = new Set(['The client has no VAT number HMRC’s VAT (MTD) service takes.', 'Only a client the practice acts for now can file.', 'That client does not exist.'])
@@ -2460,15 +2548,31 @@ export function registerHmrcHandlers(): void {
 
   handle('hmrcSync.identity', (req, ctx) => {
     const { actor, clientId: client } = syncClient(ctx, record(req).clientId)
-    return identityInfo(previewHmrcIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client }), actor)
+    return identityInfo(ctx.db, previewHmrcIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client }), actor)
+  })
+
+  // A look, not a change: nothing is written, and the VAT number sent in is neither logged nor sent back.
+  handle('hmrcSync.checkIdentityChange', (req, ctx) => {
+    const body = record(req)
+    const { actor, clientId: client } = syncClient(ctx, body.clientId)
+    const change = {
+      vatNumber: optionalText(body.vatNumber, 'vatNumber', 'The VAT number', { max: 40 }),
+      name: requiredText(body.name, 'name', 'The client’s name', { max: 200 }),
+      tradingName: optionalText(body.tradingName, 'tradingName', 'The trading name', { max: 200 }),
+      vatRegisteredOn: optionalDate(body.vatRegisteredOn, 'vatRegisteredOn', 'The VAT registration date')
+    }
+    return identityChangeInfo(ctx.db, previewIdentityChange(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, ...change }), actor)
   })
 
   handle('hmrcSync.confirmIdentity', (req, ctx) => {
     const actor = requireRole(ctx.actor, 'manager', 'confirm the business HMRC returns')
     const body = record(req)
     const { clientId: client } = syncClient({ db: ctx.db, actor }, body.clientId)
-    const businessName = requiredText(body.businessName, 'businessName', 'The business name you were shown', { max: 200 })
-    return identityInfo(confirmPreviewedIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, businessName, now: ctx.now() }), actor)
+    // What the person was shown: the name, or null when HMRC gave none, and HMRC's registration date, which a nameless confirmation rests on.
+    const businessName = body.businessName === null ? null : requiredText(body.businessName, 'businessName', 'The business name you were shown', { max: 200 })
+    if (businessName === null && body.registeredOn === undefined) throw invalid('The registration date you were shown wasn’t given.', 'registeredOn')
+    const registeredOn = body.registeredOn === undefined ? undefined : optionalDate(body.registeredOn, 'registeredOn', 'The registration date you were shown')
+    return identityInfo(ctx.db, confirmPreviewedIdentity(ctx.db, actor, { environment: currentEnvironment(ctx.db), clientId: client, businessName, registeredOn, now: ctx.now() }), actor)
   })
 
   handle('hmrcSync.chooseVatFiler', (req, ctx) => {

@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c993e79`; the app's code is as at `e077976` · **Last recorded pass:** 152, on `c993e79` (the full check of `fix/od-72-identity-column`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/od-78-vat-identity`, from the integration branch at `104a104`; the app's code is as at `926c6c1` · **Last recorded pass:** 152, on `c993e79` (the full check of `fix/od-72-identity-column`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 290 of 329 done |
-| **All** | | **429 of 930 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 302 of 333 done |
+| **All** | | **441 of 934 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 413 (388 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 417 (400 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7979,7 +7979,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `feat(integrations): offer the choice of filing client for a shared VAT number`
   - Note: VatFilerView (visual only) draws 'This VAT number is on {n} clients. Choose the one that files.' with each client sharing it, the filer marked and This client files (disabled with the reason for staff), and ClientHmrcTab draws it first in the VAT section only when identity.shared is set, calling chooseVatFiler for this client; four tab tests over a fake bridge (absent when unshared, the group with no filer then the filer after choosing, another client named to file, staff's reason and no live button). Gates on 4779809: typecheck, lint, npm test 3,608 of 3,608 (11 todo), electron-vite build and smoke pass.
 
-- [ ] P8.62i Stop reading a business name HMRC's VAT customer information doesn't have
+- [x] P8.62i Stop reading a business name HMRC's VAT customer information doesn't have — a467bf9
   - Why: OD-78 (c), the owner's ruling of 10 Nov 2026 (**critical**: no VAT client could be fed in production). HMRC's published OpenAPI file (`hmrc/vat-api`, the `Information` schema) has only `customerDetails.effectiveRegistrationDate` and `flatRateScheme`; `readCustomerInfo` (`src/main/integrations/hmrc/apis/vat.ts:399`) builds a name from `organisationName`, `tradingName`, `firstName` and `lastName`, which HMRC never sends, and 07 §27.1, §27.3 and §27.2 row 1218 say `/information` returns the business name.
   - Files: `src/main/integrations/hmrc/apis/vat.ts`, `tests/main/integrations/hmrc/vat.test.ts`; `docs/07_Onboarding_Corrections.md` (§27.1, §27.2 row 1218, §27.3) — the document edit is not a code file
   - Depends on: OD-78, P8.38a, P8.62h
@@ -7987,8 +7987,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/vat.test.ts tests/main/integrations/hmrc/store.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(integrations): stop reading a business name HMRC's VAT customer information doesn't have`
+  - Note: readCustomerInfo reads only the effective registration date and the Flat Rate Scheme; VatCustomerInfo.businessName stays, typed and always null, because sync/store.ts (outside the task's files) still names it in the vat_customer_info upsert. The third code file is tests/main/integrations/hmrc/store.test.ts, whose fixture expected a stored name. 07 §27.1, §27.2 row 1218 and §27.3 corrected; §30.2's Identity line and preview.ts still speak of HMRC's business name and are left to P8.62k onwards. Gates on a467bf9: npm run gate (typecheck, lint, related tests) pass; no screen changed, so no smoke.
 
-- [ ] P8.62j Keep the name Check a UK VAT number returns, for the identity confirmation
+- [x] P8.62j Keep the name Check a UK VAT number returns, for the identity confirmation — 0c4db1a
   - Why: OD-78 (c) ("the Check-a-VAT-number name when available"); 07 §27.1, §25.1. `checkClientVatNumber` (`src/main/integrations/hmrc/vat-check-run.ts`) keeps HMRC's name only in the audit entry, and the sync's upsert of `vat_customer_info` (`sync/store.ts:638-641`) would overwrite `business_name` with nothing at every look.
   - Files: `src/main/integrations/hmrc/vat-check-run.ts`, `src/main/integrations/hmrc/sync/store.ts`, `tests/main/integrations/hmrc/vat-check-run.test.ts`
   - Depends on: P8.62i, P8.48, P8.45d, P8.57
@@ -7996,8 +7997,19 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/vat-check-run.test.ts tests/main/integrations/hmrc/store.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(integrations): keep the name Check a UK VAT number returns for the identity confirmation`
+  - Note: A person's check that finds a registration writes HMRC's name to vat_customer_info.business_name for the client and environment (the current one unless the caller names it) and one that finds none clears it; the sync's upsert leaves the column alone. With no column for the number, the check's audit entry carries the environment and the keyed fingerprint of the number checked: checkedVatName() gives the name and the check's time only while the client holds that number, and the store clears a name kept for another number at the next look it accepts (a row no check wrote is left alone). 05 §6.3.9 says so. Gates on 0c4db1a: npm run gate (typecheck, lint, related tests) passes; no screen changed. Left: preview.ts and ipc/hmrc.ts still read business_name directly, so until the next look they would show a changed number's old name (P8.62k should read checkedVatName()); the comment on VatCustomerInfo.businessName in apis/vat.ts still says the upsert names it; the boundary fixture needed a fourth file, done as P8.62ja.
 
-- [ ] P8.62k Confirm a VAT client's identity on what HMRC returns, with the possible matches and a recommended action
+- [x] P8.62ja Give the HMRC boundary fixture the name Check a UK VAT number returns — 1bf13ad
+  - Why: split from P8.62j (plan rule 2: its fourth code file). OD-78 (c). `identityShown` (`tests/main/integrations/hmrc/boundary-fixtures.ts`) seeds `vat_customer_info.business_name` with "ALDER BOUNDARY LIMITED" while the stand-in's Check a UK VAT number answers "Alder Boundary Ltd"; once the check keeps its name (P8.62j), `hmrcVat.checkNumber` replaces the seeded name before `hmrcSync.confirmIdentity` sends it, which is refused as changed (`boundary.test.ts`, *returns none of them from any channel*).
+  - Files: `tests/main/integrations/hmrc/boundary-fixtures.ts`
+  - Depends on: P8.62i
+  - Acceptance: `BUSINESS_NAME` is the one name both the seeded row and the stand-in's Check a UK VAT number carry, so the identity the boundary and access tests confirm is the same whether or not a check has run. No assertion is weakened or removed. Committed before P8.62j's code, so no commit on the branch has a failing gate.
+  - Verify: `npm test -- tests/main/integrations/hmrc/boundary.test.ts tests/main/access/hmrc.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
+  - Branch: `fix/od-78-vat-identity`
+  - Commit: `test(integrations): give the HMRC boundary fixture the name Check a UK VAT number returns`
+  - Note: Split from P8.62j as its fourth code file: the boundary fixture's seeded identity name is now the name the stand-in's Check a UK VAT number returns, so hmrcSync.confirmIdentity is not refused once the check keeps its name. Committed before P8.62j's code. Gates on 1bf13ad: typecheck and lint pass; tests/main/integrations/hmrc/boundary.test.ts and tests/main/access/hmrc.test.ts pass (45 tests), before and after P8.62j's change.
+
+- [x] P8.62k Confirm a VAT client's identity on what HMRC returns, with the possible matches and a recommended action — 636bfdf
   - Why: OD-78 (c) and the owner's addition to OD-78 (10 Nov 2026: "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it"); 07 §27.1 (*Identity: one VRN, one client*, OD-49), §28. `previewHmrcIdentity` (`src/main/integrations/hmrc/preview.ts:606-640`) refuses with "HMRC hasn't returned the business's details yet" whenever there is no name, so *This is the client* is never offered and `facts.ts` and migration 1212's CHECK never feed the client.
   - Files: `src/main/integrations/hmrc/identity-match.ts` (new, proposed name), `src/main/integrations/hmrc/preview.ts`, `tests/main/integrations/hmrc/preview.test.ts`
   - Depends on: P8.62j, P8.59k, P8.62
@@ -8005,8 +8017,19 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/preview.test.ts tests/main/integrations/hmrc/facts.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(integrations): confirm a VAT client's identity on what HMRC returns`
+  - Note: matchHmrcIdentity() (identity-match.ts, pure) compares HMRC's registration date, the Check a UK VAT number name and postcode and the authorisation's state with this client's record and the other live clients sharing the VAT number or a name key, and returns the basis, the facts, the possible matches, a warning and one recommended action; previewHmrcIdentity offers the confirmation to a manager or partner once the relationship is ok and vat_customer_info holds a row, with or without a name, and confirmPreviewedIdentity refuses a changed name or registration date. Gates on 636bfdf: npm run gate (typecheck, lint, related tests) passes; preview.test.ts and facts.test.ts pass (61 tests). Left for P8.62l: registeredOn is optional on confirmPreviewedIdentity until the handler sends it (it is compared whenever given), and the handler still requires a name. HMRC having answered /information is read as a vat_customer_info row existing, which a check alone also creates (then the basis is the name). With no name and a date that differs, the recommendation is to check with HMRC, not to update the date. The boundary fixture needed an ok authorisation: P8.62ka (89a6a75), committed first. 07 §27.1 records the names.
 
-- [ ] P8.62l Send the identity's warning, possible matches and recommended action over `hmrcSync.identity`
+- [x] P8.62ka Give the HMRC boundary fixture's identity an authorisation that is `ok` — 89a6a75
+  - Why: split from P8.62k (plan rule 2: its fourth code file). OD-78 (c). `identityShown` (`tests/main/integrations/hmrc/boundary-fixtures.ts`) adds the client's `MTD-VAT` relationship as `ok` only when none exists; by the time `hmrcSync.confirmIdentity` is called, an earlier channel's authorisation check has left the row `not_authorised`. Once the confirmation is offered only on a relationship that is `ok` under the current fingerprint (P8.62k), the channel is refused (`boundary.test.ts`, *returns none of them from any channel*).
+  - Files: `tests/main/integrations/hmrc/boundary-fixtures.ts`
+  - Depends on: P8.62ja
+  - Acceptance: `identityShown` leaves the client's `MTD-VAT` relationship for its number `ok`, whether it added the row or found it, so the identity the boundary and access tests confirm rests on an accepted authorisation. No assertion is weakened or removed. Committed before P8.62k's code, so no commit on the branch has a failing gate.
+  - Verify: `npm test -- tests/main/integrations/hmrc/boundary.test.ts tests/main/access/hmrc.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
+  - Branch: `fix/od-78-vat-identity`
+  - Commit: `test(integrations): give the HMRC boundary fixture's identity an authorisation that is ok`
+  - Note: Split from P8.62k as its fourth code file: identityShown now leaves the client's MTD-VAT relationship ok whether it added the row or found it, so hmrcSync.confirmIdentity is not refused once the confirmation needs an accepted authorisation. Committed before P8.62k's code. Gates on 89a6a75: typecheck and lint pass; tests/main/integrations/hmrc/boundary.test.ts and tests/main/access/hmrc.test.ts pass (45 tests), before and after P8.62k's change.
+
+- [x] P8.62l Send the identity's warning, possible matches and recommended action over `hmrcSync.identity` — a5903a2
   - Why: OD-78 (c) and the owner's addition to OD-78 (10 Nov 2026: "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it"); 07 §30.2; 04 (the renderer gets DTOs, never a VRN).
   - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/handlers.test.ts`
   - Depends on: P8.62k, P8.62a
@@ -8014,8 +8037,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/main/access`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(integrations): send the identity's warning, possible matches and recommended action`
+  - Note: HmrcClientIdentity gains basis, hmrcRegisteredOn, facts, warning, possibleMatches (id, name, shares, sharesText), otherPossibleMatches and recommended; identityInfo names a possible match only when the person may open it (assertClientAccess), counts the rest and takes their names out of the warning and the recommendation; confirmIdentity takes a null name and the registration date shown, and a nameless confirmation must send the date. Gates on a5903a2: npm run gate (typecheck, lint, related tests) passes; handlers.test.ts (148 tests) and tests/main/access pass; no screen changed. Left: the new fields and registeredOn are optional in the contract (as shared is) because the renderer's fixtures and useHmrcIdentity.ts are P8.62m's files, so a confirmation with a name still skips the date check until the screen sends it; shared.clients (P8.62g) still names every client of a shared number to staff.
 
-- [ ] P8.62m Show the identity warning, the possible matches and the recommended action on the client's HMRC tab
+- [x] P8.62m Show the identity warning, the possible matches and the recommended action on the client's HMRC tab — cf9b3b8
   - Why: OD-78 (c) and the owner's addition to OD-78 (10 Nov 2026: "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it"); 07 §30.2; 03 (states); `CLAUDE.md` (*State Separation*). `IdentityView.tsx` draws an empty state, "No business name from HMRC yet", whenever there is no name, with no way to confirm.
   - Files: `src/renderer/src/screens/hmrc/client/IdentityView.tsx`, `src/renderer/src/screens/hmrc/client/useHmrcIdentity.ts`, `tests/renderer/integrations/hmrc/client.test.tsx`
   - Depends on: P8.62l, P8.62e
@@ -8023,8 +8047,19 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npm run smoke`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(hmrc): show the identity warning, possible matches and recommended action`
+  - Note: The identity card draws main's facts (record beside HMRC), the warning as a visible note, the possible matches as links, the recommended action with its button (Check with HMRC runs hmrcVat.checkNumber; Choose the client that files brings P8.62h's card into view) and This is the client with or without a name, sent with the name and date shown; 02 and 03 gain the state. Gates on cf9b3b8: npm run gate (typecheck, lint, related tests) and smoke pass. Left to P8.62ma: Open the client's details navigates with edit: 'references', which ClientFileScreen (a fourth file) does not open yet, and the view's own test in suggestions.test.tsx.
 
-- [ ] P8.62n Check an identity against the practice's data again before it is saved
+- [x] P8.62ma Open the client's edit dialog at the VAT number from the HMRC tab — 30f9659
+  - Why: split off P8.62m under rule 2 (its three files were the card, its hook and the tab's test); OD-78 (c) and the owner's addition ("recommend possible action"); 02 §11.17 (*Identity*: **Open the client's details**), §10 (`clientFile`'s params). `ClientFileScreen.tsx` keeps the edit dialog in its own state (`editing`), so a tab cannot open it: the identity card's **Open the client's details** navigates to `clientFile { clientId, tab: 'hmrc', edit: 'references' }`, which today opens nothing. `tests/renderer/integrations/hmrc/suggestions.test.tsx` still draws `IdentityView` with the props it had before P8.62m.
+  - Files: `src/renderer/src/screens/clients/ClientFileScreen.tsx`, `tests/renderer/clients/screens.test.tsx`, `tests/renderer/integrations/hmrc/suggestions.test.tsx`
+  - Depends on: P8.62m
+  - Acceptance: `clientFile`'s `edit` param (`details`, `references`, `contact` or `practice`; anything else is ignored) opens the edit dialog at that group when the client has been read, and closing the dialog takes the param out of the route (replace, so Back doesn't reopen it); a person in read-only mode gets what **Edit** gives them; `02_AppFlow.md`'s `clientFile` row says the param is current. Tests: the route with `edit: 'references'` opens the dialog at the VAT number and closing it clears the param; the view test draws a nameless identity with facts, a warning, a possible match and each recommended button calling back with its action.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npm run smoke`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
+  - Branch: `fix/od-78-vat-identity`
+  - Commit: `fix(clients): open the edit dialog at the VAT number from the HMRC tab`
+  - Note: clientFile's edit param opens the edit dialog at that group (the HMRC tab's Open the client's details sends 'references'), and closing it takes the param out of the route; the identity view's test covers the nameless state and each recommended button. Gates on 30f9659: npm run gate (typecheck, lint, related tests) and smoke pass.
+
+- [x] P8.62n Check an identity against the practice's data again before it is saved — b09d2a7
   - Why: the owner's addition to OD-78 (10 Nov 2026: "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it"): "after user edits, changes cross check again with existing data before saving it"; 07 §27.1, §28 (*A client's VRN or NINO is corrected*).
   - Files: `src/main/integrations/hmrc/identity-match.ts`, `src/main/integrations/hmrc/preview.ts`, `tests/main/integrations/hmrc/preview.test.ts`
   - Depends on: P8.62k
@@ -8032,8 +8067,9 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/preview.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(integrations): check an identity against the practice's data again before saving`
+  - Note: previewIdentityChange() runs the identity match for the VAT number, name, trading name and registration date about to be saved and writes nothing (possible matches, hmrcRecord fits/differs/none/otherNumber, warning, recommended action, and a notice that a changed number stops the feed until the business is confirmed again); every identity preview carries matchKey (identityMatchKey, a SHA-256 of the match), and confirmPreviewedIdentity (matchKey) and applyHmrcSuggestion (identityKey) work the match out again in their transaction and refuse with the changed-since-shown message when the key sent back differs. Gates on b09d2a7: npm run gate (typecheck, lint, related tests) passes; preview.test.ts (41 tests) passes; no screen changed. Left: the keys are optional inputs and are compared only when sent, because the contract, the handlers and the renderer that send them are P8.62o and P8.62p; for a changed VAT number HMRC's stored name and date (the old number's) are not compared, and a filer counts as named only when the clients already holding the new number have one.
 
-- [ ] P8.62o Declare and handle `hmrcSync.checkIdentityChange`
+- [x] P8.62o Declare and handle `hmrcSync.checkIdentityChange` — 547895b
   - Why: the owner's addition to OD-78 (10 Nov 2026: "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it"); 07 §30.7 (enforced in main).
   - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/handlers.test.ts`
   - Depends on: P8.62n, P8.62l
@@ -8041,8 +8077,19 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/main/access`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(integrations): declare and handle hmrcSync.checkIdentityChange`
+  - Note: hmrcSync.checkIdentityChange (read; staff for their own clients) takes the client and the edited VAT number, name, trading name and registration date and answers with previewIdentityChange's facts, warning (with the changed-number notice), possible matches and recommended action, plus vatNumberChanged and hmrcRecord; a match the person may not open is counted, not named, and the VAT number is neither logged nor sent back; a client with no HMRC relationship still gets the practice's own matches. Gates: npm run gate (typecheck, lint, related tests) passes on the tree with P8.62oa's two files; on 547895b alone typecheck, lint and handlers.test.ts pass, and the access matrix and the boundary scan fail until P8.62oa (the split rule 2 requires), which follows at once; no screen changed. Left: the answer carries no matchKey, since the client save does not compare one yet.
 
-- [ ] P8.62p Ask before saving a client edit that changes what HMRC's identity rests on
+- [x] P8.62oa Prove `hmrcSync.checkIdentityChange`'s client scoping and call it in the boundary scan — 2aa0579
+  - Why: split off P8.62o under rule 2 (its fourth and fifth files); the access matrix holds that every channel is classified (`tests/main/access-matrix.test.ts`, P1.5), and the boundary scan calls every HMRC channel once (07 §26.6); 07 §30.7.
+  - Files: `tests/main/access/hmrc.test.ts`, `tests/main/integrations/hmrc/boundary.test.ts`
+  - Depends on: P8.62o
+  - Acceptance: a `proveClientScoping()` fixture proves `hmrcSync.checkIdentityChange` client-scoped (a member of staff is refused a client that isn't theirs), so the access matrix classifies it; the boundary scan has an input for it, so the channel answers and its result carries no token, secret or period key.
+  - Verify: `npm test -- tests/main/access tests/main/integrations/hmrc/boundary.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
+  - Branch: `fix/od-78-vat-identity`
+  - Commit: `test(integrations): prove hmrcSync.checkIdentityChange's client scoping and scan its answer`
+  - Note: A proveClientScoping() fixture in tests/main/access/hmrc.test.ts refuses staff the check for a client that isn't theirs, so the access matrix classifies hmrcSync.checkIdentityChange, and the boundary scan has an input for it. Gates on 2aa0579: npm run gate (typecheck, lint, related tests) passes; tests/main/access, boundary.test.ts and handlers.test.ts (427 tests) pass; no screen changed.
+
+- [x] P8.62p Ask before saving a client edit that changes what HMRC's identity rests on — 926c6c1
   - Why: the owner's addition to OD-78 (10 Nov 2026: "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it"); 07 §28 (*A client's VRN or NINO is corrected*), §30.5; `CLAUDE.md` (*State Separation*).
   - Files: `src/renderer/src/screens/clients/useIdentityRecheck.ts` (new, proposed name), `src/renderer/src/screens/clients/ClientEditDialog.tsx`, `tests/renderer/clients/screens.test.tsx`
   - Depends on: P8.62o
@@ -8050,6 +8097,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/renderer/clients`, `npm run typecheck`, `npm run lint`, `npm run smoke`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(clients): ask before saving an edit that changes what HMRC's identity rests on`
+  - Note: useIdentityRecheck holds the hmrcSync.checkIdentityChange call and its state, and ClientEditDialog asks before saving when the VAT number, name, trading name or VAT registration date changed and the check has a warning or a possible match (Check this before saving: the warning, the matches, the recommended action, Save anyway and Go back); nothing to report or an unrelated edit saves at once, and a failed check says so and still lets the person save; 02_AppFlow.md has the step. Gates on 926c6c1: npm run gate (typecheck, lint, related tests) and smoke pass; tests/renderer/clients (24 tests) pass. Left: the save sends no matchKey, since clients.update does not compare one.
 
 - [x] P8.63 Add shadow mode, the sign-off and held changes — 1bbf0a1
   - Why: C10.13; 07 §29.4, §27.1 (the circuit breaker), §29.11; OD-42

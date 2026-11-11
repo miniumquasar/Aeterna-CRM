@@ -7,11 +7,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../../../src/main/db/connection'
 import { LOOKUP_PATH, NOT_REGISTERED_SENTENCE, VERIFIED_LOOKUP_PATH } from '../../../../src/main/integrations/hmrc/apis/vat-check'
+import { INFORMATION_PATH } from '../../../../src/main/integrations/hmrc/apis/vat'
 import type { HmrcCall, HmrcResult } from '../../../../src/main/integrations/hmrc/http/client'
+import { PARSER_VERSION, acceptClientSnapshots, stageResponse } from '../../../../src/main/integrations/hmrc/sync/store'
 import {
   PERIODIC_REFUSED_MESSAGE,
   PERIODIC_VAT_CHECKS_ALLOWED,
   checkClientVatNumber,
+  checkedVatName,
   compareVatCheck,
   registeredOfficePostcode,
   vatCheckIssueKey,
@@ -139,6 +142,98 @@ describe('a number HMRC has no registration for', () => {
     expect(String(issue.detail)).toContain(NOT_REGISTERED_SENTENCE)
     expect(String(issue.detail)).not.toMatch(/deregister|never registered|mistyp|cancel/i)
     expect(audits()[0].summary).toBe('Checked the VAT number with HMRC: no registration')
+  })
+})
+
+describe('the name kept for the identity confirmation (OD-78, P8.62j)', () => {
+  const kept = () =>
+    db.prepare('SELECT environment, business_name, effective_registration_date, first_seen_at, last_seen_at FROM vat_customer_info WHERE client_id = ?').all(clientId) as Array<Record<string, unknown>>
+
+  /** One look's customer information for the client, staged and accepted an hour after the check. */
+  function look(registered: string): void {
+    const at = new Date(NOW.getTime() + 3_600_000)
+    const run = Number(
+      db
+        .prepare(
+          `INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, finished_at, outcome, rules_version, parser_version, app_version)
+           VALUES ('sandbox', 'startup', 'PC-1', ?, ?, NULL, 'running', 'r1', ?, '1.0.0')`
+        )
+        .run(at.toISOString(), at.toISOString(), PARSER_VERSION).lastInsertRowid
+    )
+    const body = JSON.stringify({ approvedInformation: { customerDetails: { effectiveRegistrationDate: registered } } })
+    const staged = stageResponse(db, { environment: 'sandbox', clientId, service: 'MTD-VAT', runId: run, endpoint: INFORMATION_PATH, window: null, body }, at)
+    acceptClientSnapshots(db, { environment: 'sandbox', clientId, results: [staged], now: at })
+  }
+
+  it('keeps HMRC’s name for the client and environment, with the time it was seen, and writes nothing to the client’s record', async () => {
+    replies.push(found('Alder Widgets Ltd', 'AB1 2CD'))
+    await checkClientVatNumber(deps(), partner, { clientId })
+    expect(kept()).toEqual([{ environment: 'sandbox', business_name: 'Alder Widgets Ltd', effective_registration_date: null, first_seen_at: NOW.toISOString(), last_seen_at: NOW.toISOString() }])
+    expect(checkedVatName(db, 'sandbox', clientId)).toEqual({ name: 'Alder Widgets Ltd', seenAt: NOW.toISOString() })
+    expect(checkedVatName(db, 'production', clientId)).toBeNull()
+    expect(db.prepare('SELECT name, trading_name, postcode FROM clients WHERE id = ?').get(clientId)).toEqual({ name: 'Alder Widgets Limited', trading_name: null, postcode: 'ab1 2cd' })
+    // The audit entry says which number the name is for by its keyed fingerprint, never by the number.
+    expect(JSON.parse(audits()[0].after_json)).toMatchObject({ environment: 'sandbox', numberFp: expect.stringMatching(/^[0-9a-f]{64}$/) })
+    expect(audits()[0].after_json).not.toContain('553557881')
+  })
+
+  it('keeps a name that differs from the record too: the person decides', async () => {
+    replies.push(found('Birch Holdings Ltd', 'AB1 2CD'))
+    await checkClientVatNumber({ ...deps(), environment: 'production' }, partner, { clientId })
+    expect(kept()).toMatchObject([{ environment: 'production', business_name: 'Birch Holdings Ltd' }])
+    expect(checkedVatName(db, 'production', clientId)?.name).toBe('Birch Holdings Ltd')
+  })
+
+  it('is left as it is by the next look, which fills HMRC’s customer information beside it', async () => {
+    replies.push(found('Alder Widgets Ltd', 'AB1 2CD'))
+    await checkClientVatNumber(deps(), partner, { clientId })
+    look('2019-04-01')
+    expect(kept()).toMatchObject([{ business_name: 'Alder Widgets Ltd', effective_registration_date: '2019-04-01', first_seen_at: NOW.toISOString() }])
+    look('2019-05-01')
+    expect(kept()).toMatchObject([{ business_name: 'Alder Widgets Ltd', effective_registration_date: '2019-05-01' }])
+    // The time the name was seen stays the check's, whatever the looks since.
+    expect(checkedVatName(db, 'sandbox', clientId)).toEqual({ name: 'Alder Widgets Ltd', seenAt: NOW.toISOString() })
+  })
+
+  it('is kept by a check made after a look, with the look’s customer information untouched', async () => {
+    look('2019-04-01')
+    expect(kept()).toMatchObject([{ business_name: null, effective_registration_date: '2019-04-01' }])
+    replies.push(found('Alder Widgets Ltd', 'AB1 2CD'))
+    await checkClientVatNumber(deps(), partner, { clientId })
+    expect(kept()).toMatchObject([{ business_name: 'Alder Widgets Ltd', effective_registration_date: '2019-04-01' }])
+  })
+
+  it('is cleared by a check that finds no registration', async () => {
+    replies.push(found('Alder Widgets Ltd', 'AB1 2CD'), notFound())
+    await checkClientVatNumber(deps(), partner, { clientId })
+    await checkClientVatNumber(deps(), partner, { clientId })
+    expect(kept()).toMatchObject([{ business_name: null }])
+    expect(checkedVatName(db, 'sandbox', clientId)).toBeNull()
+  })
+
+  it('is cleared when the client’s VAT number changes: not given at once, and gone from the row at the next look', async () => {
+    replies.push(found('Alder Widgets Ltd', 'AB1 2CD'))
+    await checkClientVatNumber(deps(), partner, { clientId })
+    // The same number written another way is still the number checked.
+    db.prepare("UPDATE clients SET vat_number = '553557881' WHERE id = ?").run(clientId)
+    look('2019-04-01')
+    expect(checkedVatName(db, 'sandbox', clientId)?.name).toBe('Alder Widgets Ltd')
+    db.prepare("UPDATE clients SET vat_number = 'GB 146 2959 99' WHERE id = ?").run(clientId)
+    expect(checkedVatName(db, 'sandbox', clientId)).toBeNull()
+    look('2019-04-01')
+    expect(kept()).toMatchObject([{ business_name: null, effective_registration_date: '2019-04-01' }])
+    // Changing the number back doesn't bring the name back: a person checks again.
+    db.prepare("UPDATE clients SET vat_number = 'GB 553 5578 81' WHERE id = ?").run(clientId)
+    expect(checkedVatName(db, 'sandbox', clientId)).toBeNull()
+  })
+
+  it('is cleared when the client’s VAT number is removed', async () => {
+    replies.push(found('Alder Widgets Ltd', 'AB1 2CD'))
+    await checkClientVatNumber(deps(), partner, { clientId })
+    db.prepare('UPDATE clients SET vat_number = NULL WHERE id = ?').run(clientId)
+    expect(checkedVatName(db, 'sandbox', clientId)).toBeNull()
+    look('2019-04-01')
+    expect(kept()).toMatchObject([{ business_name: null }])
   })
 })
 

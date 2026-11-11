@@ -2,11 +2,16 @@
  * The client's full record, in four groups: details, references, contact
  * and practice. References are checked as they are typed, and one that
  * fails is still saved, with a note and a flag under Issues. Only what
- * changed is sent. A manager or partner can delete the client from here,
+ * changed is sent. An edit that changes what HMRC's identity rests on (the
+ * VAT number, the name, the trading name or the VAT registration date) is
+ * checked against the practice's data first, and the person is asked
+ * before it is saved when there is something to know (useIdentityRecheck).
+ * A manager or partner can delete the client from here,
  * which is refused while records the practice must keep exist (Former
  * client is offered instead).
  */
 import { useMemo, useState } from 'react'
+import type { HmrcIdentityChangeCheck } from '@shared/contracts/hmrc'
 import {
   CLIENT_TYPES,
   CLIENT_TYPE_LABELS,
@@ -48,6 +53,7 @@ import { navigate } from '@renderer/stores/router'
 import { PersonSelect, ReferenceField, SealedField, YearEndField } from './kit/fields'
 import { useFormErrors } from './kit/form'
 import { CLIENT_QUERIES, FormDialog, Pair } from './kit/ui'
+import { useIdentityRecheck } from './useIdentityRecheck'
 
 type Group = 'details' | 'references' | 'contact' | 'practice'
 
@@ -214,6 +220,33 @@ const STATUS_OPTIONS = CLIENT_STATUSES.map((s) => ({ value: s, label: CLIENT_STA
 const STAGGER_OPTIONS = VAT_STAGGERS.map((s) => ({ value: s, label: VAT_STAGGER_LABELS[s] }))
 const SCHEME_OPTIONS = VAT_SCHEMES.map((s) => ({ value: s, label: VAT_SCHEME_LABELS[s] }))
 
+/** What the check found, in main's words: the warning, the clients that may be the same business, and what to do. */
+function IdentityRecheckBody({ check }: { check: HmrcIdentityChangeCheck }): JSX.Element {
+  const more = check.otherPossibleMatches
+  return (
+    <div className="flex flex-col gap-3">
+      {check.warning && <p>{check.warning}</p>}
+      {(check.possibleMatches.length > 0 || more > 0) && (
+        <div>
+          <p className="font-medium text-fg">Other clients that may be the same business</p>
+          <ul className="mt-1 list-disc pl-5">
+            {check.possibleMatches.map((m) => (
+              <li key={m.id}>
+                {m.name}: {m.sharesText}
+              </li>
+            ))}
+            {more > 0 && <li>{check.possibleMatches.length > 0 ? `${more} more that you can’t open` : `${more} that you can’t open`}</li>}
+          </ul>
+        </div>
+      )}
+      <p>
+        <span className="font-medium text-fg">Recommended: </span>
+        {check.recommended.sentence}
+      </p>
+    </div>
+  )
+}
+
 export function ClientEditDialog({ client, onClose, startAt = 'details' }: { client: Client; onClose: () => void; startAt?: Group }): JSX.Element {
   const [d, setD] = useState<Draft>(() => draftOf(client))
   const [group, setGroup] = useState<Group>(startAt)
@@ -225,6 +258,7 @@ export function ClientEditDialog({ client, onClose, startAt = 'details' }: { cli
   const setStatus = useApiMutation('clients.setStatus', { invalidates: CLIENT_QUERIES })
   const remove = useApiMutation('clients.delete', { invalidates: CLIENT_QUERIES })
   const [checking, setChecking] = useState(false)
+  const identity = useIdentityRecheck(client)
   const today = useMemo(() => todayInLondon(), [])
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K], field: string = key): void => {
@@ -242,7 +276,7 @@ export function ClientEditDialog({ client, onClose, startAt = 'details' }: { cli
   const company = hasCompanyRecord(d.type)
   const person = isPerson(d.type)
 
-  const submit = (): void => {
+  const submit = async (): Promise<void> => {
     const problems: Record<string, string> = {}
     if (!d.name.trim()) problems.name = 'Enter the client’s name.'
     const code = codeProblem(d.code)
@@ -261,6 +295,24 @@ export function ClientEditDialog({ client, onClose, startAt = 'details' }: { cli
     if (Object.keys(values).length === 0) {
       onClose()
       return
+    }
+    const answer = await identity.recheck(values)
+    if (answer.kind === 'ask') {
+      const go = await confirm({
+        title: 'Check this before saving',
+        body: <IdentityRecheckBody check={answer.check} />,
+        confirmLabel: 'Save anyway',
+        cancelLabel: 'Go back'
+      })
+      if (!go) return
+    } else if (answer.kind === 'failed') {
+      const go = await confirm({
+        title: 'The check couldn’t be made',
+        body: `These changes couldn’t be checked against the practice’s other clients and HMRC’s record. ${answer.message}\n\nYou can still save them.`,
+        confirmLabel: 'Save anyway',
+        cancelLabel: 'Go back'
+      })
+      if (!go) return
     }
     save.mutate(
       { id: client.id, values },
@@ -343,8 +395,8 @@ export function ClientEditDialog({ client, onClose, startAt = 'details' }: { cli
       description={`${client.code} · ${CLIENT_TYPE_LABELS[client.type]}`}
       size="lg"
       saveLabel="Save changes"
-      saving={save.isPending}
-      onSave={submit}
+      saving={identity.checking || save.isPending}
+      onSave={() => void submit()}
       onRemove={client.can.delete ? () => void tryDelete() : undefined}
       removeLabel="Delete client…"
       removing={checking || remove.isPending}

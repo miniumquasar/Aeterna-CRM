@@ -151,6 +151,60 @@ describe('IdentityView', () => {
     expect(screen.queryByRole('button', { name: 'This is the client' })).toBeNull()
   })
 
+  it('draws a nameless identity with its facts, warning, possible match and the recommended action’s button', async () => {
+    installBridge({})
+    const onConfirm = vi.fn()
+    const onRecommended = vi.fn()
+    const onOpenClient = vi.fn()
+    const nameless = identity({
+      hmrcBusinessName: null,
+      namesMatch: false,
+      shared: { clients: [{ id: 1, name: 'Alder Bakeries Ltd (ALD001)' }, { id: 4, name: 'Birch Holdings Ltd (BIR001)' }], filer: null, canChoose: true, reason: null },
+      basis: 'facts',
+      hmrcRegisteredOn: '2020-04-01',
+      facts: [
+        { id: 'name', label: 'Name', record: 'Alder Bakeries Ltd', hmrc: null, agreement: 'unknown' },
+        { id: 'registrationDate', label: 'Registration date', record: '1 June 2019', hmrc: '1 April 2020', agreement: 'differs' },
+        { id: 'authorisation', label: 'Authorisation', record: null, hmrc: 'Authorised', agreement: 'match' }
+      ],
+      warning: 'HMRC’s VAT record gives no business name.',
+      possibleMatches: [{ id: 4, name: 'Birch Holdings Ltd (BIR001)', shares: ['vatNumber'], sharesText: 'The same VAT number' }],
+      otherPossibleMatches: 2,
+      recommended: { action: 'checkWithHmrc', sentence: 'Check the VAT number with HMRC.' }
+    })
+    const draw = (id: HmrcClientIdentity): JSX.Element => <IdentityView state="ready" identity={id} confirming={false} onConfirm={onConfirm} acting={false} onRecommended={onRecommended} onOpenClient={onOpenClient} />
+    // Drawn afresh each time: the buttons read the licence, which the app's providers give.
+    const redraw = (id: HmrcClientIdentity): void => {
+      cleanup()
+      renderWithApp(draw(id))
+    }
+    redraw(nameless)
+    expect(screen.queryByText('No business name from HMRC yet')).toBeNull()
+    expect(within(screen.getByTestId('client-hmrc-identity-fact-name')).getByText('Not given by HMRC')).toBeTruthy()
+    expect(within(screen.getByTestId('client-hmrc-identity-fact-registrationDate')).getByText('Differs')).toBeTruthy()
+    expect(within(screen.getByTestId('client-hmrc-identity-fact-authorisation')).getByText('Agrees')).toBeTruthy()
+    expect(screen.getByRole('note').textContent).toBe('HMRC’s VAT record gives no business name.')
+    expect(screen.getByTestId('client-hmrc-identity-matches-more').textContent).toContain('2 other clients')
+    await userEvent.click(screen.getByRole('button', { name: 'Open Birch Holdings Ltd (BIR001)' }))
+    expect(onOpenClient).toHaveBeenCalledWith(4)
+    await userEvent.click(screen.getByRole('button', { name: 'Check with HMRC' }))
+    expect(onRecommended).toHaveBeenLastCalledWith('checkWithHmrc')
+    await userEvent.click(screen.getByRole('button', { name: 'This is the client' }))
+    expect(onConfirm).toHaveBeenCalledWith(null)
+
+    redraw({ ...nameless, recommended: { action: 'correctVatNumber', sentence: 'Correct the VAT number.' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Open the client’s details' }))
+    expect(onRecommended).toHaveBeenLastCalledWith('correctVatNumber')
+    redraw({ ...nameless, recommended: { action: 'chooseFiler', sentence: 'Choose the client that files for this VAT number.' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Choose the client that files' }))
+    expect(onRecommended).toHaveBeenLastCalledWith('chooseFiler')
+
+    // Once confirmed, a recommendation to confirm is no longer shown.
+    redraw({ ...nameless, confirmed: true, confirmedAt: '2026-11-09T11:00:00.000Z', canConfirm: false, recommended: { action: 'confirm', sentence: 'Confirm that this is the client.' } })
+    expect(screen.queryByTestId('client-hmrc-identity-recommended')).toBeNull()
+    expect(screen.getByTestId('client-hmrc-identity-confirmed')).toBeTruthy()
+  })
+
   it('says when HMRC has returned no business name yet, and draws loading and a load problem', () => {
     installBridge({})
     const { rerender } = renderWithApp(<IdentityView state="ready" identity={identity({ hmrcBusinessName: null, seenAt: null })} confirming={false} onConfirm={vi.fn()} />)

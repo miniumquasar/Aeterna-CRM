@@ -255,7 +255,7 @@ describe('phase 2: accepting a client’s snapshots', () => {
       stageResponse(db, fetched(LIABILITIES_PATH, body('liabilities', [{ ...liab, type: undefined }]), range, range), at),
       stageResponse(db, fetched(PAYMENTS_PATH, body('payments', [{ amount: 1234.56, received: '2026-08-01' }]), range, range), at),
       stageResponse(db, fetched(PENALTIES_PATH, JSON.stringify({ lateSubmissionPenalty: { summary: { activePenaltyPoints: 1, regimeThreshold: 4 } }, totalisations: {} })), at),
-      stageResponse(db, fetched(INFORMATION_PATH, JSON.stringify({ approvedInformation: { customerDetails: { organisationName: 'Made Up Trading Ltd', effectiveRegistrationDate: '2019-04-01' } } })), at)
+      stageResponse(db, fetched(INFORMATION_PATH, JSON.stringify({ approvedInformation: { customerDetails: { effectiveRegistrationDate: '2019-04-01' } } })), at)
     ]
     expect(results[2].outcome).toBe('rejected')
     const r = accept(results)
@@ -264,7 +264,8 @@ describe('phase 2: accepting a client’s snapshots', () => {
     expect(count('vat_liabilities')).toBe(0)
     expect(db.prepare('SELECT amount_pence, received_on FROM vat_payments').all()).toEqual([{ amount_pence: 123456, received_on: '2026-08-01' }])
     expect(db.prepare('SELECT active_points, threshold FROM vat_penalties').get()).toEqual({ active_points: 1, threshold: 4 })
-    expect(db.prepare('SELECT business_name, effective_registration_date FROM vat_customer_info').get()).toEqual({ business_name: 'Made Up Trading Ltd', effective_registration_date: '2019-04-01' })
+    // HMRC's customer information has no name (OD-78, P8.62i), so the look stores none.
+    expect(db.prepare('SELECT business_name, effective_registration_date FROM vat_customer_info').get()).toEqual({ business_name: null, effective_registration_date: '2019-04-01' })
 
     // The liabilities come back readable: inserted once, then matched (never a second row), the outstanding amount updated.
     const l1 = stageResponse(db, fetched(LIABILITIES_PATH, body('liabilities', [liab]), range, range), tick())
