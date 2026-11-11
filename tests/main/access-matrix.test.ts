@@ -76,6 +76,7 @@ const ACCESS = {
   'system.databaseStatus': 'no client data',
   'system.openDataFolder': 'no client data',
   'system.crashReports': 'no client data',
+  'system.reportRendererError': 'public',
   // appearance
   'appearance.get': 'public',
   'appearance.set': 'public',
