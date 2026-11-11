@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/review-142-hmrc-sync`, from the integration branch at `6df5d00`; the app's code is as at `4c1b9f8` · **Last recorded pass:** 144, on `d99a046` (the full check of `fix/review-142-hmrc`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/review-142-hmrc-sync`, from the integration branch at `6df5d00`; the app's code is as at `fc7350e` · **Last recorded pass:** 144, on `d99a046` (the full check of `fix/review-142-hmrc`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 265 of 294 done |
-| **All** | | **400 of 893 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 266 of 294 done |
+| **All** | | **401 of 893 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 375 (358 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 375 (359 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -8293,7 +8293,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `fix(integrations): handle HMRC's not-authorised answer on VAT obligations`
   - Note: A 403 not-authorised obligations answer is asked again under the client's next connection; the refusing connection's relationship becomes not_authorised, every one of them when all refuse (feed frozen), and dueClients takes such a client again 7 days after its state_since; matrix gains 403-then-200 and 403-everywhere cases. Gates on 4c1b9f8: typecheck, lint, npm test 3,752 of 3,752 (7 todo), electron-vite build pass; smoke not run (no screen changed).
 
-- [ ] P8.65u Store a code, not a sentence, when a connection's person is gone
+- [x] P8.65u Store a code, not a sentence, when a connection's person is gone — fc7350e
   - Why: pass 142 (the clean-slate review since pass 46); 05_Schema §6.9.10 (`error_code`: "HMRC's error code (or the store's)", set when failed). `service.ts:1521-1532` writes outcome `stopped` with `errorCode = CONNECTOR_GONE_MESSAGE`, an 85-character sentence, for each of the connection's clients at every look.
   - Files: `src/main/integrations/hmrc/sync/service.ts`, `src/main/integrations/hmrc/sync/report.ts` (or wherever the reason is shown), `tests/main/integrations/hmrc/sync.test.ts`
   - Depends on: P8.65g
@@ -8301,6 +8301,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/sync.test.ts tests/main/integrations/hmrc/report.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/review-142-hmrc-sync`
   - Commit: `fix(integrations): store a code when a connection's person is gone`
+  - Note: A connection-gone client result now stores error_code CONNECTOR_GONE; the reconciliation report maps it to the sentence in a new message field, and 05_Schema 6.9.10 says so. Gates on fc7350e: typecheck, lint, npm test 3,752 of 3,752 (7 todo), electron-vite build pass; no screen changed, so no smoke.
 
 - [ ] P8.65v Record a client the breaker held as `held` in the ledger
   - Why: pass 142 (the clean-slate review since pass 46); 05_Schema §6.9.10 (client result `held`: "the circuit breaker held the client or the run"), §6.9.9. Phase 2 (`service.ts:1809`) writes only `shadow`, `unchanged` or `applied`, even when `counts.held > 0`, and the run ends `completed`.
