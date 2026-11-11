@@ -4430,7 +4430,7 @@ All 18 NO ACTION foreign keys to `users` are covered. `backups`, `recovery_sheet
 
 "Never browsable" is a Data explorer rule, not a claim that nothing from the table reaches a screen: `settings` values reach their owning screens (sealed secrets as held or not), a person's own assistant conversations reach them, invitations reach partners through `people.list`, and session and sign-in history reach Security.
 
-**Gaps in this section:** reveals need client access (and the vault, for secrets) but no recent re-authentication (GAP-SC-13); notification visibility is by recipient and audience, not by client, so a notification carrying a `client_id` sent to an audience would reach staff not assigned to that client — no code sends one today (the audiences used are `managers` and `partners`), but nothing prevents it (GAP-SC-14).
+**Gaps in this section:** reveals need client access (and the vault, for secrets) but no recent re-authentication (GAP-SC-13); notification visibility is by recipient and audience, not by client, so a notification carrying a `client_id` sent to an audience would reach staff not assigned to that client — no code sends one today (the audiences used are `managers` and `partners`), and since P1.49 `notify()` refuses an `everyone` notification that carries a `client_id` (GAP-SC-14, closed).
 
 
 ---
