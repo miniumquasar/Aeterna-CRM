@@ -205,6 +205,16 @@ describe('the HMRC reconciliation report and coverage (P8.64)', () => {
       expect(only().violations).toHaveLength(1)
     })
 
+    it('accepts a disagreement a plan problem explains when both the latest and next periods are there (P8.64d)', () => {
+      p.db.prepare('DELETE FROM deadlines WHERE id = ?').run(vatRow(alder, '2026-09-30')!.id)
+      expect(only().violations).toEqual([expect.objectContaining({ periodEnd: '2026-09-30', problem: 'missing' })])
+      // The record says stagger 2; HMRC's quarters are stagger 1: the plan problem vat_stagger_conflict.
+      p.db.prepare(`UPDATE clients SET vat_stagger = '2' WHERE id = ?`).run(alder)
+      expect(vatRow(alder, '2026-06-30')).toBeDefined()
+      expect(vatRow(alder, '2026-12-31')).toBeDefined()
+      expect(only()).toMatchObject({ violations: [], explained: [expect.objectContaining({ periodEnd: '2026-09-30', problem: 'missing', because: 'plan_problem' })] })
+    })
+
     it('leaves out a client HMRC no longer feeds, and obligations before the history start', () => {
       p.db.prepare('DELETE FROM deadlines WHERE client_id = ?').run(alder)
       p.db
