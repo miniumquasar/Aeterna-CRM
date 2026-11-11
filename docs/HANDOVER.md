@@ -4,9 +4,9 @@ This file says where the build stands, which repository to use, how to run the n
 
 ## Where the build stands (11 November 2026)
 
-- **Branch:** work happens on feature branches cut from `claude/aeterna-crm-build` in `miniumquasar/Aeterna-CRM`; each merges with a *Full check*. The branch in progress at this writing is `fix/review-142-docs`, the documents-only corrections from pass 142, the clean-slate review since pass 46.
-- **Last check of the app's code:** pass 149 on `b0f73e5`, the full check of `fix/review-142-hmrc-sync`'s merge (`docs/PASSES.md`).
-- **Progress:** 417 of 896 plan tasks are ticked. By phase:
+- **Branch:** work happens on feature branches cut from `claude/aeterna-crm-build` in `miniumquasar/Aeterna-CRM`; each merges with a *Full check*. No branch is in progress at this writing: pass 142's corrections are all merged, and the tasks from the owner's rulings on OD-68 to OD-80 come next.
+- **Last check of the app's code:** pass 150 on `f61d1d2`, the full check of `fix/review-142-docs`'s merge (`docs/PASSES.md`).
+- **Progress:** 420 of 929 plan tasks are ticked. By phase:
 
   | Phase | Done |
   |---|---|
@@ -17,10 +17,21 @@ This file says where the build stands, which repository to use, how to run the n
   | 5. Import corrections | 2 of 59 |
   | 6. Part B: data folder, Companies House watch, vault | 23 of 36 |
   | 7. Deadline corrections | 21 of 105 |
-  | 8. HMRC | 278 of 295 |
+  | 8. HMRC | 281 of 328 |
 
 - **What waits:** the HMRC tasks that need real credentials or HMRC's approval (P8.91 to P8.94, P8.96 to P8.100 and P8.1b), the owner's actions below, and the Phase 1 to 5 tasks outside the HMRC path, which the feature freeze (OD-64, OD-65) holds back until the app is built.
 - **Reviews:** pass 142 was the clean-slate review since pass 46; its findings are the lettered tasks P8.105a onwards.
+
+### Continuing on the owner's Mac (from 11 November 2026)
+
+The owner is moving the build from the cloud container (4 CPUs, two build agents at a time) to an Apple M4 Max with 48 GB, where a workflow runs 12 to 14 agents at once. Nothing in the repository changes; GitHub stays the record and the Mac's clone is the second copy.
+
+1. On the Mac: `git clone https://github.com/miniumquasar/Aeterna-CRM.git ~/Aeterna-CRM`, `cd ~/Aeterna-CRM`, `git checkout claude/aeterna-crm-build`, `npm install` (it rebuilds the database library for Apple Silicon), then `npm run gate -- --full` once to prove the machine: typecheck, lint, the full tests and the app build must pass.
+2. Start Claude Code in that folder and follow *Starting a batch* below. Use the session's own scratchpad and trailer lines.
+3. **State at the hand-over:** review pass 142's fixes are all built (passes 143 to 150). The owner ruled on OD-68 to OD-80 on 10 November 2026 (every recommended option, with an addition to OD-78 recorded in its row); their 33 tasks are filed and are what `next_runs.py` gives next, on nine branches from `feat/od-68-vat-drafts` to `docs/od-76-migration-pairs`. If the cloud session has already built some, `next_runs.py` skips them: always `git pull` first, and never run a batch in two places at once.
+4. **Checks (the owner, 10 November 2026):** a task runs `npm run gate` (typecheck, cached lint, related tests); a branch's merge runs `npm run gate -- --full`, and `npm run smoke` when a screen changed. Pass `docsOnly` from `next_runs.py` to the workflow, and `docsModel` if the session offers a smaller model.
+5. **Not in the repository:** two obsolete stashes on the cloud machine (P8.29g and P8.18a work in progress, both since rebuilt) hold nothing that is needed. The HMRC sandbox secret and credentials (S5.1, S5.2) are still the owner's to supply and never go in the repository.
+6. The plan runner works one branch at a time in one working copy. To use the Mac's cores for more than tests, the next improvement is running independent branches in separate `git worktree`s; that is not built yet, so file it as a task before relying on it.
 
 ### History: the stopping point of 3 November 2026
 
