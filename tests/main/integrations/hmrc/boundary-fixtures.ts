@@ -178,7 +178,11 @@ export function payJourney(db: Db, clientId: number, at: Date): number {
   return (db.prepare("SELECT id FROM hmrc_payment_journeys WHERE environment = 'sandbox' AND journey_id = ?").get(JOURNEY) as { id: number }).id
 }
 
-/** HMRC's side of the client's identity: a VAT relationship for its number and the business name HMRC returned (P8.62a). */
+/**
+ * HMRC's side of the client's identity: a VAT relationship for its number,
+ * its authorisation `ok` (the confirmation is offered only then, P8.62k),
+ * and the business name HMRC returned (P8.62a).
+ */
 export function identityShown(db: Db, clientId: number, at: Date): { clientId: number; businessName: string } {
   vatPeriod(db, clientId)
   const fp = vatFingerprint(VAT_FACTS.vrn)
@@ -189,6 +193,13 @@ export function identityShown(db: Db, clientId: number, at: Date): { clientId: n
        VALUES ('sandbox', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?, ?)`
     ).run(clientId, fp, when, when, when)
   }
+  // An earlier channel's authorisation check may have left another state: the identity is confirmed on an accepted authorisation.
+  db.prepare("UPDATE hmrc_relationships SET state = 'ok', state_since = ?, updated_at = ? WHERE environment = 'sandbox' AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ? AND state <> 'ok'").run(
+    when,
+    when,
+    clientId,
+    fp
+  )
   db.prepare(
     `INSERT OR IGNORE INTO vat_customer_info (environment, client_id, effective_registration_date, business_name, first_seen_at, last_seen_at) VALUES ('sandbox', ?, NULL, ?, ?, ?)`
   ).run(clientId, BUSINESS_NAME, when, when)
