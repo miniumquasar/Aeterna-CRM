@@ -1283,6 +1283,7 @@ Shadow mode for every client first (§29.4). Then `pilot` on 5 clients, then on 
   - customer information with any suggestion to apply (registration date, Flat Rate Scheme, VAT periods);
   - **Prepare VAT return…** on an open, ended period.
 - **Income Tax (R2):**
+  - until it is made, the identity confirmation first (§27.1; OD-74 (b)): HMRC's businesses beside the record's income sources, with **This is the client** for a manager or partner; then "Confirmed on {time}";
   - the status for this year and, when HMRC has set it, next year;
   - the businesses;
   - the quarterly updates and tax return obligation;
