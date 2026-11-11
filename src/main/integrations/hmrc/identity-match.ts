@@ -29,10 +29,17 @@
  *           checkWithHmrc           no name yet, and the date doesn't agree
  *           confirm                 everything known agrees
  *
+ *   identityMatchKey(match)
+ *       A key of the whole result (a SHA-256 of it, nothing readable): sent
+ *       with what a person is shown and sent back when they save, so main
+ *       can tell that the match it works out again, against the data as it
+ *       then stands, is the one the person saw (P8.62n).
+ *
  * A difference never blocks the confirmation: the person decides. The VAT
  * number is never in what this takes or returns; the caller says which other
  * clients hold it.
  */
+import { createHash } from 'node:crypto'
 import { formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { nameKey } from '../../records/clients'
 
@@ -207,4 +214,17 @@ export function matchHmrcIdentity(i: IdentityMatchInput): IdentityMatch {
   }
 
   return { basis, facts, possibleMatches, warning: notes.length ? notes.join(' ') : null, recommended }
+}
+
+/** A key of the result a person was shown: the same match gives the same key, and any difference in it another. Nothing can be read back from it. */
+export function identityMatchKey(m: IdentityMatch): string {
+  const shown = [
+    m.basis,
+    m.facts.map((f) => [f.id, f.record, f.hmrc, f.agreement]),
+    m.possibleMatches.map((x) => [x.clientId, x.displayName, x.shares]),
+    m.warning,
+    m.recommended.action,
+    m.recommended.sentence
+  ]
+  return createHash('sha256').update(JSON.stringify(shown)).digest('hex')
 }

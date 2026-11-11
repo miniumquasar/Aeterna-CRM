@@ -12,10 +12,12 @@ import { nameVatFilingClient, vatFingerprint } from '@main/integrations/hmrc'
 import { matchHmrcIdentity, NO_NAME_WARNING, type IdentityMatchInput } from '@main/integrations/hmrc/identity-match'
 import { sharedVatNumber } from '@main/integrations/hmrc/sync/facts'
 import {
+  IDENTITY_CHANGED,
   applyHmrcSuggestion,
   confirmPreviewedIdentity,
   hmrcSuggestions,
   previewHmrcIdentity,
+  previewIdentityChange,
   previewHmrcUpdates,
   type ItsaYearStatus,
   type SuggestionFacts
@@ -552,6 +554,83 @@ describe('Previewing and applying HMRC’s suggestions, and the identity confirm
       expect(postcode.facts.find((f) => f.id === 'postcode')?.agreement).toBe('differs')
       expect(postcode.recommended.action).toBe('confirm')
       expect(postcode.warning).toMatch(/postcode/)
+    })
+  })
+
+  describe('checking an identity again before it is saved (P8.62n, the owner’s addition to OD-78)', () => {
+    const edit = (o: Partial<{ vatNumber: string | null; name: string; tradingName: string | null; vatRegisteredOn: string | null }> = {}, actor = staff) =>
+      previewIdentityChange(p.db, actor, { environment, clientId: alder, vatNumber: `GB ${VRN}`, name: 'Alder Bakeries Ltd', tradingName: null, vatRegisteredOn: '2019-04-01', ...o })
+    const snapshot = () => ({ audit: auditCount(), clients: p.db.prepare('SELECT * FROM clients ORDER BY id').all(), relationships: p.db.prepare('SELECT * FROM hmrc_relationships').all() })
+
+    it('names the other client an edited VAT number belongs to, says the feed stops and the confirmation is asked again, and writes nothing', async () => {
+      const birch = await p.client('Birch Joinery Ltd', { vatNumber: 'GB 200000002' }, [])
+      const before = snapshot()
+      const r = edit({ vatNumber: '200000002' })
+      expect(r).toMatchObject({ vatNumberChanged: true, hmrcRecord: 'otherNumber' })
+      expect(r.match.possibleMatches).toEqual([{ clientId: birch, displayName: expect.stringContaining('Birch Joinery Ltd'), shares: ['vatNumber'] }])
+      expect(r.match.recommended.action).toBe('chooseFiler')
+      expect(r.notice).toMatch(/feed for this client stops.*confirm the business again/)
+      expect(r.warning).toContain(r.notice)
+      expect(r.warning).toContain('The same VAT number is on')
+      // The stored number's name and date are not compared with another number, and its authorisation is not the new one's.
+      expect(r.match.facts.find((f) => f.id === 'name')).toMatchObject({ hmrc: null, agreement: 'unknown' })
+      expect(r.match.facts.find((f) => f.id === 'authorisation')).toMatchObject({ hmrc: null, agreement: 'unknown' })
+      const all = JSON.stringify(r)
+      expect(all).not.toContain('200000002')
+      expect(all).not.toContain(vatFingerprint('200000002'))
+      expect(snapshot()).toEqual(before)
+    })
+
+    it('says an edit that fits HMRC’s stored record fits, with the number the same however it is typed', () => {
+      const r = edit({ vatNumber: VRN })
+      expect(r).toMatchObject({ vatNumberChanged: false, hmrcRecord: 'fits', notice: null, warning: null })
+      expect(r.match).toMatchObject({ basis: 'name', possibleMatches: [], recommended: { action: 'confirm' } })
+      // The stored record has no date yet, so the match shown on the tab is another one.
+      expect(r.matchKey).not.toBe(previewHmrcIdentity(p.db, staff, { environment, clientId: alder }).matchKey)
+    })
+
+    it('says when an edited name or date no longer fits HMRC’s record, and names a client with the new name', async () => {
+      const cedar = await p.client('Cedar Mills Ltd', {}, [])
+      const renamed = edit({ name: 'Cedar Mills Limited' })
+      expect(renamed).toMatchObject({ vatNumberChanged: false, hmrcRecord: 'differs' })
+      expect(renamed.match.possibleMatches).toEqual([{ clientId: cedar, displayName: expect.stringContaining('Cedar Mills Ltd'), shares: ['name'] }])
+      expect(renamed.match.recommended.action).toBe('correctVatNumber')
+      expect(edit({ vatRegisteredOn: '2018-01-01' })).toMatchObject({ hmrcRecord: 'differs', match: { recommended: { action: 'updateRegistrationDate' } } })
+      p.db.prepare('DELETE FROM vat_customer_info').run()
+      expect(edit().hmrcRecord).toBe('none')
+    })
+
+    it('keeps a member of staff to their own clients, and gives a first VAT number its own notice', async () => {
+      const other = await p.client('Elm Ltd', {}, [])
+      expect(() => previewIdentityChange(p.db, staff, { environment, clientId: other, vatNumber: null, name: 'Elm Ltd', tradingName: null, vatRegisteredOn: null })).toThrow()
+      const first = previewIdentityChange(p.db, partner, { environment, clientId: other, vatNumber: '300000003', name: 'Elm Ltd', tradingName: null, vatRegisteredOn: null })
+      expect(first).toMatchObject({ vatNumberChanged: true, hmrcRecord: 'otherNumber' })
+      expect(first.notice).toMatch(/new to the client/)
+    })
+
+    it('refuses a confirmation after another person changed the record, and takes it for the match as it now stands', async () => {
+      const shown = previewHmrcIdentity(p.db, manager, { environment, clientId: alder })
+      expect(shown.matchKey).toMatch(/^[0-9a-f]{64}$/)
+      // Another person adds a client with the same name meanwhile.
+      await p.client('Alder Bakeries Limited', {}, [])
+      const send = (matchKey: string) => confirmPreviewedIdentity(p.db, manager, { environment, clientId: alder, businessName: 'ALDER BAKERIES LIMITED', registeredOn: '2019-04-01', matchKey, now: NOW })
+      expect(() => send(shown.matchKey)).toThrow(IDENTITY_CHANGED)
+      expect(p.audit('hmrc.confirmIdentity')).toHaveLength(0)
+      const again = previewHmrcIdentity(p.db, manager, { environment, clientId: alder })
+      expect(again.match.possibleMatches).toHaveLength(1)
+      expect(send(again.matchKey).confirmed).toBe(true)
+    })
+
+    it('refuses a suggestion when the identity shown with it is no longer the one the data gives', () => {
+      confirm()
+      const shown = previewHmrcIdentity(p.db, staff, { environment, clientId: alder }).matchKey
+      p.db.prepare(`UPDATE clients SET name = 'Alder Bakehouse Ltd' WHERE id = ?`).run(alder)
+      expect(() => applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatStagger', value: '2', identityKey: shown })).toThrow(IDENTITY_CHANGED)
+      expect(client(alder)).toMatchObject({ vat_stagger: '1' })
+      expect(p.audit('hmrc.applySuggestion')).toHaveLength(0)
+      const now = previewHmrcIdentity(p.db, staff, { environment, clientId: alder }).matchKey
+      applyHmrcSuggestion(p.db, staff, { environment, clientId: alder, now: NOW, id: 'vatStagger', value: '2', identityKey: now })
+      expect(client(alder)).toMatchObject({ vat_stagger: '2' })
     })
   })
 

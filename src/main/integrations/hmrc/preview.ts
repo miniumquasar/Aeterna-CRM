@@ -75,6 +75,26 @@
  *                                          the registration date the person
  *                                          saw; neither is written to the
  *                                          record
+ *   previewIdentityChange(db, actor, i)    the same match for the VAT
+ *                                          number, name, trading name and
+ *                                          registration date a person is
+ *                                          about to save, in place of the
+ *                                          stored ones (the owner's addition
+ *                                          to OD-78; P8.62n): every other
+ *                                          live client the new number or
+ *                                          name matches, whether HMRC's
+ *                                          stored record still fits, the
+ *                                          warning and the recommended
+ *                                          action; a changed VAT number says
+ *                                          the confirmation will be asked
+ *                                          again and the feed stops until
+ *                                          then (§27.1, frozen); writes
+ *                                          nothing
+ *
+ * Every identity preview carries `matchKey`, a key of the match shown.
+ * confirmPreviewedIdentity and applyHmrcSuggestion work the match out again
+ * inside their transaction, against the data as it then stands, and refuse
+ * when the key the person's screen sends back is no longer the match's.
  *
  * The Income Tax status is read from `itsa_status` once migration 1224
  * (P8.71) lands; until then the caller passes the statuses in, and none
@@ -93,7 +113,7 @@ import { conflict, forbidden, invalid, notFound } from '../../ipc/errors'
 import { updateClient } from '../../records/clients/clients'
 import { saveService } from '../../records/clients/services'
 import type { HmrcEnvironment } from './config'
-import { matchHmrcIdentity, type IdentityMatch } from './identity-match'
+import { identityMatchKey, matchHmrcIdentity, type IdentityMatch } from './identity-match'
 import { confirmHmrcIdentity, sharedVatNumber, vatFingerprint, type SharedVatNumber } from './sync/facts'
 import { checkedVatName, knownIdentity } from './vat-check-run'
 
@@ -198,6 +218,8 @@ export interface HmrcIdentityPreview {
   hmrcRegisteredOn: CivilDate | null
   /** What HMRC returned beside the practice's own database: the facts compared, the possible matches, the warning and the recommended action (matchHmrcIdentity()). */
   match: IdentityMatch
+  /** A key of `match` as shown (identityMatchKey()), sent back with a confirmation or an applied suggestion. */
+  matchKey: string
   /** Whether the two names read the same once case, punctuation and 'Limited'/'Ltd' are set aside: a hint, not a check. */
   namesMatch: boolean
   confirmed: boolean
@@ -545,6 +567,8 @@ export interface ApplySuggestionInput extends PreviewInput {
   id: HmrcSuggestionId
   /** The suggestion's `value` as the person saw it. */
   value: string | number | null
+  /** The identity preview's `matchKey` as the person saw it; the change is refused when the match is no longer that one. */
+  identityKey?: string
 }
 
 /**
@@ -558,6 +582,9 @@ export function applyHmrcSuggestion(db: Db, actor: Actor, i: ApplySuggestionInpu
   return db.transaction((): HmrcUpdatePreview => {
     const preview = previewHmrcUpdates(db, actor, i)
     if (!preview.identityConfirmed) throw conflict('Confirm that the business HMRC returns is this client first.')
+    // The identity against the practice's data as it stands now, not as it stood when the suggestion was shown.
+    const identityKey = previewHmrcIdentity(db, actor, i).matchKey
+    if (i.identityKey !== undefined && i.identityKey !== identityKey) throw conflict(IDENTITY_CHANGED)
     const s = preview.suggestions.find((x) => x.id === i.id)
     if (!s || s.action === null || s.value !== i.value) throw conflict('HMRC’s record or the client’s file has changed since this was shown: look at the suggestions again.')
     const clientId = i.clientId
@@ -619,6 +646,9 @@ const nameKey = (name: string): string =>
     .replace(/&/g, 'and')
     .replace(/[^a-z0-9]/g, '')
 
+/** The refusal when the match worked out again at saving is not the one the person was shown. */
+export const IDENTITY_CHANGED = 'The client’s details or HMRC’s record have changed since this was shown: look again before saving.'
+
 export interface IdentityInput {
   environment: HmrcEnvironment
   clientId: number
@@ -648,6 +678,22 @@ function otherLiveClients(db: Db, client: Pick<ClientRow, 'id' | 'vat_number'>):
   }))
 }
 
+/** The match for a client with the names, registration date and VAT number given (the stored ones, or the ones about to be saved). */
+function matchFor(
+  db: Db,
+  environment: HmrcEnvironment,
+  client: Pick<ClientRow, 'id' | 'vat_number'>,
+  v: { names: readonly string[]; vatRegisteredOn: CivilDate | null; hmrc: { registeredOn: CivilDate | null; checkName: string | null; authorisation: string | null }; filerNamed: boolean }
+): IdentityMatch {
+  const known = knownIdentity(db, client.id)
+  return matchHmrcIdentity({
+    record: { names: v.names, vatRegisteredOn: v.vatRegisteredOn, postcode: known.postcode, companiesHouseName: known.companiesHouseName, companiesHousePostcode: known.companiesHousePostcode },
+    hmrc: { ...v.hmrc, checkPostcode: v.hmrc.checkName === null ? null : checkedPostcode(db, environment, client.id) },
+    others: otherLiveClients(db, client),
+    filerNamed: v.filerNamed
+  })
+}
+
 /**
  * What HMRC returned for the client's VAT number beside the practice's own
  * database (07 §27.1; OD-78 (c)). The confirmation is offered to a manager or
@@ -674,17 +720,10 @@ export function previewHmrcIdentity(db: Db, actor: Actor, i: IdentityInput): Hmr
     else if (!roleAtLeast(actor.role, 'manager')) reason = 'Only a manager or partner can confirm the business HMRC returns.'
   }
   const shared = sharedVatNumber(db, client.id)
-  const known = knownIdentity(db, client.id)
-  const match = matchHmrcIdentity({
-    record: {
-      names: known.names,
-      vatRegisteredOn: client.vat_registered_on,
-      postcode: known.postcode,
-      companiesHouseName: known.companiesHouseName,
-      companiesHousePostcode: known.companiesHousePostcode
-    },
-    hmrc: { registeredOn, checkName: name, checkPostcode: name === null ? null : checkedPostcode(db, i.environment, client.id), authorisation: row?.state ?? null },
-    others: otherLiveClients(db, client),
+  const match = matchFor(db, i.environment, client, {
+    names: knownIdentity(db, client.id).names,
+    vatRegisteredOn: client.vat_registered_on,
+    hmrc: { registeredOn, checkName: name, authorisation: row?.state ?? null },
     filerNamed: shared !== null && shared.filer !== null
   })
   return {
@@ -695,6 +734,7 @@ export function previewHmrcIdentity(db: Db, actor: Actor, i: IdentityInput): Hmr
     seenAt: name === null ? null : (info?.last_seen_at ?? null),
     hmrcRegisteredOn: registeredOn,
     match,
+    matchKey: identityMatchKey(match),
     namesMatch: name !== null && nameKey(name) === nameKey(client.name),
     confirmed: confirmedAt !== null,
     confirmedAt,
@@ -709,13 +749,17 @@ export interface ConfirmPreviewedInput extends IdentityInput {
   businessName: string | null
   /** HMRC's registration date as the person was shown it (null when HMRC gave none). Compared whenever it is given. */
   registeredOn?: CivilDate | null
+  /** The preview's `matchKey` as the person saw it; refused when the match is no longer that one. */
+  matchKey?: string
   now: Date
 }
 
 /**
  * Confirms the previewed identity (confirmHmrcIdentity: managers and
  * partners, audited) only when HMRC still returns the name (or none) and the
- * registration date the person was shown. Neither is written to the client's
+ * registration date the person was shown, and, when the key of the match
+ * shown is sent back, the match against the practice's data is still that
+ * one. Neither is written to the client's
  * record, and nothing else about the record changes.
  */
 export function confirmPreviewedIdentity(db: Db, actor: Actor, i: ConfirmPreviewedInput): HmrcIdentityPreview {
@@ -728,7 +772,86 @@ export function confirmPreviewedIdentity(db: Db, actor: Actor, i: ConfirmPreview
     if (preview.hmrcBusinessName !== i.businessName) throw conflict('HMRC now returns a different business name for this VAT number: look at it again before confirming.')
     if (i.registeredOn !== undefined && preview.hmrcRegisteredOn !== i.registeredOn)
       throw conflict('HMRC now returns a different registration date for this VAT number: look at it again before confirming.')
+    // The match was worked out again just now, inside this transaction: another person's edit since it was shown changes its key.
+    if (i.matchKey !== undefined && preview.matchKey !== i.matchKey) throw conflict(IDENTITY_CHANGED)
     confirmHmrcIdentity(db, actor, { environment: i.environment, clientId: i.clientId, now: i.now })
     return previewHmrcIdentity(db, actor, i)
   })()
+}
+
+export interface IdentityChangeInput extends IdentityInput {
+  /** The values a person is about to save, in place of the stored ones. */
+  vatNumber: string | null
+  name: string
+  tradingName: string | null
+  vatRegisteredOn: CivilDate | null
+}
+
+export interface HmrcIdentityChangePreview {
+  clientId: number
+  environment: HmrcEnvironment
+  /** Whether the VAT number about to be saved is another number than the stored one (by its keyed fingerprint, so spacing and 'GB' are no change). */
+  vatNumberChanged: boolean
+  /**
+   * Whether HMRC's stored record for the client (its registration date, and
+   * the Check a UK VAT number name) still fits the edited values: `none`
+   * when HMRC has returned nothing, `otherNumber` when the VAT number is
+   * changing, so what is stored is another number's.
+   */
+  hmrcRecord: 'fits' | 'differs' | 'none' | 'otherNumber'
+  /** The match for the edited values: the facts, every other live client the new number or name matches, the warning and the recommended action. */
+  match: IdentityMatch
+  matchKey: string
+  /** What a changed VAT number does: the confirmation is asked again and the feed stops until then. Null when the number is the same. */
+  notice: string | null
+  /** The notice and the match's warning as one text; null when there is nothing to say. */
+  warning: string | null
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
+
+/**
+ * The identity match for the values a person is about to save, checked
+ * against the practice's data as it stands now (the owner's addition to
+ * OD-78, 10 Nov 2026; 07 §27.1, §28 *A client's VRN or NINO is corrected*).
+ * Writes nothing; the VAT number is never in what it returns.
+ */
+export function previewIdentityChange(db: Db, actor: Actor, i: IdentityChangeInput): HmrcIdentityChangePreview {
+  assertClientAccess(db, actor, i.clientId)
+  const stored = clientRow(db, i.clientId)
+  const edited = { id: stored.id, vat_number: text(i.vatNumber) }
+  const storedFp = vatFingerprint(stored.vat_number)
+  const fp = vatFingerprint(edited.vat_number)
+  const vatNumberChanged = fp !== storedFp
+  // HMRC's stored answers are the stored number's: none of them is compared with another number.
+  const info = vatNumberChanged
+    ? undefined
+    : (db.prepare('SELECT business_name, effective_registration_date FROM vat_customer_info WHERE environment = ? AND client_id = ?').get(i.environment, stored.id) as
+        | { business_name: string | null; effective_registration_date: string | null }
+        | undefined)
+  const others = otherLiveClients(db, edited).filter((o) => o.sameVatNumber)
+  // A filer is named for the number when the clients already holding it have one (a single holder has none to name yet).
+  const filerNamed = vatNumberChanged ? others.some((o) => sharedVatNumber(db, o.id)?.filer != null) : sharedVatNumber(db, stored.id)?.filer != null
+  const match = matchFor(db, i.environment, edited, {
+    names: [text(i.name), text(i.tradingName)].filter((n): n is string => n !== null),
+    vatRegisteredOn: text(i.vatRegisteredOn),
+    hmrc: { registeredOn: info?.effective_registration_date ?? null, checkName: info?.business_name ?? null, authorisation: identityRow(db, i.environment, edited)?.state ?? null },
+    filerNamed
+  })
+  const differs = match.facts.some((f) => (f.id === 'name' || f.id === 'registrationDate') && f.agreement === 'differs')
+  const notice = !vatNumberChanged
+    ? null
+    : storedFp === null
+      ? 'This VAT number is new to the client: you will be asked to confirm the business HMRC returns for it before HMRC’s VAT feed starts.'
+      : 'The VAT number is changing: HMRC’s VAT feed for this client stops and nothing HMRC confirmed is deleted. You will be asked to confirm the business again before the feed starts for the new number.'
+  return {
+    clientId: stored.id,
+    environment: i.environment,
+    vatNumberChanged,
+    hmrcRecord: vatNumberChanged ? 'otherNumber' : info === undefined ? 'none' : differs ? 'differs' : 'fits',
+    match,
+    matchKey: identityMatchKey(match),
+    notice,
+    warning: [notice, match.warning].filter(Boolean).join(' ') || null
+  }
 }
