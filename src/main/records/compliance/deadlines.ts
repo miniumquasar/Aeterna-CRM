@@ -681,6 +681,31 @@ function heldDeadlineIds(db: Db, clientId: number): Set<number> {
   return new Set(rows.map((r) => Number(r.dedupe_key.slice(prefix.length))).filter((id) => Number.isInteger(id) && id > 0))
 }
 
+/**
+ * What a held step would do, as a rejection remembers it (OD-71): its action, the period end it leaves the deadline on
+ * and the date it sets (the due date, or the day it closes the deadline as done).
+ */
+function stepContent(step: DeadlineStep, before: StoredDeadline | undefined): string {
+  const periodEnd = 'periodEnd' in step ? step.periodEnd : (before?.periodEnd ?? '')
+  const date = 'dueDate' in step ? step.dueDate : 'doneOn' in step ? (step.doneOn ?? '') : ''
+  return `${step.action}:${periodEnd}:${date}`
+}
+
+/**
+ * The key of a deadline change a partner rejected (OD-71): the held issue, resolved, renamed by integrations'
+ * rejectHeld() from `hmrc:<clientId>:held:<deadlineId>` to `hmrc:<clientId>:rejected:<deadlineId>:<content>`, the
+ * content being what the issue kept in `field` when it was raised. While that row stands, the same step is neither
+ * applied nor held again; applyFacts renames it `hmrc:<clientId>:lapsed:<issue id>` once the plan no longer has the step.
+ */
+const rejectedIssueKey = (clientId: number, deadlineId: number, content: string): string => `${hmrcIssuePrefix(clientId)}rejected:${deadlineId}:${content}`
+
+/** The deadline changes a partner rejected for the client that still stand: each row's key, with its deadline's id. */
+function rejectedSteps(db: Db, clientId: number): Map<string, number> {
+  const prefix = `${hmrcIssuePrefix(clientId)}rejected:`
+  const rows = db.prepare("SELECT dedupe_key FROM data_issues WHERE substr(dedupe_key, 1, ?) = ? AND status = 'resolved'").all(prefix.length, prefix) as Array<{ dedupe_key: string }>
+  return new Map(rows.map((r) => [r.dedupe_key, Number(r.dedupe_key.slice(prefix.length).split(':')[0])]))
+}
+
 const deadlineWords = (s: Pick<StoredDeadline, 'kind' | 'periodEnd'>): string => `${DEADLINE_KIND_INFO[s.kind].label} for the period ending ${formatCivilDate(s.periodEnd)}`
 
 /** What a held step would do, in words, after the deadline's own name. */
@@ -838,8 +863,10 @@ const RETIRED_SQL = `status = 'not_needed' AND origin = 'generated' AND substr(r
  * client, each as an open data issue `hmrc:<clientId>:held:<deadlineId>`,
  * and every other step, every insert included, applies here; a step on a
  * deadline whose change is already held is not carried out again until a
- * partner accepts (a run with `ctx.whole`) or rejects it. A plan a person
- * has previewed (`ctx.whole`) applies whole. A held plan from a trigger
+ * partner accepts (a run with `ctx.whole`) or rejects it. A step a partner
+ * rejected is neither applied nor held again, whatever the trigger, until
+ * the plan no longer has it (HMRC's answer or the record changed; OD-71).
+ * A plan a person has previewed (`ctx.whole`) applies whole. A held plan from a trigger
  * that is not the sync goes to the registered recorders (the ledger). The
  * plan's flags are raised and resolved with the prefix `hmrc:<clientId>:`,
  * and kept as they are while the feed is frozen. Clients HMRC does not feed
@@ -878,15 +905,28 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
   const holdNow = new Set<number>()
   if (hmrc && hmrc.breaker.held && !ctx.whole) for (const i of hmrc.breaker.counted) holdNow.add(i)
   const stillHeld = (step: DeadlineStep): boolean => !ctx.whole && step.action !== 'insert' && heldBefore.has(step.id)
+  // A step a partner rejected is not carried out or asked again while the plan still has it (OD-71).
+  const rejected = hmrc ? rejectedSteps(db, client.id) : new Map<string, number>()
+  const rejectedNow = new Set<number>()
+  const standing = new Set<string>()
+  if (rejected.size && !ctx.whole) {
+    plan.steps.forEach((step, i) => {
+      if (step.action === 'insert') return
+      const key = rejectedIssueKey(client.id, step.id, stepContent(step, byId.get(step.id)))
+      if (!rejected.has(key)) return
+      rejectedNow.add(i)
+      standing.add(key)
+    })
+  }
   const skipped = new Set<number>()
   plan.steps.forEach((step, i) => {
-    if (!holdNow.has(i) && !stillHeld(step)) return
+    if (!holdNow.has(i) && !stillHeld(step) && !rejectedNow.has(i)) return
     skipped.add(i)
     uncount(result, step, step.action === 'insert' ? undefined : byId.get(step.id))
   })
   const newlyHeld = [...holdNow].filter((i) => {
     const step = plan.steps[i]
-    return step.action !== 'insert' && !heldBefore.has(step.id)
+    return step.action !== 'insert' && !heldBefore.has(step.id) && !rejectedNow.has(i)
   })
 
   const at = ctx.now.toISOString()
@@ -1041,10 +1081,21 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
           detail: `${words}. Held because ${why}.`,
           clientId: client.id,
           entity: 'deadline',
-          entityId: step.id
+          entityId: step.id,
+          // What a rejection remembers the step by (OD-71), not a field of the client's record.
+          field: stepContent(step, before)
         },
         ctx.now
       )
+    }
+    // A rejection lapses once the plan no longer has its step (HMRC's answer or the record changed), or the plan applied
+    // whole; one on a frozen feed's deadline is kept as it is, like the feed's flags.
+    const frozen = new Set<DeadlineKind>(hmrc.frozenKinds)
+    const lapse = db.prepare("UPDATE data_issues SET dedupe_key = ? || id, updated_at = ? WHERE dedupe_key = ? AND status = 'resolved'")
+    for (const [key, deadlineId] of rejected) {
+      const row = byId.get(deadlineId)
+      if (standing.has(key) || (row && frozen.has(row.kind))) continue
+      lapse.run(`${hmrcIssuePrefix(client.id)}lapsed:`, at, key)
     }
     const stillOpen = new Set([...heldBefore].filter((id) => !(ctx.whole && applied.has(id))))
     for (const i of newlyHeld) {
@@ -1063,10 +1114,11 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
   if (applied.size === 0 && !plan.steps.some((s, i) => s.action === 'insert' && !skipped.has(i)) && newlyHeld.length === 0) return result
   if (plan.audit) {
     const { summary, ...after } = plan.audit
-    const waiting = skipped.size - newlyHeld.length
+    const waiting = skipped.size - newlyHeld.length - rejectedNow.size
     const heldWords = [
       newlyHeld.length ? `; held ${newlyHeld.length} of these changes for a partner to accept or reject (${hmrc?.breaker.why ?? 'the breaker'})` : '',
-      waiting > 0 ? `; ${waiting} of these changes still held for a partner from an earlier check` : ''
+      waiting > 0 ? `; ${waiting} of these changes still held for a partner from an earlier check` : '',
+      rejectedNow.size ? `; ${rejectedNow.size} of these changes left out because a partner rejected them` : ''
     ].join('')
     recordChange(
       db,
@@ -1077,7 +1129,11 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
         entityId: client.id,
         clientId: client.id,
         summary: `Worked out ${client.name}’s deadlines again: ${summary}${heldWords}`,
-        after: skipped.size ? { ...after, held: skipped.size } : after
+        after: {
+          ...after,
+          ...(skipped.size > rejectedNow.size ? { held: skipped.size - rejectedNow.size } : {}),
+          ...(rejectedNow.size ? { rejected: rejectedNow.size } : {})
+        }
       },
       ctx.now
     )

@@ -369,13 +369,13 @@ const heldSnapshots = (db: Db, environment: HmrcEnvironment, clientId: number | 
     .all(...(clientId === null ? [environment] : [environment, clientId])) as HeldSnapshot[]
 
 /** The open issues of the deadline changes the per-client breaker held for these clients (all when null). */
-function heldSteps(db: Db, clientId: number | null): Array<{ key: string; clientId: number; deadlineId: number; detail: string | null }> {
+function heldSteps(db: Db, clientId: number | null): Array<{ key: string; clientId: number; deadlineId: number; detail: string | null; content: string | null }> {
   const rows = db
     .prepare(
-      `SELECT dedupe_key AS key, client_id AS clientId, detail FROM data_issues
+      `SELECT dedupe_key AS key, client_id AS clientId, detail, field AS content FROM data_issues
        WHERE kind = 'hmrc_change_held' AND status IN ('open', 'in_progress') ${clientId === null ? '' : 'AND client_id = ?'} ORDER BY client_id, id`
     )
-    .all(...(clientId === null ? [] : [clientId])) as Array<{ key: string; clientId: number; detail: string | null }>
+    .all(...(clientId === null ? [] : [clientId])) as Array<{ key: string; clientId: number; detail: string | null; content: string | null }>
   return rows
     .map((r) => ({ ...r, deadlineId: Number(r.key.slice(`${hmrcIssuePrefix(r.clientId)}held:`.length)) }))
     .filter((r) => r.key === heldIssueKey(r.clientId, r.deadlineId))
@@ -449,7 +449,9 @@ export function acceptHeld(
 
 /**
  * A partner rejects a client's held changes: its held snapshots are rejected
- * and its held deadline changes dropped; its deadlines stay as they are.
+ * and its held deadline changes dropped; its deadlines stay as they are,
+ * and the same changes are not held again until HMRC's answer or the record
+ * changes (OD-71).
  */
 export function rejectHeld(
   db: Db,
@@ -469,7 +471,13 @@ export function rejectHeld(
     const reject = db.prepare(`UPDATE hmrc_snapshots SET state = 'rejected', reject_reason = ?, decided_at = max(fetched_at, ?) WHERE id = ? AND state = 'held'`)
     let rejected = 0
     for (const s of snaps) rejected += reject.run(reason, i.now.toISOString(), s.id).changes
-    for (const s of steps) resolveIssue(db, s.key, actor.id, i.now)
+    // A rejected step is remembered by its content (OD-71): its resolved issue takes the key compliance's applyFacts
+    // reads, `hmrc:<clientId>:rejected:<deadlineId>:<content>`, and the same step is not held again while it stands.
+    const remember = db.prepare("UPDATE OR REPLACE data_issues SET dedupe_key = ? WHERE dedupe_key = ? AND status = 'resolved'")
+    for (const s of steps) {
+      resolveIssue(db, s.key, actor.id, i.now)
+      if (s.content) remember.run(`${hmrcIssuePrefix(s.clientId)}rejected:${s.deadlineId}:${s.content}`, s.key)
+    }
     recordChange(
       db,
       actor,
