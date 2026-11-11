@@ -2,7 +2,8 @@
 /**
  * Refuses files that must never be committed (CLAUDE.md "Secrets and client
  * data"): the database key file, the vendor's licence signing key and its
- * folder, the master workbook, and a printed recovery or vault sheet.
+ * folder, the master workbook, and a printed recovery or vault sheet (saved by
+ * the app as a PDF, whose text is compressed glyph codes, so any PDF is refused).
  *
  *   node scripts/secret-scan.mjs          staged files (as staged, from the index)
  *   node scripts/secret-scan.mjs --all    every tracked file (as in the working tree)
@@ -33,6 +34,7 @@ function reasonToRefuse(path, content) {
   if (basename(p) === 'database-key.json') return 'the database key file'
   if (p.split('/').includes('.aeterna-licensing')) return 'a file from the licence signing key folder'
   if (WORKBOOK.has(extname(p).toLowerCase())) return 'a spreadsheet (the master workbook is never committed)'
+  if (extname(p).toLowerCase() === '.pdf') return 'a PDF (the recovery and vault sheets are saved as PDFs)'
   if (p === DEVELOPMENT_KEY) return null
   if (extname(p).toLowerCase() === '.json') {
     let json
