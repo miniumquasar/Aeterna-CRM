@@ -18,11 +18,10 @@
  * stand-ins: a dialog is cancelled, and anything that would leave this PC is
  * refused before it connects.
  *
- * The channels that fail today are listed in EXCEPTIONS (P2.2). The list may
- * only shrink (docs/06_Plan.md, rule 8): P2.3 empties it, a domain at a time,
- * with the helpers in src/main/ipc/input.ts. A channel that starts passing
- * must be taken out, with EXCEPTIONS_BASELINE lowered in the same commit; a
- * new channel must pass from the start.
+ * EXCEPTIONS listed the channels that failed when this test was written
+ * (P2.2); P2.3 emptied it, and it stays empty (docs/06_Plan.md, rule 8): a
+ * new channel must pass from the start, with the helpers in
+ * src/main/ipc/input.ts.
  */
 import { mkdtempSync, rmSync } from 'node:fs'
 import net from 'node:net'
@@ -51,13 +50,10 @@ import { createTestIpc, registerAllForTest } from '../helpers/ipc'
  * The channels that answer some malformed input with `internal` (or throw)
  * today, in the contract's order. It may only shrink.
  */
-const EXCEPTIONS: readonly Channel[] = [
-  'firm.update', // a field that isn’t text: checkFirmField trims it
-  'billing.saveSettings' // a prefix that isn’t text: prefixProblem trims it
-]
+const EXCEPTIONS: readonly Channel[] = []
 
 /** EXCEPTIONS' length. Lower it in the commit that shortens the list; never raise it. */
-const EXCEPTIONS_BASELINE = 2
+const EXCEPTIONS_BASELINE = 0
 
 /** The longest one call may take before it counts as hung. */
 const CALL_TIMEOUT_MS = 10_000

@@ -12,7 +12,7 @@ import { requireRole } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { getSetting, setSetting } from '../../db/settings'
 import { invalid } from '../../ipc/errors'
-import { oneOf, optionalInteger, record } from '../../ipc/input'
+import { oneOf, optionalInteger, optionalText, record } from '../../ipc/input'
 import { has } from './common'
 
 const GROUP = 'billing'
@@ -110,14 +110,16 @@ export function saveBillingSettings(db: Db, actor: Actor, req: BillingSettingsIn
   const before = readBillingSettings(db)
   const next = { ...before }
   if (has(body, 'invoicePrefix')) {
-    const problem = prefixProblem(body.invoicePrefix as string)
-    if (problem) throw invalid(problem, 'invoicePrefix')
-    next.invoicePrefix = (body.invoicePrefix as string).trim()
+    const prefix = optionalText(body.invoicePrefix, 'invoicePrefix', 'The invoice prefix')
+    const problem = prefixProblem(prefix)
+    if (prefix === null || problem) throw invalid(problem ?? 'Enter a prefix, like INV-.', 'invoicePrefix')
+    next.invoicePrefix = prefix
   }
   if (has(body, 'creditNotePrefix')) {
-    const problem = prefixProblem(body.creditNotePrefix as string)
-    if (problem) throw invalid(problem, 'creditNotePrefix')
-    next.creditNotePrefix = (body.creditNotePrefix as string).trim()
+    const prefix = optionalText(body.creditNotePrefix, 'creditNotePrefix', 'The credit note prefix')
+    const problem = prefixProblem(prefix)
+    if (prefix === null || problem) throw invalid(problem ?? 'Enter a prefix, like INV-.', 'creditNotePrefix')
+    next.creditNotePrefix = prefix
   }
   if (next.invoicePrefix.toLowerCase() === next.creditNotePrefix.toLowerCase()) throw invalid('Give credit notes a different prefix from invoices, so their numbers never clash.', 'creditNotePrefix')
   if (has(body, 'nextInvoiceNumber')) next.nextInvoiceNumber = nextNumberOf(body.nextInvoiceNumber, 'nextInvoiceNumber', 'The next invoice number', highestSequence(db, 'invoice'))
