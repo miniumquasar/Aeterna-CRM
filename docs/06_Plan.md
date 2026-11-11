@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 275 of 295 done |
-| **All** | | **414 of 896 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 276 of 295 done |
+| **All** | | **415 of 896 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 378 (372 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 378 (373 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -8945,7 +8945,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `docs(trd): bring 04 in line with the HMRC, second-factor and Companies House code`
   - Note: Brought 04_TRD in line with the code: 9.13 and 10.1 markers current, four sealed contexts in 9.4, TOTP step in 8.2 with summary and coverage row, OD-66 cadence in 6. Documents only.
 
-- [ ] P8.105d Bring the PRD in line with the second factor, the HMRC channels and OD-66
+- [x] P8.105d Bring the PRD in line with the second factor, the HMRC channels and OD-66 — eb975ea
   - Why: pass 142 (the clean-slate review since pass 46). In `docs/01_PRD.md`: GAP-06 (`:208`) still says "Username and password only; no second factor … (no TOTP … code in `src/`)" and the §7 non-goals row (`:666`) "Username and password only (GAP-06)", although P8.95 to P8.95j and P8.95e are built and OD-33 (b) says sign-in TOTP closes GAP-06 (its target text still asks for a factor "at minimum for vault, restore and people management"); the GAP summary rows (`:746`, `:758`) read as planned; §3.2 says "None of these channels exists yet" under "Channels (target)", its re-auth paragraph lists only five actions, and it has no row for the second factor; the HMRC block (`:448`) says "Nothing below is built" over an all-*Target* list that includes the built Income Tax read-only bullet (US-HMRC-09); US-INT-02 (`:436`) says "checked daily"; and `:472` says "a held client or run changes nothing".
   - Files: `docs/01_PRD.md` — documentation only
   - Depends on: none
@@ -8953,6 +8953,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `git diff --name-only` lists only this document
   - Branch: `fix/review-142-docs`
   - Commit: `docs(prd): bring the PRD in line with the second factor, the HMRC channels and OD-66`
+  - Note: Documents only: the PRD now closes GAP-06 and GAP-21, lists every re-authenticated action and the second-factor rows, marks built HMRC bullets current, and gives OD-66's cadence and P8.105a's held rule. Gates not run (documents only).
 
 - [ ] P8.105e Describe the watch screen and the second-factor channels in 02_AppFlow
   - Why: pass 142 (the clean-slate review since pass 46). In `docs/02_AppFlow.md`: §9 (`:495`) says managers and partners see 15 entries, where `routes.ts` gives them 16 with `companiesHouseWatch`, and §9's diagram has no watch screen or its entry points; §10's row (`:578`) reads params "—" and "Changes and Not found come with P6.15", though the screen reads `params.tab` and P6.15 is done; there is no §11 entry for the screen, and §11.14's and §12's transitions omit it; the §11.24/§12 `account` row (`:922`) lists only `account.get`, `changePassword` and `setIdle`, without the four second-factor channels, and the `people` row lacks `people.turnOffSecondFactor`. P6.32 waits for OD-28, so the watch screen's part is taken here instead.
