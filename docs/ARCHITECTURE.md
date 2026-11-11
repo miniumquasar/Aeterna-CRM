@@ -242,12 +242,11 @@ system's; the page leaves room for them with `env(titlebar-area-*)`. macOS keeps
   `src/main/security/field-crypto.ts` (AES-256-GCM, key derived from the database key with
   HKDF), stored as `v1:<base64>`, in columns named `*_enc`.
 
-### Core tables — `0001_core.ts`
+### Tables — `docs/05_Schema.md` §6
 
-`app_meta`, `firm` (one row), `settings` (`group`, `key`, JSON `value`), `users`, `sessions`,
-`invites`, `sign_in_events`, `clients`, `client_services`, `client_contacts`, `audit_log`,
-`data_issues`, `notifications`. Their columns are defined in that file; read it before writing
-SQL against them. `clients.id` is the key every client-linked table references
+The tables, their columns, keys and indexes are described in `docs/05_Schema.md` §6, which
+`tests/docs/schema-doc.test.ts` keeps in step with the generated `src/main/db/schema.generated.ts`;
+read it before writing SQL. `clients.id` is the key every client-linked table references
 (`client_id INTEGER NOT NULL REFERENCES clients(id)`); `clients.code` (`CL0001`) is the
 human-facing code, changeable but never empty.
 
