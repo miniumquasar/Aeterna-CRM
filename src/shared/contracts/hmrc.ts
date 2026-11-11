@@ -96,8 +96,11 @@
  * `hmrcSync.*`, the client file's part (P8.62a; 07 §27.1, §27.3, §30.2,
  * §30.7, OD-36, OD-40, OD-49): `identity` shows the business name HMRC
  * returns for the client's VAT number beside the record, and
- * `confirmIdentity` confirms it is this client, only for the name the person
- * was shown, and never writes the name to the record; `chooseVatFiler` names
+ * `confirmIdentity` confirms it is this client, only for the name (or none)
+ * and the registration date the person was shown, and never writes either to
+ * the record; with them go the facts compared, a warning, the possible
+ * matches in the practice's own database and one recommended action
+ * (OD-78 (c)); `chooseVatFiler` names
  * the client that files for a VAT number more than one live client holds
  * (the others are flagged as VAT group members). Confirming and choosing are
  * a manager's or a partner's. `suggestions` previews what HMRC's record
@@ -1226,6 +1229,63 @@ export interface HmrcClientIdentity {
    * Never the VRN.
    */
   shared?: HmrcSharedVatNumber | null
+  /**
+   * What HMRC returned beside the practice's own database (07 §27.1, §30.2;
+   * OD-78 (c)). `hmrcSync.identity` and `hmrcSync.confirmIdentity` always send
+   * the fields below; they are optional only so an identity drawn before they
+   * existed still reads. None holds the VAT number.
+   *
+   * What the confirmation rests on: the name Check a UK VAT number returned
+   * (`name`), or, HMRC's VAT record having no name, its registration date and
+   * the client's authorisation (`facts`).
+   */
+  basis?: HmrcIdentityBasis
+  /** HMRC's effective registration date as shown; sent back with the confirmation. Null when HMRC gave none. */
+  hmrcRegisteredOn?: string | null
+  /** Each fact compared, the record beside HMRC, in main's words. */
+  facts?: HmrcIdentityFact[]
+  /** What the person should know before deciding; null when a name was given and everything agrees. Never blocks the confirmation. */
+  warning?: string | null
+  /** The other live clients that may be the same business, only those this person may open. */
+  possibleMatches?: HmrcIdentityPossibleMatch[]
+  /** How many more there are that this person may not open: counted, never named. */
+  otherPossibleMatches?: number
+  /** The one action main recommends, and its sentence. */
+  recommended?: HmrcIdentityRecommendation
+}
+
+export type HmrcIdentityBasis = 'name' | 'facts'
+export type HmrcIdentityAgreement = 'match' | 'differs' | 'unknown'
+export type HmrcIdentityFactId = 'name' | 'registrationDate' | 'postcode' | 'authorisation'
+export type HmrcIdentityShare = 'vatNumber' | 'name' | 'hmrcName' | 'registrationDate'
+export type HmrcIdentityAction = 'confirm' | 'checkWithHmrc' | 'correctVatNumber' | 'chooseFiler' | 'updateRegistrationDate'
+
+/** One fact about the business: what the record says, what HMRC says, and whether they agree. */
+export interface HmrcIdentityFact {
+  id: HmrcIdentityFactId
+  /** 'Registration date'. */
+  label: string
+  /** The record's value in words; null when the record has none. */
+  record: string | null
+  /** HMRC's value in words; null when HMRC gave none. */
+  hmrc: string | null
+  agreement: HmrcIdentityAgreement
+}
+
+/** Another live client that may be the same business, and what it shares with this one. */
+export interface HmrcIdentityPossibleMatch {
+  id: number
+  /** 'Alder Group Holdings Ltd (ALD002)'. */
+  name: string
+  shares: HmrcIdentityShare[]
+  /** What is shared, in words: 'The same VAT number and the same name'. */
+  sharesText: string
+}
+
+export interface HmrcIdentityRecommendation {
+  action: HmrcIdentityAction
+  /** 'Check the VAT number with HMRC (Check a UK VAT number) to see the name HMRC holds before confirming.' */
+  sentence: string
 }
 
 /** A live client that holds a VAT number another live client holds too. */
@@ -1249,8 +1309,14 @@ export interface HmrcSharedVatNumber {
 
 export interface HmrcConfirmIdentityInput {
   clientId: number
-  /** The business name the person was shown; refused if HMRC now returns another. */
-  businessName: string
+  /** The business name the person was shown, or null when HMRC gave none; refused if HMRC now returns another. */
+  businessName: string | null
+  /**
+   * HMRC's registration date as the person was shown it (`hmrcRegisteredOn`),
+   * or null when HMRC gave none; refused if HMRC now returns another. It must
+   * be sent when there is no name, because then it is what was shown.
+   */
+  registeredOn?: string | null
 }
 
 /** Names the client that files for a VAT number more than one live client holds (OD-49). */
