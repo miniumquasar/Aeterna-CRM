@@ -6,8 +6,9 @@ and follow it exactly; where it is silent, follow the code that already exists.
 AETERNA CRM is an offline Electron desktop app for UK accounting practices: clients,
 Companies House and HMRC compliance, deadlines, AML, work and billing, communications,
 references and a credential vault, with a per-firm yearly licence. Everything stays on the
-PC. The product decisions are in `docs/DOMAINS.md` (what each part must do) and
-`recovered-from-claude-chat/RELEASE_PLAN.md` (the release plan this build follows).
+PC. The specification is `docs/01_PRD.md` to `docs/06_Plan.md` (product, app flow, UI, technical
+requirements, schema and the build plan); where this file disagrees with them, they win.
+`docs/DOMAINS.md` says which domain owns which files.
 
 Logic from the earlier build survives in `recovered-from-claude-chat/project/` and
 `recovered-from-claude-chat/early-bundles/` (see that folder's `MANIFEST.md` for how far each
@@ -191,9 +192,9 @@ shows a plain-language error window with the log path and does not continue:
 
 The window: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webSecurity`
 on, a strict CSP in `index.html`, navigation and new windows blocked, external links opened
-only for an allow-list (gov.uk, companieshouse.gov.uk, find-and-update.company-information…,
-ollama.com, Microsoft's sign-in page for the optional Microsoft 365 email setting, `mailto:`,
-`https://wa.me/`). Only the exact app page (`index.html` with any `#route`) counts as the app, for
+only for the allow-list in `src/main/app/external-links.ts` (`https:` hosts `gov.uk`, `ollama.com`,
+`bitopi.co.uk` and `login.microsoftonline.com`, each with its subdomains, so Companies House's
+`*.gov.uk` sites are covered; `https://wa.me/`; and `mailto:`). Only the exact app page (`index.html` with any `#route`) counts as the app, for
 navigation and for IPC. Every other webContents (a print window, the start-up error window) refuses
 pop-ups and navigation. A page that crashes is reloaded, at most three times a minute.
 `backgroundColor` matches the saved theme so there is no white flash. No developer tools or Reload
@@ -231,7 +232,7 @@ system's; the page leaves room for them with `env(titlebar-area-*)`. macOS keeps
 - Number ranges, one per domain (see `docs/DOMAINS.md`): `0001` core, `0100` auth, `0200`
   licence, `0300` backup and system, `0400` clients, `0500` compliance, `0600` work and
   billing, `0700` AML and issues, `0800` communications and documents, `0900` references and
-  vault, `1000` import, `1100` insights, `1200` integrations: Companies House, the assistant and HMRC. A domain's tables may
+  vault, `1000` import, `1100` insights, `1150` analytics, `1200` integrations: Companies House, the assistant and HMRC. A domain's tables may
   reference core tables and lower-numbered domains only.
 - Money is whole pence, `INTEGER`, columns named `*_pence`. Dates are `TEXT`: civil dates
   `YYYY-MM-DD`, instants ISO 8601 UTC. Booleans are `INTEGER` 0/1. Rows carry
@@ -295,7 +296,7 @@ components/ui/  the glass design system (below)
 components/layout/  AppShell, Sidebar, TitleBar, CommandPalette (Ctrl+K), NotificationBell slot
 navigation/     routes.ts (every route, pre-wired), nav.ts (sidebar groups), router store
 screens/<area>/ one folder per area
-stores/         zustand stores (session, router, preferences)
+stores/         app-wide zustand stores (session, router); a screen's own store sits beside it
 demo/           browser demo backend (no Electron)
 styles/         index.css (tokens), glass.css
 ```
@@ -333,7 +334,8 @@ Tailwind colours read those variables (`rgb(var(--accent) / <alpha-value>)`), so
 hard-codes a colour. Each palette defines, for day and night: backdrop gradient, glass surface
 and border, text levels, accent and accent-2, semantic colours, focus ring, and a validated
 categorical chart palette. Settings → Appearance changes mode, colour theme, effects level
-(Full / Balanced / Lite — Lite turns off blur for modest PCs), reduce motion and reduce
+(Full / Balanced / Lite — Lite lowers the blur to 10px and turns off grain for modest PCs; blur is off
+only under Reduce transparency), reduce motion and reduce
 transparency; the choice is saved for the user on this PC.
 
 ### Copy and UX rules
