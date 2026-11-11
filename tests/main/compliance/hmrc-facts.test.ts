@@ -19,7 +19,7 @@ import {
   type HeldDeadlinePlan
 } from '@main/records/compliance'
 import { DEADLINE_RULES_VERSION, type HmrcFeed, type HmrcItsaFeed, type HmrcItsaObligation, type HmrcObligation } from '@shared/domain/deadlines'
-import { WITHDRAWN_REASON } from '@shared/domain/deadline-plan'
+import { WITHDRAWN_SUFFIX } from '@shared/domain/deadline-plan'
 import { NOW, partner, practice, staff, type Practice } from './helpers'
 
 const V = DEADLINE_RULES_VERSION
@@ -735,7 +735,7 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
   })
 
   describe('the breaker, for every trigger (07 §27.1, §28)', () => {
-    it('holds 30 of 40 clients whose obligations list came back empty, flags nothing withdrawn, and the six-hourly check afterwards changes nothing; a partner accepting keeps the rows as not needed (P8.65k)', async () => {
+    it('holds 30 of 40 clients whose obligations list came back empty, flags nothing withdrawn, and the six-hourly check afterwards changes nothing; a partner accepting keeps the rows open, to be flagged withdrawn (P8.65k, OD-80)', async () => {
       const ids = [alder]
       for (let i = 1; i < 40; i += 1) ids.push(await p.client(`Client ${String(i).padStart(2, '0')} Ltd`, { ...ALDER, companyNumber: `1${String(i).padStart(7, '0')}` }, ['vat']))
       for (const id of ids) feeds.set(id, feed(ALDER_2026))
@@ -762,12 +762,30 @@ describe('applyFacts and HMRC’s facts (07 §27.4)', () => {
       expect(audits()).toBe(audited)
       for (const id of empty) expect(openFlags(id).map(([kind]) => kind)).toEqual(['hmrc_change_held', 'hmrc_change_held'])
 
-      // A partner accepts one client's held look: its open HMRC rows are kept as not needed, never deleted, and nothing is flagged.
+      // A partner accepts one client's held look (OD-80; 07 §27.4): its HMRC rows stay open, none not needed and none deleted,
+      // each basis saying HMRC no longer lists the period, and the held changes are settled.
       const kept = openHmrc(alder).map((r) => r.id)
+      const basis = (id: number): string => (p.db.prepare('SELECT basis FROM deadlines WHERE id = ?').get(id) as { basis: string }).basis
+      const own = kept.map(basis)
       run(alder, 'sync', true)
-      expect(vat(alder).filter((r) => kept.includes(r.id)).map((r) => [r.status, r.rule, r.not_needed_reason])).toEqual(
-        kept.map(() => ['not_needed', `retired:${HMRC_RULE}`, WITHDRAWN_REASON])
-      )
+      expect(openHmrc(alder).map((r) => r.id)).toEqual(kept)
+      expect(vat(alder).filter((r) => kept.includes(r.id)).map((r) => [r.status, r.rule, r.not_needed_reason])).toEqual(kept.map(() => ['open', HMRC_RULE, null]))
+      expect(kept.map(basis)).toEqual(own.map((b) => `${b}${WITHDRAWN_SUFFIX}`))
+      expect(openFlags(alder).filter(([kind]) => kind === 'hmrc_change_held')).toEqual([])
+
+      // The check afterwards flags each one withdrawn, as an unheld plan flags one, and holds nothing again; a second changes nothing.
+      const accepted = snapshot()
+      run(alder)
+      expect(openFlags(alder)).toEqual(kept.map((id) => ['hmrc_obligation_withdrawn', 'warning', id]))
+      const flagged = issues(alder)
+      run(alder)
+      expect(snapshot()).toEqual(accepted)
+      expect(issues(alder)).toEqual(flagged)
+
+      // HMRC lists the periods again: each row's own basis comes back and the flags are resolved.
+      feeds.set(alder, feed(ALDER_2026))
+      run(alder)
+      expect(kept.map(basis)).toEqual(own)
       expect(openFlags(alder)).toEqual([])
     })
 
