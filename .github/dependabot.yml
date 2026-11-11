@@ -1,0 +1,38 @@
+# Dependency update bot (P1.13, GAP-TRD-04).
+# Weekly PRs for npm and GitHub Actions. Electron major versions come in
+# their own PR, apart from the grouped minor and patch updates, because a
+# major Electron upgrade needs its own native-module rebuild and smoke run.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      electron-major:
+        patterns:
+          - electron
+        update-types:
+          - major
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns:
+          - "*"
