@@ -15,8 +15,9 @@
  *   if (s.state === 'ready') s.cancel(s.rows[0])
  *
  * The VRN and NINO are never held here: de-authorising reads the VRN from
- * the client record, or reveals the NINO, just before the call, and keeps
- * neither.
+ * the client record just before the call and doesn't keep it, and for
+ * Income Tax names only the client, whose NINO main reads from the record
+ * (07 §27.3): it is never revealed to this window for that.
  */
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -38,7 +39,7 @@ import {
 import { explainHmrcError, isKnownHmrcErrorCode } from '@shared/domain/hmrc/errors'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { confirmAction, toast } from '@renderer/components/ui'
-import { ApiCallError, call, errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { ApiCallError, errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 
@@ -281,14 +282,13 @@ export function useClientHmrc(clientId: number): ClientHmrcState {
     }
   }
 
-  /** The identifier HMRC ends the authorisation for: the VRN from the record, or the NINO revealed. */
-  const deauthoriseInput = async (row: HmrcServiceRow, connectionId: number): Promise<HmrcDeauthoriseInput | string> => {
+  /** What De-authorise sends: the VRN from the record, or, for Income Tax, only the client, whose NINO main reads itself. */
+  const deauthoriseInput = (row: HmrcServiceRow, connectionId: number): HmrcDeauthoriseInput | string => {
     if (row.service === 'MTD-VAT') {
       const vrn = client.data.vatNumber
       return vrn ? { service: 'MTD-VAT', vrn, clientId, connectionId } : 'The client record has no VAT number. Add it to the record, then try again.'
     }
-    const nino = await call('clients.reveal', { kind: 'client', id: clientId, field: 'nino' })
-    return nino.value ? { service: 'MTD-IT', nino: nino.value, agentType: row.agentType ?? 'main', clientId, connectionId } : 'The client record has no National Insurance number. Add it to the record, then try again.'
+    return { service: 'MTD-IT', agentType: row.agentType ?? 'main', clientId, connectionId }
   }
 
   const deauthorise = async (row: HmrcServiceRow): Promise<void> => {
@@ -304,7 +304,7 @@ export function useClientHmrc(clientId: number): ClientHmrcState {
     if (!ok) return
     setDeauthorisingService(row.service)
     try {
-      const input = await deauthoriseInput(row, connection.id)
+      const input = deauthoriseInput(row, connection.id)
       if (typeof input === 'string') {
         toast.error('The practice couldn’t be de-authorised', { description: input })
         return
