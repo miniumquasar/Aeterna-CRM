@@ -8957,6 +8957,15 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `feat/od-74-itsa-identity`
   - Commit: `feat(integrations): ask for an identity confirmation before the Income Tax feed starts`
 
+- [ ] P8.83ba Confirm the identity in the Income Tax sync suite's fed client
+  - Why: OD-74 (b); split from P8.83b under rule 2 (its three files were `sync/facts.ts`, `preview.ts` and `preview.test.ts`), whose Acceptance leaves the suites that feed Income Tax without confirming to lettered tasks. `itsa-sync.test.ts`'s `fedItsaClient` made its relationship on the NINO's fingerprint alone, so five of its feed tests would fail once P8.83b lands.
+  - Files: `tests/main/integrations/hmrc/itsa-sync.test.ts`
+  - Depends on: OD-74, P8.81a
+  - Acceptance: `fedItsaClient` gives its `MTD-IT` relationship a person's confirmation for the NINO it holds (the time; migration 1231's trigger keeps the fingerprint with it), and no assertion is weakened or removed. The suite passes before P8.83b's change and after it, so this is committed first and every commit on the branch passes its gate.
+  - Verify: `npm test -- tests/main/integrations/hmrc/itsa-sync.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
+  - Branch: `feat/od-74-itsa-identity`
+  - Commit: `test(integrations): confirm the identity of the Income Tax sync suite's fed client`
+
 - [ ] P8.83c Send the Income Tax identity over `hmrcSync.identity` and `confirmIdentity`
   - Why: OD-74 (b); 07 §30.2, §30.7.
   - Files: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/handlers.test.ts`

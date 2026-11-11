@@ -987,15 +987,19 @@ describe("HMRC’s Income Tax facts feed the deadlines (P8.81a; 07 §27.1, §27.
   const ninoFp = (nino: string): string =>
     fingerprintField(nino, FINGERPRINT_CONTEXT["MTD-IT"]);
 
-  /** A sole trader on MTD for Income Tax, its relationship made with the NINO it has (the real fingerprint), every client fed. */
+  /**
+   * A sole trader on MTD for Income Tax, its relationship made with the NINO it has (the real fingerprint)
+   * and a person's confirmation that HMRC's person for it is this client (OD-74 (b), P8.83b: migration
+   * 1231's trigger keeps the confirmation's fingerprint with its time), every client fed.
+   */
   function fedItsaClient(
     agentType: "main" | "supporting" | null,
     code = "IT101",
   ): { clientId: number; relationshipId: number } {
     const c = addItsaClient(agentType, code);
     db.prepare(
-      "UPDATE hmrc_relationships SET identifier_fp = ? WHERE id = ?",
-    ).run(ninoFp(NINO), c.relationshipId);
+      "UPDATE hmrc_relationships SET identifier_fp = ?, identity_confirmed_at = ? WHERE id = ?",
+    ).run(ninoFp(NINO), now().toISOString(), c.relationshipId);
     db.prepare(
       "INSERT INTO client_services (client_id, service, frequency) VALUES (?, 'mtd_income_tax', 'quarterly')",
     ).run(c.clientId);
