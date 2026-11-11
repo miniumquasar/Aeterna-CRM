@@ -85,6 +85,14 @@
  *               (07 §27.3). The NINO is never returned, only whether the
  *               record holds one.
  *
+ *   draft       saveDraft (P8.45h; OD-68 (a), 07 §30.3) keeps a period's
+ *               prepared figures and the client's approval, as far as each
+ *               is entered, in the encrypted database, and returnForm brings
+ *               each open period's draft back with who prepared it and when.
+ *               Staff for their own clients; nothing is sent to HMRC. It is
+ *               audited once when a draft is first saved and once when
+ *               another person takes it over (vat-drafts.ts), not per save.
+ *
  * Every hmrcVat and hmrcPay write is refused while the practice is read-only
  * and recorded in the audit log; no result carries a period key, a token,
  * the VRN or HMRC's payment page address.
@@ -211,13 +219,14 @@ import {
   type HmrcSandboxScenarioInfo,
   type HmrcTestUserInfo,
   type HmrcVatNumberCheckResult,
+  type HmrcVatReturnDraftInfo,
   type HmrcVatReturnForm,
   type HmrcVatReturnInfo
 } from '@shared/contracts/hmrc'
 import { compareDates, formatCivilDate, formatInstant, instantToLondonDate, isCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { taxYearEndYear, taxYearEndingIn, taxYearOf } from '@shared/domain/deadlines'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
-import { VAT_BOXES, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
+import { VAT_BOXES, type VatBox, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { SEALED } from '../records/clients'
@@ -286,6 +295,7 @@ import {
 } from '../integrations/hmrc/relationships'
 import { clientId, clientSecret, currentEnvironment, enterLicenceSecret, readSettings, saveSettings } from '../integrations/hmrc/settings'
 import { checkClientVatNumber } from '../integrations/hmrc/vat-check-run'
+import { listVatReturnDrafts, saveVatReturnDraft, type VatReturnDraft } from '../integrations/hmrc/vat-drafts'
 import { nameVatFilingClient, registerHmrcDeadlineFacts } from '../integrations/hmrc'
 import { applyHmrcSuggestion, confirmPreviewedIdentity, previewHmrcIdentity, previewHmrcUpdates, type HmrcIdentityPreview, type HmrcUpdatePreview } from '../integrations/hmrc/preview'
 import { hmrcPlatform } from '../integrations/hmrc/platform'
@@ -1119,7 +1129,21 @@ function clientVat(db: Db, actor: Actor, environment: HmrcEnvironment, client: n
 const blockWords = (b: SubmissionBlock): { blocked: boolean; blockedMessage: string | null; graceEnds: CivilDate | null } =>
   b.blocked ? { blocked: true, blockedMessage: b.message, graceEnds: b.graceEnds } : { blocked: false, blockedMessage: null, graceEnds: null }
 
-/** What the VAT return dialog opens with: open, ended periods not filed from here, each with its block (07 §28, §30.3). */
+const namedPerson = (id: number | null, name: string | null): { id: number; name: string } | null => (id === null || name === null ? null : { id, name })
+
+/** A kept draft as the dialog sees it: the figures, the approval, and who prepared it and when; never the period key. */
+const draftInfo = (d: VatReturnDraft): HmrcVatReturnDraftInfo => ({
+  clientId: d.clientId,
+  obligationId: d.obligationId,
+  boxes: { ...d.boxes },
+  approval: { ...d.approval },
+  preparedBy: namedPerson(d.preparedBy, d.preparedByName),
+  preparedAt: d.createdAt,
+  updatedBy: namedPerson(d.updatedBy, d.updatedByName),
+  updatedAt: d.updatedAt
+})
+
+/** What the VAT return dialog opens with: open, ended periods not filed from here, each with its block and its kept draft (07 §28, §30.3, OD-68). */
 function returnForm(db: Db, actor: Actor, environment: HmrcEnvironment, client: number, now: Date): HmrcVatReturnForm {
   const today = todayInLondon(now)
   const open = db
@@ -1131,12 +1155,20 @@ function returnForm(db: Db, actor: Actor, environment: HmrcEnvironment, client: 
     )
     .all(client, environment, today) as Array<{ id: number; period_start: string; period_end: string; due_date: string }>
   const name = (db.prepare('SELECT name FROM clients WHERE id = ?').get(client) as { name: string } | undefined)?.name ?? ''
+  const drafts = new Map(listVatReturnDrafts({ db, environment }, actor, client).map((d) => [d.obligationId, draftInfo(d)]))
   return {
     environment,
     clientId: client,
     clientName: name,
     vatNumber: vatNumberOf(db, client),
-    periods: open.map((o) => ({ obligationId: o.id, periodStart: o.period_start, periodEnd: o.period_end, dueDate: o.due_date, ...blockWords(submissionBlock(db, o.id, now)) })),
+    periods: open.map((o) => ({
+      obligationId: o.id,
+      periodStart: o.period_start,
+      periodEnd: o.period_end,
+      dueDate: o.due_date,
+      ...blockWords(submissionBlock(db, o.id, now)),
+      draft: drafts.get(o.id) ?? null
+    })),
     connections: listConnections(db, environment).map((c) => ({ id: c.id, arn: c.arn, status: c.status })),
     declaration: { text: VAT_AGENT_DECLARATION, version: VAT_AGENT_DECLARATION_VERSION },
     canFile: roleAtLeast(actor.role, 'manager'),
@@ -1157,6 +1189,14 @@ function boxesOf(value: unknown): VatReturnBoxes {
   const body = value === undefined || value === null ? {} : record(value)
   const boxes = {} as VatReturnBoxes
   for (const box of VAT_BOXES) boxes[box] = requiredInteger(body[box], box, `Box ${box.slice(3)}`, { min: -99_999_999_999_99, max: 99_999_999_999_99 })
+  return boxes
+}
+
+/** A draft's boxes: each given one whole pence, each left out or empty kept empty (vat-drafts.ts checks a given box against HMRC's rules). */
+function draftBoxesOf(value: unknown): Partial<Record<VatBox, number | null>> {
+  const body = value === undefined || value === null ? {} : record(value)
+  const boxes: Partial<Record<VatBox, number | null>> = {}
+  for (const box of VAT_BOXES) boxes[box] = optionalInteger(body[box], box, `Box ${box.slice(3)}`, { min: -99_999_999_999_99, max: 99_999_999_999_99 })
   return boxes
 }
 
@@ -2172,6 +2212,26 @@ export function registerHmrcHandlers(): void {
   handle('hmrcVat.returnForm', (req, ctx) => {
     const { actor, clientId: client } = vatClient(ctx, record(req).clientId)
     return returnForm(ctx.db, actor, currentEnvironment(ctx.db), client, ctx.now())
+  })
+
+  handle('hmrcVat.saveDraft', (req, ctx) => {
+    const body = record(req)
+    const { actor, clientId: client } = vatClient(ctx, body.clientId)
+    const obligationId = requiredId(body.obligationId, 'obligationId', 'The VAT period')
+    const boxes = draftBoxesOf(body.boxes)
+    const approval = body.approval === undefined || body.approval === null ? {} : record(body.approval)
+    // The audit entry (once per draft, once per change of preparer) is written with the draft, in its transaction.
+    const draft = saveVatReturnDraft({ db: ctx.db, environment: currentEnvironment(ctx.db), now: ctx.now }, actor, {
+      clientId: client,
+      obligationId,
+      boxes,
+      approval: {
+        approvedOn: optionalDate(approval.approvedOn, 'approval.approvedOn', 'The date the client approved the figures'),
+        method: optionalText(approval.method, 'approval.method', 'How the client approved the figures', { max: 200 }),
+        documentId: approval.documentId === undefined || approval.documentId === null ? null : requiredId(approval.documentId, 'approval.documentId', 'The approval document')
+      }
+    })
+    return draftInfo(draft)
   })
 
   handle('hmrcVat.submit', async (req, ctx) => {

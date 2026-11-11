@@ -7296,6 +7296,15 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `feat/od-68-vat-drafts`
   - Commit: `feat(integrations): declare and handle hmrcVat.saveDraft`
 
+- [ ] P8.45ha Prove `hmrcVat.saveDraft`'s client scoping and scan its answer at the boundary
+  - Why: OD-68 (a); 07 §30.7, §26.6; plan rule 2 (split from P8.45h, whose three files are the contract, the handler and the handlers test). `tests/main/access-matrix.test.ts` refuses a channel no `proveClientScoping()` fixture classifies, and `tests/main/integrations/hmrc/boundary.test.ts` calls every HMRC channel with a working input.
+  - Files: `tests/main/access/hmrc.test.ts`, `tests/main/integrations/hmrc/boundary.test.ts`
+  - Depends on: P8.45h
+  - Acceptance: a `proveClientScoping()` fixture for `hmrcVat.saveDraft` (staff for their own clients; anyone refused is shown nothing), so the access matrix classifies it client-scoped; the boundary test sends it a part-prepared draft, and its answer carries no token, secret or period key. `tests/main/access-matrix.test.ts`, `tests/main/access` and the boundary test pass. One unit with P8.45h.
+  - Verify: `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/main/integrations/hmrc/boundary.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
+  - Branch: `feat/od-68-vat-drafts`
+  - Commit: `test(integrations): prove hmrcVat.saveDraft's client scoping`
+
 - [ ] P8.45i Load and save the VAT return draft from the dialog
   - Why: OD-68 (a) ("then the hook"); 07 §30.3; `CLAUDE.md` (*State Separation*: the hook holds the state, the view draws it).
   - Files: `src/renderer/src/screens/hmrc/vat/useVatReturn.ts`, `src/renderer/src/screens/hmrc/vat/VatReturnView.tsx`, `tests/renderer/integrations/hmrc/vat.test.tsx`
