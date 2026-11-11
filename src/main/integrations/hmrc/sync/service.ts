@@ -175,6 +175,20 @@
  *               next working day, is the planner's (decideHmrc, P8.80) and the
  *               after-filing checks schedule.ts's. A second look with the
  *               same answers changes nothing.
+ *   year to     while the relationship is `ok`, main or supporting agent
+ *   date        alike, each stored business's Business Income Source Summary
+ *               for this tax year is read once a London day, after every
+ *               other call of the client (itsaSummaryCalls; 07 §25.1,
+ *               OD-73 (a), P8.83g), through the same fetch, pacing, limits
+ *               and snapshot store, into `itsa_biss`. It feeds no deadline,
+ *               so the breaker never counts it, and it cannot fail the
+ *               client: an answer HMRC refuses for one business is left
+ *               out, `CLIENT_NOT_MTD_ENROLLED` from a summary ends the
+ *               summaries without touching the relationship's state (that
+ *               is the obligations' to say), and the rest of the look
+ *               stands; only what stops a
+ *               look anyway (throttling, a server error, a reconnection)
+ *               still does.
  */
 import type { SystemActor } from '../../../access/audit'
 import { raiseIssue, resolveIssue, resolveIssuesNotIn, type IssueSeverity } from '../../../access/issues'
@@ -188,6 +202,7 @@ import { readLease, LEASE_REFRESH_MS, type DataLease, type LeaseHolder } from '.
 import { getSetting } from '../../../db/settings'
 import { regenerateDeadlines } from '../../../records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH, type VatApiClient } from '../apis/vat'
+import { BISS_PATH } from '../apis/itsa/biss'
 import { BUSINESS_LIST_PATH, BUSINESS_PATH } from '../apis/itsa/business-details'
 import { CALCULATIONS_PATH, assertVersion8 } from '../apis/itsa/calculations'
 import { ITSA_STATUS_PATH, incomeTaxAvailableIn, isNotEnrolled, ninoOf, type ItsaApiClient } from '../apis/itsa/individual-details'
@@ -220,6 +235,7 @@ import {
   type SyncTrigger
 } from './ledger'
 import {
+  BISS_TYPES,
   acceptClientSnapshots,
   businessKey,
   discardUnfinished,
@@ -631,6 +647,9 @@ export const ITSA_SYNCED_KINDS: ReadonlySet<string> = new Set(['mtd_update', 'se
 export const ITSA_READ_STATES = ['ok', 'not_enrolled', 'no_obligations'] as const
 export type ItsaReadState = (typeof ITSA_READ_STATES)[number]
 
+/** HMRC's refusals of one business's year-to-date summary that leave it out of the look without failing the client (P8.83g). */
+const SUMMARY_SKIPS: ReadonlySet<string> = new Set(['failed', 'not-authorised', 'client-not-reachable'])
+
 /** One Income Tax GET the sync makes. The NINO and `params` are path values only: never stored, never logged. */
 export interface ItsaSyncRequest {
   environment: HmrcEnvironment
@@ -669,7 +688,8 @@ const ITSA_APIS: Readonly<Record<ItsaEndpoint, HmrcApi>> = {
   [CALCULATIONS_PATH]: 'individual-calculations',
   [BALANCE_PATH]: 'self-assessment-accounts',
   [SA_PAYMENTS_PATH]: 'self-assessment-accounts',
-  [SA_PENALTIES_PATH]: 'self-assessment-accounts'
+  [SA_PENALTIES_PATH]: 'self-assessment-accounts',
+  [BISS_PATH]: 'business-income-source-summary'
 }
 
 /** The Income Tax sync's fetch through the HTTP client (a batch call, logged with the path template only); not signed up and no obligations are answers, not failures. */
@@ -828,7 +848,47 @@ export function plannedItsaCalls(db: Db, environment: HmrcEnvironment, clientId:
     if (weekly(SA_PAYMENTS_PATH)) calls.push({ endpoint: SA_PAYMENTS_PATH, params: {}, send: {}, key: {}, window: null })
     if (weekly(CALCULATIONS_PATH)) calls.push({ endpoint: CALCULATIONS_PATH, params: { taxYear: year }, send: {}, key: { taxYear: year }, window: null })
   }
+  calls.push(...itsaSummaryCalls(db, environment, clientId, now))
   return calls
+}
+
+/**
+ * The year-to-date summary of each business stored for the client, for this
+ * tax year (07 §25.1; OD-73 (a), P8.83g): read once a London day (P8.58c's
+ * rule), while the `MTD-IT` relationship is `ok`, for main and supporting
+ * agents alike. A business that ceased before the year, or whose type HMRC
+ * cannot be asked for (`property_unspecified`), is not read. The businesses
+ * never read come first, then the longest unread, so a day's call limit
+ * never leaves the same one out. Stored under the business's digest, never
+ * its id.
+ */
+export function itsaSummaryCalls(db: Db, environment: HmrcEnvironment, clientId: number, now: Date): ItsaPlannedCall[] {
+  const today = todayInLondon(now)
+  const at = lastAnswered(db, environment, clientId, BISS_PATH)
+  if (at !== null && compareDates(instantToLondonDate(at), today) >= 0) return []
+  const ok = db.prepare(`SELECT 1 FROM hmrc_relationships WHERE client_id = ? AND environment = ? AND service = 'MTD-IT' AND state = 'ok'`).get(clientId, environment)
+  if (ok === undefined) return []
+  const year = taxYearOf(today)
+  const businesses = db
+    .prepare(
+      `SELECT business_id AS businessId, type_of_business AS type FROM itsa_businesses
+       WHERE client_id = ? AND environment = ? AND (cessation_date IS NULL OR cessation_date >= ?) ORDER BY id`
+    )
+    .all(clientId, environment, taxYearStart(year)!) as Array<{ businessId: string; type: string }>
+  const read = db.prepare(
+    `SELECT max(fetched_at) AS at FROM hmrc_snapshots WHERE client_id = ? AND environment = ? AND endpoint = ? AND request_key = ? AND state <> 'pending'`
+  )
+  const calls: Array<{ call: ItsaPlannedCall; last: string }> = []
+  for (const b of businesses) {
+    const type = BISS_TYPES.find((t) => t === b.type)
+    if (type === undefined) continue
+    const key = { business: businessKey(b.businessId), taxYear: year, type }
+    const last = (read.get(clientId, environment, BISS_PATH, requestKey(key)) as { at: string | null }).at ?? ''
+    // HMRC's word for the type in the path: 'self-employment', 'uk-property', 'foreign-property'.
+    calls.push({ call: { endpoint: BISS_PATH, params: { typeOfBusiness: type.replaceAll('_', '-'), taxYear: year, businessId: b.businessId }, send: {}, key, window: null }, last })
+  }
+  // A stable sort: businesses read equally long ago keep HMRC's order.
+  return calls.sort((a, b) => a.last.localeCompare(b.last)).map((c) => c.call)
 }
 
 /** Each business a list answer names, read in full: stored under its digest, never its id (store.ts businessKey). */
@@ -1220,7 +1280,8 @@ const ENDPOINT_NAMES: Record<SnapshotEndpoint, { key: string; label: string }> =
   [CALCULATIONS_PATH]: { key: 'itsa-calculations', label: 'Income Tax calculations' },
   [BALANCE_PATH]: { key: 'sa-balance', label: 'Self Assessment balance' },
   [SA_PAYMENTS_PATH]: { key: 'sa-payments', label: 'Self Assessment payments' },
-  [SA_PENALTIES_PATH]: { key: 'sa-penalties', label: 'Income Tax penalties' }
+  [SA_PENALTIES_PATH]: { key: 'sa-penalties', label: 'Income Tax penalties' },
+  [BISS_PATH]: { key: 'itsa-biss', label: 'Income Tax year-to-date summary' }
 }
 
 /** The dedupe key of a client's unreadable-answer issue for one endpoint; outside the `hmrc:<clientId>:` prefix applyFacts resolves. */
@@ -1653,6 +1714,11 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         } catch (err) {
           made++
           if (halted()) break
+          // A year-to-date summary HMRC refuses for one business is left out; the client's other answers stand (P8.83g).
+          if (step.endpoint === BISS_PATH && err instanceof HmrcCallError && SUMMARY_SKIPS.has(err.outcome) && !err.stopsRun) {
+            steps.splice(i--, 1)
+            continue
+          }
           if (err instanceof HmrcCallError) {
             failure = {
               code: errorCodeOf(err),
@@ -1698,6 +1764,13 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
             break
           }
           if (skew > SKEW_WARN_MS) warning = CLOCK_WARNING
+        }
+        if (step.endpoint === BISS_PATH && res.outcome === 'not_enrolled') {
+          // Said by a summary alone it stores nothing, asks for no more summaries and leaves the relationship,
+          // and so the deadlines, to the obligations' own answer (P8.83g).
+          steps = steps.filter((x, k) => k < i || x.endpoint !== BISS_PATH)
+          i--
+          continue
         }
         if (c.service === 'MTD-IT') {
           // Not signed up: the relationship says so, and nothing more is read for the client (§27.3).

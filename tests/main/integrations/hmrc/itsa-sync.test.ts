@@ -24,6 +24,7 @@ import {
   BUSINESS_LIST_PATH,
   BUSINESS_PATH,
 } from "../../../../src/main/integrations/hmrc/apis/itsa/business-details";
+import { BISS_PATH } from "../../../../src/main/integrations/hmrc/apis/itsa/biss";
 import { CALCULATIONS_PATH } from "../../../../src/main/integrations/hmrc/apis/itsa/calculations";
 import {
   ITSA_STATUS_PATH,
@@ -229,6 +230,22 @@ const FIX: Record<ItsaEndpoint, ItsaSyncResponse> = {
       details: [],
     },
   }),
+  // One business's year-to-date summary: answered by id in answer() below.
+  [BISS_PATH]: { body: "null" },
+};
+
+/** HMRC's year-to-date summaries, in the shape of Business Income Source Summary 3.0: a profit for the trade, nothing yet for the property. */
+const SUMMARIES: Record<string, ItsaSyncResponse> = {
+  [SE]: json({
+    total: {
+      income: 12500.5,
+      expenses: 4000.25,
+      additions: 100,
+      deductions: 50.25,
+    },
+    profit: { net: 8500.25, taxable: 8550 },
+    loss: { net: 0, taxable: 0 },
+  }),
 };
 
 const BUSINESSES: Record<string, ItsaSyncResponse> = {
@@ -285,6 +302,8 @@ function answer(r: ItsaSyncRequest): ItsaSyncResponse {
   if (o !== undefined) return typeof o === "function" ? o() : o;
   if (r.endpoint === BUSINESS_PATH)
     return BUSINESSES[r.params.businessId] ?? { body: "null" };
+  if (r.endpoint === BISS_PATH)
+    return SUMMARIES[r.params.businessId] ?? { body: "null" };
   return FIX[r.endpoint];
 }
 
@@ -390,6 +409,7 @@ function dump(clientId: number): Record<string, unknown[]> {
     "itsa_calculations",
     "sa_account_snapshots",
     "sa_penalties",
+    "itsa_biss",
   ]) {
     out[t] = db
       .prepare(`SELECT * FROM ${t} WHERE client_id = ? ORDER BY id`)
@@ -580,7 +600,8 @@ describe("a main agent’s client", () => {
     expect(keys).toContain(`business=${businessKey(SE)}`);
     expect(keys.join(" ")).not.toMatch(/\d{6}/);
 
-    // The next day: the quarter's updates again (daily), the penalties (daily while points are above 0), then what waited.
+    // The next day: the quarter's updates again (daily), the penalties (daily while points are above 0), then what waited,
+    // and last each stored business's year-to-date summary (P8.83g).
     calls = [];
     clock = START + DAY;
     await runLook(deps(), { trigger: "daily" });
@@ -589,6 +610,8 @@ describe("a main agent’s client", () => {
       SA_PENALTIES_PATH,
       SA_PAYMENTS_PATH,
       CALCULATIONS_PATH,
+      BISS_PATH,
+      BISS_PATH,
     ]);
     expect(calls[3]).toMatchObject({ params: { taxYear: "2026-27" } });
     expect(
@@ -644,6 +667,8 @@ describe("a main agent’s client", () => {
     expect(endpointsCalled()).toEqual([
       QUARTERLY_OBLIGATIONS_PATH,
       SA_PENALTIES_PATH,
+      BISS_PATH,
+      BISS_PATH,
     ]);
     expect(result(again.runId, clientId)).toMatchObject({
       service: "MTD-IT",
@@ -694,6 +719,223 @@ describe("a supporting agent’s client", () => {
       endpointsCalled().filter((e) => MAIN_ONLY.includes(e as ItsaEndpoint)),
     ).toEqual([]);
     expect(endpointsCalled()).toContain(QUARTERLY_OBLIGATIONS_PATH);
+  });
+});
+
+describe("the year-to-date summary per business (P8.83g; 07 §25.1, OD-73 (a))", () => {
+  const summaries = (clientId: number) =>
+    db
+      .prepare(
+        `SELECT environment, business_id, type_of_business, tax_year, income_pence, expenses_pence, additions_pence, deductions_pence,
+           net_profit_pence, taxable_profit_pence, net_loss_pence, taxable_loss_pence, first_seen_at, last_seen_at
+         FROM itsa_biss WHERE client_id = ? ORDER BY business_id`,
+      )
+      .all(clientId);
+  const summaryCalls = (): ItsaSyncRequest[] =>
+    calls.filter((c) => c.endpoint === BISS_PATH);
+  const snapshotCount = (): number =>
+    (
+      db.prepare("SELECT count(*) AS n FROM hmrc_snapshots").get() as {
+        n: number;
+      }
+    ).n;
+
+  it("is stored for a supporting agent’s client, once its businesses are known, and a business with no summary stores nothing", async () => {
+    const { clientId, relationshipId } = addItsaClient("supporting");
+    // The first look lists the businesses; none is stored before it, so no summary is asked for yet.
+    await runLook(deps(), { trigger: "daily" });
+    expect(summaryCalls()).toEqual([]);
+    expect(count("itsa_biss", clientId)).toBe(0);
+
+    calls = [];
+    clock = START + DAY;
+    const deadlines = dump(clientId).deadlines;
+    const look = await runLook(deps(), { trigger: "daily" });
+    expect(look.outcome).toBe("completed");
+    expect(endpointsCalled()).toEqual([
+      QUARTERLY_OBLIGATIONS_PATH,
+      BISS_PATH,
+      BISS_PATH,
+    ]);
+    expect(summaryCalls().map((c) => c.params)).toEqual([
+      { typeOfBusiness: "self-employment", taxYear: "2026-27", businessId: SE },
+      { typeOfBusiness: "uk-property", taxYear: "2026-27", businessId: UKP },
+    ]);
+    expect(summaryCalls().map((c) => c.query)).toEqual([{}, {}]);
+    // The trade's figures in whole pence; HMRC holds nothing for the property yet, which is no failure.
+    const rows = summaries(clientId);
+    expect(rows).toEqual([
+      {
+        environment: "sandbox",
+        business_id: SE,
+        type_of_business: "self_employment",
+        tax_year: "2026-27",
+        income_pence: 1250050,
+        expenses_pence: 400025,
+        additions_pence: 10000,
+        deductions_pence: 5025,
+        net_profit_pence: 850025,
+        taxable_profit_pence: 855000,
+        net_loss_pence: 0,
+        taxable_loss_pence: 0,
+        first_seen_at: expect.any(String),
+        last_seen_at: expect.any(String),
+      },
+    ]);
+    expect(result(look.runId, clientId)).toMatchObject({
+      service: "MTD-IT",
+      calls: 3,
+    });
+    expect(result(look.runId, clientId)?.outcome).not.toBe("failed");
+    expect(stateOf(relationshipId)).toBe("ok");
+    // Stored like every other endpoint: accepted snapshots under the business's digest, never its id.
+    const kept = db
+      .prepare(
+        "SELECT request_key, state, service FROM hmrc_snapshots WHERE client_id = ? AND endpoint = ? ORDER BY id",
+      )
+      .all(clientId, BISS_PATH);
+    expect(kept).toEqual([
+      {
+        request_key: `business=${businessKey(SE)}&taxYear=2026-27&type=self_employment`,
+        state: "accepted",
+        service: "MTD-IT",
+      },
+      {
+        request_key: `business=${businessKey(UKP)}&taxYear=2026-27&type=uk_property`,
+        state: "accepted",
+        service: "MTD-IT",
+      },
+    ]);
+    // It never changes a deadline.
+    expect(dump(clientId).deadlines).toEqual(deadlines);
+  });
+
+  it("is not called twice in a London day, and an unchanged answer the next day writes nothing", async () => {
+    const { clientId } = addItsaClient("supporting");
+    await runLook(deps(), { trigger: "daily" });
+    clock = START + DAY;
+    await runLook(deps(), { trigger: "daily" });
+    expect(summaryCalls()).toHaveLength(2);
+
+    // Later the same day, the client made due again: the summaries are not asked for a second time.
+    calls = [];
+    clock = START + DAY + 5 * 3_600_000;
+    await runLook(deps(), { trigger: "daily", due: [clientId] });
+    expect(endpointsCalled()).toContain(QUARTERLY_OBLIGATIONS_PATH);
+    expect(summaryCalls()).toEqual([]);
+    expect(
+      plannedItsaCalls(db, "sandbox", clientId, "supporting", now()).map(
+        (c) => c.endpoint,
+      ),
+    ).not.toContain(BISS_PATH);
+
+    // The next day HMRC answers the same: asked once more, and nothing is written.
+    const before = dump(clientId);
+    const snapshots = snapshotCount();
+    calls = [];
+    clock = START + 2 * DAY;
+    const again = await runLook(deps(), { trigger: "daily" });
+    expect(summaryCalls()).toHaveLength(2);
+    expect(result(again.runId, clientId)).toMatchObject({
+      outcome: "unchanged",
+    });
+    expect(dump(clientId)).toEqual(before);
+    expect(snapshotCount()).toBe(snapshots);
+  });
+
+  it("replaces the business’s row when HMRC’s figures change, a loss kept as a loss", async () => {
+    const { clientId } = addItsaClient("main");
+    await runLook(deps(), { trigger: "daily" });
+    clock = START + DAY;
+    await runLook(deps(), { trigger: "daily" });
+    const first = summaries(clientId) as Array<Record<string, unknown>>;
+    SUMMARIES[UKP] = json({
+      total: { income: 900, expenses: 1500.5 },
+      loss: { net: 600.5, taxable: 600 },
+    });
+    try {
+      clock = START + 2 * DAY;
+      await runLook(deps(), { trigger: "daily" });
+    } finally {
+      delete SUMMARIES[UKP];
+    }
+    const rows = summaries(clientId) as Array<Record<string, unknown>>;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual(first[0]);
+    expect(rows[1]).toMatchObject({
+      business_id: UKP,
+      type_of_business: "uk_property",
+      tax_year: "2026-27",
+      income_pence: 90000,
+      expenses_pence: 150050,
+      additions_pence: null,
+      deductions_pence: null,
+      net_profit_pence: 0,
+      taxable_profit_pence: 0,
+      net_loss_pence: 60050,
+      taxable_loss_pence: 60000,
+    });
+  });
+
+  it("stores nothing when a summary says not enrolled, without failing the client or touching the relationship, and asks for nothing unless the relationship is ok", async () => {
+    const { clientId, relationshipId } = addItsaClient("supporting");
+    await runLook(deps(), { trigger: "daily" });
+    override[BISS_PATH] = { body: "null", outcome: "not_enrolled" };
+    clock = START + DAY;
+    const before = dump(clientId);
+    const look = await runLook(deps(), { trigger: "daily" });
+    // The first summary says it; the second is not asked for.
+    expect(summaryCalls()).toHaveLength(1);
+    expect(count("itsa_biss", clientId)).toBe(0);
+    expect(look.outcome).toBe("completed");
+    expect(result(look.runId, clientId)).toMatchObject({
+      outcome: "unchanged",
+      calls: 2,
+    });
+    expect(stateOf(relationshipId)).toBe("ok");
+    expect(dump(clientId)).toEqual(before);
+
+    override = {};
+    clock = START + 2 * DAY;
+    const planned = (): string[] =>
+      plannedItsaCalls(db, "sandbox", clientId, "supporting", now()).map(
+        (c) => c.endpoint,
+      );
+    expect(planned()).toContain(BISS_PATH);
+    for (const state of ["not_enrolled", "no_obligations"]) {
+      db.prepare("UPDATE hmrc_relationships SET state = ? WHERE id = ?").run(
+        state,
+        relationshipId,
+      );
+      expect(planned()).not.toContain(BISS_PATH);
+    }
+  });
+
+  it("leaves out a summary HMRC refuses for one business and keeps the client’s other answers", async () => {
+    const { clientId } = addItsaClient("supporting");
+    await runLook(deps(), { trigger: "daily" });
+    let asked = 0;
+    override[BISS_PATH] = () => {
+      // The first business asked for is refused; the second answers with figures.
+      if (asked++ === 0)
+        throw new HmrcCallError("failed", "HMRC refused the request.", {
+          hmrc: new HmrcError({
+            status: 400,
+            code: "RULE_TAX_YEAR_NOT_SUPPORTED",
+          }),
+        });
+      return SUMMARIES[SE];
+    };
+    clock = START + DAY;
+    const look = await runLook(deps(), { trigger: "daily" });
+    expect(look.outcome).toBe("completed");
+    expect(summaryCalls()).toHaveLength(2);
+    expect(result(look.runId, clientId)).toMatchObject({ calls: 3 });
+    expect(result(look.runId, clientId)?.outcome).not.toBe("failed");
+    // The second business's answer is stored under its own digest.
+    expect(summaries(clientId)).toMatchObject([
+      { business_id: UKP, type_of_business: "uk_property", net_profit_pence: 850025 },
+    ]);
   });
 });
 
@@ -875,7 +1117,12 @@ describe("the schedule (§27.5)", () => {
       plannedItsaCalls(db, "sandbox", clientId, "supporting", now()).map(
         (c) => c.endpoint,
       ),
-    ).toEqual([QUARTERLY_OBLIGATIONS_PATH, ITSA_STATUS_PATH]);
+    ).toEqual([
+      QUARTERLY_OBLIGATIONS_PATH,
+      ITSA_STATUS_PATH,
+      BISS_PATH,
+      BISS_PATH,
+    ]);
     clock = Date.parse("2027-05-02T10:00:00Z");
     await runLook(deps(), { trigger: "daily" });
     clock += DAY;
@@ -883,7 +1130,7 @@ describe("the schedule (§27.5)", () => {
       plannedItsaCalls(db, "sandbox", clientId, "supporting", now()).map(
         (c) => c.endpoint,
       ),
-    ).toEqual([QUARTERLY_OBLIGATIONS_PATH]);
+    ).toEqual([QUARTERLY_OBLIGATIONS_PATH, BISS_PATH, BISS_PATH]);
     clock += 7 * DAY;
     expect(
       plannedItsaCalls(db, "sandbox", clientId, "supporting", now()).map(
@@ -895,6 +1142,8 @@ describe("the schedule (§27.5)", () => {
       TAX_RETURN_OBLIGATIONS_PATH,
       ITSA_STATUS_PATH,
       BUSINESS_LIST_PATH,
+      BISS_PATH,
+      BISS_PATH,
     ]);
   });
 
@@ -913,6 +1162,8 @@ describe("the schedule (§27.5)", () => {
       [QUARTERLY_OBLIGATIONS_PATH, "2027-28"],
       [TAX_RETURN_OBLIGATIONS_PATH, "2026-27"],
       [TAX_RETURN_OBLIGATIONS_PATH, "2027-28"],
+      [BISS_PATH, "2027-28"],
+      [BISS_PATH, "2027-28"],
     ]);
     // Once HMRC shows last year's received, only this year's is read.
     override[TAX_RETURN_OBLIGATIONS_PATH] = json({
@@ -941,7 +1192,7 @@ describe("the schedule (§27.5)", () => {
       plannedItsaCalls(db, "sandbox", clientId, "supporting", now()).map(
         (c) => c.endpoint,
       ),
-    ).toEqual([QUARTERLY_OBLIGATIONS_PATH]);
+    ).toEqual([QUARTERLY_OBLIGATIONS_PATH, BISS_PATH, BISS_PATH]);
   });
 
   it("reads nothing of Income Tax in production until HMRC confirms access, nor without an Income Tax fetch", async () => {

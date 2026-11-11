@@ -1092,7 +1092,8 @@ Calls per client:
   - status for this year and next: weekly, and daily from 6 to 30 April;
   - businesses: weekly;
   - this year's quarterly obligations: daily;
-  - the tax return obligation: weekly, and daily through January.
+  - the tax return obligation: weekly, and daily through January;
+  - each stored business's year-to-date summary (Business Income Source Summary, §25.1; OD-73 (a), P8.83g) for this tax year: once a London day, after the client's other calls, while the relationship is `ok`, for main and supporting agents. It is inside the 8 calls per client per day, changes no deadline, and a summary HMRC refuses or has nothing for fails nothing.
 
 **Volume (estimate):** for 300 VAT clients, obligations are 600 calls a day, liabilities and payments about 300 (half the clients at a time), information and penalties about 90; 100 Income Tax clients add 130–230. That is about **1,100–1,300 calls a day** (§26.7).
 

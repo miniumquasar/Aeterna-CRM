@@ -74,6 +74,16 @@
  *               arrives as `null`, nothing held. Which client is read for
  *               what (a supporting agent never reads Calculations or the SA
  *               account) is the sync service's gate.
+ *   year to     the Business Income Source Summary (07 §25.1, §27.2 row
+ *   date        1232; OD-73 (a), P8.83g) is one more Income Tax endpoint,
+ *               read by biss.ts's parser. Its request key names the tax
+ *               year, the type of business asked for and the business by
+ *               its digest (`business=<letters>`); the row goes to
+ *               `itsa_biss` under the id of the client's stored business
+ *               with that digest, one per business and tax year, replaced.
+ *               HMRC's "nothing held" (no update received yet) and a
+ *               business no longer stored write no row. It feeds no
+ *               deadline.
  */
 import { createHash } from 'node:crypto'
 import { isCivilDate, type CivilDate } from '@shared/domain/dates'
@@ -106,6 +116,7 @@ import {
   type ItsaBusiness,
   type ItsaBusinessSummary
 } from '../apis/itsa/business-details'
+import { BISS_PATH, readSummary, type BissBusinessType, type BissSummary } from '../apis/itsa/biss'
 import { CALCULATIONS_PATH, readCalculations, type ItsaCalculationListed } from '../apis/itsa/calculations'
 import { ITSA_STATUS_PATH, ItsaAnswerError, readStatuses, type ItsaYearStatusRead } from '../apis/itsa/individual-details'
 import { QUARTERLY_OBLIGATIONS_PATH, TAX_RETURN_OBLIGATIONS_PATH, readQuarterly, readTaxReturn, type ItsaObligationRead } from '../apis/itsa/obligations'
@@ -139,7 +150,8 @@ export const ITSA_ENDPOINTS = [
   CALCULATIONS_PATH,
   BALANCE_PATH,
   SA_PAYMENTS_PATH,
-  SA_PENALTIES_PATH
+  SA_PENALTIES_PATH,
+  BISS_PATH
 ] as const
 /** Every endpoint the store can read, VAT's and Income Tax's, by HMRC's path template. */
 export const SNAPSHOT_ENDPOINTS = [...STORED_ENDPOINTS, ...ITSA_ENDPOINTS] as const
@@ -181,6 +193,11 @@ export type Parsed =
   | { endpoint: typeof BALANCE_PATH; balance: { summary: SaBalance; details: SaTransaction[] } }
   | { endpoint: typeof SA_PAYMENTS_PATH; payments: { summary: SaPaymentsSummary; details: SaPayment[] } }
   | { endpoint: typeof SA_PENALTIES_PATH; penalties: SaPenalties }
+  /** `business` is the request key's digest of the business (businessKey); the summary's own `businessId` is empty until the store names it. */
+  | { endpoint: typeof BISS_PATH; business: string | null; summary: BissSummary | null }
+
+/** The types of business HMRC gives a year-to-date summary for, as `itsa_biss` stores them. */
+export const BISS_TYPES: readonly BissBusinessType[] = ['self_employment', 'uk_property', 'foreign_property']
 
 /** One response as the sync received it. */
 export interface FetchedResponse {
@@ -230,6 +247,8 @@ export interface ItsaCounts {
   calculations: number
   account: number
   penalties: boolean
+  /** Year-to-date summaries written to `itsa_biss` (P8.83g). */
+  summaries: number
 }
 
 const noItsaCounts = (): ItsaCounts => ({
@@ -238,7 +257,8 @@ const noItsaCounts = (): ItsaCounts => ({
   obligations: { added: 0, updated: 0, gone: 0, back: 0 },
   calculations: 0,
   account: 0,
-  penalties: false
+  penalties: false,
+  summaries: 0
 })
 
 const noAcceptResult = (): AcceptResult => ({
@@ -321,7 +341,8 @@ const ITSA_API: Readonly<Record<ItsaEndpoint, string>> = {
   [CALCULATIONS_PATH]: 'Individual Calculations',
   [BALANCE_PATH]: 'Self Assessment Accounts',
   [SA_PAYMENTS_PATH]: 'Self Assessment Accounts',
-  [SA_PENALTIES_PATH]: 'Self Assessment Accounts'
+  [SA_PENALTIES_PATH]: 'Self Assessment Accounts',
+  [BISS_PATH]: 'Business Income Source Summary'
 }
 
 /** The Income Tax parsers (P8.81): each API client's own, read in full or refused. */
@@ -350,6 +371,13 @@ function parseItsa(endpoint: ItsaEndpoint, doc: unknown, key: string): Parsed {
       return { endpoint, payments: readSaPayments(doc) }
     case SA_PENALTIES_PATH:
       return { endpoint, penalties: readSaPenalties(doc ?? {}) }
+    case BISS_PATH: {
+      const business = keyValue(key, 'business')
+      if (doc === null) return { endpoint, business, summary: null }
+      const type = BISS_TYPES.find((t) => t === keyValue(key, 'type'))
+      if (taxYear === null || type === undefined) throw new ItsaAnswerError(ITSA_API[endpoint], 'the summary has no tax year or type of business')
+      return { endpoint, business, summary: readSummary(doc, { businessId: '', typeOfBusiness: type }, taxYear) }
+    }
   }
 }
 
@@ -629,6 +657,7 @@ function upsert(db: Db, s: Readable, out: AcceptResult): void {
     case BALANCE_PATH:
     case SA_PAYMENTS_PATH:
     case SA_PENALTIES_PATH:
+    case BISS_PATH:
       upsertItsa(db, { env, client, seen, parsed }, out.itsa)
       return
     case OBLIGATIONS_PATH: {
@@ -873,6 +902,42 @@ function upsertItsa(db: Db, s: { env: HmrcEnvironment; client: number; seen: str
            last_seen_at = max(sa_penalties.last_seen_at, excluded.last_seen_at)`
       ).run(env, client, p.activePoints, p.inactivePoints, p.threshold, p.chargesPence, p.lppPostedPence, p.lppEstimatedPence, JSON.stringify(p.details), seen, seen)
       out.penalties = true
+      return
+    }
+    case BISS_PATH: {
+      const y = parsed.summary
+      if (y === null || parsed.business === null) return
+      // The business the digest names, among those HMRC lists for the client; one no longer stored gets no row.
+      const held = db.prepare('SELECT business_id FROM itsa_businesses WHERE client_id = ? AND environment = ? ORDER BY id').all(client, env) as Array<{ business_id: string }>
+      const business = held.find((h) => businessKey(h.business_id) === parsed.business)
+      if (business === undefined) return
+      out.summaries += db
+        .prepare(
+          `INSERT INTO itsa_biss (environment, client_id, business_id, type_of_business, tax_year, income_pence, expenses_pence, additions_pence, deductions_pence,
+             net_profit_pence, taxable_profit_pence, net_loss_pence, taxable_loss_pence, first_seen_at, last_seen_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (client_id, environment, business_id, tax_year) DO UPDATE SET type_of_business = excluded.type_of_business, income_pence = excluded.income_pence,
+             expenses_pence = excluded.expenses_pence, additions_pence = excluded.additions_pence, deductions_pence = excluded.deductions_pence,
+             net_profit_pence = excluded.net_profit_pence, taxable_profit_pence = excluded.taxable_profit_pence, net_loss_pence = excluded.net_loss_pence,
+             taxable_loss_pence = excluded.taxable_loss_pence, last_seen_at = max(itsa_biss.last_seen_at, excluded.last_seen_at)`
+        )
+        .run(
+          env,
+          client,
+          business.business_id,
+          y.typeOfBusiness,
+          y.taxYear,
+          y.incomePence,
+          y.expensesPence,
+          y.additionsPence,
+          y.deductionsPence,
+          y.netProfitPence,
+          y.taxableProfitPence,
+          y.netLossPence,
+          y.taxableLossPence,
+          seen,
+          seen
+        ).changes
       return
     }
     default:
