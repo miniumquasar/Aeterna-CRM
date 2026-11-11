@@ -2221,11 +2221,13 @@ describe("§28 a mass change", () => {
     expect(ids.filter(withdrawn)).toEqual([]);
   });
 
-  it("a partner accepting the held mass change applies it as any held run (P8.65q)", async () => {
-    const { ids } = await emptiedOf(30);
+  it("a partner accepting the held mass change applies it as any held run: each row HMRC stopped listing stays open and is flagged, none is not needed or deleted, and a second look changes nothing (P8.65q, OD-80)", async () => {
+    const { ids, opened } = await emptiedOf(30);
     const r = await look({ trigger: "daily" });
     expect(r.outcome).toBe("held");
     const [a] = ids;
+    const rowsBefore = vatRows(a);
+    const othersBefore = JSON.stringify(ids.slice(1).map((id) => checksum(p.db, id)));
     const heldOf = (id: number): number =>
       (
         p.db
@@ -2251,6 +2253,50 @@ describe("§28 a mass change", () => {
     } finally {
       clearAllReauth();
     }
+    // Each row HMRC stopped listing is still there, open, HMRC's and due when it was: none is not needed, none deleted (OD-80 (a), 07 §27.4).
+    const gone = opened.get(a)!;
+    const rows = vatRows(a);
+    expect(rows.map((d) => d.id)).toEqual(rowsBefore.map((d) => d.id));
+    for (const id of gone)
+      expect(rows.find((d) => d.id === id)).toEqual(
+        rowsBefore.find((d) => d.id === id),
+      );
+    expect(rows.filter((d) => d.status === "not_needed")).toEqual([]);
+    expect(
+      p.db
+        .prepare(
+          "SELECT id FROM deadlines WHERE client_id = ? AND (status = 'not_needed' OR not_needed_reason IS NOT NULL OR rule LIKE 'retired:%')",
+        )
+        .all(a),
+    ).toEqual([]);
+    // Each is flagged for a person to check, in the accepting run itself, and none waits for a partner any more.
+    const flags = (): string[] =>
+      openIssues(a).filter((k) =>
+        k.startsWith(`hmrc:${a}:hmrc_obligation_withdrawn:`),
+      );
+    expect(flags()).toEqual(
+      gone.map((d) => `hmrc:${a}:hmrc_obligation_withdrawn:${d}`).sort(),
+    );
+    expect(heldKeys(a)).toEqual([]);
+    // The other clients are as they were: nothing applied or flagged for them.
+    expect(JSON.stringify(ids.slice(1).map((id) => checksum(p.db, id)))).toBe(othersBefore);
+    expect(ids.slice(1).filter(withdrawn)).toEqual([]);
+    // A second look at the client, HMRC's list still empty, and the six-hourly check change nothing: the rows are not held or flagged again.
+    const before = checksum();
+    const issuesBefore = JSON.stringify(ids.map(openIssues));
+    clock += 3_600_000;
+    const second = await look({ trigger: "manual_client", only: [a] });
+    expect(second.outcome).toBe("completed");
+    expect(second.totals).toMatchObject({ held: 0 });
+    expect(resultOf(second.runId, a)?.outcome).toBe("unchanged");
+    regenerateAllDeadlines(p.db, {
+      actor: null,
+      now: now(),
+      trigger: "six_hourly_check",
+    });
+    expect(checksum()).toBe(before);
+    expect(JSON.stringify(ids.map(openIssues))).toBe(issuesBefore);
+    expect(flags()).toHaveLength(gone.length);
   });
 
   it("one client of 40 with an empty obligations list is held on its own, and the look completes (P8.65k, P8.65q)", async () => {
