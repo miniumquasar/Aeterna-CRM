@@ -100,7 +100,11 @@
  * and the registration date the person was shown, and never writes either to
  * the record; with them go the facts compared, a warning, the possible
  * matches in the practice's own database and one recommended action
- * (OD-78 (c)); `chooseVatFiler` names
+ * (OD-78 (c)). Both take a service, VAT unless told (OD-74 (b); P8.83c):
+ * for `MTD-IT` the identity is the person HMRC returns for the client's
+ * NINO, shown as HMRC's business list beside the record's income sources,
+ * and it is confirmed only for the list the person was shown (its `listKey`);
+ * the NINO and HMRC's business ids are never sent. `chooseVatFiler` names
  * the client that files for a VAT number more than one live client holds
  * (the others are flagged as VAT group members). Confirming and choosing are
  * a manager's or a partner's. `suggestions` previews what HMRC's record
@@ -1197,6 +1201,11 @@ export interface HmrcClientQuery {
   clientId: number
 }
 
+/** Whose identity is asked for: the business of the client's VAT number unless `MTD-IT` is named, which is the person of its NINO (OD-74 (b)). */
+export interface HmrcIdentityQuery extends HmrcClientQuery {
+  service?: HmrcAgentService
+}
+
 export interface HmrcApplySuggestionInput {
   clientId: number
   id: HmrcSuggestionId
@@ -1252,6 +1261,42 @@ export interface HmrcClientIdentity {
   otherPossibleMatches?: number
   /** The one action main recommends, and its sentence. */
   recommended?: HmrcIdentityRecommendation
+  /** The service the identity is for; an identity drawn before the field existed is VAT's. */
+  service?: HmrcAgentService
+  /**
+   * For `MTD-IT` (OD-74 (b)): HMRC's businesses and the record's income
+   * sources, which stand in place of the VAT name and registration date.
+   * Null for VAT. Never the NINO, and no HMRC business id.
+   */
+  itsa?: HmrcItsaIdentity | null
+}
+
+/** One business HMRC lists for the person. */
+export interface HmrcItsaIdentityBusiness {
+  /** 'Self-employment'. */
+  typeLabel: string
+  tradingName: string | null
+  startedOn: string | null
+  /** Null while the business runs. */
+  ceasedOn: string | null
+}
+
+/** One active income source on the client's record. */
+export interface HmrcItsaIdentitySource {
+  /** 'Self-employment'. */
+  label: string
+  detail: string | null
+}
+
+/** What an Income Tax identity is confirmed on (07 §27.1, §30.2; OD-74 (b)). */
+export interface HmrcItsaIdentity {
+  /** HMRC's business list for the person, running businesses first. */
+  businesses: HmrcItsaIdentityBusiness[]
+  incomeSources: HmrcItsaIdentitySource[]
+  /** Why the Income Tax feed waits; null once confirmed, or when nothing waits on a confirmation. */
+  feedWaits: string | null
+  /** A key of what is shown here, sent back with the confirmation: refused when HMRC's list or the record has changed since. */
+  listKey: string
 }
 
 export type HmrcIdentityBasis = 'name' | 'facts'
@@ -1307,8 +1352,19 @@ export interface HmrcSharedVatNumber {
   reason: string | null
 }
 
-export interface HmrcConfirmIdentityInput {
+export type HmrcConfirmIdentityInput = HmrcConfirmVatIdentityInput | HmrcConfirmItsaIdentityInput
+
+/** Confirms the person HMRC returns for the client's NINO, for the list shown (OD-74 (b)). */
+export interface HmrcConfirmItsaIdentityInput {
   clientId: number
+  service: 'MTD-IT'
+  /** The identity's `itsa.listKey` as the person saw it; refused if HMRC's business list or the record's income sources have changed. */
+  listKey: string
+}
+
+export interface HmrcConfirmVatIdentityInput {
+  clientId: number
+  service?: 'MTD-VAT'
   /** The business name the person was shown, or null when HMRC gave none; refused if HMRC now returns another. */
   businessName: string | null
   /**
@@ -1766,7 +1822,7 @@ export interface HmrcContract {
   'hmrcSandbox.setScenario': ChannelSpec<HmrcSetScenarioInput, HmrcSandboxScenarioInfo>
 
   /** The business HMRC returns for the client's VAT number, beside the record. Staff for their own clients. */
-  'hmrcSync.identity': ChannelSpec<HmrcClientQuery, HmrcClientIdentity>
+  'hmrcSync.identity': ChannelSpec<HmrcIdentityQuery, HmrcClientIdentity>
   /** Confirms the business HMRC returns is this client, only for the name shown. Managers and partners. */
   'hmrcSync.confirmIdentity': ChannelSpec<HmrcConfirmIdentityInput, HmrcClientIdentity>
   /** Checks the values about to be saved on a client against the practice's data and HMRC's record; writes nothing. Staff for their own clients. */

@@ -87,7 +87,7 @@ import { actorFor, addClient, createTestDb, TEST_PASSWORD } from '../../../helpe
 import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
 import { clock, makeService, vendor, type Clock, type Vendor } from '../../licence/helpers'
 import { issueHmrcSecret } from '../../../../tools/licence-generator/issue'
-import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { feedBasis as savedFeedBasis, ninoFingerprint } from '@main/integrations/hmrc/sync/facts'
 import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const ARN = 'XARN1234567'
@@ -2884,5 +2884,140 @@ describe('what the hmrcItsa channel gives back (P8.82a; 07 §25.4, §26.6, §30.
       configureHmrcHandlers({})
       setLicenceService(null)
     }
+  })
+})
+
+// ── The Income Tax identity over hmrcSync (P8.83c) ──────────────────────────
+
+/**
+ * itsaPractice's client as the sync leaves one whose NINO HMRC has answered
+ * for: the MTD-IT relationship carries the keyed fingerprint of the NINO on
+ * the record, and the record has a self-employment income source.
+ */
+function itsaIdentityPractice(assignedTo: Role | null): ItsaKit {
+  const k = itsaPractice(assignedTo)
+  k.db.prepare(`UPDATE hmrc_relationships SET identifier_fp = ? WHERE service = 'MTD-IT'`).run(ninoFingerprint(encryptField(NINO, SEALED.clientNino)))
+  k.db.prepare(`INSERT INTO client_income_sources (client_id, kind, detail) VALUES (?, 'self_employment', 'Joinery')`).run(k.clientId)
+  return k
+}
+
+const itsaConfirmation = (k: ItsaKit) => k.db.prepare(`SELECT identity_confirmed_at AS at, identity_confirmed_by AS who FROM hmrc_relationships WHERE service = 'MTD-IT'`).get()
+
+describe('the Income Tax identity over hmrcSync.identity and confirmIdentity (P8.83c; 07 §27.1, §30.2, §30.7, OD-74 (b))', () => {
+  afterEach(() => {
+    configureHmrcHandlers({})
+    setHmrcLimiter(null)
+    setLicenceService(null)
+    clearAllReauth()
+  })
+
+  it('shows staff HMRC’s businesses beside the record’s income sources for their own client, never the NINO or a business id, and writes nothing', async () => {
+    const k = itsaIdentityPractice('staff')
+    k.signIn('staff')
+    sentTo = []
+    const before = k.ipc.auditCount()
+    const r = await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId, service: 'MTD-IT' })
+    expect(r).toMatchObject({
+      environment: 'sandbox',
+      clientId: k.clientId,
+      service: 'MTD-IT',
+      clientName: expect.stringContaining('Holly Income Tax'),
+      hmrcBusinessName: null,
+      hmrcRegisteredOn: null,
+      shared: null,
+      confirmed: false,
+      canConfirm: false,
+      reason: 'Only a manager or partner can confirm the person HMRC returns.',
+      facts: [{ id: 'authorisation', hmrc: 'Authorised', agreement: 'match' }],
+      warning: null,
+      possibleMatches: [],
+      otherPossibleMatches: 0,
+      recommended: { action: 'confirm' }
+    })
+    expect(r.itsa).toEqual({
+      businesses: [{ typeLabel: 'Self-employment', tradingName: 'Holly Joinery', startedOn: '2025-06-01', ceasedOn: null }],
+      incomeSources: [{ label: expect.any(String), detail: 'Joinery' }],
+      feedWaits: expect.any(String),
+      listKey: expect.stringMatching(/^[0-9a-f]{64}$/)
+    })
+    const sent = JSON.stringify(r)
+    for (const secret of [NINO, NINO_TYPED, 'XAIS12345678901', ninoFingerprint(encryptField(NINO, SEALED.clientNino))!]) expect(sent).not.toContain(secret)
+    expect(sentTo).toEqual([])
+    expect(k.ipc.auditCount()).toBe(before)
+    expect(itsaConfirmation(k)).toEqual({ at: null, who: null })
+  })
+
+  it('answers for the VAT number when no service is named, as before', async () => {
+    const k = syncPractice(null)
+    k.signIn('partner')
+    const plain = await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId })
+    expect(plain).toMatchObject({ service: 'MTD-VAT', itsa: null, hmrcBusinessName: HMRC_BUSINESS })
+    expect(await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId, service: 'MTD-VAT' })).toEqual(plain)
+  })
+
+  it('refuses staff another person’s client, and a service that isn’t one', async () => {
+    const k = itsaIdentityPractice('manager')
+    k.signIn('staff')
+    expect(await k.ipc.call('hmrcSync.identity', { clientId: k.clientId, service: 'MTD-IT' })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    k.signIn('partner')
+    expect(await k.ipc.call('hmrcSync.identity', { clientId: k.clientId, service: 'PAYE' } as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'service' } })
+    expect(await k.ipc.call('hmrcSync.confirmIdentity', { clientId: k.clientId, service: 'PAYE', listKey: 'a'.repeat(64) } as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'service' } })
+  })
+
+  it('lets a manager confirm the list shown, audited, and names another client holding the same NINO as a possible match', async () => {
+    const k = itsaIdentityPractice('staff')
+    const twin = addClient(k.db, { name: 'Hollie Incometax' })
+    k.db.prepare('UPDATE clients SET nino_enc = ? WHERE id = ?').run(encryptField(NINO, SEALED.clientNino), twin)
+    k.signIn('manager')
+    const shown = await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId, service: 'MTD-IT' })
+    expect(shown).toMatchObject({
+      canConfirm: true,
+      reason: null,
+      possibleMatches: [{ id: twin, name: expect.stringContaining('Hollie Incometax'), shares: [], sharesText: 'The same National Insurance number' }],
+      warning: expect.stringContaining('Hollie Incometax'),
+      recommended: { action: 'checkWithHmrc' }
+    })
+    const mark = lastAuditId(k as never)
+    const r = await k.ipc.ok('hmrcSync.confirmIdentity', { clientId: k.clientId, service: 'MTD-IT', listKey: shown.itsa!.listKey })
+    expect(r).toMatchObject({ service: 'MTD-IT', confirmed: true, confirmedAt: expect.any(String), canConfirm: false, reason: null })
+    expect(r.itsa).toMatchObject({ businesses: shown.itsa!.businesses, feedWaits: null })
+    expect(auditActions(k as never, mark)).toEqual(['hmrc.confirmIdentity'])
+    expect(itsaConfirmation(k)).toEqual({ at: expect.any(String), who: actorFor('manager').id })
+    expect(await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId, service: 'MTD-IT' })).toMatchObject({ confirmed: true })
+  })
+
+  it('refuses staff the confirmation, even on their own client, and a confirmation with no list', async () => {
+    const k = itsaIdentityPractice('staff')
+    k.signIn('manager')
+    const shown = await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId, service: 'MTD-IT' })
+    const before = k.ipc.auditCount()
+    k.signIn('staff')
+    expect(await k.ipc.call('hmrcSync.confirmIdentity', { clientId: k.clientId, service: 'MTD-IT', listKey: shown.itsa!.listKey })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    k.signIn('manager')
+    expect(await k.ipc.call('hmrcSync.confirmIdentity', { clientId: k.clientId, service: 'MTD-IT' } as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'listKey' } })
+    expect(k.ipc.auditCount()).toBe(before)
+    expect(itsaConfirmation(k)).toEqual({ at: null, who: null })
+  })
+
+  it('refuses the confirmation once HMRC’s list has changed since it was shown, and confirms the new list', async () => {
+    const k = itsaIdentityPractice(null)
+    k.signIn('manager')
+    const shown = await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId, service: 'MTD-IT' })
+    // The sync finds another business for the NINO after the person looked.
+    k.db
+      .prepare(
+        `INSERT INTO itsa_businesses (environment, client_id, business_id, type_of_business, trading_name, commencement_date, first_seen_at, last_seen_at)
+         VALUES ('sandbox', ?, 'XPIS12345678902', 'uk_property', NULL, '2026-04-06', '2026-11-02T09:00:00.000Z', '2026-11-02T09:00:00.000Z')`
+      )
+      .run(k.clientId)
+    const before = k.ipc.auditCount()
+    const r = await k.ipc.call('hmrcSync.confirmIdentity', { clientId: k.clientId, service: 'MTD-IT', listKey: shown.itsa!.listKey })
+    expect(r).toMatchObject({ ok: false, error: { code: 'conflict', message: expect.stringContaining('HMRC’s business list') } })
+    expect(k.ipc.auditCount()).toBe(before)
+    expect(itsaConfirmation(k)).toEqual({ at: null, who: null })
+    const again = await k.ipc.ok('hmrcSync.identity', { clientId: k.clientId, service: 'MTD-IT' })
+    expect(again.itsa!.businesses.map((b) => b.typeLabel)).toEqual(['Self-employment', 'UK property'])
+    expect(again.itsa!.listKey).not.toBe(shown.itsa!.listKey)
+    expect(await k.ipc.ok('hmrcSync.confirmIdentity', { clientId: k.clientId, service: 'MTD-IT', listKey: again.itsa!.listKey })).toMatchObject({ confirmed: true })
   })
 })
