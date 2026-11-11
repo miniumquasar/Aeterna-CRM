@@ -1156,9 +1156,6 @@ describe("HMRC’s Income Tax facts feed the deadlines (P8.81a; 07 §27.1, §27.
     db.prepare(
       `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, identity_confirmed_at) VALUES ('sandbox', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?)`,
     ).run(clientId, vatFingerprint(VRN), at, at);
-    setSetting(db, "hmrc", FACT_KEYS.identities, {
-      [`sandbox:${clientId}:MTD-VAT`]: vatFingerprint(VRN),
-    });
     db.prepare(
       `INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, received_on, period_key, first_seen_at, last_seen_at) VALUES ('sandbox', ?, '2026-07-01', '2026-09-30', '2026-11-07', 'open', NULL, '26A3', ?, ?)`,
     ).run(clientId, at, at);

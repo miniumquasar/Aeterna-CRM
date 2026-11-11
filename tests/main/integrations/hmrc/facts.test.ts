@@ -341,6 +341,74 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     expect(issue(changedIssueKey(alder, before[1]!.id))?.status).toBe('open')
   })
 
+  const confirmedRow = (clientId: number) =>
+    p.db.prepare(`SELECT identity_confirmed_by AS who, identity_confirmed_at AS at, identity_confirmed_fp AS fp, identifier_fp AS number FROM hmrc_relationships WHERE client_id = ?`).get(clientId) as {
+      who: number | null
+      at: string | null
+      fp: string | null
+      number: string | null
+    }
+  const filers = () => getSetting<Record<string, number>>(p.db, 'hmrc', FACT_KEYS.vatFilers)
+
+  it('keeps the confirmation on the relationship row: who, when and the number’s fingerprint, and nothing in settings (OD-72, P8.59k)', () => {
+    relationship(alder, VRN_A)
+    accepted(alder)
+    expect(confirmedRow(alder)).toMatchObject({ who: null, at: null, fp: null })
+    confirm(alder)
+    expect(confirmedRow(alder)).toEqual({ who: partner.id, at, fp: vatFingerprint(VRN_A), number: vatFingerprint(VRN_A) })
+    expect(getSetting(p.db, 'hmrc', 'identity_confirmations') ?? null).toBeNull()
+    expect(FACT_KEYS).not.toHaveProperty('identities')
+  })
+
+  it('feeds a client only while the fingerprint confirmed is its number’s now, whatever a settings map says (P8.59k)', async () => {
+    fed(alder, VRN_A)
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.state).toBe('ok')
+    regenerate(alder)
+    await p.ok('partner', 'clients.update', { id: alder, values: { vatNumber: VRN_B } })
+    // The next authorisation check writes the new number on the row; the confirmation is still the old number's.
+    p.db.prepare('UPDATE hmrc_relationships SET identifier_fp = ? WHERE client_id = ?').run(vatFingerprint(VRN_B), alder)
+    expect(confirmedRow(alder)).toMatchObject({ fp: vatFingerprint(VRN_A), number: vatFingerprint(VRN_B) })
+    // A map left behind by an older copy is not read.
+    setSetting(p.db, 'hmrc', 'identity_confirmations', { [`production:${alder}:MTD-VAT`]: vatFingerprint(VRN_B) })
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.state).toBe('stopped')
+    confirm(alder)
+    expect(confirmedRow(alder).fp).toBe(vatFingerprint(VRN_B))
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.state).toBe('ok')
+    expect(p.audit('hmrc.confirmIdentity')).toHaveLength(2)
+  })
+
+  it('forgets the filing choice when the named filer is deleted, and flags the others shared again at once (P8.59k)', async () => {
+    const two = await p.client('Alder Two Ltd', { ...COMPANY, companyNumber: '07888888', vatNumber: VRN_A }, ['vat'])
+    const filer = await p.client('Alder Group Holdings Ltd', { ...COMPANY, companyNumber: '07777777', vatNumber: VRN_A }, ['vat'])
+    for (const id of [alder, two]) fed(id, VRN_A)
+    nameVatFilingClient(p.db, partner, { clientId: filer, now: NOW })
+    expect(filers()).toEqual({ [vatFingerprint(VRN_A)!]: filer })
+    for (const id of [alder, two]) {
+      expect(issue(groupIssueKey(id))?.status).toBe('open')
+      expect(issue(sharedIssueKey(id))?.status).toBe('resolved')
+    }
+    await p.ok('partner', 'clients.delete', { id: filer })
+    expect(filers()).toEqual({})
+    for (const id of [alder, two]) {
+      expect(issue(groupIssueKey(id))?.status).toBe('resolved')
+      expect(issue(sharedIssueKey(id))).toMatchObject({ kind: 'vat_number_shared', status: 'open', title: 'This VAT number is on 2 clients. Choose the one that files.' })
+    }
+    expect(facts([alder, two]).size).toBe(0)
+  })
+
+  it('forgets the filing choice when the named filer’s VAT number changes, and feeds the one client left on it at once (P8.59k)', async () => {
+    const filer = await p.client('Alder Group Holdings Ltd', { ...COMPANY, companyNumber: '07777777', vatNumber: VRN_A }, ['vat'])
+    fed(alder, VRN_A)
+    nameVatFilingClient(p.db, partner, { clientId: filer, now: NOW })
+    expect(issue(groupIssueKey(alder))?.status).toBe('open')
+    expect(hmrcRows(alder)).toEqual([])
+    await p.ok('partner', 'clients.update', { id: filer, values: { vatNumber: VRN_B } })
+    expect(filers()).toEqual({})
+    expect(issue(groupIssueKey(alder))?.status).toBe('resolved')
+    // Re-planned in the same change (P8.59g's listener), not at the next check.
+    expect(hmrcRows(alder)).toHaveLength(3)
+  })
+
   /** A look that started at `startedAt` and left the client with `outcome` in the ledger. */
   const synced = (clientId: number, startedAt: string, outcome = 'applied', environment: HmrcEnvironment = 'production', runOutcome = 'completed'): void => {
     const run = p.db
