@@ -42,7 +42,7 @@ import { stopAssistantDownloads } from './ipc/integrations'
 import { startLicence } from './licence/startup'
 import { readAppearance, windowColours } from './preferences/appearance'
 import { initFieldCrypto } from './security/field-crypto'
-import { recordCrash, startCrashReports } from './system/crash-reports'
+import { recordCrash, startCrashReports, writeCrashReport } from './system/crash-reports'
 import { runConversions } from './startup/conversions'
 import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { osKeyProtector } from './app/key-store'
@@ -210,6 +210,7 @@ async function start(): Promise<void> {
       isPackaged: app.isPackaged,
       log: log().child('window'),
       onPageCrashed: (reason) => recordCrash('page', reason, log().child('crash')),
+      onPageHung: () => void writeCrashReport('page', 'The window’s page stopped responding.'),
       onPageGone: (id) => {
         try {
           endSessionForSender(getDb(), id)

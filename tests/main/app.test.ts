@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isAllowedExternalUrl } from '@main/app/external-links'
 import { DATA_DIR_IGNORED_WARNING, dataDirOverride, dataPathsFor, resolveDataRoot } from '@main/app/paths'
-import { appPageFor, isUrlOfAppPage, mayReloadAfterCrash } from '@main/app/window'
+import { createMemoryLogger } from '@main/app/logger'
+import { appPageFor, HANG_ASK_DELAY_MS, isUrlOfAppPage, mayReloadAfterCrash, watchForHang } from '@main/app/window'
 import { startupErrorHtml } from '@main/startup/error-window'
 import { StartupFailure, StartupRunner } from '@main/startup/steps'
 import { join, resolve } from 'node:path'
@@ -64,6 +65,105 @@ describe('the app’s own page', () => {
     expect(mayReloadAfterCrash([], 0)).toBe(true)
     const old = [0, 1000, 2000]
     expect(mayReloadAfterCrash(old, 70_000)).toBe(true)
+  })
+})
+
+describe('a page that stops responding', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  function setUp(answers: ('wait' | 'reload')[]) {
+    const log = createMemoryLogger()
+    const signals: AbortSignal[] = []
+    const onPageHung = vi.fn()
+    const reload = vi.fn()
+    const ask = vi.fn((signal: AbortSignal) => {
+      signals.push(signal)
+      const answer = answers.shift()
+      // With no answer ready the question stays open until the page answers (the signal closes it).
+      return answer ? Promise.resolve(answer) : new Promise<'wait' | 'reload'>((done) => signal.addEventListener('abort', () => done('wait')))
+    })
+    return { log, signals, onPageHung, reload, ask, hang: watchForHang({ log, onPageHung, ask, reload }) }
+  }
+  const text = (log: { lines: string[] }): string => log.lines.join('\n')
+
+  it('is logged and reported at once, and nothing is asked for ten seconds', async () => {
+    const t = setUp([])
+    t.hang.unresponsive()
+    t.hang.unresponsive()
+    expect(text(t.log)).toMatch(/The page stopped responding\./)
+    expect(t.onPageHung).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(HANG_ASK_DELAY_MS - 1)
+    expect(t.ask).not.toHaveBeenCalled()
+    expect(HANG_ASK_DELAY_MS).toBe(10_000)
+  })
+
+  it('asks nothing when the page answers again in time, and logs that it did', async () => {
+    const t = setUp([])
+    t.hang.unresponsive()
+    await vi.advanceTimersByTimeAsync(5_000)
+    t.hang.responsive()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.ask).not.toHaveBeenCalled()
+    expect(t.reload).not.toHaveBeenCalled()
+    expect(text(t.log)).toMatch(/The page is responding again\./)
+  })
+
+  it('logs nothing for a page that was never stuck', () => {
+    const t = setUp([])
+    t.hang.responsive()
+    expect(t.log.lines).toEqual([])
+  })
+
+  it('offers Wait or Reload after the delay, and reloads when asked', async () => {
+    const t = setUp(['reload'])
+    t.hang.unresponsive()
+    await vi.advanceTimersByTimeAsync(HANG_ASK_DELAY_MS)
+    expect(t.ask).toHaveBeenCalledTimes(1)
+    expect(t.reload).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks again after each wait, while the page stays stuck', async () => {
+    const t = setUp(['wait', 'wait', 'reload'])
+    t.hang.unresponsive()
+    await vi.advanceTimersByTimeAsync(HANG_ASK_DELAY_MS)
+    expect(t.ask).toHaveBeenCalledTimes(1)
+    expect(t.reload).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(HANG_ASK_DELAY_MS)
+    expect(t.ask).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(HANG_ASK_DELAY_MS)
+    expect(t.ask).toHaveBeenCalledTimes(3)
+    expect(t.reload).toHaveBeenCalledTimes(1)
+    expect(t.onPageHung).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes an open question when the page answers again, and reloads nothing', async () => {
+    const t = setUp([])
+    t.hang.unresponsive()
+    await vi.advanceTimersByTimeAsync(HANG_ASK_DELAY_MS)
+    expect(t.signals[0].aborted).toBe(false)
+    t.hang.responsive()
+    expect(t.signals[0].aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.ask).toHaveBeenCalledTimes(1)
+    expect(t.reload).not.toHaveBeenCalled()
+  })
+
+  it('waits when the question can’t be shown, and reports a second hang afresh', async () => {
+    const log = createMemoryLogger()
+    const onPageHung = vi.fn()
+    const reload = vi.fn()
+    const hang = watchForHang({ log, onPageHung, reload, ask: () => Promise.reject(new Error('no window')) })
+    hang.unresponsive()
+    await vi.advanceTimersByTimeAsync(HANG_ASK_DELAY_MS)
+    expect(reload).not.toHaveBeenCalled()
+    hang.clear()
+    await vi.advanceTimersByTimeAsync(60_000)
+    hang.unresponsive()
+    expect(onPageHung).toHaveBeenCalledTimes(2)
+    hang.clear()
   })
 })
 

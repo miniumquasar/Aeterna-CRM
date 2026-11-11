@@ -16,8 +16,12 @@
  * so snap layouts and keyboard behaviour stay Windows' own. On macOS the
  * traffic lights stay, inset ('hiddenInset'). The page reads the space the
  * controls take from the CSS env(titlebar-area-*) values.
+ *
+ * A page that stops responding (a hang, not a crash) is logged and written
+ * to the PC's crash reports at once; if it is still stuck ten seconds later
+ * the person is asked whether to wait or reload (watchForHang).
  */
-import { BrowserWindow, shell } from 'electron'
+import { BrowserWindow, dialog, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { PRODUCT_NAME } from '@shared/product'
 import type { WindowColours } from '../preferences/appearance'
@@ -41,6 +45,8 @@ export interface MainWindowOptions {
   onPageGone?: (webContentsId: number) => void
   /** Called when the page's process stops unexpectedly (for the PC's crash reports). */
   onPageCrashed?: (reason: string) => void
+  /** Called when the page stops responding (for the PC's crash reports). */
+  onPageHung?: () => void
 }
 
 let mainWindow: BrowserWindow | null = null
@@ -90,6 +96,107 @@ export function mayReloadAfterCrash(crashes: number[], now: number): boolean {
   while (crashes.length && now - crashes[0] > 60_000) crashes.shift()
   crashes.push(now)
   return crashes.length <= MAX_CRASHES_PER_MINUTE
+}
+
+/** How long a page may stay unresponsive before the person is asked what to do. */
+export const HANG_ASK_DELAY_MS = 10_000
+
+export interface HangWatchOptions {
+  log: Logger
+  /** Called once for each hang, when it starts. */
+  onPageHung?: () => void
+  /** Asks Wait or Reload; the signal is aborted if the page answers again while the question is open. */
+  ask: (signal: AbortSignal) => Promise<'wait' | 'reload'>
+  reload: () => void
+  delayMs?: number
+}
+
+export interface HangWatch {
+  /** The window's `unresponsive` event. */
+  unresponsive: () => void
+  /** The window's `responsive` event. */
+  responsive: () => void
+  /** Forgets the hang without logging (the page's process has gone, or the window has closed). */
+  clear: () => void
+}
+
+/**
+ * What happens when the page stops responding: it is logged and reported at
+ * once; if it is still stuck after the delay the person is asked to wait or
+ * reload, and asked again after each further delay they choose to wait.
+ * When the page answers again that is logged and any open question is closed.
+ */
+export function watchForHang(o: HangWatchOptions): HangWatch {
+  const delay = o.delayMs ?? HANG_ASK_DELAY_MS
+  let hung = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let asking: AbortController | null = null
+
+  const clear = (): void => {
+    hung = false
+    if (timer) clearTimeout(timer)
+    timer = null
+    asking?.abort()
+    asking = null
+  }
+  const askLater = (): void => {
+    timer = setTimeout(() => {
+      timer = null
+      const question = new AbortController()
+      asking = question
+      void o
+        .ask(question.signal)
+        .catch((err: unknown): 'wait' => {
+          o.log.warn('The question about the page that stopped responding couldn’t be shown.', err)
+          return 'wait'
+        })
+        .then((answer) => {
+          // Answered by the page itself (or the window went) while the question was open.
+          if (asking !== question) return
+          asking = null
+          if (answer === 'wait') {
+            o.log.info(`The page is still not responding; waiting another ${Math.round(delay / 1000)} seconds, as asked.`)
+            askLater()
+            return
+          }
+          hung = false
+          o.log.warn('The page was still not responding; reloading it, as asked.')
+          o.reload()
+        })
+    }, delay)
+  }
+
+  return {
+    unresponsive: () => {
+      if (hung) return
+      hung = true
+      o.log.error('The page stopped responding.')
+      o.onPageHung?.()
+      askLater()
+    },
+    responsive: () => {
+      if (!hung) return
+      clear()
+      o.log.info('The page is responding again.')
+    },
+    clear
+  }
+}
+
+function askWaitOrReload(win: BrowserWindow, signal: AbortSignal): Promise<'wait' | 'reload'> {
+  return dialog
+    .showMessageBox(win, {
+      type: 'warning',
+      title: PRODUCT_NAME,
+      message: `${PRODUCT_NAME} has stopped responding`,
+      detail: 'You can wait for it, or reload the window. Everything already saved is safe; anything typed but not yet saved will be lost if you reload.',
+      buttons: ['Wait', 'Reload'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+      signal
+    })
+    .then((r) => (r.response === 1 ? 'reload' : 'wait'))
 }
 
 function overlayFor(colours: WindowColours): Electron.TitleBarOverlayOptions {
@@ -152,7 +259,19 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
   })
   wc.on('will-attach-webview', (event) => event.preventDefault())
   const crashes: number[] = []
+  const hang = watchForHang({
+    log: o.log,
+    onPageHung: o.onPageHung,
+    ask: (signal) => askWaitOrReload(win, signal),
+    // A stuck page can't run a reload itself: its process is stopped, and the handler below loads the page again.
+    reload: () => {
+      if (!wc.isDestroyed()) wc.forcefullyCrashRenderer()
+    }
+  })
+  win.on('unresponsive', hang.unresponsive)
+  win.on('responsive', hang.responsive)
   wc.on('render-process-gone', (_event, details) => {
+    hang.clear()
     o.onPageCrashed?.(details.reason)
     if (win.isDestroyed()) return
     if (mayReloadAfterCrash(crashes, Date.now())) {
@@ -176,6 +295,7 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
   })
   wc.on('destroyed', () => o.onPageGone?.(id))
   win.on('closed', () => {
+    hang.clear()
     if (mainWindow === win) mainWindow = null
   })
   win.once('ready-to-show', () => win.show())
