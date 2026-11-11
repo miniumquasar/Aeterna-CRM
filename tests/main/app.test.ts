@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isAllowedExternalUrl } from '@main/app/external-links'
-import { dataPathsFor, resolveDataRoot } from '@main/app/paths'
+import { DATA_DIR_IGNORED_WARNING, dataDirOverride, dataPathsFor, resolveDataRoot } from '@main/app/paths'
 import { appPageFor, isUrlOfAppPage, mayReloadAfterCrash } from '@main/app/window'
 import { startupErrorHtml } from '@main/startup/error-window'
 import { StartupFailure, StartupRunner } from '@main/startup/steps'
@@ -74,6 +74,35 @@ describe('data folder', () => {
     expect(resolveDataRoot('/x', { AETERNA_DATA_DIR: 'relative/dir' })).toBe(resolve('relative/dir'))
     const p = dataPathsFor('/data')
     expect(p).toMatchObject({ database: join('/data', 'aeterna.db'), keyFile: join('/data', 'database-key.json'), startupLog: join('/data', 'logs', 'startup.log') })
+  })
+})
+
+describe('AETERNA_DATA_DIR in an installed copy', () => {
+  const none = (): string | null => null
+
+  it('is ignored with a warning when packaged', () => {
+    const warnings: string[] = []
+    const root = resolveDataRoot('/x', { AETERNA_DATA_DIR: '/tmp/smoke-1' }, none, { packaged: true, warn: (m) => warnings.push(m) })
+    expect(root).toBe(join('/x', 'AETERNA CRM'))
+    expect(warnings).toEqual([DATA_DIR_IGNORED_WARNING])
+  })
+
+  it('still follows the pointer when packaged', () => {
+    expect(resolveDataRoot('/x', { AETERNA_DATA_DIR: '/tmp/s' }, () => '/d/practice', { packaged: true })).toBe('/d/practice')
+  })
+
+  it('is honoured without a warning when run from source', () => {
+    const warnings: string[] = []
+    expect(resolveDataRoot('/x', { AETERNA_DATA_DIR: '/tmp/smoke-1' }, none, { packaged: false, warn: (m) => warnings.push(m) })).toBe('/tmp/smoke-1')
+    expect(warnings).toEqual([])
+    expect(dataDirOverride({ AETERNA_DATA_DIR: '/tmp/a' }, true)).toBeNull()
+    expect(dataDirOverride({ AETERNA_DATA_DIR: ' ' }, false)).toBeNull()
+  })
+
+  it('warns about nothing when the variable is not set', () => {
+    const warnings: string[] = []
+    resolveDataRoot('/x', {}, none, { packaged: true, warn: (m) => warnings.push(m) })
+    expect(warnings).toEqual([])
   })
 })
 

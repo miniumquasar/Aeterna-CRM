@@ -84,14 +84,37 @@ export function readDataLocation(appDataDir: string): string | null {
   return parseDataLocation(text, file).root
 }
 
-/** AETERNA_DATA_DIR (tests and smoke runs) wins; then the pointer; then the default folder. */
+/** The warning logged when an installed copy finds AETERNA_DATA_DIR set. */
+export const DATA_DIR_IGNORED_WARNING = 'AETERNA_DATA_DIR is set but ignored: an installed copy always uses its own data folder.'
+
+export interface ResolveDataRootOptions {
+  /** True in an installed copy (`app.isPackaged`), which ignores AETERNA_DATA_DIR. */
+  packaged?: boolean
+  /** Told when AETERNA_DATA_DIR is set but ignored. */
+  warn?: (message: string) => void
+}
+
+/** The AETERNA_DATA_DIR override, honoured only in a copy run from source (tests and smoke runs). */
+export function dataDirOverride(env: Record<string, string | undefined> = process.env, packaged = false): string | null {
+  const override = env.AETERNA_DATA_DIR?.trim()
+  if (!override || packaged) return null
+  return isAbsolute(override) ? override : resolve(override)
+}
+
+/**
+ * AETERNA_DATA_DIR wins in a copy run from source (tests and smoke runs); an
+ * installed copy ignores it and warns. Then the pointer; then the default folder.
+ */
 export function resolveDataRoot(
   appDataDir: string,
   env: Record<string, string | undefined> = process.env,
-  readPointer: (appDataDir: string) => string | null = readDataLocation
+  readPointer: (appDataDir: string) => string | null = readDataLocation,
+  options: ResolveDataRootOptions = {}
 ): string {
-  const override = env.AETERNA_DATA_DIR?.trim()
-  if (override) return isAbsolute(override) ? override : resolve(override)
+  const packaged = options.packaged ?? false
+  if (packaged && env.AETERNA_DATA_DIR?.trim()) options.warn?.(DATA_DIR_IGNORED_WARNING)
+  const override = dataDirOverride(env, packaged)
+  if (override) return override
   return readPointer(appDataDir) ?? join(appDataDir, DATA_FOLDER_NAME)
 }
 

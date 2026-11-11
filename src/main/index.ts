@@ -77,7 +77,8 @@ app.commandLine.appendSwitch('lang', 'en-GB')
 // Tests and smoke runs (AETERNA_DATA_DIR) keep Chromium's own profile (page
 // storage, caches and the single-instance lock) inside their data folder, so
 // each run starts clean and runs from several checkouts don't collide.
-if (process.env.AETERNA_DATA_DIR?.trim()) app.setPath('userData', join(resolveDataRoot(app.getPath('appData')), 'chromium-profile'))
+// An installed copy ignores the variable (resolveDataRoot warns at step 2).
+if (!app.isPackaged && process.env.AETERNA_DATA_DIR?.trim()) app.setPath('userData', join(resolveDataRoot(app.getPath('appData')), 'chromium-profile'))
 
 async function start(): Promise<void> {
   // 1 ─ One copy at a time, with the right identity on Windows.
@@ -102,13 +103,18 @@ async function start(): Promise<void> {
   // 2 ─ The data folder.
   const paths: DataPaths = await runner.run(2, 'Data folder', async () => {
     const appData = app.getPath('appData')
-    const p = dataPathsFor(resolveDataRoot(appData))
+    const ignored: string[] = []
+    const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: app.isPackaged, warn: (m) => ignored.push(m) }))
     ensureDataFolders(p)
     setDataPaths(p)
     runner.attachLog(p.startupLog)
     setAppLogger(createFileLogger(p.appLog, { echo: !app.isPackaged }))
     setRuntimeInfo({ version: app.getVersion(), packaged: app.isPackaged, dataFolder: p.root })
     runner.line(`data folder: ${p.root} (${p.kind})`)
+    for (const message of ignored) {
+      runner.line(message)
+      log().warn(message)
+    }
     heldLease = await holdLease(p.root, {
       self: thisComputer(),
       now: () => new Date(),
