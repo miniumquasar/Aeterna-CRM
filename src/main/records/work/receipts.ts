@@ -13,26 +13,22 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess, clientScopeSql, requirePartnerToDelete } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { ReceiptsRow } from '../../db/schema.generated'
 import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
 import { optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId } from '../../ipc/input'
 import { CLIENT_COLUMNS, changedWords, dateRange, has, insertRow, limitOf, onlyChanged, person, searchOf, updateRow, workClient, type ClientColumns, type Row } from './common'
 
-export interface ReceiptDbRow extends ClientColumns {
-  id: number
-  client_id: number
-  invoice_id: number | null
-  received_on: string
-  amount_pence: number
-  method: ReceiptMethod | null
-  reference: string | null
-  notes: string | null
-  recorded_by: number | null
-  created_at: string
-  updated_at: string
-  recorded_by_name: string | null
-  invoice_number: string | null
-}
+/** A receipt as SELECT_RECEIPT reads it: its own columns, its client's, who recorded it and its invoice's number. */
+export type ReceiptDbRow = Pick<
+  ReceiptsRow,
+  'id' | 'client_id' | 'invoice_id' | 'received_on' | 'amount_pence' | 'reference' | 'notes' | 'recorded_by' | 'created_at' | 'updated_at'
+> &
+  ClientColumns & {
+    method: ReceiptMethod | null
+    recorded_by_name: string | null
+    invoice_number: string | null
+  }
 
 /** A receipt with its client, who recorded it and the invoice it is for: `r`, `c`, `u` and `i`. */
 const FROM_RECEIPT = `
