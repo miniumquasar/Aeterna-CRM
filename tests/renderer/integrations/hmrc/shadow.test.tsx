@@ -10,10 +10,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { HmrcHeldChanges, HmrcShadowDiff, HmrcShadowDiffEntry, HmrcSyncStatus } from '@shared/contracts/hmrc'
+import type { HmrcHeldChanges, HmrcRejectedChangeInfo, HmrcShadowDiff, HmrcShadowDiffEntry, HmrcSyncStatus } from '@shared/contracts/hmrc'
 import { Toaster, toast } from '@renderer/components/ui'
 import { ShadowView } from '@renderer/screens/hmrc/settings/ShadowView'
-import { feedOptions, shadowByClient, useHmrcShadow } from '@renderer/screens/hmrc/settings/useHmrcShadow'
+import { feedOptions, heldByClient, shadowByClient, useHmrcShadow } from '@renderer/screens/hmrc/settings/useHmrcShadow'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 function Shadow(): JSX.Element {
@@ -78,6 +78,10 @@ function held(canDecide = true): HmrcHeldChanges {
     canDecide,
     clients: [{ client: BIRCH, answers: 2, runIds: [42], diff: [diffEntry({ change: 'closed', periodEnd: '2025-12-31', statusBefore: 'open', statusAfter: 'filed' })], steps: [{ deadlineId: 88, detail: 'Close the VAT return for the period ending 31 Dec 2025 as received' }] }]
   }
+}
+
+function rejection(over: Partial<HmrcRejectedChangeInfo> = {}): HmrcRejectedChangeInfo {
+  return { client: CEDAR, at: '2026-11-03T10:15:00.000Z', by: 'Pat Partner', note: 'HMRC has the wrong stagger', answers: 2, steps: [{ deadlineId: 91, detail: 'Move the VAT return for the period ending 31 Mar 2026 to 7 Jun 2026' }], ...over }
 }
 
 function bridge(table: Record<string, Answer>): ReturnType<typeof installBridge> {
@@ -240,6 +244,47 @@ describe('the HMRC shadow view', () => {
     await user.click(birch.getByRole('button', { name: 'Reject' }))
     await confirm('Reject')
     await waitFor(() => expect(callsTo(fake, 'hmrcSync.rejectHeld')).toEqual([{ clientId: 12 }]))
+  })
+
+  it('lists a rejection in force under its client, with no buttons on it', async () => {
+    const both = { ...held(), rejected: [rejection(), rejection({ client: BIRCH, at: '2026-10-28T09:00:00.000Z', note: null, answers: 0 })] }
+    expect(heldByClient(both).map((c) => [c.client.id, c.held !== null, c.rejected.length])).toEqual([
+      [12, true, 1],
+      [14, false, 1]
+    ])
+    const fake = partner({ 'hmrcSync.held': () => ok(both) })
+    renderWithApp(<Shadow />)
+    // A client with only a rejection: the line, the note, what it covers, and nothing to decide.
+    const cedar = within(await screen.findByTestId('hmrc-held-14'))
+    expect(cedar.getByText('Rejected on 3 Nov 2026 by Pat Partner')).toBeTruthy()
+    expect(cedar.getByText('Note: HMRC has the wrong stagger')).toBeTruthy()
+    expect(cedar.getByText('2 answers from HMRC and 1 deadline change. Not asked again until HMRC’s answer or the record changes.')).toBeTruthy()
+    expect(cedar.getByText('Move the VAT return for the period ending 31 Mar 2026 to 7 Jun 2026')).toBeTruthy()
+    expect(cedar.queryByText(/from HMRC waiting/)).toBeNull()
+    expect(cedar.queryAllByRole('button')).toEqual([])
+    // A client with something held as well: its buttons stay on the held change, none on the rejection.
+    const birch = within(screen.getByTestId('hmrc-held-12'))
+    expect(birch.getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Accept', 'Reject'])
+    const birchRejected = within(birch.getByTestId('hmrc-rejected'))
+    expect(birchRejected.getByText('Rejected on 28 Oct 2026 by Pat Partner')).toBeTruthy()
+    expect(birchRejected.getByText('1 deadline change. Not asked again until HMRC’s answer or the record changes.')).toBeTruthy()
+    expect(birchRejected.queryByText(/^Note:/)).toBeNull()
+    expect(birchRejected.queryAllByRole('button')).toEqual([])
+    expect(screen.queryByText('Nothing is held')).toBeNull()
+    expect(callsTo(fake, 'hmrcSync.rejectHeld')).toEqual([])
+  })
+
+  it('shows a manager the rejections in force, and only them when nothing is held', async () => {
+    bridge({
+      'hmrcSync.status': () => ok(status({ canDecide: false })),
+      'hmrcSync.shadowDiff': () => ok(shadow(false)),
+      'hmrcSync.held': () => ok({ environment: 'sandbox', canDecide: false, clients: [], rejected: [rejection()] })
+    })
+    renderWithApp(<Shadow />)
+    const cedar = within(await screen.findByTestId('hmrc-held-14'))
+    expect(cedar.getByText('Rejected on 3 Nov 2026 by Pat Partner')).toBeTruthy()
+    expect(within(screen.getByTestId('hmrc-held')).queryAllByRole('button')).toEqual([])
+    expect(screen.queryByText('Nothing is held')).toBeNull()
   })
 
   it('says why a partner’s decision was refused', async () => {

@@ -6,16 +6,18 @@
  * the sign-off (days, looks, differences explained) and the sign-offs that
  * count; **What HMRC would change**, client by client, with *explained* per
  * difference; and **Held changes**, with Accept and Reject for a partner and
- * read-only for a manager. Visual only (CLAUDE.md, State Separation):
+ * read-only for a manager, and under each client the rejections still in
+ * force ("Rejected on {date} by {name}", OD-71), which have no buttons. Visual only (CLAUDE.md, State Separation):
  * everything it shows and does comes from useHmrcShadow().
  */
 import { CircleCheck, CircleDashed, PauseCircle, RefreshCw, ShieldCheck, X } from 'lucide-react'
-import type { HmrcHeldChangeInfo, HmrcShadowDiffEntry, HmrcShadowLedgerInfo, HmrcSyncDiffEntry } from '@shared/contracts/hmrc'
+import type { HmrcRejectedChangeInfo, HmrcShadowDiffEntry, HmrcShadowLedgerInfo, HmrcSyncDiffEntry } from '@shared/contracts/hmrc'
+import { formatInstant } from '@shared/domain/dates'
 import { DEADLINE_KIND_INFO, type DeadlineKind } from '@shared/domain/deadlines'
 import { Checkbox, EmptyState, GlassBadge, GlassButton, GlassCard, Loading, LoadProblem, Segmented } from '@renderer/components/ui'
 import { formatCount, formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { HMRC_ENVIRONMENT_LABELS } from './useHmrcSettings'
-import { explainKey, HMRC_FEED_LABELS, type HmrcShadowClient, type HmrcShadowReady, type HmrcShadowState } from './useHmrcShadow'
+import { explainKey, HMRC_FEED_LABELS, type HmrcHeldClient, type HmrcShadowClient, type HmrcShadowReady, type HmrcShadowState } from './useHmrcShadow'
 
 const CHANGE_WORDS: Record<HmrcSyncDiffEntry['change'], string> = {
   added: 'Would add',
@@ -270,28 +272,60 @@ function Differences({ s }: { s: HmrcShadowReady }): JSX.Element {
   )
 }
 
-function HeldClient({ h, s }: { h: HmrcHeldChangeInfo; s: HmrcShadowReady }): JSX.Element {
+/** What a rejection covers, in words: "2 answers from HMRC and 1 deadline change". */
+function rejectedCovers(r: HmrcRejectedChangeInfo): string {
+  const parts = [r.answers > 0 ? `${plural(r.answers, 'answer')} from HMRC` : null, r.steps.length > 0 ? plural(r.steps.length, 'deadline change') : null].filter(Boolean)
+  return parts.length > 0 ? parts.join(' and ') : 'The change'
+}
+
+/** A rejection still in force (OD-71): when, by whom, the note and what it covers. Nothing to decide, so no buttons. */
+function RejectedLine({ r }: { r: HmrcRejectedChangeInfo }): JSX.Element {
   return (
-    <li className="flex flex-col gap-2 py-3" data-testid={`hmrc-held-${h.client.id}`}>
+    <li className="flex flex-col gap-1 text-[13px] text-fg-muted" data-testid="hmrc-rejected">
+      <span className="flex flex-wrap items-center gap-2">
+        <GlassBadge tone="neutral" icon={X}>
+          Rejected
+        </GlassBadge>
+        <span className="text-fg">
+          Rejected on {formatInstant(r.at, { time: false })} by {r.by}
+        </span>
+      </span>
+      {r.note && <span>Note: {r.note}</span>}
+      <span>{rejectedCovers(r)}. Not asked again until HMRC’s answer or the record changes.</span>
+      {r.steps.length > 0 && (
+        <ul className="flex flex-col gap-1 pl-4">
+          {r.steps.map((st) => (
+            <li key={st.deadlineId}>{st.detail ?? `A change to deadline ${st.deadlineId}`}</li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+function HeldClient({ c, s }: { c: HmrcHeldClient; s: HmrcShadowReady }): JSX.Element {
+  const h = c.held
+  return (
+    <li className="flex flex-col gap-2 py-3" data-testid={`hmrc-held-${c.client.id}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-fg">{h.client.name}</span>
-          <span className="font-mono text-[12px] text-fg-muted">{h.client.code}</span>
-          <span className="text-[12px] text-fg-muted">{plural(h.answers, 'answer')} from HMRC waiting</span>
+          <span className="font-medium text-fg">{c.client.name}</span>
+          <span className="font-mono text-[12px] text-fg-muted">{c.client.code}</span>
+          {h && <span className="text-[12px] text-fg-muted">{plural(h.answers, 'answer')} from HMRC waiting</span>}
         </div>
-        {s.held.canDecide && (
+        {h && s.held.canDecide && (
           <div className="flex gap-2" data-print="hide">
-            <GlassButton size="sm" variant="secondary" onClick={() => s.accept(h.client)} loading={s.decidingId === h.client.id} disabled={s.decidingId !== null && s.decidingId !== h.client.id}>
+            <GlassButton size="sm" variant="secondary" onClick={() => s.accept(c.client)} loading={s.decidingId === c.client.id} disabled={s.decidingId !== null && s.decidingId !== c.client.id}>
               Accept
             </GlassButton>
-            <GlassButton size="sm" variant="ghost" onClick={() => s.reject(h.client)} disabled={s.decidingId !== null}>
+            <GlassButton size="sm" variant="ghost" onClick={() => s.reject(c.client)} disabled={s.decidingId !== null}>
               Reject
             </GlassButton>
           </div>
         )}
       </div>
-      {(h.diff.length > 0 || h.steps.length > 0) && (
-        <ul className="flex flex-col gap-1 pl-4 text-[13px] text-fg-muted" aria-label={`Changes held for ${h.client.name}`}>
+      {h && (h.diff.length > 0 || h.steps.length > 0) && (
+        <ul className="flex flex-col gap-1 pl-4 text-[13px] text-fg-muted" aria-label={`Changes held for ${c.client.name}`}>
           {h.diff.map((d, i) => (
             <li key={`d${i}`}>
               <span className="text-fg">{CHANGE_WORDS[d.change]}</span> {diffWords(d)}
@@ -302,12 +336,19 @@ function HeldClient({ h, s }: { h: HmrcHeldChangeInfo; s: HmrcShadowReady }): JS
           ))}
         </ul>
       )}
+      {c.rejected.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label={`Changes rejected for ${c.client.name}`}>
+          {c.rejected.map((r, i) => (
+            <RejectedLine key={`${r.at}:${i}`} r={r} />
+          ))}
+        </ul>
+      )}
     </li>
   )
 }
 
 function Held({ s }: { s: HmrcShadowReady }): JSX.Element {
-  const held = s.held.clients
+  const held = s.heldClients
   return (
     <GlassCard
       padding="sm"
@@ -320,7 +361,7 @@ function Held({ s }: { s: HmrcShadowReady }): JSX.Element {
       ) : (
         <ul className="flex flex-col divide-y divide-line/60" aria-label="Held changes">
           {held.map((h) => (
-            <HeldClient key={h.client.id} h={h} s={s} />
+            <HeldClient key={h.client.id} c={h} s={s} />
           ))}
         </ul>
       )}

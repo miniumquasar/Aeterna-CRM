@@ -17,7 +17,7 @@
  *   if (s.state === 'ready' && s.canDecide) s.setFeed('pilot')
  */
 import { useState } from 'react'
-import type { HmrcClientRef, HmrcFeedMode, HmrcHeldChanges, HmrcShadowResultInfo, HmrcSignOffScope, HmrcSyncStatus } from '@shared/contracts/hmrc'
+import type { HmrcClientRef, HmrcFeedMode, HmrcHeldChangeInfo, HmrcHeldChanges, HmrcRejectedChangeInfo, HmrcShadowResultInfo, HmrcSignOffScope, HmrcSyncStatus } from '@shared/contracts/hmrc'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { confirmAction, toast } from '@renderer/components/ui'
 import { errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
@@ -44,6 +44,14 @@ export interface HmrcShadowClient {
   results: HmrcShadowResultInfo[]
   differences: number
   unexplained: number
+}
+
+/** One client in *Held changes*: what the breaker holds for it now, and its rejections still in force (OD-71). */
+export interface HmrcHeldClient {
+  client: HmrcClientRef
+  held: HmrcHeldChangeInfo | null
+  /** Newest first, as `hmrcSync.held` gives them. */
+  rejected: HmrcRejectedChangeInfo[]
 }
 
 export interface HmrcShadowReady {
@@ -77,6 +85,8 @@ export interface HmrcShadowReady {
   explaining: string | null
   // Held changes.
   held: HmrcHeldChanges
+  /** The held changes and the rejections in force, client by client: the clients with something held first. */
+  heldClients: HmrcHeldClient[]
   accept: (client: HmrcClientRef) => void
   reject: (client: HmrcClientRef) => void
   decidingId: number | null
@@ -97,6 +107,18 @@ export function shadowByClient(results: readonly HmrcShadowResultInfo[]): HmrcSh
     c.results.push(r)
     c.differences += r.diff.length
     c.unexplained += r.diff.filter((d) => d.explained === null).length
+    out.set(r.client.id, c)
+  }
+  return [...out.values()]
+}
+
+/** *Held changes* client by client: each held client with its rejections in force, then the clients with only rejections. */
+export function heldByClient(held: HmrcHeldChanges): HmrcHeldClient[] {
+  const out = new Map<number, HmrcHeldClient>()
+  for (const h of held.clients) out.set(h.client.id, { client: h.client, held: h, rejected: [] })
+  for (const r of held.rejected ?? []) {
+    const c = out.get(r.client.id) ?? { client: r.client, held: null, rejected: [] }
+    c.rejected.push(r)
     out.set(r.client.id, c)
   }
   return [...out.values()]
@@ -266,6 +288,7 @@ export function useHmrcShadow(): HmrcShadowState {
     explain: (resultId, entry) => void explain(resultId, entry),
     explaining,
     held: held.data,
+    heldClients: heldByClient(held.data),
     accept: (c) => void accept(c),
     reject: (c) => void reject(c),
     decidingId
