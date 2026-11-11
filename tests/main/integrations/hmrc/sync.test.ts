@@ -846,11 +846,12 @@ describe('HMRC refusing the VAT number (P8.65e; 07 §27.4, §29.9)', () => {
     await runLook(deps({ fetch: refusing('insolvent') }), { trigger: 'startup' })
     expect([relationship(a).state, relationship(b).state]).toEqual(['insolvent', 'insolvent'])
 
-    // A relationship the agent check found unauthorised is not the sync's to change.
+    // A relationship found unauthorised is not read until 7 days after its state's start (P8.65t), so an answer for others leaves it alone.
     const c = addVatClients(1)[0]
     db.prepare("UPDATE hmrc_relationships SET state = 'not_authorised' WHERE client_id = ?").run(c)
     clock += DAY
-    await runLook(deps(), { trigger: 'manual_client', only: [a, b, c] })
+    await runLook(deps(), { trigger: 'manual_client', only: [a, b] })
+    await runLook(deps(), { trigger: 'daily' })
     expect([relationship(a).state, relationship(b).state, relationship(c).state]).toEqual(['ok', 'ok', 'not_authorised'])
   })
 

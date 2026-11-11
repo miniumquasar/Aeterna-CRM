@@ -86,6 +86,15 @@
  *               Turning `insolvent` also tells managers (`hmrc.insolvent`,
  *               once per state change; P8.65n); a failed notice is logged
  *               and undoes nothing. A `not_found` tells nobody.
+ *   not authorised  a 403 `CLIENT_OR_AGENT_NOT_AUTHORISED` or `FORBIDDEN`
+ *               on the obligations is tried again under the client's next
+ *               connected connection, in the same look; the refusing
+ *               connection's relationship becomes `not_authorised`. When
+ *               every connection refuses, every one of the client's
+ *               `MTD-VAT` relationships does (`state_since` only on a
+ *               change), so the fact source freezes the feed; such a client
+ *               is due again 7 days after that state's start
+ *               (`NOT_AUTHORISED_RECHECK_DAYS`; 07 §27.4, §29.9; P8.65t).
  *               Outside the `hmrc:<clientId>:` prefix the deadline plan
  *               resolves as its own, as the unreadable answer's issue is.
  *   a restore   once a database has been restored from a backup (the
@@ -265,6 +274,8 @@ export const LATER_DAYS = 7
 export const RECENT_DUE_DAYS = 45
 /** An insolvent trader is read again this many days after HMRC last refused it (07 §27.4, P8.65r). */
 export const INSOLVENT_RECHECK_DAYS = 30
+/** A client every connection refused as not authorised is read again this many days after (07 §27.4, P8.65t). */
+export const NOT_AUTHORISED_RECHECK_DAYS = 7
 /** A weekly read is made again after this long. */
 export const WEEK_MS = 7 * 86_400_000
 /**
@@ -380,12 +391,16 @@ export function leaseGuard(root: string, held: DataLease, self: LeaseHolder, now
 /** The `MTD-VAT` relationship states the sync reads: authorised, and the two refusals it keeps as the state (P8.65m). */
 const READ_STATES = ['ok', 'insolvent', 'not_found'] as const
 const READ_STATES_SQL = READ_STATES.map((s) => `'${s}'`).join(', ')
+/** …and the state every connection's refusal leaves, read again after a wait (P8.65t). */
+const DUE_STATES_SQL = `${READ_STATES_SQL}, 'not_authorised'`
 
 export interface DueClient {
   clientId: number
   connectionId: number
   /** Who connected the account (`connected_by`); null once that person has been removed. */
   connectedBy: number | null
+  /** The client's other connected connections, tried in turn when HMRC answers *not authorised* (P8.65t). */
+  alternates: ReadonlyArray<{ connectionId: number; connectedBy: number | null }>
   vrn: string
   lastGood: string | null
   /** 0: due soon or past due at HMRC; 1: filed, waiting for HMRC; 2: never synced; 3: the rest. */
@@ -405,17 +420,27 @@ export interface DueOptions {
 export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: DueOptions = {}): DueClient[] {
   const rows = db
     .prepare(
-      `SELECT r.client_id AS clientId, r.connection_id AS connectionId, k.connected_by AS connectedBy, c.vat_number AS vatNumber
+      `SELECT r.client_id AS clientId, r.connection_id AS connectionId, k.connected_by AS connectedBy, c.vat_number AS vatNumber, r.state, r.state_since AS stateSince
        FROM hmrc_relationships r JOIN hmrc_connections k ON k.id = r.connection_id JOIN clients c ON c.id = r.client_id
-       WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state IN (${READ_STATES_SQL}) AND k.status = 'connected' AND k.environment = r.environment
-       ORDER BY r.client_id, r.state <> 'ok', r.id`
+       WHERE r.environment = ? AND r.service = 'MTD-VAT' AND r.state IN (${DUE_STATES_SQL}) AND k.status = 'connected' AND k.environment = r.environment
+       ORDER BY r.client_id, r.state <> 'ok', r.state = 'not_authorised', r.id`
     )
     .all(environment) as Array<{
     clientId: number
     connectionId: number
     connectedBy: number | null
     vatNumber: string | null
+    state: string
+    stateSince: string
   }>
+  // Every connection of a client, in the order tried (P8.65t).
+  const byClient = new Map<number, typeof rows>()
+  for (const r of rows) {
+    const list = byClient.get(r.clientId)
+    if (list) list.push(r)
+    else byClient.set(r.clientId, [r])
+  }
+  const unauthorisedRecheck = now.getTime() - NOT_AUTHORISED_RECHECK_DAYS * 86_400_000
   // An insolvent trader (with no authorised row beside it) waits from the later of its state's start and the last look HMRC refused it in.
   const insolvent = new Map(
     (
@@ -467,8 +492,16 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
     const vrn = vrnForMtd(r.vatNumber)
     if (!vrn.ok) continue
     const lastGood = good.get(r.clientId) ?? null
+    const all = byClient.get(r.clientId) ?? [r]
     const since = insolvent.get(r.clientId)
-    const waited = since === undefined ? lastGood === null || Date.parse(lastGood) <= threshold : Date.parse(since) <= recheck
+    // Every connection refused as not authorised: due again a week after the last of them turned (07 §27.4; P8.65t).
+    const refusedSince = r.state === 'not_authorised' ? all.map((x) => x.stateSince).reduce((a, b) => (a > b ? a : b)) : undefined
+    const waited =
+      refusedSince !== undefined
+        ? Date.parse(refusedSince) <= unauthorisedRecheck
+        : since === undefined
+          ? lastGood === null || Date.parse(lastGood) <= threshold
+          : Date.parse(since) <= recheck
     const due = forced.has(r.clientId) || (only?.has(r.clientId) ?? false) || waited
     if (!due) continue
     const rank = soon.has(r.clientId) ? 0 : waiting.has(r.clientId) ? 1 : lastGood === null ? 2 : 3
@@ -476,6 +509,7 @@ export function dueClients(db: Db, environment: HmrcEnvironment, now: Date, o: D
       clientId: r.clientId,
       connectionId: r.connectionId,
       connectedBy: r.connectedBy,
+      alternates: all.slice(1).map((x) => ({ connectionId: x.connectionId, connectedBy: x.connectedBy })),
       vrn: vrn.vrn,
       lastGood,
       rank
@@ -1267,13 +1301,17 @@ export const refusalIssueKey = (clientId: number, refusal: VatRefusal): string =
  * the state of the client's `MTD-VAT` relationships the sync reads: the refusal, or `ok` again when there is none
  * (`state_since` only when the state changes, as keepItsaState() does); inside the caller's transaction.
  */
-function keepRefusal(db: Db, environment: HmrcEnvironment, clientId: number, refusal: VatRefusal | null, now: Date): void {
+function keepRefusal(db: Db, environment: HmrcEnvironment, clientId: number, refusal: VatRefusal | null, now: Date, answeredBy: number | null = null, refusedBy: readonly number[] = []): void {
   const at = now.toISOString()
   const state = refusal ?? 'ok'
+  // The connections HMRC answered *not authorised* keep that state; the one that answered takes the answer, whatever it was (P8.65t).
+  markNotAuthorised(db, environment, clientId, refusedBy, now)
   db.prepare(
     `UPDATE hmrc_relationships SET state = ?, state_since = ?, updated_at = ?
-     WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND state IN (${READ_STATES_SQL}) AND state <> ?`
-  ).run(state, at, at, environment, clientId, state)
+     WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND state <> ?
+       AND (state IN (${READ_STATES_SQL}) OR (state = 'not_authorised' AND connection_id IS ?))
+       AND connection_id NOT IN (SELECT value FROM json_each(?))`
+  ).run(state, at, at, environment, clientId, state, answeredBy, JSON.stringify(refusedBy))
   for (const r of Object.keys(REFUSAL_ISSUES) as VatRefusal[]) {
     const key = refusalIssueKey(clientId, r)
     if (r !== refusal) {
@@ -1290,6 +1328,20 @@ function keepRefusal(db: Db, environment: HmrcEnvironment, clientId: number, ref
   } catch (err) {
     log().warn('The notice of an insolvent trader couldn’t be sent; the client’s data issue and HMRC state are kept.', err)
   }
+}
+
+/**
+ * Makes the client's `MTD-VAT` relationships under these connections (all of them when `every`) `not_authorised`,
+ * `state_since` only on a change, as keepRefusal() does; inside the caller's transaction (07 §27.4; P8.65t).
+ */
+function markNotAuthorised(db: Db, environment: HmrcEnvironment, clientId: number, connections: readonly number[], now: Date, every = false): void {
+  if (!every && connections.length === 0) return
+  const at = now.toISOString()
+  db.prepare(
+    `UPDATE hmrc_relationships SET state = 'not_authorised', state_since = ?, updated_at = ?
+     WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND state IN (${DUE_STATES_SQL}) AND state <> 'not_authorised'
+       AND (? = 1 OR connection_id IN (SELECT value FROM json_each(?)))`
+  ).run(at, at, environment, clientId, every ? 1 : 0, JSON.stringify(connections))
 }
 
 /** What a VAT client's obligations answers say of its VAT number: unknown when every one was a 404 (*nothing held*); undefined when the look read none. */
@@ -1546,7 +1598,11 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         putOffGroup(c)
         continue
       }
-      const userId = c.connectedBy
+      let userId = c.connectedBy
+      let connectionId = c.connectionId
+      // The client's next connections, tried when HMRC answers its obligations *not authorised* (P8.65t).
+      const alternates = c.service === 'MTD-VAT' ? c.alternates.filter((a) => a.connectedBy !== null) : []
+      const refusedBy: number[] = []
       if (totals.calls + steps.length > LOOK_MAX_CALLS) {
         stopWith('call_limit')
         break
@@ -1570,7 +1626,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
             const call = step.itsa!
             res = await deps.itsaFetch!({
               environment,
-              connectionId: c.connectionId,
+              connectionId,
               nino: c.nino,
               clientId: c.clientId,
               runId,
@@ -1583,7 +1639,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
           } else {
             res = await deps.fetch({
               environment,
-              connectionId: c.connectionId,
+              connectionId,
               vrn: c.vrn,
               clientId: c.clientId,
               runId,
@@ -1602,6 +1658,18 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               serverError: err.outcome === 'server-error'
             }
             if (c.service === 'MTD-VAT' && step.endpoint === OBLIGATIONS_PATH && INSOLVENT_CODES.has(err.hmrc?.code ?? '')) refused = 'insolvent'
+            if (c.service === 'MTD-VAT' && step.endpoint === OBLIGATIONS_PATH && err.outcome === 'not-authorised') {
+              refusedBy.push(connectionId)
+              const next = alternates.shift()
+              if (next !== undefined && next.connectedBy !== null && totals.calls + made + (steps.length - i) <= LOOK_MAX_CALLS) {
+                // Asked again under the next connection; the answer before counts as a call made.
+                connectionId = next.connectionId
+                userId = next.connectedBy
+                failure = null
+                i--
+                continue
+              }
+            }
             if (err.outcome === 'throttled') {
               totals.throttled++
               if (totals.throttled > THROTTLE_STOP) stopWith('error', 'HMRC is throttling the sync; it will try again at the next look.')
@@ -1667,7 +1735,14 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
         if (refused !== null) {
           const at = now()
           db.transaction(() => {
-            for (const m of group) keepRefusal(db, environment, m.clientId, refused, at)
+            for (const m of group) keepRefusal(db, environment, m.clientId, refused, at, connectionId, refusedBy)
+          })()
+        } else if (refusedBy.length > 0) {
+          // The connections that refused the obligations as not authorised; all of them, when none is left to try, so the feed stops (07 §27.4; P8.65t).
+          const at = now()
+          const everyOne = failure !== null && refusedBy[refusedBy.length - 1] === connectionId && alternates.length === 0
+          db.transaction(() => {
+            for (const m of group) markNotAuthorised(db, environment, m.clientId, refusedBy, at, everyOne)
           })()
         }
         for (const m of group) {
@@ -1711,7 +1786,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
               )
             )
             raiseRejected(db, m.clientId, stored, at)
-            if (refusal !== undefined) keepRefusal(db, environment, m.clientId, refusal, at)
+            if (refusal !== undefined) keepRefusal(db, environment, m.clientId, refusal, at, connectionId, refusedBy)
             return stored
           })
         )()
