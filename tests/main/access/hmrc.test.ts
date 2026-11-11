@@ -229,6 +229,14 @@ describe('the client file’s hmrcSync channels and client access (P8.62a; 07 §
       },
       shows: (i, k) => i.clientId === k.clientId && i.hmrcBusinessName === BUSINESS_NAME
     },
+    // The edit's check answers for one client, so another person's is refused (P8.62oa).
+    'hmrcSync.checkIdentityChange': {
+      arrange: (k) => {
+        agentPractice(k)
+        return { clientId: k.clientId, vatNumber: null, name: 'Alder Scoping Ltd', tradingName: null, vatRegisteredOn: null }
+      },
+      shows: 'refused'
+    },
     'hmrcSync.confirmIdentity': {
       arrange: (k) => {
         agentPractice(k)

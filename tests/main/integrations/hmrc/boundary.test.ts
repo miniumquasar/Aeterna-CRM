@@ -420,6 +420,7 @@ const INPUTS: Readonly<Record<string, (k: Kit, exportPath: string) => unknown>> 
   // The journey hmrcPay.start, called before it, began (HMRC's stand-in gives every start the same id).
   'hmrcPay.check': (k) => ({ id: payJourney(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')) }),
   'hmrcSync.identity': (k) => identityShown(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')),
+  'hmrcSync.checkIdentityChange': (k) => ({ clientId: k.clientId, vatNumber: null, name: 'Alder Bakeries Ltd', tradingName: null, vatRegisteredOn: null }),
   'hmrcSync.confirmIdentity': (k) => identityShown(k.db, k.clientId, new Date('2026-11-02T09:00:00Z')),
   'hmrcSync.chooseVatFiler': (k) => {
     vatPeriod(k.db, k.clientId)
