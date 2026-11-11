@@ -14,6 +14,7 @@ For the partner or manager who looks after the practice's installation: people a
 
 - **Inviting someone:** make an invitation with a role; it gives a single-use code that expires. The person enters it on the sign-in screen's *I have an invitation code* and chooses a password.
 - **Changing a role, turning access off, unlocking, resetting a password:** from the person's row.
+- **A lost phone:** open the person and choose **Turn off second factor** (your password is asked); they sign in with their password alone and can set it up again. How the second factor works and why HMRC asks for it: [HMRC.md](HMRC.md), *The second factor at sign-in*.
 - **Removing an account** is refused while clients or past work are under the person; turn access off instead, so their history stays.
 - **Sign-out time:** how long without use before the app signs out (30 minutes to start with).
 
@@ -56,7 +57,7 @@ Email opens in each person's mail app to start with. To send from the practice's
 
 ## 7. The Companies House key — Settings → Companies House (managers)
 
-Companies House look-ups (searching the register, a company's profile, officers, people with significant control, filing history) and the daily check of every live client company use the firm's own, free API key. The app sends only company numbers and search terms to Companies House, and nothing else leaves the computer.
+Companies House look-ups (searching the register, a company's profile, officers, people with significant control, filing history) and the check of every live client company (at start and every four hours while the app is open, with its own watch screen: [COMPANIES-HOUSE.md](COMPANIES-HOUSE.md)) use the firm's own, free API key. The app sends only company numbers and search terms to Companies House, and nothing else leaves the computer.
 
 **Creating the key**
 
@@ -71,7 +72,7 @@ Settings → Companies House → paste the key → *Check and save*. The app tri
 
 **Good to know**
 
-- The key is free. Companies House allows 600 requests every five minutes per key; the daily check paces itself well inside that.
+- The key is free. Companies House allows 600 requests every five minutes per key; the check paces itself well inside that.
 - One key serves every PC in the firm, since the database is shared through restore; or make one key per PC, named for it, so one can be withdrawn without affecting the others.
 - To withdraw a key: on the Companies House developer site, open the application → the key → **Delete**; then enter a new one in Settings.
 - Companies House's terms: <https://developer.company-information.service.gov.uk/terms-and-conditions>.
