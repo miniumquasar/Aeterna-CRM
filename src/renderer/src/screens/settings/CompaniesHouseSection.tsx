@@ -1,6 +1,6 @@
 /**
  * Settings → Companies House: how the watch stands, the firm's own API key
- * (sealed; tested before it is saved), the daily check of every live client
+ * (sealed; tested before it is saved), the regular check of every live client
  * company, Check now, and the optional stream with its own key and the
  * streams to follow. Partners and managers change these; everyone sees
  * where things stand. Partners and managers also reach the Companies House
@@ -66,7 +66,7 @@ function StatusPanel({ s, canChange }: { s: ChWatchStatus; canChange: boolean })
     <section aria-labelledby="ch-status-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 id="ch-status-heading" className="font-display text-[15px] font-semibold text-fg">
-          The daily check
+          The company check
         </h3>
         <GlassBadge tone={tone} dot>
           {s.tone === 'off' ? 'Off' : s.running ? 'Running' : s.tone === 'attention' ? 'Needs a look' : 'Up to date'}
@@ -183,7 +183,7 @@ function KeyPanel({ settings }: { settings: ChSettings }): JSX.Element {
           <Toggle checked={settings.dailyCheck} onChange={(v) => save.mutate({ dailyCheck: v })} label="Check every live client company at each start and every four hours" description="Two minutes after the app opens, each company last checked over an hour ago; then, while the app is open, each company again once its last check is over four hours old. Changes are recorded, red flags raise notifications, and the company status on each client record follows the register." disabled={save.isPending} />
         </>
       ) : (
-        <p className="text-[13px] text-fg-muted">A partner or manager enters the key and turns the daily check on or off. {settings.dailyCheck ? 'The daily check is on.' : 'The daily check is off.'}</p>
+        <p className="text-[13px] text-fg-muted">A partner or manager enters the key and turns the company check on or off. {settings.dailyCheck ? 'The company check is on.' : 'The company check is off.'}</p>
       )}
     </section>
   )
