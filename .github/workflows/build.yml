@@ -5,8 +5,8 @@
 # whole process.
 #
 # Runs:
-#   - every push to any branch, and every pull request: the secret scan,
-#     typecheck, lint, tests and the app build on Linux;
+#   - every push to any branch, and every pull request: the audit of shipped
+#     dependencies (high or critical fails), the secret scan, typecheck, lint, tests and the app build on Linux;
 #   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
 #     Run workflow): the same, then the installer, its checks and its
 #     checksums, kept as the run's download ("artifact") for 30 days.
@@ -47,12 +47,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Fail on a high or critical advisory in a shipped dependency
+        run: npm audit --omit=dev --audit-level=high
       - name: Scan every tracked file for secrets
         run: node scripts/secret-scan.mjs --all
       - run: npm run typecheck
@@ -70,8 +72,8 @@ jobs:
       WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
       WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -93,7 +95,7 @@ jobs:
       - name: Write the checksums
         run: node scripts/release/checksums.mjs release
       - name: Keep the installer and its checksums as this run's download
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: AETERNA-CRM-windows-x64
           path: |
@@ -119,8 +121,8 @@ jobs:
       APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -145,7 +147,7 @@ jobs:
       - name: Check the Apple silicon app refuses an edited archive
         run: node scripts/release/asar-tamper-check.mjs release/mac-arm64
       - run: node scripts/release/checksums.mjs release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: AETERNA-CRM-mac
           path: |
