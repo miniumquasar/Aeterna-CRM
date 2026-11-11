@@ -623,10 +623,14 @@ export interface HmrcCancelRequestInput {
   id: number
 }
 
-/** De-authorising names the client by its identifier only, no known fact. */
+/**
+ * De-authorising names the client by its identifier only, no known fact. For
+ * Income Tax, main reads the NINO from the named client's record (07 §27.3),
+ * so the window sends none, and main ignores one sent all the same.
+ */
 export type HmrcDeauthoriseInput = (
   | { service: 'MTD-VAT'; vrn: string }
-  | { service: 'MTD-IT'; nino: string; agentType: HmrcAgentType }
+  | { service: 'MTD-IT'; agentType: HmrcAgentType }
 ) & { clientId: number; connectionId: number }
 
 export interface HmrcDeauthoriseResult {

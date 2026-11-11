@@ -170,6 +170,35 @@ describe('the client file’s HMRC tab', () => {
     expect(vat.queryByRole('button', { name: 'De-authorise' })).toBeNull()
   })
 
+  it('de-authorises Income Tax by naming the client only, with no reveal of the NINO (P8.29h)', async () => {
+    const fake = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship({ service: 'MTD-IT', agentType: 'supporting' })] })),
+      'clients.reveal': () => ok({ value: 'AB123456C', display: 'AB 12 34 56 C' }),
+      'hmrcAgent.deauthorise': () => ok({ result: 'deauthorised' })
+    })
+    renderTab()
+    const user = userEvent.setup()
+    await user.click(within(await screen.findByTestId('client-hmrc-MTD-IT')).getByRole('button', { name: 'De-authorise' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'De-authorise' }))
+    expect(await screen.findByText('De-authorised at HMRC')).toBeTruthy()
+    expect(callsTo(fake, 'hmrcAgent.deauthorise')).toEqual([{ service: 'MTD-IT', agentType: 'supporting', clientId: 1, connectionId: 7 }])
+    expect(callsTo(fake, 'clients.reveal')).toEqual([])
+  })
+
+  it('de-authorises VAT with the record’s VAT number, and reveals nothing', async () => {
+    const fake = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship()] })),
+      'hmrcAgent.deauthorise': () => ok({ result: 'deauthorised' })
+    })
+    renderTab()
+    const user = userEvent.setup()
+    await user.click(within(await screen.findByTestId('client-hmrc-MTD-VAT')).getByRole('button', { name: 'De-authorise' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'De-authorise' }))
+    await waitFor(() => expect(callsTo(fake, 'hmrcAgent.deauthorise')).toHaveLength(1))
+    expect(callsTo(fake, 'hmrcAgent.deauthorise')).toEqual([{ service: 'MTD-VAT', vrn: 'GB999999973', clientId: 1, connectionId: 7 }])
+    expect(callsTo(fake, 'clients.reveal')).toEqual([])
+  })
+
   it('gives HMRC’s answer on a row as its sentence and what to do, with the code only as a small line', async () => {
     bridge({ 'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship({ state: 'not_found', lastGoodAt: null, failuresInARow: 1, lastErrorCode: 'CLIENT_REGISTRATION_NOT_FOUND' })] })) })
     renderTab()
