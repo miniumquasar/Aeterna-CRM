@@ -2,7 +2,10 @@
  * The client file's Income Tax section, drawn (07 §30.2 *Income Tax*, R2;
  * C11.13): the status for this tax year and, when HMRC has set it, the
  * next; the businesses, with "Reporting annually until {date}" where HMRC
- * lets one report annually; the quarterly updates and the tax return
+ * lets one report annually and, under each, HMRC's year-to-date income,
+ * expenses and profit or loss with "HMRC as at {time}" and HMRC's in-year
+ * wording, for a supporting agent too (OD-73 (a)), or "No figures from HMRC
+ * yet"; the quarterly updates and the tax return
  * obligation; and, for a main agent, the in-year estimate with HMRC's
  * disclaimer, the Self Assessment account with the payments on account, the
  * payments, and the penalties. A *Supporting agent* chip where it applies.
@@ -20,7 +23,7 @@ import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Amount, EmptyState, GlassBadge, GlassCard, Loading, LoadProblem } from '@renderer/components/ui'
 import { formatDate, formatDateTime, plural } from '@renderer/lib/format'
-import type { IncomeTaxReady, IncomeTaxState, ItsaIdentityReady, ItsaIdentityState, ItsaObligationRow } from './useIncomeTax'
+import type { IncomeTaxReady, IncomeTaxState, ItsaIdentityReady, ItsaIdentityState, ItsaObligationRow, ItsaYearToDateRow } from './useIncomeTax'
 
 export function IncomeTaxView(props: IncomeTaxState): JSX.Element {
   if (props.state === 'loading') return <Loading label="Reading the client’s Income Tax…" />
@@ -209,37 +212,67 @@ function Businesses({ s }: { s: IncomeTaxReady }): JSX.Element {
       ) : (
         <ul className="flex flex-col divide-y divide-line/10">
           {s.businesses.map((row) => (
-            <li key={row.business.id} className="flex flex-wrap items-start justify-between gap-3 py-3" data-testid={`client-itsa-business-${row.business.businessId}`}>
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="font-medium text-fg">{row.name}</span>
-                <p className="text-[13px] text-fg-muted">
-                  {row.typeLabel}
-                  {row.business.commencementDate ? ` · started ${formatDate(row.business.commencementDate)}` : ''}
-                  {row.business.cessationDate ? ` · ceased ${formatDate(row.business.cessationDate)}` : ''}
-                  {row.business.accountingType ? ` · ${row.business.accountingType === 'cash' ? 'cash basis' : 'accruals basis'}` : ''}
-                </p>
+            <li key={row.business.id} className="flex flex-col gap-3 py-3" data-testid={`client-itsa-business-${row.business.businessId}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="font-medium text-fg">{row.name}</span>
+                  <p className="text-[13px] text-fg-muted">
+                    {row.typeLabel}
+                    {row.business.commencementDate ? ` · started ${formatDate(row.business.commencementDate)}` : ''}
+                    {row.business.cessationDate ? ` · ceased ${formatDate(row.business.cessationDate)}` : ''}
+                    {row.business.accountingType ? ` · ${row.business.accountingType === 'cash' ? 'cash basis' : 'accruals basis'}` : ''}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {row.reportingAnnuallyUntil ? (
+                    <GlassBadge size="sm" tone="neutral" dot>
+                      Reporting annually until {formatDate(row.reportingAnnuallyUntil)}
+                    </GlassBadge>
+                  ) : row.business.quarterlyPeriodType ? (
+                    <GlassBadge size="sm" tone="info" dot>
+                      {row.business.quarterlyPeriodType === 'calendar' ? 'Quarterly, calendar quarters' : 'Quarterly, standard quarters'}
+                    </GlassBadge>
+                  ) : null}
+                  {row.ceased && (
+                    <GlassBadge size="sm" tone="neutral">
+                      Ceased
+                    </GlassBadge>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {row.reportingAnnuallyUntil ? (
-                  <GlassBadge size="sm" tone="neutral" dot>
-                    Reporting annually until {formatDate(row.reportingAnnuallyUntil)}
-                  </GlassBadge>
-                ) : row.business.quarterlyPeriodType ? (
-                  <GlassBadge size="sm" tone="info" dot>
-                    {row.business.quarterlyPeriodType === 'calendar' ? 'Quarterly, calendar quarters' : 'Quarterly, standard quarters'}
-                  </GlassBadge>
-                ) : null}
-                {row.ceased && (
-                  <GlassBadge size="sm" tone="neutral">
-                    Ceased
-                  </GlassBadge>
-                )}
-              </div>
+              <YearToDate y={row.yearToDate} />
             </li>
           ))}
         </ul>
       )}
     </GlassCard>
+  )
+}
+
+/** HMRC's figures for the tax year so far, from the quarterly updates it has received; a loss is drawn as a loss, never a negative profit. */
+function YearToDate({ y }: { y: ItsaYearToDateRow | null }): JSX.Element {
+  if (!y) {
+    return (
+      <p className="text-[13px] text-fg-muted" data-testid="client-itsa-year-to-date-none">
+        No figures from HMRC yet
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-2" data-testid="client-itsa-year-to-date">
+      <p className="text-[13px] text-fg-muted">
+        Year to date ({y.taxYear}) · HMRC as at {formatDateTime(y.asAt)}
+      </p>
+      <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2 lg:grid-cols-4">
+        <Money label="Income" pence={y.incomePence} />
+        <Money label="Expenses" pence={y.expensesPence} />
+        <Money label={y.resultLabel} pence={y.resultPence} testId="client-itsa-year-to-date-result" />
+        <Money label={y.taxableLabel} pence={y.taxablePence} />
+      </dl>
+      <p className="text-[13px] text-fg-muted" data-testid="client-itsa-year-to-date-disclaimer">
+        {y.disclaimer}
+      </p>
+    </div>
   )
 }
 

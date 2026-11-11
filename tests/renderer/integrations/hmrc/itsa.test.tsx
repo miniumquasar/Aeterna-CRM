@@ -9,17 +9,19 @@
  * partner has confirmed the person HMRC returns (OD-74 (b)), the section
  * opens with the confirmation: HMRC's businesses beside the record's income
  * sources, main's warning and recommended action, and **This is the client**,
- * or why not. Made-up data only, and never a call to HMRC.
+ * or why not. Each business shows HMRC's year-to-date income, expenses and
+ * profit or loss, for a supporting agent too (OD-73 (a)), or "No figures
+ * from HMRC yet". Made-up data only, and never a call to HMRC.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CivilDate } from '@shared/domain/dates'
-import type { HmrcClientIdentity, HmrcClientItsa } from '@shared/contracts/hmrc'
+import type { HmrcClientIdentity, HmrcClientItsa, HmrcItsaYearToDateInfo } from '@shared/contracts/hmrc'
 import { Toaster } from '@renderer/components/ui'
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
 import { IncomeTaxView } from '@renderer/screens/hmrc/itsa/IncomeTaxView'
-import { itsaAgentChip, itsaPointsLine, useIncomeTax } from '@renderer/screens/hmrc/itsa/useIncomeTax'
+import { itsaAgentChip, itsaPointsLine, itsaYearToDateRow, useIncomeTax } from '@renderer/screens/hmrc/itsa/useIncomeTax'
 import { callsTo, client, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 const SEEN = '2026-11-09T10:15:00.000Z'
@@ -309,6 +311,86 @@ describe('the Income Tax section', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: /try again/i }))
     await screen.findByTestId('client-itsa')
     await waitFor(() => expect(callsTo(b, 'hmrcItsa.client').length).toBe(2))
+  })
+})
+
+describe('the year-to-date figures per business', () => {
+  const YTD_DISCLAIMER = 'These figures are only based on information HMRC have received about your income and expenses to 9 November 2026.'
+  const ytd = (over: Partial<HmrcItsaYearToDateInfo> = {}): HmrcItsaYearToDateInfo => ({
+    taxYear: '2026-27',
+    incomePence: 4_250_000,
+    expensesPence: 1_310_050,
+    netProfitPence: 2_939_950,
+    netLossPence: 0,
+    taxableProfitPence: 2_900_000,
+    taxableLossPence: 0,
+    asAt: SEEN,
+    disclaimer: YTD_DISCLAIMER,
+    ...over
+  })
+  /** The fixture's two businesses, the joinery with the summary given and the property with none. */
+  const withJoinery = (y: HmrcItsaYearToDateInfo, over: Partial<HmrcClientItsa> = {}): HmrcClientItsa => {
+    const base = itsa(over)
+    return { ...base, businesses: base.businesses.map((b) => (b.id === 1 ? { ...b, yearToDate: y } : b)) }
+  }
+
+  it('shows income, expenses and the profit with “HMRC as at” and the disclaimer, and says when HMRC has given none', async () => {
+    bridge(() => ok(withJoinery(ytd())))
+    renderWithApp(<Section clientId={1} />)
+    await screen.findByTestId('client-itsa')
+
+    const joinery = within(screen.getByTestId('client-itsa-business-XAIS12345678901'))
+    const figures = joinery.getByTestId('client-itsa-year-to-date')
+    expect(figures.textContent).toMatch(/Year to date \(2026-27\) · HMRC as at .*2026/)
+    expect(within(figures).getByText('Income').nextElementSibling?.textContent).toContain('42,500.00')
+    expect(within(figures).getByText('Expenses').nextElementSibling?.textContent).toContain('13,100.50')
+    expect(within(figures).getByText('Profit').nextElementSibling?.textContent).toContain('29,399.50')
+    expect(within(figures).getByText('Taxable profit').nextElementSibling?.textContent).toContain('29,000.00')
+    expect(within(figures).queryByText('Loss')).toBeNull()
+    expect(joinery.getByTestId('client-itsa-year-to-date-disclaimer').textContent).toBe(YTD_DISCLAIMER)
+    expect(joinery.queryByTestId('client-itsa-year-to-date-none')).toBeNull()
+
+    const property = within(screen.getByTestId('client-itsa-business-XPIS12345678902'))
+    expect(property.getByTestId('client-itsa-year-to-date-none').textContent).toBe('No figures from HMRC yet')
+    expect(property.queryByTestId('client-itsa-year-to-date')).toBeNull()
+  })
+
+  it('shows a loss as HMRC’s loss figure, never a negative profit, and says “Not given” for a figure HMRC left out', async () => {
+    bridge(() => ok(withJoinery(ytd({ incomePence: 500_000, expensesPence: null, netProfitPence: 0, netLossPence: 812_345, taxableProfitPence: 0, taxableLossPence: 812_345 }))))
+    renderWithApp(<Section clientId={1} />)
+    await screen.findByTestId('client-itsa')
+    const figures = within(screen.getByTestId('client-itsa-business-XAIS12345678901')).getByTestId('client-itsa-year-to-date')
+    const loss = screen.getByTestId('client-itsa-year-to-date-result')
+    expect(within(figures).getByText('Loss').nextElementSibling).toBe(loss)
+    expect(loss.textContent).toContain('8,123.45')
+    expect(loss.textContent).not.toMatch(/[(−-]/)
+    expect(within(figures).getByText('Taxable loss').nextElementSibling?.textContent).toContain('8,123.45')
+    expect(within(figures).queryByText('Profit')).toBeNull()
+    expect(within(figures).getByText('Expenses').nextElementSibling?.textContent).toBe('Not given')
+  })
+
+  it('shows a supporting agent the figures too, still without the main agent’s parts', async () => {
+    bridge(() => ok(withJoinery(ytd(), SUPPORTING)))
+    renderWithApp(<Section clientId={1} />)
+    await screen.findByTestId('client-itsa')
+    expect(screen.getByTestId('client-itsa-agent-chip').textContent).toBe('Supporting agent')
+    expect(screen.getByTestId('client-itsa-year-to-date-result').textContent).toContain('29,399.50')
+    expect(screen.getByTestId('client-itsa-year-to-date-disclaimer').textContent).toBe(YTD_DISCLAIMER)
+    for (const id of ['client-itsa-estimate', 'client-itsa-disclaimer', 'client-itsa-account', 'client-itsa-penalties']) expect(screen.queryByTestId(id)).toBeNull()
+  })
+
+  it('says “No figures from HMRC yet” for every business when the record holds no summary', async () => {
+    bridge(() => ok(itsa()))
+    renderWithApp(<Section clientId={1} />)
+    await screen.findByTestId('client-itsa')
+    expect(screen.getAllByTestId('client-itsa-year-to-date-none')).toHaveLength(2)
+    expect(screen.queryByTestId('client-itsa-year-to-date')).toBeNull()
+  })
+
+  it('reads a summary as a profit or a loss', () => {
+    expect(itsaYearToDateRow(undefined)).toBeNull()
+    expect(itsaYearToDateRow(ytd())).toMatchObject({ resultLabel: 'Profit', resultPence: 2_939_950, taxableLabel: 'Taxable profit', taxablePence: 2_900_000 })
+    expect(itsaYearToDateRow(ytd({ netProfitPence: 0, netLossPence: 100, taxableProfitPence: 0, taxableLossPence: 0 }))).toMatchObject({ resultLabel: 'Loss', resultPence: 100, taxableLabel: 'Taxable profit', taxablePence: 0 })
   })
 })
 

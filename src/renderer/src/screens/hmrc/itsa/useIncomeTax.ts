@@ -25,6 +25,11 @@
  * and its refusal (a role, a list that has changed) is a toast with its
  * sentence, after which the list is read again.
  *
+ * Each business carries HMRC's year-to-date figures for this tax year when
+ * the record holds them (OD-73 (a); 07 §30.2), for a supporting agent too:
+ * income, expenses and the profit or loss, in pence, with HMRC's as-at and
+ * in-year wording. A loss is HMRC's loss figure, never a negative profit.
+ *
  *   const s = useIncomeTax(clientId)
  *   if (s.state === 'ready' && s.mainAgent) s.estimate?.disclaimer
  */
@@ -43,7 +48,8 @@ import type {
   HmrcItsaPaymentsInfo,
   HmrcItsaPenaltiesInfo,
   HmrcItsaStatusInfo,
-  HmrcItsaStatusName
+  HmrcItsaStatusName,
+  HmrcItsaYearToDateInfo
 } from '@shared/contracts/hmrc'
 import { toast, type Tone } from '@renderer/components/ui'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
@@ -94,6 +100,25 @@ export interface ItsaStatusRow {
   tone: Tone
 }
 
+/** A business's year-to-date figures from HMRC, ready to draw; every amount in pence and never negative. */
+export interface ItsaYearToDateRow {
+  taxYear: string
+  /** Null when HMRC gave none. */
+  incomePence: number | null
+  /** Null when HMRC gave none. */
+  expensesPence: number | null
+  /** 'Profit' or 'Loss', with the amount under it. */
+  resultLabel: 'Profit' | 'Loss'
+  resultPence: number
+  /** 'Taxable profit' or 'Taxable loss', after HMRC's additions and deductions. */
+  taxableLabel: 'Taxable profit' | 'Taxable loss'
+  taxablePence: number
+  /** "HMRC as at {time}". */
+  asAt: string
+  /** HMRC's in-year wording, as main sent it. */
+  disclaimer: string
+}
+
 /** One business, ready to draw. */
 export interface ItsaBusinessRow {
   business: HmrcItsaBusinessInfo
@@ -103,6 +128,8 @@ export interface ItsaBusinessRow {
   /** "Reporting annually until {date}": the date, or null when the business reports quarterly. */
   reportingAnnuallyUntil: CivilDate | null
   ceased: boolean
+  /** This tax year's figures so far; null while the record holds none from HMRC ("No figures from HMRC yet"). */
+  yearToDate: ItsaYearToDateRow | null
 }
 
 /** One obligation, ready to draw. */
@@ -196,13 +223,32 @@ export function itsaPointsLine(p: HmrcItsaPenaltiesInfo | null): string | null {
   return p.threshold === null ? points : `${p.activePoints} of ${p.threshold} points`
 }
 
+/** HMRC's year-to-date summary as a profit or a loss: the loss figure when HMRC gives one, the profit otherwise. */
+export function itsaYearToDateRow(y: HmrcItsaYearToDateInfo | undefined): ItsaYearToDateRow | null {
+  if (!y) return null
+  const loss = y.netLossPence > 0
+  const taxableLoss = y.taxableLossPence > 0
+  return {
+    taxYear: y.taxYear,
+    incomePence: y.incomePence,
+    expensesPence: y.expensesPence,
+    resultLabel: loss ? 'Loss' : 'Profit',
+    resultPence: loss ? y.netLossPence : y.netProfitPence,
+    taxableLabel: taxableLoss ? 'Taxable loss' : 'Taxable profit',
+    taxablePence: taxableLoss ? y.taxableLossPence : y.taxableProfitPence,
+    asAt: y.asAt,
+    disclaimer: y.disclaimer
+  }
+}
+
 export function itsaBusinessRows(businesses: HmrcItsaBusinessInfo[]): ItsaBusinessRow[] {
   return businesses.map((business) => ({
     business,
     name: business.tradingName ?? ITSA_BUSINESS_LABEL[business.typeOfBusiness],
     typeLabel: ITSA_BUSINESS_LABEL[business.typeOfBusiness],
     reportingAnnuallyUntil: business.reportingAnnuallyUntil,
-    ceased: business.cessationDate !== null
+    ceased: business.cessationDate !== null,
+    yearToDate: itsaYearToDateRow(business.yearToDate)
   }))
 }
 
@@ -266,6 +312,7 @@ export function useIncomeTax(clientId: number): IncomeTaxState {
       d.thisYear?.lastSeenAt,
       d.nextYear?.lastSeenAt,
       ...d.businesses.map((b) => b.lastSeenAt),
+      ...d.businesses.map((b) => b.yearToDate?.asAt),
       ...d.obligations.map((o) => o.lastSeenAt),
       d.balance?.retrievedAt,
       d.payments?.retrievedAt,
