@@ -271,10 +271,13 @@ describe('the client file', () => {
     })
     const user = userEvent.setup()
     renderWithApp(<ClientFileScreen params={{ clientId: 1 }} />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alder Bakeries Ltd' })).toBeTruthy()
-    expect(screen.getByText('CL0001 · Limited company')).toBeTruthy()
-    expect(screen.getByText('12345 67802')).toBeTruthy()
-    expect(screen.getByText('GB 999 9999 73')).toBeTruthy()
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Alder Bakeries Ltd' })
+    // The header's references, looked for in the header only: the Overview tab shows the VAT number
+    // too, and whether it has drawn yet depends on whether an earlier test already loaded its lazy module.
+    const header = within(heading.closest('header') as HTMLElement)
+    expect(header.getByText('CL0001 · Limited company')).toBeTruthy()
+    expect(header.getByText('12345 67802')).toBeTruthy()
+    expect(header.getByText('GB 999 9999 73')).toBeTruthy()
     expect(screen.queryByText('AB 12 34 56 C')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Show the ni number' }))
     expect(await screen.findByText('AB 12 34 56 C')).toBeTruthy()
