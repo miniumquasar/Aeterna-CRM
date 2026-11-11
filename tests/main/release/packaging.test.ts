@@ -187,7 +187,7 @@ describe('the release workflow', () => {
     expect(w).toContain('node scripts/release/fuses.mjs "release/win-unpacked/AETERNA CRM.exe"')
     expect(w).toContain('node scripts/release/asar-tamper-check.mjs release/win-unpacked')
     expect(w).toContain('node scripts/release/checksums.mjs release')
-    expect(w).toContain('uses: actions/upload-artifact@v4')
+    expect(w).toContain('uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2')
     expect(w).toContain('release/SHA256SUMS.txt')
   })
 
