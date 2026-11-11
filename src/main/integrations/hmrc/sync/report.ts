@@ -382,11 +382,24 @@ export function hmrcCoverage(db: Db, now: Date = new Date(), o: FactOptions = {}
 
 // ── The report (07 §29.5, §29.8) ────────────────────────────────────────────
 
+/** The store's code on a `stopped` result whose connection's person has gone (P8.65g, P8.65u): no call goes without a person in `Gov-Client-User-IDs`. */
+export const CONNECTOR_GONE = 'CONNECTOR_GONE'
+/** What a person reads for `CONNECTOR_GONE`. */
+export const CONNECTOR_GONE_MESSAGE = 'The person who connected to HMRC is no longer a user here: a partner reconnects'
+const STORE_CODE_MESSAGES: Readonly<Record<string, string>> = Object.freeze({ [CONNECTOR_GONE]: CONNECTOR_GONE_MESSAGE })
+
+/** The sentence for one of the store's own codes on a client result, or null for HMRC's codes (shown as they are). */
+export function clientResultMessage(errorCode: string | null): string | null {
+  return errorCode !== null && Object.hasOwn(STORE_CODE_MESSAGES, errorCode) ? STORE_CODE_MESSAGES[errorCode] : null
+}
+
 export interface ClientReport {
   clientId: number
   service: HmrcService
   outcome: ClientOutcome
   errorCode: string | null
+  /** The sentence for the store's own code (`CONNECTOR_GONE`), null otherwise. */
+  message: string | null
   calls: number
   obligationsSeen: number
   counts: StepCounts
@@ -488,7 +501,7 @@ export function reconciliationReport(db: Db, runId: number | null, now: Date = n
   ).map((r) => {
     const counts = noSteps()
     for (const k of STEP_KEYS) counts[k] = r[k]
-    return { clientId: r.client_id, service: r.service, outcome: r.outcome, errorCode: r.error_code, calls: r.calls, obligationsSeen: r.obligations_seen, counts, diff: diffOf(r.diff) }
+    return { clientId: r.client_id, service: r.service, outcome: r.outcome, errorCode: r.error_code, message: clientResultMessage(r.error_code), calls: r.calls, obligationsSeen: r.obligations_seen, counts, diff: diffOf(r.diff) }
   })
   const counts = noSteps()
   for (const k of STEP_KEYS) counts[k] = run[k]

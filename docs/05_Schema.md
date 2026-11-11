@@ -3306,7 +3306,7 @@ Columns:
 | `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
 | `service` | TEXT | yes |  | one of `MTD-VAT`, `MTD-IT` | As in `hmrc_relationships`. |
 | `outcome` | TEXT | yes |  | one of `unchanged`, `applied`, `held`, `shadow`, `failed`, `stopped` | `unchanged`: the same content hash, nothing planned (§29.6); `applied`: the plan was applied; `held`: the circuit breaker held the client or the run; `shadow`: planned and stored, nothing applied (§29.4); `failed`: HMRC or the store refused; `stopped`: the run stopped before the client finished. |
-| `error_code` | TEXT |  |  | null or 1–100 characters; set when `failed` | HMRC's error `code` (or the store's); never a body. |
+| `error_code` | TEXT |  |  | null or 1–100 characters; set when `failed`, and may be set on `stopped` | HMRC's error `code` (or the store's); never a body or a sentence. The store's own code `CONNECTOR_GONE` is set on a `stopped` result when the connection's person is no longer a user (P8.65g); the reconciliation report maps it to its sentence (P8.65u). |
 | `calls` | INTEGER | yes | `0` | ≥ 0 | Calls made to HMRC for this client and service. |
 | `obligations_seen` | INTEGER | yes | `0` | ≥ 0 | Obligations HMRC returned. |
 | `added`, `closed`, `moved`, `reversioned`, `superseded`, `removed`, `flagged` | INTEGER | yes | `0` | ≥ 0 | What the plan did to this client's deadlines (as in `hmrc_sync_runs`). |

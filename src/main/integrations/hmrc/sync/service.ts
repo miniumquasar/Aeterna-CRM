@@ -112,7 +112,7 @@
  *               connected its account (`connected_by`, read with the due
  *               list) in `Gov-Client-User-IDs`; the API log still names no
  *               one. A connection whose person has been removed sends
- *               nothing: its clients are put off with CONNECTOR_GONE_MESSAGE
+ *               nothing: its clients are put off with CONNECTOR_GONE
  *               in the ledger (07 §26.4, §32 A4 (c); P8.65g).
  *   a shared    due VAT clients that hold one VAT number (by its keyed
  *   number      fingerprint) on one connection are read once (07 §28 *One
@@ -233,6 +233,7 @@ import {
   type SnapshotEndpoint,
   type VatEndpoint
 } from './store'
+import { CONNECTOR_GONE } from './report'
 
 /** Who the sync's changes are made by, in the audit log and on deadlines. */
 export const HMRC_ACTOR: SystemActor = Object.freeze({
@@ -295,8 +296,8 @@ export const BUSY_MESSAGE = 'Another look at HMRC is already running for this da
 export const CLOCK_MESSAGE = 'This computer’s clock is more than a day away from HMRC’s, so nothing was synced. Correct the clock and try again.'
 export const CLOCK_WARNING = 'This computer’s clock is more than 5 minutes away from HMRC’s.'
 export const HEALTH_KIND = 'hmrc.syncHealth'
-/** Why a client of a connection whose person has gone is put off (P8.65g): no call goes without a person in `Gov-Client-User-IDs`. */
-export const CONNECTOR_GONE_MESSAGE = 'The person who connected to HMRC is no longer a user here: a partner reconnects'
+/** Why a client of a connection whose person has gone is put off (P8.65g): its result stores the code, the report shows the sentence (P8.65u). */
+export { CONNECTOR_GONE, CONNECTOR_GONE_MESSAGE } from './report'
 
 // ── Fetching ────────────────────────────────────────────────────────────────
 
@@ -1591,7 +1592,7 @@ export async function runLook(deps: SyncDeps, input: LookInput): Promise<LookRes
             clientId: m.clientId,
             service: m.service,
             outcome: 'stopped',
-            errorCode: CONNECTOR_GONE_MESSAGE,
+            errorCode: CONNECTOR_GONE,
             calls: 0,
             obligationsSeen: 0
           })

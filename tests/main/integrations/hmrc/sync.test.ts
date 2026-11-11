@@ -22,11 +22,13 @@ import { HmrcCallError, HmrcClient } from '../../../../src/main/integrations/hmr
 import { HmrcError } from '../../../../src/main/integrations/hmrc/http/errors'
 import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import { STALE_HEARTBEAT_MS, getRun, lastGoodSync } from '../../../../src/main/integrations/hmrc/sync/ledger'
+import { reconciliationReport } from '../../../../src/main/integrations/hmrc/sync/report'
 import { FACT_KEYS, vatFingerprint } from '../../../../src/main/integrations/hmrc/sync/facts'
 import { setSetting } from '../../../../src/main/db/settings'
 import {
   BUSY_MESSAGE,
   CLOCK_MESSAGE,
+  CONNECTOR_GONE,
   CONNECTOR_GONE_MESSAGE,
   RECEIPT_MISSING_KIND,
   CLOCK_WARNING,
@@ -1039,7 +1041,12 @@ describe('the person named in Gov-Client-User-IDs (P8.65g)', () => {
     const r = await runLook(deps(), { trigger: 'startup' })
     expect(calls).toEqual([])
     expect(r).toMatchObject({ outcome: 'completed', applied: [], putOff: clients })
-    expect(resultsOf(r.runId)).toEqual(clients.map((clientId) => ({ clientId, outcome: 'stopped', errorCode: CONNECTOR_GONE_MESSAGE, calls: 0 })))
+    expect(resultsOf(r.runId)).toEqual(clients.map((clientId) => ({ clientId, outcome: 'stopped', errorCode: CONNECTOR_GONE, calls: 0 })))
+    // The store keeps the code; the report shows the sentence (P8.65u).
+    expect(CONNECTOR_GONE).toBe('CONNECTOR_GONE')
+    expect(reconciliationReport(db, r.runId, now())?.clients.map((c) => ({ errorCode: c.errorCode, message: c.message }))).toEqual(
+      clients.map(() => ({ errorCode: CONNECTOR_GONE, message: CONNECTOR_GONE_MESSAGE }))
+    )
     expect(obligationsOf(clients[0])).toBe(0)
     // Reconnected by a partner, the next look reads them.
     db.prepare('UPDATE hmrc_connections SET connected_by = 1 WHERE id = ?').run(connectionId)
