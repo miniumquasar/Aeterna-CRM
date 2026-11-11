@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `ab05c4b`; the app's code is as at `926c6c1` · **Last recorded pass:** 153, on `ab05c4b` (the full check of `fix/od-78-vat-identity`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/od-71-rejected-held`, from the integration branch at `7b22404`; the app's code is as at `be7c270` · **Last recorded pass:** 153, on `ab05c4b` (the full check of `fix/od-78-vat-identity`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 302 of 333 done |
-| **All** | | **441 of 934 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 303 of 333 done |
+| **All** | | **442 of 934 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 417 (400 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 417 (401 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -8286,7 +8286,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `fix(hmrc): show HMRC's as-at in Settings → HMRC's header`
   - Note: The header shows "HMRC as at {time}" from hmrcSync.status's lastCompletedAt (nothing before the first look), and the sync status is read again when a look ends; the renderer test pins both cases. Gates on 0d661a7: typecheck, lint, npm test 3,749 of 3,749 (7 todo), electron-vite build and smoke pass.
 
-- [ ] P8.63n Don't stage again an HMRC answer a partner rejected
+- [x] P8.63n Don't stage again an HMRC answer a partner rejected — be7c270
   - Why: OD-71 (a), the owner's ruling of 10 Nov 2026; pass 142 (the review question on P8.63); 07 §27.1 is silent after a rejection. `rejectHeld` (`src/main/integrations/hmrc/sync/shadow.ts:452-485`) marks the held snapshots `rejected`, and the next look stages the same answer as a new snapshot, which the breaker holds again.
   - Files: `src/main/integrations/hmrc/sync/store.ts`, `src/main/integrations/hmrc/sync/shadow.ts`, `tests/main/integrations/hmrc/shadow.test.ts`; `docs/07_Onboarding_Corrections.md` §27.1 — the document edit is not a code file
   - Depends on: OD-71, P8.63f, P8.57
@@ -8294,6 +8294,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/integrations/hmrc/shadow.test.ts tests/main/integrations/hmrc/store.test.ts tests/main/integrations/hmrc/sync.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-71-rejected-held`
   - Commit: `fix(integrations): don't stage again an HMRC answer a partner rejected`
+  - Note: stageResponse returns unchanged for an answer whose content hash a partner last rejected for the client, endpoint and request, while the record's digest (kept in the rejection's reason by rejectHeld, no migration) is the same; the window's moving dates are not compared, a different answer or a changed record is staged and held as before, and retention keeps the latest rejection; 07 §27.1 and 05 §6.9.11 record it. Gates on be7c270: npm run gate (typecheck, lint, related tests) pass, and the Verify tests 92 of 92; no screen changed. Left: the import dictionary's retention sentence for hmrc_snapshots does not yet name the kept rejection (a fourth file).
 
 - [ ] P8.63o Don't hold again a deadline change a partner rejected
   - Why: OD-71 (a); pass 142: for a non-sync trigger each six-hourly check writes a held run and a partner notice again, because `rejectHeld` only resolves the `hmrc_change_held` issues (`shadow.ts:466-469`) and `applyFacts` raises them afresh (`src/main/records/compliance/deadlines.ts:1038`).
