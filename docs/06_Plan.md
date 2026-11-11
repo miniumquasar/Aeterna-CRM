@@ -1024,7 +1024,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
 
 - [ ] P1.41b Check the shape of new instants in core, auth, licence and backup (OD-9)
   - Why: OD-9, GAP-SC-06; split from P1.41. Range 0001–0399.
-  - Files: `src/main/db/migrations/0100_auth/` (a new migration), `src/main/db/migrations/0100_auth/index.ts`, `tests/main/migrate.test.ts`, plus `docs/05_Schema.md` and `src/shared/contracts/import-dictionary.ts` in the same task (CLAUDE.md)
+  - Files: `src/main/db/migrations/0300_backup/0302_instant_shape.ts` (new; the backup folder, not auth's, because it must run after `0301_backups` makes the range's last tables), `src/main/db/migrations/0300_backup/index.ts`, `tests/main/schema.test.ts` (its audit-log fixture wrote `created_at = 'now'`, so the new tests sit beside it rather than in `migrate.test.ts`), plus `docs/05_Schema.md`; `import-dictionary.ts` is unchanged, as no column is added
   - Depends on: P1.41a
   - Acceptance: a new migration in the owning range adds the helper's triggers for every `*_at` column of the range's tables; a new bad instant is refused on insert and update, existing rows are untouched; each table entry in `05_Schema.md` names the triggers; `tests/main/migrate.test.ts`, `schema.test.ts` and `import/explorer.test.ts` pass. If the range needs a fourth code file, split it again.
   - Verify: `npm run gate`

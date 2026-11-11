@@ -91,7 +91,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | Money | `INTEGER`, whole pence, column named `*_pence` | Sign rules per column (`>= 0`, `<> 0` for receipts; none where negatives mean something) | — | Current (8 tables, §6). `client_members.capital_pence` may not be below zero (OD-9): triggers refuse a new capital below zero on new writes only (`0413_capital_sign`, §6.2.2), and rows written before it are not checked (GAP-SC-07) |
 | Civil date | `TEXT` `YYYY-MM-DD` | `CHECK (c IS NULL OR (c GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(c) IS c))`: the right shape and a real calendar day (`2026-02-30`, `2024-13-01`, `2026-00-10` and `2026-01-32` are refused, `schema.test.ts`, *dateCheck()'s CHECK*). `IS` is never NULL, where `=` is NULL when SQLite's `date()` can't read a month or day out of range, and a CHECK passes a NULL result (GAP-SC-17, fixed in P1.40c) | `dateCheck()` `src/main/db/sql.ts` | Current. Which databases have it: a database the migrations build from P1.40c on has the `IS` condition on every civil-date column. The practice's database, migrated by 1.0.0, keeps the `= c` CHECK its tables were made with (50 columns; a CHECK passes `2026-13-01` there). Those 50 are covered by the app's checks, not by triggers or a rebuild (P1.40d, choice (b)): every writer of them checks its value is a real calendar day first, as *Who writes a civil date made by 1.0.0* below lists; a new writer of one of them must do the same, and add itself to that list. The unreleased migrations that use the helper (`0414_vat_registered_on`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1218_vat_customer_info`, `1219_vat_returns`, `1223_hmrc_snapshots`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1228_sa_account_snapshots`) give it the fixed check when they first run. `import_batches.plan_date` is checked by triggers on new writes only (`1002_plan_date_check`, §6.10.1): rows written before it are not (GAP-SC-06) |
 | Tax year | `TEXT` `YYYY-YY` | `GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'` (shape only; the second part is not checked to follow the first) | local `TAX_YEAR()` in 0410 and 0501 | Current. Every `TAX_YEAR()` column checks the follow-on rule, the last two digits the first year plus one (mod 100), by triggers on new writes only: the clients columns (`payroll_scheme_years.tax_year`, `sa_registrations.first_year_on_file` and `last_year_on_file`) by `0412_tax_year_rule` (§6.3.2, §6.4.2), and the compliance columns (`deadlines.tax_year`, `hmrc_submission_log.tax_year`) by `0502_tax_year_rule` (§6.3.1, §6.3.3); `itsa_status.tax_year` (1224) checks it in its own CHECK (§6.3.12), and `itsa_businesses.quarterly_type_tax_year`, `latency_tax_year_1` and `latency_tax_year_2` (1225) in theirs (§6.3.13), `itsa_obligations.tax_year` (1226) in its own (§6.3.14), and `itsa_calculations.tax_year` (1227) in its own (§6.3.15). Rows written before them are checked for shape only (GAP-SC-06) |
-| Instant | `TEXT`, ISO 8601 UTC with milliseconds, `2026-10-20T15:36:18.992Z` | Default `NOW` = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`; **no CHECK on shape** | `NOW`, `nowIso()` `sql.ts:4`, `:26` | Current; unchecked today. Decided (OD-9, recorded in P1.41): a new write must have the shape `YYYY-MM-DDTHH:MM:SS.mmmZ`, enforced by triggers on new writes, one migration per domain range (P1.41b to P1.41g), because a CHECK would need a table rebuild and the practice's rows written earlier are not to be rejected (GAP-SC-06). The helper is in place (P1.41a): `instantTriggers(table, columns)` in `sql.ts` returns two triggers, `<table>_instant_insert` (`BEFORE INSERT`) and `<table>_instant_update` (`BEFORE UPDATE OF` the columns), that `RAISE(ABORT, 'A time on <table> must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ, …')` unless each value is NULL or meets `instantCondition()`: text, `GLOB` the stored shape, and `strftime('%Y-%m-%dT%H:%M:%fZ', c) IS c` (a real instant; `IS`, never NULL, as in `dateCheck()`). On update only a value that changes is checked, so a row written earlier can still be updated in its other columns. A civil date, no `Z`, no milliseconds, month 13, 30 February, plain text and a number are refused (`schema.test.ts`, *instantTriggers()*). No migration uses it yet |
+| Instant | `TEXT`, ISO 8601 UTC with milliseconds, `2026-10-20T15:36:18.992Z` | Default `NOW` = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`; **no CHECK on shape** | `NOW`, `nowIso()` `sql.ts:4`, `:26` | Current; unchecked today. Decided (OD-9, recorded in P1.41): a new write must have the shape `YYYY-MM-DDTHH:MM:SS.mmmZ`, enforced by triggers on new writes, one migration per domain range (P1.41b to P1.41g), because a CHECK would need a table rebuild and the practice's rows written earlier are not to be rejected (GAP-SC-06). The helper is in place (P1.41a): `instantTriggers(table, columns)` in `sql.ts` returns two triggers, `<table>_instant_insert` (`BEFORE INSERT`) and `<table>_instant_update` (`BEFORE UPDATE OF` the columns), that `RAISE(ABORT, 'A time on <table> must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ, …')` unless each value is NULL or meets `instantCondition()`: text, `GLOB` the stored shape, and `strftime('%Y-%m-%dT%H:%M:%fZ', c) IS c` (a real instant; `IS`, never NULL, as in `dateCheck()`). On update only a value that changes is checked, so a row written earlier can still be updated in its other columns. A civil date, no `Z`, no milliseconds, month 13, 30 February, plain text and a number are refused (`schema.test.ts`, *instantTriggers()*). In use for core, auth, licence and backup (P1.41b): `0302_instant_shape` adds the two triggers to each of their 19 tables with an instant, for every `*_at` column `0001` to `0301` gave it (`RANGE_0001_0399_INSTANTS` in the migration; `schema_migrations`, the runner's own record, is left out), and logs how many rows already hold another shape, a warning when any do (`migrate.test.ts`, *the shape of new instants in core, auth, licence and backup*). It sits in the backup folder because it must run after `0301_backups` has made the range's last tables. The trigger names are per table, so a later range that adds an `*_at` column to one of these tables (`data_issues.status_at`, `0702_issue_notes`) drops and remakes that table's pair with the full column list. The other ranges are still to come (P1.41c to P1.41g) |
 | Boolean | `INTEGER` 0/1 | `CHECK (c IN (0, 1))` | `boolCheck()` `sql.ts:12` | Current on every yes/no column |
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
 | Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
@@ -168,7 +168,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | core | 0001–0099 | `migrations/0001_core.ts` | `0001_core` | `app_meta`, `users`, `sessions`, `invites`, `sign_in_events`, `firm`, `settings`, `clients`, `client_services`, `client_contacts`, `audit_log` (+2 triggers), `data_issues`, `notifications` | — |
 | auth | 0100–0199 | `0100_auth/` | `0101_people`, `0102_totp` | `user_totp` (0102) | `users` (+`idle_minutes`); indexes on `sign_in_events`, `invites`; `sessions` (+`second_factor_at` in 0102) |
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
-| backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups` | `backups`, `backup_document_hashes`, `recovery_sheets` | — |
+| backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups`, `0302_instant_shape` | `backups`, `backup_document_hashes`, `recovery_sheets` | the two instant triggers (OD-9) on every table of 0001–0399 with an `*_at` column, 19 tables, in 0302 |
 | clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index`, `0412_tax_year_rule`, `0413_capital_sign`, `0414_vat_registered_on` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+3 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411); `payroll_scheme_years` (+2 triggers on `tax_year`) and `sa_registrations` (+4 triggers on `first_year_on_file` and `last_year_on_file`) in 0412; `client_members` (+2 triggers on `capital_pence`) in 0413; `clients.vat_registered_on` in 0414 |
 | compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0502_tax_year_rule`, `0503_deadline_historic` (folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+2 triggers on `tax_year`) and `hmrc_submission_log` (+2 triggers on `tax_year`) in 0502; `deadlines` (+`historic`, 1 partial index) in 0503 |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
@@ -272,7 +272,7 @@ The code turns each NO ACTION refusal into a plain sentence *before* the databas
 
 ## 6. Table reference
 
-Tables are grouped by the data dictionary's domains (`DICTIONARY_DOMAINS`, `src/shared/contracts/import-dictionary.ts`), in its order, with its label, grain and description. For each: purpose, migration and owning domain, a column table (SQLite type, NOT NULL, default, CHECKs in words, keys, sealed values and their context, money and date kinds), table-level constraints, foreign keys with ON DELETE and why, and indexes with what they serve. Unless a note says otherwise, a `*_at` column is an instant (ISO 8601 UTC) with no shape CHECK, and a `*_on`/`*_date` column is a checked civil date. Partial indexes with `WHERE c IS NOT NULL` serve equality look-ups on `c` (SQLite infers `c IS NOT NULL` from `c = ?`). Foreign keys with no leading index are marked in the foreign-key tables where they matter (GAP-SC-03). Since P1.36, `tests/main/schema-fk-index.test.ts` fails on any foreign key with no index led by its columns (a partial index counts when the planner can search it on them, as `WHERE c IS NOT NULL` allows) unless its allow-list gives the reason, and fails on an entry that has since been indexed, so the list only shrinks. It holds 74 keys today: the 70 to `users` (68 `*_by` columns, `invites.accepted_user_id` and `recovery_sheets.user_id`), person removal only; and `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version` and `agent_authorisations.code_key_version`, small tables or bulk paths (GAP-SC-04).
+Tables are grouped by the data dictionary's domains (`DICTIONARY_DOMAINS`, `src/shared/contracts/import-dictionary.ts`), in its order, with its label, grain and description. For each: purpose, migration and owning domain, a column table (SQLite type, NOT NULL, default, CHECKs in words, keys, sealed values and their context, money and date kinds), table-level constraints, foreign keys with ON DELETE and why, and indexes with what they serve. Unless a note says otherwise, a `*_at` column is an instant (ISO 8601 UTC) with no shape CHECK (on the tables of core, auth, licence and backup, new values are checked by the `0302_instant_shape` triggers their *Created by* row names, §3.2), and a `*_on`/`*_date` column is a checked civil date. Partial indexes with `WHERE c IS NOT NULL` serve equality look-ups on `c` (SQLite infers `c IS NOT NULL` from `c = ?`). Foreign keys with no leading index are marked in the foreign-key tables where they matter (GAP-SC-03). Since P1.36, `tests/main/schema-fk-index.test.ts` fails on any foreign key with no index led by its columns (a partial index counts when the planner can search it on them, as `WHERE c IS NOT NULL` allows) unless its allow-list gives the reason, and fails on an entry that has since been indexed, so the list only shrinks. It holds 74 keys today: the 70 to `users` (68 `*_by` columns, `invites.accepted_user_id` and `recovery_sheets.user_id`), person removal only; and `import_links.first_batch_id`/`last_batch_id`, `credential_secrets.key_version` and `agent_authorisations.code_key_version`, small tables or bulk paths (GAP-SC-04).
 
 
 ### 6.1 Clients
@@ -287,7 +287,7 @@ Who the practice acts for: the client record, its services, sources of income, o
 |---|---|
 | Purpose | The client record: identity, status, core tax references, address and the people who look after it. `id` is the key every client-linked table references; `code` (`CL0001`) is the human-facing code, changeable but never empty. `assigned_to` drives staff scoping (`src/main/access/policy.ts:44`). |
 | Grain | One row per client. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0410_client_registers` (adds `date_of_birth`, `charity_number`, `website`, indexes `clients_type`, `clients_updated`) and `0414_vat_registered_on` (adds `vat_registered_on`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0410_client_registers` (adds `date_of_birth`, `charity_number`, `website`, indexes `clients_type`, `clients_updated`) and `0414_vat_registered_on` (adds `vat_registered_on`); triggers `clients_instant_insert` and `clients_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | clients |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -377,7 +377,7 @@ Indexes:
 |---|---|
 | Purpose | Each service the practice provides to a client, with its fee, how often it is charged and when it runs. |
 | Grain | One row per service a client takes. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); triggers `client_services_instant_insert` and `client_services_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | clients |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -665,7 +665,7 @@ The people behind each client: contacts, directors, partners, members and truste
 |---|---|
 | Purpose | Primary contacts, directors, PSCs, payroll and bookkeeping contacts, with Companies House identity verification. |
 | Grain | One row per person connected to a client. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0410_client_registers` (adds `position`, `idv_status`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0410_client_registers` (adds `position`, `idv_status`); triggers `client_contacts_instant_insert` and `client_contacts_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | clients |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -2046,7 +2046,7 @@ Indexes:
 |---|---|
 | Purpose | Problems found in the data — references that fail their check, import findings, rows that did not join — with what to do and whether it is resolved or waived. One row per `dedupe_key`, raised and resolved through `raiseIssue()` / `resolveIssue()` (`src/main/access/issues.ts`). |
 | Grain | One row per issue found in the data. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0702_issue_notes` (adds `note`, `status_by`, `status_at`, index `data_issues_severity_open`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0702_issue_notes` (adds `note`, `status_by`, `status_at`, index `data_issues_severity_open`); triggers `data_issues_instant_insert` and `data_issues_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `first_seen_at`, `last_seen_at`, `resolved_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06). `status_at` (added by `0702_issue_notes`) is not among them; P1.41d covers it |
 | Owning domain | core (`src/main/access/issues.ts`); register screens by aml |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -2983,7 +2983,7 @@ The firm itself, its references, the people who sign in, the licence, the HMRC c
 |---|---|
 | Purpose | The firm’s name, address, contact details and its own tax references. Exactly one row once set up (`CHECK (id = 1)`). |
 | Grain | One row per firm. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); triggers `firm_instant_insert` and `firm_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | auth |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3081,7 +3081,7 @@ Indexes:
 |---|---|
 | Purpose | Everyone who can sign in, with their role, last sign-in and sign-out time. Passwords are stored only as scrypt hashes and never shown. A person is never deleted while clients or past work are under them; access is turned off instead (0001 comment; `src/main/auth/person-links.ts`). |
 | Grain | One row per person with a sign-in. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds `idle_minutes`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds `idle_minutes`); triggers `users_instant_insert` and `users_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `locked_at`, `last_sign_in_at`, `password_changed_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | auth |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3130,7 +3130,7 @@ Indexes:
 |---|---|
 | Purpose | Single-use, expiring invitations to join the practice, where only the token's hash is stored. `accepted_at` and `cancelled_at` are mutually exclusive. |
 | Grain | One row per invitation. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds index `invites_open`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds index `invites_open`); triggers `invites_instant_insert` and `invites_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `expires_at`, `accepted_at`, `cancelled_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | auth |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3181,7 +3181,7 @@ Indexes:
 |---|---|
 | Purpose | Every licence key entered on this PC: the firm it names, the term it covers and when it was entered. The record of keys entered. The keys themselves live in the sealed state. |
 | Grain | One row per key entered on this PC. |
-| Created by | `0201_licence` (`src/main/db/migrations/0200_licence/0201_licence.ts`) |
+| Created by | `0201_licence` (`src/main/db/migrations/0200_licence/0201_licence.ts`); triggers `licence_keys_instant_insert` and `licence_keys_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `entered_at`, `created_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | licence |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3226,7 +3226,7 @@ Indexes:
 |---|---|
 | Purpose | The sealed trial and licence state, so winding the clock back adds nothing. Written only by the licence service; one of several sealed copies of the licence markers, each HMAC-sealed to this PC (`src/main/licence/store.ts:1`). An edited copy fails its seal and counts for nothing. |
 | Grain | One row per sealed licence record. |
-| Created by | `0201_licence` (`src/main/db/migrations/0200_licence/0201_licence.ts`) |
+| Created by | `0201_licence` (`src/main/db/migrations/0200_licence/0201_licence.ts`); triggers `licence_state_instant_insert` and `licence_state_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | licence |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3525,7 +3525,7 @@ Indexes:
 |---|---|
 | Purpose | The optional second factor at sign-in (OD-33 (b); PRD GAP-06, GAP-21): a time-based one-time code (TOTP, RFC 6238) from an authenticator app. While `confirmed_at` is null the person is still setting it up; once set, the second factor is on and sign-in asks for a code. Turning it off deletes the row; setting it up again makes a new secret and reference (0102 comment). |
 | Grain | At most one row per person. |
-| Created by | `0102_totp` (`src/main/db/migrations/0100_auth/0102_totp.ts`) |
+| Created by | `0102_totp` (`src/main/db/migrations/0100_auth/0102_totp.ts`); triggers `user_totp_instant_insert` and `user_totp_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `confirmed_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | auth |
 | STRICT | yes |
 | Primary key | `user_id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3730,7 +3730,7 @@ The audit log, backups, notifications, sessions and settings. (13 tables: `audit
 |---|---|
 | Purpose | Who changed or looked at what, and when, hash-chained so changes made outside the app show. Secret values are never written here. Security → Audit log reads it in words. Append-only (two triggers) and hash-chained; see §9. No foreign keys: entries outlive the people and clients they name (0001 comment). |
 | Grain | One row per recorded action. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); triggers `audit_log_instant_insert` and `audit_log_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | core (`src/main/access/audit.ts`); screens by aml |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3776,7 +3776,7 @@ Indexes:
 |---|---|
 | Purpose | Backups taken: where they are, who made them, what they hold and when each was last tested. |
 | Grain | One row per backup. |
-| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`) |
+| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`); triggers `backups_instant_insert` and `backups_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `tested_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | backup |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3836,7 +3836,7 @@ Indexes:
 |---|---|
 | Purpose | Fingerprints of stored documents, so a backup reads a document again only when it has changed. Keyed by the document's relative path. |
 | Grain | One row per stored document. |
-| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`) |
+| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`); triggers `backup_document_hashes_instant_insert` and `backup_document_hashes_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | backup |
 | STRICT | yes |
 | Primary key | (`rel`) (TEXT, with an automatic unique index) |
@@ -3870,7 +3870,7 @@ Indexes:
 |---|---|
 | Purpose | Each time the recovery sheet was saved or printed, by whom, and for which key. The database key itself is never stored here, only its fingerprint (which is printed on the sheet). |
 | Grain | One row per sheet saved or printed. |
-| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`) |
+| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`); triggers `recovery_sheets_instant_insert` and `recovery_sheets_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | backup |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3906,7 +3906,7 @@ Indexes:
 |---|---|
 | Purpose | What each person has been told about — deadlines, follow-ups, renewals, backups, the licence — and when it was marked done. Exactly one of `recipient_id` or `audience`. `subject_key` (e.g. `deadline:42`) lets a notification be marked done automatically (`src/main/access/notify.ts`). |
 | Grain | One row per notification to a person or audience. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `1101_notification_seen` (adds indexes `notifications_audience`, `notifications_kind`) and `1102_notification_client` (adds index `notifications_client`, P1.33) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `1101_notification_seen` (adds indexes `notifications_audience`, `notifications_kind`) and `1102_notification_client` (adds index `notifications_client`, P1.33); triggers `notifications_instant_insert` and `notifications_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `read_at`, `done_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | core (`src/main/access/notify.ts`); screens and scheduler by insights |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -4071,7 +4071,7 @@ Indexes:
 |---|---|
 | Purpose | One row per signed-in window, how it ended, and when its second-factor code was checked, if it was. The session id never leaves the main process (0001 comment; resolved per window in `src/main/ipc/context.ts`). |
 | Grain | One row per signed-in window. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0102_totp` (adds `second_factor_at`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0102_totp` (adds `second_factor_at`); triggers `sessions_instant_insert` and `sessions_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `started_at`, `last_seen_at`, `ended_at`, `created_at`, `second_factor_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | auth |
 | STRICT | yes |
 | Primary key | (`id`) (TEXT, with an automatic unique index) |
@@ -4115,7 +4115,7 @@ Indexes:
 |---|---|
 | Purpose | Every attempt to sign in and its outcome. Security → Sign-in history shows it. Written on every attempt by the auth channels, which are `audited: false` (ARCHITECTURE.md, IPC contract). |
 | Grain | One row per attempt to sign in. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds index `sign_in_events_username`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); altered by `0101_people` (adds index `sign_in_events_username`); triggers `sign_in_events_instant_insert` and `sign_in_events_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | auth |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -4153,7 +4153,7 @@ Indexes:
 |---|---|
 | Purpose | Application settings as JSON values by group and key. Changed on the screens that own them. JSON values by `group` and `key`, read and written only through `src/main/db/settings.ts`. Secret settings are sealed with field-crypto before they are stored as JSON strings (see §8.3). The `hmrc` group (`src/main/integrations/hmrc/settings.ts`) holds `environment`; `sandbox_client_id`, `sandbox_client_secret_enc`, `production_client_id` and `production_client_secret_enc` (each secret sealed); `production_secret_generation` (the generation of the HMRC block the production secret came in, OD-32 (a)) and `production_secret_changed_at` (the instant an HMRC block last replaced it, shown on Settings → HMRC as "last changed {date}"; both null when the secret was typed in a development build or none came, P8.16e); `feeds_deadlines`, `feeds_deadlines_basis` and `feeds_deadlines_reset_at` (OD-47); and `vat_filers` (OD-49, OD-72 (b)): a JSON map from a VAT number's keyed fingerprint (64 hex digits, the HMAC `hmrc_relationships.identifier_fp` keeps, never the VRN) to the id of the client a manager named to file for a number that more than one live client holds; only that client is fed, and the others are flagged as VAT group members (07 §27.1). It stays in settings because it belongs to a VAT number, not to a relationship. The fingerprint does not depend on the environment, so one entry serves the sandbox and production. An entry is removed when its client is deleted or its VAT number changes (*target*, P8.59k; `src/main/integrations/hmrc/sync/facts.ts`). The map `identity_confirmations`, which the group held until `1231_hmrc_identity_fp`, is gone: the fingerprint an identity confirmation was given for is `hmrc_relationships.identity_confirmed_fp` (§6.8.7). |
 | Grain | One row per setting. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); triggers `settings_instant_insert` and `settings_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | core; each group is written by the domain that owns the setting |
 | STRICT | yes |
 | Primary key | (`group`, `key`) (composite) |
@@ -4189,7 +4189,7 @@ Indexes:
 |---|---|
 | Purpose | Facts about this installation: its id, when it was created, the audit chain’s head, the last client code given. Key/value facts. Keys written by the code: `install_id` and `created_at` (seeded by 0001_core), `clients_last_code_number` (seeded by 0410, so a deleted client's code is never reused; `src/main/records/clients/codes.ts:14`), `audit_head` (the audit chain head, `src/main/access/audit.ts:82`), `conversion:<id>` for start-up step 4 conversions (`src/main/startup/conversions.ts`; none defined yet), and `hmrc_open_minutes` (the minutes the app was open on each London day, the last 60 days, as JSON `{"YYYY-MM-DD": minutes}`; written by the HMRC sync's schedule so its staleness counts only working days the app was open, `src/main/integrations/hmrc/sync/schedule.ts`, P8.60). |
 | Grain | One row per fact. |
-| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`) |
+| Created by | `0001_core` (`src/main/db/migrations/0001_core.ts`); triggers `app_meta_instant_insert` and `app_meta_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | core (shared file; no domain edits it) |
 | STRICT | yes |
 | Primary key | (`key`) (TEXT, with an automatic unique index) |

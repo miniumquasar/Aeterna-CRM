@@ -5,6 +5,7 @@ import { createMemoryLogger } from '@main/app/logger'
 import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
+import { RANGE_0001_0399_INSTANTS } from '@main/db/migrations/0300_backup/0302_instant_shape'
 import { dateCheck, instantTriggers } from '@main/db/sql'
 import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/contracts/comms'
 import { addClient, createTestDb } from '../helpers/db'
@@ -81,7 +82,7 @@ describe('the core schema', () => {
   it('keeps the audit log append-only', () => {
     const { db } = createTestDb()
     db.prepare(
-      "INSERT INTO audit_log (actor_kind, actor_name, action, entity, prev_hash, hash, created_at) VALUES ('system', 'x', 'a.b', 'e', ?, ?, 'now')"
+      "INSERT INTO audit_log (actor_kind, actor_name, action, entity, prev_hash, hash, created_at) VALUES ('system', 'x', 'a.b', 'e', ?, ?, '2026-10-20T15:36:18.992Z')"
     ).run('0'.repeat(64), '1'.repeat(64))
     expect(() => db.prepare("UPDATE audit_log SET action = 'c.d'").run()).toThrow(/only be added to/)
     expect(() => db.prepare('DELETE FROM audit_log').run()).toThrow(/only be added to/)
@@ -948,5 +949,103 @@ describe("an HMRC identity confirmation's fingerprint", () => {
     addRelationship(db, client, { at: AT })
     db.prepare('DELETE FROM clients WHERE id = ?').run(client)
     expect(db.prepare('SELECT count(*) FROM hmrc_relationships').pluck().get()).toBe(0)
+  })
+})
+
+/**
+ * OD-9, GAP-SC-06: 0302_instant_shape gives every table of core, auth, licence
+ * and backup (0001–0399) the triggers instantTriggers() writes, so a new
+ * instant must be NULL or shaped 'YYYY-MM-DDTHH:MM:SS.mmmZ', and leaves the
+ * rows already there alone.
+ */
+describe("the shape of new instants in core, auth, licence and backup", () => {
+  const REFUSED = /must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ/
+  const GOOD = "2026-10-20T15:36:18.992Z"
+  const BAD = ["2026-10-20", "2026-10-20T15:36:18.992", "2026-10-20T15:36:18Z", "2026-13-01T00:00:00.000Z", "yesterday"]
+  const upTo = (id: string): typeof MIGRATIONS => MIGRATIONS.filter((m) => compareMigrationIds(m.id, id) <= 0)
+  const RANGE = upTo("0399_end")
+
+  function instantColumns(db: Db, table: string): string[] {
+    return (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name).filter((n) => n.endsWith("_at"))
+  }
+
+  it("names every *_at column of every table the range makes, and gives each table both triggers", () => {
+    const db = openMemoryDatabase()
+    migrate(db, RANGE)
+    const withInstants = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all() as string[]).filter((t) => t !== "schema_migrations" && instantColumns(db, t).length > 0)
+    expect(Object.keys(RANGE_0001_0399_INSTANTS).sort()).toEqual(withInstants)
+    const triggers = db.prepare("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB '*_instant_*'").all() as Array<{ name: string; tbl_name: string; sql: string }>
+    for (const table of withInstants) {
+      const columns = instantColumns(db, table)
+      expect(RANGE_0001_0399_INSTANTS[table], table).toEqual(columns)
+      const own = triggers.filter((t) => t.tbl_name === table).sort((a, b) => a.name.localeCompare(b.name))
+      expect(own.map((t) => t.name)).toEqual([`${table}_instant_insert`, `${table}_instant_update`])
+      expect(own[1].sql).toContain(`BEFORE UPDATE OF ${columns.join(", ")} ON ${table}`)
+    }
+  })
+
+  it("refuses a badly shaped instant on insert, in each domain of the range, and takes a good one or NULL", () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS)
+    const user = (at: string | null) => db.prepare("INSERT INTO users (username, name, role, locked_at) VALUES (?, 'Jo Bloggs', 'staff', ?)").run(`jo${Math.random().toString(36).slice(2, 8)}`, at)
+    const totp = (userId: number, at: string) => db.prepare("INSERT INTO user_totp (user_id, secret_enc, confirmed_at, reference) VALUES (?, 'v1:abc', ?, ?)").run(userId, at, "r".repeat(32))
+    const key = (n: number, at: string) => db.prepare("INSERT INTO licence_keys (key_id, serial, kind, firm, term, issued_on, starts_on, valid_until, entered_at) VALUES (?, ?, 'term', 'Firm', '1y', '2026-01-01', '2026-01-01', '2027-01-01', ?)").run(`0:${n}`, String(n), at)
+    const sheet = (at: string) => db.prepare("INSERT INTO recovery_sheets (key_fingerprint, method, user_name, created_at) VALUES ('AB12-CD34', 'pdf', 'Jo Bloggs', ?)").run(at)
+    for (const bad of BAD) {
+      expect(() => user(bad), bad).toThrow(REFUSED)
+      expect(() => key(1, bad), bad).toThrow(REFUSED)
+      expect(() => sheet(bad), bad).toThrow(REFUSED)
+    }
+    const id = Number(user(GOOD).lastInsertRowid)
+    user(null)
+    for (const bad of BAD) expect(() => totp(id, bad), bad).toThrow(REFUSED)
+    totp(id, GOOD)
+    key(1, GOOD)
+    sheet(GOOD)
+    expect(db.prepare("SELECT count(*) FROM users").pluck().get()).toBe(2)
+    expect(db.prepare("SELECT confirmed_at FROM user_totp").pluck().get()).toBe(GOOD)
+    // The NOW default is itself the stored shape.
+    db.prepare("INSERT INTO sign_in_events (username, outcome) VALUES ('jobloggs', 'wrong_password')").run()
+    expect(db.prepare("SELECT count(*) FROM sign_in_events").pluck().get()).toBe(1)
+  })
+
+  it("refuses changing an instant to a badly shaped one", () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS)
+    db.prepare("INSERT INTO users (id, username, name, role) VALUES (1, 'jobloggs', 'Jo Bloggs', 'staff')").run()
+    db.prepare("INSERT INTO sessions (id, user_id) VALUES (?, 1)").run("s".repeat(32))
+    db.prepare("INSERT INTO licence_state (id, sealed) VALUES (1, '{}')").run()
+    for (const bad of BAD) {
+      expect(() => db.prepare("UPDATE sessions SET second_factor_at = ?").run(bad), bad).toThrow(REFUSED)
+      expect(() => db.prepare("UPDATE users SET last_sign_in_at = ? WHERE id = 1").run(bad), bad).toThrow(REFUSED)
+      expect(() => db.prepare("UPDATE licence_state SET updated_at = ?").run(bad), bad).toThrow(REFUSED)
+    }
+    db.prepare("UPDATE sessions SET second_factor_at = ?, ended_at = ?, end_reason = 'signed_out'").run(GOOD, GOOD)
+    expect(db.prepare("SELECT second_factor_at FROM sessions").pluck().get()).toBe(GOOD)
+  })
+
+  it("leaves instants already written alone, and checks only the ones an update changes", () => {
+    const db = openMemoryDatabase()
+    migrate(db, upTo("0301_backups"))
+    db.prepare("INSERT INTO users (id, username, name, role, created_at, locked_at) VALUES (1, 'jobloggs', 'Jo Bloggs', 'staff', '2026-10-20 15:36:18', '2026-10-20')").run()
+    db.prepare("INSERT INTO backup_document_hashes (rel, size, mtime_ms, ctime_ms, sha256, created_at) VALUES ('a.pdf', 1, 0, 0, ?, 'last week')").run("0".repeat(64))
+    const log = createMemoryLogger()
+    migrate(db, MIGRATIONS, log)
+    expect(log.lines.filter((l) => l.includes("Migration 0302_instant_shape:"))).toEqual([expect.stringMatching(/ WARN Migration 0302_instant_shape: 2 existing row\(s\) .* left as they are/)])
+    expect(db.prepare("SELECT created_at, locked_at FROM users WHERE id = 1").get()).toEqual({ created_at: "2026-10-20 15:36:18", locked_at: "2026-10-20" })
+    expect(db.prepare("SELECT created_at FROM backup_document_hashes").pluck().get()).toBe("last week")
+
+    // A change to other columns, or to another instant, leaves the old values alone.
+    db.prepare("UPDATE users SET name = 'Jo Bloggs-Smith', updated_at = ? WHERE id = 1").run(GOOD)
+    db.prepare("UPDATE users SET locked_at = locked_at WHERE id = 1").run()
+    expect(db.prepare("SELECT name, locked_at FROM users WHERE id = 1").get()).toEqual({ name: "Jo Bloggs-Smith", locked_at: "2026-10-20" })
+    // Changing one to another bad shape is refused; to a good one or NULL, taken.
+    expect(() => db.prepare("UPDATE users SET locked_at = '2026-10-21' WHERE id = 1").run()).toThrow(REFUSED)
+    db.prepare("UPDATE users SET locked_at = NULL WHERE id = 1").run()
+    expect(db.prepare("SELECT locked_at FROM users WHERE id = 1").pluck().get()).toBeNull()
+
+    const fresh = createMemoryLogger()
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh)
+    expect(fresh.lines.filter((l) => l.includes("Migration 0302_instant_shape:"))).toEqual([expect.stringMatching(/ INFO Migration 0302_instant_shape: 0 existing row\(s\)/)])
   })
 })
