@@ -26,6 +26,7 @@
 | Before touching | Read |
 |---|---|
 | Anything | `docs/01_PRD.md`, `docs/06_Plan.md`, `docs/GAP_ANALYSIS.md` |
+| Phases 5–8 (import, issues, HMRC, Companies House) | `docs/07_Onboarding_Corrections.md` |
 | Screens, routes, dialogs, states | `docs/02_AppFlow.md`, `docs/03_UI_Spec.md` |
 | Main process, IPC, build, security, integrations | `docs/04_TRD.md` |
 | Tables, migrations, data access | `docs/05_Schema.md` |
@@ -48,7 +49,7 @@ Never change the database schema ad hoc: no `CREATE`, `ALTER` or `DROP` run by h
 Row types must match the migrated schema. Until P1.28 lands, a hand-written `…Row` interface is changed in the same task as the migration it describes. Once P1.28 lands, row types come from the generated `schema.generated.ts`: regenerate it after every migration, and never edit it by hand. A feature whose types don't compile, or whose generated file is stale, is not complete.
 
 ### Review & retrospective gate (clean slate)
-Paused by the owner on 2 November 2026 until the app is built (OD-64), with the per-task reviews: then one clean-slate review covers everything since the last one (pass 46), and the gate applies again. After every five tasks ticked in `docs/06_Plan.md`, stop. Start a new, clean session for an alignment review: read `docs/01_PRD.md` to `docs/06_Plan.md` and `docs/GAP_ANALYSIS.md`, compare them with the code written since the last review, and list every deviation, including minor ones. Record the review as a *Review* pass in `docs/PASSES.md`. File each deviation as a lettered task in `06_Plan.md`. Only then pick up the next task. The pass rule applies: if nothing has changed since the last pass, point to that pass and don't run the review again.
+Paused by the owner on 2 November 2026 until the app is built (OD-64), with the per-task reviews: then one clean-slate review covers everything since the last one (pass 46), and the gate applies again. After every five tasks ticked in `docs/06_Plan.md`, stop. Start a new, clean session for an alignment review: read `docs/01_PRD.md` to `docs/07_Onboarding_Corrections.md` and `docs/GAP_ANALYSIS.md`, compare them with the code written since the last review, and list every deviation, including minor ones. Record the review as a *Review* pass in `docs/PASSES.md`. File each deviation as a lettered task in `06_Plan.md`. Only then pick up the next task. The pass rule applies: if nothing has changed since the last pass, point to that pass and don't run the review again.
 
 ### Clean reversals
 If a task goes wrong, discard it on its own branch with `git stash` or `git checkout -- .`, or delete the branch. Never undo it with a force-push to `main` or to the integration branch.
@@ -57,7 +58,7 @@ If a task goes wrong, discard it on its own branch with `git stash` or `git chec
 This file repeats the rules in `CLAUDE.md` for Cursor. `CLAUDE.md` is the source of truth: when a rule changes, change it there first, then copy it here.
 
 ### Secrets and client data
-The project uses one GitHub repository, `miniumquasar/Aeterna-CRM` (from 3 November 2026, named `Aterna-CRM` until 8 November 2026; `docs/HANDOVER.md` says why). It is private, but treat it as if public: never commit the master workbook, `database-key.json`, a licence signing key from `~/.aeterna-licensing`, its passphrase, a printed recovery sheet or real client data. The one deliberate exception is the development signing key in `tools/licence-generator/dev/`, which only unpackaged builds trust.
+The project uses one GitHub repository, `miniumquasar/Aeterna-CRM` (from 3 November 2026, named `Aterna-CRM` until 8 November 2026; `docs/HANDOVER.md` says why). It is private, but treat it as if public: never commit the master workbook, `database-key.json`, a licence signing key from `~/.aeterna-licensing`, its passphrase, a printed or saved recovery sheet or vault sheet (it prints the vault passphrase) or real client data. The one deliberate exception is the development signing key in `tools/licence-generator/dev/`, which only unpackaged builds trust.
 
 ### Licence signing key
 The vendor's production key (id 0, public key `ROXwuGuMM11822uu5DUkAHPhJ5jqHUsM_NpiBmSwQ-8`) was made with `npm run licence -- init` on 27 October 2026. Only its public key is in the repository (`src/main/licence/public-keys.ts`). The sealed private key and its passphrase are kept offline by the owner and must never be committed or pushed.
