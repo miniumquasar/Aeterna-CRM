@@ -71,6 +71,30 @@ export interface CrashReports {
   latest: CrashReportSummary[]
 }
 
+/** Where the page's error was caught: a screen's error boundary, the window's `error` event, or a promise nobody handled. */
+export const RENDERER_ERROR_KINDS = ['boundary', 'error', 'unhandledrejection'] as const
+export type RendererErrorKind = (typeof RENDERER_ERROR_KINDS)[number]
+
+/**
+ * An error in the window's page, sent to be saved as a crash report on this
+ * PC. These four fields are the whole of it: anything else is refused, so a
+ * screen can't attach a record or a form's values. The saved report is cut to
+ * RENDERER_ERROR_MAX_BYTES.
+ */
+export interface RendererErrorReport {
+  kind: RendererErrorKind
+  /** The error's message. */
+  message: string
+  stack?: string
+  /** The screen's path (`/clients/12`); anything after `?` or `#` is dropped. */
+  route?: string
+}
+
+/** The longest saved report of a page's error, in bytes of UTF-8. */
+export const RENDERER_ERROR_MAX_BYTES = 8192
+/** How many of them are saved in any one minute; the rest are dropped. */
+export const RENDERER_ERRORS_A_MINUTE = 20
+
 export interface SystemContract {
   'system.ping': ChannelSpec<void, Pong>
   'system.info': ChannelSpec<void, SystemInfo>
@@ -80,6 +104,8 @@ export interface SystemContract {
   'system.openDataFolder': ChannelSpec<void, { opened: true }>
   /** Partners and managers: the crash reports saved on this PC, for support. */
   'system.crashReports': ChannelSpec<void, CrashReports>
+  /** The page reports an error of its own; saved as a 'page' crash report. `saved` is false when it was dropped (too many in a minute, or nowhere to write). */
+  'system.reportRendererError': ChannelSpec<RendererErrorReport, { saved: boolean }>
 }
 
 export const systemChannels = {
@@ -87,5 +113,6 @@ export const systemChannels = {
   'system.info': { kind: 'read', auth: 'public' },
   'system.databaseStatus': { kind: 'read' },
   'system.openDataFolder': { kind: 'read' },
-  'system.crashReports': { kind: 'read' }
+  'system.crashReports': { kind: 'read' },
+  'system.reportRendererError': { kind: 'write', auth: 'public', allowWhenReadOnly: true, audited: false }
 } as const satisfies ChannelTable<SystemContract>

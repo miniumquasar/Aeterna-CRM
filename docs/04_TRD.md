@@ -398,7 +398,7 @@ Counted from `CHANNELS` on 3 Nov 2026 (running `src/shared/ipc/contract.ts` unde
 
 | Domain | Channels | Read | Write | `public` | `allowWhenReadOnly` | `audited: false` |
 |---|---|---|---|---|---|---|
-| system | 5 | 5 | 0 | `system.ping`, `system.info` | — | — |
+| system | 6 | 5 | 1 | `system.ping`, `system.info`, `system.reportRendererError` | `system.reportRendererError` | `system.reportRendererError` |
 | appearance | 2 | 1 | 1 | `appearance.get`, `appearance.set` | `appearance.set` | `appearance.set` |
 | auth | 33 | 10 | 23 | `auth.status`, `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.checkInvite`, `auth.acceptInvite`, `dev.firstUser`, `setup.status`, `setup.saveFirm`, `setup.createFirstPartner` | 23 | `auth.signIn`, `auth.signOut`, `auth.activity`, `auth.reauth`, `setup.progress` |
 | licence | 6 | 4 | 2 | `licence.status` | `licence.activate`, `licence.chooseTrial` | — |
@@ -414,6 +414,8 @@ Counted from `CHANNELS` on 3 Nov 2026 (running `src/shared/ipc/contract.ts` unde
 | analytics | 7 | 5 | 2 | — | `risk.exportCsv`, `reports.exportPdf` | — |
 | integrations | 21 | 13 | 8 | — | — | `assistant.chat`, `assistant.deleteConversation` |
 | **Total** | **279** | **120** | **159** | **21** | **57** | **15** |
+
+The system row counts `system.reportRendererError` (P2.4, 11 Nov 2026): the page's own errors (`{ kind, message, stack?, route? }` and nothing else), cut to 8 KB, at most 20 saved a minute, written with `writeCrashReport('page', …)`. The totals are as counted on 3 Nov 2026 and don't include it.
 
 Of the public channels, 11 are writes: `appearance.set`, `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `backup.restoreFile`, `backup.restartToRestore`, `unlock.submit`, `unlock.quit`. Two public channels carry an explicit guard of their own:
 
