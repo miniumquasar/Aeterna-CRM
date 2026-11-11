@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/od-78-vat-identity`, from the integration branch at `104a104`; the app's code is as at `547895b` · **Last recorded pass:** 152, on `c993e79` (the full check of `fix/od-72-identity-column`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/od-78-vat-identity`, from the integration branch at `104a104`; the app's code is as at `2aa0579` · **Last recorded pass:** 152, on `c993e79` (the full check of `fix/od-72-identity-column`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 300 of 333 done |
-| **All** | | **439 of 934 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 301 of 333 done |
+| **All** | | **440 of 934 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 417 (398 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 417 (399 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -8079,7 +8079,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `fix(integrations): declare and handle hmrcSync.checkIdentityChange`
   - Note: hmrcSync.checkIdentityChange (read; staff for their own clients) takes the client and the edited VAT number, name, trading name and registration date and answers with previewIdentityChange's facts, warning (with the changed-number notice), possible matches and recommended action, plus vatNumberChanged and hmrcRecord; a match the person may not open is counted, not named, and the VAT number is neither logged nor sent back; a client with no HMRC relationship still gets the practice's own matches. Gates: npm run gate (typecheck, lint, related tests) passes on the tree with P8.62oa's two files; on 547895b alone typecheck, lint and handlers.test.ts pass, and the access matrix and the boundary scan fail until P8.62oa (the split rule 2 requires), which follows at once; no screen changed. Left: the answer carries no matchKey, since the client save does not compare one yet.
 
-- [ ] P8.62oa Prove `hmrcSync.checkIdentityChange`'s client scoping and call it in the boundary scan
+- [x] P8.62oa Prove `hmrcSync.checkIdentityChange`'s client scoping and call it in the boundary scan — 2aa0579
   - Why: split off P8.62o under rule 2 (its fourth and fifth files); the access matrix holds that every channel is classified (`tests/main/access-matrix.test.ts`, P1.5), and the boundary scan calls every HMRC channel once (07 §26.6); 07 §30.7.
   - Files: `tests/main/access/hmrc.test.ts`, `tests/main/integrations/hmrc/boundary.test.ts`
   - Depends on: P8.62o
@@ -8087,6 +8087,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/access tests/main/integrations/hmrc/boundary.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-78-vat-identity`
   - Commit: `test(integrations): prove hmrcSync.checkIdentityChange's client scoping and scan its answer`
+  - Note: A proveClientScoping() fixture in tests/main/access/hmrc.test.ts refuses staff the check for a client that isn't theirs, so the access matrix classifies hmrcSync.checkIdentityChange, and the boundary scan has an input for it. Gates on 2aa0579: npm run gate (typecheck, lint, related tests) passes; tests/main/access, boundary.test.ts and handlers.test.ts (427 tests) pass; no screen changed.
 
 - [ ] P8.62p Ask before saving a client edit that changes what HMRC's identity rests on
   - Why: the owner's addition to OD-78 (10 Nov 2026: "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it"); 07 §28 (*A client's VRN or NINO is corrected*), §30.5; `CLAUDE.md` (*State Separation*).
