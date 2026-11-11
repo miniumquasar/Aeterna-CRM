@@ -267,7 +267,14 @@ ESLint 9 flat config: `@eslint/js` recommended, `typescript-eslint` recommended,
 | `.githooks/` | `pre-commit`, which runs `npm run precommit`; `prepare` points git at this folder (§9.15) | no |
 | `tools/licence-generator/` | Vendor key tool, and the development signing key in `dev/` (committed on purpose) | no |
 | `build/` | Icons, `installer.nsh`, `entitlements.mac.plist`, `mac-unsigned.yml`, `dictionaries/en-GB-10-1.bdic` | the dictionary is shipped as `resources/dictionaries` |
-| `recovered-from-claude-chat/` | Earlier build, port-only | no (lint forbids imports from it) |
+| `recovered-from-claude-chat/` | The earlier build, as far as it was recovered: reference only, set aside | no (see below) |
+
+**Why `recovered-from-claude-chat/` stays (OD-10, the owner, 11 November 2026; D-13).** The folder holds what was recovered of the earlier build: its release plan, the conversation it was built in, and the source files that could be rebuilt (283 tracked files, 3.6 MB). It is kept in the tree, set aside and marked, because it is the only record of where the ported logic and wording came from: `docs/ARCHITECTURE.md` and `docs/DOMAINS.md` name its files as the source of each port, and `docs/01_PRD.md` and `docs/legal/EULA.md` cite its `RELEASE_PLAN.md` for the product decisions. Removing it would leave those citations pointing at nothing. It is reference only:
+
+- **Nothing may import it.** The `noRecovered` pattern in every block of `eslint.config.mjs` makes an import from it a lint error (§4.6, G-12). Logic is ported by reading a file there and writing it again in `src/`, never by importing or copying the file in.
+- **It is not built.** No `include` in `tsconfig.node.json` or `tsconfig.web.json` reaches it, `vitest.config.ts` runs only `tests/**`, and ESLint ignores its contents.
+- **It is not shipped.** `electron-builder.yml` packs only `out/**`, and nothing in `out/` comes from it.
+- **It is not maintained.** Its files are left as recovered; many are incomplete or possibly outdated (its `MANIFEST.md` says which). Its `README.md` opens with a notice saying all of this.
 
 ### 4.2 `src/main/` by layer
 
