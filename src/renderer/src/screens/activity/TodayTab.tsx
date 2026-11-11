@@ -166,7 +166,13 @@ function CompaniesHouseChanges({ manager }: { manager: boolean }): JSX.Element {
     const finished = progress === null && (wasRunning.current || !!status.data?.running)
     wasRunning.current = progress !== null
     refresh()
-    if (finished) void status.refetch().then((r) => r.data && toast.success('The check finished', { description: r.data.text }))
+    if (!finished) return
+    // A run that stopped (read-only, the lease lost, an error) warns with why, never cheers (07 §16.3 item 2).
+    void status.refetch().then((r) => {
+      const stopped = r.data?.lastRun?.stoppedBecause
+      if (stopped) toast.warning('The check stopped', { description: stopped })
+      else if (r.data) toast.success('The check finished', { description: r.data.text })
+    })
   })
   const check = useApiMutation('companiesHouse.checkNow', { invalidates: ['companiesHouse.status'], onError: (e) => toast.error('The check couldn’t start', { description: e.message }) })
   const s = status.data

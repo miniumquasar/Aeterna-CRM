@@ -32,7 +32,13 @@ export default function CompaniesHouseSection(): JSX.Element {
   useApiEvent('companiesHouse.checkProgressed', (progress) => {
     const finished = progress === null && (wasRunning.current || !!status.data?.running)
     wasRunning.current = progress !== null
-    void status.refetch().then((r) => finished && r.data && toast.success('The check finished', { description: r.data.text }))
+    // A run that stopped (read-only, the lease lost, an error) warns with why, never cheers (07 §16.3 item 2).
+    void status.refetch().then((r) => {
+      if (!finished || !r.data) return
+      const stopped = r.data.lastRun?.stoppedBecause
+      if (stopped) toast.warning('The check stopped', { description: stopped })
+      else toast.success('The check finished', { description: r.data.text })
+    })
   })
   if (settings.isPending || status.isPending) return <Loading label="Reading the Companies House settings…" />
   if (settings.isError) return <LoadProblem size="sm" title="The Companies House settings couldn’t be read" error={settings.error} onRetry={() => void settings.refetch()} retrying={settings.isFetching} />
