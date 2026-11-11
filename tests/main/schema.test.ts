@@ -5,7 +5,7 @@ import { createMemoryLogger } from '@main/app/logger'
 import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
-import { dateCheck } from '@main/db/sql'
+import { dateCheck, instantTriggers } from '@main/db/sql'
 import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/contracts/comms'
 import { addClient, createTestDb } from '../helpers/db'
 
@@ -717,6 +717,76 @@ describe("dateCheck()'s CHECK", () => {
       set(value)
       expect(db.prepare('SELECT vat_registered_on FROM clients WHERE id = ?').pluck().get(client)).toBe(value)
     }
+  })
+})
+
+/**
+ * OD-9, GAP-SC-06: instantTriggers() writes the two triggers that refuse a new
+ * instant not shaped 'YYYY-MM-DDTHH:MM:SS.mmmZ' or not a real instant. No
+ * migration uses it yet (P1.41b to P1.41g); here it is tried on a scratch table.
+ */
+describe('instantTriggers()', () => {
+  const GOOD = '2026-10-20T15:36:18.992Z'
+  const BAD: Array<[string, unknown]> = [
+    ['a civil date', '2026-10-20'],
+    ['no Z', '2026-10-20T15:36:18.992'],
+    ['no milliseconds', '2026-10-20T15:36:18Z'],
+    ['month 13', '2026-13-20T15:36:18.992Z'],
+    ['text', 'yesterday'],
+    ['30 February', '2026-02-30T15:36:18.992Z'],
+    ['a number', 20261020]
+  ]
+
+  function scratch(): Db {
+    const db = openMemoryDatabase()
+    db.exec('CREATE TABLE scratch (id INTEGER PRIMARY KEY, note TEXT, created_at TEXT, done_at TEXT)')
+    db.exec(instantTriggers('scratch', ['created_at', 'done_at']))
+    return db
+  }
+
+  it('makes a BEFORE INSERT and a BEFORE UPDATE OF trigger named after the table', () => {
+    const db = scratch()
+    const triggers = db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all() as Array<{ name: string; sql: string }>
+    expect(triggers.map((t) => t.name)).toEqual(['scratch_instant_insert', 'scratch_instant_update'])
+    expect(triggers[0].sql).toMatch(/BEFORE INSERT ON scratch/)
+    expect(triggers[1].sql).toMatch(/BEFORE UPDATE OF created_at, done_at ON scratch/)
+  })
+
+  it('takes a good instant and NULL, on insert and update', () => {
+    const db = scratch()
+    db.prepare('INSERT INTO scratch (id, created_at, done_at) VALUES (1, ?, NULL)').run(GOOD)
+    db.prepare('UPDATE scratch SET done_at = ? WHERE id = 1').run('2024-02-29T23:59:59.999Z')
+    db.prepare('UPDATE scratch SET done_at = NULL WHERE id = 1').run()
+    expect(db.prepare('SELECT created_at, done_at FROM scratch').get()).toEqual({ created_at: GOOD, done_at: null })
+  })
+
+  it('refuses each bad shape on insert and on update, in either column', () => {
+    const db = scratch()
+    db.prepare('INSERT INTO scratch (id, created_at) VALUES (1, ?)').run(GOOD)
+    for (const [what, value] of BAD) {
+      expect(() => db.prepare('INSERT INTO scratch (created_at) VALUES (?)').run(value), what).toThrow(/must be a real instant/)
+      expect(() => db.prepare('INSERT INTO scratch (created_at, done_at) VALUES (?, ?)').run(GOOD, value), what).toThrow(/must be a real instant/)
+      expect(() => db.prepare('UPDATE scratch SET done_at = ? WHERE id = 1').run(value), what).toThrow(/must be a real instant/)
+    }
+    expect(db.prepare('SELECT count(*) FROM scratch').pluck().get()).toBe(1)
+    expect(db.prepare('SELECT done_at FROM scratch').pluck().get()).toBeNull()
+  })
+
+  it('leaves a row written before alone, and lets its other columns change', () => {
+    const db = openMemoryDatabase()
+    db.exec('CREATE TABLE scratch (id INTEGER PRIMARY KEY, note TEXT, created_at TEXT, done_at TEXT)')
+    db.prepare("INSERT INTO scratch (id, created_at) VALUES (1, '2026-10-20 15:36:18')").run()
+    db.exec(instantTriggers('scratch', ['created_at', 'done_at']))
+    db.prepare("UPDATE scratch SET note = 'kept' WHERE id = 1").run()
+    db.prepare('UPDATE scratch SET done_at = ? WHERE id = 1').run(GOOD)
+    expect(() => db.prepare("UPDATE scratch SET created_at = '2026-10-21' WHERE id = 1").run()).toThrow(/must be a real instant/)
+    expect(db.prepare('SELECT created_at FROM scratch').pluck().get()).toBe('2026-10-20 15:36:18')
+  })
+
+  it('refuses a name that is not a plain SQL name, or no columns', () => {
+    expect(() => instantTriggers('scratch; DROP TABLE x', ['created_at'])).toThrow(/plain table name/)
+    expect(() => instantTriggers('scratch', ["created_at'"])).toThrow(/plain column name/)
+    expect(() => instantTriggers('scratch', [])).toThrow(/at least one/)
   })
 })
 
