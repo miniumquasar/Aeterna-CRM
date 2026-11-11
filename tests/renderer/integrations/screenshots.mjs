@@ -212,7 +212,7 @@ try {
 
   step('Settings → Companies House and Assistant')
   await go('#/settings?section=companiesHouse')
-  await page.getByText('The daily check', { exact: true }).waitFor()
+  await page.getByText('The company check', { exact: true }).waitFor()
   await both('settings-companies-house')
   await go('#/settings?section=assistant')
   await page.getByText('The model', { exact: true }).waitFor()

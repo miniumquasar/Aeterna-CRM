@@ -405,7 +405,7 @@ export class CompaniesHouseWatch {
       text = `Checking ${running.done} of ${running.total} companies…`
     } else if (hasKey && !dailyCheck) {
       tone = 'off'
-      text = 'The daily check is off.'
+      text = 'The company check is off.'
     } else if (last?.stoppedBecause) {
       tone = 'attention'
       text = `The last check stopped: ${last.stoppedBecause}`

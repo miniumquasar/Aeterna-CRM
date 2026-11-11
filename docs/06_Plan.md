@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `05aa416`; the app's code is as at `c422904` · **Last recorded pass:** 145, on `05aa416` (the full check of `fix/review-142-hmrc-sync`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/review-142-screens`, from the integration branch at `e357ef6`; the app's code is as at `9ddaf4f` · **Last recorded pass:** 145, on `05aa416` (the full check of `fix/review-142-hmrc-sync`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stopped on 3 Nov 2026 and how to run the next batch.
 
@@ -41,10 +41,10 @@
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
-| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 21 of 36 done |
+| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 268 of 294 done |
-| **All** | | **403 of 893 done** |
+| **All** | | **405 of 893 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 375 (361 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 375 (363 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 205 (1 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -4917,7 +4917,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Commit: `fix(integrations): say the check's cadence on the Companies House settings toggle`
   - Note: The Companies House settings toggle now reads 'Check every live client company at each start and every four hours' with OD-66's cadence in its description, and the IPC header comment says the same. Gates on f6ee663: typecheck, lint, npm test 3,485 of 3,485, electron-vite build and smoke pass.
 
-- [ ] P6.17c Stop calling the Companies House check daily
+- [x] P6.17c Stop calling the Companies House check daily — 8818637
   - Why: pass 142 (the clean-slate review since pass 46); OD-66, P6.17b. `CompaniesHouseSection.tsx:69` still has the heading "The daily check" and `:186` "turns the daily check on or off … The daily check is on/off.", and `src/main/integrations/companies-house/service.ts:408` returns "The daily check is off.", while the toggle (`:183`) says "at each start and every four hours".
   - Files: `src/renderer/src/screens/settings/CompaniesHouseSection.tsx`, `src/main/integrations/companies-house/service.ts`
   - Depends on: P6.17b
@@ -4925,8 +4925,9 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Verify: `npm test -- tests/main/integrations tests/renderer/integrations`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke` (a screen changed)
   - Branch: `fix/review-142-screens`
   - Commit: `fix(companies-house): stop calling the check daily`
+  - Note: Heading, footnote and status line now say 'The company check' instead of 'daily'; the smoke screenshot script follows. Gates on 8818637: typecheck, lint, npm test 3,753 of 3,753 (7 todo), electron-vite build and smoke pass.
 
-- [ ] P6.17d Warn, not cheer, when the Companies House check stopped
+- [x] P6.17d Warn, not cheer, when the Companies House check stopped — 9ddaf4f
   - Why: pass 142 (the clean-slate review since pass 46) (answers the review question on P6.17); 07 §16.3 item 1 (the event is "danger when it stopped"), item 2 (the success toast for a finished check). `TodayTab.tsx:169` and `CompaniesHouseSection.tsx:35` call `toast.success('The check finished')` whenever progress turns null, including after a check that stopped (read-only, the lease lost, an error).
   - Files: `src/renderer/src/screens/activity/TodayTab.tsx`, `src/renderer/src/screens/settings/CompaniesHouseSection.tsx`, `tests/renderer/integrations/ch-finish-toast.test.tsx`
   - Depends on: P6.17
@@ -4934,6 +4935,7 @@ Part B of `docs/07_Onboarding_Corrections.md` (§15–§20): choosing where the 
   - Verify: `npm test -- tests/renderer/integrations/ch-finish-toast.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke` (a screen changed)
   - Branch: `fix/review-142-screens`
   - Commit: `fix(companies-house): warn when the check stopped`
+  - Note: Settings → Companies House and Activity → Today warn 'The check stopped' with the run's stoppedBecause, otherwise the success toast; the test covers both screens; 07 §16.3 item 2 names the stopped case. Gates on 9ddaf4f: typecheck, lint, npm test 3,755 of 3,755 (7 todo), electron-vite build and smoke pass.
 
 ### 6C. The vault at first run (C3)
 

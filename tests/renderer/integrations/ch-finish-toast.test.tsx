@@ -34,16 +34,19 @@ function status(over: Partial<ChWatchStatus> = {}): ChWatchStatus {
   }
 }
 
+const STOPPED = 'The app went read-only, so the check stopped.'
+
 const SETTINGS: ChSettings = { apiKey: { set: true, hint: '…abcd' }, dailyCheck: true, streaming: { enabled: false, key: { set: false, hint: null }, streams: [] }, canChange: true }
 
 type Progress = { done: number; total: number } | null
 
 /** A bridge whose status follows `state`, and a way to send the check's progress event. */
-function bridgeWithProgress(): { state: { running: Progress }; send: (p: Progress) => void } {
+function bridgeWithProgress(stoppedBecause: string | null = null): { state: { running: Progress }; send: (p: Progress) => void } {
   const state: { running: Progress } = { running: null }
+  const lastRun = { ...status().lastRun!, stoppedBecause }
   const bridge = installBridge({
     'companiesHouse.settings': () => ok(SETTINGS),
-    'companiesHouse.status': () => ok(status(state.running ? { running: state.running, text: `Checking ${state.running.done} of ${state.running.total} companies…` } : {})),
+    'companiesHouse.status': () => ok(status(state.running ? { running: state.running, lastRun, text: `Checking ${state.running.done} of ${state.running.total} companies…` } : { lastRun })),
     'companiesHouse.changes': () => ok([]),
     'licence.status': () => ok({ readOnly: false })
   })
@@ -120,5 +123,39 @@ describe('the toast when the Companies House check finishes', () => {
     await screen.findByText('Checking 10 of 42 companies…')
     send(null)
     await screen.findByText('The check finished')
+  })
+
+  it('Settings → Companies House warns, with why, when the check stopped', async () => {
+    const { send } = bridgeWithProgress(STOPPED)
+    renderWithApp(
+      <>
+        <CompaniesHouseSection />
+        <Toaster />
+      </>
+    )
+    await screen.findByTestId('ch-status-text')
+    send({ done: 5, total: 42 })
+    await screen.findByText('Checking 5 of 42 companies…')
+    send(null)
+    await screen.findByText('The check stopped')
+    expect(screen.getByText(STOPPED)).toBeTruthy()
+    expect(screen.queryByText('The check finished')).toBeNull()
+  })
+
+  it('Activity → Today warns, with why, when the check stopped', async () => {
+    const { send } = bridgeWithProgress(STOPPED)
+    renderWithApp(
+      <>
+        <TodayTab />
+        <Toaster />
+      </>
+    )
+    await screen.findByText(FINISHED_TEXT)
+    send({ done: 5, total: 42 })
+    await screen.findByText('Checking 5 of 42 companies…')
+    send(null)
+    await screen.findByText('The check stopped')
+    expect(screen.getByText(STOPPED)).toBeTruthy()
+    expect(screen.queryByText('The check finished')).toBeNull()
   })
 })

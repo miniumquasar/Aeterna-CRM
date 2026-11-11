@@ -1,6 +1,6 @@
 /**
  * Settings → Companies House: how the watch stands, the firm's own API key
- * (sealed; tested before it is saved), the daily check of every live client
+ * (sealed; tested before it is saved), the regular check of every live client
  * company, Check now, and the optional stream with its own key and the
  * streams to follow. Partners and managers change these; everyone sees
  * where things stand. Partners and managers also reach the Companies House
@@ -32,7 +32,13 @@ export default function CompaniesHouseSection(): JSX.Element {
   useApiEvent('companiesHouse.checkProgressed', (progress) => {
     const finished = progress === null && (wasRunning.current || !!status.data?.running)
     wasRunning.current = progress !== null
-    void status.refetch().then((r) => finished && r.data && toast.success('The check finished', { description: r.data.text }))
+    // A run that stopped (read-only, the lease lost, an error) warns with why, never cheers (07 §16.3 item 2).
+    void status.refetch().then((r) => {
+      if (!finished || !r.data) return
+      const stopped = r.data.lastRun?.stoppedBecause
+      if (stopped) toast.warning('The check stopped', { description: stopped })
+      else toast.success('The check finished', { description: r.data.text })
+    })
   })
   if (settings.isPending || status.isPending) return <Loading label="Reading the Companies House settings…" />
   if (settings.isError) return <LoadProblem size="sm" title="The Companies House settings couldn’t be read" error={settings.error} onRetry={() => void settings.refetch()} retrying={settings.isFetching} />
@@ -66,7 +72,7 @@ function StatusPanel({ s, canChange }: { s: ChWatchStatus; canChange: boolean })
     <section aria-labelledby="ch-status-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 id="ch-status-heading" className="font-display text-[15px] font-semibold text-fg">
-          The daily check
+          The company check
         </h3>
         <GlassBadge tone={tone} dot>
           {s.tone === 'off' ? 'Off' : s.running ? 'Running' : s.tone === 'attention' ? 'Needs a look' : 'Up to date'}
@@ -183,7 +189,7 @@ function KeyPanel({ settings }: { settings: ChSettings }): JSX.Element {
           <Toggle checked={settings.dailyCheck} onChange={(v) => save.mutate({ dailyCheck: v })} label="Check every live client company at each start and every four hours" description="Two minutes after the app opens, each company last checked over an hour ago; then, while the app is open, each company again once its last check is over four hours old. Changes are recorded, red flags raise notifications, and the company status on each client record follows the register." disabled={save.isPending} />
         </>
       ) : (
-        <p className="text-[13px] text-fg-muted">A partner or manager enters the key and turns the daily check on or off. {settings.dailyCheck ? 'The daily check is on.' : 'The daily check is off.'}</p>
+        <p className="text-[13px] text-fg-muted">A partner or manager enters the key and turns the company check on or off. {settings.dailyCheck ? 'The company check is on.' : 'The company check is off.'}</p>
       )}
     </section>
   )
