@@ -123,6 +123,7 @@ import { raiseIssue, resolveIssue, resolveIssuesNotIn } from '../../access/issue
 import { completeSubject } from '../../access/notify'
 import { assertClientAccess, clientScopeSql, requireRole } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { DeadlinesRow } from '../../db/schema.generated'
 import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
@@ -165,31 +166,13 @@ const actorId = (a: ChangeActor): number | null => (isPerson(a) ? a.id : null)
 
 // ── Reading ─────────────────────────────────────────────────────────────────
 
-interface DeadlineDbRow {
-  id: number
-  client_id: number
+/** A deadline as SELECT_DEADLINE reads it: its own columns (enums narrowed), its client's, the joined names and its submission. */
+type DeadlineDbRow = Omit<DeadlinesRow, 'kind' | 'origin' | 'status' | 'historic'> & {
   kind: DeadlineKind
-  period_end: string
-  period_start: string | null
-  tax_year: string | null
-  source: string
-  title: string | null
-  due_date: string
-  basis: string
-  rule: string
   origin: 'generated' | 'manual' | 'imported'
   status: DeadlineStatus
-  assignee_id: number | null
-  done_on: string | null
-  reference: string | null
-  not_needed_reason: string | null
-  done_by: number | null
-  done_at: string | null
-  note: string | null
   /** 1: open with no known outcome, kept as history (0503_deadline_historic). */
   historic: 0 | 1
-  created_at: string
-  updated_at: string
   client_code: string
   client_name: string
   client_trading_name: string | null
@@ -1212,14 +1195,9 @@ export interface AfterClosed {
 /** How far after the closed row's period end the rules are asked for its successor (a re-declaration's is three years on). */
 const SUCCESSOR_MONTHS = 48
 
-interface ChainRow {
+/** The columns of a deadline the chain reads, its enums narrowed. */
+type ChainRow = Pick<DeadlinesRow, 'period_end' | 'period_start' | 'tax_year' | 'source' | 'title' | 'due_date'> & {
   kind: DeadlineKind
-  period_end: string
-  period_start: string | null
-  tax_year: string | null
-  source: string
-  title: string | null
-  due_date: string
   status: DeadlineStatus
   historic: 0 | 1
 }
