@@ -245,7 +245,11 @@ export interface VatCustomerInfo {
   effectiveRegistrationDate: CivilDate | null
   frsCategory: string | null
   frsStartDate: CivilDate | null
-  businessName: string | null
+  /**
+   * Always null: HMRC's customer information has no name (OD-78). The field
+   * stays only because the sync's upsert of `vat_customer_info` still names it.
+   */
+  businessName: null
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -386,22 +390,24 @@ export function readPenalties(raw: unknown): VatPenalties {
 
 /**
  * The customer information, read from HMRC's `approvedInformation` (or the
- * document's top level). HMRC's published OpenAPI file names the Flat Rate
- * Scheme's category `frsCategory`, beside `startDate`; `FRSCategory` is read
- * only when that is absent.
+ * document's top level). HMRC's published OpenAPI file (the `Information`
+ * schema) has only `customerDetails.effectiveRegistrationDate` and
+ * `flatRateScheme`, so nothing else is read: there is no organisation, trading
+ * or personal name, and a name field in a body is ignored (OD-78). The file
+ * names the Flat Rate Scheme's category `frsCategory`, beside `startDate`;
+ * `FRSCategory` is read only when that is absent.
  */
 export function readCustomerInfo(raw: unknown): VatCustomerInfo {
   const top = obj(raw)
   const b = top.approvedInformation === undefined ? top : obj(top.approvedInformation)
   const customer = obj(b.customerDetails)
   const frs = obj(b.flatRateScheme)
-  const person = [str(customer.firstName), str(customer.lastName)].filter((x): x is string => x !== null).join(' ')
   const frsCategory = str(frs.frsCategory) ?? str(frs.FRSCategory)
   return {
     effectiveRegistrationDate: dateOr(customer.effectiveRegistrationDate),
     frsCategory,
     frsStartDate: frsCategory === null ? null : dateOr(frs.startDate),
-    businessName: str(customer.organisationName) ?? str(customer.tradingName) ?? (person || null)
+    businessName: null
   }
 }
 
