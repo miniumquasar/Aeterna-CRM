@@ -398,6 +398,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/electron-41-patch`
   - Commit: `fix(deps): upgrade Electron to a patched 41.x and regenerate the lockfile`
 
+- [ ] P1.6a Upgrade Electron to 42.11.16 or a later 42.x to clear the eMudhra certificate advisory
+  - Why: GAP-TRD-01; P1.6 measured on 11 Nov 2026 that GHSA-jr5w-w6x2-84p9 (high) and seven moderate or low Electron advisories are fixed only in the 42 line, and recorded them as an assessed exception in `04_TRD.md` §2.7
+  - Files: `package.json`, `package-lock.json`
+  - Depends on: P1.6
+  - Acceptance: `electron` pinned exactly to 42.11.16 or a later 42.x patch (42.11.18 was the newest on 11 Nov 2026); `npm audit --omit=dev` and `npm audit` show no high or critical Electron advisory; the lockfile root matches `package.json`; `npm ci` succeeds; the Electron 42 breaking changes are checked against the main process and preload (`04_TRD.md` §9.8), and any code change they need is split into a further lettered task; fuses re-verified; `04_TRD.md` §2.7's exception is cleared and P1.36's audit level can return to `high`.
+  - Verify: `npm ci`, `npm run build`, `npm run smoke`; Installer pass (`npm run dist:win:linux`)
+  - Branch: `fix/electron-42-upgrade`
+  - Commit: `fix(deps): upgrade Electron to 42.x to clear the eMudhra certificate advisory`
+
 - [ ] P1.7 Upgrade nodemailer to a fixed release
   - Why: GAP-TRD-02 (address-parser advisories below 10.1.4)
   - Files: `package.json`, `package-lock.json`

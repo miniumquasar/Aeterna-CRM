@@ -173,6 +173,15 @@ The packaged `app.asar` from pass 19 has 193 entries directly under `node_module
 | `vitest` 3.2.7 (dev), `tinypool`, `@vitest/mocker` | critical | GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr (`tinypool`); GHSA-82fw-gwwq-j7x9 | 5.0.5 (semver-major) |
 | `extract-zip` (dev, under `electron`'s installer) | high | GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3 | through `electron` 41.10.7 |
 
+**Re-measured by P1.6 on 11 Nov 2026.** `electron` is pinned to 41.10.7, the newest 41.x (`npm view electron dist-tags`: `41-x-y` is 41.10.7). `npm audit` then lists, for `electron`, one high advisory and seven moderate or low ones, all fixed only in the 42 line:
+
+| Advisory left at 41.10.7 | Severity | Fixed in | Assessment |
+|---|---|---|---|
+| GHSA-jr5w-w6x2-84p9 *Mitigation for compromised eMudhra intermediate certificates* | high | 42.11.16 | Assessed exception. The app's outbound HTTPS (HMRC, Companies House, licence checks, SMTP) trusts the bundled Chromium/Node roots, so a certificate issued under a compromised eMudhra intermediate could be accepted for one of those hosts by an attacker able to intercept the connection. No 41.x release carries the mitigation; it is cleared by moving to Electron 42.11.16 or later (P1.6a). Until then P1.36's audit gate runs at `critical`, as it says. |
+| Permission attribution (HID/USB, pointer lock, `openExternal`), SameSite on link-opened windows, extension `tabs.query`, GPU frame geometry (frame subscription, macOS off-screen rendering) | moderate / low | 42.11.1 to 42.11.9 | Low exposure: the app grants no HID, USB or pointer-lock permission, loads no extensions, uses no off-screen rendering, and routes `openExternal` through its own allow-list (§9.8). Cleared by the same move (P1.6a). |
+
+The advisories GAP-TRD-01 names (context isolation, `contextBridge`, protocol-handler cross-origin reads) are fixed at 41.10.7. Fuses were re-verified by the installer build (`npm run dist:win:linux`).
+
 - **GAP-TRD-01 (high).** The shipped Electron 41.2.1 predates fixes for advisories that bear directly on this app's isolation model, `contextIsolation` and `contextBridge` (§9.8). **Required:** move to a patched Electron 41.x release (or later), rerun the full check and installer passes, and re-verify the fuses.
 - **GAP-TRD-02 (medium).** Shipped `nodemailer` and `exceljs` (through `uuid`) carry advisories. **Required:** upgrade `nodemailer` to a fixed release. For `exceljs`, assess whether the `uuid` code path is reachable from workbook import, and record the decision.
 - **GAP-TRD-03 (medium; developer machines and CI only).** `vite`, `vitest`, `tinypool` and `extract-zip` carry advisories. **Required:** upgrade within the toolchain's compatibility (vitest 5 is semver-major).
