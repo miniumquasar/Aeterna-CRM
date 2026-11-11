@@ -1014,7 +1014,8 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'identity_confirmed_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
       { name: 'feeds_deadlines', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
       { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
-      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'identity_confirmed_fp', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
@@ -2888,6 +2889,7 @@ export interface HmrcRelationshipsRow {
   feeds_deadlines: number
   created_at: string
   updated_at: string
+  identity_confirmed_fp: string | null
 }
 
 /** A row of `hmrc_snapshots`. */
