@@ -2,7 +2,9 @@
  * The client file's HMRC tab, its state and actions (07 §30.2, §30.7): what
  * is on record about the practice's authorisation for the client, read
  * through `hmrcAgent.authorisation` (no call to HMRC), one row per service,
- * and the actions on it: reading the waiting requests from HMRC again,
+ * and the actions on it: Refresh from HMRC (the client's HMRC record read
+ * again through `hmrcSync.refreshClient`, at most once every 5 minutes, and
+ * the waiting requests through `hmrcAgent.refresh`, 07 §27.5),
  * cancelling a request the client hasn't answered and, for a partner with
  * the password entered again, de-authorising. Request authorisation… only
  * says which service the dialog is for; the dialog and its hook come with
@@ -16,7 +18,7 @@
  * the client record, or reveals the NINO, just before the call, and keeps
  * neither.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { roleAtLeast } from '@shared/domain/roles'
 import {
@@ -30,17 +32,43 @@ import {
   type HmrcDeauthoriseInput,
   type HmrcEnvironmentName,
   type HmrcRelationshipInfo,
-  type HmrcRelationshipState
+  type HmrcRelationshipState,
+  type HmrcSyncDiffEntry
 } from '@shared/contracts/hmrc'
 import { explainHmrcError, isKnownHmrcErrorCode } from '@shared/domain/hmrc/errors'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { confirmAction, toast } from '@renderer/components/ui'
-import { call, errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { ApiCallError, call, errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 
 /** The queries an authorisation change refreshes. */
 export const CLIENT_HMRC_QUERIES = ['hmrcAgent.authorisation'] as const
+
+/** The queries Refresh from HMRC refreshes: VAT, Income Tax, authorisation and HMRC's suggestions. */
+export const CLIENT_HMRC_REFRESH_QUERIES = ['hmrcAgent.authorisation', 'hmrcVat.client', 'hmrcPay.journeys', 'hmrcItsa.client', 'hmrcSync.identity', 'hmrcSync.suggestions', 'deadlines.forClient'] as const
+
+/** How long a refused refresh waits when HMRC's next time isn't known: the 5-minute limit (07 §27.5). */
+const REFRESH_INTERVAL_MS = 5 * 60_000
+
+const CHANGE_WORDS: Record<HmrcSyncDiffEntry['change'], [string, string]> = {
+  added: ['period added', 'periods added'],
+  closed: ['period closed', 'periods closed'],
+  moved: ['due date moved', 'due dates moved'],
+  reversioned: ['period updated', 'periods updated'],
+  superseded: ['period replaced', 'periods replaced'],
+  removed: ['period removed', 'periods removed'],
+  held: ['change held for a check', 'changes held for a check']
+}
+
+/** The refresh's diff as one sentence: what changed, or that nothing did. */
+export function refreshSummary(diff: readonly HmrcSyncDiffEntry[]): string {
+  if (diff.length === 0) return 'Nothing has changed at HMRC since the last look.'
+  const counts = new Map<HmrcSyncDiffEntry['change'], number>()
+  for (const d of diff) counts.set(d.change, (counts.get(d.change) ?? 0) + 1)
+  const parts = [...counts].map(([change, n]) => `${n} ${CHANGE_WORDS[change][n === 1 ? 0 : 1]}`)
+  return `${parts.join(', ')}.`
+}
 
 export const HMRC_SERVICE_LABELS: Record<HmrcAgentService, string> = { 'MTD-VAT': 'VAT', 'MTD-IT': 'Income Tax' }
 export const HMRC_AGENT_TYPE_LABELS: Record<HmrcAgentType, string> = { main: 'Main agent', supporting: 'Supporting agent' }
@@ -114,6 +142,14 @@ export interface ClientHmrcReady {
   notAuthorised: boolean
   refresh: () => void
   refreshing: boolean
+  /** The last refresh's diff, as a sentence; null before one ran. */
+  refreshSummary: string | null
+  /** When the next refresh may be asked for; the button is disabled until then. */
+  nextRefreshAt: string | null
+  /** HMRC's refusal of a refresh asked for too soon, as the main process worded it. */
+  refreshTooSoon: string | null
+  /** The 5-minute limit is in force: Refresh from HMRC is disabled. */
+  refreshBlocked: boolean
   /** The person may de-authorise (a partner; the password is asked for again). */
   canDeauthorise: boolean
   requestTarget: HmrcRequestTarget | null
@@ -164,6 +200,18 @@ export function useClientHmrc(clientId: number): ClientHmrcState {
   })
   const invalidates = CLIENT_HMRC_QUERIES
   const refreshMutation = useApiMutation('hmrcAgent.refresh', { invalidates })
+  const refreshClientMutation = useApiMutation('hmrcSync.refreshClient', { invalidates: CLIENT_HMRC_REFRESH_QUERIES })
+  const [summary, setSummary] = useState<string | null>(null)
+  const [nextRefreshAt, setNextRefreshAt] = useState<string | null>(null)
+  const [tooSoon, setTooSoon] = useState<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const blockedUntil = nextRefreshAt ? Date.parse(nextRefreshAt) : NaN
+  useEffect(() => {
+    if (!Number.isFinite(blockedUntil) || blockedUntil <= now) return
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(blockedUntil - now + 50, REFRESH_INTERVAL_MS))
+    return () => clearTimeout(timer)
+  }, [blockedUntil, now])
+  const refreshBlocked = Number.isFinite(blockedUntil) && blockedUntil > now
   const cancelMutation = useApiMutation('hmrcAgent.cancel', { invalidates })
   const deauthoriseMutation = useApiMutation('hmrcAgent.deauthorise', { invalidates })
   const [requestTarget, setRequestTarget] = useState<HmrcRequestTarget | null>(null)
@@ -189,10 +237,24 @@ export function useClientHmrc(clientId: number): ClientHmrcState {
   const account = a.connections.find((c) => c.status === 'connected') ?? a.connections[0] ?? null
 
   const refresh = async (): Promise<void> => {
+    if (refreshBlocked) return
     try {
+      const r = await refreshClientMutation.mutateAsync({ clientId })
+      setTooSoon(null)
+      setNextRefreshAt(r.nextRefreshAt)
+      setNow(Date.now())
+      const text = r.message ?? refreshSummary(r.diff)
+      setSummary(text)
       await refreshMutation.mutateAsync({ clientId })
-      toast.success('Read from HMRC', { description: 'The client’s waiting authorisation requests are up to date.' })
+      toast.success('Read from HMRC', { description: r.warning ? `${text} ${r.warning}` : text })
     } catch (err) {
+      if (err instanceof ApiCallError && err.code === 'conflict' && err.field === 'clientId') {
+        setTooSoon(err.message)
+        setNextRefreshAt((prev) => (prev && Date.parse(prev) > Date.now() ? prev : new Date(Date.now() + REFRESH_INTERVAL_MS).toISOString()))
+        setNow(Date.now())
+        toast.error('Refreshed too recently', { description: err.message })
+        return
+      }
       toast.error('HMRC couldn’t be read', { description: errorMessage(err) })
     }
   }
@@ -271,7 +333,11 @@ export function useClientHmrc(clientId: number): ClientHmrcState {
     rows,
     notAuthorised: rows.every((r) => !r.authorised && !r.waiting),
     refresh: () => void refresh(),
-    refreshing: refreshMutation.isPending,
+    refreshing: refreshClientMutation.isPending || refreshMutation.isPending,
+    refreshSummary: summary,
+    nextRefreshAt,
+    refreshTooSoon: refreshBlocked ? tooSoon : null,
+    refreshBlocked,
     canDeauthorise: a.canDeauthorise,
     requestTarget,
     openRequest: setRequestTarget,

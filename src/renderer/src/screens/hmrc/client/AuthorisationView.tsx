@@ -69,24 +69,32 @@ export function AuthorisationView(props: ClientHmrcState): JSX.Element {
 
 function Header({ s }: { s: ClientHmrcReady }): JSX.Element {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <EnvironmentBadge environment={s.environment} />
-        <span className="text-[13px] text-fg-muted" data-testid="client-hmrc-account">
-          {s.account ? (
-            <>
-              Agent services account <span className="ref-figures text-fg">{s.account.arn}</span>
-              {s.connections.length > 1 ? ` and ${s.connections.length - 1} more` : ''}
-            </>
-          ) : (
-            'No agent services account is connected'
-          )}
-        </span>
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <EnvironmentBadge environment={s.environment} />
+          <span className="text-[13px] text-fg-muted" data-testid="client-hmrc-account">
+            {s.account ? (
+              <>
+                Agent services account <span className="ref-figures text-fg">{s.account.arn}</span>
+                {s.connections.length > 1 ? ` and ${s.connections.length - 1} more` : ''}
+              </>
+            ) : (
+              'No agent services account is connected'
+            )}
+          </span>
+        </div>
+        {s.connected && (
+          <WriteButton size="sm" variant="ghost" icon={RefreshCw} loading={s.refreshing} disabled={s.refreshBlocked} onClick={s.refresh} data-print="hide">
+            Refresh from HMRC
+          </WriteButton>
+        )}
       </div>
-      {s.connected && (
-        <WriteButton size="sm" variant="ghost" icon={RefreshCw} loading={s.refreshing} onClick={s.refresh} data-print="hide">
-          Refresh from HMRC
-        </WriteButton>
+      {s.connected && (s.refreshTooSoon || s.refreshSummary) && (
+        <div className="flex flex-col gap-0.5 text-[13px]" data-testid="client-hmrc-refresh">
+          <p className="text-fg">{s.refreshTooSoon ?? s.refreshSummary}</p>
+          {s.refreshBlocked && s.nextRefreshAt && <p className="text-fg-muted">Refresh from HMRC again after {formatDateTime(s.nextRefreshAt)}.</p>}
+        </div>
       )}
     </div>
   )
