@@ -13,7 +13,7 @@ export type NotificationAudience = 'everyone' | 'managers' | 'partners'
 export interface NotificationInput {
   /** One person… */
   recipientId?: number
-  /** …or an audience. Exactly one of the two. */
+  /** …or an audience. Exactly one of the two. `everyone` can’t carry a `clientId`: staff see only their own clients. */
   audience?: NotificationAudience
   kind: string
   severity?: NotificationSeverity
@@ -32,6 +32,11 @@ export interface NotificationInput {
 export function notify(db: Db, input: NotificationInput, now: Date = new Date()): number {
   if ((input.recipientId === undefined) === (input.audience === undefined)) {
     throw new Error('A notification needs exactly one of recipientId or audience.')
+  }
+  // Visibility is by recipient and audience, not by client: a notification for everyone that named a client would
+  // reach staff who are not assigned to it (GAP-SC-14). A caller's mistake, so it surfaces as 'internal'.
+  if (input.audience === 'everyone' && input.clientId != null) {
+    throw new Error('A notification for everyone can’t name a client: send it to the client’s assignee, or to managers or partners.')
   }
   const who = input.recipientId !== undefined ? `user:${input.recipientId}` : `audience:${input.audience}`
   const dedupeKey = input.dedupeKey ?? (input.subjectKey ? `${input.kind}:${input.subjectKey}:${who}` : null)

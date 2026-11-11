@@ -49,6 +49,25 @@ describe('notifications', () => {
     expect(db.prepare('SELECT title, done_at FROM notifications WHERE id = ?').get(id)).toEqual({ title: 'VAT return overdue', done_at: null })
   })
 
+  it('refuse a notification for everyone that names a client', () => {
+    const { db } = createTestDb()
+    const clientId = addClient(db)
+    const base = { kind: 'k', title: 'T', subjectKey: `client:${clientId}` }
+    expect(() => notify(db, { ...base, audience: 'everyone', clientId })).toThrow(/everyone/)
+    expect((db.prepare('SELECT count(*) AS n FROM notifications').get() as { n: number }).n).toBe(0)
+    // Managers and partners see every client, and a notice for everyone without a client is still fine.
+    notify(db, { ...base, audience: 'managers', clientId })
+    notify(db, { ...base, audience: 'partners', clientId })
+    notify(db, { ...base, audience: 'everyone' })
+    notify(db, { ...base, audience: 'everyone', clientId: null, subjectKey: 'app:1' })
+    expect(db.prepare('SELECT audience, client_id FROM notifications ORDER BY id').all()).toEqual([
+      { audience: 'managers', client_id: clientId },
+      { audience: 'partners', client_id: clientId },
+      { audience: 'everyone', client_id: null },
+      { audience: 'everyone', client_id: null }
+    ])
+  })
+
   it('need exactly one of a person or an audience', () => {
     const { db } = createTestDb()
     expect(() => notify(db, { kind: 'k', title: 'T' })).toThrow()
