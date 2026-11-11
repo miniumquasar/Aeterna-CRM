@@ -43,6 +43,9 @@
  *               resolves, in the same transaction, the period's open
  *               missing-receipt issue the look raises after a restore
  *               (07 §28, P8.65p).
+ *               It also deletes, in that transaction, the period's kept
+ *               draft (`vat_return_drafts`, vat-drafts.ts; OD-68 (a)); a
+ *               refused or unknown outcome leaves the draft.
  *   checking    checkUnsettledReturns() reads the obligation again: HMRC
  *               showing it fulfilled with the boxes this row sent settles
  *               the row as `accepted` (no form bundle number, "not returned
@@ -354,7 +357,11 @@ function settle(db: Db, id: number, state: Exclude<VatReturnState, 'sending'>, f
     at: now.toISOString(),
     id
   })
-  if (state === 'accepted') resolveReceiptMissing(db, id, now)
+  if (state === 'accepted') {
+    resolveReceiptMissing(db, id, now)
+    // The period is filed, so its draft has done its work (07 §30.3, OD-68 (a)); a refusal or an unknown outcome keeps it.
+    db.prepare('DELETE FROM vat_return_drafts WHERE obligation_id = (SELECT obligation_id FROM vat_returns WHERE id = ?)').run(id)
+  }
 }
 
 /**
