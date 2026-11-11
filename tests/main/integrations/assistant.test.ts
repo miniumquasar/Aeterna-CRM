@@ -191,6 +191,31 @@ describe('a conversation', () => {
     expect(listConversations(p.db, staff)[0]).toMatchObject({ messages: 4, client: { id: p.alpha } })
   })
 
+  it('leaves the client out of a conversation carried on by someone who has lost it', async () => {
+    const p = await setUp()
+    const prompts: string[] = []
+    const model = async (_m: string, prompt: string): Promise<string> => {
+      prompts.push(prompt)
+      return 'ok'
+    }
+    const deps = { generate: model, writeRefusal: noRefusal, now: () => NOW, log }
+    const first = await chat(p.db, staff, { message: 'How is this one?', clientId: p.alpha }, 'm', deps)
+    // Still theirs: the stored client is in the prompt without being sent again.
+    await chat(p.db, staff, { conversationId: first.conversationId, message: 'And now?' }, 'm', deps)
+    expect(prompts[1]).toContain('The person is looking at the client Alpha Trading Ltd')
+    // Reassigned: their own conversation still works, without the client line.
+    p.db.prepare('UPDATE clients SET assigned_to = ? WHERE id = ?').run(manager.id, p.alpha)
+    const after = await chat(p.db, staff, { conversationId: first.conversationId, message: 'Anything else?' }, 'm', deps)
+    expect(after.reply.content).toBe('ok')
+    expect(prompts[2]).toContain('The conversation so far')
+    expect(prompts[2]).not.toContain('The person is looking at the client')
+    expect(prompts[2]).not.toContain('Alpha Trading Ltd')
+    // Someone who sees every client gets the line as before.
+    const theirs = await chat(p.db, manager, { message: 'This one', clientId: p.alpha }, 'm', deps)
+    await chat(p.db, manager, { conversationId: theirs.conversationId, message: 'Again' }, 'm', deps)
+    expect(prompts[4]).toContain('The person is looking at the client Alpha Trading Ltd')
+  })
+
   it('stops after three look-ups, turns a model failure into a plain refusal, and refuses an empty or over-long question', async () => {
     const p = await setUp()
     const looping = async (): Promise<string> => '{"tool": "get_firm"} '
