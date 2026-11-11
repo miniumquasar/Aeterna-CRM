@@ -104,7 +104,7 @@ None of the 162 tasks left on the path names an open decision, or a task outside
 
 - **Feature freeze:** lifted for HMRC (Phase 8), the Companies House watch (6B) and the tasks they depend on. Also exempt are the deadline corrections OD-29 and OD-55 name (CLAUDE.md lists them). Everything else waits for Phases 1 and 2.
 - **File limit:** at most three code files per task, but a prompt may take several tasks in a row, each committed, gated and ticked on its own. A regenerated `schema.generated.ts` doesn't count (OD-60).
-- **Checks:** every task runs the gates and puts the result in its note. A branch's checks are recorded once, as the *Full check* at its merge.
+- **Checks:** every task runs the gates and puts the result in its note. A branch's checks are recorded once, as the *Full check* at its merge. From 10 November 2026 a task runs `npm run gate` (typecheck, lint and the tests related to what it changed), and the merge runs `npm run gate -- --full` (with the full `npm test` and the app build); both print one line for each check and only a failing check's failing lines (P1.16h, `docs/BUILDING.md`).
 - **Reviews:** paused. When the app is built, one clean-slate review covers everything since pass 46, and then the five-task review gate applies again.
 
 ## What the owner needs to do

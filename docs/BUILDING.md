@@ -10,6 +10,14 @@ the foundation settled while it was being built.
   through the link, run `npm ci` instead (postinstall rebuilds the native SQLite module for
   Electron).
 - `npm test` runs vitest under Electron's own Node (`scripts/electron-node.mjs`).
+- `npm run gate` (`scripts/gate.mjs`) is a task's check: typecheck, lint with a cache, and the
+  tests related to the files that differ from the integration branch (`vitest related`; set
+  `GATE_BASE` to compare with another branch). It prints one line for each check (pass or fail,
+  the name, the seconds), and a failing check prints only its failing lines. `npm run gate -- --full`
+  is a branch's check at its merge: typecheck, lint, the full `npm test` and the `electron-vite`
+  build. The exit code is 1 when a check fails. Type-checking is incremental; its build-info files
+  and the lint cache live under `node_modules/.cache/`, which git ignores. `npm run build` and
+  `npm run precommit` are unchanged.
 - For the smoke test: `npx electron-vite build`, then `npm run smoke` (xvfb is used when there
   is no display). Never run `playwright install`.
 

@@ -5,15 +5,19 @@ export const meta = {
   phases: [{ title: 'Build', detail: 'one agent per task: implement, gates, commit, tick, push' }, { title: 'Merge', detail: 'one agent per branch: full check, merge, record the pass' }],
 }
 
-// Arguments: { repo, scratch, trailers, runs: [{ branch, tasks }], deps: { task: [tasks it waits on] } }.
+// Arguments: { repo, scratch, trailers, runs: [{ branch, tasks }], deps: { task: [tasks it waits on] }, docsOnly: [tasks], docsModel }.
 // repo: the clone's path; scratch: a scratch folder for commit messages and logs (the session's scratchpad);
 // trailers: the two attribution lines the session gives for commits. runs and deps come from
-// `python3 tools/plan-runner/next_runs.py <max tasks>`. See tools/plan-runner/README.md.
+// `python3 tools/plan-runner/next_runs.py <max tasks>`. docsOnly lists the tasks whose Files line names
+// only documents; they run at low effort, and on the smaller model docsModel names when the session gives
+// one (this folder never holds a model's name). See tools/plan-runner/README.md.
 const REPO = args.repo
 const TOOLS = `${REPO}/tools/plan-runner`
 const SCRATCH = `${args.scratch}/msgs`
 const INTEG = 'claude/aeterna-crm-build'
 const TRAILERS = args.trailers
+const DOCS_ONLY = new Set(Array.isArray(args.docsOnly) ? args.docsOnly : [])
+const DOCS_MODEL = typeof args.docsModel === 'string' && args.docsModel ? args.docsModel : undefined
 if (!REPO || !args.scratch || !TRAILERS || !Array.isArray(args.runs)) throw new Error('args needs repo, scratch, trailers and runs')
 
 const TASK_SCHEMA = {
@@ -23,7 +27,7 @@ const TASK_SCHEMA = {
     status: { type: 'string', enum: ['done', 'blocked', 'failed'] },
     commits: { type: 'array', items: { type: 'string' } },
     newTasks: { type: 'array', items: { type: 'string' }, description: 'lettered tasks split off and done in this step' },
-    tests: { type: 'string', description: 'e.g. "npm test 1,523 of 1,523; smoke passed" or "documents only"' },
+    tests: { type: 'string', description: 'e.g. "npm run gate passes; smoke passed" or "documents only"' },
     summary: { type: 'string', description: 'two or three plain sentences: what was built, anything left, or why blocked/failed' },
   },
   required: ['task', 'status', 'summary'],
@@ -52,11 +56,11 @@ ${branchSetup(run.branch)}
 
 1. Read the task. If \`grep -n "^- \\[x\\] ${t} " docs/06_Plan.md\` finds it already ticked (an earlier, interrupted attempt finished it), make sure its commits are pushed and return "done" with them. Otherwise \`grep -n "^- \\[ \\] ${t} " docs/06_Plan.md\` gives its line; read from there to the next blank line (Why, Files, Depends on, Acceptance, Verify, Branch, Commit). docs/06_Plan.md is large, so never read it whole: read its rules (lines 9-31), the rows of the decisions the task names (\`grep -n "^| OD-NN |"\`), and any task it refers to. Read what its Why cites in docs/07_Onboarding_Corrections.md and docs/01-05 by heading or grep, and the code files it names and their neighbours, so you follow the codebase's patterns. If the task's entry says it depends on a task that is not ticked [x], check whether that task is really needed; if it is, return "blocked".
 2. Implement it so its Acceptance holds. Change at most three code files (plan rule 2: any file outside docs/** that is not *.md counts, tests included; documents don't count). If it truly needs a fourth, split: add a lettered task (${t}a, or the next free letter) with a full entry (Why, Files, Depends on, Acceptance, Verify, Branch \`${run.branch}\`, Commit) straight after this task's entry in docs/06_Plan.md, run \`python3 ${TOOLS}/place_task.py <new id> ${t}\`, and do it straight after this one on the same branch, committed and ticked on its own; list it in newTasks. Keep UI components visual-only (CLAUDE.md, State Separation). Change the schema only through a new migration in the owning range, described in docs/05_Schema.md and src/shared/contracts/import-dictionary.ts in the same task (CLAUDE.md). Tests use fixtures and fakes, never the network: no real HMRC or Companies House calls. A screen should follow the existing design-system components (src/renderer/src/components/ui) and docs/03_UI_Spec.md.
-3. Run the gates and make them pass: \`npm run typecheck\`, \`npm run lint\`, \`npm test\` (the full run), \`npx electron-vite build\`, and \`npm run smoke\` when anything a person sees changed (run it under \`xvfb-run -a\` if it needs a display), plus the task's own Verify commands. Fix what fails. Never weaken, skip or delete a test to get through, and never commit with a gate failing. If the task changes only documents (\`git diff --name-only\` lists only docs/** and *.md, or CLAUDE.md and .cursorrules), the gates needn't run: say "documents only".
+3. Run the gates and make them pass: \`npm run gate\` (typecheck, cached lint and the tests related to the files this branch changed; it prints one line a check, and a failing check's failing lines only), and \`npm run smoke\` when anything a person sees changed (run it under \`xvfb-run -a\` if it needs a display), plus the task's own Verify commands. The full \`npm test\` and the app build are not run per task: they run once, at the branch's merge (CLAUDE.md, Verification gates, the ruling of 10 November 2026). Fix what fails. Never weaken, skip or delete a test to get through, and never commit with a gate failing. If the task changes only documents (\`git diff --name-only\` lists only docs/** and *.md, or CLAUDE.md and .cursorrules), the gates needn't run: say "documents only".
 4. Commit with the task's Commit line as the subject and a short body, the message ending with exactly these two lines:
 ${TRAILERS}
 Write the message to a file under ${SCRATCH} (mkdir -p it) and use \`git commit -F <file>\`. The pre-commit hook runs a secret scan, typecheck and lint.
-5. Tick it: \`python3 ${TOOLS}/tick.py ${t} "<short sha>[, <short sha>]" "<note>"\`. The note says in one or two sentences what was built, then the gates' results, for example "Gates on abc1234: typecheck, lint, npm test 1,523 of 1,523, electron-vite build and smoke pass.", and anything left undone and why. Then \`python3 ${TOOLS}/order.py docs/06_Plan.md\` must report no dups, missing, unknown or dependency problems. Commit docs/06_Plan.md as \`docs(plan): tick ${t}\` with the same two trailer lines, and push: \`git push -u origin ${run.branch}\` (on a network error retry up to 4 times, waiting 2, 4, 8, 16 s).
+5. Tick it: \`python3 ${TOOLS}/tick.py ${t} "<short sha>[, <short sha>]" "<note>"\`. The note says in one or two sentences what was built, then the gates' results, for example "Gates on abc1234: npm run gate (typecheck, lint, related tests) and smoke pass.", and anything left undone and why. Then \`python3 ${TOOLS}/order.py docs/06_Plan.md\` must report no dups, missing, unknown or dependency problems. Commit docs/06_Plan.md as \`docs(plan): tick ${t}\` with the same two trailer lines, and push: \`git push -u origin ${run.branch}\` (on a network error retry up to 4 times, waiting 2, 4, 8, 16 s).
 
 Never commit the master workbook, database-key.json, a licence signing key or its passphrase, a recovery sheet or real client data, and never write the recovery sheet's warning sentence into any file. Never name a model in a commit or a file except in the trailer above. Never commit to ${INTEG} or main in this step.
 
@@ -69,10 +73,10 @@ function mergePrompt(run, doneTasks) {
   return `Merge branch \`${run.branch}\` of ${REPO} into the integration branch \`${INTEG}\`, with one Full check (CLAUDE.md, Passes; docs/PASSES.md "Kinds of pass"; OD-64 records a branch's checks once, at its merge). Tasks done on it: ${doneTasks.join(', ')}.
 
 1. \`git checkout ${run.branch}\`; the tree must be clean and the branch pushed. \`git fetch origin ${INTEG}\`. If origin/${INTEG} has commits the branch lacks, merge it into the branch first and resolve any conflict (in docs/06_Plan.md keep both sides' ticks and notes, then run \`python3 ${TOOLS}/order.py docs/06_Plan.md\`, which must report no problems).
-2. If \`git diff --name-only origin/${INTEG}...HEAD\` lists only documents (docs/**, *.md, .cursorrules), skip the check: no pass is recorded, and the merge message says "documents only". Otherwise run the Full check on the branch head: \`npm run build\` (typecheck, lint, the full npm test and electron-vite build) and \`npm run smoke\` (under \`xvfb-run -a\` if it needs a display), then look at the smoke screenshots of any screen these tasks changed. Fix a failure on the branch with a \`fix(scope): ...\` commit, push, and run the check again.
+2. If \`git diff --name-only origin/${INTEG}...HEAD\` lists only documents (docs/**, *.md, .cursorrules), skip the check: no pass is recorded, and the merge message says "documents only". Otherwise run the Full check on the branch head: \`npm run gate -- --full\` (typecheck, lint, the full npm test and electron-vite build; one line a check, and a failing check's failing lines only; the test count for the record is the "Tests" line of \`npm test\`'s output if you need it) and \`npm run smoke\` (under \`xvfb-run -a\` if it needs a display), then look at the smoke screenshots of any screen these tasks changed. Fix a failure on the branch with a \`fix(scope): ...\` commit, push, and run the check again.
 3. \`git checkout ${INTEG} && git pull --ff-only origin ${INTEG}\`, then \`git merge --no-ff ${run.branch} -F <file>\` with the subject "Merge ${run.branch}: <what it brings, in a few words>", a body listing the tasks, and these two lines at the end:
 ${TRAILERS}
-(write message files under ${SCRATCH}). If a check ran, then on ${INTEG} run \`python3 ${TOOLS}/record_merge.py ${run.branch} "<scope: the tasks and what they changed, one or two sentences>" "<result, e.g. npm run build passes: typecheck, lint, the full npm test (N of N) and electron-vite build; npm run smoke passes>" "<what was found and fixed on the branch before the merge, or Nothing>"\`, and commit docs/PASSES.md and docs/06_Plan.md as \`docs(passes): record pass <n>, the full check of ${run.branch}'s merge\` with the two trailer lines. Push: \`git push -u origin ${INTEG}\` (retry up to 4 times on a network error).
+(write message files under ${SCRATCH}). If a check ran, then on ${INTEG} run \`python3 ${TOOLS}/record_merge.py ${run.branch} "<scope: the tasks and what they changed, one or two sentences>" "<result, e.g. npm run gate -- --full passes: typecheck, lint, the full npm test (N of N) and electron-vite build; npm run smoke passes>" "<what was found and fixed on the branch before the merge, or Nothing>"\`, and commit docs/PASSES.md and docs/06_Plan.md as \`docs(passes): record pass <n>, the full check of ${run.branch}'s merge\` with the two trailer lines. Push: \`git push -u origin ${INTEG}\` (retry up to 4 times on a network error).
 
 Never force-push ${INTEG} or main, and never rewrite their history. Never commit secrets or real client data, or the recovery sheet's warning sentence. Return "merged" with the merge commit and the pass number, or "failed" with the reason, leaving ${INTEG} as it was (abort an unfinished merge with \`git merge --abort\`).`
 }
@@ -93,7 +97,8 @@ for (const run of runs) {
       log(`${n}/${total} ${t}: skipped (depends on a blocked task)`)
       continue
     }
-    const r = await agent(taskPrompt(run, t), { label: t, phase: 'Build', schema: TASK_SCHEMA })
+    const light = DOCS_ONLY.has(t) ? { effort: 'low', ...(DOCS_MODEL ? { model: DOCS_MODEL } : {}) } : {}
+    const r = await agent(taskPrompt(run, t), { label: t, phase: 'Build', schema: TASK_SCHEMA, ...light })
     if (!r) {
       log(`${t}: the agent stopped; ending this chunk`)
       return { results, stoppedAt: t, reason: 'agent stopped' }
