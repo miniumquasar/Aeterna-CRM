@@ -15,6 +15,7 @@ import {
   DATA_ISSUES_INSTANTS,
   RANGE_0600_0799_INSTANTS,
 } from "@main/db/migrations/0700_aml/0703_instant_shape";
+import { RANGE_0800_0999_INSTANTS } from "@main/db/migrations/0900_references/0902_instant_shape";
 import { createMemoryLogger } from "@main/app/logger";
 
 const tables = (db: ReturnType<typeof openMemoryDatabase>): string[] =>
@@ -660,6 +661,240 @@ describe("the shape of new instants in work and AML", () => {
       fresh.lines.filter((l) => l.includes("Migration 0703_instant_shape:")),
     ).toEqual([
       expect.stringMatching(/ INFO Migration 0703_instant_shape: 0 existing row\(s\)/),
+    ]);
+  });
+});
+
+/**
+ * OD-9, GAP-SC-06: 0902_instant_shape gives every table of comms and
+ * references (0800–0999) the triggers instantTriggers() writes; the rows
+ * already there are left alone.
+ */
+describe("the shape of new instants in comms and references", () => {
+  const REFUSED = /must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ/;
+  const GOOD = "2026-10-20T15:36:18.992Z";
+  const BAD = [
+    "2026-10-20",
+    "2026-10-20T15:36:18.992",
+    "2026-10-20T15:36:18Z",
+    "2026-13-01T00:00:00.000Z",
+    "yesterday",
+  ];
+  const upTo = (id: string): typeof MIGRATIONS =>
+    MIGRATIONS.filter((m) => compareMigrationIds(m.id, id) <= 0);
+  type Db = ReturnType<typeof openMemoryDatabase>;
+  const instantColumns = (db: Db, table: string): string[] =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>)
+      .map((c) => c.name)
+      .filter((n) => n.endsWith("_at"));
+  const tableNames = (db: Db): string[] =>
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .pluck()
+      .all() as string[];
+  const pair = (db: Db, table: string): Array<{ name: string; sql: string }> =>
+    db
+      .prepare(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? AND name GLOB '*_instant_*' ORDER BY name",
+      )
+      .all(table) as Array<{ name: string; sql: string }>;
+  /** A made-up client, with the user who records things for it. */
+  const practice = (db: Db): number => {
+    db.prepare(
+      "INSERT INTO users (id, username, name, role) VALUES (1, 'jobloggs', 'Jo Bloggs', 'partner')",
+    ).run();
+    return Number(
+      db
+        .prepare(
+          "INSERT INTO clients (code, name, type, status) VALUES ('TC0001', 'Made-up TC0001 Ltd', 'company', 'active')",
+        )
+        .run().lastInsertRowid,
+    );
+  };
+  const vaultKey = (db: Db, at: string) =>
+    db
+      .prepare(
+        "INSERT INTO vault_keys (version, kdf, salt, n, r, p, verifier, created_at) VALUES (1, 'scrypt', 'c2FsdA', 16384, 8, 1, 'made-up', ?)",
+      )
+      .run(at);
+
+  it("names every *_at column of every table the range makes and gives each both triggers", () => {
+    const before = openMemoryDatabase();
+    migrate(before, upTo("0799_end"));
+    const older = new Set(tableNames(before));
+    const db = openMemoryDatabase();
+    migrate(db, upTo("0999_end"));
+    const made = tableNames(db).filter(
+      (t) => !older.has(t) && instantColumns(db, t).length > 0,
+    );
+    expect(Object.keys(RANGE_0800_0999_INSTANTS).sort()).toEqual(made);
+    // The range adds no instant to a lower range's table.
+    const grown = [...older].filter(
+      (t) => instantColumns(db, t).join() !== instantColumns(before, t).join(),
+    );
+    expect(grown).toEqual([]);
+    for (const table of made) {
+      const columns = instantColumns(db, table);
+      expect(RANGE_0800_0999_INSTANTS[table], table).toEqual(columns);
+      const own = pair(db, table);
+      expect(own.map((t) => t.name)).toEqual([
+        `${table}_instant_insert`,
+        `${table}_instant_update`,
+      ]);
+      expect(own[1].sql).toContain(`BEFORE UPDATE OF ${columns.join(", ")} ON ${table}`);
+    }
+    // Later migrations keep them: no later range rebuilds these tables.
+    const full = openMemoryDatabase();
+    migrate(full, MIGRATIONS);
+    for (const table of made)
+      expect(pair(full, table).map((t) => t.sql), table).toEqual(
+        pair(db, table).map((t) => t.sql),
+      );
+  });
+
+  it("refuses a badly shaped instant on insert, in comms and references, and takes a good one or NULL", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    const client = practice(db);
+    const comm = (at: string) =>
+      db
+        .prepare(
+          "INSERT INTO communications (client_id, channel, body, happened_at) VALUES (?, 'call', 'Asked for the bank statements', ?)",
+        )
+        .run(client, at);
+    const doc = (at: string, n: number) =>
+      db
+        .prepare(
+          "INSERT INTO documents (client_id, file_name, rel_path, size_bytes, created_at) VALUES (?, 'Accounts.pdf', ?, 100, ?)",
+        )
+        .run(client, `TC0001/Accounts ${n}.pdf`, at);
+    const reference = (at: string) =>
+      db
+        .prepare(
+          "INSERT INTO client_identifiers (client_id, kind, value, updated_at) VALUES (?, 'eori', 'GB123456789000', ?)",
+        )
+        .run(client, at);
+    const consent = (at: string) =>
+      db
+        .prepare(
+          "INSERT INTO credential_consents (client_id, given_on, method, recorded_by, recorded_at, created_at) VALUES (?, '2026-10-20', 'email', 1, ?, ?)",
+        )
+        .run(client, at, GOOD);
+    for (const bad of BAD) {
+      expect(() => comm(bad), bad).toThrow(REFUSED);
+      expect(() => doc(bad, 1), bad).toThrow(REFUSED);
+      expect(() => reference(bad), bad).toThrow(REFUSED);
+      expect(() => consent(bad), bad).toThrow(REFUSED);
+      expect(() => vaultKey(db, bad), bad).toThrow(REFUSED);
+    }
+    comm(GOOD);
+    doc(GOOD, 1);
+    reference(GOOD);
+    consent(GOOD);
+    vaultKey(db, GOOD);
+    // A login never revealed has no last_revealed_at: NULL is taken, and the NOW default is itself the stored shape.
+    const login = Number(
+      db
+        .prepare(
+          "INSERT INTO credential_vault (owner, client_id, platform) VALUES ('client', ?, 'Made-up portal')",
+        )
+        .run(client).lastInsertRowid,
+    );
+    db.prepare(
+      "INSERT INTO credential_secrets (credential_id, field, secret_enc, key_version) VALUES (?, 'password', 'vault1:bWFkZS11cA', 1)",
+    ).run(login);
+    expect(
+      db.prepare("SELECT last_revealed_at FROM credential_secrets").pluck().get(),
+    ).toBeNull();
+    expect(db.prepare("SELECT happened_at FROM communications").pluck().get()).toBe(GOOD);
+  });
+
+  it("refuses changing an instant to a badly shaped one", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    const client = practice(db);
+    db.prepare(
+      "INSERT INTO communications (id, client_id, channel, body, happened_at, follow_up_on) VALUES (1, ?, 'call', 'Asked for the bank statements', ?, '2026-10-27')",
+    ).run(client, GOOD);
+    vaultKey(db, GOOD);
+    db.prepare(
+      "INSERT INTO credential_vault (id, owner, client_id, platform) VALUES (1, 'client', ?, 'Made-up portal')",
+    ).run(client);
+    db.prepare(
+      "INSERT INTO credential_secrets (id, credential_id, field, secret_enc, key_version) VALUES (1, 1, 'password', 'vault1:bWFkZS11cA', 1)",
+    ).run();
+    for (const bad of BAD) {
+      expect(
+        () => db.prepare("UPDATE communications SET follow_up_done_at = ? WHERE id = 1").run(bad),
+        bad,
+      ).toThrow(REFUSED);
+      expect(
+        () =>
+          db
+            .prepare(
+              "UPDATE credential_secrets SET reveal_count = reveal_count + 1, last_revealed_at = ? WHERE id = 1",
+            )
+            .run(bad),
+        bad,
+      ).toThrow(REFUSED);
+    }
+    db.prepare("UPDATE communications SET follow_up_done_at = ? WHERE id = 1").run(GOOD);
+    db.prepare(
+      "UPDATE credential_secrets SET reveal_count = reveal_count + 1, last_revealed_at = ? WHERE id = 1",
+    ).run(GOOD);
+    expect(
+      db.prepare("SELECT follow_up_done_at FROM communications").pluck().get(),
+    ).toBe(GOOD);
+    expect(
+      db.prepare("SELECT last_revealed_at FROM credential_secrets").pluck().get(),
+    ).toBe(GOOD);
+  });
+
+  it("leaves instants already written alone, and checks only the ones an update changes", () => {
+    const db = openMemoryDatabase();
+    migrate(db, upTo("0901_references"));
+    const client = practice(db);
+    db.prepare(
+      "INSERT INTO communications (id, client_id, channel, body, happened_at) VALUES (1, ?, 'call', 'From the workbook', '2026-10-20')",
+    ).run(client);
+    db.prepare(
+      "INSERT INTO client_identifiers (id, client_id, kind, value, created_at) VALUES (1, ?, 'eori', 'GB123456789000', '2026-10-20 15:36:18')",
+    ).run(client);
+    const log = createMemoryLogger();
+    migrate(db, MIGRATIONS, log);
+    expect(
+      log.lines.filter((l) => l.includes("Migration 0902_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(
+        / WARN Migration 0902_instant_shape: 2 existing row\(s\) .* left as they are/,
+      ),
+    ]);
+    expect(db.prepare("SELECT happened_at FROM communications").pluck().get()).toBe(
+      "2026-10-20",
+    );
+    expect(db.prepare("SELECT created_at FROM client_identifiers").pluck().get()).toBe(
+      "2026-10-20 15:36:18",
+    );
+
+    // A change to other columns, or to another instant, leaves the old values alone.
+    db.prepare("UPDATE communications SET subject = 'Checked', updated_at = ? WHERE id = 1").run(GOOD);
+    db.prepare("UPDATE client_identifiers SET notes = 'Checked' WHERE id = 1").run();
+    expect(
+      db.prepare("SELECT subject, happened_at FROM communications WHERE id = 1").get(),
+    ).toEqual({ subject: "Checked", happened_at: "2026-10-20" });
+    // Changing one to another bad shape is refused; to a good one, taken.
+    expect(() =>
+      db.prepare("UPDATE communications SET happened_at = '2026-10-21' WHERE id = 1").run(),
+    ).toThrow(REFUSED);
+    db.prepare("UPDATE communications SET happened_at = ? WHERE id = 1").run(GOOD);
+    expect(db.prepare("SELECT happened_at FROM communications").pluck().get()).toBe(GOOD);
+
+    const fresh = createMemoryLogger();
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh);
+    expect(
+      fresh.lines.filter((l) => l.includes("Migration 0902_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(/ INFO Migration 0902_instant_shape: 0 existing row\(s\)/),
     ]);
   });
 });
