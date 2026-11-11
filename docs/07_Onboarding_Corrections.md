@@ -968,7 +968,7 @@ Moving from `off` to `pilot` or `all`, or adding clients to the pilot, needs a r
 
 ### 27.2 Tables (integrations range 1210–1249, each *proposed*)
 
-1201 and 1202 are taken and 1203 is reserved by P1.34, so HMRC starts at 1210. Ids follow the build order of §33 (C7, C8, C9, C10, C11), so each migration lands after the ones below it. Every table is STRICT and carries `environment` with a CHECK (`sandbox`, `production`). Each is described in `05_Schema.md` and the import dictionary in its **migration pair**: the migration task and its lettered task are one unit, built on one branch, and `npm test` is run once both are done (the explorer test fails on a table with no description, `tests/main/import/explorer.test.ts:14-19`); both are ticked together. Integrations tables may reference clients, users and deadlines, and reference deadlines only `ON DELETE SET NULL`, never RESTRICT or CASCADE: `applyFacts` hard-deletes rows, and the six-hourly check runs every client in one transaction (`deadlines.ts:565-583`). Compliance never references integrations.
+1201 and 1202 are taken and 1203 is reserved by P1.34, so HMRC starts at 1210, and its tables are 1210–1230. Ids follow the build order of §33 (C7, C8, C9, C10, C11), so each migration lands after the ones below it; 1230 came later, with OD-68. Every table is STRICT and carries `environment` with a CHECK (`sandbox`, `production`). Each is described in `05_Schema.md` and the import dictionary in its **migration pair**: the migration task and its lettered task are one unit, built on one branch, and `npm test` is run once both are done (the explorer test fails on a table with no description, `tests/main/import/explorer.test.ts:14-19`); both are ticked together. Integrations tables may reference clients, users and deadlines, and reference deadlines only `ON DELETE SET NULL`, never RESTRICT or CASCADE: `applyFacts` hard-deletes rows, and the six-hourly check runs every client in one transaction (`deadlines.ts:565-583`). Compliance never references integrations.
 
 | Id | Table | Holds | Notes |
 |---|---|---|---|
@@ -992,6 +992,7 @@ Moving from `off` to `pilot` or `all`, or adding clients to the pilot, needs a r
 | 1227 | `itsa_calculations` | Calculation id, type, tax year, triggered by, retrieved summary | Main agent only |
 | 1228 | `sa_account_snapshots` | Balance and transactions, payments and allocations (summary plus details) | Main agent only |
 | 1229 | `sa_penalties` | Income Tax penalty points and late-payment penalties | Main agent only |
+| 1230 | `vat_return_drafts` | A VAT return being prepared (OD-68 (a)): the obligation row, the 9 boxes (pence, each may be empty), the client's approval as far as recorded (date, method, optional document; OD-51), who prepared it, who last changed it, created and updated | At most one per environment, client and obligation. Never sent to HMRC; removed once HMRC accepts the return (§30.3). Not a filing attempt, so, unlike `vat_returns`, it is deleted with the client (§26.6). No period key, VRN or token. Dictionary: managers |
 
 Outside the range: compliance **0503 `deadline_historic`** (P5.2, Part A) is needed by the gap fill and the reconciliation, clients **0414 `vat_registered_on`** if the owner chooses it (OD-35), and OD-46's clients **0415 `ceased_on` and `trading_ceased_on`** and compliance **0504 `accounting_periods`** (§36); 0411–0413 are reserved by P1.35, P1.38 and P1.40. There is no token table and no device table: the refresh token is a column on `hmrc_connections`, and the device id lives on the device (§26.4).
 
@@ -1296,7 +1297,7 @@ Shadow mode for every client first (§29.4). Then `pilot` on 5 clients, then on 
 | State | Behaviour |
 |---|---|
 | Choose the period | Open obligations whose end has passed, shown by dates. `TAX_PERIOD_NOT_ENDED` is prevented, not just reported. A period with a return `sending` or `unknown` cannot be chosen ("A return for this period may already be with HMRC; we're checking") |
-| Enter | Boxes 1–9 with live checks: box 3 = 1 + 2, box 5 = \|3 − 4\|, ranges, whole pounds for 6–9. A draft is saved locally (never sent) |
+| Enter | Boxes 1–9 with live checks: box 3 = 1 + 2, box 5 = \|3 − 4\|, ranges, whole pounds for 6–9. The draft is kept in the encrypted database (`vat_return_drafts`, §27.2 row 1230; OD-68 (a)), one per client and period, so a restart keeps it and it can be opened on another PC; it may be half-entered. It is never sent to HMRC, and it is removed once HMRC accepts the return for the period |
 | Review | All nine boxes and the period |
 | Client's approval | When and how the client approved these figures (date, method, optional document), required before the declaration (OD-51), because the declaration says the client "approved the information" |
 | Declaration | The agent text of §25.4, verbatim, with a tick. **Submit** is enabled only when ticked |
@@ -1363,6 +1364,8 @@ Shadow mode for every client first (§29.4). Then `pilot` on 5 clients, then on 
 | Change the accounting period | — | Yes | Yes (over 18 months or a second extension within 5 years: partner only, with the exception) |
 | Set or clear the stop dates (`ceased_on`, `trading_ceased_on`) | — | Only through *Stop deadlines…* and its undo | Same |
 | Sandbox tools | Development builds only | | Partner |
+
+**Prepare, then file (OD-68 (a)).** The draft a member of staff prepares for one of their own clients is kept (§30.3), and it is that draft a manager or partner opens to file: they see who prepared it and when, may change it, and go on to review, the client's approval, the declaration and re-authentication. A member of staff never reaches **Submit**.
 
 While the licence is read-only, every HMRC write is refused except **Disconnect** and the API log export (OD-37), which are flagged `allowWhenReadOnly` and listed in `01_PRD.md` §6.3 (P1.55's pinned list).
 
