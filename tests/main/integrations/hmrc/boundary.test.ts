@@ -399,6 +399,8 @@ const INPUTS: Readonly<Record<string, (k: Kit, exportPath: string) => unknown>> 
     vatPeriod(k.db, k.clientId)
     return { clientId: k.clientId }
   },
+  // A part-prepared draft (P8.45h): kept in the database, never sent.
+  'hmrcVat.saveDraft': (k) => ({ clientId: k.clientId, obligationId: vatPeriod(k.db, k.clientId), boxes: { box1: 10_000, box6: 50_000 } }),
   'hmrcVat.submit': (k) => vatReturnInput(k.clientId, vatPeriod(k.db, k.clientId), k.connectionId),
   'hmrcVat.checkReturn': (k) => ({ obligationId: vatPeriod(k.db, k.clientId), connectionId: k.connectionId }),
   'hmrcVat.checkNumber': (k) => {
