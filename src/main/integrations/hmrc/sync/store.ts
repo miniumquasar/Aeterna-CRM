@@ -114,6 +114,7 @@ import {
   type SaPenalties,
   type SaTransaction
 } from '../apis/itsa/sa-accounts'
+import { forgetVatNameOfAnotherNumber } from '../vat-check-run'
 
 /** The version of the parsers below; a change to what any of them reads gets a new one, and the stored bodies are read again. */
 export const PARSER_VERSION = 'vat-1.0/1'
@@ -482,6 +483,8 @@ export function acceptClientSnapshots(
       }
       ;(row.state === 'accepted' ? current : fresh).push({ row, parsed })
     }
+    // A name kept from Check a UK VAT number for a number the client no longer holds goes at this look (OD-78).
+    forgetVatNameOfAnotherNumber(db, input.environment, input.clientId)
     if (fresh.length === 0) return
 
     // Accepting a slot's answer supersedes its accepted one and every older held one (07 §27.1):
@@ -635,11 +638,13 @@ function upsert(db: Db, s: Readable, out: AcceptResult): void {
       const i = parsed.info
       if (i === null) return
       db.prepare(
-        `INSERT INTO vat_customer_info (environment, client_id, effective_registration_date, frs_category, frs_start_date, business_name, first_seen_at, last_seen_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        // business_name is not HMRC's customer information: it is the name a person's Check a UK VAT number returned
+        // (vat-check-run.ts, OD-78), so a look leaves it as it is.
+        `INSERT INTO vat_customer_info (environment, client_id, effective_registration_date, frs_category, frs_start_date, first_seen_at, last_seen_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (client_id, environment) DO UPDATE SET effective_registration_date = excluded.effective_registration_date, frs_category = excluded.frs_category,
-           frs_start_date = excluded.frs_start_date, business_name = excluded.business_name, last_seen_at = max(vat_customer_info.last_seen_at, excluded.last_seen_at)`
-      ).run(env, client, i.effectiveRegistrationDate, i.frsCategory, i.frsStartDate, i.businessName, seen, seen)
+           frs_start_date = excluded.frs_start_date, last_seen_at = max(vat_customer_info.last_seen_at, excluded.last_seen_at)`
+      ).run(env, client, i.effectiveRegistrationDate, i.frsCategory, i.frsStartDate, seen, seen)
       out.info = true
       return
     }
