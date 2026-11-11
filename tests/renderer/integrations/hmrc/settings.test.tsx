@@ -318,5 +318,42 @@ describe('the HMRC section in Settings', () => {
       expect(heldCard.queryByRole('button', { name: 'Accept' })).toBeNull()
       expect(heldCard.queryByRole('button', { name: 'Reject' })).toBeNull()
     })
+
+    /** Opens the environment switch's confirmation with `n` rows HMRC made that moving the feed to off (and so the switch) would freeze. */
+    async function confirmSwitch(n: number): Promise<ReturnType<typeof within>> {
+      const s = syncStatus(true)
+      installBridge({
+        'licence.status': () => ok({ readOnly: false, state: 'trial', holder: null }),
+        'auth.session': () => ok({ reauthUntil: null }),
+        'hmrcConnection.settings': () => ok(settings),
+        'hmrcConnection.status': () => ok(status({ connections: [connection] })),
+        'hmrcSync.status': () => ok({ ...s, feed: { ...s.feed, frozenIf: { ...s.feed.frozenIf, off: n } } }),
+        'hmrcSync.shadowDiff': () => ok(shadow(true)),
+        'hmrcSync.held': () => ok(held(true)),
+        'hmrcSync.report': () => ok({ report: null }),
+        'hmrcSync.coverage': () => ok(coverage),
+        'hmrcConnection.diagnostics': () => ok({ environment: 'sandbox', requestsToday: 0, throttledToday: 0, deprecations: [], asAt: '2026-11-02T10:00:00.000Z' }),
+        'hmrcApiLog.list': () => ok({ environment: 'sandbox', entries: [], total: 0, nextBeforeId: null, apis: [], statuses: [], errorCodes: [], clients: [] })
+      })
+      renderWithApp(<HmrcSection />)
+      await userEvent.setup().click(await screen.findByRole('radio', { name: /Production/ }))
+      return within(await screen.findByRole('alertdialog'))
+    }
+
+    it('says how many rows HMRC made a switch of environment would freeze', async () => {
+      const dialog = await confirmSwitch(3)
+      expect(dialog.getByText(/AETERNA CRM will talk to HMRC’s live service/)).toBeTruthy()
+      expect(dialog.getByText(/3 rows HMRC made would be frozen\./)).toBeTruthy()
+      await userEvent.setup().click(dialog.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    })
+
+    it('says nothing of frozen rows when a switch of environment would freeze none', async () => {
+      const dialog = await confirmSwitch(0)
+      expect(dialog.getByText(/AETERNA CRM will talk to HMRC’s live service/)).toBeTruthy()
+      expect(dialog.queryByText(/would be frozen/)).toBeNull()
+      await userEvent.setup().click(dialog.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    })
   })
 })

@@ -291,7 +291,7 @@ import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcRefreshTooSoon, HmrcSync
 import { hmrcSyncFetch, ITSA_READ_STATES, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
 import { incomeTaxAvailableIn } from '../integrations/hmrc/apis/itsa/individual-details'
 import { emit } from '../events'
-import { feedsDeadlines, hmrcDeadlineFacts, pilotClients, previewFeedChange, readFeedSetting, setFeed, setPilot, signOffsThatCount, type FactOptions } from '../integrations/hmrc/sync/facts'
+import { feedsDeadlines, hmrcDeadlineFacts, pilotClients, previewEnvironmentSwitch, previewFeedChange, readFeedSetting, setFeed, setPilot, signOffsThatCount, type FactOptions } from '../integrations/hmrc/sync/facts'
 import {
   acceptHeld,
   heldChanges,
@@ -1717,7 +1717,8 @@ function syncStatus(db: Db, actor: Actor, now: Date): HmrcSyncStatus {
       pilot: feed.pilot.map(ref),
       resetAt: feed.resetAt,
       frozenIf: {
-        off: previewFeedChange(db, 'off', o).frozen,
+        // Moving to off freezes the same rows as a switch of environment (every feed stops), so Settings → HMRC shows this count before either.
+        off: previewEnvironmentSwitch(db, o).frozen,
         pilot: previewFeedChange(db, 'pilot', o).frozen,
         all: previewFeedChange(db, 'all', o).frozen
       }

@@ -19,6 +19,7 @@ import type { HmrcConnectionInfo, HmrcConnectionStatus, HmrcEnvironmentName, Hmr
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { confirmAction, toast } from '@renderer/components/ui'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { plural } from '@renderer/lib/format'
 
 /** The queries an HMRC connection change refreshes. */
 export const HMRC_CONNECTION_QUERIES = ['hmrcConnection.settings', 'hmrcConnection.status', 'hmrcConnection.diagnostics'] as const
@@ -94,6 +95,8 @@ export function useHmrcSettings(): HmrcSettingsState {
   const queryClient = useQueryClient()
   const settings = useApiQuery('hmrcConnection.settings', undefined)
   const status = useApiQuery('hmrcConnection.status', undefined, { refetchInterval: (q) => (q.state.data?.connecting ? 2_000 : false) })
+  // How many rows a switch of environment would freeze: every feed stops, the same count as moving the feed setting to off (07 §27.1).
+  const syncStatus = useApiQuery('hmrcSync.status', undefined)
   useApiEvent('hmrcConnection.changed', () => {
     for (const channel of HMRC_CONNECTION_QUERIES) void queryClient.invalidateQueries({ queryKey: [channel] })
   })
@@ -214,12 +217,18 @@ export function useHmrcSettings(): HmrcSettingsState {
 
   const switchEnvironment = async (to: HmrcEnvironmentName): Promise<void> => {
     if (to === environment) return
+    const fresh = await syncStatus.refetch()
+    const frozen = (fresh.data ?? syncStatus.data)?.feed.frozenIf.off ?? 0
     const ok = await confirmAction({
       title: `Switch to HMRC’s ${HMRC_ENVIRONMENT_LABELS[to].toLowerCase()}?`,
-      body:
+      body: [
         to === 'production'
           ? 'AETERNA CRM will talk to HMRC’s live service, with real clients’ data. Sandbox data stays apart and is never shown as real.'
           : 'AETERNA CRM will talk to HMRC’s test service. Nothing from the sandbox is ever shown as real data.',
+        frozen > 0 ? `${plural(frozen, 'row')} HMRC made would be frozen.` : null
+      ]
+        .filter(Boolean)
+        .join(' '),
       confirmLabel: `Switch to the ${HMRC_ENVIRONMENT_LABELS[to].toLowerCase()}`
     })
     if (ok) await save({ environment: to }, `HMRC’s ${HMRC_ENVIRONMENT_LABELS[to].toLowerCase()} is now in use`)
