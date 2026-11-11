@@ -11,6 +11,10 @@ import {
 } from "@main/db/migrate";
 import { MIGRATIONS, MIGRATION_GROUPS } from "@main/db/migrations";
 import { RANGE_0400_0599_INSTANTS } from "@main/db/migrations/0500_compliance/0504_instant_shape";
+import {
+  DATA_ISSUES_INSTANTS,
+  RANGE_0600_0799_INSTANTS,
+} from "@main/db/migrations/0700_aml/0703_instant_shape";
 import { createMemoryLogger } from "@main/app/logger";
 
 const tables = (db: ReturnType<typeof openMemoryDatabase>): string[] =>
@@ -417,6 +421,245 @@ describe("the shape of new instants in clients and compliance", () => {
       fresh.lines.filter((l) => l.includes("Migration 0504_instant_shape:")),
     ).toEqual([
       expect.stringMatching(/ INFO Migration 0504_instant_shape: 0 existing row\(s\)/),
+    ]);
+  });
+});
+
+/**
+ * OD-9, GAP-SC-06: 0703_instant_shape gives every table of work and AML
+ * (0600–0799) the triggers instantTriggers() writes, and remakes data_issues'
+ * pair so that the status_at 0702 added is checked too; the rows already there
+ * are left alone.
+ */
+describe("the shape of new instants in work and AML", () => {
+  const REFUSED = /must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ/;
+  const GOOD = "2026-10-20T15:36:18.992Z";
+  const BAD = [
+    "2026-10-20",
+    "2026-10-20T15:36:18.992",
+    "2026-10-20T15:36:18Z",
+    "2026-13-01T00:00:00.000Z",
+    "yesterday",
+  ];
+  const upTo = (id: string): typeof MIGRATIONS =>
+    MIGRATIONS.filter((m) => compareMigrationIds(m.id, id) <= 0);
+  type Db = ReturnType<typeof openMemoryDatabase>;
+  const instantColumns = (db: Db, table: string): string[] =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>)
+      .map((c) => c.name)
+      .filter((n) => n.endsWith("_at"));
+  const tableNames = (db: Db): string[] =>
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .pluck()
+      .all() as string[];
+  const pair = (db: Db, table: string): Array<{ name: string; sql: string }> =>
+    db
+      .prepare(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? AND name GLOB '*_instant_*' ORDER BY name",
+      )
+      .all(table) as Array<{ name: string; sql: string }>;
+  /** A made-up client, with the user who records things for it. */
+  const practice = (db: Db): number => {
+    db.prepare(
+      "INSERT INTO users (id, username, name, role) VALUES (1, 'jobloggs', 'Jo Bloggs', 'partner')",
+    ).run();
+    return Number(
+      db
+        .prepare(
+          "INSERT INTO clients (code, name, type, status) VALUES ('TC0001', 'Made-up TC0001 Ltd', 'company', 'active')",
+        )
+        .run().lastInsertRowid,
+    );
+  };
+
+  it("names every *_at column of every table the range makes, gives each both triggers, and remakes data_issues' pair", () => {
+    const before = openMemoryDatabase();
+    migrate(before, upTo("0599_end"));
+    const older = new Set(tableNames(before));
+    const db = openMemoryDatabase();
+    migrate(db, upTo("0799_end"));
+    const made = tableNames(db).filter(
+      (t) => !older.has(t) && instantColumns(db, t).length > 0,
+    );
+    expect(Object.keys(RANGE_0600_0799_INSTANTS).sort()).toEqual(made);
+    // The one instant the range adds to a lower range's table is data_issues.status_at.
+    const grown = [...older].filter(
+      (t) => instantColumns(db, t).join() !== instantColumns(before, t).join(),
+    );
+    expect(grown).toEqual(["data_issues"]);
+    expect(instantColumns(db, "data_issues")).toEqual([...DATA_ISSUES_INSTANTS]);
+    for (const table of [...made, "data_issues"]) {
+      const columns = instantColumns(db, table);
+      if (table !== "data_issues") expect(RANGE_0600_0799_INSTANTS[table], table).toEqual(columns);
+      const own = pair(db, table);
+      expect(own.map((t) => t.name)).toEqual([
+        `${table}_instant_insert`,
+        `${table}_instant_update`,
+      ]);
+      expect(own[1].sql).toContain(`BEFORE UPDATE OF ${columns.join(", ")} ON ${table}`);
+    }
+    // Later migrations keep them: no later range rebuilds these tables.
+    const full = openMemoryDatabase();
+    migrate(full, MIGRATIONS);
+    for (const table of [...made, "data_issues"])
+      expect(pair(full, table).map((t) => t.sql), table).toEqual(
+        pair(db, table).map((t) => t.sql),
+      );
+  });
+
+  it("refuses a badly shaped instant on insert, in work, AML and data_issues, and takes a good one or NULL", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    const client = practice(db);
+    const task = (at: string | null) =>
+      db
+        .prepare(
+          "INSERT INTO tasks (client_id, title, status, done_at) VALUES (?, 'Chase the bank statements', ?, ?)",
+        )
+        .run(client, at === null ? "open" : "done", at);
+    const invoice = (at: string, n: number) =>
+      db
+        .prepare(
+          "INSERT INTO invoices (client_id, status, number, prefix, sequence, issued_at) VALUES (?, 'open', ?, 'INV-', ?, ?)",
+        )
+        .run(client, `INV-${n}`, n, at);
+    const receipt = (at: string) =>
+      db
+        .prepare(
+          "INSERT INTO receipts (client_id, received_on, amount_pence, created_at) VALUES (?, '2026-10-20', 12000, ?)",
+        )
+        .run(client, at);
+    const wip = (at: string) =>
+      db
+        .prepare(
+          "INSERT INTO wip_entries (client_id, entry_date, kind, description, value_pence, updated_at) VALUES (?, '2026-10-20', 'fee', 'Year-end accounts', 50000, ?)",
+        )
+        .run(client, at);
+    const check = (at: string) =>
+      db
+        .prepare(
+          "INSERT INTO aml_checks (client_id, checked_on, risk_level, outcome, review_due_on, created_at) VALUES (?, '2026-10-20', 'low', 'verified', '2027-10-20', ?)",
+        )
+        .run(client, at);
+    const issue = (at: string, key: string) =>
+      db
+        .prepare(
+          "INSERT INTO data_issues (dedupe_key, source, kind, title, status_at) VALUES (?, 'import', 'missing_value', 'Made-up issue', ?)",
+        )
+        .run(key, at);
+    for (const bad of BAD) {
+      expect(() => task(bad), bad).toThrow(REFUSED);
+      expect(() => invoice(bad, 1), bad).toThrow(REFUSED);
+      expect(() => receipt(bad), bad).toThrow(REFUSED);
+      expect(() => wip(bad), bad).toThrow(REFUSED);
+      expect(() => check(bad), bad).toThrow(REFUSED);
+      expect(() => issue(bad, "made-up-1"), bad).toThrow(REFUSED);
+    }
+    task(GOOD);
+    // An open task has no done_at: NULL is taken.
+    task(null);
+    const invoiceId = Number(invoice(GOOD, 1).lastInsertRowid);
+    receipt(GOOD);
+    wip(GOOD);
+    check(GOOD);
+    issue(GOOD, "made-up-1");
+    expect(
+      db.prepare("SELECT done_at FROM tasks ORDER BY id").pluck().all(),
+    ).toEqual([GOOD, null]);
+    // The NOW default is itself the stored shape.
+    db.prepare(
+      "INSERT INTO invoice_lines (invoice_id, position, description, net_pence) VALUES (?, 1, 'Year-end accounts', 50000)",
+    ).run(invoiceId);
+    expect(db.prepare("SELECT count(*) FROM invoice_lines").pluck().get()).toBe(1);
+    expect(db.prepare("SELECT status_at FROM data_issues").pluck().get()).toBe(GOOD);
+  });
+
+  it("refuses changing an instant to a badly shaped one, data_issues.status_at among them", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    const client = practice(db);
+    db.prepare(
+      "INSERT INTO invoices (id, client_id, status, number, prefix, sequence, issued_at) VALUES (1, ?, 'open', 'INV-1', 'INV-', 1, ?)",
+    ).run(client, GOOD);
+    db.prepare(
+      "INSERT INTO data_issues (id, dedupe_key, source, kind, title) VALUES (1, 'made-up-1', 'import', 'missing_value', 'Made-up issue')",
+    ).run();
+    for (const bad of BAD) {
+      expect(
+        () =>
+          db
+            .prepare(
+              "UPDATE invoices SET status = 'cancelled', cancelled_reason = 'Raised in error', cancelled_at = ? WHERE id = 1",
+            )
+            .run(bad),
+        bad,
+      ).toThrow(REFUSED);
+      expect(
+        () => db.prepare("UPDATE data_issues SET status = 'in_progress', status_at = ? WHERE id = 1").run(bad),
+        bad,
+      ).toThrow(REFUSED);
+      // data_issues' first five instants are still checked after the remake.
+      expect(
+        () => db.prepare("UPDATE data_issues SET last_seen_at = ? WHERE id = 1").run(bad),
+        bad,
+      ).toThrow(REFUSED);
+    }
+    db.prepare(
+      "UPDATE invoices SET status = 'cancelled', cancelled_reason = 'Raised in error', cancelled_at = ? WHERE id = 1",
+    ).run(GOOD);
+    db.prepare("UPDATE data_issues SET status = 'in_progress', status_at = ? WHERE id = 1").run(GOOD);
+    expect(db.prepare("SELECT cancelled_at FROM invoices").pluck().get()).toBe(GOOD);
+    expect(db.prepare("SELECT status_at FROM data_issues").pluck().get()).toBe(GOOD);
+  });
+
+  it("leaves instants already written alone, and checks only the ones an update changes", () => {
+    const db = openMemoryDatabase();
+    migrate(db, upTo("0702_issue_notes"));
+    const client = practice(db);
+    db.prepare(
+      "INSERT INTO tasks (id, client_id, title, status, done_at, created_at) VALUES (1, ?, 'From the workbook', 'done', '2026-10-20', '2026-10-20 15:36:18')",
+    ).run(client);
+    db.prepare(
+      "INSERT INTO aml_checks (client_id, checked_on, risk_level, outcome, review_due_on, updated_at) VALUES (?, '2026-10-20', 'low', 'verified', '2027-10-20', 'last week')",
+    ).run(client);
+    db.prepare(
+      "INSERT INTO data_issues (id, dedupe_key, source, kind, title, status_at) VALUES (1, 'made-up-1', 'import', 'missing_value', 'Made-up issue', '2026-10-20')",
+    ).run();
+    const log = createMemoryLogger();
+    migrate(db, MIGRATIONS, log);
+    expect(
+      log.lines.filter((l) => l.includes("Migration 0703_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(
+        / WARN Migration 0703_instant_shape: 3 existing row\(s\) .* left as they are/,
+      ),
+    ]);
+    expect(
+      db.prepare("SELECT done_at, created_at FROM tasks WHERE id = 1").get(),
+    ).toEqual({ done_at: "2026-10-20", created_at: "2026-10-20 15:36:18" });
+    expect(db.prepare("SELECT updated_at FROM aml_checks").pluck().get()).toBe("last week");
+    expect(db.prepare("SELECT status_at FROM data_issues").pluck().get()).toBe("2026-10-20");
+
+    // A change to other columns, or to another instant, leaves the old values alone.
+    db.prepare("UPDATE tasks SET notes = 'Checked', updated_at = ? WHERE id = 1").run(GOOD);
+    db.prepare("UPDATE data_issues SET note = 'Checked', updated_at = ? WHERE id = 1").run(GOOD);
+    expect(
+      db.prepare("SELECT notes, done_at FROM tasks WHERE id = 1").get(),
+    ).toEqual({ notes: "Checked", done_at: "2026-10-20" });
+    // Changing one to another bad shape is refused; to a good one, taken.
+    expect(() =>
+      db.prepare("UPDATE data_issues SET status_at = '2026-10-21' WHERE id = 1").run(),
+    ).toThrow(REFUSED);
+    db.prepare("UPDATE data_issues SET status_at = ? WHERE id = 1").run(GOOD);
+    expect(db.prepare("SELECT status_at FROM data_issues").pluck().get()).toBe(GOOD);
+
+    const fresh = createMemoryLogger();
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh);
+    expect(
+      fresh.lines.filter((l) => l.includes("Migration 0703_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(/ INFO Migration 0703_instant_shape: 0 existing row\(s\)/),
     ]);
   });
 });
