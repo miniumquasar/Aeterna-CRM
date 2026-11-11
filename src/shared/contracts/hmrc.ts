@@ -1583,9 +1583,28 @@ export interface HmrcHeldChangeInfo {
   steps: Array<{ deadlineId: number; detail: string | null }>
 }
 
+/** A rejection still in force for one client: it is not asked again until HMRC's answer or the record changes (OD-71). */
+export interface HmrcRejectedChangeInfo {
+  client: HmrcClientRef
+  /** When the partner rejected (an instant). */
+  at: string
+  /** The partner's name. */
+  by: string
+  note: string | null
+  /** HMRC's answers the rejection keeps from being held again. */
+  answers: number
+  /** The deadline changes it keeps from being held again, each in words. */
+  steps: Array<{ deadlineId: number; detail: string | null }>
+}
+
 export interface HmrcHeldChanges {
   environment: HmrcEnvironmentName
   clients: HmrcHeldChangeInfo[]
+  /**
+   * The rejections still in force, for "rejected on {date}"; newest first within a client. Optional only so a list
+   * drawn before the field existed still reads.
+   */
+  rejected?: HmrcRejectedChangeInfo[]
   /** A partner may accept or reject (with the password); managers see them read-only. */
   canDecide: boolean
 }

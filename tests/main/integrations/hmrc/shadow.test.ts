@@ -22,6 +22,7 @@ import {
   heldChanges,
   markExplained,
   rejectHeld,
+  rejectedChanges,
   shadowDiff,
   shadowLedger,
   signOffShadow,
@@ -375,6 +376,38 @@ describe('HMRC shadow mode, the sign-off and held changes (P8.63)', () => {
         expect(snapshotStates(alder)).toEqual({ rejected: 6, held: 2 })
       })
 
+      it('is listed with the held changes, who rejected it, when and why, until HMRC’s answer or the record changes (P8.63p)', async () => {
+        await rejected()
+        const at = now().toISOString()
+        const listed = { clientId: alder, clientName: 'Alder Bakeries Ltd', at, byName: partner.name, note: 'Wrong VAT number', snapshots: 6, steps: [] }
+        expect(rejectedChanges(p.db, manager)).toEqual([listed])
+        expect(() => rejectedChanges(p.db, staff)).toThrow(/manager or a partner/)
+
+        // The same answers the next day: nothing is staged, and the rejection stands as it was.
+        clock += DAY
+        await runLook(deps({ measure: () => ({ destructive: 0, openSynced: 0, counts: noSteps(), diff: [] }) }), { trigger: 'startup', firstLook: true })
+        expect(rejectedChanges(p.db, manager)).toEqual([listed])
+
+        // HMRC changes one answer: it is held as new, and its rejection is no longer in force; the other five stand.
+        clock += DAY
+        const moved = OPEN.map((o) => (o.periodKey === '26A4' ? { ...o, due: '2027-02-14' } : o))
+        const fetch: SyncDeps['fetch'] = async (q) => (q.endpoint === OBLIGATIONS_PATH && q.query.status === 'O' ? { body: JSON.stringify({ obligations: moved }) } : answer(q))
+        await runLook(deps({ fetch, measure: () => HELD }), { trigger: 'startup', firstLook: true })
+        expect(snapshotStates(alder)).toEqual({ rejected: 6, held: 1 })
+        expect(rejectedChanges(p.db, manager)).toEqual([{ ...listed, snapshots: 5 }])
+
+        // The record changes: every answer is asked again, so nothing rejected is in force.
+        p.db.prepare(`UPDATE clients SET vat_stagger = '2' WHERE id = ?`).run(alder)
+        expect(rejectedChanges(p.db, manager)).toEqual([])
+      })
+
+      it('a body the parser refused is not listed as a rejection', async () => {
+        const fetch: SyncDeps['fetch'] = async (q) => (q.endpoint === OBLIGATIONS_PATH && q.query.status === 'O' ? { body: 'not json' } : answer(q))
+        await runLook(deps({ fetch }), { trigger: 'startup', firstLook: true })
+        expect(snapshotStates(alder).rejected).toBe(1)
+        expect(rejectedChanges(p.db, manager)).toEqual([])
+      })
+
       it('a body the parser refused is not taken for a partner’s rejection', async () => {
         const fetch: SyncDeps['fetch'] = async (q) => (q.endpoint === OBLIGATIONS_PATH && q.query.status === 'O' ? { body: 'not json' } : answer(q))
         await runLook(deps({ fetch }), { trigger: 'startup', firstLook: true })
@@ -404,6 +437,35 @@ describe('HMRC shadow mode, the sign-off and held changes (P8.63)', () => {
       expect(rejectHeld(p.db, partner, ctx, { clientId: alder, now: now() })).toEqual({ snapshots: 0, steps: 1 })
       expect(vatDeadlines(alder)).toEqual(before)
       expect(heldChanges(p.db, manager)).toEqual([])
+      // A change held before its content was kept is not remembered, so no rejection is listed for it.
+      expect(rejectedChanges(p.db, manager)).toEqual([])
+    })
+
+    it('lists a rejected deadline change with who, when and the note, until the rejection lapses (P8.63p)', () => {
+      const [row] = vatDeadlines(alder) as Array<{ id: number }>
+      raiseIssue(p.db, {
+        dedupeKey: heldIssueKey(alder, row.id),
+        source: 'hmrc',
+        kind: 'hmrc_change_held',
+        title: 'A change to this deadline is held for a partner to accept or reject.',
+        detail: 'VAT return: remove it.',
+        clientId: alder,
+        entity: 'deadline',
+        entityId: row.id,
+        field: 'remove:2026-03-31:'
+      })
+      grantReauth(session, now())
+      const at = now().toISOString()
+      expect(rejectHeld(p.db, partner, ctx, { clientId: alder, note: 'Still trading', now: now() })).toEqual({ snapshots: 0, steps: 1 })
+      expect(heldChanges(p.db, manager)).toEqual([])
+      expect(rejectedChanges(p.db, manager)).toEqual([
+        { clientId: alder, clientName: 'Alder Bakeries Ltd', at, byName: partner.name, note: 'Still trading', snapshots: 0, steps: [{ deadlineId: row.id, detail: 'VAT return: remove it.' }] }
+      ])
+
+      // The plan no longer has the step (HMRC's answer or the record changed): compliance renames the row, and it is gone.
+      const key = `hmrc:${alder}:rejected:${row.id}:remove:2026-03-31:`
+      expect(p.db.prepare(`UPDATE data_issues SET dedupe_key = 'hmrc:' || client_id || ':lapsed:' || id WHERE dedupe_key = ?`).run(key).changes).toBe(1)
+      expect(rejectedChanges(p.db, manager)).toEqual([])
     })
   })
 })
