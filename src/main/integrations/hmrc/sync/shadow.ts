@@ -38,9 +38,17 @@
  *                 so the held changes apply; audited.
  *   rejectHeld()  a partner, with the password just entered: the client's
  *                 held snapshots are rejected and its held deadline changes
- *                 dropped; nothing changes in its deadlines. The next look
- *                 asks HMRC again, and its plan is checked by the breaker
- *                 afresh; audited.
+ *                 dropped; nothing changes in its deadlines. A rejected
+ *                 answer is remembered by its content (OD-71, 07 §27.1):
+ *                 the next look asks HMRC again, and the same answer is not
+ *                 staged or held again until HMRC's answer or the client's
+ *                 record changes (store.ts, rejectionReason()); audited.
+ *   rejectedChanges()
+ *                 the rejections still in force, for *Held changes* to show
+ *                 as "rejected on {date}" (OD-71): per client and decision,
+ *                 when, by whom, the note, how many of HMRC's answers and
+ *                 which deadline changes. One is gone once HMRC's answer or
+ *                 the client's record has changed.
  *
  * Nothing here calls HMRC. Entries name a period by its end date, never by a
  * period key.
@@ -58,7 +66,7 @@ import { heldIssueKey, hmrcIssuePrefix, regenerateDeadlines } from '../../../rec
 import type { HmrcEnvironment } from '../config'
 import { currentEnvironment, GROUP } from '../settings'
 import type { DiffEntry } from './ledger'
-import { acceptClientSnapshots, PARSER_VERSION, type StageResult, type StoredEndpoint } from './store'
+import { acceptClientSnapshots, PARSER_VERSION, partnerRejection, recordMark, REJECTED_BY, rejectionReason, type StageResult, type StoredEndpoint } from './store'
 
 /** The sign-off needs at least this many days of shadow looks for each client concerned… */
 export const SHADOW_MIN_DAYS = 14
@@ -134,6 +142,20 @@ export interface HeldChange {
   /** The steps the held look would have taken (its diff). */
   diff: DiffEntry[]
   /** Deadline changes the per-client breaker held, each in words. */
+  steps: Array<{ deadlineId: number; detail: string | null }>
+}
+
+/** A rejection still in force for one client: one decision of a partner's (OD-71). */
+export interface RejectedChange {
+  clientId: number
+  clientName: string
+  /** When the partner rejected. */
+  at: string
+  byName: string
+  note: string | null
+  /** HMRC's answers the rejection keeps from being staged again. */
+  snapshots: number
+  /** The deadline changes it keeps from being held again, each in words. */
   steps: Array<{ deadlineId: number; detail: string | null }>
 }
 
@@ -367,13 +389,13 @@ const heldSnapshots = (db: Db, environment: HmrcEnvironment, clientId: number | 
     .all(...(clientId === null ? [environment] : [environment, clientId])) as HeldSnapshot[]
 
 /** The open issues of the deadline changes the per-client breaker held for these clients (all when null). */
-function heldSteps(db: Db, clientId: number | null): Array<{ key: string; clientId: number; deadlineId: number; detail: string | null }> {
+function heldSteps(db: Db, clientId: number | null): Array<{ key: string; clientId: number; deadlineId: number; detail: string | null; content: string | null }> {
   const rows = db
     .prepare(
-      `SELECT dedupe_key AS key, client_id AS clientId, detail FROM data_issues
+      `SELECT dedupe_key AS key, client_id AS clientId, detail, field AS content FROM data_issues
        WHERE kind = 'hmrc_change_held' AND status IN ('open', 'in_progress') ${clientId === null ? '' : 'AND client_id = ?'} ORDER BY client_id, id`
     )
-    .all(...(clientId === null ? [] : [clientId])) as Array<{ key: string; clientId: number; detail: string | null }>
+    .all(...(clientId === null ? [] : [clientId])) as Array<{ key: string; clientId: number; detail: string | null; content: string | null }>
   return rows
     .map((r) => ({ ...r, deadlineId: Number(r.key.slice(`${hmrcIssuePrefix(r.clientId)}held:`.length)) }))
     .filter((r) => r.key === heldIssueKey(r.clientId, r.deadlineId))
@@ -405,6 +427,86 @@ export function heldChanges(db: Db, actor: Actor, i: { environment?: HmrcEnviron
   }
   for (const s of heldSteps(db, null)) entry(s.clientId).steps.push({ deadlineId: s.deadlineId, detail: s.detail })
   return [...out.values()].sort((a, b) => a.clientId - b.clientId)
+}
+
+/** Who rejected and why, read back from the words of a partner's `reject_reason` ("Rejected by {name}: {note}"). */
+function rejectedBy(text: string): { byName: string; note: string | null } {
+  const rest = text.slice(REJECTED_BY.length)
+  const cut = rest.indexOf(': ')
+  return cut < 0 ? { byName: rest, note: null } : { byName: rest.slice(0, cut), note: rest.slice(cut + 2) }
+}
+
+/**
+ * The rejections still in force, client by client, newest first within a
+ * client (managers and partners; OD-71). An answer's rejection is in force
+ * while it is the last answer decided for its client, endpoint and request
+ * (bodies the parser refused aside) and the client's record is as it was
+ * (the rule store.ts stages by); a deadline change's, while its resolved
+ * issue keeps the `rejected` key (compliance's applyFacts renames it once
+ * the plan no longer has the step). The answers and deadline changes of one
+ * decision share its time and are one entry.
+ */
+export function rejectedChanges(db: Db, actor: Actor, i: { environment?: HmrcEnvironment } = {}): RejectedChange[] {
+  assertManager(actor, 'see the changes a partner rejected')
+  const environment = i.environment ?? currentEnvironment(db)
+  const out = new Map<string, RejectedChange>()
+  const names = db.prepare('SELECT name FROM clients WHERE id = ?')
+  const entry = (clientId: number, at: string, who: () => { byName: string; note: string | null }): RejectedChange => {
+    const key = `${clientId}|${at}`
+    let e = out.get(key)
+    if (e === undefined) {
+      e = { clientId, clientName: (names.get(clientId) as { name: string } | undefined)?.name ?? '', at, ...who(), snapshots: 0, steps: [] }
+      out.set(key, e)
+    }
+    return e
+  }
+
+  // HMRC's answers: the decided snapshots of every slot a partner has rejected in, newest first within a slot.
+  const rows = db
+    .prepare(
+      `SELECT h.client_id AS clientId, h.endpoint, h.request_key AS requestKey, h.state, h.reject_reason AS reason, h.decided_at AS decidedAt, h.fetched_at AS fetchedAt
+       FROM hmrc_snapshots h WHERE h.environment = ? AND h.state <> 'pending'
+         AND EXISTS (SELECT 1 FROM hmrc_snapshots r WHERE r.client_id = h.client_id AND r.environment = h.environment AND r.endpoint = h.endpoint
+           AND r.request_key = h.request_key AND r.state = 'rejected' AND substr(r.reject_reason, 1, ?) = ?)
+       ORDER BY h.client_id, h.endpoint, h.request_key, h.id DESC`
+    )
+    .all(environment, REJECTED_BY.length, REJECTED_BY) as Array<{ clientId: number; endpoint: string; requestKey: string; state: string; reason: string | null; decidedAt: string | null; fetchedAt: string }>
+  const marks = new Map<number, string>()
+  const markOf = (clientId: number): string => {
+    let m = marks.get(clientId)
+    if (m === undefined) {
+      m = recordMark(db, clientId)
+      marks.set(clientId, m)
+    }
+    return m
+  }
+  let slot = ''
+  for (const row of rows) {
+    const key = `${row.clientId}|${row.endpoint}|${row.requestKey}`
+    if (key === slot) continue
+    const rejection = row.state === 'rejected' ? partnerRejection(row.reason) : null
+    // A body the parser refused is no answer: the one before it still stands.
+    if (row.state === 'rejected' && rejection === null) continue
+    slot = key
+    if (rejection === null || rejection.record !== markOf(row.clientId)) continue
+    entry(row.clientId, row.decidedAt ?? row.fetchedAt, () => rejectedBy(rejection.text)).snapshots++
+  }
+
+  // The deadline changes: the resolved issues rejectHeld() renamed, until applyFacts lets them lapse.
+  const steps = db
+    .prepare(
+      `SELECT d.dedupe_key AS key, d.client_id AS clientId, d.detail, d.note, coalesce(d.resolved_at, d.updated_at) AS at, u.name AS byName
+       FROM data_issues d LEFT JOIN users u ON u.id = d.resolved_by
+       WHERE d.kind = 'hmrc_change_held' AND d.status = 'resolved' AND d.client_id IS NOT NULL AND d.dedupe_key LIKE 'hmrc:%:rejected:%' ORDER BY d.client_id, d.id`
+    )
+    .all() as Array<{ key: string; clientId: number; detail: string | null; note: string | null; at: string; byName: string | null }>
+  for (const s of steps) {
+    const prefix = `${hmrcIssuePrefix(s.clientId)}rejected:`
+    if (!s.key.startsWith(prefix)) continue
+    const deadlineId = Number(s.key.slice(prefix.length).split(':')[0])
+    entry(s.clientId, s.at, () => ({ byName: s.byName ?? '', note: s.note })).steps.push({ deadlineId, detail: s.detail })
+  }
+  return [...out.values()].sort((a, b) => a.clientId - b.clientId || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
 }
 
 /**
@@ -447,7 +549,9 @@ export function acceptHeld(
 
 /**
  * A partner rejects a client's held changes: its held snapshots are rejected
- * and its held deadline changes dropped; its deadlines stay as they are.
+ * and its held deadline changes dropped; its deadlines stay as they are,
+ * and the same changes are not held again until HMRC's answer or the record
+ * changes (OD-71).
  */
 export function rejectHeld(
   db: Db,
@@ -462,11 +566,19 @@ export function rejectHeld(
     const snaps = heldSnapshots(db, environment, i.clientId)
     const steps = heldSteps(db, i.clientId)
     if (snaps.length === 0 && steps.length === 0) throw notFound('Nothing is held for this client.')
-    const reason = `Rejected by ${actor.name}${note ? `: ${note}` : ''}`.slice(0, NOTE_MAX)
+    // The reason carries the record the answer was rejected against, so the same answer is not asked again (OD-71).
+    const reason = rejectionReason(db, i.clientId, actor.name, note)
     const reject = db.prepare(`UPDATE hmrc_snapshots SET state = 'rejected', reject_reason = ?, decided_at = max(fetched_at, ?) WHERE id = ? AND state = 'held'`)
     let rejected = 0
     for (const s of snaps) rejected += reject.run(reason, i.now.toISOString(), s.id).changes
-    for (const s of steps) resolveIssue(db, s.key, actor.id, i.now)
+    // A rejected step is remembered by its content (OD-71): its resolved issue takes the key compliance's applyFacts
+    // reads, `hmrc:<clientId>:rejected:<deadlineId>:<content>`, and the same step is not held again while it stands.
+    // The row also takes the partner's note, for the list of rejections (rejectedChanges()).
+    const remember = db.prepare("UPDATE OR REPLACE data_issues SET dedupe_key = ?, note = ? WHERE dedupe_key = ? AND status = 'resolved'")
+    for (const s of steps) {
+      resolveIssue(db, s.key, actor.id, i.now)
+      if (s.content) remember.run(`${hmrcIssuePrefix(s.clientId)}rejected:${s.deadlineId}:${s.content}`, note, s.key)
+    }
     recordChange(
       db,
       actor,

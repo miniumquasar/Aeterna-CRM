@@ -20,7 +20,9 @@ import { CHANGES_HELD_KIND, SYNC_FINISHED_KIND, clientHeldSubject, notifyHeldPla
 import { closeRun, getRun, lastGoodSync, noSteps, noTotals, openRun, recordHeldPlan, writeClientResult, type HeldPlanTrigger } from '../../../../src/main/integrations/hmrc/sync/ledger'
 import { reconciliationReport } from '../../../../src/main/integrations/hmrc/sync/report'
 import { catchUpAtStart } from '../../../../src/main/integrations/hmrc/sync/schedule'
+import { rejectHeld } from '../../../../src/main/integrations/hmrc/sync/shadow'
 import { PARSER_VERSION } from '../../../../src/main/integrations/hmrc/sync/store'
+import { clearAllReauth, grantReauth, type ReauthContext } from '../../../../src/main/auth/reauth'
 import type { HeldDeadlinePlan } from '../../../../src/main/records/compliance'
 import { addClient, createTestDb } from '../../../helpers/db'
 import { NOW, partner, practice, staff, type Practice } from '../../compliance/helpers'
@@ -40,6 +42,12 @@ const TRIGGERS: Array<[HeldPlanTrigger, string]> = [
 const VRN = '123456789'
 const NINO = 'QQ123456C'
 const PERIOD_KEY = '26A1'
+
+/** A partner who has just confirmed their password, as rejecting a held change asks. */
+const SESSION = 'held-plans-session'
+const REAUTH: ReauthContext = { session: { id: SESSION }, now: () => NOW }
+/** The six-hourly checks after `NOW`. */
+const CHECKS = [new Date(NOW.getTime() + 6 * 3_600_000), new Date(NOW.getTime() + 12 * 3_600_000)]
 
 let db: Db
 let clientId: number
@@ -417,6 +425,34 @@ describe('the held-plan recorder registered with HMRC’s fact source', () => {
     // The rest of the plan applied in the same run: HMRC's received quarter is on the client's deadlines.
     expect(p.db.prepare(`SELECT status FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end = '2026-06-30'`).get(alder)).toEqual({ status: 'filed' })
   })
+
+  it('writes no held run and no notice again for a change a partner rejected (OD-71)', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', { ...COMPANY, companyNumber: '01234567', vatNumber: `GB ${ALDER_VRN}` }, ['vat'])
+    connect(alder, ALDER_VRN, FINAL)
+    edit(alder)
+    expect(heldIssues(alder)).toBe(3)
+    const rows = () => p.db.prepare('SELECT id, period_end, due_date, status FROM deadlines WHERE client_id = ? ORDER BY id').all(alder)
+    const before = rows()
+    grantReauth(SESSION, NOW)
+    try {
+      expect(rejectHeld(p.db, partner, REAUTH, { clientId: alder, now: NOW })).toEqual({ snapshots: 0, steps: 3 })
+    } finally {
+      clearAllReauth()
+    }
+    for (const now of CHECKS) {
+      regenerateAllDeadlines(p.db, { actor: null, now, trigger: 'six_hourly_check' })
+      expect(heldIssues(alder)).toBe(0)
+      expect(runs()).toHaveLength(1)
+      expect(held()).toHaveLength(1)
+      expect(rows()).toEqual(before)
+    }
+    // A client edit is no different: every trigger leaves the rejected steps alone.
+    edit(alder)
+    expect(heldIssues(alder)).toBe(0)
+    expect(runs()).toHaveLength(1)
+    expect(rows()).toEqual(before)
+    expect(p.db.prepare(`SELECT count(*) AS n FROM audit_log WHERE action = 'deadlines.regenerate' AND created_at > ?`).get(NOW.toISOString())).toEqual({ n: 0 })
+  })
 })
 
 /**
@@ -507,5 +543,57 @@ describe('a held Income Tax plan, recorded under MTD-IT', () => {
       'MTD quarterly update for the period ending 5 Jan 2027: move its due date to 7 Mar 2027',
       'MTD quarterly update for the period ending 5 Apr 2027: move its due date to 7 Jun 2027'
     ])
+  })
+
+  it('doesn’t hold again a change a partner rejected, and holds a changed one as new (OD-71)', () => {
+    const openHeld = () =>
+      (p.db.prepare(`SELECT detail FROM data_issues WHERE kind = 'hmrc_change_held' AND client_id = ? AND status = 'open' ORDER BY id`).all(birch) as Array<{ detail: string }>).map((r) => r.detail)
+    const ledger = () => p.db.prepare('SELECT trigger_kind, outcome, held FROM hmrc_sync_runs ORDER BY id').all()
+    const issues = () => (p.db.prepare('SELECT count(*) AS n FROM data_issues WHERE client_id = ?').get(birch) as { n: number }).n
+    const notified = () => (p.db.prepare('SELECT count(*) AS n FROM notifications WHERE client_id = ?').get(birch) as { n: number }).n
+    const dues = () =>
+      (p.db.prepare(`SELECT due_date FROM deadlines WHERE client_id = ? AND kind = 'mtd_update' AND status = 'open' AND tax_year = '2026-27' ORDER BY period_end`).all(birch) as Array<{ due_date: string }>).map((r) => r.due_date)
+    const check = (now: Date) => regenerateAllDeadlines(p.db, { actor: null, now, trigger: 'six_hourly_check' })
+    const reject = (now: Date) => {
+      grantReauth(SESSION, now)
+      try {
+        return rejectHeld(p.db, partner, { ...REAUTH, now: () => now }, { environment: 'production', clientId: birch, now })
+      } finally {
+        clearAllReauth()
+      }
+    }
+
+    itsa = feed(A_MONTH_LATER)
+    edit()
+    expect(openHeld()).toHaveLength(3)
+    expect(reject(NOW)).toEqual({ snapshots: 0, steps: 3 })
+    const [count, notices] = [issues(), notified()]
+
+    // The six-hourly check, twice: no new issue, no ledger row, no notice, and the deadlines as they were.
+    for (const now of CHECKS) {
+      check(now)
+      expect(openHeld()).toEqual([])
+      expect(issues()).toBe(count)
+      expect(ledger()).toEqual([{ trigger_kind: 'client_change', outcome: 'held', held: 3 }])
+      expect(notified()).toBe(notices)
+      expect(dues()).toEqual(['2026-11-07', '2027-02-07', '2027-05-07'])
+    }
+
+    // HMRC's answer changes one due date: that step is held as new, the two still rejected are not.
+    const later = new Date(CHECKS[1]!.getTime() + 6 * 3_600_000)
+    itsa = feed(year(['2026-12-14', '2027-03-07', '2027-06-07']))
+    check(later)
+    expect(openHeld()).toEqual([expect.stringContaining('MTD quarterly update for the period ending 5 Oct 2026: move its due date to 14 Dec 2026')])
+    expect(ledger()).toEqual([
+      { trigger_kind: 'client_change', outcome: 'held', held: 3 },
+      { trigger_kind: 'six_hourly_check', outcome: 'held', held: 1 }
+    ])
+    expect(dues()).toEqual(['2026-11-07', '2027-02-07', '2027-05-07'])
+
+    // The first answer again: its rejection lapsed when the answer changed, so that step is asked again.
+    expect(reject(later)).toEqual({ snapshots: 0, steps: 1 })
+    itsa = feed(A_MONTH_LATER)
+    check(new Date(later.getTime() + 6 * 3_600_000))
+    expect(openHeld()).toEqual([expect.stringContaining('MTD quarterly update for the period ending 5 Oct 2026: move its due date to 7 Dec 2026')])
   })
 })

@@ -3413,7 +3413,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Exactly what HMRC returned to the sync (07 §27.2 row 1223, §27.1, §28, §29.6): one stored response per client, service, endpoint and request, with its content hash, the parser version that read it and its state. Phase 1 of a look stores a client's responses as `pending` and plans from them in memory; phase 2 accepts them (superseding the accepted one before), or the circuit breaker leaves them `held` for a partner. A body the parser refuses is `rejected` and the accepted one before it is kept (§28, partial or malformed data). A response with the same content hash as the accepted one writes nothing (§29.6). After a parser upgrade the stored bodies are parsed again without calling HMRC (§28, rules or parser version changes). The bodies **hold period keys** and identifiers, so the table is never browsed. |
+| Purpose | Exactly what HMRC returned to the sync (07 §27.2 row 1223, §27.1, §28, §29.6): one stored response per client, service, endpoint and request, with its content hash, the parser version that read it and its state. Phase 1 of a look stores a client's responses as `pending` and plans from them in memory; phase 2 accepts them (superseding the accepted one before), or the circuit breaker leaves them `held` for a partner. A body the parser refuses is `rejected` and the accepted one before it is kept (§28, partial or malformed data). A response with the same content hash as the accepted one writes nothing (§29.6), and neither does one with the content hash of the answer a partner last rejected for the slot, while the client's record is unchanged (07 §27.1, OD-71, P8.63n). After a parser upgrade the stored bodies are parsed again without calling HMRC (§28, rules or parser version changes). The bodies **hold period keys** and identifiers, so the table is never browsed. |
 | Grain | One row per response stored for a client, service, endpoint and request, in one environment. |
 | Created by | `1223_hmrc_snapshots` (`src/main/db/migrations/1200_integrations/1223_hmrc_snapshots.ts`, P8.53) |
 | Owning domain | integrations (described under The practice in the dictionary, beside the run ledger) |
@@ -3421,7 +3421,7 @@ Indexes:
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
 | Client link (dictionary) | none: the table is never browsed |
 | Data explorer | **never** (07 §27.2: "Dictionary: never (holds period keys)"). Only the sync's store (C10.7) reads `body`. |
-| Retention | Per client, environment, endpoint and request: the latest accepted, the latest held and the two before (OD-44); a `pending` snapshot left by a look that did not finish is discarded at the next start; all of a client's snapshots go with the client (§26.6). The purge is the sync's store's (C10.7); the run they came from may be purged first (400 days), leaving `run_id` null. |
+| Retention | Per client, environment, endpoint and request: the latest accepted, the latest held and the two before (OD-44), and the latest answer a partner rejected, which is what stops the same answer being asked again (OD-71, P8.63n); a `pending` snapshot left by a look that did not finish is discarded at the next start; all of a client's snapshots go with the client (§26.6). The purge is the sync's store's (C10.7); the run they came from may be purged first (400 days), leaving `run_id` null. |
 
 Columns:
 
@@ -3439,7 +3439,7 @@ Columns:
 | `content_hash` | TEXT | yes |  | 64 lower-case hex characters | SHA-256 of `body`; an unchanged response is recognised by it (§29.6). |
 | `parser_version` | TEXT | yes |  | at least 1 character | The version of the parser that read it; a bump parses the stored bodies again. |
 | `state` | TEXT | yes | `'pending'` | one of `pending`, `accepted`, `held`, `rejected`, `superseded` | See Purpose. |
-| `reject_reason` | TEXT |  |  | null or 1–500 characters; set exactly when `rejected` | Why: the parser's refusal (e.g. an obligation without `due`), or a partner's rejection of a held change. Never a body or a period key. |
+| `reject_reason` | TEXT |  |  | null or 1–500 characters; set exactly when `rejected` | Why: the parser's refusal (e.g. an obligation without `due`), or a partner's rejection of a held change, which starts `Rejected by {name}`, carries the note and ends ` [record {16 hex}]`, a digest of the client's record as the plan reads it when it was rejected (the rejection is in force while that digest and HMRC's answer stay the same; 07 §27.1, OD-71). Never a body or a period key. |
 | `fetched_at` | TEXT | yes | `NOW` |  | When the response was stored (ISO 8601 UTC). |
 | `decided_at` | TEXT |  |  | null exactly while `pending`; not before `fetched_at` | When it left `pending`. |
 

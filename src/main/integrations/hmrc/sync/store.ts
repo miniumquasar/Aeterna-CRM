@@ -12,6 +12,14 @@
  *               (one obligation with no `due`, a list that is not a list,
  *               not JSON) is stored `rejected` with why, and the accepted
  *               snapshot before it is kept and stays the record.
+ *   rejected by a partner
+ *               an answer a partner rejected (shadow.ts, rejectHeld()) is
+ *               remembered by its content (OD-71): while it is the last
+ *               answer decided for its client, endpoint and request, and
+ *               the client's record is as it was (recordMark()), the same
+ *               content hash is not staged again (`unchanged`, naming the
+ *               rejected snapshot, which phase 2 passes over). A different
+ *               answer from HMRC, or a changed record, is staged as before.
  *   phase 2     acceptClientSnapshots() takes one client's results of one
  *               look, in one transaction: each pending (or held) snapshot
  *               becomes `accepted` and the accepted one before it
@@ -189,7 +197,11 @@ export interface FetchedResponse {
   body: string
 }
 
-/** What phase 1 made of one response. Never a period key. */
+/**
+ * What phase 1 made of one response. Never a period key. `unchanged` names
+ * the accepted snapshot the answer repeats, or the snapshot a partner
+ * rejected that it repeats (never accepted: phase 2 passes it over).
+ */
 export type StageResult =
   | { outcome: 'pending'; snapshotId: number; endpoint: SnapshotEndpoint }
   | { outcome: 'unchanged'; snapshotId: number; endpoint: SnapshotEndpoint }
@@ -382,9 +394,69 @@ const accepted = (db: Db, r: { environment: string; clientId: number; endpoint: 
     .prepare(`SELECT * FROM hmrc_snapshots WHERE client_id = ? AND environment = ? AND endpoint = ? AND request_key = ? AND state = 'accepted'`)
     .get(r.clientId, r.environment, r.endpoint, r.requestKey) as SnapshotRow | undefined
 
+/** How a partner's rejection starts in `reject_reason`, which tells it from a body the parser refused. */
+export const REJECTED_BY = 'Rejected by '
+const RECORD_TAG = /^(.*) \[record ([0-9a-f]{16})\]$/s
+
+/**
+ * The client's record as the deadline plan reads it, as a short digest: its
+ * type and status, its VAT number, stagger, scheme and registration date,
+ * its year end and incorporation date, its tax references and its services
+ * with their dates. A rejection is in force only while this stays the same.
+ */
+export function recordMark(db: Db, clientId: number): string {
+  const client = db
+    .prepare(
+      `SELECT type, status, company_status, company_number, incorporation_date, year_end_month, year_end_day, vat_number, vat_stagger, vat_scheme,
+         vat_registered_on, mtd_vat, utr, nino_enc FROM clients WHERE id = ?`
+    )
+    .get(clientId)
+  const services = db
+    .prepare(`SELECT service, frequency, starts_on, ends_on, active FROM client_services WHERE client_id = ? ORDER BY service, coalesce(starts_on, ''), coalesce(ends_on, ''), active, frequency`)
+    .all(clientId)
+  return createHash('sha256')
+    .update(JSON.stringify([client ?? null, services]), 'utf8')
+    .digest('hex')
+    .slice(0, 16)
+}
+
+/** The `reject_reason` of an answer a partner rejects now: who, the note, and the record it was rejected against. */
+export function rejectionReason(db: Db, clientId: number, byName: string, note: string | null): string {
+  const tag = ` [record ${recordMark(db, clientId)}]`
+  return `${`${REJECTED_BY}${byName}${note ? `: ${note}` : ''}`.slice(0, 500 - tag.length).trimEnd()}${tag}`
+}
+
+/** A partner's rejection read back from a `reject_reason`: the words a person reads, and the record's mark; null for a parser's refusal. */
+export function partnerRejection(reason: string | null): { text: string; record: string } | null {
+  if (reason === null || !reason.startsWith(REJECTED_BY)) return null
+  const m = RECORD_TAG.exec(reason)
+  return m === null ? null : { text: m[1], record: m[2] }
+}
+
+/**
+ * The snapshot a partner rejected that is still in force for this content:
+ * the last answer decided for the client, endpoint and request (bodies the
+ * parser refused aside) is a partner's rejection with the same content hash,
+ * made against the record as it is now. The window's dates are not compared:
+ * they move every day, and the same answer a day later is the same answer.
+ */
+function rejectedInForce(db: Db, r: { environment: string; clientId: number; endpoint: string; requestKey: string }, hash: string): SnapshotRow | undefined {
+  const rows = db
+    .prepare(`SELECT * FROM hmrc_snapshots WHERE client_id = ? AND environment = ? AND endpoint = ? AND request_key = ? AND state <> 'pending' ORDER BY id DESC`)
+    .all(r.clientId, r.environment, r.endpoint, r.requestKey) as Array<SnapshotRow & { reject_reason: string | null }>
+  for (const row of rows) {
+    const rejection = row.state === 'rejected' ? partnerRejection(row.reject_reason) : null
+    // A body the parser refused is no answer: the one before it still stands.
+    if (row.state === 'rejected' && rejection === null) continue
+    return rejection !== null && row.content_hash === hash && rejection.record === recordMark(db, r.clientId) ? row : undefined
+  }
+  return undefined
+}
+
 /**
  * Phase 1: keeps one response. Unchanged (the accepted snapshot's content
- * hash) writes nothing; one the parser refuses is kept `rejected`; anything
+ * hash, or that of an answer a partner rejected, while the rejection is in
+ * force) writes nothing; one the parser refuses is kept `rejected`; anything
  * else is `pending` until phase 2.
  */
 export function stageResponse(db: Db, r: FetchedResponse, now: Date, o: StoreOptions = {}): StageResult {
@@ -400,6 +472,9 @@ export function stageResponse(db: Db, r: FetchedResponse, now: Date, o: StoreOpt
   if (before !== undefined && before.content_hash === hash && before.window_from === (window?.from ?? null) && before.window_to === (window?.to ?? null)) {
     return { outcome: 'unchanged', snapshotId: before.id, endpoint: r.endpoint }
   }
+  // An answer a partner rejected is not asked again until HMRC's answer or the record changes (OD-71).
+  const refused = rejectedInForce(db, { environment: r.environment, clientId: r.clientId, endpoint: r.endpoint, requestKey: key }, hash)
+  if (refused !== undefined) return { outcome: 'unchanged', snapshotId: refused.id, endpoint: r.endpoint }
 
   let reason: string | null = null
   try {
@@ -872,16 +947,21 @@ export function discardUnfinished(db: Db): number {
     .run().changes
 }
 
-/** Retention (OD-44): per client, endpoint and request, the latest accepted, the latest held and the two before them; pending ones are left. */
+/**
+ * Retention (OD-44): per client, endpoint and request, the latest accepted, the latest held and the two before them; pending ones are left.
+ * The latest answer a partner rejected is kept as well, since it is what stops the same answer being asked again (OD-71).
+ */
 export function prune(db: Db, k: { environment: string; clientId: number; endpoint: string; requestKey: string }): number {
   const rows = db
-    .prepare(`SELECT id, state FROM hmrc_snapshots WHERE client_id = ? AND environment = ? AND endpoint = ? AND request_key = ? AND state <> 'pending' ORDER BY id DESC`)
-    .all(k.clientId, k.environment, k.endpoint, k.requestKey) as Array<{ id: number; state: string }>
+    .prepare(`SELECT id, state, reject_reason FROM hmrc_snapshots WHERE client_id = ? AND environment = ? AND endpoint = ? AND request_key = ? AND state <> 'pending' ORDER BY id DESC`)
+    .all(k.clientId, k.environment, k.endpoint, k.requestKey) as Array<{ id: number; state: string; reject_reason: string | null }>
   const keep = new Set<number>()
   const latestAccepted = rows.find((r) => r.state === 'accepted')
   const latestHeld = rows.find((r) => r.state === 'held')
   if (latestAccepted) keep.add(latestAccepted.id)
   if (latestHeld) keep.add(latestHeld.id)
+  const latestRejection = rows.find((r) => r.state === 'rejected' && partnerRejection(r.reject_reason) !== null)
+  if (latestRejection) keep.add(latestRejection.id)
   for (const r of rows.filter((x) => !keep.has(x.id)).slice(0, 2)) keep.add(r.id)
   const del = db.prepare('DELETE FROM hmrc_snapshots WHERE id = ?')
   let n = 0
