@@ -25,7 +25,7 @@ Node 22 or later.
 real data folder (`%APPDATA%\AETERNA CRM` on Windows).
 
 Never commit the master workbook, `database-key.json`, a licence signing key
-(`~/.aeterna-licensing`) or a printed recovery sheet. This repository is public.
+(`~/.aeterna-licensing`) or a printed recovery sheet. This repository is private, but treat it as if it were public.
 
 ## Documents
 
