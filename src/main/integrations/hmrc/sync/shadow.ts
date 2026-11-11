@@ -38,9 +38,11 @@
  *                 so the held changes apply; audited.
  *   rejectHeld()  a partner, with the password just entered: the client's
  *                 held snapshots are rejected and its held deadline changes
- *                 dropped; nothing changes in its deadlines. The next look
- *                 asks HMRC again, and its plan is checked by the breaker
- *                 afresh; audited.
+ *                 dropped; nothing changes in its deadlines. A rejected
+ *                 answer is remembered by its content (OD-71, 07 §27.1):
+ *                 the next look asks HMRC again, and the same answer is not
+ *                 staged or held again until HMRC's answer or the client's
+ *                 record changes (store.ts, rejectionReason()); audited.
  *
  * Nothing here calls HMRC. Entries name a period by its end date, never by a
  * period key.
@@ -58,7 +60,7 @@ import { heldIssueKey, hmrcIssuePrefix, regenerateDeadlines } from '../../../rec
 import type { HmrcEnvironment } from '../config'
 import { currentEnvironment, GROUP } from '../settings'
 import type { DiffEntry } from './ledger'
-import { acceptClientSnapshots, PARSER_VERSION, type StageResult, type StoredEndpoint } from './store'
+import { acceptClientSnapshots, PARSER_VERSION, rejectionReason, type StageResult, type StoredEndpoint } from './store'
 
 /** The sign-off needs at least this many days of shadow looks for each client concerned… */
 export const SHADOW_MIN_DAYS = 14
@@ -462,7 +464,8 @@ export function rejectHeld(
     const snaps = heldSnapshots(db, environment, i.clientId)
     const steps = heldSteps(db, i.clientId)
     if (snaps.length === 0 && steps.length === 0) throw notFound('Nothing is held for this client.')
-    const reason = `Rejected by ${actor.name}${note ? `: ${note}` : ''}`.slice(0, NOTE_MAX)
+    // The reason carries the record the answer was rejected against, so the same answer is not asked again (OD-71).
+    const reason = rejectionReason(db, i.clientId, actor.name, note)
     const reject = db.prepare(`UPDATE hmrc_snapshots SET state = 'rejected', reject_reason = ?, decided_at = max(fetched_at, ?) WHERE id = ? AND state = 'held'`)
     let rejected = 0
     for (const s of snaps) rejected += reject.run(reason, i.now.toISOString(), s.id).changes

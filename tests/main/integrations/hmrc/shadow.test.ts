@@ -13,6 +13,7 @@ import { confirmHmrcIdentity, FACT_KEYS, registerHmrcDeadlineFacts, vatFingerpri
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH } from '@main/integrations/hmrc/apis/vat'
 import { saveConnection } from '@main/integrations/hmrc/connections'
 import { closeRun, noSteps, noTotals, openRun, writeClientResult, type DiffEntry } from '@main/integrations/hmrc/sync/ledger'
+import { notifySyncRun } from '@main/integrations/hmrc/notices'
 import { runLook, shadowPlan, type SyncDeps, type SyncRequest, type SyncResponse } from '@main/integrations/hmrc/sync/service'
 import {
   SHADOW_MIN_DAYS,
@@ -308,6 +309,81 @@ describe('HMRC shadow mode, the sign-off and held changes (P8.63)', () => {
       expect(vatDeadlines(alder)).toEqual(before)
       expect(heldChanges(p.db, manager)).toEqual([])
       expect(p.audit('hmrc.rejectHeld')[0].summary).toMatch(/: Wrong VAT number$/)
+    })
+
+    describe('an answer a partner rejected (OD-71)', () => {
+      const HELD = { destructive: 101, openSynced: 0, counts: noSteps(), diff: [DIFF] }
+      const snapshots = (clientId: number): number => (p.db.prepare('SELECT count(*) AS n FROM hmrc_snapshots WHERE client_id = ?').get(clientId) as { n: number }).n
+      const lastResult = (runId: number): unknown => p.db.prepare('SELECT outcome, held FROM hmrc_sync_client_results WHERE run_id = ? AND client_id = ?').get(runId, alder)
+      const heldNotices = (): number => (p.db.prepare(`SELECT count(*) AS n FROM notifications WHERE kind = 'hmrc.changesHeld'`).get() as { n: number }).n
+      /** The first look is held and a partner rejects it. */
+      const rejected = async (): Promise<void> => {
+        await heldLook()
+        grantReauth(session, now())
+        rejectHeld(p.db, partner, ctx, { clientId: alder, note: 'Wrong VAT number', now: now() })
+        expect(snapshotStates(alder)).toEqual({ rejected: 6 })
+      }
+
+      it('is not staged, held or told to the partners again while HMRC says the same', async () => {
+        await rejected()
+        const before = vatDeadlines(alder)
+        const notices = heldNotices()
+        // The next day's look: the window has moved a day, HMRC's answers are the same.
+        clock += DAY
+        // The run breaker would hold anything staged; nothing is.
+        const r = await runLook(deps({ measure: (db, environment, clientId, results) => (results.some((x) => x.outcome === 'pending') ? HELD : { destructive: 0, openSynced: 0, counts: noSteps(), diff: [] }) }), {
+          trigger: 'startup',
+          firstLook: true
+        })
+        expect(r.outcome).toBe('completed')
+        expect(snapshotStates(alder)).toEqual({ rejected: 6 })
+        expect(snapshots(alder)).toBe(6)
+        expect(lastResult(r.runId!)).toEqual({ outcome: 'unchanged', held: 0 })
+        expect(notifySyncRun(p.db, r.runId!, now()).held).toBe(0)
+        expect(heldNotices()).toBe(notices)
+        expect(heldChanges(p.db, manager)).toEqual([])
+        expect(obligations(alder)).toBe(0)
+        expect(vatDeadlines(alder)).toEqual(before)
+      })
+
+      it('is asked again when HMRC’s answer changes, and only for the answer that changed', async () => {
+        await rejected()
+        clock += DAY
+        const moved = OPEN.map((o) => (o.periodKey === '26A4' ? { ...o, due: '2027-02-14' } : o))
+        const fetch: SyncDeps['fetch'] = async (q) => (q.endpoint === OBLIGATIONS_PATH && q.query.status === 'O' ? { body: JSON.stringify({ obligations: moved }) } : answer(q))
+        const r = await runLook(deps({ fetch, measure: () => HELD }), { trigger: 'startup', firstLook: true })
+        expect(r.outcome).toBe('held')
+        expect(snapshotStates(alder)).toEqual({ rejected: 6, held: 1 })
+        expect(heldChanges(p.db, manager)).toEqual([expect.objectContaining({ clientId: alder, snapshots: 1, runIds: [r.runId!] })])
+
+        // The answer rejected first is no longer the last one decided for its request: HMRC saying it again is a new answer.
+        grantReauth(session, now())
+        rejectHeld(p.db, partner, ctx, { clientId: alder, now: now() })
+        clock += DAY
+        const back = await runLook(deps({ measure: () => HELD }), { trigger: 'startup', firstLook: true })
+        expect(back.outcome).toBe('held')
+        expect(heldChanges(p.db, manager)).toEqual([expect.objectContaining({ clientId: alder, snapshots: 1, runIds: [back.runId!] })])
+      })
+
+      it('is asked again when the client’s record changes', async () => {
+        await rejected()
+        clock += DAY
+        p.db.prepare(`UPDATE clients SET vat_stagger = '2' WHERE id = ?`).run(alder)
+        const r = await runLook(deps({ measure: () => HELD }), { trigger: 'startup', firstLook: true })
+        expect(r.outcome).toBe('held')
+        // The obligations pair is asked at every look; both answers are staged and held again.
+        expect(snapshotStates(alder)).toEqual({ rejected: 6, held: 2 })
+      })
+
+      it('a body the parser refused is not taken for a partner’s rejection', async () => {
+        const fetch: SyncDeps['fetch'] = async (q) => (q.endpoint === OBLIGATIONS_PATH && q.query.status === 'O' ? { body: 'not json' } : answer(q))
+        await runLook(deps({ fetch }), { trigger: 'startup', firstLook: true })
+        expect(snapshotStates(alder).rejected).toBe(1)
+        clock += DAY
+        await runLook(deps({ fetch }), { trigger: 'startup', firstLook: true })
+        // Refused again, and kept again: the parser's refusal is tried at every look.
+        expect(snapshotStates(alder).rejected).toBe(2)
+      })
     })
 
     it('takes in the deadline changes the per-client breaker held, and a rejection drops them without touching the deadline', () => {
