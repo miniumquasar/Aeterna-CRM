@@ -8,6 +8,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { needsALook, registerVaultStatusSource, securityOverview, signInHistory } from '@main/records/analytics'
+import { LOCK_AFTER_FAILURES, signInFailureLabel, signInFailureNote, TOTP_PERIOD_SECONDS } from '@shared/contracts/auth'
+import { base32Decode, totpCode } from '@main/auth/totp'
 import { TEST_PASSWORD } from '../../helpers/db'
 import { manager, NOW, partner, practice, staff, type Practice } from './helpers'
 
@@ -165,5 +167,55 @@ describe('the sign-in history', () => {
     expect(new Set(everyone)).toEqual(new Set(['Morgan Manager', 'Sam Staff', 'Pat Partner', null]))
     expect((await p.ok('partner', 'security.signIns', { days: 30, userId: staff.id })).events.map((e) => e.person?.name)).toEqual(['Sam Staff', 'Sam Staff'])
     expect(await p.refused('staff', 'security.signIns', { days: 30 })).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can see the sign-in history.' })
+  })
+})
+
+describe('a wrong authenticator code in the sign-in history (OD-75)', () => {
+  it('labels a refused sign-in from its detail: the code when the detail names it, the password otherwise', () => {
+    expect(signInFailureLabel('wrong_password', null)).toBe('Wrong password')
+    expect(signInFailureLabel('wrong_password', 'Locked after 5 wrong passwords in a row')).toBe('Wrong password')
+    expect(signInFailureLabel('wrong_password', 'Wrong authenticator code')).toBe('Wrong authenticator code')
+    expect(signInFailureLabel('wrong_password', 'Wrong authenticator code; locked after 5 wrong tries in a row')).toBe('Wrong authenticator code')
+    expect(signInFailureLabel('wrong_password', 'An authenticator code that had been used already')).toBe('Wrong authenticator code')
+    expect(signInFailureLabel('locked', 'Wrong authenticator code')).toBeNull()
+    expect(signInFailureLabel('success', 'With an authenticator code')).toBeNull()
+    expect(signInFailureNote('wrong_password', 'Wrong authenticator code')).toBeNull()
+    expect(signInFailureNote('wrong_password', 'Wrong authenticator code; locked after 5 wrong tries in a row')).toBe('locked after 5 wrong tries in a row')
+    expect(signInFailureNote('wrong_password', 'Locked after 5 wrong passwords in a row')).toBe('Locked after 5 wrong passwords in a row')
+    expect(signInFailureNote('wrong_password', null)).toBeNull()
+  })
+
+  it('words wrong codes, the one that locks the account among them, as themselves, and a wrong password as before', async () => {
+    const p = practice()
+    let at = NOW.getTime() - 3_600_000
+    const tick = (ms = 60_000): void => p.setNow(new Date((at += ms)))
+    const STAFF = { username: 'sam.staff', password: TEST_PASSWORD }
+    tick()
+    p.ipc.signOut()
+    await p.ipc.ok('auth.signIn', STAFF)
+    const secret = base32Decode((await p.ipc.ok('account.beginSecondFactor', undefined)).secret)
+    await p.ipc.ok('account.confirmSecondFactor', { code: totpCode(secret, p.now()) })
+    await p.ipc.ok('auth.signOut', undefined)
+    tick(TOTP_PERIOD_SECONDS * 2000)
+    expect((await p.ipc.call('auth.signIn', { ...STAFF, password: 'not this one' })).ok).toBe(false)
+    const good = totpCode(secret, p.now())
+    // The right password and code in between, so the wrong password isn't counted towards the lock below.
+    await p.ipc.ok('auth.signIn', { ...STAFF, code: good })
+    await p.ipc.ok('auth.signOut', undefined)
+    for (let n = 1; n <= LOCK_AFTER_FAILURES; n++) {
+      tick(1000)
+      const code = String((Number(good) + n * 7919) % 1_000_000).padStart(6, '0')
+      expect((await p.ipc.call('auth.signIn', { ...STAFF, code })).ok).toBe(false)
+    }
+
+    const stored = p.db.prepare("SELECT DISTINCT outcome FROM sign_in_events WHERE outcome <> 'success'").all()
+    expect(stored).toEqual([{ outcome: 'wrong_password' }])
+    const refused = signInHistory(p.db, partner, { failedOnly: true }, NOW).events
+    expect(refused.every((e) => e.kind === 'wrong_password' && e.failed && e.person?.name === 'Sam Staff')).toBe(true)
+    expect(refused.map((e) => e.text)).toEqual([
+      `Wrong authenticator code: locked after ${LOCK_AFTER_FAILURES} wrong tries in a row`,
+      ...Array.from({ length: LOCK_AFTER_FAILURES - 1 }, () => 'Wrong authenticator code'),
+      'Wrong password'
+    ])
   })
 })

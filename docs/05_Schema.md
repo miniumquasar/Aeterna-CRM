@@ -4129,7 +4129,7 @@ Columns:
 | `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
 | `username` | TEXT | yes |  |  |  |
 | `user_id` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
-| `outcome` | TEXT | yes |  | one of `success`, `wrong_password`, `unknown_user`, `locked`, `access_off` | A wrong or replayed second-factor code is recorded as `wrong_password` with a detail saying it was the code, because the CHECK has no value of its own for it (`auth/totp.ts`); until OD-75 says otherwise |
+| `outcome` | TEXT | yes |  | one of `success`, `wrong_password`, `unknown_user`, `locked`, `access_off` | `wrong_password` covers a wrong authenticator code too, and one that had been used already: the CHECK has no value of its own for it, and none is added (OD-75 (b), no table rebuild). The two are told apart by `detail`: `auth/totp.ts` writes a detail that names the authenticator code, and `signInFailureLabel(outcome, detail)` in `src/shared/contracts/auth.ts` gives "Wrong authenticator code" for those and "Wrong password" otherwise. The lockout count is one count for both |
 | `detail` | TEXT |  |  |  |  |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
 

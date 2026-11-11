@@ -128,6 +128,30 @@ export interface DevFirstUser {
 
 export type SignInOutcome = 'success' | 'wrong_password' | 'unknown_user' | 'locked' | 'access_off'
 
+/**
+ * What a refused sign-in is called in the history. The outcome stored stays
+ * `wrong_password` for a wrong authenticator code too (OD-75 (b)): the detail
+ * tells them apart. `auth/totp.ts` writes "Wrong authenticator code", alone
+ * or followed by the lock, and a sentence about a code used already; all
+ * three name the authenticator code, and nothing a password writes does.
+ */
+export const WRONG_PASSWORD_LABEL = 'Wrong password'
+export const WRONG_CODE_LABEL = 'Wrong authenticator code'
+
+export function signInFailureLabel(outcome: SignInOutcome, detail: string | null): string | null {
+  if (outcome !== 'wrong_password') return null
+  return detail !== null && /authenticator code/i.test(detail) ? WRONG_CODE_LABEL : WRONG_PASSWORD_LABEL
+}
+
+/** The rest of the detail once the label has said its part: null when the label says it all. */
+export function signInFailureNote(outcome: SignInOutcome, detail: string | null): string | null {
+  if (!detail) return null
+  const label = signInFailureLabel(outcome, detail)
+  if (label === null || !detail.startsWith(label)) return detail
+  const rest = detail.slice(label.length).replace(/^[;:,.\s]+/, '')
+  return rest === '' ? null : rest
+}
+
 export interface SignInEvent {
   id: number
   at: string

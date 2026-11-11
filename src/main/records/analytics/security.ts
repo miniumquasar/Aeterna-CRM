@@ -19,6 +19,7 @@
  */
 import type { AuditChainReport } from '@shared/contracts/aml'
 import { SIGN_IN_DAY_CHOICES, type SecurityOverview, type SecurityPeople, type SecurityTone, type SignInHistory, type SignInHistoryEvent, type SignInKind, type SignInQuery } from '@shared/contracts/analytics'
+import { signInFailureLabel, signInFailureNote } from '@shared/contracts/auth'
 import type { PersonRef } from '@shared/contracts/clients'
 import { formatCivilDate, formatInstant } from '@shared/domain/dates'
 import type { Role } from '@shared/domain/roles'
@@ -321,7 +322,8 @@ export function signInHistory(db: Db, actor: Actor, req: SignInQuery | undefined
   for (const e of events) {
     const person = e.user_id !== null ? (users.get(e.user_id) ?? null) : null
     const kind: SignInKind = e.outcome === 'success' ? 'signed_in' : e.outcome
-    const text = kind === 'signed_in' ? 'Signed in' : kind === 'wrong_password' ? `Wrong password${e.detail ? `: ${e.detail}` : ''}` : `${EVENT_WORDS[kind]}${e.detail ? ` (${e.detail})` : ''}`
+    const note = signInFailureNote(e.outcome, e.detail)
+    const text = kind === 'signed_in' ? 'Signed in' : kind === 'wrong_password' ? `${signInFailureLabel(e.outcome, e.detail)}${note ? `: ${note}` : ''}` : `${EVENT_WORDS[kind]}${e.detail ? ` (${e.detail})` : ''}`
     out.push({ id: `event:${e.id}`, at: e.at, kind, failed: FAILED_KINDS.has(kind), person: person ? { id: person.id, name: person.name } : null, attempted: person ? null : e.username, role: person?.role ?? null, text })
   }
   for (const s of sessions) {
