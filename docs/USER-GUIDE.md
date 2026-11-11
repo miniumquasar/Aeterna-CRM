@@ -23,7 +23,7 @@ Stopping part-way is fine: sign in as the partner and the wizard carries on from
 
 Each person has a username and a password. Sign out is at the foot of the sidebar. The app signs out by itself after 30 minutes without use (a partner can choose another time), with a warning a minute before, and it locks after repeated wrong passwords until a partner unlocks it. Some actions — printing the recovery sheet, opening the vault — ask for your password again.
 
-Your own password: Settings → Your sign-in.
+Your own password: Settings → Your sign-in. The same place can add a second factor, a six-digit code from an authenticator app asked for after your password; if you lose your phone, a partner can turn it off for you in Settings → People. HMRC wants it for filing: see [HMRC.md](HMRC.md), *The second factor at sign-in*.
 
 ## 3. Finding your way
 

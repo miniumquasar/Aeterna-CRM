@@ -2,7 +2,7 @@
 
 AETERNA CRM connects to HMRC through the practice's own agent services account. Once a partner has connected it, each client's VAT periods, liabilities, payments and penalties, and their Making Tax Digital for Income Tax status, come from HMRC; VAT returns are filed from the client file; and HMRC's own periods and dates keep the deadline list right. Nothing is sent to HMRC unless the practice connects, and what is sent is only what each request needs: a client's VAT number or National Insurance number, the figures of a return a person files, and the fraud-prevention headers HMRC requires on every call.
 
-This guide is for the partners and managers who set the connection up (sections 1 to 4) and for everyone who uses it on the client file (sections 5 to 7). Section 8 lists what the owner has to do with HMRC outside the app, and section 9 is the place for the terms-of-use evidence pack HMRC asks to see. The other guides: [ADMIN-GUIDE.md](ADMIN-GUIDE.md) and [USER-GUIDE.md](USER-GUIDE.md).
+This guide is for the partners and managers who set the connection up (sections 1 to 4) and for everyone who uses it on the client file (sections 5 to 7). The second factor at sign-in follows section 7. Section 8 lists what the owner has to do with HMRC outside the app, and section 9 is the place for the terms-of-use evidence pack HMRC asks to see. The other guides: [ADMIN-GUIDE.md](ADMIN-GUIDE.md) and [USER-GUIDE.md](USER-GUIDE.md).
 
 ## Where it stands
 
@@ -141,6 +141,15 @@ Every HMRC error is shown as one plain sentence and what to do next; HMRC's own 
 | HMRC did not recognise the version of its service the app asked for, or anything that says to tell your software supplier | Contact support (below), quoting the code shown in Diagnostics. |
 
 Support: info@bitopi.co.uk or 07555 221010. Leave clients' details out; the code and the time from the API log are enough.
+
+## The second factor at sign-in
+
+HMRC's fraud-prevention rules ask every VAT and Income Tax call to say how the person signed in, including a second factor if there was one (the `Gov-Client-Multi-Factor` header). The CRM therefore offers an optional second factor: a six-digit code from an authenticator app, asked for after the password.
+
+- **Setting it up.** Each person does their own: Settings → Your sign-in → *Second factor at sign-in* → **Set up a second factor**. Confirm the password, add the key shown (or its setup link) to an authenticator app, and enter the first code to turn it on. The key is shown once; **Start again** makes a new one. *Turn off* asks first and needs the password.
+- **What it changes.** From then on, signing in asks for the code, and a temporary password asks for it too. A call to HMRC that the person started carries the `Gov-Client-Multi-Factor` header, but only when they signed in with the code. Someone who signed in with the password only sends no header, and background syncs send none, because no person signed in for them. HMRC allows the omission in the sandbox; before going live the practice should have the second factor on for everyone who files.
+- **A lost phone.** A partner turns it off in Settings → People: open the person, then **Turn off second factor** (the partner's password is asked). The person signs in with the password alone and can set it up again.
+- **Sandbox.** Nothing is refused in the sandbox for want of the header; owner action A4 asks HMRC to confirm what production needs.
 
 ## 8. The owner's actions with HMRC
 

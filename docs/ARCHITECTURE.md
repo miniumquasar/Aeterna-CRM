@@ -231,11 +231,12 @@ system's; the page leaves room for them with `env(titlebar-area-*)`. macOS keeps
 - Number ranges, one per domain (see `docs/DOMAINS.md`): `0001` core, `0100` auth, `0200`
   licence, `0300` backup and system, `0400` clients, `0500` compliance, `0600` work and
   billing, `0700` AML and issues, `0800` communications and documents, `0900` references and
-  vault, `1000` import, `1100` insights, `1200` Companies House and AI. A domain's tables may
+  vault, `1000` import, `1100` insights, `1200` integrations: Companies House, the assistant and HMRC. A domain's tables may
   reference core tables and lower-numbered domains only.
 - Money is whole pence, `INTEGER`, columns named `*_pence`. Dates are `TEXT`: civil dates
-  `YYYY-MM-DD`, instants ISO 8601 UTC. Booleans are `INTEGER` 0/1. Every table has
-  `created_at`, and `updated_at` where rows change.
+  `YYYY-MM-DD`, instants ISO 8601 UTC. Booleans are `INTEGER` 0/1. Rows carry
+  `created_at`, except the tables `docs/05_Schema.md` §3.2 lists (they keep their own time column),
+  and `updated_at` where rows change.
 - Sensitive values (NINO, Companies House auth code, ID document numbers) are encrypted with
   `src/main/security/field-crypto.ts` (AES-256-GCM, key derived from the database key with
   HKDF), stored as `v1:<base64>`, in columns named `*_enc`.

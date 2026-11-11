@@ -496,7 +496,7 @@ A provider that throws is treated as having no results (GAP-AF-06).
 
 ## 9. Top-level navigation map
 
-Sidebar groups (`NAV_GROUPS` in `nav.ts`, titles as shown; the group ids `practice` and `system` are titled "Money" and "The practice"). Staff see 12 entries; managers and partners 15. No one may have more than sixteen (OD-67, the owner, 3 Nov 2026, raising the brief's fourteen; `tests/renderer/router.test.ts`), and sixteen with the footer fit the default 1360 × 860 window without the list scrolling; in a shorter window it scrolls.
+Sidebar groups (`NAV_GROUPS` in `nav.ts`, titles as shown; the group ids `practice` and `system` are titled "Money" and "The practice"). Staff see 12 entries; managers and partners 16 (the 15 and `companiesHouseWatch`, under Clients). No one may have more than sixteen (OD-67, the owner, 3 Nov 2026, raising the brief's fourteen; `tests/renderer/router.test.ts`), and sixteen with the footer fit the default 1360 × 860 window without the list scrolling; in a shorter window it scrolls.
 
 ```mermaid
 stateDiagram-v2
@@ -508,6 +508,7 @@ stateDiagram-v2
     state ClientsGroup {
         clients
         communications
+        companiesHouseWatch
     }
     state Compliance {
         deadlines
@@ -560,9 +561,15 @@ stateDiagram-v2
     practice --> settings: Firm details
     import --> data: Data explorer
     activity --> settings: Notifications, Backups, Companies House
+    activity --> companiesHouseWatch: See every change
+    settings --> companiesHouseWatch: Red flags, Not found, See the red flags
+    companiesHouseWatch --> clientFile: Open client
+    companiesHouseWatch --> risk: Open Risk
 ```
 
 Composite states are the sidebar groups: `YourDay` = "Your day", `ClientsGroup` = "Clients", `Compliance`, `Money`, `ThePractice` = "The practice"; `NoSidebarEntry` holds the routes with `group: null`. Only the main transitions are drawn; §11 lists them all.
+
+`companiesHouseWatch` (managers and partners) is also reached from Activity → Today (*See every change*), Settings → Companies House (the *Red flags* tile and *See the red flags*, and the *Not found* tile, which opens its *Not found* tab), and the notice that ends each check (`companiesHouse.checkFinished`, route `companiesHouseWatch`, §14).
 
 Reached from everywhere: Go to… (any route without required params), the title bar (**Assistant**, the bell → `activity`), the sidebar footer (`about`), the licence banner (`licence`).
 
@@ -579,7 +586,7 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `calendar` | Calendar | Your day | staff | link: `day`, `month` (`YYYY-MM`), `view` (`month` \| `week`) | `screens/calendar/CalendarScreen.tsx`, `calendarState.ts` |
 | `clients` | Clients | Clients | staff | link: `assignee`, `status`, `type`, `service`, `view` (`current` \| `no_longer` \| `all`), `search` | `screens/clients/ClientsScreen.tsx` |
 | `communications` | Communications | Clients | staff | `clientId`, `tab` (`templates`); link: `compose` (`email` \| `whatsapp`), `log` (a `COMM_CHANNELS` value) | `screens/comms/CommunicationsScreen.tsx` |
-| `companiesHouseWatch` | Companies House | Clients | manager | — | `screens/companies-house/WatchScreen.tsx` (state in `useWatch.ts`; the Red flags tab, 07 §16.2; Changes and Not found come with P6.15) |
+| `companiesHouseWatch` | Companies House | Clients | manager | `tab` (`flags` default \| `changes` \| `notFound`; anything else is Red flags; a later visit naming another tab switches to it) | `screens/companies-house/WatchScreen.tsx` (state in `useWatch.ts`; tabs `ChangesTab.tsx`, `NotFoundTab.tsx`; 07 §16.2) |
 | `deadlines` | Deadlines | Compliance | staff | link: `due` (`overdue` \| `week` \| `month` \| `quarter` \| `all`), `kind`, `assignee`, `search`, `view` (`done`) | `screens/compliance/DeadlinesScreen.tsx`, `deadlinesState.ts` |
 | `hmrc` | HMRC | Compliance | staff | — | `screens/compliance/HmrcScreen.tsx` (the submissions log, `HmrcTab.tsx`) |
 | `aml` | AML | Compliance | staff | — | `screens/compliance/AmlScreen.tsx` (the list, `AmlTab.tsx`) |
@@ -783,10 +790,23 @@ Every client's AML standing (`AmlTab.tsx`, the aml domain's) under the page head
 |---|---|---|
 | Channels | Today: `activity.health`, `notifications.list`, `notifications.count`, `notifications.markDone`, `companiesHouse.status`, `companiesHouse.changes`, `companiesHouse.checkNow`, `activity.day` (events `backup.changed`, `system.statusChanged`, `licence.changed`, `companiesHouse.changed`, `companiesHouse.checkProgressed`). Notifications: `notifications.list`, `notifications.count`, `notifications.refresh`, `notifications.markRead`, `notifications.markDone`, `notifications.reopen` | current |
 | Actions | Tabs Today / Notifications (badge = open count); day and kind segments; Companies House check now; mark done, all done (confirm), reopen | current |
-| Transitions | `licence`, `settings { section: 'backups' \| 'companiesHouse' \| 'notifications' }`, `activity { tab: 'notifications' }`, `clientFile { clientId }`, a notification's own route (§14) | current |
+| Transitions | `licence`, `settings { section: 'backups' \| 'companiesHouse' \| 'notifications' }`, `companiesHouseWatch` (managers and partners: *See every change* under the Companies House changes), `activity { tab: 'notifications' }`, `clientFile { clientId }`, a notification's own route (§14) | current |
 | Loading | `Skeleton` (health, Companies House); "Reading the day’s changes…"; "Reading your notifications…" | current |
 | Empty | "Nothing recorded yet today" / "Nothing recorded that day"; "Nothing needs your attention" / "No {kind} notifications need attention" / "Nothing marked done in the last 90 days" | current |
 | Error | "How things stand couldn’t be read"; "Your notifications couldn’t be read"; "The Companies House changes couldn’t be read"; "The day’s changes couldn’t be read" — with Try again | current |
+
+### 11.14a `companiesHouseWatch` — Companies House watch (managers and partners)
+
+What the daily check found, under the page header *Companies House* ("The daily check of every client company, and what it found"): a summary (status line, tiles *Client companies*, *Red flags*, *Not found*, *Last check*, and a progress bar while a check runs), a list of clients whose record differs from the register, and three tabs, *Red flags* (default), *Changes* and *Not found*. State is in `useWatch.ts`; `WatchScreen.tsx` only draws it. Managers and partners see every client; main scopes the rows for anyone else.
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `companiesHouse.status` (refetched every 2 s while a check runs), `companiesHouse.flagged`, `companiesHouse.differing` (read on its own, so its failure does not hide the rest), `companiesHouse.changes` (read only while *Changes* is open), `companiesHouse.notFoundList` (read only while *Not found* is open), `companiesHouse.checkNow`; the dialog `UpdateFromCompaniesHouseDialog`: `companiesHouse.preview`, `companiesHouse.applyToClient`; events `companiesHouse.changed` (refetch), `companiesHouse.checkProgressed` | current |
+| Actions | **Check every client company now** (manager and above; disabled with a reason when the practice has no API key or a check is running); tabs; **Show them** / **Hide them** for the clients that differ from the register, each with **Update from Companies House**; per red-flag row **Open client** (the client's Companies House tab), **Update from Companies House**, **Open Risk**; *Changes* filters (How far back: Today, 7, 30, 90, 365 days; Kind of change; Client; Red flags only; Clear); *Not found* rows **Open client** (the Registers tab, where the number is corrected) and **Search the register** (Companies House's public search, opened outside the app) | current |
+| Transitions | `clientFile { clientId, tab: 'companiesHouse' }`, `clientFile { clientId, tab: 'registers' }`, `risk`; opens `UpdateFromCompaniesHouseDialog` in place. Entered from `activity` (*See every change*), `settings { section: 'companiesHouse' }` (the tiles and *See the red flags*) and the end-of-check notice | current |
+| Loading | "Reading the Companies House watch…"; "Reading the changes…"; "Reading the companies not found…" | current |
+| Empty | "No red flags as last seen"; "No changes in this period" (with the filters set: "Nothing matches the filters. Clear them, or look further back."); "Every client company was found" | current |
+| Error | `LoadProblem` "The Companies House watch couldn’t be read"; "The changes couldn’t be read"; "The companies not found couldn’t be read" — with Try again | current |
 
 ### 11.15 `onboardingGaps` — Onboarding gaps
 
@@ -949,9 +969,9 @@ Not in the code. The screen table (Channels, Tiles, Actions, Transitions, Loadin
 | `section` | Title | Min role | Channels | Loading | Empty | Error |
 |---|---|---|---|---|---|---|
 | `appearance` | Appearance | staff | `appearance.get`, `appearance.set` (via `ThemeProvider`), event `appearance.osChanged` | none needed (cached theme) | — | — (falls back to the cache) |
-| `account` | Your sign-in | staff | `account.get`, `account.changePassword`, `account.setIdle` | "Loading your sign-in…" | — | "Your sign-in couldn’t be loaded" |
+| `account` | Your sign-in | staff | `account.get`, `account.changePassword`, `account.setIdle`; the *Second factor at sign-in* view (`TotpSetupView.tsx`, state in `useTotpSetup.ts`): `account.secondFactor` (read), `account.beginSecondFactor` (the secret and link, shown once), `account.confirmSecondFactor` (the first code turns it on), `account.turnOffSecondFactor` (turns it off, or stops a setup) | "Loading your sign-in…"; "Reading your second factor…" | — | "Your sign-in couldn’t be loaded"; "Your second factor couldn’t be read" |
 | `firm` | Firm details | staff | `firm.get`, `firm.update` | "Loading the firm’s details…" | "No firm details yet" (read-only view) | "The firm’s details couldn’t be loaded" |
-| `people` | People | partner | `people.list`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.setIdlePolicy`; `PersonDialog`: `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.remove`, `people.removalCheck`; `ResetPasswordDialog`: `people.resetPassword` (re-auth) | "Loading people…" | "It’s just you so far" | "People couldn’t be loaded" |
+| `people` | People | partner | `people.list`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.setIdlePolicy`; `PersonDialog`: `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.remove`, `people.removalCheck`; `ResetPasswordDialog`: `people.resetPassword` (re-auth); `PersonDialog`: `people.turnOffSecondFactor` (re-auth; **Turn off second factor**, shown when the person's second factor is on or being set up, after a confirmation) | "Loading people…" | "It’s just you so far" | "People couldn’t be loaded" |
 | `email` | Email | manager | `email.settings`, `email.saveSettings`, `email.sendTest`, `email.microsoftSignIn`, `email.microsoftSignOut` | "Loading the email settings…" | — | "The email settings couldn’t be loaded" |
 | `backups` | Backups | manager | `backup.status`, `backup.list`, `backup.create`, `backup.test`, `backup.delete`, `backup.saveSettings`, `backup.chooseFolder`, `backup.openFolder`, `backup.restore`, `backup.cancelRestore`, `backup.restartToRestore`, recovery sheet channels; events `backup.progressed`, `backup.changed` | "Reading the backups…"; "Reading the list of backups…" | "Backups can’t be made here"; "No backups yet" | "The backups couldn’t be read"; "The list of backups couldn’t be read" |
 | `licence` | Licence | staff | `licence.status` | "Reading the licence…" | — | "The licence couldn’t be read" |
@@ -962,7 +982,7 @@ Not in the code. The screen table (Channels, Tiles, Actions, Transitions, Loadin
 | `import` | Import | partner | `import.status` | "Reading the import’s status…" | — | "The import’s status couldn’t be read" |
 | `hmrc` | HMRC | manager | `hmrcConnection.settings`, `.status`, `.saveSettings`, `.enterLicenceSecret`, `.connect`, `.disconnect`, `.diagnostics`, `.testConnection`, `.testHeaders`; `hmrcSync.status`, `.shadowDiff`, `.markExplained`, `.signOff`, `.setFeed`, `.setPilot`, `.held`, `.acceptHeld`, `.rejectHeld`, `.report`, `.coverage`; `hmrcApiLog.list`, `.export`; `hmrcSandbox.*` (run from source only); events `hmrcConnection.changed`, `hmrcSync.progressed` — §12.1 | "Reading the HMRC connection…", "Reading HMRC’s shadow mode…", "Reading HMRC’s report and coverage…", "Reading HMRC’s diagnostics…", "Reading the HMRC API log…" | "Not connected to HMRC"; "No sync has finished yet"; "Nothing is held"; "No deprecation notices" | "The HMRC settings couldn’t be read"; "HMRC’s shadow mode couldn’t be read"; "HMRC’s report and coverage couldn’t be read"; "HMRC’s diagnostics couldn’t be read"; "The HMRC API log couldn’t be read" |
 
-Every `LoadProblem` above offers Try again. Section transitions: Account → `settings { section: 'people' }`; Firm → `practice`; Notifications → `activity { tab: 'notifications' }`; Assistant → `assistant`; Import → `import`, `data`; Licence → `licence`; HMRC → the browser for HMRC's sign-in, HMRC's *Manage authority* page and the Developer Hub's *Fraud prevention* page.
+Every `LoadProblem` above offers Try again. Second factor setup states: Off (**Set up a second factor**), Being set up ("A setup was started but not finished…", **Start again** or stop), the secret and link with **Copy setup link** and the code field ("Code from the app", then **Turn on**), On ("On since {time}", **Turn off**; "If you lose your phone, a partner can turn it off for you in Settings → People"). Section transitions: Account → `settings { section: 'people' }`; Companies House → `companiesHouseWatch` (managers and partners; `{ tab: 'notFound' }` from the Not found tile); Firm → `practice`; Notifications → `activity { tab: 'notifications' }`; Assistant → `assistant`; Import → `import`, `data`; Licence → `licence`; HMRC → the browser for HMRC's sign-in, HMRC's *Manage authority* page and the Developer Hub's *Fraud prevention* page.
 
 ### 12.1 Settings → HMRC
 
