@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearDeadlineFactSources, regenerateDeadlines } from '@main/records/compliance'
-import { setSetting } from '@main/db/settings'
+import { getSetting, setSetting } from '@main/db/settings'
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
 import {
   FACT_KEYS,
@@ -25,7 +25,10 @@ import {
   type FeedMode
 } from '@main/integrations/hmrc'
 import type { HmrcEnvironment } from '@main/integrations/hmrc/config'
+import { lastAcceptedSyncs, lastGoodSyncs } from '@main/integrations/hmrc/sync/ledger'
 import { NOW, TODAY, partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const VRN_A = '100000001'
 const VRN_B = '200000002'
@@ -43,8 +46,15 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
   let alder: number
 
   const at = NOW.toISOString()
-  const env = (e: HmrcEnvironment): void => setSetting(p.db, 'hmrc', 'environment', e)
-  const mode = (m: FeedMode): void => setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, m)
+  /** Switches the environment; a feed setting on is moved on again under it, as a fresh sign-off would. */
+  const env = (e: HmrcEnvironment): void => {
+    setSetting(p.db, 'hmrc', 'environment', e)
+    if (getSetting(p.db, 'hmrc', 'feeds_deadlines_basis') !== null) setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, e))
+  }
+  const mode = (m: FeedMode): void => {
+    setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, m)
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', m === 'off' ? null : savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
+  }
 
   /** The relationship an authorisation check leaves for the number (the fingerprint of `vrn`). */
   const relationship = (clientId: number, vrn: string, o: { environment?: HmrcEnvironment; state?: string; pilot?: boolean } = {}): void => {
@@ -145,6 +155,38 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     ])
   })
 
+  it('carries the London day HMRC stopped listing an obligation, and null for one it lists (P8.59d)', () => {
+    fed(alder, VRN_A)
+    // Gone at 23:30 on 7 November and 00:30 on the 8th (UTC): London is on GMT then, so the 7th and the 8th.
+    p.db.prepare("UPDATE vat_obligations SET last_seen_at = '2026-11-07T23:30:00.000Z', gone_since = '2026-11-07T23:30:00.000Z' WHERE period_key = '26A3'").run()
+    p.db.prepare("UPDATE vat_obligations SET first_seen_at = '2026-11-01T09:00:00.000Z', last_seen_at = '2026-11-08T00:30:00.000Z', gone_since = '2026-11-08T00:30:00.000Z' WHERE period_key = '26A4'").run()
+    const vat = facts([alder]).get(alder)?.hmrc?.vat
+    expect(vat?.obligations.map((o) => [o.end, o.goneSince])).toEqual([['2026-06-30', null]])
+    expect(vat?.gone?.map((o) => [o.end, o.status, o.goneSince])).toEqual([
+      ['2026-09-30', 'open', '2026-11-07'],
+      ['2026-12-31', 'open', '2026-11-08']
+    ])
+    // Listed again: back in the obligations, its day cleared, and no gone list.
+    p.db.prepare('UPDATE vat_obligations SET gone_since = NULL').run()
+    const back = facts([alder]).get(alder)?.hmrc?.vat
+    expect(back?.obligations.map((o) => [o.end, o.goneSince])).toEqual([
+      ['2026-06-30', null],
+      ['2026-09-30', null],
+      ['2026-12-31', null]
+    ])
+    expect(back).not.toHaveProperty('gone')
+  })
+
+  it('keeps a stopped feed’s gone obligations with their day', () => {
+    fed(alder, VRN_A)
+    regenerate(alder)
+    p.db.prepare("UPDATE vat_obligations SET gone_since = '2026-11-08T10:00:00.000Z' WHERE period_key = '26A4'").run()
+    mode('off')
+    const vat = facts([alder]).get(alder)?.hmrc?.vat
+    expect(vat?.state).toBe('stopped')
+    expect(vat?.gone?.map((o) => [o.end, o.goneSince])).toEqual([['2026-12-31', '2026-11-08']])
+  })
+
   it('gives no window for half a pair, or for a refusal', () => {
     fed(alder, VRN_A)
     p.db.prepare("DELETE FROM hmrc_snapshots WHERE window_from IS NULL").run()
@@ -237,6 +279,31 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     expect(facts([alder]).get(alder)?.hmrc?.vat?.state).toBe('ok')
   })
 
+  it('re-plans the other sharer at once when one sharer’s VAT number changes (P8.59g)', async () => {
+    fed(alder, VRN_A)
+    const second = await p.client('Alder Two Ltd', { ...COMPANY, companyNumber: '07888888', vatNumber: VRN_A }, ['vat'])
+    regenerate(alder)
+    expect(issue(sharedIssueKey(alder))?.status).toBe('open')
+    expect(hmrcRows(alder)).toEqual([])
+    // No regenerate(alder) here: the change to the other client re-plans Alder in the same change.
+    await p.ok('partner', 'clients.update', { id: second, values: { vatNumber: VRN_B } })
+    expect(issue(sharedIssueKey(alder))?.status).toBe('resolved')
+    expect(issue(sharedIssueKey(second))?.status).toBe('resolved')
+    expect(hmrcRows(alder).map((r) => [r.period_end, r.status])).toEqual([
+      ['2026-06-30', 'filed'],
+      ['2026-09-30', 'open'],
+      ['2026-12-31', 'open']
+    ])
+  })
+
+  it('reviewHmrcIdentities returns the clients whose shared or group state changed (P8.59g)', async () => {
+    const second = await p.client('Alder Two Ltd', { ...COMPANY, companyNumber: '07888888', vatNumber: VRN_A }, ['vat'])
+    expect(reviewHmrcIdentities(p.db, NOW).replan).toEqual([])
+    p.db.prepare('UPDATE clients SET vat_number = ? WHERE id = ?').run(VRN_B, second)
+    expect(reviewHmrcIdentities(p.db, NOW).replan).toEqual([alder, second].sort((a, b) => a - b))
+    expect(reviewHmrcIdentities(p.db, NOW).replan).toEqual([])
+  })
+
   it('keeps a stopped feed’s last accepted obligations, frozen, when the setting goes off', () => {
     fed(alder, VRN_A)
     regenerate(alder)
@@ -275,13 +342,13 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
   })
 
   /** A look that started at `startedAt` and left the client with `outcome` in the ledger. */
-  const synced = (clientId: number, startedAt: string, outcome = 'applied', environment: HmrcEnvironment = 'production'): void => {
+  const synced = (clientId: number, startedAt: string, outcome = 'applied', environment: HmrcEnvironment = 'production', runOutcome = 'completed'): void => {
     const run = p.db
       .prepare(
         `INSERT INTO hmrc_sync_runs (environment, trigger_kind, pc_name, started_at, heartbeat_at, finished_at, outcome, rules_version, parser_version, app_version)
-         VALUES (?, 'daily', 'PC-1', ?, ?, ?, 'completed', 'r1', 'p1', '0.0.0')`
+         VALUES (?, 'daily', 'PC-1', ?, ?, ?, ?, 'r1', 'p1', '0.0.0')`
       )
-      .run(environment, startedAt, startedAt, startedAt).lastInsertRowid
+      .run(environment, startedAt, startedAt, startedAt, runOutcome).lastInsertRowid
     p.db
       .prepare(`INSERT INTO hmrc_sync_client_results (run_id, environment, client_id, service, outcome, error_code) VALUES (?, ?, ?, 'MTD-VAT', ?, ?)`)
       .run(run, environment, clientId, outcome, outcome === 'failed' ? 'SERVER_ERROR' : null)
@@ -307,6 +374,18 @@ describe('HMRC’s deadline fact source (P8.59)', () => {
     expect(first.get(birch)?.hmrc?.vat?.asAt).toBeNull()
     // A day, never a time: a second supply the same day gives the same facts.
     expect(facts([alder, birch])).toEqual(first)
+  })
+
+  it('dates the feed from the last accepted look, not a later one whose run was held, while the due rule still counts it (P8.59f)', () => {
+    fed(alder, VRN_A)
+    synced(alder, '2026-08-04T09:00:00.000Z')
+    synced(alder, '2026-08-06T09:00:00.000Z', 'held', 'production', 'held')
+    expect(facts([alder]).get(alder)?.hmrc?.vat?.asAt).toBe('2026-08-04')
+    expect(lastGoodSyncs(p.db, 'production', 'MTD-VAT').get(alder)).toBe('2026-08-06T09:00:00.000Z')
+    expect(lastAcceptedSyncs(p.db, 'production', 'MTD-VAT').get(alder)).toBe('2026-08-04T09:00:00.000Z')
+    regenerate(alder)
+    mode('off')
+    expect(facts([alder]).get(alder)?.hmrc?.vat).toMatchObject({ state: 'stopped', asAt: '2026-08-04' })
   })
 
   it('keeps a stopped feed’s day, and names it once in its open HMRC rows’ basis (P8.59b)', () => {

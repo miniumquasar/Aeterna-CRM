@@ -42,11 +42,13 @@ import {
 import { clearDeadlineFactSources, clearDeadlineFiledListeners, registerDeadlineFiledListener, regenerateDeadlines } from '@main/records/compliance'
 import { addClient, createTestDb } from '../../../helpers/db'
 import { partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const at = (iso: string): Date => new Date(iso)
 
 /** A finished look of `trigger` that reached `clients`, started at `when` (the ledger, as runLook leaves it). */
-function ledgerLook(db: Db, environment: 'sandbox' | 'production', when: Date, clients: number[], o: { trigger?: SyncTrigger; outcome?: 'completed' | 'interrupted' } = {}): number {
+function ledgerLook(db: Db, environment: 'sandbox' | 'production', when: Date, clients: number[], o: { trigger?: SyncTrigger; outcome?: 'completed' | 'interrupted' | 'held' } = {}): number {
   const run = openRun(db, { environment, trigger: o.trigger ?? 'daily', pcName: 'PC-1', appVersion: '1.0.0', now: when })!
   for (const id of clients) writeClientResult(db, { runId: run.runId, environment, clientId: id, service: 'MTD-VAT', outcome: 'unchanged', calls: 2, obligationsSeen: 2 })
   closeRun(db, run.runId, { outcome: o.outcome ?? 'completed', totals: noTotals() }, new Date(when.getTime() + 60_000))
@@ -232,6 +234,7 @@ describe('after filing (07 §27.4, §27.5, §28)', () => {
       const id = await p.client(name, { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', vatStagger: '1', assignedToId: staff.id, vatNumber: `GB ${vrn}` }, ['vat'])
       const stamp = new Date().toISOString()
       const connection = saveConnection(p.db, { environment: 'production', arn: 'XARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: new Date(), connectedBy: 1 }).id
+      setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
       p.db
         .prepare(
           `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at) VALUES ('production', ?, 'MTD-VAT', ?, ?, 'ok', ?, ?, ?)`
@@ -391,6 +394,15 @@ describe('staleness, over time the app was open (§29.8)', () => {
     // Each alarm clears after the next good look.
     ledgerLook(db, 'sandbox', at('2026-11-11T09:15:00Z'), [client])
     expect(staleness(db, 'sandbox', at('2026-11-11T09:20:00Z'))).toMatchObject({ runStale: false, amber: [], stale: false })
+  })
+
+  it('counts a client amber from its last accepted sync, not a held look (P8.60d)', () => {
+    noteOpen(db, at('2026-11-09T09:00:00Z'), at('2026-11-09T17:30:00Z'))
+    ledgerLook(db, 'sandbox', at('2026-11-09T17:00:00Z'), [client], { outcome: 'held' })
+    noteOpen(db, at('2026-11-10T09:00:00Z'), at('2026-11-10T17:30:00Z'))
+    ledgerLook(db, 'sandbox', at('2026-11-10T17:00:00Z'), [client], { outcome: 'held' })
+    noteOpen(db, at('2026-11-11T09:00:00Z'), at('2026-11-11T09:10:00Z'))
+    expect(staleness(db, 'sandbox', at('2026-11-11T09:10:00Z'))).toMatchObject({ amber: [client], manyAmber: true })
   })
 
   it('is stale while a connection needs reconnecting', () => {

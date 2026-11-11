@@ -9,9 +9,10 @@
  * call to HMRC.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { HmrcSyncCoverage, HmrcSyncReportInfo } from '@shared/contracts/hmrc'
+import type { HmrcSyncCoverage, HmrcSyncReportInfo, HmrcSyncRunInfo } from '@shared/contracts/hmrc'
+import { Toaster, toast } from '@renderer/components/ui'
 import { ReportView } from '@renderer/screens/hmrc/settings/ReportView'
 import { coverageMissing, useHmrcReport } from '@renderer/screens/hmrc/settings/useHmrcReport'
 import { useRouter } from '@renderer/stores/router'
@@ -174,5 +175,72 @@ describe('the HMRC report view', () => {
     expect(run.getByText('Reconciled')).toBeTruthy()
     expect(run.getByText(/every period agrees with HMRC\./)).toBeTruthy()
     expect(callsTo(fake, 'hmrcSync.report')).toEqual([undefined])
+  })
+})
+
+function SyncScreen(): JSX.Element {
+  return (
+    <>
+      <Report />
+      <Toaster />
+    </>
+  )
+}
+
+/** Captures the listeners the hook registers, so a test can send `hmrcSync.progressed`. */
+function withEvents(fake: ReturnType<typeof installBridge>): (event: string, payload: unknown) => void {
+  const listeners = new Map<string, Array<(p: unknown) => void>>()
+  fake.on = ((event: string, listener: (p: unknown) => void) => {
+    listeners.set(event, [...(listeners.get(event) ?? []), listener])
+    return () => listeners.set(event, (listeners.get(event) ?? []).filter((l) => l !== listener))
+  }) as typeof fake.on
+  return (event, payload) => act(() => (listeners.get(event) ?? []).forEach((l) => l(payload)))
+}
+
+function runInfo(over: Partial<HmrcSyncRunInfo> = {}): HmrcSyncRunInfo {
+  return { runId: 42, outcome: 'completed', message: null, warning: null, counts: COUNTS, clientsDue: 318, clientsDone: 318, putOff: 0, status: {} as HmrcSyncRunInfo['status'], ...over }
+}
+
+describe('Sync every client now', () => {
+  afterEach(() => {
+    const last = toast.info('')
+    for (let id = 1; id <= last; id++) toast.dismiss(id)
+  })
+
+  it('asks HMRC about every client, is off while the look runs and shows its progress, then re-reads the report', async () => {
+    let finish: (v: unknown) => void = () => undefined
+    const fake = bridge({ 'hmrcSync.syncNow': () => new Promise((resolve) => (finish = resolve)) })
+    const send = withEvents(fake)
+    const user = userEvent.setup()
+    renderWithApp(<SyncScreen />)
+    const box = within(await screen.findByTestId('hmrc-sync-now'))
+    await user.click(box.getByRole('button', { name: /Sync every client now/ }))
+    expect(callsTo(fake, 'hmrcSync.syncNow').length).toBe(1)
+    await waitFor(() => expect((box.getByRole('button', { name: /Sync every client now/ }) as HTMLButtonElement).disabled).toBe(true))
+    send('hmrcSync.progressed', { done: 40, total: 318 })
+    expect(box.getByTestId('hmrc-sync-now-progress').textContent).toBe('Asking HMRC: 40 of 318 clients…')
+    await user.click(box.getByRole('button', { name: /Sync every client now/ }))
+    expect(callsTo(fake, 'hmrcSync.syncNow').length).toBe(1)
+    send('hmrcSync.progressed', null)
+    finish(ok(runInfo()))
+    await waitFor(() => expect(callsTo(fake, 'hmrcSync.report').length).toBe(2))
+    expect(callsTo(fake, 'hmrcSync.coverage').length).toBe(2)
+    await waitFor(() => expect((box.getByRole('button', { name: /Sync every client now/ }) as HTMLButtonElement).disabled).toBe(false))
+  })
+
+  it('says a refusal in a toast', async () => {
+    bridge({ 'hmrcSync.syncNow': () => refuse('conflict', 'A look is already running.') })
+    const user = userEvent.setup()
+    renderWithApp(<SyncScreen />)
+    await user.click(within(await screen.findByTestId('hmrc-sync-now')).getByRole('button', { name: /Sync every client now/ }))
+    expect(await screen.findByText('HMRC wasn’t asked')).toBeTruthy()
+    expect(screen.getByText('A look is already running.')).toBeTruthy()
+  })
+
+  it('is not there for staff', async () => {
+    bridge({ 'auth.status': () => ok({ setupNeeded: false, setupComplete: true, signedIn: true, actor: { id: 3, username: 'sam', name: 'Sam Staff', role: 'staff' }, firmName: 'Alder & Birch LLP' }) })
+    renderWithApp(<SyncScreen />)
+    await screen.findByTestId('hmrc-report-run')
+    await waitFor(() => expect(screen.queryByTestId('hmrc-sync-now')).toBeNull())
   })
 })

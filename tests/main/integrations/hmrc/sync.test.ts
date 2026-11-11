@@ -15,17 +15,20 @@ import { migrate } from '../../../../src/main/db/migrate'
 import { MIGRATIONS } from '../../../../src/main/db/migrations'
 import { regenerateDeadlines } from '../../../../src/main/records/compliance'
 import { INFORMATION_PATH, LIABILITIES_PATH, OBLIGATIONS_PATH, PAYMENTS_PATH, PENALTIES_PATH } from '../../../../src/main/integrations/hmrc/apis/vat'
+import { writeApiLog } from '../../../../src/main/integrations/hmrc/api-log'
 import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
 import type { HeaderSet, HeaderSetInput } from '../../../../src/main/integrations/hmrc/fph/headers'
 import { HmrcCallError, HmrcClient } from '../../../../src/main/integrations/hmrc/http/client'
 import { HmrcError } from '../../../../src/main/integrations/hmrc/http/errors'
 import type { HmrcRequest } from '../../../../src/main/integrations/hmrc/oauth/authorize'
 import { STALE_HEARTBEAT_MS, getRun, lastGoodSync } from '../../../../src/main/integrations/hmrc/sync/ledger'
+import { reconciliationReport } from '../../../../src/main/integrations/hmrc/sync/report'
 import { FACT_KEYS, vatFingerprint } from '../../../../src/main/integrations/hmrc/sync/facts'
 import { setSetting } from '../../../../src/main/db/settings'
 import {
   BUSY_MESSAGE,
   CLOCK_MESSAGE,
+  CONNECTOR_GONE,
   CONNECTOR_GONE_MESSAGE,
   RECEIPT_MISSING_KIND,
   CLOCK_WARNING,
@@ -181,6 +184,68 @@ describe('the due list', () => {
     expect(plannedCalls(db, 'sandbox', a, now()).map((c) => c.endpoint)).toEqual([OBLIGATIONS_PATH, OBLIGATIONS_PATH])
     clock += 8 * 86_400_000
     expect(plannedCalls(db, 'sandbox', a, now())).toHaveLength(6)
+  })
+
+  it('reads a daily endpoint once a London day, so a client with a liability and points has its obligations read at each look (P8.58c)', async () => {
+    clients = addVatClients(1)
+    const [a] = clients
+    // HMRC holds an outstanding liability and two active penalty points: the ledger and the penalties are daily.
+    // Each call is logged as the HTTP client logs it, so an unchanged answer (no new snapshot) still counts as answered.
+    const owing = async (r: SyncRequest): Promise<SyncResponse> => {
+      calls.push(r)
+      writeApiLog(db, {
+        environment: 'sandbox',
+        requestedAt: now(),
+        runId: r.runId,
+        connectionId,
+        clientId: r.clientId,
+        api: 'vat',
+        apiVersion: '1.0',
+        method: 'GET',
+        pathTemplate: r.endpoint,
+        status: 200,
+        durationMs: 200,
+        attempt: 1,
+        connectionMethod: 'BATCH_PROCESS_DIRECT'
+      })
+      clock += 200
+      if (r.endpoint === LIABILITIES_PATH)
+        return { body: JSON.stringify({ liabilities: [{ taxPeriod: { from: '2026-05-01', to: '2026-07-31' }, type: 'VAT Return Debit Charge', originalAmount: 500, outstandingAmount: 120.5, due: '2026-09-07' }] }) }
+      if (r.endpoint === PENALTIES_PATH) return { body: JSON.stringify({ lateSubmissionPenalty: { summary: { activePenaltyPoints: 2, inactivePenaltyPoints: 0, regimeThreshold: 4 }, details: [] } }) }
+      return answer(r)
+    }
+    await runLook(deps({ fetch: owing }), { trigger: 'startup' })
+    expect(calls).toHaveLength(6)
+    expect(db.prepare('SELECT outstanding_pence AS o FROM vat_liabilities WHERE client_id = ?').get(a)).toEqual({ o: 12050 })
+    expect(db.prepare('SELECT active_points AS p FROM vat_penalties WHERE client_id = ?').get(a)).toEqual({ p: 2 })
+
+    // The next London day: the first look reads the daily three again (the customer information is weekly)…
+    clock = Date.parse('2026-11-10T06:00:00Z')
+    calls = []
+    expect(plannedCalls(db, 'sandbox', a, now()).map((c) => c.endpoint)).toEqual([OBLIGATIONS_PATH, OBLIGATIONS_PATH, LIABILITIES_PATH, PAYMENTS_PATH, PENALTIES_PATH])
+    await runLook(deps({ fetch: owing }), { trigger: 'daily' })
+    expect(calls.map((c) => c.endpoint)).toEqual([OBLIGATIONS_PATH, OBLIGATIONS_PATH, LIABILITIES_PATH, PAYMENTS_PATH, PENALTIES_PATH])
+
+    // …and the look four hours later reads only the obligations pair, as do the day's later looks while the 8 calls allow.
+    clock = Date.parse('2026-11-10T10:00:01Z')
+    calls = []
+    expect(plannedCalls(db, 'sandbox', a, now()).map((c) => c.endpoint)).toEqual([OBLIGATIONS_PATH, OBLIGATIONS_PATH])
+    const r = await runLook(deps({ fetch: owing }), { trigger: 'daily' })
+    expect(r.applied).toEqual([a])
+    expect(calls.map((c) => c.endpoint)).toEqual([OBLIGATIONS_PATH, OBLIGATIONS_PATH])
+    expect(plannedCalls(db, 'sandbox', a, now()).map((c) => c.endpoint)).toEqual([OBLIGATIONS_PATH, OBLIGATIONS_PATH])
+
+    // A London day, not a UTC one: in British Summer Time 23:30 UTC is already the next day, so the daily reads are due again.
+    db.prepare(`UPDATE hmrc_snapshots SET fetched_at = '2027-06-01T12:00:00.000Z', decided_at = '2027-06-01T12:00:00.000Z' WHERE client_id = ?`).run(a)
+    db.prepare(`UPDATE hmrc_api_log SET requested_at = '2027-06-01T12:00:00.000Z' WHERE client_id = ?`).run(a)
+    expect(plannedCalls(db, 'sandbox', a, new Date('2027-06-01T22:59:00Z'))).toHaveLength(2)
+    expect(plannedCalls(db, 'sandbox', a, new Date('2027-06-01T23:30:00Z')).map((c) => c.endpoint)).toEqual([
+      OBLIGATIONS_PATH,
+      OBLIGATIONS_PATH,
+      LIABILITIES_PATH,
+      PAYMENTS_PATH,
+      PENALTIES_PATH
+    ])
   })
 })
 
@@ -783,11 +848,12 @@ describe('HMRC refusing the VAT number (P8.65e; 07 §27.4, §29.9)', () => {
     await runLook(deps({ fetch: refusing('insolvent') }), { trigger: 'startup' })
     expect([relationship(a).state, relationship(b).state]).toEqual(['insolvent', 'insolvent'])
 
-    // A relationship the agent check found unauthorised is not the sync's to change.
+    // A relationship found unauthorised is not read until 7 days after its state's start (P8.65t), so an answer for others leaves it alone.
     const c = addVatClients(1)[0]
     db.prepare("UPDATE hmrc_relationships SET state = 'not_authorised' WHERE client_id = ?").run(c)
     clock += DAY
-    await runLook(deps(), { trigger: 'manual_client', only: [a, b, c] })
+    await runLook(deps(), { trigger: 'manual_client', only: [a, b] })
+    await runLook(deps(), { trigger: 'daily' })
     expect([relationship(a).state, relationship(b).state, relationship(c).state]).toEqual(['ok', 'ok', 'not_authorised'])
   })
 
@@ -975,7 +1041,12 @@ describe('the person named in Gov-Client-User-IDs (P8.65g)', () => {
     const r = await runLook(deps(), { trigger: 'startup' })
     expect(calls).toEqual([])
     expect(r).toMatchObject({ outcome: 'completed', applied: [], putOff: clients })
-    expect(resultsOf(r.runId)).toEqual(clients.map((clientId) => ({ clientId, outcome: 'stopped', errorCode: CONNECTOR_GONE_MESSAGE, calls: 0 })))
+    expect(resultsOf(r.runId)).toEqual(clients.map((clientId) => ({ clientId, outcome: 'stopped', errorCode: CONNECTOR_GONE, calls: 0 })))
+    // The store keeps the code; the report shows the sentence (P8.65u).
+    expect(CONNECTOR_GONE).toBe('CONNECTOR_GONE')
+    expect(reconciliationReport(db, r.runId, now())?.clients.map((c) => ({ errorCode: c.errorCode, message: c.message }))).toEqual(
+      clients.map(() => ({ errorCode: CONNECTOR_GONE, message: CONNECTOR_GONE_MESSAGE }))
+    )
     expect(obligationsOf(clients[0])).toBe(0)
     // Reconnected by a partner, the next look reads them.
     db.prepare('UPDATE hmrc_connections SET connected_by = 1 WHERE id = ?').run(connectionId)

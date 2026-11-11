@@ -33,13 +33,22 @@
  *                       gone, and the window fetched in full when the
  *                       accepted pair (open and the windowed fetch) is there
  *                       (null otherwise, or for a refusal: never remove).
+ *         gone          the obligations HMRC listed before and no longer
+ *                       lists (`gone_since` set) go in the feed's `gone`
+ *                       (left out when there are none), each with
+ *                       `goneSince`, the London day of `gone_since`; never
+ *                       in `obligations`, whose `goneSince` is null. Only so
+ *                       the withdrawn flag can name the day (07 §27.4;
+ *                       P8.59d). Income Tax the same.
  *         stopped       a client not fed now that has rows HMRC made
  *                       (rule `vat.hmrc@…`) gets its last accepted
  *                       obligations with state `stopped` and no window, so
  *                       the rules freeze them (OD-48): nothing deleted.
  *         as at         every feed, stopped or not, carries `asAt`, the
- *                       London day of the client's last good sync in the
- *                       environment (lastGoodSyncs(), one query), or null
+ *                       London day of the client's last accepted sync in the
+ *                       environment (lastAcceptedSyncs(), one query: a look
+ *                       in a run that ended `held` accepted nothing, so it
+ *                       does not count; P8.59f), or null
  *                       when there is none: a day, never a time, so a second
  *                       supply the same day gives the same facts (P8.59b).
  *                       The look in progress counts as one once it has
@@ -77,9 +86,12 @@
  *                            of them differs now it goes back to `off`,
  *                            written and audited, until the next sign-off.
  *                            The environment switch resets it in settings.ts.
- *                            A mode written with no basis (only the shadow
- *                            look's rolled-back savepoint, shadowPlan()) is
- *                            taken as written.
+ *                            A `pilot` or `all` saved with no basis (a
+ *                            restore, a hand edit, an older copy) has nothing
+ *                            checked, so it is treated as changed: back to
+ *                            `off`, written and audited ("no basis"). The
+ *                            shadow look (shadowPlan()) never writes the
+ *                            setting: it works under feedModeFor() instead.
  *       setFeed()            a partner, with the password just entered, moves
  *                            the setting. Moving on (to `pilot` from `off`,
  *                            or to `all`) needs a recorded sign-off
@@ -145,7 +157,7 @@ import { requireRecentReauth, type ReauthContext } from '../../../auth/reauth'
 import type { Db } from '../../../db/connection'
 import type { ItsaObligationsRow, VatObligationsRow } from '../../../db/schema.generated'
 import { getSetting, setSetting } from '../../../db/settings'
-import type { DeadlineFactSource, SuppliedDeadlineFacts } from '../../../records/compliance'
+import { regenerateAllDeadlines, type DeadlineFactSource, type SuppliedDeadlineFacts } from '../../../records/compliance'
 import { conflict, forbidden, invalid } from '../../../ipc/errors'
 import { SEALED } from '../../../records/clients'
 import { decryptField, fingerprintField } from '../../../security/field-crypto'
@@ -155,7 +167,7 @@ import { OBLIGATIONS_PATH } from '../apis/vat'
 import type { HmrcEnvironment } from '../config'
 import { FINGERPRINT_CONTEXT } from '../relationships'
 import { currentEnvironment, feedResetAt, GROUP, isFeedMode, KEYS, storedFeedMode, type FeedMode } from '../settings'
-import { lastGoodSyncs } from './ledger'
+import { lastAcceptedSyncs } from './ledger'
 import { signOffs, type ShadowSignOff } from './shadow'
 import { PARSER_VERSION, type HmrcService } from './store'
 
@@ -197,11 +209,11 @@ const HMRC_MADE_SQL = `(kind = 'vat_return' AND rule GLOB ?) OR (kind IN ('mtd_u
 
 /** Who HMRC feeds now, its resets checked (see the header); `off` when nothing (or nothing valid) is saved. */
 export function feedsDeadlines(db: Db, now: Date = new Date()): FeedMode {
+  if (override !== null && override.db === db) return override.mode
   const mode = storedFeedMode(db)
   if (mode === 'off') return mode
   const basis = storedBasis(db)
-  if (basis === null) return mode
-  const reason = staleReason(basis, feedBasis(db, currentEnvironment(db)))
+  const reason = basis === null ? 'no basis' : staleReason(basis, feedBasis(db, currentEnvironment(db)))
   if (reason === null) return mode
   const reset = (): void => {
     setSetting(db, GROUP, KEYS.feedsDeadlines, 'off')
@@ -226,6 +238,23 @@ export function feedsDeadlines(db: Db, now: Date = new Date()): FeedMode {
   return 'off'
 }
 
+/** The mode the shadow look works under, in place of the saved setting; never written. */
+let override: { db: Db; mode: FeedMode } | null = null
+
+/**
+ * Runs fn as if the feed setting were `mode`, without writing it (the shadow
+ * look, shadowPlan(): the fact source reads this instead of the setting).
+ */
+export function feedModeFor<T>(db: Db, mode: FeedMode, fn: () => T): T {
+  const before = override
+  override = { db, mode }
+  try {
+    return fn()
+  } finally {
+    override = before
+  }
+}
+
 // ── The feed setting (OD-47, P8.63a) ────────────────────────────────────────
 
 /** What the feed setting was moved on under; a change in any of it returns the setting to `off`. */
@@ -237,13 +266,14 @@ export interface FeedBasis {
   rulesVersion: string
 }
 
-export type FeedResetReason = 'environment' | 'arn' | 'parser' | 'rules'
+export type FeedResetReason = 'environment' | 'arn' | 'parser' | 'rules' | 'no basis'
 
 const RESET_WORDS: Readonly<Record<FeedResetReason, string>> = {
   environment: 'the HMRC environment changed',
   arn: 'the agent services account (ARN) changed',
   parser: 'the way HMRC’s answers are read changed',
-  rules: 'the deadline rules changed'
+  rules: 'the deadline rules changed',
+  'no basis': 'it was saved without the sign-off it was moved on under'
 }
 
 /** The basis the setting would be moved on under now. */
@@ -370,6 +400,20 @@ export function previewEnvironmentSwitch(db: Db, o: FeedChangeOptions = {}): { f
   return { frozen: frozenCount(db, { mode: 'off' }, o) }
 }
 
+/**
+ * The rules run again at once for the clients a feed or pilot change touches,
+ * with trigger `feed_setting`, so a plan the breaker holds is recorded under
+ * it, not under the next check or look (07 §27.1, §27.2).
+ */
+function replanFor(db: Db, actor: Actor, now: Date, ids: ReadonlySet<number>): void {
+  if (ids.size > 0) regenerateAllDeadlines(db, { actor, now, trigger: 'feed_setting' }, (row) => ids.has(row.id))
+}
+
+/** The clients with an HMRC relationship in the environment: the ones a move of the feed setting touches. */
+function relatedClients(db: Db, environment: HmrcEnvironment): Set<number> {
+  return new Set((db.prepare('SELECT DISTINCT client_id FROM hmrc_relationships WHERE environment = ?').all(environment) as { client_id: number }[]).map((r) => r.client_id))
+}
+
 const assertPartner = (actor: Actor, ctx: ReauthContext, what: string): void => {
   if (!roleAtLeast(actor.role, 'partner')) throw forbidden(`Only a partner can ${what}.`)
   requireRecentReauth(ctx, what)
@@ -433,6 +477,7 @@ export function setFeed(db: Db, actor: Actor, ctx: ReauthContext, i: { mode: Fee
       },
       i.now
     )
+    replanFor(db, actor, i.now, relatedClients(db, environment))
     return { mode: i.mode, frozen }
   })()
 }
@@ -493,6 +538,7 @@ export function setPilot(
         },
         i.now
       )
+    replanFor(db, actor, i.now, new Set([...toAdd, ...toRemove]))
     return { added: toAdd.length, removed: toRemove.length, frozen }
   })()
 }
@@ -581,7 +627,7 @@ interface RelationshipFacts {
 }
 
 /** A VAT obligation as vatFeeds reads it, its status narrowed to its values. */
-type ObligationRow = Pick<VatObligationsRow, 'client_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on' | 'period_key'> & {
+type ObligationRow = Pick<VatObligationsRow, 'client_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on' | 'period_key' | 'gone_since'> & {
   status: VatObligationsRow['status'] & ('open' | 'fulfilled')
 }
 
@@ -604,8 +650,21 @@ function obligationOf(r: ObligationRow): HmrcObligation {
     due: r.due_date as CivilDate,
     status: r.status,
     received: r.status === 'fulfilled' ? ((r.received_on as CivilDate | null) ?? null) : null,
-    marker: r.period_key === '9999' ? 'final' : r.period_key === '0000' ? 'outside' : null
+    marker: r.period_key === '9999' ? 'final' : r.period_key === '0000' ? 'outside' : null,
+    goneSince: goneDay(r.gone_since)
   }
+}
+
+/** The London day HMRC stopped listing an obligation (`gone_since`, an instant), or null while it lists it (P8.59d). */
+function goneDay(goneSince: string | null): CivilDate | null {
+  return goneSince === null ? null : instantToLondonDate(goneSince)
+}
+
+/** A client's obligations split into the ones HMRC lists and the ones it no longer lists (`gone`, kept only when there are any). */
+function listedAndGone<T extends HmrcObligation>(all: readonly T[]): { obligations: T[]; gone?: T[] } {
+  const obligations = all.filter((o) => o.goneSince === null)
+  const gone = all.filter((o) => o.goneSince !== null)
+  return gone.length > 0 ? { obligations, gone } : { obligations }
 }
 
 /** HMRC's obligations for these clients, as the deadline rules take them, by client id (see the header). */
@@ -640,11 +699,11 @@ interface Ctx {
 }
 
 /**
- * The London day of each client's last good sync of `service` (07 §27.1, *When the feed stops*): one query for them all,
+ * The London day of each client's last accepted sync of `service` (07 §27.1, *When the feed stops*): one query for them all,
  * and one for the look in progress that has accepted the client's obligations, whose result row comes after the plan (P8.65d).
  */
 function asAtDays(c: Ctx, service: HmrcService, endpoint: string): (clientId: number) => CivilDate | null {
-  const synced = lastGoodSyncs(c.db, c.environment, service)
+  const synced = lastAcceptedSyncs(c.db, c.environment, service)
   const looking = new Map(
     (
       c.db
@@ -681,8 +740,8 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
   const obligations = byClient(
     db
       .prepare(
-        `SELECT client_id, period_start, period_end, due_date, status, received_on, period_key FROM vat_obligations
-         WHERE environment = ? AND gone_since IS NULL AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start`
+        `SELECT client_id, period_start, period_end, due_date, status, received_on, period_key, gone_since FROM vat_obligations
+         WHERE environment = ? AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start`
       )
       .all(environment, ids) as ObligationRow[],
     obligationOf
@@ -692,7 +751,8 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
       (r) => r.client_id
     )
   )
-  if (obligations.size === 0 && fedBefore.size === 0) return out
+  // A client whose obligations are all gone counts as one HMRC returned nothing for, as before P8.59d.
+  if (![...obligations.values()].some((l) => l.some((o) => o.goneSince === null)) && fedBefore.size === 0) return out
 
   // The window fetched in full: the accepted windowed fetch, when the accepted open half is there too (store.ts).
   const complete = new Map<number, { from: CivilDate; to: CivilDate }>()
@@ -720,7 +780,7 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
   const asAtOf = asAtDays(c, 'MTD-VAT', OBLIGATIONS_PATH)
 
   for (const clientId of new Set(clientIds)) {
-    const list = obligations.get(clientId) ?? []
+    const list = listedAndGone(obligations.get(clientId) ?? [])
     let feed: HmrcFeed | null = null
     const fp = numbers.get(clientId) ?? null
     if (mode !== 'off' && fp !== null && confirmed[identityKey(environment, clientId)] === fp && filesFor(groups, filers, fp, clientId)) {
@@ -728,9 +788,9 @@ function vatFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcFeed> {
       const rows = (relationships.get(clientId) ?? []).filter((r) => r.identifier_fp === fp && r.identity_confirmed_at !== null && (mode === 'all' || onPilot(clientId, r)))
       const row = rows.find((r) => r.state === 'ok') ?? rows.find((r) => FEED_STATE_OF[r.state] !== undefined)
       const state = row ? FEED_STATE_OF[row.state] : undefined
-      if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, obligations: list, asAt: asAtOf(clientId) }
+      if (state !== undefined) feed = { state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null, ...list, asAt: asAtOf(clientId) }
     }
-    if (feed === null && fedBefore.has(clientId)) feed = { state: 'stopped', complete: null, obligations: list, asAt: asAtOf(clientId) }
+    if (feed === null && fedBefore.has(clientId)) feed = { state: 'stopped', complete: null, ...list, asAt: asAtOf(clientId) }
     if (feed !== null) out.set(clientId, feed)
   }
   return out
@@ -750,7 +810,7 @@ function relationshipsOf(c: Ctx, service: HmrcService): Map<number, Relationship
 }
 
 /** An Income Tax obligation as itsaFeeds reads it, its kind and status narrowed to their values. */
-type ItsaObligationRow = Pick<ItsaObligationsRow, 'client_id' | 'tax_year' | 'business_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on'> & {
+type ItsaObligationRow = Pick<ItsaObligationsRow, 'client_id' | 'tax_year' | 'business_id' | 'period_start' | 'period_end' | 'due_date' | 'received_on' | 'gone_since'> & {
   kind: ItsaObligationsRow['kind'] & ('quarterly' | 'tax_return')
   status: ItsaObligationsRow['status'] & ('open' | 'fulfilled')
 }
@@ -765,7 +825,8 @@ function itsaObligationOf(r: ItsaObligationRow): HmrcItsaObligation {
     end: r.period_end as CivilDate,
     due: r.due_date as CivilDate,
     status: r.status,
-    received: r.status === 'fulfilled' ? ((r.received_on as CivilDate | null) ?? null) : null
+    received: r.status === 'fulfilled' ? ((r.received_on as CivilDate | null) ?? null) : null,
+    goneSince: goneDay(r.gone_since)
   }
 }
 
@@ -796,8 +857,8 @@ function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFe
   const obligations = byClient(
     db
       .prepare(
-        `SELECT client_id, kind, tax_year, business_id, period_start, period_end, due_date, status, received_on FROM itsa_obligations
-         WHERE environment = ? AND gone_since IS NULL AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start, kind, business_id`
+        `SELECT client_id, kind, tax_year, business_id, period_start, period_end, due_date, status, received_on, gone_since FROM itsa_obligations
+         WHERE environment = ? AND client_id IN (${IDS}) ORDER BY client_id, period_end, period_start, kind, business_id`
       )
       .all(environment, ids) as ItsaObligationRow[],
     itsaObligationOf
@@ -849,7 +910,7 @@ function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFe
     if (state === undefined && !fedBefore.has(clientId)) continue
     // An agent type HMRC has not confirmed reads as supporting, as the sync reads it.
     const agentType = (row ?? own.find((r) => r.agent_type !== null))?.agent_type === 'main' ? 'main' : 'supporting'
-    const base = { obligations: obligations.get(clientId) ?? [], statuses: statuses.get(clientId) ?? [], agentType, asAt: asAtOf(clientId) } as const
+    const base = { ...listedAndGone(obligations.get(clientId) ?? []), statuses: statuses.get(clientId) ?? [], agentType, asAt: asAtOf(clientId) } as const
     out.set(clientId, state !== undefined ? { ...base, state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null } : { ...base, state: 'stopped', complete: null })
   }
   return out
@@ -857,7 +918,8 @@ function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFe
 
 /** HMRC's obligations, as a source of facts for compliance's deadline rules. */
 export function hmrcFactSource(o: Pick<FactOptions, 'packaged'> = {}): DeadlineFactSource {
-  return { id: HMRC_FACT_SOURCE_ID, supply: (db, clientIds, today) => hmrcDeadlineFacts(db, clientIds, today, { packaged: o.packaged }) }
+  // The parser version goes with the source, so the six-hourly check after an upgrade runs as `parser_upgrade` (07 §27.1).
+  return { id: HMRC_FACT_SOURCE_ID, version: PARSER_VERSION, supply: (db, clientIds, today) => hmrcDeadlineFacts(db, clientIds, today, { packaged: o.packaged }) }
 }
 
 export const HMRC_FACT_SOURCE: DeadlineFactSource = hmrcFactSource()
@@ -873,12 +935,34 @@ export interface ReviewResult {
   shared: number
   groupMembers: number
   changed: number
+  /**
+   * The live clients whose shared or group state changed in this review (a
+   * `vat_number_shared` or `vat_group_member` issue raised or resolved), in
+   * id order, the client left out by `without` excepted: their deadlines
+   * are re-planned by the caller at once, not at the next six-hourly check
+   * (07 §27.1, §28; P8.59g).
+   */
+  replan: number[]
+}
+
+/** Each client's open shared or group issue, by its key's prefix. */
+function identityStates(db: Db): Map<number, 'shared' | 'group'> {
+  const rows = db
+    .prepare("SELECT dedupe_key FROM data_issues WHERE (dedupe_key LIKE 'hmrc-identity:shared:%' OR dedupe_key LIKE 'hmrc-identity:group:%') AND status IN ('open', 'in_progress')")
+    .all() as Array<{ dedupe_key: string }>
+  const out = new Map<number, 'shared' | 'group'>()
+  for (const { dedupe_key } of rows) {
+    const m = /^hmrc-identity:(shared|group):(\d+)$/.exec(dedupe_key)
+    if (m) out.set(Number(m[2]), m[1] as 'shared' | 'group')
+  }
+  return out
 }
 
 /** Raises and resolves the identity issues (see the header); inside the caller's transaction, if any. */
 export function reviewHmrcIdentities(db: Db, now: Date, o: ReviewOptions = {}): ReviewResult {
   const run = (): ReviewResult => {
-    const result: ReviewResult = { shared: 0, groupMembers: 0, changed: 0 }
+    const result: ReviewResult = { shared: 0, groupMembers: 0, changed: 0, replan: [] }
+    const before = identityStates(db)
     const groups = liveByFingerprint(db, o.without ?? null)
     const filers = readMap<number>(db, FACT_KEYS.vatFilers)
     const sharedKeys = new Set<string>()
@@ -932,6 +1016,10 @@ export function reviewHmrcIdentities(db: Db, now: Date, o: ReviewOptions = {}): 
     }
     resolveIssuesNotIn(db, 'hmrc-identity:shared:', sharedKeys, now)
     resolveIssuesNotIn(db, 'hmrc-identity:group:', groupKeys, now)
+    const after = identityStates(db)
+    result.replan = [...new Set([...before.keys(), ...after.keys()])]
+      .filter((id) => id !== o.without && before.get(id) !== after.get(id))
+      .sort((a, b) => a - b)
 
     // A VAT number that is no longer the one confirmed: the rows HMRC made under the old one, for a person to check.
     const confirmed = readMap<string>(db, FACT_KEYS.identities)

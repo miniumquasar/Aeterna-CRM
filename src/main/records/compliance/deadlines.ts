@@ -124,7 +124,7 @@ import type { Db } from '../../db/connection'
 import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
-import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, clientFactsRow, deadlineFacts, loadFacts, type ClientFacts, type ClientFactsRow } from './facts'
+import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, checkTriggerFor, clientFactsRow, deadlineFacts, loadFacts, type ClientFacts, type ClientFactsRow } from './facts'
 
 /** New deadlines are added when due no more than CREATE_LOOKBACK_DAYS ago; under rule (a), when due within CREATE_HORIZON_DAYS ahead (the plan's rules). */
 export { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'
@@ -1276,11 +1276,13 @@ export function afterDeadlineClosed(db: Db, clientId: number, ctx: ClosedContext
 export function regenerateAllDeadlines(db: Db, ctx: ChangeContext, onlyFor?: (row: ClientFactsRow) => boolean): RecheckDeadlinesResult {
   return db.transaction((): RecheckDeadlinesResult => {
     const rows = (db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${liveClientsSql('c')} ORDER BY c.id`).all() as ClientFactsRow[]).filter((r) => !onlyFor || onlyFor(r))
+    // The check itself (no trigger given) runs as a rules bump or a parser upgrade when either changed since the last one (07 §27.1).
+    const trigger: DeadlineTrigger = ctx.trigger ?? (onlyFor ? null : checkTriggerFor(db)) ?? 'six_hourly_check'
     const facts = loadFacts(db, rows, ctx.now)
     const total: RecheckDeadlinesResult = { clients: rows.length, added: 0, removed: 0, updated: 0 }
     const reversioned = { rows: 0, clients: 0 }
     for (const row of rows) {
-      const r = applyFacts(db, facts.get(row.id)!, { ...ctx, trigger: ctx.trigger ?? 'six_hourly_check' })
+      const r = applyFacts(db, facts.get(row.id)!, { ...ctx, trigger })
       total.added += r.added
       total.removed += r.removed
       total.updated += r.updated + r.closedByRegister
@@ -1302,7 +1304,8 @@ export function recheckDeadlines(db: Db, actor: Actor, req: { clientId?: number 
     return { clients: 1, added: r.added, removed: r.removed, updated: r.updated + r.closedByRegister }
   }
   requireRole(actor, 'manager', 'work out every client’s deadlines again')
-  return regenerateAllDeadlines(db, { actor, now })
+  // A person's recheck runs as the check does, but leaves noticing a rules bump or parser upgrade to the background check itself.
+  return regenerateAllDeadlines(db, { actor, now, trigger: 'six_hourly_check' })
 }
 
 /**

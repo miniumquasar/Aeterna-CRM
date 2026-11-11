@@ -76,7 +76,8 @@ import { NOTE_MAX } from '@main/integrations/hmrc/sync/shadow'
 import { raiseIssue } from '@main/access/issues'
 import { clientSecret, currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
-import { configureHmrcHandlers, ITSA_IN_YEAR_DISCLAIMER, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
+import { startJobs, stopJobs } from '@main/jobs'
+import { configureHmrcHandlers, hmrcSyncSchedule, ITSA_IN_YEAR_DISCLAIMER, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
 import { SEALED } from '@main/records/clients'
 import { encryptField } from '@main/security/field-crypto'
 import { isReadOnly } from '@main/licence/gate'
@@ -86,6 +87,8 @@ import { actorFor, addClient, createTestDb, TEST_PASSWORD } from '../../../helpe
 import { createTestIpc, type TestIpc } from '../../../helpers/ipc'
 import { clock, makeService, vendor, type Clock, type Vendor } from '../../licence/helpers'
 import { issueHmrcSecret } from '../../../../tools/licence-generator/issue'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const ARN = 'XARN1234567'
 const SCOPES = ['read:vat', 'write:vat', 'hello']
@@ -1399,6 +1402,24 @@ describe('the hmrcVat and hmrcPay channels while read-only (07 §30.7, OD-37)', 
   })
 })
 
+describe('the running sync schedule reads Pay now journeys left in progress (P8.60ca; 07 §25.1, §26.4)', () => {
+  it('records HMRC’s status of a journey whose tab was closed', async () => {
+    const k = vatPractice(null)
+    startJobs({ db: k.db, log: k.ipc.log, now: () => k.clock.now, emit: () => undefined })
+    try {
+      const s = hmrcSyncSchedule()
+      expect(s).not.toBeNull()
+      await s?.tick()
+    } finally {
+      stopJobs()
+    }
+    const row = k.db.prepare('SELECT status, status_checked_at FROM hmrc_payment_journeys WHERE id = ?').get(k.journeyId) as { status: string; status_checked_at: string | null }
+    // The job's schedule keeps the wall clock; what matters is that HMRC was asked and its answer recorded.
+    expect(row.status).toBe('InProgress')
+    expect(row.status_checked_at).not.toBeNull()
+  })
+})
+
 describe('what the hmrcVat and hmrcPay channels give back (07 §26.6, §30.2)', () => {
   /** What must never come back: the tokens, the secret, the period key and HMRC's payment page. */
   const WITHHELD: Array<[string, string]> = [
@@ -1500,14 +1521,32 @@ describe('HMRC’s deadline fact source, registered with the handlers (P8.59a; 0
   it('feeds a confirmed client’s obligations to the deadline rules in a development build', async () => {
     const k = practice({ development: true })
     setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    setSetting(k.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(k.db, savedFeedEnvironment(k.db)))
     const alder = await fedClient(k, 'Alder Bakeries Ltd')
     work(k.db, alder, k.clock.now)
     expect(hmrcRows(k.db, alder)).toEqual(['2026-09-30'])
   })
 
+  it('gives the client’s VAT section the feed’s stopped state, with why and since when (P8.59ha; 07 §30.2, OD-48)', async () => {
+    const k = practice({ development: true })
+    setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    setSetting(k.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(k.db, savedFeedEnvironment(k.db)))
+    const alder = await fedClient(k, 'Alder Bakeries Ltd')
+    const { id: birch } = await k.ipc.ok('clients.quickAdd', { name: 'Birch Joinery Ltd', type: 'company', assignedToId: null })
+    work(k.db, alder, k.clock.now)
+    const live = { stopped: false, why: null, since: null }
+    expect((await k.ipc.ok('hmrcVat.client', { clientId: alder })).feed).toEqual(live)
+    setSetting(k.db, 'hmrc', 'feeds_deadlines', 'off')
+    const stopped = (await k.ipc.ok('hmrcVat.client', { clientId: alder })).feed
+    expect(stopped).toMatchObject({ stopped: true, since: null })
+    expect(stopped.why).toMatch(/switched off in Settings → HMRC/)
+    expect((await k.ipc.ok('hmrcVat.client', { clientId: birch })).feed).toEqual(live)
+  })
+
   it('never feeds the sandbox’s obligations in a packaged build', async () => {
     const k = practice()
     setSetting(k.db, 'hmrc', 'feeds_deadlines', 'all')
+    setSetting(k.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(k.db, savedFeedEnvironment(k.db)))
     const alder = await fedClient(k, 'Alder Bakeries Ltd')
     work(k.db, alder, k.clock.now)
     expect(hmrcRows(k.db, alder)).toEqual([])

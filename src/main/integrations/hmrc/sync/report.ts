@@ -35,7 +35,9 @@
  *       within the slot's ±10 days is a violation unless a local filed row
  *       is still inside HMRC's filing grace (filingGraceEnds()), an open
  *       data issue is on one of the rows or on the period, or a plan
- *       problem explains the client's VAT returns; those are listed as
+ *       problem names the client's VAT returns (the planner's, or HMRC's
+ *       `vat_stagger_conflict` or `vat_service_off`, read once per client
+ *       whether or not a period is missing, P8.64d); those are listed as
  *       explained. An HMRC-open obligation whose slot row is historic is a
  *       violation whatever explains it.
  *
@@ -60,8 +62,10 @@ import { filingGraceEnds, HMRC_HISTORY_MONTHS, isRetired, matchSlots, SLOT_DAYS,
 import type { HmrcFeed, HmrcFeedState, HmrcObligation } from '@shared/domain/deadlines'
 import type { Db } from '../../../db/connection'
 import type { DeadlinesRow, HmrcSyncClientResultsRow } from '../../../db/schema.generated'
-import { deadlineCoverage, hmrcIssuePrefix, type CoverageLine, type CoverageOrigin, type DeadlineCoverage } from '../../../records/compliance'
+import { deadlineCoverage, hmrcIssuePrefix, planProblemKinds, type CoverageLine, type CoverageOrigin, type DeadlineCoverage } from '../../../records/compliance'
+import type { VatStagger } from '@shared/contracts/clients'
 import type { HmrcEnvironment } from '../config'
+import { hmrcSuggestions, type SuggestionFacts } from '../preview'
 import { currentEnvironment } from '../settings'
 import { hmrcDeadlineFacts, type FactOptions } from './facts'
 import { getRun, noSteps, SYNC_TRIGGERS, type ClientOutcome, type DiffEntry, type RunOutcome, type StepCounts, type StopReason } from './ledger'
@@ -183,14 +187,52 @@ function vatFeeds(db: Db, today: CivilDate, o: FactOptions): Map<number, HmrcFee
   return out
 }
 
-/** The plan problems' reason for a client's VAT returns, by client id, from coverage's lines. */
-function vatPlanReasons(coverage: DeadlineCoverage): Map<number, string> {
-  const out = new Map<number, string>()
-  for (const line of coverage.lines) if (line.kind === 'vat_return' && line.reason) out.set(line.clientId, line.reason)
+/** A client's VAT facts as HMRC's suggestions read them for a plan problem. */
+interface VatRecordRow {
+  id: number
+  vat_stagger: VatStagger | null
+  vat_service: number
+  vat_ends_on: CivilDate | null
+}
+
+/**
+ * The fed clients whose VAT returns a plan problem names, read once per
+ * client: the planner's (deadlinePlanProblems(), through planProblemKinds())
+ * for `vat_return`, or HMRC's (`vat_stagger_conflict`, `vat_service_off`:
+ * hmrcSuggestions() over the feed's periods and the record), whether or not
+ * a latest or next period is missing.
+ */
+function vatPlanProblems(db: Db, now: Date, feeds: ReadonlyMap<number, HmrcFeed>): Set<number> {
+  const today = todayInLondon(now)
+  const ids = [...feeds.keys()]
+  const out = new Set<number>()
+  if (ids.length === 0) return out
+  for (const [clientId, kinds] of planProblemKinds(db, ids, now)) if (kinds.has('vat_return')) out.add(clientId)
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.vat_stagger,
+              EXISTS (SELECT 1 FROM client_services s WHERE s.client_id = c.id AND s.service = 'vat' AND s.active = 1 AND (s.ends_on IS NULL OR s.ends_on >= ?)) AS vat_service,
+              (SELECT s.ends_on FROM client_services s WHERE s.client_id = c.id AND s.service = 'vat' AND s.active = 1 AND (s.ends_on IS NULL OR s.ends_on >= ?) ORDER BY s.id LIMIT 1) AS vat_ends_on
+       FROM clients c WHERE c.id IN (${IDS})`
+    )
+    .all(today, today, JSON.stringify(ids)) as VatRecordRow[]
+  for (const r of rows) {
+    if (out.has(r.id)) continue
+    const facts: SuggestionFacts = {
+      record: { vatStagger: r.vat_stagger, vatScheme: null, vatRegisteredOn: null, mtdVat: true },
+      vatService: r.vat_service === 1,
+      vatServiceEndsOn: r.vat_ends_on,
+      mtdIncomeTax: null,
+      obligations: feeds.get(r.id)!.obligations,
+      info: null,
+      itsa: []
+    }
+    if (hmrcSuggestions(facts, today).some((x) => x.problem !== null)) out.add(r.id)
+  }
   return out
 }
 
-function invariantOver(db: Db, now: Date, feeds: ReadonlyMap<number, HmrcFeed>, planReasons: ReadonlyMap<number, string>): VatInvariant {
+function invariantOver(db: Db, now: Date, feeds: ReadonlyMap<number, HmrcFeed>, planProblems: ReadonlySet<number>): VatInvariant {
   const today = todayInLondon(now)
   const historyStart = addMonths(today, -HMRC_HISTORY_MONTHS)
   const out: VatInvariant = { today, historyStart, clientsChecked: 0, obligationsChecked: 0, violations: [], explained: [] }
@@ -244,7 +286,7 @@ function invariantOver(db: Db, now: Date, feeds: ReadonlyMap<number, HmrcFeed>, 
         out.violations.push(finding)
         return
       }
-      const because = explanation(o, s, deadlineIds, issues, hmrcIssuePrefix(clientId), planReasons.has(clientId), today, problem)
+      const because = explanation(o, s, deadlineIds, issues, hmrcIssuePrefix(clientId), planProblems.has(clientId), today, problem)
       if (because) out.explained.push({ ...finding, because })
       else out.violations.push(finding)
     })
@@ -274,7 +316,8 @@ function explanation(
 /** The invariant of 07 §29.5 over every fed client, as the database stands (see the header). Reads only. */
 export function vatInvariant(db: Db, now: Date = new Date(), o: FactOptions = {}): VatInvariant {
   const today = todayInLondon(now)
-  return invariantOver(db, now, vatFeeds(db, today, o), vatPlanReasons(deadlineCoverage(db, now)))
+  const feeds = vatFeeds(db, today, o)
+  return invariantOver(db, now, feeds, vatPlanProblems(db, now, feeds))
 }
 
 // ── Coverage (07 §29.7) ─────────────────────────────────────────────────────
@@ -339,11 +382,24 @@ export function hmrcCoverage(db: Db, now: Date = new Date(), o: FactOptions = {}
 
 // ── The report (07 §29.5, §29.8) ────────────────────────────────────────────
 
+/** The store's code on a `stopped` result whose connection's person has gone (P8.65g, P8.65u): no call goes without a person in `Gov-Client-User-IDs`. */
+export const CONNECTOR_GONE = 'CONNECTOR_GONE'
+/** What a person reads for `CONNECTOR_GONE`. */
+export const CONNECTOR_GONE_MESSAGE = 'The person who connected to HMRC is no longer a user here: a partner reconnects'
+const STORE_CODE_MESSAGES: Readonly<Record<string, string>> = Object.freeze({ [CONNECTOR_GONE]: CONNECTOR_GONE_MESSAGE })
+
+/** The sentence for one of the store's own codes on a client result, or null for HMRC's codes (shown as they are). */
+export function clientResultMessage(errorCode: string | null): string | null {
+  return errorCode !== null && Object.hasOwn(STORE_CODE_MESSAGES, errorCode) ? STORE_CODE_MESSAGES[errorCode] : null
+}
+
 export interface ClientReport {
   clientId: number
   service: HmrcService
   outcome: ClientOutcome
   errorCode: string | null
+  /** The sentence for the store's own code (`CONNECTOR_GONE`), null otherwise. */
+  message: string | null
   calls: number
   obligationsSeen: number
   counts: StepCounts
@@ -445,7 +501,7 @@ export function reconciliationReport(db: Db, runId: number | null, now: Date = n
   ).map((r) => {
     const counts = noSteps()
     for (const k of STEP_KEYS) counts[k] = r[k]
-    return { clientId: r.client_id, service: r.service, outcome: r.outcome, errorCode: r.error_code, calls: r.calls, obligationsSeen: r.obligations_seen, counts, diff: diffOf(r.diff) }
+    return { clientId: r.client_id, service: r.service, outcome: r.outcome, errorCode: r.error_code, message: clientResultMessage(r.error_code), calls: r.calls, obligationsSeen: r.obligations_seen, counts, diff: diffOf(r.diff) }
   })
   const counts = noSteps()
   for (const k of STEP_KEYS) counts[k] = run[k]
@@ -458,7 +514,7 @@ export function reconciliationReport(db: Db, runId: number | null, now: Date = n
 
   const today = todayInLondon(now)
   const feeds = vatFeeds(db, today, o)
-  const invariant = invariantOver(db, now, feeds, vatPlanReasons(deadlineCoverage(db, now)))
+  const invariant = invariantOver(db, now, feeds, vatPlanProblems(db, now, feeds))
   const needALook = new Set(clients.filter((c) => c.outcome === 'failed' || c.counts.flagged > 0 || c.counts.held > 0).map((c) => c.clientId)).size
   const synced = new Set(clients.filter((c) => SYNCED.has(c.outcome)).map((c) => c.clientId)).size
   return {

@@ -42,6 +42,8 @@ import { todayInLondon } from '@shared/domain/dates'
 import { clearDeadlineFactSources, heldIssueKey, regenerateAllDeadlines } from '@main/records/compliance'
 import { clientDeadlines } from '@main/records/compliance/deadlines'
 import { partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 // ── The fixtures ────────────────────────────────────────────────────────────
 
@@ -250,6 +252,11 @@ const relationshipState = (clientId: number): { state: string; feed: string | un
   state: (p.db.prepare("SELECT state FROM hmrc_relationships WHERE client_id = ? AND service = 'MTD-VAT'").get(clientId) as { state: string }).state,
   feed: hmrcDeadlineFacts(p.db, [clientId], todayInLondon(now()), { packaged: false }).get(clientId)?.hmrc?.vat?.state
 })
+/** Every one of the client's `MTD-VAT` relationship states, and the feed state the fact source gives the planner (P8.65t). */
+const relationshipStates = (clientId: number): { states: string[]; feed: string | undefined } => ({
+  states: (p.db.prepare("SELECT state FROM hmrc_relationships WHERE client_id = ? AND service = 'MTD-VAT' ORDER BY connection_id").all(clientId) as Array<{ state: string }>).map((r) => r.state),
+  feed: hmrcDeadlineFacts(p.db, [clientId], todayInLondon(now()), { packaged: false }).get(clientId)?.hmrc?.vat?.state
+})
 /** Everything a look can write that a person sees: the deadlines, the data issues, the audit log, the notifications and HMRC's obligations; and the relationships' states. */
 const state = (): string =>
   JSON.stringify([
@@ -288,6 +295,7 @@ beforeEach(() => {
   probe = { status: 200, body: { message: 'Hello User' } }
   at('2018-07-25')
   connections = [connect('XARN1234567')]
+  setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
 })
 afterEach(() => {
   clearDeadlineFactSources()
@@ -375,7 +383,9 @@ describe('the scenario matrix (07 §29.9)', () => {
     }
     expect(relationshipState(id)).toEqual({ state: 'ok', feed: 'ok' })
 
-    expect(resultOf(r.runId, id)?.outcome).toBe('applied')
+    // A client with a step its own breaker held is `held`, otherwise `applied` (P8.65v).
+    const heldSteps = issues.some((k) => k.startsWith(`hmrc:${id}:held:`))
+    expect(resultOf(r.runId, id)?.outcome).toBe(heldSteps ? 'held' : 'applied')
     // Every count from the fixture: each obligation stored once, and each one exactly one row keyed by HMRC's end:
     // filed on HMRC's received date (the row the rules had there is closed, keeping its rule), or open as HMRC has it.
     expect(obligationsStored(id)).toBe(list.length)
@@ -550,6 +560,8 @@ describe('the synthetic cases (07 §29.9)', () => {
   it('403 under one connection and 200 under another: the refused client is skipped, the other applied', async () => {
     at(Q2.clock!)
     connections.push(connect('XARN7654321'))
+    // The second ARN joins the basis the setting was moved on under, as a fresh sign-off would.
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
     const [first, second] = connections
     const refusedUnderFirst: Hmrc = (ask) => (ask.connectionId === first ? OTHER.NOT_AUTHORISED : replay(Q2)(ask))
     const a = await vatClient({ vrn: VRN(1), stagger: '1', hmrc: refusedUnderFirst, connectionId: first })
@@ -562,8 +574,93 @@ describe('the synthetic cases (07 §29.9)', () => {
     expect(resultOf(r.runId, b)?.outcome).toBe('applied')
     expect(vatRows(a)).toEqual(before)
     expect(vatRows(b).filter(isHmrc)).toHaveLength(listOf(Q2).length)
+    // Its only connection refused it: not authorised, kept as the state (P8.65t).
+    expect(relationshipState(a).state).toBe('not_authorised')
+    expect(relationshipState(b).state).toBe('ok')
     await again(a, 'failed')
     await again(b)
+  })
+
+  /** A second connection, in the basis the feed setting was moved on under, as a fresh sign-off would. */
+  const secondConnection = (): [number, number] => {
+    connections.push(connect('XARN7654321'))
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
+    return [connections[0], connections[1]]
+  }
+  /** The client's relationship under another connection too. */
+  const alsoUnder = (clientId: number, vrn: string, connectionId: number): void => {
+    const t = now().toISOString()
+    p.db
+      .prepare(
+        `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at) VALUES ('sandbox', ?, 'MTD-VAT', ?, ?, 'ok', ?, ?, ?)`
+      )
+      .run(clientId, connectionId, vatFingerprint(vrn), t, t, t)
+    confirmHmrcIdentity(p.db, partner, { environment: 'sandbox', clientId, now: now() })
+  }
+  const statesOf = (clientId: number): Array<{ connection_id: number; state: string; state_since: string }> =>
+    p.db.prepare("SELECT connection_id, state, state_since FROM hmrc_relationships WHERE client_id = ? AND service = 'MTD-VAT' ORDER BY connection_id").all(clientId) as Array<{
+      connection_id: number
+      state: string
+      state_since: string
+    }>
+
+  it('403 then 200 on one client: the sync asks again under its next connection, and applies that answer (P8.65t)', async () => {
+    at(Q2.clock!)
+    const [first, second] = secondConnection()
+    const refusedUnderFirst: Hmrc = (ask) => (ask.connectionId === first ? OTHER.NOT_AUTHORISED : replay(Q2)(ask))
+    const id = await vatClient({ vrn: VRN(1), stagger: '1', hmrc: refusedUnderFirst, connectionId: first })
+    alsoUnder(id, VRN(1), second)
+    await book()
+    const r = await look({ trigger: 'startup' })
+    expect(r.outcome).toBe('completed')
+    expect(resultOf(r.runId, id)?.outcome).toBe('applied')
+    expect(vatRows(id).filter(isHmrc)).toHaveLength(listOf(Q2).length)
+    expect(statesOf(id).map((x) => [x.connection_id, x.state])).toEqual([
+      [first, 'not_authorised'],
+      [second, 'ok']
+    ])
+    // One refusal, then every obligations call under the second connection answered.
+    const asked = seen.filter((x) => x.vrn === VRN(1) && x.path.endsWith('/obligations')).map((x) => x.status)
+    expect(asked[0]).toBe(403)
+    expect(asked.slice(1).length).toBeGreaterThan(0)
+    expect(asked.slice(1).every((s) => s === 200)).toBe(true)
+    // The next day's look (the day's calls spent) reads it under the connection that answered first, and changes nothing.
+    clock += 86_400_000
+    seen = []
+    await look({ trigger: 'manual_client', only: [id] })
+    expect(seen.filter((x) => x.vrn === VRN(1) && x.status === 403)).toEqual([])
+    await again(id)
+  })
+
+  it('403 under every connection: every relationship is not authorised, the feed freezes, and the client is read again 7 days after (P8.65t)', async () => {
+    at(Q2.clock!)
+    const [first, second] = secondConnection()
+    let refuse = false
+    const hmrc: Hmrc = (ask) => (refuse ? OTHER.NOT_AUTHORISED : replay(Q2)(ask))
+    const id = await vatClient({ vrn: VRN(1), stagger: '1', hmrc, connectionId: first })
+    alsoUnder(id, VRN(1), second)
+    await book()
+    await look({ trigger: 'startup', firstLook: true })
+    const before = vatRows(id)
+    expect(relationshipStates(id)).toEqual({ states: ['ok', 'ok'], feed: 'ok' })
+
+    refuse = true
+    clock += 86_400_000
+    const r = await look({ trigger: 'manual_client', only: [id] })
+    expect(resultOf(r.runId, id)).toEqual({ outcome: 'failed', error_code: 'CLIENT_OR_AGENT_NOT_AUTHORISED' })
+    expect(seen.filter((x) => x.vrn === VRN(1) && x.status === 403)).toHaveLength(2)
+    expect(relationshipStates(id)).toEqual({ states: ['not_authorised', 'not_authorised'], feed: 'not_authorised' })
+    expect(vatRows(id)).toEqual(before)
+    const since = statesOf(id).map((x) => x.state_since)
+    // The same refusal again keeps the state and its start.
+    await again(id, 'failed')
+    expect(statesOf(id).map((x) => x.state_since)).toEqual(since)
+
+    // Not due at the looks of the week after; due once 7 days have passed since the state's start.
+    clock += 6 * 86_400_000
+    expect(dueClients(p.db, 'sandbox', now()).some((c) => c.clientId === id)).toBe(false)
+    clock += 86_400_000
+    expect(dueClients(p.db, 'sandbox', now()).find((c) => c.clientId === id)).toMatchObject({ connectionId: first, alternates: [{ connectionId: second }] })
   })
 
   it('429: tried five times, the client is skipped and stays due; the others are applied', async () => {
@@ -606,7 +703,9 @@ describe('the synthetic cases (07 §29.9)', () => {
     await book()
     const before = vatRows(id)
     const r = await look({ trigger: 'startup' })
-    expect(resultOf(r.runId, id)?.outcome).toBe('applied')
+    // A row the rules had after it waits for a partner, so the client is `held` (P8.65v).
+    const waits = openIssues(id).some((k) => k.startsWith(`hmrc:${id}:held:`))
+    expect(resultOf(r.runId, id)?.outcome).toBe(waits ? 'held' : 'applied')
     const final = listOf(f).find((o) => o.periodKey === '9999')!
     const rows = vatRows(id)
     expect(rows.find((d) => d.period_end === final.end)).toMatchObject({ status: 'open', due_date: final.due, rule: expect.stringMatching(/^vat\.hmrc@/), basis: expect.stringMatching(/^Final VAT return/) })

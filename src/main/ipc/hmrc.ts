@@ -291,7 +291,7 @@ import { HMRC_AFTER_FILING_LISTENER, HMRC_SYNC_JOB, HmrcRefreshTooSoon, HmrcSync
 import { hmrcSyncFetch, ITSA_READ_STATES, leaseGuard, runLook, type LookResult } from '../integrations/hmrc/sync/service'
 import { incomeTaxAvailableIn } from '../integrations/hmrc/apis/itsa/individual-details'
 import { emit } from '../events'
-import { pilotClients, previewFeedChange, readFeedSetting, setFeed, setPilot, signOffsThatCount, type FactOptions } from '../integrations/hmrc/sync/facts'
+import { feedsDeadlines, hmrcDeadlineFacts, pilotClients, previewEnvironmentSwitch, previewFeedChange, readFeedSetting, setFeed, setPilot, signOffsThatCount, type FactOptions } from '../integrations/hmrc/sync/facts'
 import {
   acceptHeld,
   heldChanges,
@@ -1010,6 +1010,23 @@ function returnInfos(db: Db, rows: StoredVatReturn[]): HmrcVatReturnInfo[] {
   return rows.map((r) => vatReturnInfo(db, r, periods.get(r.obligationId)))
 }
 
+/**
+ * The client's VAT feed, as the deadline rules see it (07 §30.2 *HMRC, stale*, OD-48): frozen when stopped or not
+ * authorised, with why and the day of its last good sync. Read under the app's fact options, as the rules read it.
+ */
+function vatFeedState(db: Db, client: number, today: CivilDate, now: Date): HmrcClientVat['feed'] {
+  const o = factOptions(now)
+  const feed = hmrcDeadlineFacts(db, [client], today, o).get(client)?.hmrc?.vat
+  if (!feed || (feed.state !== 'stopped' && feed.state !== 'not_authorised')) return { stopped: false, why: null, since: null }
+  const why =
+    feed.state === 'not_authorised'
+      ? 'The practice isn’t authorised at HMRC for this client’s VAT.'
+      : feedsDeadlines(db, now) === 'off'
+        ? 'HMRC’s feed of the deadlines is switched off in Settings → HMRC.'
+        : 'HMRC no longer feeds this client: its VAT number changed, its identity isn’t confirmed, or it left the pilot list.'
+  return { stopped: true, why, since: feed.asAt ?? null }
+}
+
 /** The client's VAT section, field by field from the record: never a period key. */
 function clientVat(db: Db, actor: Actor, environment: HmrcEnvironment, client: number, now: Date): HmrcClientVat {
   const today = todayInLondon(now)
@@ -1038,6 +1055,7 @@ function clientVat(db: Db, actor: Actor, environment: HmrcEnvironment, client: n
     clientId: client,
     vatNumber: vatNumberOf(db, client),
     connected: listConnections(db, environment).some((c) => c.status === 'connected'),
+    feed: vatFeedState(db, client, today, now),
     obligations: obligations.map((o) => ({
       id: o.id,
       periodStart: o.period_start,
@@ -1509,6 +1527,8 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
     readOnly: isReadOnly,
     now,
     log,
+    // Each scheduled look also reads the Pay now journeys left in progress (P8.60c, P8.60ca; 07 §25.1, §26.4).
+    payments: (d, environment) => payDeps(d, environment, now),
     look:
       wiring.syncLook ??
       ((d, environment, input) =>
@@ -1697,7 +1717,8 @@ function syncStatus(db: Db, actor: Actor, now: Date): HmrcSyncStatus {
       pilot: feed.pilot.map(ref),
       resetAt: feed.resetAt,
       frozenIf: {
-        off: previewFeedChange(db, 'off', o).frozen,
+        // Moving to off freezes the same rows as a switch of environment (every feed stops), so Settings → HMRC shows this count before either.
+        off: previewEnvironmentSwitch(db, o).frozen,
         pilot: previewFeedChange(db, 'pilot', o).frozen,
         all: previewFeedChange(db, 'all', o).frozen
       }

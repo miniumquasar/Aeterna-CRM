@@ -8,16 +8,35 @@
  * HMRC-sourced figure is shown "as at" a time: the report's at the time the
  * look finished, the coverage's at the time it was read. It works out which
  * clients miss a latest or next period, and opens a client's deadlines from
- * the link. Managers and partners; main enforces the roles. ReportView.tsx
- * draws what this returns.
+ * the link. Beside the status line, managers and partners may ask HMRC about
+ * every client due now (`hmrcSync.syncNow`, 07 §30.1, §27.5): the button is
+ * off while a look runs, shows `hmrcSync.progressed`, says a refusal in a
+ * toast and re-reads the report, coverage and status after. Managers and
+ * partners; main enforces the roles. ReportView.tsx draws what this returns.
  *
  *   const r = useHmrcReport()
  *   if (r.state === 'ready' && r.missing.length > 0) r.openClient(r.missing[0].client.id)
  */
 import type { HmrcClientRef, HmrcCoverageLineInfo, HmrcSyncCounts, HmrcSyncCoverage, HmrcSyncReportInfo } from '@shared/contracts/hmrc'
 import { DEADLINE_KIND_INFO, type DeadlineKind } from '@shared/domain/deadlines'
-import { useApiQuery } from '@renderer/lib/api'
+import { useState } from 'react'
+import { roleAtLeast } from '@shared/domain/roles'
+import { toast } from '@renderer/components/ui'
+import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
+import { useActor } from '@renderer/stores/session'
+
+/** What a sync-now changes: re-read after it. */
+export const SYNC_NOW_INVALIDATES = ['hmrcSync.report', 'hmrcSync.coverage', 'hmrcSync.status', 'hmrcSync.shadowDiff', 'hmrcSync.held', 'hmrcConnection.status'] as const
+
+/** Sync every client now (07 §30.1): managers and partners only. */
+export interface HmrcSyncNow {
+  /** A look is running (asked here, or by the schedule). */
+  running: boolean
+  /** How far the running look has got, when main has said. */
+  progress: { done: number; total: number } | null
+  run: () => void
+}
 
 /** The run's counts in the order the report names them (07 §29.5). */
 export const HMRC_COUNT_LABELS: ReadonlyArray<{ key: keyof HmrcSyncCounts; label: string }> = [
@@ -66,6 +85,8 @@ export interface HmrcReportReady {
   refresh: () => void
   /** Opens the client's deadlines. */
   openClient: (clientId: number) => void
+  /** Null for staff: they don't see the button. */
+  syncNow: HmrcSyncNow | null
 }
 
 export type HmrcReportState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | HmrcReportReady
@@ -93,6 +114,19 @@ export function useHmrcReport(): HmrcReportState {
   const report = useApiQuery('hmrcSync.report', undefined)
   const coverage = useApiQuery('hmrcSync.coverage', undefined)
   const queries = [report, coverage]
+  const actor = useActor()
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  useApiEvent('hmrcSync.progressed', (p) => setProgress(p))
+  const syncMutation = useApiMutation('hmrcSync.syncNow', { invalidates: SYNC_NOW_INVALIDATES })
+  const runSync = (): void => {
+    if (syncMutation.isPending || progress !== null) return
+    syncMutation.mutate(undefined, {
+      onSuccess: (r) => {
+        if (r.outcome === 'refused') toast.error('HMRC wasn’t asked', { description: r.message ?? undefined })
+      },
+      onError: (err) => toast.error('HMRC wasn’t asked', { description: errorMessage(err) })
+    })
+  }
 
   if (queries.some((q) => q.isPending)) return { state: 'loading' }
   const failed = queries.find((q) => q.isError)
@@ -120,6 +154,7 @@ export function useHmrcReport(): HmrcReportState {
     refresh: () => {
       for (const q of queries) void q.refetch()
     },
-    openClient: (clientId) => navigate('clientFile', { clientId, tab: 'deadlines' })
+    openClient: (clientId) => navigate('clientFile', { clientId, tab: 'deadlines' }),
+    syncNow: roleAtLeast(actor?.role, 'manager') ? { running: syncMutation.isPending || progress !== null, progress, run: runSync } : null
   }
 }

@@ -29,6 +29,12 @@
  * and postcode with the record's and Companies House's and raises the data
  * issue on a mismatch or a number HMRC has no registration for; the answer
  * is kept here for VatNumberCheckView.tsx until the next check.
+ *
+ * *HMRC, stale* and *No VAT number* (07 §30.2 *States*, OD-48, P8.59h):
+ * `stale` says why HMRC no longer updates the client and since when (the
+ * day of its last good sync), from main's `feed`; with no usable VAT number
+ * **Open the client's record** (`openRecord`) goes to the client file's
+ * overview.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -48,6 +54,7 @@ import type { DeadlineRow } from '@shared/contracts/compliance'
 import { vatPenaltiesSummary, vatPrompts } from '@shared/domain/hmrc/hints'
 import { toast } from '@renderer/components/ui'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { navigate } from '@renderer/stores/router'
 import type { PenaltiesViewProps } from './PenaltiesView'
 
 /** The queries a change to the client's HMRC data refreshes. */
@@ -117,6 +124,10 @@ export interface ClientVatReady {
   asAt: string | null
   /** The record's VAT number can't be used with HMRC's MTD paths: why not. */
   vatNumberProblem: string | null
+  /** *HMRC, stale*: HMRC no longer updates the client (its feed is stopped), why and since when; null while it does. */
+  stale: { why: string; since: CivilDate | null } | null
+  /** Open the client's record: the client file's overview, where the VAT number is entered. */
+  openRecord: () => void
   connected: boolean
   /** Newest period first: projected periods, then HMRC's. */
   periods: VatPeriodRow[]
@@ -330,6 +341,8 @@ export function useClientVat(clientId: number): ClientVatState {
     environment: v.environment,
     asAt: latest([...v.obligations.map((o) => o.lastSeenAt), ...v.liabilities.map((l) => l.lastSeenAt), ...v.payments.map((x) => x.lastSeenAt)]),
     vatNumberProblem: v.vatNumber.usable ? null : v.vatNumber.problem,
+    stale: v.feed.stopped ? { why: v.feed.why ?? 'HMRC is no longer updating this client.', since: v.feed.since } : null,
+    openRecord: () => navigate('clientFile', { clientId }),
     connected: v.connected,
     periods: vatPeriods(v.obligations, deadlines.data?.open ?? [], today).map((row) => (row.canPrepare && !canPrepare ? { ...row, canPrepare: false } : row)),
     liabilities: vatLiabilityRows(v.liabilities, today, canPay),

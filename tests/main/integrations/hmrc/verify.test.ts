@@ -66,6 +66,8 @@ import {
   staff,
   type Practice,
 } from "../../compliance/helpers";
+import { feedBasis as savedFeedBasis } from "@main/integrations/hmrc/sync/facts";
+import { currentEnvironment as savedFeedEnvironment } from "@main/integrations/hmrc/settings";
 
 // ── The fixtures (P8.65's) ──────────────────────────────────────────────────
 
@@ -447,6 +449,7 @@ beforeEach(() => {
     grantedAt: now(),
     connectedBy: 1,
   }).id;
+  setSetting(p.db, "hmrc", "feeds_deadlines_basis", savedFeedBasis(p.db, savedFeedEnvironment(p.db)));
 });
 afterEach(() => {
   clearDeadlineFactSources();

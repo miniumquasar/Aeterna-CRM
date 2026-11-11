@@ -14,6 +14,8 @@ import { confirmHmrcIdentity, FACT_KEYS, HMRC_ACTOR, registerHmrcDeadlineFacts, 
 import { closeRun, noSteps, noTotals, openRun, writeClientResult, type StepCounts } from '@main/integrations/hmrc/sync/ledger'
 import { hmrcCoverage, reconciliationReport, statusLine, vatInvariant } from '@main/integrations/hmrc/sync/report'
 import { NOW, partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const VRN_A = '100000001'
 const VRN_B = '200000002'
@@ -93,6 +95,7 @@ describe('the HMRC reconciliation report and coverage (P8.64)', () => {
     registerHmrcDeadlineFacts(o)
     setSetting(p.db, 'hmrc', 'environment', 'production')
     setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
     alder = await p.client('Alder Bakeries Ltd', { ...COMPANY, companyNumber: '01234567', vatNumber: `GB ${VRN_A}` }, ['vat'])
     fed(alder, VRN_A)
   })
@@ -200,6 +203,16 @@ describe('the HMRC reconciliation report and coverage (P8.64)', () => {
       expect(only()).toMatchObject({ violations: [], explained: [expect.objectContaining({ problem: 'missing', because: 'data_issue' })] })
       p.db.prepare(`UPDATE data_issues SET status = 'resolved', resolved_at = ? WHERE dedupe_key = ?`).run(at, key)
       expect(only().violations).toHaveLength(1)
+    })
+
+    it('accepts a disagreement a plan problem explains when both the latest and next periods are there (P8.64d)', () => {
+      p.db.prepare('DELETE FROM deadlines WHERE id = ?').run(vatRow(alder, '2026-09-30')!.id)
+      expect(only().violations).toEqual([expect.objectContaining({ periodEnd: '2026-09-30', problem: 'missing' })])
+      // The record says stagger 2; HMRC's quarters are stagger 1: the plan problem vat_stagger_conflict.
+      p.db.prepare(`UPDATE clients SET vat_stagger = '2' WHERE id = ?`).run(alder)
+      expect(vatRow(alder, '2026-06-30')).toBeDefined()
+      expect(vatRow(alder, '2026-12-31')).toBeDefined()
+      expect(only()).toMatchObject({ violations: [], explained: [expect.objectContaining({ periodEnd: '2026-09-30', problem: 'missing', because: 'plan_problem' })] })
     })
 
     it('leaves out a client HMRC no longer feeds, and obligations before the history start', () => {

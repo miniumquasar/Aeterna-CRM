@@ -355,10 +355,14 @@ interface HeldSnapshot {
   endpoint: string
 }
 
+/** Held snapshots, less any older than its slot's accepted answer (stale: never shown or accepted). */
 const heldSnapshots = (db: Db, environment: HmrcEnvironment, clientId: number | null): HeldSnapshot[] =>
   db
     .prepare(
-      `SELECT id, client_id, run_id, endpoint FROM hmrc_snapshots WHERE environment = ? AND state = 'held' ${clientId === null ? '' : 'AND client_id = ?'} ORDER BY client_id, id`
+      `SELECT h.id, h.client_id, h.run_id, h.endpoint FROM hmrc_snapshots h WHERE h.environment = ? AND h.state = 'held' ${clientId === null ? '' : 'AND h.client_id = ?'}
+         AND NOT EXISTS (SELECT 1 FROM hmrc_snapshots a WHERE a.client_id = h.client_id AND a.environment = h.environment AND a.endpoint = h.endpoint
+           AND a.request_key = h.request_key AND a.state = 'accepted' AND (a.fetched_at > h.fetched_at OR (a.fetched_at = h.fetched_at AND a.id > h.id)))
+         ORDER BY h.client_id, h.id`
     )
     .all(...(clientId === null ? [environment] : [environment, clientId])) as HeldSnapshot[]
 

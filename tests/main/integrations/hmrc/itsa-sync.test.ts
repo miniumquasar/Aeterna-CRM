@@ -69,6 +69,8 @@ import {
   fingerprintField,
 } from "../../../../src/main/security/field-crypto";
 import { actorFor, addClient, createTestDb } from "../../../helpers/db";
+import { feedBasis as savedFeedBasis } from "@main/integrations/hmrc/sync/facts";
+import { currentEnvironment as savedFeedEnvironment } from "@main/integrations/hmrc/settings";
 
 const START = Date.parse("2026-11-09T10:00:00Z");
 const DAY = 86_400_000;
@@ -1021,6 +1023,7 @@ describe("HMRC’s Income Tax facts feed the deadlines (P8.81a; 07 §27.1, §27.
   beforeEach(() => {
     registerHmrcDeadlineFacts({ packaged: false });
     setSetting(db, "hmrc", FACT_KEYS.feedsDeadlines, "all");
+    setSetting(db, "hmrc", "feeds_deadlines_basis", savedFeedBasis(db, savedFeedEnvironment(db)));
   });
   afterEach(() => {
     clearDeadlineFactSources();
@@ -1118,6 +1121,7 @@ describe("HMRC’s Income Tax facts feed the deadlines (P8.81a; 07 §27.1, §27.
       ),
     ).toBeUndefined();
     setSetting(db, "hmrc", FACT_KEYS.feedsDeadlines, "all");
+    setSetting(db, "hmrc", "feeds_deadlines_basis", savedFeedBasis(db, savedFeedEnvironment(db)));
     db.prepare(
       "UPDATE hmrc_relationships SET identifier_fp = ? WHERE id = ?",
     ).run(ninoFp("AB123456C"), relationshipId);

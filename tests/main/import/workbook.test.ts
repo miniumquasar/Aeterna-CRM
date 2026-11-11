@@ -6,16 +6,21 @@
  * changes nothing and keeps CRM edits, the undo leaves a clean database,
  * and the passwords reach the vault only through the references domain.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setSetting } from '@main/db/settings'
+import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
+import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
 import { masterWorkbook } from '@main/import/adapters/master-workbook'
 import { commitPreviewed, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
 import { SEALED } from '@main/records/clients'
-import { openDeadlines } from '@main/records/compliance'
+import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines } from '@main/records/compliance'
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
 import { UTR_ALDER, UTR_ANN, VAT_ALDER, withRows } from '../../fixtures/workbook'
 import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 describe('the adapter', () => {
   it('recognises the master workbook by its sheets, and reads every data sheet', async () => {
@@ -275,4 +280,59 @@ describe('the pipeline', () => {
     expect(preview.report.totals.insert).toBeGreaterThan(0)
     void staff
   })
+})
+
+/**
+ * 07 §27.1 ("A plan held there is recorded in the ledger with its trigger"),
+ * P8.61f: a re-import whose deadline plan the circuit breaker holds for a
+ * client fed by HMRC is recorded in the ledger under `import`, not under the
+ * six-hourly check. HMRC's answers are written by the test; nothing reaches HMRC.
+ */
+describe('a plan held after an import', () => {
+  afterEach(() => {
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+  })
+
+  it('is recorded in the ledger under the import trigger', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const first = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, first.report.fingerprint, { today: TODAY }, NOW)
+    const alder = Number(clientByLegacy(db, 'C0001').id)
+
+    // HMRC's 2026 for Alder (stagger 1): its VAT ends with the quarter to 30 Sep 2026, so the later rows would go.
+    registerHmrcDeadlineFacts({ packaged: true, pcName: () => 'OFFICE-PC', appVersion: () => '4.5.6' })
+    setSetting(db, 'hmrc', 'environment', 'production')
+    setSetting(db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+    setSetting(db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(db, savedFeedEnvironment(db)))
+    const at = NOW.toISOString()
+    db.prepare(
+      `INSERT INTO hmrc_relationships (environment, client_id, service, connection_id, identifier_fp, state, state_since, created_at, updated_at)
+       VALUES ('production', ?, 'MTD-VAT', NULL, ?, 'ok', ?, ?, ?)`
+    ).run(alder, vatFingerprint(VAT_ALDER), at, at, at)
+    const obligation = db.prepare(
+      `INSERT INTO vat_obligations (environment, client_id, period_start, period_end, due_date, status, received_on, period_key, first_seen_at, last_seen_at) VALUES ('production', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    obligation.run(alder, '2026-04-01', '2026-06-30', '2026-08-07', 'fulfilled', '2026-08-01', '26A2', at, at)
+    obligation.run(alder, '2026-07-01', '2026-09-30', '2026-11-07', 'open', null, '9999', at, at)
+    const snap = db.prepare(
+      `INSERT INTO hmrc_snapshots (environment, client_id, service, endpoint, request_key, window_from, window_to, body, content_hash, parser_version, state, fetched_at, decided_at)
+       VALUES ('production', ?, 'MTD-VAT', ?, ?, ?, ?, '{}', ?, 'vat-1.0/1', 'accepted', ?, ?)`
+    )
+    snap.run(alder, OBLIGATIONS_PATH, 'status=O', null, null, 'a'.repeat(64), at, at)
+    snap.run(alder, OBLIGATIONS_PATH, 'from=2026-01-01&status=F&to=2026-12-31', '2026-01-01', '2026-12-31', 'b'.repeat(64), at, at)
+    confirmHmrcIdentity(db, partner, { environment: 'production', clientId: alder, now: NOW })
+
+    // The workbook changes Alder's record, so the re-import works its deadlines out again.
+    const changed = await fixtureFile('master-held.xlsx', withRows('Clients', (rows) => rows.map((r) => (r[0] === 'C0001' && r[2] === 'Alder Bakeries Ltd' ? r.map((c, i) => (i === 8 ? 'Dormant' : c)) : r))))
+    const second = await previewImport(db, changed, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, changed, second.report.fingerprint, { today: TODAY }, NOW)
+
+    const runs = db.prepare('SELECT trigger_kind, outcome, held FROM hmrc_sync_runs ORDER BY id').all() as Array<{ trigger_kind: string; outcome: string; held: number }>
+    expect(runs.length).toBe(1)
+    expect(runs[0]).toMatchObject({ trigger_kind: 'import', outcome: 'held' })
+    expect(runs[0]!.held).toBeGreaterThan(0)
+    expect(db.prepare('SELECT client_id, outcome FROM hmrc_sync_client_results').all()).toEqual([{ client_id: alder, outcome: 'held' }])
+  }, 60_000)
 })

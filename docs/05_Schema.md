@@ -3255,7 +3255,7 @@ Columns:
 | `started_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | When it started; stands in for `created_at`. |
 | `heartbeat_at` | TEXT | yes | now (ISO 8601 UTC, ms) | not before `started_at` | Moved on every 30 seconds while the look runs; a stale one marks the run `interrupted` at the next start. |
 | `finished_at` | TEXT |  |  | null exactly while `running`; not before `started_at` | When it finished (set in `finally`). |
-| `outcome` | TEXT | yes | `'running'` | one of `running`, `completed`, `stopped`, `interrupted`, `held`, `shadow` | `held`: the breaker held the run or clients in it; `shadow`: shadow mode, planned and reported, nothing applied. |
+| `outcome` | TEXT | yes | `'running'` | one of `running`, `completed`, `stopped`, `interrupted`, `held`, `shadow` | `held`: the breaker held the run itself (a look in which the breaker held only some clients is `completed`, those clients' results `held`, P8.65v); `shadow`: shadow mode, planned and reported, nothing applied. |
 | `stop_reason` | TEXT |  |  | one of `read_only`, `lease_lost`, `resumed`, `call_limit`, `time_limit`, `needs_reconnect`, `health_gate`, `error`; set exactly when `stopped` | Why a stopped look stopped (§27.5: *stopped (read-only)*, the lease re-check, `powerMonitor` resume, the 600-call and 60-minute limits). |
 | `clients_due` | INTEGER | yes | `0` | ≥ 0 | Clients due in the look. |
 | `clients_done` | INTEGER | yes | `0` | ≥ 0, at most `clients_due` | Clients finished; the rest stay due. |
@@ -3306,7 +3306,7 @@ Columns:
 | `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE |  |
 | `service` | TEXT | yes |  | one of `MTD-VAT`, `MTD-IT` | As in `hmrc_relationships`. |
 | `outcome` | TEXT | yes |  | one of `unchanged`, `applied`, `held`, `shadow`, `failed`, `stopped` | `unchanged`: the same content hash, nothing planned (§29.6); `applied`: the plan was applied; `held`: the circuit breaker held the client or the run; `shadow`: planned and stored, nothing applied (§29.4); `failed`: HMRC or the store refused; `stopped`: the run stopped before the client finished. |
-| `error_code` | TEXT |  |  | null or 1–100 characters; set when `failed` | HMRC's error `code` (or the store's); never a body. |
+| `error_code` | TEXT |  |  | null or 1–100 characters; set when `failed`, and may be set on `stopped` | HMRC's error `code` (or the store's); never a body or a sentence. The store's own code `CONNECTOR_GONE` is set on a `stopped` result when the connection's person is no longer a user (P8.65g); the reconciliation report maps it to its sentence (P8.65u). A held run's `held` results carry why the run breaker held the look, `RUN_HELD_STEPS` (the destructive steps) or `RUN_HELD_CLIENTS` (the per-client breaker's share of the clients, P8.65q), which the held-run notice reads (P8.65w). |
 | `calls` | INTEGER | yes | `0` | ≥ 0 | Calls made to HMRC for this client and service. |
 | `obligations_seen` | INTEGER | yes | `0` | ≥ 0 | Obligations HMRC returned. |
 | `added`, `closed`, `moved`, `reversioned`, `superseded`, `removed`, `flagged` | INTEGER | yes | `0` | ≥ 0 | What the plan did to this client's deadlines (as in `hmrc_sync_runs`). |

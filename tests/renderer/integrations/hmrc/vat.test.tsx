@@ -22,6 +22,7 @@ import { VatNumberCheckView } from '@renderer/screens/hmrc/vat/VatNumberCheckVie
 import { VatReturnDialog } from '@renderer/screens/hmrc/vat/VatReturnDialog'
 import { useClientVat } from '@renderer/screens/hmrc/vat/useClientVat'
 import { VAT_UNKNOWN_TEXT } from '@renderer/screens/hmrc/vat/useVatReturn'
+import { useRouter } from '@renderer/stores/router'
 import { callsTo, client, installBridge, ok, PARTNER, renderWithApp, type Answer } from '../../clients/kit'
 
 const STAFF = { id: 3, username: 'sam.staff', name: 'Sam Staff', role: 'staff' as const }
@@ -403,6 +404,7 @@ describe('Prepare VAT return… on the client’s HMRC tab', () => {
     clientId: 1,
     vatNumber: { usable: true, problem: null },
     connected: true,
+    feed: { stopped: false, why: null, since: null },
     obligations: [
       { id: 21, periodStart: PERIOD.periodStart, periodEnd: PERIOD.periodEnd, dueDate: PERIOD.dueDate, status: 'open', receivedOn: null, late: false, ended: true, goneSince: null, lastSeenAt: '2026-11-09T09:00:00.000Z' },
       { id: 19, periodStart: '2026-01-01' as CivilDate, periodEnd: '2026-03-31' as CivilDate, dueDate: '2026-05-07' as CivilDate, status: 'fulfilled', receivedOn: '2026-05-01' as CivilDate, late: false, ended: true, goneSince: null, lastSeenAt: '2026-11-09T09:00:00.000Z' }
@@ -437,12 +439,60 @@ describe('Prepare VAT return… on the client’s HMRC tab', () => {
   })
 })
 
+describe('the VAT section’s HMRC, stale and No VAT number states (P8.59h; 07 §30.2)', () => {
+  const authorisation: HmrcClientAuthorisation = { environment: 'sandbox', clientId: 1, connections: [{ id: 7, arn: 'XARN1234567', status: 'connected' }], requests: [], relationships: [], connected: true, canDeauthorise: true }
+  const base: HmrcClientVat = {
+    environment: 'sandbox',
+    clientId: 1,
+    vatNumber: { usable: true, problem: null },
+    connected: true,
+    feed: { stopped: false, why: null, since: null },
+    obligations: [{ id: 21, periodStart: PERIOD.periodStart, periodEnd: PERIOD.periodEnd, dueDate: PERIOD.dueDate, status: 'open', receivedOn: null, late: false, ended: true, goneSince: null, lastSeenAt: '2026-11-09T09:00:00.000Z' }],
+    liabilities: [],
+    payments: [],
+    penalties: null,
+    customerInfo: null,
+    returns: [],
+    canFile: true,
+    canOverride: false
+  }
+  const show = async (vat: HmrcClientVat): Promise<HTMLElement> => {
+    bridge({ 'clients.get': () => ok(client()), 'hmrcAgent.authorisation': () => ok(authorisation), 'hmrcVat.client': () => ok(vat), 'deadlines.forClient': () => ok({ today: '2026-11-09', open: [], recent: [] }) })
+    renderWithApp(<ClientHmrcTab clientId={1} />)
+    return screen.findByTestId('client-vat-obligations')
+  }
+  afterEach(() => useRouter.getState().reset())
+
+  it('shows no stale banner while HMRC feeds the client', async () => {
+    const card = await show(base)
+    expect(within(card).queryByTestId('client-vat-stale')).toBeNull()
+    expect(within(card).queryByRole('button', { name: 'Open the client’s record' })).toBeNull()
+  })
+
+  it('says HMRC, stale, why and since when, for a stopped feed', async () => {
+    const card = await show({ ...base, feed: { stopped: true, why: 'HMRC’s feed of the deadlines is switched off in Settings → HMRC.', since: '2026-11-02' as CivilDate } })
+    const banner = within(card).getByTestId('client-vat-stale')
+    expect(banner.textContent).toContain('HMRC, stale since')
+    expect(banner.textContent).toContain('switched off in Settings → HMRC')
+    expect(banner.textContent).toMatch(/2 Nov/)
+  })
+
+  it('offers Open the client’s record for a missing VAT number, which opens the client file', async () => {
+    const user = userEvent.setup()
+    const card = await show({ ...base, vatNumber: { usable: false, problem: 'The client record has no VAT number.' } })
+    expect(within(card).getByTestId('client-vat-no-number').textContent).toContain('no VAT number')
+    await user.click(within(card).getByRole('button', { name: 'Open the client’s record' }))
+    expect(useRouter.getState().location).toMatchObject({ id: 'clientFile', params: { clientId: 1 } })
+  })
+})
+
 describe('Check with HMRC on the client’s VAT number', () => {
   const clientVat: HmrcClientVat = {
     environment: 'sandbox',
     clientId: 1,
     vatNumber: { usable: true, problem: null },
     connected: true,
+    feed: { stopped: false, why: null, since: null },
     obligations: [],
     liabilities: [],
     payments: [],

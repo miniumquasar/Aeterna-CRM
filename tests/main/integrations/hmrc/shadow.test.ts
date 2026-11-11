@@ -28,6 +28,8 @@ import {
 } from '@main/integrations/hmrc/sync/shadow'
 import { clearDeadlineFactSources, heldIssueKey } from '@main/records/compliance'
 import { NOW, manager, partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const VRN_A = '100000001'
 const VRN_B = '200000002'
@@ -164,6 +166,7 @@ describe('HMRC shadow mode, the sign-off and held changes (P8.63)', () => {
       expect(hmrcRows(alder)).toEqual([])
       // With the feed on, the look applies exactly those steps.
       setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+      setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
       clock += 5 * 3_600_000
       const r1 = await runLook(deps(), { trigger: 'daily' })
       const applied = p.db.prepare('SELECT outcome, diff FROM hmrc_sync_client_results WHERE run_id = ?').get(r1.runId) as { outcome: string; diff: string }
@@ -267,6 +270,7 @@ describe('HMRC shadow mode, the sign-off and held changes (P8.63)', () => {
     /** A look the run breaker holds: the client's answers wait, held. */
     const heldLook = async (): Promise<number> => {
       setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+      setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
       const r = await runLook(deps({ measure: () => ({ destructive: 101, openSynced: 0, counts: noSteps(), diff: [DIFF] }) }), { trigger: 'startup', firstLook: true })
       expect(r.outcome).toBe('held')
       return r.runId!

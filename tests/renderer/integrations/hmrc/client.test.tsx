@@ -20,6 +20,7 @@ import type {
   HmrcClientAuthorisation,
   HmrcClientIdentity,
   HmrcClientSuggestions,
+  HmrcRefreshClientResult,
   HmrcRelationshipInfo,
   HmrcRequestAuthorisationResult,
   HmrcSharedVatNumber,
@@ -28,6 +29,7 @@ import type {
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
 import { CLIENT_FILE_TABS } from '@renderer/screens/clients/clientFileTabs'
 import { Toaster } from '@renderer/components/ui'
+import { useRouter } from '@renderer/stores/router'
 import { callsTo, client, installBridge, ok, PARTNER, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 const STAFF = { id: 3, username: 'sam.staff', name: 'Sam Staff', role: 'staff' as const }
@@ -186,6 +188,18 @@ describe('the client file’s HMRC tab', () => {
     expect(answer.getByText('Tell your software supplier, quoting the code shown in Diagnostics.')).toBeTruthy()
     expect(answer.getByText('HMRC’s code: SOMETHING_NEW_FROM_HMRC')).toBeTruthy()
     expect(answer.queryByText(/could not be reached/)).toBeNull()
+  })
+
+  it('offers Open the client’s record for a row with no identifier on the record, which opens the client file (P8.59h)', async () => {
+    const user = userEvent.setup()
+    bridge({ 'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship({ state: 'missing_identifier', lastGoodAt: null })] })) })
+    renderTab()
+    const row = within(await screen.findByTestId('client-hmrc-MTD-VAT'))
+    expect(row.getByText('No identifier on the record')).toBeTruthy()
+    expect(row.queryByRole('button', { name: 'Request authorisation…' })).toBeNull()
+    await user.click(row.getByRole('button', { name: 'Open the client’s record' }))
+    expect(useRouter.getState().location).toMatchObject({ id: 'clientFile', params: { clientId: 1 } })
+    useRouter.getState().reset()
   })
 })
 
@@ -552,5 +566,67 @@ describe('the choice of filing client for a shared VAT number', () => {
     expect(button.disabled).toBe(true)
     await user.click(button)
     expect(callsTo(fake, 'hmrcSync.chooseVatFiler')).toEqual([])
+  })
+})
+
+describe('Refresh from HMRC on the client’s HMRC tab', () => {
+  const added = (periodEnd: string, due: string): HmrcRefreshClientResult['diff'][number] => ({ kind: 'vat_return', periodEnd: periodEnd as CivilDate, change: 'added', dueBefore: null, dueAfter: due as CivilDate, statusBefore: null, statusAfter: 'open' })
+
+  function refreshed(over: Partial<HmrcRefreshClientResult> = {}): HmrcRefreshClientResult {
+    return {
+      clientId: 1,
+      runId: 12,
+      outcome: 'completed',
+      message: null,
+      warning: null,
+      clientOutcome: 'applied',
+      diff: [added('2026-09-30', '2026-11-07'), added('2026-12-31', '2027-02-07'), { ...added('2026-06-30', '2026-08-07'), change: 'closed', dueBefore: '2026-08-07' as CivilDate, statusBefore: 'open', statusAfter: 'filed' }],
+      nextRefreshAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+      ...over
+    }
+  }
+
+  const refreshButton = (): HTMLButtonElement => screen.getByRole('button', { name: /Refresh from HMRC/ })
+
+  it('reads the client’s HMRC record and the waiting requests, shows the diff and holds the button for 5 minutes', async () => {
+    const b = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation({ relationships: [relationship()] })),
+      'hmrcSync.refreshClient': () => ok(refreshed()),
+      'hmrcAgent.refresh': () => ok(authorisation({ relationships: [relationship()] }))
+    })
+    renderTab()
+    await userEvent.click(await screen.findByRole('button', { name: /Refresh from HMRC/ }))
+    const note = within(await screen.findByTestId('client-hmrc-refresh'))
+    expect(note.getByText('2 periods added, 1 period closed.')).toBeTruthy()
+    expect(note.getByText(/Refresh from HMRC again after/)).toBeTruthy()
+    expect(callsTo(b, 'hmrcSync.refreshClient')).toEqual([{ clientId: 1 }])
+    await waitFor(() => expect(callsTo(b, 'hmrcAgent.refresh')).toEqual([{ clientId: 1 }]))
+    await waitFor(() => expect(refreshButton().disabled).toBe(true))
+    expect(callsTo(b, 'hmrcAgent.authorisation').length).toBeGreaterThan(1)
+  })
+
+  it('says nothing changed when the diff is empty', async () => {
+    bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation()),
+      'hmrcSync.refreshClient': () => ok(refreshed({ diff: [], clientOutcome: 'unchanged' })),
+      'hmrcAgent.refresh': () => ok(authorisation())
+    })
+    renderTab()
+    await userEvent.click(await screen.findByRole('button', { name: /Refresh from HMRC/ }))
+    expect(within(await screen.findByTestId('client-hmrc-refresh')).getByText('Nothing has changed at HMRC since the last look.')).toBeTruthy()
+  })
+
+  it('gives the 5-minute refusal’s sentence and disables the button', async () => {
+    const sentence = 'This client was refreshed from HMRC less than 5 minutes ago. Try again after 10:20.'
+    const b = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation()),
+      'hmrcSync.refreshClient': () => refuse('conflict', sentence, 'clientId'),
+      'hmrcAgent.refresh': () => ok(authorisation())
+    })
+    renderTab()
+    await userEvent.click(await screen.findByRole('button', { name: /Refresh from HMRC/ }))
+    expect(within(await screen.findByTestId('client-hmrc-refresh')).getByText(sentence)).toBeTruthy()
+    expect(refreshButton().disabled).toBe(true)
+    expect(callsTo(b, 'hmrcAgent.refresh')).toEqual([])
   })
 })

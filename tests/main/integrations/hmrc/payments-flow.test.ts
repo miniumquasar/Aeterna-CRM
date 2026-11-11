@@ -20,6 +20,8 @@ import {
   type PaymentsFlowDeps
 } from '../../../../src/main/integrations/hmrc/payments-flow'
 import { SYSTEM_ACTOR } from '../../../../src/main/access/audit'
+import { saveConnection } from '../../../../src/main/integrations/hmrc/connections'
+import { HmrcSyncSchedule } from '../../../../src/main/integrations/hmrc/sync/schedule'
 import { actorFor, addClient, createTestDb } from '../../../helpers/db'
 
 const JOURNEY = 'a218f71d-9bf2-438e-851c-71d50866c2e9'
@@ -232,5 +234,46 @@ describe('the status', () => {
     expect(calls.slice(2).every((c) => c.kind === 'batch' && c.userId === null)).toBe(true)
     replies.push(status('Completed', JOURNEY_2))
     expect((await checkInProgressJourneys(deps())).map((o) => o.journey.journeyId)).toEqual([JOURNEY_2])
+  })
+})
+
+describe('the sync schedule’s look at journeys left in progress (P8.60c)', () => {
+  it('reads a journey whose tab was closed as a batch call under the person who connected, until HMRC answers', async () => {
+    saveConnection(db, { environment: 'sandbox', arn: 'AARN1234567', scopes: ['read:vat'], refreshToken: 'rt-0', grantedAt: NOW, connectedBy: manager.id })
+    replies.push(started())
+    await startPayNow(deps(), staff, { clientId, regime: 'Vat', amountPence: 145_300 })
+    const looks: string[] = []
+    const schedule = new HmrcSyncSchedule({
+      db: () => db,
+      environment: () => 'sandbox',
+      look: async (_db, _env, input) => {
+        looks.push(input.trigger)
+        return { runId: 0 } as never
+      },
+      payments: () => deps(),
+      deviceId: () => 'device-1',
+      now: () => clock
+    })
+    replies.push(status('InProgress'))
+    await schedule.tick()
+    expect(rows()[0]).toMatchObject({ status: 'InProgress', status_checked_at: NOW.toISOString() })
+    clock = new Date(NOW.getTime() + 3_600_000)
+    replies.push(status('Completed'))
+    await schedule.tick()
+    expect(rows()[0]).toMatchObject({ status: 'Completed', status_checked_at: clock.toISOString() })
+    expect(calls.slice(1).every((c) => c.kind === 'batch' && c.userId === manager.id)).toBe(true)
+    // A final status is never read again.
+    await schedule.tick()
+    expect(calls).toHaveLength(3)
+    expect(looks).toEqual(['startup', 'daily', 'daily'])
+  })
+
+  it('records a failure, and a person’s poll is their own interactive call', async () => {
+    replies.push(started())
+    const { journey } = await startPayNow(deps(), staff, { clientId, regime: 'Vat' })
+    replies.push(status('Failed'))
+    const r = await pollPaymentJourney(deps(), staff, journey.id, { schedule: [1000] })
+    expect(r.journey.status).toBe('Failed')
+    expect(calls[1]).toMatchObject({ kind: 'interactive', userId: staff.id })
   })
 })

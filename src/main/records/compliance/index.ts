@@ -67,9 +67,20 @@
  *       only; it names clients, so it stays in main: integrations' HMRC
  *       report and coverage tile read it (P8.64).
  *
+ *   planProblemKinds(db, clientIds, now)
+ *       The planner's plan problems (deadlinePlanProblems()) for each of the
+ *       given clients, read once per client: by client id, the kinds each
+ *       problem keeps the rules from working out (a Corporation Tax problem
+ *       names the payment as well as the return). A client with none is left
+ *       out. Reads only; integrations' HMRC invariant reads it (P8.64d).
+ *
  *   REQUIREMENTS, requirementLabel(key)
  *       The onboarding requirements, as data.
  */
+import { deadlinePlanProblems, type DeadlineKind } from '@shared/domain/deadlines'
+import type { Db } from '../../db/connection'
+import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, deadlineFacts, loadFacts, type ClientFactsRow } from './facts'
+
 export {
   openDeadlines,
   countOpenDeadlines,
@@ -98,3 +109,19 @@ export { registerDeadlineFactSource, clearDeadlineFactSources, type DeadlineFact
 export { registerOnboardingEvidence, clearOnboardingEvidence, gapsWorklist, REQUIREMENTS, requirementLabel, type OnboardingEvidence } from './onboarding'
 export { recordApiSubmission, type ApiSubmission } from './hmrc'
 export { deadlineCoverage, type CoverageLine, type CoverageOrigin, type CoveragePeriod, type DeadlineCoverage } from './health'
+
+/** The planner's plan problems for each given client, by client id: the kinds each keeps the rules from working out (see the top of this file). */
+export function planProblemKinds(db: Db, clientIds: readonly number[], now: Date = new Date()): Map<number, Set<DeadlineKind>> {
+  const out = new Map<number, Set<DeadlineKind>>()
+  if (clientIds.length === 0) return out
+  const rows = db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE c.id IN (SELECT value FROM json_each(?)) ORDER BY c.id`).all(JSON.stringify(clientIds)) as ClientFactsRow[]
+  for (const [clientId, f] of loadFacts(db, rows, now)) {
+    const kinds = new Set<DeadlineKind>()
+    for (const p of deadlinePlanProblems(deadlineFacts(f))) {
+      kinds.add(p.kind)
+      if (p.kind === 'ct600') kinds.add('ct_payment')
+    }
+    if (kinds.size) out.set(clientId, kinds)
+  }
+  return out
+}

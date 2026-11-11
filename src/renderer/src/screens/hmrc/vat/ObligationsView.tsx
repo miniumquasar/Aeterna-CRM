@@ -5,12 +5,14 @@
  * holds. A period is named by its dates only: a period key is never shown.
  * **Prepare VAT return…** opens the VAT return dialog (07 §30.3) for an
  * open HMRC period that has ended, or, on the card, with the period chosen
- * in the dialog. Visual only (CLAUDE.md, State Separation): everything comes from
+ * in the dialog. *HMRC, stale* (the feed stopped) says why and since when;
+ * a missing VAT number offers **Open the client's record** (07 §30.2
+ * *States*, P8.59h). Visual only (CLAUDE.md, State Separation): everything comes from
  * useClientVat().
  */
-import { CalendarClock, FileText } from 'lucide-react'
+import { CalendarClock, FileText, TriangleAlert, UserRound } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
-import { EmptyState, GlassBadge, GlassCard, Loading, LoadProblem } from '@renderer/components/ui'
+import { EmptyState, GlassBadge, GlassButton, GlassCard, Loading, LoadProblem } from '@renderer/components/ui'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
 import type { ClientVatReady, ClientVatState, VatPeriodRow } from './useClientVat'
 
@@ -31,7 +33,25 @@ export function ObligationsView(props: ClientVatState): JSX.Element {
       }
       data-testid="client-vat-obligations"
     >
-      {props.vatNumberProblem && <p className="mb-3 text-[13px] text-fg-muted">{props.vatNumberProblem}</p>}
+      {props.stale && (
+        <div className="mb-3 flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2" role="status" data-testid="client-vat-stale">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[13px] font-medium text-fg">
+              HMRC, stale{props.stale.since ? ` since ${formatDate(props.stale.since)}` : ''}
+            </span>
+            <p className="text-[13px] text-fg-muted">{props.stale.why} The periods below are HMRC’s record as at its last good sync and are no longer updated.</p>
+          </div>
+        </div>
+      )}
+      {props.vatNumberProblem && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2" data-testid="client-vat-no-number">
+          <p className="text-[13px] text-fg-muted">{props.vatNumberProblem}</p>
+          <GlassButton size="sm" variant="secondary" icon={UserRound} onClick={props.openRecord} data-print="hide">
+            Open the client’s record
+          </GlassButton>
+        </div>
+      )}
       {props.periods.length === 0 ? (
         <EmptyState size="sm" icon={CalendarClock} title="No VAT periods yet" body="HMRC’s VAT periods for this client appear here once they have been read from HMRC." />
       ) : (

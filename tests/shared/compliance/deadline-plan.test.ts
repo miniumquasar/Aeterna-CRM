@@ -1448,6 +1448,14 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
     expect(on('2026-11-11').steps.filter((s) => s.action !== 'insert')).toEqual([])
   })
 
+  it('says how current HMRC’s record is in the still-open flag when the day of the last good sync is known, and reads as before when it is not (P8.59c)', () => {
+    const filed = ruleRow(1, '2026-09-30', { status: 'filed', doneOn: '2026-11-02' })
+    const message = (f: DeadlineFacts): string | undefined => planDeadlineChanges({ client: ALDER_CLIENT, facts: f, stored: [filed], today: '2026-11-11' }).hmrc?.flags.find((x) => x.code === 'hmrc_still_open')?.message
+    expect(message(withFeed(feed(ALDER_2026, { asAt: '2026-11-09' })))).toBe('Marked filed here on 2 Nov 2026, but HMRC still shows this return outstanding (as at 9 Nov 2026). Check the submission.')
+    expect(message(withFeed(feed(ALDER_2026, { asAt: null })))).toBe('Marked filed here on 2 Nov 2026, but HMRC still shows this return outstanding. Check the submission.')
+    expect(message(facts)).toBe('Marked filed here on 2 Nov 2026, but HMRC still shows this return outstanding. Check the submission.')
+  })
+
   it('flags a row marked not needed: an error while HMRC expects it, information once received', () => {
     const stored = [ruleRow(1, '2026-06-30', { status: 'not_needed' }), ruleRow(2, '2026-09-30', { status: 'not_needed' })]
     const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts, stored, today: '2026-11-10' })
@@ -1491,6 +1499,23 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
       ])
       const counted = plan.steps.flatMap((s, i) => (s.action === 'remove' || s.action === 'retire' ? [i] : []))
       expect(plan.hmrc?.breaker).toEqual({ destructive: 3, counted, held: true, why: '3 destructive changes to HMRC’s deadlines, more than 2' })
+    })
+
+    it('flags an imported VAT row due after the 7th vat_period_from_due_date, naming HMRC’s nearest period end (the earlier on a tie), and nothing else (DC-14)', () => {
+      const stored = [
+        { ...month(1, '2026-08-31', '2026-08-01', { origin: 'imported', rule: '' }), dueDate: '2026-10-10' }, // nearest: 30 Sep
+        row(2, 'vat_return', '2026-08-15', '2026-09-22', '', 'Imported', { periodStart: '2026-07-16', origin: 'imported' }), // 46 days from either end: 30 Jun
+        { ...month(3, '2026-07-31', '2026-07-01', { origin: 'imported', rule: '' }), dueDate: '2026-09-07' }, // due on the 7th: no obligation
+        { ...month(4, '2026-05-31', '2026-05-01', { origin: 'manual', rule: '', source: 'x' }), dueDate: '2026-07-12' } // manual: no obligation
+      ]
+      const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: narrow, stored, today: '2026-10-01' })
+      expect(plan.steps.filter((s) => s.action !== 'insert')).toEqual([])
+      expect((plan.hmrc?.flags ?? []).map((f) => [f.code, f.severity, f.deadlineId, f.message])).toEqual([
+        ['vat_period_from_due_date', 'warning', 1, 'This period was worked out from a due date after the 7th and may be a month late; HMRC has a return ending 30 Sep 2026.'],
+        ['vat_period_from_due_date', 'warning', 2, 'This period was worked out from a due date after the 7th and may be a month late; HMRC has a return ending 30 Jun 2026.'],
+        ['hmrc_no_obligation', 'warning', 3, 'HMRC has no return for this period: mark it not needed, or check the VAT number.'],
+        ['hmrc_no_obligation', 'warning', 4, 'HMRC has no return for this period: mark it not needed, or check the VAT number.']
+      ])
     })
 
     it('removes or flags nothing when no window was fetched in full, or the trader is insolvent', () => {
@@ -1589,6 +1614,17 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
       expect(plan.steps.filter((s) => s.action !== 'insert')).toEqual([])
       expect(flagsOf(plan)).toEqual([['hmrc_obligation_withdrawn', 2]])
       expect(plan.hmrc?.breaker).toEqual({ destructive: 1, counted: [], held: false, why: null })
+    })
+
+    it('names the day HMRC stopped listing the period in the withdrawn flag when the feed carries it, and reads as before when it does not (P8.59e)', () => {
+      const facts = withFeed(feed(ALDER_2026))
+      const stored = [hmrcRow(1, facts, '2026-09-30'), hmrcRow(2, facts, '2026-12-31')]
+      const message = (gone?: HmrcObligation[]): string | undefined =>
+        planDeadlineChanges({ client: ALDER_CLIENT, facts: withFeed(feed(ALDER_2026.slice(0, 3), gone ? { gone } : {})), stored, today: '2026-11-10' }).hmrc?.flags.find((f) => f.code === 'hmrc_obligation_withdrawn')?.message
+      expect(message([{ ...ALDER_2026[3]!, goneSince: '2026-11-08' }])).toBe('HMRC no longer lists this period (since 8 Nov 2026). Check before filing.')
+      expect(message([{ ...ALDER_2026[3]!, goneSince: null }])).toBe('HMRC no longer lists this period. Check before filing.')
+      expect(message([{ ...ob('2026-04-01', '2026-06-30', '2026-08-07'), goneSince: '2026-11-08' }])).toBe('HMRC no longer lists this period. Check before filing.')
+      expect(message()).toBe('HMRC no longer lists this period. Check before filing.')
     })
 
     it('leaves a client with no HMRC feed out of it', () => {
@@ -1714,6 +1750,13 @@ describe('planDeadlineChanges: HMRC’s periods outside the VAT service, after t
         expect(plan.hmrc?.breaker).toMatchObject({ destructive: 0, held: false })
         expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen(asAt), stored: storedAfter(stored, plan), today: '2026-11-10' }).steps).toEqual([])
       }
+    })
+
+    it('says how current HMRC’s record is in the feed-stopped flag when the day of the last good sync is known, and reads as before when it is not (P8.59c)', () => {
+      const messages = (asAt?: string | null): string[] =>
+        (planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen(asAt), stored, today: '2026-11-10' }).hmrc?.flags ?? []).filter((f) => f.code === 'hmrc_feed_stopped').map((f) => f.message)
+      expect(messages('2026-11-01')).toEqual(['HMRC is no longer updating this client (as at 1 Nov 2026). Keep, file or mark each period not needed.'])
+      for (const asAt of [null, undefined]) expect(messages(asAt)).toEqual(['HMRC is no longer updating this client. Keep, file or mark each period not needed.'])
     })
 
     it('replaces an earlier stale suffix rather than adding a second', () => {

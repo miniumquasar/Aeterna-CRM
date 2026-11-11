@@ -58,6 +58,12 @@
  *               lowest priority, at most 50 clients a London day
  *               (historyDue). A client whose history look ended applied,
  *               unchanged or held is not read again.
+ *
+ *   pay now     after each scheduled look, the Pay now journeys still in
+ *               progress (a tab closed before HMRC's ledger caught up) are
+ *               read once each as batch calls under the person who
+ *               connected (payments-flow.ts checkInProgressJourneys, §26.4;
+ *               P8.60c), when the `payments` deps are given.
  */
 import { createHash } from 'node:crypto'
 import { addDays, dayOfWeek, instantToLondonDate, londonDateTime, todayInLondon, type CivilDate } from '@shared/domain/dates'
@@ -68,7 +74,8 @@ import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import type { Db } from '../../../db/connection'
 import type { HmrcEnvironment } from '../config'
 import { notifyLookEnded } from '../notices'
-import { lastCompletedRun, lastGoodSyncs, SYNC_TRIGGERS } from './ledger'
+import { checkInProgressJourneys, type PaymentsFlowDeps } from '../payments-flow'
+import { lastAcceptedSyncs, lastCompletedRun, lastGoodSyncs, SYNC_TRIGGERS } from './ledger'
 import { dueClients, type LookInput, type LookResult } from './service'
 
 /** The job's name in src/main/jobs.ts. */
@@ -398,7 +405,8 @@ export function staleness(db: Db, environment: HmrcEnvironment, now: Date): Stal
        GROUP BY r.client_id ORDER BY r.client_id`
     )
     .all(environment) as Array<{ clientId: number; vatNumber: string | null; since: string }>
-  const good = lastGoodSyncs(db, environment, 'MTD-VAT')
+  // A held look accepted nothing, so a client's amber counts from its last accepted sync (P8.60d).
+  const good = lastAcceptedSyncs(db, environment, 'MTD-VAT')
   const fed = rows.filter((r) => vrnForMtd(r.vatNumber).ok)
   const amber = fed.filter((r) => openWorkingDaysSince(db, good.get(r.clientId) ?? r.since, now) > CLIENT_AMBER_WORKING_DAYS).map((r) => r.clientId)
   const manyAmber = fed.length > 0 && amber.length > AMBER_SHARE * fed.length
@@ -448,6 +456,8 @@ export interface ScheduleDeps {
   environment: (db: Db) => HmrcEnvironment
   /** One look (service.ts runLook with its deps). */
   look: (db: Db, environment: HmrcEnvironment, input: LookInput) => Promise<LookResult>
+  /** The Pay now hand-off's deps (payments-flow.ts): each hourly look also reads the journeys left in progress (P8.60c). */
+  payments?: (db: Db, environment: HmrcEnvironment) => PaymentsFlowDeps
   /** The device id the first look's wait is taken from (the platform's, as in the fraud headers). */
   deviceId: () => string
   /** The licence gate: while read-only nothing is noted or looked at. */
@@ -599,7 +609,23 @@ export class HmrcSyncSchedule {
       return { trigger: 'daily', due }
     })
     if (first && r !== null) this.firstDone = true
+    await this.lookAtJourneys()
     return r
+  }
+
+  /** Pay now journeys left in progress (a tab closed before HMRC's ledger caught up): read once each, under the person who connected; never throws. */
+  private async lookAtJourneys(): Promise<void> {
+    const payments = this.deps.payments
+    if (!payments || this.busy || this.deps.readOnly?.()) return
+    this.busy = true
+    try {
+      const db = this.deps.db()
+      await checkInProgressJourneys(payments(db, this.deps.environment(db)))
+    } catch (err) {
+      this.deps.log?.warn('The Pay now journeys in progress couldn’t be read from HMRC; they are read again at the next look.', err)
+    } finally {
+      this.busy = false
+    }
   }
 
   /** A look for the after-filing checks due now (a wake-up); nothing when none is. */

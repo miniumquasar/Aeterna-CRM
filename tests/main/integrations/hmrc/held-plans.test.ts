@@ -11,9 +11,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
 import { setSetting } from '@main/db/settings'
-import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
+import { FACT_KEYS, HMRC_FACT_SOURCE, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
-import { clearDeadlineFactSources, clearHeldPlanRecorders, regenerateDeadlines } from '@main/records/compliance'
+import { clearDeadlineFactSources, clearHeldPlanRecorders, regenerateAllDeadlines, regenerateDeadlines } from '@main/records/compliance'
 import { raiseIssue, resolveIssue } from '../../../../src/main/access/issues'
 import type { Db } from '../../../../src/main/db/connection'
 import { CHANGES_HELD_KIND, SYNC_FINISHED_KIND, clientHeldSubject, notifyHeldPlan, notifySyncRun } from '../../../../src/main/integrations/hmrc/notices'
@@ -24,6 +24,8 @@ import { PARSER_VERSION } from '../../../../src/main/integrations/hmrc/sync/stor
 import type { HeldDeadlinePlan } from '../../../../src/main/records/compliance'
 import { addClient, createTestDb } from '../../../helpers/db'
 import { NOW, partner, practice, staff, type Practice } from '../../compliance/helpers'
+import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
+import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
 const TRIGGERS: Array<[HeldPlanTrigger, string]> = [
   ['six_hourly_check', 'The six-hourly deadline check'],
@@ -319,6 +321,7 @@ describe('the held-plan recorder registered with HMRC’s fact source', () => {
     registerHmrcDeadlineFacts({ packaged: true, pcName: () => 'OFFICE-PC', appVersion: () => '4.5.6' })
     setSetting(p.db, 'hmrc', 'environment', 'production')
     setSetting(p.db, 'hmrc', FACT_KEYS.feedsDeadlines, 'all')
+    setSetting(p.db, 'hmrc', 'feeds_deadlines_basis', savedFeedBasis(p.db, savedFeedEnvironment(p.db)))
   })
   afterEach(() => {
     clearDeadlineFactSources()
@@ -339,6 +342,19 @@ describe('the held-plan recorder registered with HMRC’s fact source', () => {
     expect(held()).toEqual([{ kind: CHANGES_HELD_KIND, audience: 'partners', client_id: alder, subject_key: clientHeldSubject('production', alder) }])
     const words = JSON.stringify(p.db.prepare('SELECT * FROM hmrc_sync_client_results').all()) + JSON.stringify(p.db.prepare('SELECT * FROM notifications').all())
     expect(words).not.toMatch(/100000001|9999|26A/)
+  })
+
+  it('records the six-hourly check after a parser upgrade under parser_upgrade, and the next one as an ordinary check', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', { ...COMPANY, companyNumber: '01234567', vatNumber: `GB ${ALDER_VRN}` }, ['vat'])
+    connect(alder, ALDER_VRN, FINAL)
+    // The last check ran under an older parser; the feed was signed off under this one.
+    setSetting(p.db, 'compliance', 'checkedUnder', { rules: DEADLINE_RULES_VERSION, sources: { [HMRC_FACT_SOURCE.id]: 'vat-0.9/1' } })
+    regenerateAllDeadlines(p.db, { actor: null, now: NOW })
+    expect(heldIssues(alder)).toBe(3)
+    expect(runs()).toMatchObject([{ trigger_kind: 'parser_upgrade', outcome: 'held', held: 3 }])
+    expect(p.db.prepare(`SELECT value FROM settings WHERE "group" = 'compliance' AND key = 'checkedUnder'`).get()).toEqual({
+      value: JSON.stringify({ rules: DEADLINE_RULES_VERSION, sources: { [HMRC_FACT_SOURCE.id]: PARSER_VERSION } })
+    })
   })
 
   it('records nothing for a plan the breaker doesn’t hold, or for a client not connected', async () => {

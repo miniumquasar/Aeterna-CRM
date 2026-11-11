@@ -484,12 +484,27 @@ export function acceptClientSnapshots(
     }
     if (fresh.length === 0) return
 
+    // Accepting a slot's answer supersedes its accepted one and every older held one (07 §27.1):
+    // a held answer older than the slot's accepted one is stale and is never accepted over it.
     const supersede = db.prepare(
-      `UPDATE hmrc_snapshots SET state = 'superseded', decided_at = ? WHERE client_id = ? AND environment = ? AND endpoint = ? AND request_key = ? AND state = 'accepted' AND id <> ?`
+      `UPDATE hmrc_snapshots SET state = 'superseded', decided_at = ? WHERE client_id = ? AND environment = ? AND endpoint = ? AND request_key = ? AND id <> ?
+         AND (state = 'accepted' OR (state = 'held' AND (fetched_at < ? OR (fetched_at = ? AND id < ?))))`
     )
+    const newerAccepted = db.prepare(
+      `SELECT 1 FROM hmrc_snapshots WHERE client_id = ? AND environment = ? AND endpoint = ? AND request_key = ? AND state = 'accepted'
+         AND (fetched_at > ? OR (fetched_at = ? AND id > ?)) LIMIT 1`
+    )
+    const stale = db.prepare(`UPDATE hmrc_snapshots SET state = 'superseded', decided_at = ? WHERE id = ? AND state = 'held'`)
     const accept = db.prepare(`UPDATE hmrc_snapshots SET state = 'accepted', decided_at = ? WHERE id = ?`)
-    for (const f of fresh) {
-      out.superseded += supersede.run(at, f.row.client_id, f.row.environment, f.row.endpoint, f.row.request_key, f.row.id).changes
+    for (let k = 0; k < fresh.length; k++) {
+      const f = fresh[k]
+      const r = f.row
+      if (snapshot(db, r.id)?.state === 'superseded' || (r.state === 'held' && newerAccepted.get(r.client_id, r.environment, r.endpoint, r.request_key, r.fetched_at, r.fetched_at, r.id) !== undefined)) {
+        out.superseded += stale.run(at, r.id).changes
+        fresh.splice(k--, 1)
+        continue
+      }
+      out.superseded += supersede.run(at, r.client_id, r.environment, r.endpoint, r.request_key, r.id, r.fetched_at, r.fetched_at, r.id).changes
       accept.run(f.row.fetched_at > at ? f.row.fetched_at : at, f.row.id)
       out.accepted++
       upsert(db, f, out)
