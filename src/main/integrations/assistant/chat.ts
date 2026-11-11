@@ -153,6 +153,16 @@ function readInput(db: Db, actor: Actor, input: AssistantChatInput | undefined):
   return { conversationId, message: body.message.trim(), clientId }
 }
 
+function mayWorkOn(db: Db, actor: Actor, clientId: number): boolean {
+  try {
+    assertClientAccess(db, actor, clientId)
+    return true
+  } catch (err) {
+    if (err instanceof UserFacingError) return false
+    throw err
+  }
+}
+
 /** One question answered, with up to three look-ups, and both messages kept. */
 export async function chat(db: Db, actor: Actor, input: AssistantChatInput | undefined, model: string, deps: ChatDeps): Promise<AssistantChatResult> {
   const { conversationId, message, clientId } = readInput(db, actor, input)
@@ -167,7 +177,8 @@ export async function chat(db: Db, actor: Actor, input: AssistantChatInput | und
 
   let clientLine = ''
   const contextClient = clientId ?? (conversationId ? ((db.prepare('SELECT client_id FROM assistant_conversations WHERE id = ?').get(conversationId) as { client_id: number | null } | undefined)?.client_id ?? null) : null)
-  if (contextClient) {
+  // A client kept with the conversation is checked again: the person may have lost it since (R-10).
+  if (contextClient && (clientId !== null || mayWorkOn(db, actor, contextClient))) {
     const c = db.prepare('SELECT name, code, type, status FROM clients WHERE id = ?').get(contextClient) as { name: string; code: string; type: string; status: string } | undefined
     if (c) clientLine = `\nThe person is looking at the client ${c.name} (${c.code}, id ${contextClient}), a ${c.type.replace(/_/g, ' ')}, status ${c.status.replace(/_/g, ' ')}. "This client" means them.\n`
   }
