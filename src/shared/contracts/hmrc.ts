@@ -1018,6 +1018,29 @@ export interface HmrcItsaStatusInfo {
 /** A business's type, as the CRM stores HMRC's. */
 export type HmrcItsaBusinessType = 'self_employment' | 'uk_property' | 'foreign_property' | 'property_unspecified'
 
+/**
+ * A business's year-to-date figures for the tax year, as HMRC's Business
+ * Income Source Summary last gave them (07 §25.1, §30.2; OD-73 (a)), in whole
+ * pence: for main and supporting agents alike. HMRC's own figures, from the
+ * quarterly updates it has received so far; a loss is HMRC's loss figure,
+ * never a negative profit.
+ */
+export interface HmrcItsaYearToDateInfo {
+  taxYear: string
+  /** Null when HMRC gave none. */
+  incomePence: number | null
+  /** Null when HMRC gave none. */
+  expensesPence: number | null
+  netProfitPence: number
+  netLossPence: number
+  taxableProfitPence: number
+  taxableLossPence: number
+  /** "HMRC as at {time}": when the CRM last saw HMRC return the figures (an instant). */
+  asAt: string
+  /** HMRC's in-year wording, dated the London day of `asAt`; shown with the figures. */
+  disclaimer: string
+}
+
 /** One self-employment or property business HMRC holds. */
 export interface HmrcItsaBusinessInfo {
   id: number
@@ -1034,6 +1057,8 @@ export interface HmrcItsaBusinessInfo {
   reportingAnnuallyUntil: CivilDate | null
   /** HMRC's latency in full: until when, and annual or quarterly in each of the two years it covers. */
   latency: { endDate: CivilDate; years: Array<{ taxYear: string; reporting: 'annual' | 'quarterly' }> } | null
+  /** This tax year's figures so far, main or supporting agent; absent while the record holds no summary from HMRC for the business. */
+  yearToDate?: HmrcItsaYearToDateInfo
   lastSeenAt: string
 }
 
