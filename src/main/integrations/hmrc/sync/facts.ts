@@ -129,11 +129,17 @@
  *       For a client with an `MTD-IT` relationship in the environment, under
  *       the same environment rule, setting and pilot list (the client's:
  *       setPilot() keeps it on the VAT rows; an Income Tax row marked counts
- *       too). Identity: a relationship row feeds only when its
- *       `identifier_fp` is the keyed fingerprint of the NINO the client has
- *       now (ninoFingerprint()); a changed NINO starts no feed and stops the
- *       old one. No person's confirmation is asked for beyond that: 07 §27.1
- *       asks for one only of the business HMRC returns for a VAT number.
+ *       too). Identity, as VAT's (OD-74 (b), P8.83b): a relationship row
+ *       feeds only when a person has confirmed once
+ *       (confirmHmrcIdentity() with the service `MTD-IT`) that the person
+ *       HMRC returns for the NINO is this client, for the NINO the client
+ *       has now: its `identifier_fp` and its `identity_confirmed_fp` are
+ *       both the keyed fingerprint of that NINO (ninoFingerprint()). A
+ *       changed NINO starts no feed, stops the old one and asks again; a
+ *       row fed before P8.83b is not carried over. Until the confirmation
+ *       the client has no Income Tax feed (the rules alone), or, where rows
+ *       HMRC made exist, a `stopped` one; itsaFeedWaits() gives the reason,
+ *       ITSA_CONFIRM_FIRST.
  *       The feed holds the accepted obligations not gone from
  *       `itsa_obligations` (each business's quarters and the year's tax
  *       return, with HMRC's due and received dates), the statuses per tax
@@ -907,8 +913,8 @@ function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFe
     const own = relationships.get(clientId) ?? []
     if (own.length === 0 && !fedBefore.has(clientId)) continue
     const fp = ninos.get(clientId) ?? null
-    // Rows for the NINO it has now, on the pilot list unless every client is fed; an authorised row first.
-    const rows = mode !== 'off' && fp !== null && (mode === 'all' || piloted.has(clientId)) ? own.filter((r) => r.identifier_fp === fp) : []
+    // Rows for the NINO it has now, confirmed (OD-74 (b)); on the pilot list unless every client is fed. An authorised row first.
+    const rows = mode !== 'off' && fp !== null && (mode === 'all' || piloted.has(clientId)) ? own.filter((r) => r.identifier_fp === fp && r.identity_confirmed_fp === fp) : []
     const row = rows.find((r) => r.state === 'ok') ?? rows.find((r) => FEED_STATE_OF[r.state] !== undefined)
     const state = row ? FEED_STATE_OF[row.state] : undefined
     if (state === undefined && !fedBefore.has(clientId)) continue
@@ -918,6 +924,25 @@ function itsaFeeds(c: Ctx, clientIds: readonly number[]): Map<number, HmrcItsaFe
     out.set(clientId, state !== undefined ? { ...base, state, complete: state === 'ok' ? (complete.get(clientId) ?? null) : null } : { ...base, state: 'stopped', complete: null })
   }
   return out
+}
+
+/** Why an Income Tax feed waits for a person (OD-74 (b)). */
+export const ITSA_CONFIRM_FIRST = 'Confirm the person HMRC returns first'
+
+/**
+ * ITSA_CONFIRM_FIRST while the client has an `MTD-IT` relationship in the
+ * environment for the NINO it has now that no person has confirmed for that
+ * NINO: its Income Tax feed is stopped until someone does. Null otherwise
+ * (confirmed, no relationship for the NINO, or no NINO HMRC takes).
+ */
+export function itsaFeedWaits(db: Db, environment: HmrcEnvironment, clientId: number): string | null {
+  const client = db.prepare('SELECT nino_enc FROM clients WHERE id = ?').get(clientId) as { nino_enc: string | null } | undefined
+  const fp = ninoFingerprint(client?.nino_enc)
+  if (fp === null) return null
+  const rows = db
+    .prepare(`SELECT identity_confirmed_fp AS confirmed FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-IT' AND identifier_fp = ?`)
+    .all(environment, clientId, fp) as Array<{ confirmed: string | null }>
+  return rows.length > 0 && !rows.some((r) => r.confirmed === fp) ? ITSA_CONFIRM_FIRST : null
 }
 
 /** HMRC's obligations, as a source of facts for compliance's deadline rules. */
@@ -1096,35 +1121,58 @@ function assertManager(actor: Actor, what: string): void {
 export interface ConfirmIdentityInput {
   environment: HmrcEnvironment
   clientId: number
+  /** The service the confirmation is for; VAT unless the caller says. */
+  service?: HmrcService
   now: Date
+}
+
+/** The words of a confirmation, by service. */
+const CONFIRM_WORDS: Readonly<Record<HmrcService, { what: string; noNumber: string; number: string; first: string; again: string }>> = {
+  'MTD-VAT': {
+    what: 'confirm the business HMRC returns',
+    noNumber: 'The client has no VAT number HMRC’s VAT (MTD) service takes.',
+    number: 'VAT number',
+    first: 'Confirmed the business HMRC returns for the VAT number is this client',
+    again: 'Confirmed the business HMRC returns for the new VAT number is this client'
+  },
+  'MTD-IT': {
+    what: 'confirm the person HMRC returns',
+    noNumber: 'The client has no National Insurance number HMRC’s Income Tax (MTD) service takes.',
+    number: 'National Insurance number',
+    first: 'Confirmed the person HMRC returns for the National Insurance number is this client',
+    again: 'Confirmed the person HMRC returns for the new National Insurance number is this client'
+  }
 }
 
 /**
  * A person confirms that the business HMRC returns for the client's VAT
- * number is this client (07 §27.1, OD-49): who, when and the number's
- * fingerprint, written in one statement on the client's VAT relationships
- * for that number (OD-72; no setting is touched), and audited. Rows HMRC made under a number confirmed before are flagged
+ * number is this client (07 §27.1, OD-49), or, with the service `MTD-IT`,
+ * that the person HMRC returns for its NINO is (OD-74 (b)): who, when and the number's
+ * fingerprint, written in one statement on the client's relationships of that service
+ * for that number (OD-72; no setting is touched), and audited. Rows HMRC made under a VAT number confirmed before are flagged
  * first (reviewHmrcIdentities), so a changed number never passes silently.
  */
 export function confirmHmrcIdentity(db: Db, actor: Actor, i: ConfirmIdentityInput): void {
-  assertManager(actor, 'confirm the business HMRC returns')
+  const service: HmrcService = i.service === 'MTD-IT' ? 'MTD-IT' : 'MTD-VAT'
+  const words = CONFIRM_WORDS[service]
+  assertManager(actor, words.what)
   db.transaction(() => {
-    const client = db.prepare('SELECT id, code, name, vat_number FROM clients WHERE id = ?').get(i.clientId) as LiveClient | undefined
+    const client = db.prepare('SELECT id, code, name, vat_number, nino_enc FROM clients WHERE id = ?').get(i.clientId) as (LiveClient & { nino_enc: string | null }) | undefined
     if (client === undefined) throw new Error('That client does not exist.')
-    const fp = vatFingerprint(client.vat_number)
-    if (fp === null) throw new Error('The client has no VAT number HMRC’s VAT (MTD) service takes.')
+    const fp = service === 'MTD-IT' ? ninoFingerprint(client.nino_enc) : vatFingerprint(client.vat_number)
+    if (fp === null) throw new Error(words.noNumber)
     const at = i.now.toISOString()
     const before = db
-      .prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identity_confirmed_fp IS NOT NULL LIMIT 1`)
-      .get(i.environment, i.clientId)
-    if (db.prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ? LIMIT 1`).get(i.environment, i.clientId, fp) === undefined)
-      throw new Error('Check the client’s authorisation with HMRC for this VAT number first.')
-    // Before the new confirmation replaces the old one: the rows HMRC made under the number confirmed before are flagged.
-    reviewHmrcIdentities(db, i.now)
+      .prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = ? AND identity_confirmed_fp IS NOT NULL LIMIT 1`)
+      .get(i.environment, i.clientId, service)
+    if (db.prepare(`SELECT 1 FROM hmrc_relationships WHERE environment = ? AND client_id = ? AND service = ? AND identifier_fp = ? LIMIT 1`).get(i.environment, i.clientId, service, fp) === undefined)
+      throw new Error(`Check the client’s authorisation with HMRC for this ${words.number} first.`)
+    // Before the new confirmation replaces the old one: the rows HMRC made under the VAT number confirmed before are flagged.
+    if (service === 'MTD-VAT') reviewHmrcIdentities(db, i.now)
     db.prepare(
       `UPDATE hmrc_relationships SET identity_confirmed_by = ?, identity_confirmed_at = ?, identity_confirmed_fp = ?, updated_at = ?
-       WHERE environment = ? AND client_id = ? AND service = 'MTD-VAT' AND identifier_fp = ?`
-    ).run(actor.id, at, fp, at, i.environment, i.clientId, fp)
+       WHERE environment = ? AND client_id = ? AND service = ? AND identifier_fp = ?`
+    ).run(actor.id, at, fp, at, i.environment, i.clientId, service, fp)
     recordChange(
       db,
       actor,
@@ -1133,8 +1181,8 @@ export function confirmHmrcIdentity(db: Db, actor: Actor, i: ConfirmIdentityInpu
         entity: 'client',
         entityId: i.clientId,
         clientId: i.clientId,
-        summary: before === undefined ? 'Confirmed the business HMRC returns for the VAT number is this client' : 'Confirmed the business HMRC returns for the new VAT number is this client',
-        after: { environment: i.environment, service: 'MTD-VAT' }
+        summary: before === undefined ? words.first : words.again,
+        after: { environment: i.environment, service }
       },
       i.now
     )
