@@ -8,7 +8,10 @@ import { dataPathsFor, ensureDataFolders, type DataPaths } from '@main/app/paths
 import type { KeyRecovery } from '@main/backup/startup'
 import { DatabaseOpenError, openDatabase } from '@main/db/connection'
 import { KeyFileError, createDatabaseKey, readDatabaseKey, writeDatabaseKey } from '@main/db/key-file'
-import { openPracticeDatabase, type DatabaseStartupDeps } from '@main/startup/database'
+import { opensWithKey, openCopy, migrationsIn } from '@main/backup/database-copy'
+import { migrate, type Migration } from '@main/db/migrate'
+import { copyBeforeMigrations, openPracticeDatabase, PreUpgradeCopyError, type DatabaseStartupDeps } from '@main/startup/database'
+import { readdirSync } from 'node:fs'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -188,5 +191,78 @@ describe('start-up step 3: the journal mode by root kind', () => {
     writeFileSync(`${p.database}-wal`, 'left behind')
     await expect(openPracticeDatabase(p, deps())).rejects.toMatchObject({ reason: 'orphaned_log' })
     expect(existsSync(p.database)).toBe(false)
+  })
+})
+
+describe('start-up step 3: the pre-upgrade copy', () => {
+  const steps: Migration[] = [
+    { id: '0001_one', up: (db) => db.exec('CREATE TABLE one (x INTEGER)') },
+    { id: '0002_two', up: (db) => db.exec('CREATE TABLE two (x INTEGER)') }
+  ]
+  const copies = (p: DataPaths): string[] => readdirSync(p.root).filter((f) => f.startsWith('aeterna-pre-upgrade-'))
+
+  it('makes no copy when nothing is pending', () => {
+    const p = folder()
+    const key = existingPractice(p)
+    const { db } = openDatabase({ file: p.database, key })
+    migrate(db, steps, createMemoryLogger())
+    const lines: string[] = []
+    expect(copyBeforeMigrations(db, p, steps, { now: () => new Date('2026-11-11T09:00:00Z'), line: (l) => void lines.push(l) })).toBeNull()
+    expect(copies(p)).toEqual([])
+    expect(lines).toEqual([])
+    db.close()
+  })
+
+  it('copies the database before the first pending migration; the copy opens with the key and has the old schema_migrations', () => {
+    const p = folder()
+    const key = existingPractice(p)
+    const { db } = openDatabase({ file: p.database, key })
+    migrate(db, steps.slice(0, 1), createMemoryLogger())
+    const lines: string[] = []
+    const copy = copyBeforeMigrations(db, p, steps, { now: () => new Date('2026-11-11T09:00:00Z'), line: (l) => void lines.push(l) })
+    expect(copy).toBe(join(p.root, 'aeterna-pre-upgrade-20261111-090000.db'))
+    expect(lines[0]).toContain('aeterna-pre-upgrade-20261111-090000.db')
+    migrate(db, steps, createMemoryLogger())
+    db.close()
+    expect(opensWithKey(copy!, key)).toBe(true)
+    const c = openCopy(copy!, key, { readonly: true })
+    expect(migrationsIn(c)).toEqual(['0001_one'])
+    c.close()
+  })
+
+  it('stops with a plain message, and no migration runs, when the copy fails', () => {
+    const p = folder()
+    const key = existingPractice(p)
+    const { db } = openDatabase({ file: p.database, key })
+    const run = (): void => {
+      copyBeforeMigrations(db, p, steps, {
+        now: () => new Date('2026-11-11T09:00:00Z'),
+        line: () => undefined,
+        snapshot: () => {
+          throw new Error('disk full')
+        }
+      })
+      migrate(db, steps, createMemoryLogger())
+    }
+    expect(run).toThrow(PreUpgradeCopyError)
+    expect(run).toThrow(/nothing was changed/)
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'one'").get()).toBeUndefined()
+    expect(copies(p)).toEqual([])
+    db.close()
+  })
+
+  it('keeps only the three newest copies', () => {
+    const p = folder()
+    const key = existingPractice(p)
+    const { db } = openDatabase({ file: p.database, key })
+    for (let h = 1; h <= 5; h++) {
+      copyBeforeMigrations(db, p, steps, { now: () => new Date(`2026-11-11T0${h}:00:00Z`), line: () => undefined })
+    }
+    expect(copies(p).sort()).toEqual([
+      'aeterna-pre-upgrade-20261111-030000.db',
+      'aeterna-pre-upgrade-20261111-040000.db',
+      'aeterna-pre-upgrade-20261111-050000.db'
+    ])
+    db.close()
   })
 })

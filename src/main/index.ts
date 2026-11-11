@@ -44,7 +44,7 @@ import { readAppearance, windowColours } from './preferences/appearance'
 import { initFieldCrypto } from './security/field-crypto'
 import { recordCrash, startCrashReports } from './system/crash-reports'
 import { runConversions } from './startup/conversions'
-import { openPracticeDatabase } from './startup/database'
+import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 
@@ -150,6 +150,7 @@ async function start(): Promise<void> {
     for (const notice of opened.notices) addStartupNotice('warning', notice)
     setDb(opened.db)
     initFieldCrypto(opened.key)
+    copyBeforeMigrations(opened.db, paths, MIGRATIONS, { now: () => new Date(), line: (message) => runner.line(message) })
     const result = migrate(opened.db, MIGRATIONS, log().child('migrate'))
     runner.line(`migrations: ${result.applied.length} applied, ${result.total} in all`)
     const closed = closeAbandonedSessions(opened.db)
