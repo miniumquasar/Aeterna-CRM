@@ -1,7 +1,7 @@
 {
   "name": "aeterna-crm",
   "productName": "AETERNA CRM",
-  "version": "1.0.0",
+  "version": "5.1.0",
   "description": "AETERNA CRM: an offline desktop app for UK accounting practices",
   "main": "out/main/index.js",
   "author": "Bitopi",
