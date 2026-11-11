@@ -1,44 +1,30 @@
-# Handover: where the build stopped on 3 November 2026
+# Handover: where the build stands
 
-The build stopped for the week on Tuesday 3 November 2026 and picks up again the week after. This file says where it stopped, which repository to use, what to do first, and what the owner has to do in the meantime. When the next session has read it and started the next batch, the rest of this file is history. The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`.
+This file says where the build stands, which repository to use, how to run the next batch and what the owner has to do. The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's header line gives the current code baseline and last pass.
 
-## The stopping point
+## Where the build stands (11 November 2026)
 
-- **Branch:** `claude/aeterna-crm-build` in `miniumquasar/Aeterna-CRM` (then named `Aterna-CRM`), after the merge of `chore/week-handover`, the branch that added this file. Every feature branch is merged and nothing is half done.
-- **Last check of the app's code:** pass 68 on `f503766`, the merge of `fix/value-rules`.
-  - `npm run build` passes: typecheck, lint, the full `npm test` (1,913 of 1,913) and the `electron-vite` build.
-  - `npm run smoke` passes.
-- **Progress:** 91 of 731 plan tasks are done. The *shortest path to HMRC* (OD-65, row **H** of the stage table) is 52 of 214 done. By phase:
+- **Branch:** work happens on feature branches cut from `claude/aeterna-crm-build` in `miniumquasar/Aeterna-CRM`; each merges with a *Full check*. The branch in progress at this writing is `fix/review-142-docs`, the documents-only corrections from pass 142, the clean-slate review since pass 46.
+- **Last check of the app's code:** pass 149 on `b0f73e5`, the full check of `fix/review-142-hmrc-sync`'s merge (`docs/PASSES.md`).
+- **Progress:** 417 of 896 plan tasks are ticked. By phase:
 
   | Phase | Done |
   |---|---|
-  | 1. Foundation alignment | 30 of 76 |
+  | 1. Foundation alignment | 55 of 93 |
   | 2. Core backend and IPC | 12 of 55 |
   | 3. Dumb UI integration | 26 of 221 |
   | 4. Edge cases and integration | 0 of 32 |
   | 5. Import corrections | 2 of 59 |
-  | 6. Part B: data folder, Companies House watch, vault | 0 of 25 |
-  | 7. Deadline corrections | 18 of 103 |
-  | 8. HMRC | 3 of 160 |
+  | 6. Part B: data folder, Companies House watch, vault | 23 of 36 |
+  | 7. Deadline corrections | 21 of 105 |
+  | 8. HMRC | 278 of 295 |
 
-- **Where batch 5 stopped:** it was stopped on purpose during P1.40b's last step, a screenshot. The task's code had already passed every gate, so it was committed, ticked and merged with its branch. There is no partial work anywhere.
+- **What waits:** the HMRC tasks that need real credentials or HMRC's approval (P8.91 to P8.94, P8.96 to P8.100 and P8.1b), the owner's actions below, and the Phase 1 to 5 tasks outside the HMRC path, which the feature freeze (OD-64, OD-65) holds back until the app is built.
+- **Reviews:** pass 142 was the clean-slate review since pass 46; its findings are the lettered tasks P8.105a onwards.
 
-### What this week built (1 to 3 November)
+### History: the stopping point of 3 November 2026
 
-- **Decisions:** the owner decided OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-59, OD-60 and OD-63 to OD-67, and deferred OD-18. The plan and CLAUDE.md were changed to match. OD-64 and OD-65 put HMRC first.
-- **HMRC and AML are now two screens** (P3.175 to P3.180a). The sidebar takes 16 entries with tighter spacing (OD-67).
-- **Deadline corrections** (Phase 7, OD-29 and OD-55's set):
-  - the planner's rules for the year in progress
-  - historic periods
-  - the confirmation statement's made-up date
-  - the deadline health check and coverage, for managers and partners
-- **Companies House facts source** (`src/main/integrations/companies-house/facts.ts`).
-- **Every outbound call follows the PC's proxy** (OD-16).
-- **The access matrix test** covers 279 channels.
-- **Schema rule tests and generated row types** (P1.25 to P1.28, `schema.generated.ts`).
-- **Indexes on foreign keys** (P1.33 to P1.36).
-- **Value rules** (P1.37 to P1.40b): plan dates, tax years, and partners' capital that can't be below zero.
-- **Passes 47 to 68** are in `docs/PASSES.md`.
+The build stopped for a week on 3 November 2026 at pass 68 on `f503766` (91 of 731 tasks), after the merge of `chore/week-handover`. Nothing was half done. Since then the HMRC integration, the Companies House watch, the second factor and the pass 142 corrections were built. The step list under *Starting next week* below is still how a batch is run, but read its task table as history: ask `next_runs.py` for the current batch.
 
 ## One repository: `miniumquasar/Aeterna-CRM`
 
@@ -60,7 +46,7 @@ The kept repository holds all the work. The other one held nothing that isn't no
 - **Its CI run logs** (8 runs) went with it. Nothing in the plan depends on them; `docs/04_TRD.md` quotes what they showed.
 - **This repository was renamed** from `Aterna-CRM` to `Aeterna-CRM`. Use the new name in clones and in GitHub API calls: git follows the redirect, but some API calls under the old name fail.
 
-## Starting next week
+## Starting a batch
 
 1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean and `git log -1` shows the merge of `chore/week-handover`.
 2. Read `CLAUDE.md`, this file, and lines 1 to 31 of `docs/06_Plan.md`. Don't read the plan whole, because it is very large.
