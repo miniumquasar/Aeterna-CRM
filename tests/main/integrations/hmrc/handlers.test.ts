@@ -55,7 +55,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
-import { hmrcChannels } from '@shared/contracts/hmrc'
+import { hmrcChannels, type HmrcDeauthoriseInput } from '@shared/contracts/hmrc'
 import type { Role } from '@shared/domain/roles'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import { clearAllReauth } from '@main/auth/reauth'
@@ -1082,7 +1082,8 @@ describe('what the hmrcAgent channels give back (07 §26.6, §30.2)', () => {
     }
     /** Another person's NINO, made up: one the window must not be able to end a relationship with. */
     const OTHER = 'WP472816B'
-    await k.ipc.ok('hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', nino: OTHER, agentType: 'main' })
+    // The contract has no `nino` here (P8.29ha); a window that ignored it could still send one.
+    await k.ipc.ok('hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', nino: OTHER, agentType: 'main' } as HmrcDeauthoriseInput)
     await k.ipc.ok('hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', agentType: 'supporting' })
     const sent = bodies.filter((b) => b.includes('/deauthorise-client'))
     expect(sent).toHaveLength(2)
@@ -1097,7 +1098,7 @@ describe('what the hmrcAgent channels give back (07 §26.6, §30.2)', () => {
     k.signIn('partner')
     await k.reauth()
     sentTo = []
-    const r = await k.ipc.call('hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', nino: NINO_TYPED, agentType: 'main' })
+    const r = await k.ipc.call('hmrcAgent.deauthorise', { clientId: k.clientId, connectionId: k.connectionId, service: 'MTD-IT', agentType: 'main' })
     expect(r).toMatchObject({ ok: false, error: { code: 'invalid', field: 'nino' } })
     if (!r.ok) expect(r.error.message).toMatch(/^[A-Z].*\.$/)
     expect(JSON.stringify(r).toLowerCase()).not.toContain(NINO.toLowerCase())
