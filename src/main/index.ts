@@ -45,6 +45,7 @@ import { initFieldCrypto } from './security/field-crypto'
 import { recordCrash, startCrashReports } from './system/crash-reports'
 import { runConversions } from './startup/conversions'
 import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
+import { osKeyProtector } from './app/key-store'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 
@@ -143,6 +144,7 @@ async function start(): Promise<void> {
       applyPendingRestore,
       recoverDatabaseKey,
       window: windowFiles,
+      keyProtector: osKeyProtector(),
       log: log(),
       now: () => new Date(),
       line: (message) => runner.line(message)

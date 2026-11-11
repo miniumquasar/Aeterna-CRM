@@ -684,7 +684,7 @@ None of these is built. Each is a deliberate non-goal for this release unless `0
 |---|---|
 | Windows 10 or 11, 64-bit, about 600 MB free; no administrator for a per-user install; works offline; HMRC and Companies House are optional connections | `docs/INSTALLING.md`; OD-30 (`docs/07_Onboarding_Corrections.md` §31 item 1) |
 | UK civil dates in `Europe/London`, never UTC slips; money in whole pence | `src/shared/domain/dates.ts`; `docs/ARCHITECTURE.md` |
-| The PC, its Windows account and the printed sheets are physically protected: the database key file is readable by anyone signed in to that Windows account | `docs/ADMIN-GUIDE.md` §8 |
+| The PC, its Windows account and the printed sheets are physically protected: the database key file is wrapped by the Windows key store (OD-11), so it opens for anyone signed in to that Windows account, and for no one else | `docs/ADMIN-GUIDE.md` §8 |
 | Companies House allows 600 requests per five minutes per key; the daily check paces at about one a second | `docs/ADMIN-GUIDE.md` §7; `companies-house/service.ts` |
 | **Target.** HMRC allows 3 requests a second per application, shared by every installation of the product at every firm; each installation paces itself at about one a second, with a short burst for a person's own action (KL-35) | `docs/07_Onboarding_Corrections.md` §25.3, §26.7 |
 | **Target.** HMRC is reached through the practice's own agent services account, which a partner connects; HMRC's authority lasts 18 months, and the practice can withdraw it at HMRC at any time | `docs/07_Onboarding_Corrections.md` §25.3, §26.2 |
@@ -753,7 +753,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-11 | Read-only refused several settings the policy said stay open | Align flags or policy text: done, the policy text lists what stays open (OD-6 (b); P1.54), and a test pins the flagged channels against §6.3 (P1.55) |
 | GAP-12 | CI never run; real-Windows install checks not done; unsigned | Run CI; Windows 10/11 checks; signing when a certificate exists |
 | GAP-13 | Level 6 pilot, performance and drills not recorded | Run and record before public release |
-| GAP-14 | Database key protected only by Windows account access | Evaluate DPAPI / OS keychain wrapping |
+| GAP-14 | Database key protected only by Windows account access | Evaluate DPAPI / OS keychain wrapping. **Closed by P1.20 and P1.20a (OD-11):** the key file is wrapped with the OS key store, the recovery sheet the fallback (`04_TRD.md` §9.3) |
 | GAP-15 | The import drops unattributed email addresses and historic open periods with no way back, and says passwords are never imported while it loads them; the passwords panel showed only after a commit until P3.94a | The correction area (`docs/07_Onboarding_Corrections.md`, Phase 5) and P3.111a, P3.111b (P3.94a is done) |
 | GAP-19 | Imported clients show historic deadlines but not the latest or next period: DC-1 to DC-8 (§4.6) | Phase 7A's corrections and 7B's year in progress and roll-forward (OD-29 (a), OD-46), then a re-import |
 | GAP-20 | No HMRC data: obligations, received dates, liabilities, payments, penalties, authorisation and Income Tax status (§4.14) | Phase 8 under OD-30 to OD-45 and OD-47 to OD-51; HMRC's approvals and the production pilot |
