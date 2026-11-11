@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/od-72-identity-column`, from the integration branch at `8c5cacf`; the app's code is as at `3ae6ea4` · **Last recorded pass:** 151, on `70ca49f` (the full check of `feat/od-68-vat-drafts`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/od-72-identity-column`, from the integration branch at `8c5cacf`; the app's code is as at `7527e38` · **Last recorded pass:** 151, on `70ca49f` (the full check of `feat/od-68-vat-drafts`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -43,8 +43,8 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 288 of 329 done |
-| **All** | | **427 of 930 done** |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 289 of 329 done |
+| **All** | | **428 of 930 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -185,7 +185,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (11 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (28 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
-| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 413 (386 done) | After P3.180a | Its last branch's merge |
+| **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 413 (387 done) | After P3.180a | Its last branch's merge |
 | **3. Foundation** | Phases 1 and 2, then their own release | 80 (2 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -7734,7 +7734,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `fix(integrations): keep the HMRC identity confirmation's fingerprint on its relationship`
   - Note: Migration 1231 adds the nullable hmrc_relationships.identity_confirmed_fp (64 hex digits), copies each identity_confirmations entry to the client's confirmed rows of that environment and service and removes the map; an entry with no confirmed row is dropped and a confirmed row with no stored fingerprint is cleared (asked again), counted in the log. Triggers: a time written with no fingerprint is stamped with the row's identifier_fp (so today's confirmHmrcIdentity keeps working until P8.59k writes the column itself), a time with no number or a fingerprint cleared under a time is refused, and feeds_deadlines goes 0 to 1 (or a new row with 1) only when identity_confirmed_fp = identifier_fp; a number that changes later leaves the row listed, which the fact source must check on read (P8.59k, whose pilot pre-check should also compare the fingerprints, or the trigger's message reaches the user raw). Dictionary and documents are P8.59j. Gates on 3ae6ea4: npm run gate (typecheck, lint, related tests) passes; migrate, schema, migration-rules, explorer, and tests/main/integrations/hmrc and tests/main/compliance pass; schema.generated.ts regenerated.
 
-- [ ] P8.59j Describe `identity_confirmed_fp` and the `vat_filers` setting in the dictionary and the documents
+- [x] P8.59j Describe `identity_confirmed_fp` and the `vat_filers` setting in the dictionary and the documents — 7527e38
   - Why: OD-72 (b) ("`vat_filers` stays in settings … documented"); 07 §27.2 (the migration pair); neither key is in 05 or 07 today.
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` (`hmrc_relationships`, §6.11.11), `docs/07_Onboarding_Corrections.md` (§27.1, §27.2 row 1212) — the document edits are not code files
   - Depends on: P8.59i
@@ -7742,6 +7742,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `npm test -- tests/main/import/explorer.test.ts tests/main/migrate.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
   - Branch: `fix/od-72-identity-column`
   - Commit: `fix(integrations): describe the identity confirmation's fingerprint and the vat_filers setting`
+  - Note: The dictionary hides identity_confirmed_fp (a keyed fingerprint) on hmrc_relationships; 05 describes the column, migration 1231, its triggers and the hmrc settings key vat_filers, and says identity_confirmations is gone; 07 §27.1 and §27.2 (row 1212, new row 1231) say where the confirmation and the filing client are kept. Gates on 7527e38: npm run gate (typecheck, lint, related tests) and the explorer, migrate and schema tests pass; no screen changed. vat_filers is described as the code keeps it, keyed by the VAT number's fingerprint alone (one entry serves both environments), not per environment as this entry's Acceptance words it; removing a deleted client's entry is written as P8.59k's target.
 
 - [ ] P8.59k Read and write the identity confirmation on its relationship, and forget a deleted client's filing choice
   - Why: OD-72 (b); pass 142 ("a deleted client's entries linger").
