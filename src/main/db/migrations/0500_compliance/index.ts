@@ -7,5 +7,6 @@ import type { Migration } from '../../migrate'
 import { migration0501Compliance } from './0501_compliance'
 import { migration0502TaxYearRule } from './0502_tax_year_rule'
 import { migration0503DeadlineHistoric } from './0503_deadline_historic'
+import { migration0504InstantShape } from './0504_instant_shape'
 
-export const complianceMigrations: readonly Migration[] = [migration0501Compliance, migration0502TaxYearRule, migration0503DeadlineHistoric]
+export const complianceMigrations: readonly Migration[] = [migration0501Compliance, migration0502TaxYearRule, migration0503DeadlineHistoric, migration0504InstantShape]

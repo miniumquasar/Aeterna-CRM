@@ -10,6 +10,8 @@ import {
   type Migration,
 } from "@main/db/migrate";
 import { MIGRATIONS, MIGRATION_GROUPS } from "@main/db/migrations";
+import { RANGE_0400_0599_INSTANTS } from "@main/db/migrations/0500_compliance/0504_instant_shape";
+import { createMemoryLogger } from "@main/app/logger";
 
 const tables = (db: ReturnType<typeof openMemoryDatabase>): string[] =>
   (
@@ -192,5 +194,229 @@ describe("migrations", () => {
       message = (e as Error).message;
     }
     expect(message).toContain("step 9003_bad failed), so nothing was changed");
+  });
+});
+
+/**
+ * OD-9, GAP-SC-06: 0504_instant_shape gives every table of clients and
+ * compliance (0400–0599) the triggers instantTriggers() writes, so a new
+ * instant must be NULL or shaped 'YYYY-MM-DDTHH:MM:SS.mmmZ', and leaves the
+ * rows already there alone.
+ */
+describe("the shape of new instants in clients and compliance", () => {
+  const REFUSED = /must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ/;
+  const GOOD = "2026-10-20T15:36:18.992Z";
+  const BAD = [
+    "2026-10-20",
+    "2026-10-20T15:36:18.992",
+    "2026-10-20T15:36:18Z",
+    "2026-02-30T00:00:00.000Z",
+    "yesterday",
+  ];
+  const upTo = (id: string): typeof MIGRATIONS =>
+    MIGRATIONS.filter((m) => compareMigrationIds(m.id, id) <= 0);
+  type Db = ReturnType<typeof openMemoryDatabase>;
+  const instantColumns = (db: Db, table: string): string[] =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>)
+      .map((c) => c.name)
+      .filter((n) => n.endsWith("_at"));
+  const tableNames = (db: Db): string[] =>
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .pluck()
+      .all() as string[];
+  /** A made-up client, with the user who records things for it. */
+  const practice = (db: Db): { client: number; other: number } => {
+    db.prepare(
+      "INSERT INTO users (id, username, name, role) VALUES (1, 'jobloggs', 'Jo Bloggs', 'partner')",
+    ).run();
+    const add = (code: string): number =>
+      Number(
+        db
+          .prepare(
+            "INSERT INTO clients (code, name, type, status) VALUES (?, ?, 'company', 'active')",
+          )
+          .run(code, `Made-up ${code} Ltd`).lastInsertRowid,
+      );
+    return { client: add("TC0001"), other: add("TC0002") };
+  };
+
+  it("names every *_at column of every table the range makes, and gives each table both triggers", () => {
+    const before = openMemoryDatabase();
+    migrate(before, upTo("0399_end"));
+    const older = new Set(tableNames(before));
+    const db = openMemoryDatabase();
+    migrate(db, upTo("0599_end"));
+    const made = tableNames(db).filter(
+      (t) => !older.has(t) && instantColumns(db, t).length > 0,
+    );
+    expect(Object.keys(RANGE_0400_0599_INSTANTS).sort()).toEqual(made);
+    // The range adds no instant to a table of a lower range.
+    for (const t of older) expect(instantColumns(db, t), t).toEqual(instantColumns(before, t));
+    const triggers = db
+      .prepare(
+        "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB '*_instant_*'",
+      )
+      .all() as Array<{ name: string; tbl_name: string; sql: string }>;
+    for (const table of made) {
+      const columns = instantColumns(db, table);
+      expect(RANGE_0400_0599_INSTANTS[table], table).toEqual(columns);
+      const own = triggers
+        .filter((t) => t.tbl_name === table)
+        .sort((a, b) => a.name.localeCompare(b.name));
+      expect(own.map((t) => t.name)).toEqual([
+        `${table}_instant_insert`,
+        `${table}_instant_update`,
+      ]);
+      expect(own[1].sql).toContain(
+        `BEFORE UPDATE OF ${columns.join(", ")} ON ${table}`,
+      );
+    }
+    // Later migrations keep them: no later range rebuilds these tables.
+    const full = openMemoryDatabase();
+    migrate(full, MIGRATIONS);
+    const kept = full
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name GLOB '*_instant_*'")
+      .pluck()
+      .all() as string[];
+    for (const table of made)
+      expect(kept).toEqual(
+        expect.arrayContaining([`${table}_instant_insert`, `${table}_instant_update`]),
+      );
+  });
+
+  it("refuses a badly shaped instant on insert, in clients and in compliance, and takes a good one or NULL", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    const { client, other } = practice(db);
+    const name = (at: string, n: string) =>
+      db
+        .prepare(
+          "INSERT INTO client_other_names (client_id, name, name_key, created_at) VALUES (?, ?, ?, ?)",
+        )
+        .run(client, n, n.toLowerCase(), at);
+    const link = (at: string) =>
+      db
+        .prepare(
+          "INSERT INTO client_links (from_client_id, to_client_id, kind, updated_at) VALUES (?, ?, 'director_of', ?)",
+        )
+        .run(client, other, at);
+    const deadline = (at: string, end: string) =>
+      db
+        .prepare(
+          "INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, status, done_on, done_at) VALUES (?, 'accounts', ?, '2027-12-31', 'Made up for the test', 'filed', '2026-10-20', ?)",
+        )
+        .run(client, end, at);
+    const mark = (at: string) =>
+      db
+        .prepare(
+          "INSERT INTO onboarding_marks (client_id, requirement, status, created_at) VALUES (?, 'engagement_letter', 'provided', ?)",
+        )
+        .run(client, at);
+    for (const bad of BAD) {
+      expect(() => name(bad, "Trading Name"), bad).toThrow(REFUSED);
+      expect(() => link(bad), bad).toThrow(REFUSED);
+      expect(() => deadline(bad, "2026-03-31"), bad).toThrow(REFUSED);
+      expect(() => mark(bad), bad).toThrow(REFUSED);
+    }
+    name(GOOD, "Trading Name");
+    // An open deadline has no done_at: NULL is taken.
+    db.prepare(
+      "INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, done_at) VALUES (?, 'accounts', '2027-03-31', '2027-12-31', 'Made up for the test', NULL)",
+    ).run(client);
+    link(GOOD);
+    deadline(GOOD, "2026-03-31");
+    mark(GOOD);
+    expect(
+      db.prepare("SELECT done_at FROM deadlines ORDER BY period_end").pluck().all(),
+    ).toEqual([GOOD, null]);
+    // The NOW default is itself the stored shape.
+    db.prepare(
+      "INSERT INTO hmrc_submission_log (client_id, kind, submitted_on) VALUES (?, 'vat_return', '2026-10-26')",
+    ).run(client);
+    db.prepare(
+      "INSERT INTO payroll_schemes (client_id, paye_reference) VALUES (?, '123/AB456')",
+    ).run(client);
+    expect(db.prepare("SELECT count(*) FROM hmrc_submission_log").pluck().get()).toBe(1);
+    expect(db.prepare("SELECT count(*) FROM payroll_schemes").pluck().get()).toBe(1);
+  });
+
+  it("refuses changing an instant to a badly shaped one", () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    const { client } = practice(db);
+    db.prepare(
+      "INSERT INTO deadlines (id, client_id, kind, period_end, due_date, basis) VALUES (1, ?, 'accounts', '2026-03-31', '2026-12-31', 'Made up for the test')",
+    ).run(client);
+    db.prepare(
+      "INSERT INTO sa_registrations (client_id) VALUES (?)",
+    ).run(client);
+    for (const bad of BAD) {
+      expect(
+        () =>
+          db
+            .prepare(
+              "UPDATE deadlines SET status = 'filed', done_on = '2026-10-20', done_at = ? WHERE id = 1",
+            )
+            .run(bad),
+        bad,
+      ).toThrow(REFUSED);
+      expect(
+        () => db.prepare("UPDATE sa_registrations SET updated_at = ?").run(bad),
+        bad,
+      ).toThrow(REFUSED);
+    }
+    db.prepare(
+      "UPDATE deadlines SET status = 'filed', done_on = '2026-10-20', done_at = ?, updated_at = ? WHERE id = 1",
+    ).run(GOOD, GOOD);
+    expect(db.prepare("SELECT done_at FROM deadlines").pluck().get()).toBe(GOOD);
+  });
+
+  it("leaves instants already written alone, and checks only the ones an update changes", () => {
+    const db = openMemoryDatabase();
+    migrate(db, upTo("0503_deadline_historic"));
+    const { client } = practice(db);
+    db.prepare(
+      "INSERT INTO deadlines (id, client_id, kind, period_end, due_date, basis, status, done_on, done_at, created_at) VALUES (1, ?, 'accounts', '2026-03-31', '2026-12-31', 'From the workbook', 'filed', '2026-10-20', '2026-10-20', '2026-10-20 15:36:18')",
+    ).run(client);
+    db.prepare(
+      "INSERT INTO onboarding_marks (client_id, requirement, status, updated_at) VALUES (?, 'engagement_letter', 'provided', 'last week')",
+    ).run(client);
+    const log = createMemoryLogger();
+    migrate(db, MIGRATIONS, log);
+    expect(
+      log.lines.filter((l) => l.includes("Migration 0504_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(
+        / WARN Migration 0504_instant_shape: 2 existing row\(s\) .* left as they are/,
+      ),
+    ]);
+    expect(
+      db.prepare("SELECT done_at, created_at FROM deadlines WHERE id = 1").get(),
+    ).toEqual({ done_at: "2026-10-20", created_at: "2026-10-20 15:36:18" });
+    expect(db.prepare("SELECT updated_at FROM onboarding_marks").pluck().get()).toBe("last week");
+
+    // A change to other columns, or to another instant, leaves the old values alone.
+    db.prepare(
+      "UPDATE deadlines SET note = 'Checked', updated_at = ? WHERE id = 1",
+    ).run(GOOD);
+    db.prepare("UPDATE deadlines SET done_at = done_at WHERE id = 1").run();
+    expect(
+      db.prepare("SELECT note, done_at FROM deadlines WHERE id = 1").get(),
+    ).toEqual({ note: "Checked", done_at: "2026-10-20" });
+    // Changing one to another bad shape is refused; to a good one, taken.
+    expect(() =>
+      db.prepare("UPDATE deadlines SET done_at = '2026-10-21' WHERE id = 1").run(),
+    ).toThrow(REFUSED);
+    db.prepare("UPDATE deadlines SET done_at = ? WHERE id = 1").run(GOOD);
+    expect(db.prepare("SELECT done_at FROM deadlines WHERE id = 1").pluck().get()).toBe(GOOD);
+
+    const fresh = createMemoryLogger();
+    migrate(openMemoryDatabase(), MIGRATIONS, fresh);
+    expect(
+      fresh.lines.filter((l) => l.includes("Migration 0504_instant_shape:")),
+    ).toEqual([
+      expect.stringMatching(/ INFO Migration 0504_instant_shape: 0 existing row\(s\)/),
+    ]);
   });
 });
