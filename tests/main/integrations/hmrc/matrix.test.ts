@@ -29,6 +29,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clearAllReauth, grantReauth, type ReauthContext } from '@main/auth/reauth'
 import { setSetting } from '@main/db/settings'
 import { confirmHmrcIdentity, FACT_KEYS, registerHmrcDeadlineFacts, sharedIssueKey, vatFingerprint } from '@main/integrations/hmrc'
 import { saveConnection } from '@main/integrations/hmrc/connections'
@@ -37,6 +38,7 @@ import { HmrcClient } from '@main/integrations/hmrc/http/client'
 import type { HmrcRequest } from '@main/integrations/hmrc/oauth/authorize'
 import { previewHmrcUpdates } from '@main/integrations/hmrc/preview'
 import { hmrcDeadlineFacts } from '@main/integrations/hmrc/sync/facts'
+import { acceptHeld } from '@main/integrations/hmrc/sync/shadow'
 import { REFUSAL_ISSUES, RECONNECT_MESSAGE, dueClients, hmrcSyncFetch, refusalIssueKey, runLook, type LookInput, type LookResult } from '@main/integrations/hmrc/sync/service'
 import { todayInLondon } from '@shared/domain/dates'
 import { clearDeadlineFactSources, heldIssueKey, regenerateAllDeadlines } from '@main/records/compliance'
@@ -802,6 +804,54 @@ describe('the synthetic cases (07 §29.9)', () => {
     expect(own.outcome).toBe('completed')
     expect(resultOf(own.runId, ids[39])?.outcome).toBe('applied')
     expect(vatRows(ids[39])).toEqual(kept)
+  })
+
+  it('a partner accepting one emptied client of the held 30 of 40: each row HMRC stopped listing stays open and is flagged, none is not needed or deleted, and a second look changes nothing (OD-80)', async () => {
+    const f = Q2
+    at(f.clock!)
+    const empty = { now: false }
+    const ids: number[] = []
+    for (let k = 0; k < 40; k++) {
+      const emptied = k < 30
+      ids.push(await vatClient({ vrn: VRN(10 + k), stagger: '1', hmrc: (ask) => (emptied && empty.now ? replay(OBLIGATIONS.SYNTHETIC_EMPTY)(ask) : replay(f)(ask)) }))
+    }
+    await look({ trigger: 'startup' })
+    const [a] = ids
+    const gone = vatRows(a).filter((d) => isHmrc(d) && d.status === 'open')
+    expect(gone).toHaveLength(listOf(f).filter((o) => o.status === 'O').length)
+    expect(gone.length).toBeGreaterThan(0)
+    empty.now = true
+    clock += 86_400_000
+    const held = await look({ trigger: 'daily' })
+    expect(held.outcome).toBe('held')
+    const rowsBefore = vatRows(a)
+    const others = (): string => JSON.stringify(ids.slice(1).map((id) => [vatRows(id), openIssues(id)]))
+    const othersBefore = others()
+    grantReauth('session-1', now())
+    const ctx: ReauthContext = { session: { id: 'session-1' }, now }
+    try {
+      expect(acceptHeld(p.db, partner, ctx, { clientId: a, now: now() }).snapshots).toBeGreaterThan(0)
+    } finally {
+      clearAllReauth()
+    }
+    // Each row HMRC stopped listing is still there and open, HMRC's and due when it was; its basis says why it is kept (OD-80 (a), 07 §27.4).
+    const rows = vatRows(a)
+    expect(rows.map((d) => d.id)).toEqual(rowsBefore.map((d) => d.id))
+    for (const d of gone)
+      expect(rows.find((x) => x.id === d.id)).toEqual({ ...d, basis: expect.stringMatching(/ \(HMRC no longer lists this period; kept open to be checked\)$/) })
+    // None is not needed, and none was retired.
+    expect(p.db.prepare("SELECT id FROM deadlines WHERE client_id = ? AND (status = 'not_needed' OR not_needed_reason IS NOT NULL OR rule LIKE 'retired:%')").all(a)).toEqual([])
+    // Each is flagged for a person to check, in the accepting run itself, and none waits for a partner any more.
+    const flags = openIssues(a).filter((k) => k.startsWith(`hmrc:${a}:hmrc_obligation_withdrawn:`))
+    expect(flags).toEqual(gone.map((d) => `hmrc:${a}:hmrc_obligation_withdrawn:${d.id}`).sort())
+    expect(openIssues(a).filter((k) => k.startsWith(`hmrc:${a}:held:`))).toEqual([])
+    // The other clients are as the held look left them: nothing applied or flagged for them.
+    expect(others()).toBe(othersBefore)
+    // A second look at the client, HMRC's list still empty, changes nothing: the rows are not held or flagged again; nor does the six-hourly check.
+    await again(a)
+    const before = state()
+    regenerateAllDeadlines(p.db, { actor: null, now: now(), trigger: 'six_hourly_check' })
+    expect(state()).toBe(before)
   })
 
   it('a historic gap row HMRC shows open goes back on the worklist', async () => {

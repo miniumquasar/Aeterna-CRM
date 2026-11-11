@@ -94,8 +94,12 @@
  *     every open row of a synced kind would be removed or superseded, or
  *     when every open HMRC row of a synced kind would be flagged withdrawn
  *     (an empty obligations list, 07 §28); for a held client each withdrawn
- *     row becomes a retire step (kept as not needed only if a partner
- *     accepts) and is not flagged; applyFacts holds only the counted steps;
+ *     row is left as it is and not flagged: its flag waits in
+ *     `hmrc.heldFlags` behind a held step that, once a partner accepts,
+ *     keeps the row open and ends its basis with WITHDRAWN_SUFFIX (OD-80).
+ *     A row whose basis says so is flagged on every later run and is not
+ *     counted again, until HMRC lists the period again and its own basis
+ *     comes back; applyFacts holds only the counted steps;
  *   - a change of rule alone is counted as reversioned, as for the rules.
  * A client with no HMRC feed is planned exactly as before (`hmrc` null).
  */
@@ -338,7 +342,7 @@ export interface HmrcFlag {
 
 /** The circuit breaker's count for one client (07 §27.1). */
 export interface DeadlineBreaker {
-  /** Destructive steps on the synced kinds and on HMRC rows, and the open HMRC rows HMRC no longer lists (P8.65k). */
+  /** Destructive steps on the synced kinds and on HMRC rows, and the open HMRC rows HMRC no longer lists that no partner has accepted yet (P8.65k, OD-80). */
   destructive: number
   /** The indexes (in `steps`) of the steps it counts: the ones a held plan holds. */
   counted: number[]
@@ -362,6 +366,13 @@ export interface HmrcPlan {
    */
   frozenKinds: DeadlineKind[]
   flags: HmrcFlag[]
+  /**
+   * The `hmrc_obligation_withdrawn` flags of a held client's rows (OD-80):
+   * not raised while the client is held; each belongs to the held step on
+   * its deadline and is raised when that step applies (a partner accepted).
+   * Empty when the client is not held.
+   */
+  heldFlags: HmrcFlag[]
   breaker: DeadlineBreaker
   /** Open rows closed as filed on HMRC's received date. */
   filed: number
@@ -1020,19 +1031,26 @@ function mergeDecisions(all: readonly HmrcDecisions[]): HmrcDecisions {
   return out
 }
 
-/** Why an HMRC row HMRC no longer lists is kept as not needed, once a partner accepts the held look (P8.65k). */
-export const WITHDRAWN_REASON = 'No longer applies: HMRC no longer lists this period. Kept as not needed because a partner accepted HMRC’s answer.'
+/**
+ * What the basis of an open HMRC row ends with once a partner has accepted that HMRC no longer lists its period
+ * (OD-80; 07 §27.4: the row is kept open and flagged, never deleted automatically). It is how a later plan knows
+ * the row was accepted: it flags it and does not count or hold it again. HMRC listing the period again writes
+ * HMRC's own basis back.
+ */
+export const WITHDRAWN_SUFFIX = ' (HMRC no longer lists this period; kept open to be checked)'
+/** Whether a stored row's basis says a partner accepted that HMRC no longer lists its period. */
+const isWithdrawnKept = (s: StoredDeadline): boolean => s.basis.includes(WITHDRAWN_SUFFIX)
 
 /**
  * The breaker's count (07 §27.1): the destructive steps on the synced kinds
  * and on HMRC rows (close, file, supersede, remove, retire, rekey or move,
  * and a due date moved later by more than 7 days), and each open HMRC row
- * the plan would flag withdrawn (`withdrawn`, P8.65k), and whether the
- * client is held: over 2 of them, every open row of a synced kind removed
- * or superseded, or every open HMRC row of a synced kind withdrawn (an
- * empty obligations list, 07 §28). `counted` holds the steps' indexes only;
- * planDeadlineChanges adds the withdrawn rows' retire steps to it when the
- * client is held.
+ * the plan would flag withdrawn that no partner has accepted yet
+ * (`withdrawn`, P8.65k, OD-80), and whether the client is held: over 2 of
+ * them, every open row of a synced kind removed or superseded, or every
+ * such open HMRC row of a synced kind withdrawn (an empty obligations list,
+ * 07 §28). `counted` holds the steps' indexes only; planDeadlineChanges
+ * adds the withdrawn rows' steps to it when the client is held.
  */
 function countBreaker(
   steps: readonly DeadlineStep[],
@@ -1074,7 +1092,7 @@ function countBreaker(
   })
   const withdrawnIds = new Set(withdrawn.map((s) => s.id))
   const unlisted = [...synced].filter((kind) => {
-    const open = stored.filter((s) => s.kind === kind && s.status === 'open' && isHmrcRule(s.rule))
+    const open = stored.filter((s) => s.kind === kind && s.status === 'open' && isHmrcRule(s.rule) && !isWithdrawnKept(s))
     return open.length > 0 && open.every((s) => withdrawnIds.has(s.id))
   })
   const destructive = counted.length + withdrawn.length
@@ -1237,28 +1255,34 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
     counts.added += 1
   }
 
-  // The breaker (07 §27.1), counting the open HMRC rows HMRC no longer lists (P8.65k). For a held client each becomes a
-  // retire step the breaker holds, kept as not needed only if a partner accepts the held look, and is not flagged withdrawn.
+  // The breaker (07 §27.1), counting the open HMRC rows HMRC no longer lists (P8.65k). For a held client each is left as
+  // it is, unflagged, behind a held step: accepting it keeps the row open, says so in its basis and raises its flag (OD-80).
+  // A row a partner already accepted is flagged as an unheld plan flags one, and is not counted again.
   const synced = views.map((v) => v.kind)
   let hmrcFlags = hmrc?.flags ?? []
+  let heldFlags: HmrcFlag[] = []
+  let flaggedNow = 0
   let breaker: DeadlineBreaker | null = null
   if (hmrc) {
     const storedById = new Map(stored.map((s) => [s.id, s]))
     const withdrawn = hmrc.flags
       .filter((f) => f.code === 'hmrc_obligation_withdrawn' && f.deadlineId !== null)
       .map((f) => storedById.get(f.deadlineId!))
-      .filter((s): s is StoredDeadline => s !== undefined && s.status === 'open')
+      .filter((s): s is StoredDeadline => s !== undefined && s.status === 'open' && !isWithdrawnKept(s))
     breaker = countBreaker(steps, stored, new Set<DeadlineKind>(synced), withdrawn)
     if (breaker.held && withdrawn.length) {
       const ids = new Set(withdrawn.map((s) => s.id))
       for (const s of withdrawn) {
+        const basis = `${withoutStaleSuffix(s.basis)}${WITHDRAWN_SUFFIX}`
         breaker.counted.push(steps.length)
-        steps.push({ action: 'retire', id: s.id, rule: `${RETIRED_RULE_PREFIX}${s.rule}`, reason: WITHDRAWN_REASON })
-        retiredNow.push(describe(s))
-        counts.removed += 1
-        counts.retired += 1
+        steps.push({ action: 'adopt', id: s.id, clearHistoric: false, ...storedValues(s), basis })
+        changed.push({ deadline: describe(s), before: { due_date: s.dueDate, basis: s.basis }, after: { due_date: s.dueDate, basis } })
+        counts.updated += 1
+        flaggedNow += 1
       }
-      hmrcFlags = hmrcFlags.filter((f) => !(f.code === 'hmrc_obligation_withdrawn' && f.deadlineId !== null && ids.has(f.deadlineId)))
+      const held = (f: HmrcFlag): boolean => f.code === 'hmrc_obligation_withdrawn' && f.deadlineId !== null && ids.has(f.deadlineId)
+      heldFlags = hmrcFlags.filter(held)
+      hmrcFlags = hmrcFlags.filter((f) => !held(f))
     }
   }
 
@@ -1271,6 +1295,7 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
           frozen: views.some((v) => FROZEN_STATES.has(v.feed.state)),
           frozenKinds: views.filter((v) => FROZEN_STATES.has(v.feed.state)).map((v) => v.kind),
           flags: hmrcFlags,
+          heldFlags,
           breaker,
           filed,
           superseded: replaced,
@@ -1286,7 +1311,8 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
     counts.reinstated && !justClosed ? `brought ${counts.reinstated} back to the worklist by HMRC` : null,
     counts.removed - counts.retired ? `removed ${counts.removed - counts.retired} that no longer applied` : null,
     counts.retired ? `kept ${counts.retired} that no longer applied as not needed` : null,
-    counts.updated ? `moved ${counts.updated}` : null,
+    counts.updated - flaggedNow ? `moved ${counts.updated - flaggedNow}` : null,
+    flaggedNow ? `flagged ${flaggedNow} ${flaggedNow === 1 ? 'period' : 'periods'} HMRC no longer lists, to be checked` : null,
     counts.closedByRegister ? `closed ${counts.closedByRegister} the pension register shows as done` : null,
     filed ? `closed ${filed} HMRC shows as received` : null,
     replaced ? `replaced ${replaced} with HMRC’s record of the period` : null,

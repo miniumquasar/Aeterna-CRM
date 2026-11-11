@@ -29,7 +29,7 @@ import { describe, expect, it } from 'vitest'
 import {
   HMRC_FILING_DATE_NOTE,
   WITHIN_YEAR_ONLY,
-  WITHDRAWN_REASON,
+  WITHDRAWN_SUFFIX,
   filingGraceEnds,
   insideWindow,
   matchSlots,
@@ -1483,21 +1483,22 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
         month(3, '2026-02-28', '2026-02-01'), // starts before the window: kept
         row(7, 'vat_return', '2026-06-07', '2026-07-14', `vat.1m7d@${V}`, 'Odd', { periodStart: '2026-05-08' }), // inside, but overdue, so touched: retired
         month(4, '2026-08-31', '2026-08-01', { origin: 'imported', rule: '' }), // inside, imported: flagged
-        month(5, '2026-07-31', '2026-07-01', { rule: `vat.hmrc@${V}` }), // inside, HMRC's own: withdrawn, counted, and here held to be kept as not needed
+        month(5, '2026-07-31', '2026-07-01', { rule: `vat.hmrc@${V}` }), // inside, HMRC's own: withdrawn, counted, and here held: accepting keeps it open, flagged (OD-80)
         month(6, '2026-05-31', '2026-05-01', { origin: 'manual', rule: '', source: 'x' }) // inside, manual: flagged
       ]
       const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: narrow, stored, today: '2026-10-01' })
       expect(plan.steps.filter((s) => s.action !== 'insert').map(brief)).toEqual([
         ['remove', 1],
         ['retire', 7, `retired:vat.1m7d@${V}`],
-        ['retire', 5, `retired:vat.hmrc@${V}`]
+        ['adopt', 5, addDue('2026-07-31'), `vat.hmrc@${V}`, 'live']
       ])
-      expect(plan.counts).toMatchObject({ removed: 3, retired: 2 })
+      expect(plan.counts).toMatchObject({ removed: 2, retired: 1, updated: 1 })
       expect(flagsOf(plan)).toEqual([
         ['hmrc_no_obligation', 4],
         ['hmrc_no_obligation', 6]
       ])
-      const counted = plan.steps.flatMap((s, i) => (s.action === 'remove' || s.action === 'retire' ? [i] : []))
+      expect(plan.hmrc?.heldFlags.map((f) => [f.code, f.deadlineId])).toEqual([['hmrc_obligation_withdrawn', 5]])
+      const counted = plan.steps.flatMap((s, i) => (s.action === 'remove' || s.action === 'retire' || s.action === 'adopt' ? [i] : []))
       expect(plan.hmrc?.breaker).toEqual({ destructive: 3, counted, held: true, why: '3 destructive changes to HMRC’s deadlines, more than 2' })
     })
 
@@ -1594,17 +1595,45 @@ describe('planDeadlineChanges: HMRC’s periods (P8.55)', () => {
       expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: later(8), stored, today: '2026-10-01' }).hmrc?.breaker).toMatchObject({ destructive: 1, held: false })
     })
 
-    it('holds a client whose obligations list comes back empty: each open HMRC row becomes a held retire step, never a withdrawn flag (P8.65k)', () => {
+    it('holds a client whose obligations list comes back empty: each open HMRC row waits behind a held step that keeps it open, its withdrawn flag held with it and no retire step planned (P8.65k, OD-80)', () => {
       const stored = [hmrcRow(1, withFeed(feed(ALDER_2026)), '2026-09-30'), hmrcRow(2, withFeed(feed(ALDER_2026)), '2026-12-31')]
       const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: withFeed(feed([])), stored, today: '2026-10-01' })
-      expect(plan.steps.filter((s) => s.action !== 'insert').map(brief)).toEqual([
-        ['retire', 1, `retired:vat.hmrc@${V}`],
-        ['retire', 2, `retired:vat.hmrc@${V}`]
-      ])
-      expect(plan.steps.every((s) => s.action !== 'retire' || s.reason === WITHDRAWN_REASON)).toBe(true)
+      const held = plan.steps.filter((s) => s.action !== 'insert')
+      expect(held.map(brief)).toEqual(stored.map((s) => ['adopt', s.id, s.dueDate, s.rule, 'live']))
+      expect(held.map((s) => (s.action === 'adopt' ? s.basis : null))).toEqual(stored.map((s) => `${s.basis}${WITHDRAWN_SUFFIX}`))
+      expect(plan.steps.some((s) => s.action === 'retire' || s.action === 'remove')).toBe(false)
       expect(flagsOf(plan)).toEqual([])
-      const retires = plan.steps.flatMap((s, i) => (s.action === 'retire' ? [i] : []))
-      expect(plan.hmrc?.breaker).toEqual({ destructive: 2, counted: retires, held: true, why: 'HMRC lists none of the client’s open VAT return periods' })
+      expect(plan.hmrc?.heldFlags.map((f) => [f.code, f.severity, f.deadlineId, f.message])).toEqual(
+        stored.map((s) => ['hmrc_obligation_withdrawn', 'warning', s.id, 'HMRC no longer lists this period. Check before filing.'])
+      )
+      const counted = plan.steps.flatMap((s, i) => (s.action === 'adopt' ? [i] : []))
+      expect(plan.hmrc?.breaker).toEqual({ destructive: 2, counted, held: true, why: 'HMRC lists none of the client’s open VAT return periods' })
+      expect(plan.counts).toMatchObject({ removed: 0, retired: 0, updated: 2 })
+      expect(plan.audit?.summary).toBe('added 2, flagged 2 periods HMRC no longer lists, to be checked')
+    })
+
+    it('flags the rows a partner accepted, as an unheld plan flags one, without counting or holding them again; HMRC listing a period again gives its own basis back (OD-80)', () => {
+      const listed = withFeed(feed(ALDER_2026))
+      const kept = (id: number, end: string): StoredDeadline => {
+        const s = hmrcRow(id, listed, end)
+        return { ...s, basis: `${s.basis}${WITHDRAWN_SUFFIX}` }
+      }
+      const stored = [kept(1, '2026-09-30'), kept(2, '2026-12-31')]
+      const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: withFeed(feed([])), stored, today: '2026-10-01' })
+      expect(plan.steps.filter((s) => s.action !== 'insert')).toEqual([])
+      expect(flagsOf(plan)).toEqual([
+        ['hmrc_obligation_withdrawn', 1],
+        ['hmrc_obligation_withdrawn', 2]
+      ])
+      expect(plan.hmrc?.heldFlags).toEqual([])
+      expect(plan.hmrc?.breaker).toEqual({ destructive: 0, counted: [], held: false, why: null })
+      expect(plan.counts).toMatchObject({ updated: 0, removed: 0 })
+      expect(plan.audit?.summary).toBe('added 2')
+
+      const again = planDeadlineChanges({ client: ALDER_CLIENT, facts: listed, stored, today: '2026-10-01' })
+      const own = stored.map((s) => hmrcRow(s.id, listed, s.periodEnd))
+      expect(again.steps.filter((s) => s.action !== 'insert').map((s) => (s.action === 'adopt' ? [s.id, s.basis] : s.action))).toEqual(own.map((s) => [s.id, s.basis]))
+      expect(flagsOf(again)).toEqual([])
     })
 
     it('still flags a single period HMRC stops listing among others it lists, counting it without holding the client (P8.65k)', () => {

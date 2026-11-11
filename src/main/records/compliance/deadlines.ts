@@ -95,6 +95,7 @@ import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } fr
 import { MONTHS_SHORT, addDays, addMonths, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import {
   RETIRED_RULE_PREFIX,
+  WITHDRAWN_SUFFIX,
   planDeadlineChanges,
   type DeadlinePlanCounts,
   type DeadlineStep,
@@ -725,8 +726,11 @@ function stepWords(step: DeadlineStep): string {
     case 'move':
     case 'rekey':
       return `move it onto the period ending ${formatCivilDate(step.periodEnd)}, due ${formatCivilDate(step.dueDate)}`
-    case 'update':
     case 'adopt':
+      // A row HMRC stopped listing, on a held client: accepting keeps it open and raises its flag (OD-80).
+      if (step.basis.endsWith(WITHDRAWN_SUFFIX)) return 'keep it open and flag it to be checked: HMRC no longer lists this period'
+      return `move its due date to ${formatCivilDate(step.dueDate)}`
+    case 'update':
     case 'revive':
       return `move its due date to ${formatCivilDate(step.dueDate)}`
     case 'reinstate':
@@ -868,7 +872,8 @@ const RETIRED_SQL = `status = 'not_needed' AND origin = 'generated' AND substr(r
  * the plan no longer has it (HMRC's answer or the record changed; OD-71).
  * A plan a person has previewed (`ctx.whole`) applies whole. A held plan from a trigger
  * that is not the sync goes to the registered recorders (the ledger). The
- * plan's flags are raised and resolved with the prefix `hmrc:<clientId>:`,
+ * plan's flags are raised and resolved with the prefix `hmrc:<clientId>:`
+ * (a held withdrawn row's flag, `hmrc.heldFlags`, in the run that applies its step),
  * and kept as they are while the feed is frozen. Clients HMRC does not feed
  * never pass through the breaker.
  */
@@ -1102,7 +1107,9 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
       const step = plan.steps[i]
       if (step.action !== 'insert') stillOpen.add(step.id)
     }
-    syncHmrcIssues(db, client.id, hmrc, stillOpen, inserted, ctx.now)
+    // A held row HMRC stopped listing is flagged in the run a partner accepts it in, as an unheld plan flags one (OD-80).
+    const accepted = ctx.whole ? hmrc.heldFlags.filter((f) => f.deadlineId !== null && applied.has(f.deadlineId)) : []
+    syncHmrcIssues(db, client.id, accepted.length ? { ...hmrc, flags: [...hmrc.flags, ...accepted] } : hmrc, stillOpen, inserted, ctx.now)
     const trigger = ctx.trigger ?? 'client_change'
     if (heldSteps.length && trigger !== 'sync') {
       const services = [...heldByService].map(([service, steps]) => ({ service, steps }))
