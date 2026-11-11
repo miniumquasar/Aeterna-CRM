@@ -55,6 +55,11 @@ export const toast = {
   dismiss: (id: number) => useToastStore.getState().remove(id)
 }
 
+/** Test-only: empties the store, so one test's toasts never reach the next (tests/helpers/renderer-setup.ts). */
+export function resetToastsForTests(): void {
+  useToastStore.setState({ items: [] })
+}
+
 const ICON: Record<ToastTone, LucideIcon> = { success: CircleCheck, info: Info, warning: TriangleAlert, error: CircleAlert }
 const ICON_TONE: Record<ToastTone, string> = { success: 'bg-success-soft text-success', info: 'bg-info-soft text-info', warning: 'bg-warning-soft text-warning', error: 'bg-danger-soft text-danger' }
 

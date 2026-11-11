@@ -2317,7 +2317,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Why: GAP-UI-15 (`ui/Toast.tsx` holds a zustand store); D-01
   - Files: `src/renderer/src/stores/toast.ts` (new; store and the `toast` API), `src/renderer/src/components/ui/Toast.tsx` (draws from props; re-exports `toast` for existing importers), `tests/renderer/ui.test.tsx`
   - Depends on: P3.2
-  - Acceptance: `components/ui/Toast.tsx` imports no `zustand`; every existing `toast.…` call works unchanged.
+  - Acceptance: `components/ui/Toast.tsx` imports no `zustand`; every existing `toast.…` call works unchanged. The test-only `resetToastsForTests` (P1.2b) moves with the store, and `tests/helpers/renderer-setup.ts` imports it from the new place.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/ui-stores`
   - Commit: `refactor(design): move the toast store out of the design system`
