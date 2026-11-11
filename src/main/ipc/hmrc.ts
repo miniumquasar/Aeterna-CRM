@@ -326,6 +326,7 @@ import {
   heldChanges,
   markExplained,
   NOTE_MAX,
+  rejectedChanges,
   rejectHeld,
   SHADOW_MIN_DAYS,
   SHADOW_MIN_RUNS,
@@ -1926,6 +1927,15 @@ function heldInfo(db: Db, actor: Actor): HmrcHeldChanges {
       runIds: [...h.runIds],
       diff: h.diff.map(diffEntry),
       steps: h.steps.map((s) => ({ deadlineId: s.deadlineId, detail: s.detail }))
+    })),
+    // The rejections still in force, for "rejected on {date}" (OD-71).
+    rejected: rejectedChanges(db, actor).map((r) => ({
+      client: ref(r.clientId),
+      at: r.at,
+      by: r.byName,
+      note: r.note,
+      answers: r.snapshots,
+      steps: r.steps.map((s) => ({ deadlineId: s.deadlineId, detail: s.detail }))
     })),
     canDecide: roleAtLeast(actor.role, 'partner')
   }

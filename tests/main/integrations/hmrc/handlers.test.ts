@@ -2492,6 +2492,41 @@ describe('who may use the sync’s hmrcSync channels (P8.63c; 07 §30.7, OD-36, 
       expect(diff.canExplain, role).toBe(role === 'partner')
     }
   })
+
+  it('carries the rejections still in force with the held changes, to a manager as well (P8.63pa, OD-71)', async () => {
+    const k = ownPractice('staff')
+    // A held deadline change that keeps its content, as compliance raises it.
+    raiseIssue(
+      k.db,
+      {
+        dedupeKey: heldIssueKey(k.clientId, 1),
+        source: 'hmrc',
+        kind: 'hmrc_change_held',
+        title: 'A change to this deadline is held for a partner to accept or reject.',
+        detail: 'VAT return: remove it.',
+        clientId: k.clientId,
+        entity: 'deadline',
+        entityId: 1,
+        field: 'remove:2026-03-31:'
+      },
+      k.clock.now
+    )
+    k.signIn('partner')
+    expect((await k.ipc.ok('hmrcSync.held', undefined)).rejected).toEqual([])
+    await k.reauth()
+    const decided = await k.ipc.ok('hmrcSync.rejectHeld', { clientId: k.clientId, note: 'Still trading' })
+    const listed = [expect.objectContaining({ note: 'Still trading', answers: 0, steps: [{ deadlineId: 1, detail: 'VAT return: remove it.' }] })]
+    expect(decided.held.clients).toEqual([])
+    expect(decided.held.rejected).toEqual(listed)
+    const [r] = decided.held.rejected!
+    expect(r.client.id).toBe(k.clientId)
+    expect(r.by).not.toBe('')
+    expect(Number.isNaN(Date.parse(r.at))).toBe(false)
+    k.signIn('manager')
+    const seen = await k.ipc.ok('hmrcSync.held', undefined)
+    expect(seen.rejected).toEqual(listed)
+    expect(seen.canDecide).toBe(false)
+  })
 })
 
 describe('inputs the sync’s hmrcSync channels refuse (P8.63c; 07 §33)', () => {
