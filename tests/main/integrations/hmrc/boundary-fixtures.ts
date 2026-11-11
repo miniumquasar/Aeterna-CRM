@@ -49,8 +49,11 @@ export const SECRETS = Object.entries(PLANTED)
 /** A made-up authorisation request id, in HMRC's shape. */
 export const INVITATION = 'CS5AK7O8FPC43'
 
-/** The business name HMRC's stand-in returns for the VAT number, made up. */
-export const BUSINESS_NAME = 'ALDER BOUNDARY LIMITED'
+/**
+ * The business name HMRC's stand-in returns for the VAT number, made up. Check a UK VAT number is where the name
+ * comes from (OD-78: `/information` has none), so the name the identity confirmation shows is the check's.
+ */
+export const BUSINESS_NAME = 'Alder Boundary Ltd'
 
 /** A made-up Pay now journey id, in HMRC's shape (a version 4 UUID). */
 export const JOURNEY = '2d8f6c1a-4b7e-4c3d-9a5f-0e1b2c3d4e5f'
@@ -89,7 +92,7 @@ export const LEAKY_BODY = JSON.stringify({
   expiresOn: '2026-11-23T00:00:00.00',
   created: '2026-11-02T10:00:00.000',
   // Check a UK VAT number's answer, so hmrcVat.checkNumber has a business to compare (P8.42).
-  target: { vatNumber: '101747696', name: 'Alder Boundary Ltd', address: { line1: '1 Abbey Road', postcode: 'TS1 1AA', countryCode: 'GB' } },
+  target: { vatNumber: '101747696', name: BUSINESS_NAME, address: { line1: '1 Abbey Road', postcode: 'TS1 1AA', countryCode: 'GB' } },
   processingDate: '2026-11-02T10:00:00Z',
   // Initiate payment's start and status answers, so the hmrcPay channels have a journey (HMRC's page is the one Pay now may open).
   clientJourneyId: JOURNEY,
