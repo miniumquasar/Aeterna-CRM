@@ -252,8 +252,8 @@ export interface HeldPlanInput {
  * sync (07 §27.1, §27.2 row 1221; P8.61b): one `hmrc_sync_runs` row with the
  * plan's trigger, `held`, started and finished at `now`, one client due and
  * done, `held` the plan's count and every other count 0, with the current
- * rules, parser and app versions; and its one `hmrc_sync_client_results` row
- * (`MTD-VAT`, `held`, no calls, the steps in words as its diff). Called inside
+ * rules, parser and app versions; and one `hmrc_sync_client_results` row per service whose steps it held
+ * (P8.80b: `MTD-VAT` or `MTD-IT`, `held`, no calls, that service's steps in words as its diff and their count). Called inside
  * compliance's transaction; writes nothing else. Returns the run's id.
  */
 export function recordHeldPlan(db: Db, i: HeldPlanInput, now: Date): number {
@@ -268,18 +268,23 @@ export function recordHeldPlan(db: Db, i: HeldPlanInput, now: Date): number {
       )
       .run(i.environment, i.plan.trigger, i.pcName.slice(0, 255) || 'this PC', at, at, at, held, DEADLINE_RULES_VERSION, PARSER_VERSION, i.appVersion || '0.0.0')
     const runId = Number(r.lastInsertRowid)
-    const diff: HeldStepEntry[] = i.plan.steps.map((step) => ({ change: 'held', step }))
-    writeClientResult(db, {
-      runId,
-      environment: i.environment,
-      clientId: i.plan.clientId,
-      service: 'MTD-VAT',
-      outcome: 'held',
-      calls: 0,
-      obligationsSeen: 0,
-      counts: { ...noSteps(), held },
-      diff
-    })
+    // One result per service whose steps were held (07 §27.2 row 1222); a plan naming none is VAT's, as before P8.80b.
+    const services = i.plan.services.filter((s) => s.steps.length)
+    const groups = services.length ? services : [{ service: 'MTD-VAT' as const, steps: i.plan.steps }]
+    for (const g of groups) {
+      const diff: HeldStepEntry[] = g.steps.map((step) => ({ change: 'held', step }))
+      writeClientResult(db, {
+        runId,
+        environment: i.environment,
+        clientId: i.plan.clientId,
+        service: g.service,
+        outcome: 'held',
+        calls: 0,
+        obligationsSeen: 0,
+        counts: { ...noSteps(), held: services.length ? g.steps.length : held },
+        diff
+      })
+    }
     return runId
   })()
 }
