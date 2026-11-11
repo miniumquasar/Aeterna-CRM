@@ -11,6 +11,14 @@
  * draw `identity` and `suggestions`; they hold no state of their own
  * (CLAUDE.md, State Separation).
  *
+ * The identity carries main's warning, possible matches and one recommended
+ * action (OD-78 (c)). The confirmation goes back with what was shown: the
+ * name, or none, and HMRC's registration date. The recommended action runs
+ * here: **Check with HMRC** is `hmrcVat.checkNumber`, whose name main keeps
+ * for the identity; **Open the client's details** opens the client's edit
+ * dialog at the references, where the VAT number is; **Choose the client
+ * that files** brings the choice of filing client into view.
+ *
  *   const h = useHmrcIdentity(clientId)
  *   <IdentityView {...h.identity} />
  *   <SuggestionsView {...h.suggestions} />
@@ -23,10 +31,11 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Channel } from '@shared/ipc/contract'
-import type { HmrcSuggestionId, HmrcSuggestionInfo } from '@shared/contracts/hmrc'
+import type { HmrcClientIdentity, HmrcIdentityAction, HmrcSuggestionId, HmrcSuggestionInfo } from '@shared/contracts/hmrc'
 import { toast } from '@renderer/components/ui'
 import { apiQueryKey, errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { CLIENT_QUERIES } from '@renderer/screens/clients/kit/ui'
+import { navigate } from '@renderer/stores/router'
 import type { IdentityViewProps } from './IdentityView'
 import type { SuggestionsViewProps } from './SuggestionsView'
 
@@ -35,6 +44,9 @@ export const HMRC_IDENTITY_QUERIES = ['hmrcSync.identity', 'hmrcSync.suggestions
 
 /** What an applied suggestion or a named VAT filer can change on the client's file. */
 export const HMRC_RECORD_QUERIES: readonly Channel[] = [...CLIENT_QUERIES, 'deadlines.forClient', 'deadlines.list', 'deadlines.summary']
+
+/** What a check of the VAT number with HMRC can change: the identity and its suggestions, and the data issues it raises. */
+export const HMRC_NUMBER_CHECK_QUERIES: readonly Channel[] = [...HMRC_IDENTITY_QUERIES, 'issues.list', 'issues.summary', 'issues.get']
 
 export interface HmrcIdentityState {
   /** IdentityView's props. */
@@ -54,15 +66,36 @@ export function useHmrcIdentity(clientId: number): HmrcIdentityState {
   const confirmMutation = useApiMutation('hmrcSync.confirmIdentity', { invalidates: HMRC_IDENTITY_QUERIES })
   const applyMutation = useApiMutation('hmrcSync.applySuggestion', { invalidates: HMRC_RECORD_QUERIES })
   const chooseMutation = useApiMutation('hmrcSync.chooseVatFiler', { invalidates: [...HMRC_IDENTITY_QUERIES, ...HMRC_RECORD_QUERIES] })
+  const checkMutation = useApiMutation('hmrcVat.checkNumber', { invalidates: HMRC_NUMBER_CHECK_QUERIES })
   const [applying, setApplying] = useState<HmrcSuggestionId | null>(null)
 
-  const confirm = async (businessName: string): Promise<void> => {
+  // Sent with what the person was shown: the name, or none, and HMRC's registration date.
+  const confirm = async (shown: HmrcClientIdentity): Promise<void> => {
+    const businessName = shown.hmrcBusinessName
     try {
-      await confirmMutation.mutateAsync({ clientId, businessName })
-      toast.success('Confirmed as this client', { description: `HMRC’s record for ${businessName} can now update the client’s file, one previewed change at a time.` })
+      await confirmMutation.mutateAsync(shown.hmrcRegisteredOn === undefined ? { clientId, businessName } : { clientId, businessName, registeredOn: shown.hmrcRegisteredOn })
+      toast.success('Confirmed as this client', {
+        description: businessName === null ? 'HMRC’s record can now update the client’s file, one previewed change at a time.' : `HMRC’s record for ${businessName} can now update the client’s file, one previewed change at a time.`
+      })
     } catch (err) {
       toast.error('The business couldn’t be confirmed', { description: errorMessage(err) })
     }
+  }
+
+  const checkWithHmrc = async (): Promise<void> => {
+    try {
+      const r = await checkMutation.mutateAsync({ clientId })
+      if (r.outcome === 'match') toast.success('Checked with HMRC', { description: r.message })
+      else toast.warning('Checked with HMRC', { description: r.message })
+    } catch (err) {
+      toast.error('The check couldn’t be made', { description: errorMessage(err) })
+    }
+  }
+
+  const recommended = (action: HmrcIdentityAction): void => {
+    if (action === 'checkWithHmrc') void checkWithHmrc()
+    else if (action === 'correctVatNumber') navigate('clientFile', { clientId, tab: 'hmrc', edit: 'references' }, { replace: true })
+    else if (action === 'chooseFiler') document.querySelector('[data-testid="client-hmrc-vat-filer"]')?.scrollIntoView?.({ block: 'center' })
   }
 
   const apply = async (suggestion: HmrcSuggestionInfo): Promise<void> => {
@@ -92,7 +125,15 @@ export function useHmrcIdentity(clientId: number): HmrcIdentityState {
     ? { state: 'loading' }
     : identity.isError
       ? { state: 'error', error: identity.error, retry: () => void identity.refetch(), retrying: identity.isFetching }
-      : { state: 'ready', identity: identity.data, confirming: confirmMutation.isPending, onConfirm: (name) => void confirm(name) }
+      : {
+          state: 'ready',
+          identity: identity.data,
+          confirming: confirmMutation.isPending,
+          onConfirm: () => void confirm(identity.data),
+          acting: checkMutation.isPending,
+          onRecommended: recommended,
+          onOpenClient: (id) => navigate('clientFile', { clientId: id })
+        }
 
   const suggestionsProps: SuggestionsViewProps = suggestions.isPending
     ? { state: 'loading' }

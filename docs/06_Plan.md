@@ -8048,6 +8048,15 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `fix/od-78-vat-identity`
   - Commit: `fix(hmrc): show the identity warning, possible matches and recommended action`
 
+- [ ] P8.62ma Open the client's edit dialog at the VAT number from the HMRC tab
+  - Why: split off P8.62m under rule 2 (its three files were the card, its hook and the tab's test); OD-78 (c) and the owner's addition ("recommend possible action"); 02 §11.17 (*Identity*: **Open the client's details**), §10 (`clientFile`'s params). `ClientFileScreen.tsx` keeps the edit dialog in its own state (`editing`), so a tab cannot open it: the identity card's **Open the client's details** navigates to `clientFile { clientId, tab: 'hmrc', edit: 'references' }`, which today opens nothing. `tests/renderer/integrations/hmrc/suggestions.test.tsx` still draws `IdentityView` with the props it had before P8.62m.
+  - Files: `src/renderer/src/screens/clients/ClientFileScreen.tsx`, `tests/renderer/clients/screens.test.tsx`, `tests/renderer/integrations/hmrc/suggestions.test.tsx`
+  - Depends on: P8.62m
+  - Acceptance: `clientFile`'s `edit` param (`details`, `references`, `contact` or `practice`; anything else is ignored) opens the edit dialog at that group when the client has been read, and closing the dialog takes the param out of the route (replace, so Back doesn't reopen it); a person in read-only mode gets what **Edit** gives them; `02_AppFlow.md`'s `clientFile` row says the param is current. Tests: the route with `edit: 'references'` opens the dialog at the VAT number and closing it clears the param; the view test draws a nameless identity with facts, a warning, a possible match and each recommended button calling back with its action.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npm run smoke`; the full `npm test` and `npx electron-vite build` run in the branch's *Full check*
+  - Branch: `fix/od-78-vat-identity`
+  - Commit: `fix(clients): open the edit dialog at the VAT number from the HMRC tab`
+
 - [ ] P8.62n Check an identity against the practice's data again before it is saved
   - Why: the owner's addition to OD-78 (10 Nov 2026: "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it"): "after user edits, changes cross check again with existing data before saving it"; 07 §27.1, §28 (*A client's VRN or NINO is corrected*).
   - Files: `src/main/integrations/hmrc/identity-match.ts`, `src/main/integrations/hmrc/preview.ts`, `tests/main/integrations/hmrc/preview.test.ts`

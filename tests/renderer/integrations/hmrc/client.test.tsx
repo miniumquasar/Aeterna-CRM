@@ -501,6 +501,160 @@ describe('the identity confirmation and HMRC’s suggestions on the tab', () => 
   })
 })
 
+describe('the identity’s warning, possible matches and recommended action on the tab (OD-78 (c))', () => {
+  const NO_NAME = 'HMRC’s VAT record gives no business name: decide on the VAT number, the registration date and the client’s authorisation.'
+  const CHECK = 'Check the VAT number with HMRC (Check a UK VAT number) to see the name HMRC holds before confirming.'
+
+  /** HMRC's VAT record as it is: no name, a registration date, an authorisation. */
+  function nameless(over: Partial<HmrcClientIdentity> = {}): HmrcClientIdentity {
+    return {
+      environment: 'sandbox',
+      clientId: 1,
+      clientName: 'Alder Bakeries Ltd (ALD001)',
+      hmrcBusinessName: null,
+      seenAt: '2026-11-09T10:00:00.000Z',
+      namesMatch: false,
+      confirmed: false,
+      confirmedAt: null,
+      canConfirm: true,
+      reason: null,
+      shared: null,
+      basis: 'facts',
+      hmrcRegisteredOn: '2020-04-01',
+      facts: [
+        { id: 'name', label: 'Name', record: 'Alder Bakeries Ltd', hmrc: null, agreement: 'unknown' },
+        { id: 'registrationDate', label: 'Registration date', record: null, hmrc: '1 April 2020', agreement: 'unknown' },
+        { id: 'authorisation', label: 'Authorisation', record: null, hmrc: 'Authorised', agreement: 'match' }
+      ],
+      warning: NO_NAME,
+      possibleMatches: [],
+      otherPossibleMatches: 0,
+      recommended: { action: 'checkWithHmrc', sentence: CHECK },
+      ...over
+    }
+  }
+
+  const noSuggestions: Answer = () => ok({ environment: 'sandbox', clientId: 1, identityConfirmed: false, suggestions: [] } satisfies HmrcClientSuggestions)
+
+  it('draws a nameless identity with the facts, the warning in view and This is the client, and confirms with what was shown', async () => {
+    let confirmed = false
+    const fake = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation()),
+      'hmrcSync.identity': () => ok(nameless(confirmed ? { confirmed: true, confirmedAt: '2026-11-09T11:00:00.000Z', canConfirm: false } : {})),
+      'hmrcSync.suggestions': noSuggestions,
+      'hmrcSync.confirmIdentity': () => {
+        confirmed = true
+        return ok(nameless({ confirmed: true, confirmedAt: '2026-11-09T11:00:00.000Z', canConfirm: false }))
+      }
+    })
+    const user = userEvent.setup()
+    renderTab()
+    const card = within(await screen.findByTestId('client-hmrc-identity'))
+    expect(screen.queryByText('No business name from HMRC yet')).toBeNull()
+    const name = within(card.getByTestId('client-hmrc-identity-fact-name'))
+    expect(name.getByText('Alder Bakeries Ltd')).toBeTruthy()
+    expect(name.getByText('Not given by HMRC')).toBeTruthy()
+    const registered = within(card.getByTestId('client-hmrc-identity-fact-registrationDate'))
+    expect(registered.getByText('Not on the record')).toBeTruthy()
+    expect(registered.getByText('1 April 2020')).toBeTruthy()
+    const warning = card.getByTestId('client-hmrc-identity-warning')
+    expect(warning.textContent).toBe(NO_NAME)
+    expect(warning.getAttribute('role')).toBe('note')
+    expect(card.getByTestId('client-hmrc-identity-recommended').textContent).toContain(CHECK)
+
+    await user.click(card.getByRole('button', { name: 'This is the client' }))
+    expect(callsTo(fake, 'hmrcSync.confirmIdentity')).toEqual([{ clientId: 1, businessName: null, registeredOn: '2020-04-01' }])
+    expect(await screen.findByTestId('client-hmrc-identity-confirmed')).toBeTruthy()
+  })
+
+  it('runs the VAT number check from the recommended action and reads the identity again', async () => {
+    let checked = false
+    const named = nameless({
+      hmrcBusinessName: 'ALDER BAKERIES LIMITED',
+      namesMatch: true,
+      basis: 'name',
+      facts: [{ id: 'name', label: 'Name', record: 'Alder Bakeries Ltd', hmrc: 'ALDER BAKERIES LIMITED', agreement: 'match' }],
+      warning: null,
+      recommended: { action: 'confirm', sentence: 'Confirm that this is the client: everything known agrees.' }
+    })
+    const fake = bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation()),
+      'hmrcSync.identity': () => ok(checked ? named : nameless()),
+      'hmrcSync.suggestions': noSuggestions,
+      'hmrcVat.checkNumber': () => {
+        checked = true
+        return ok({
+          outcome: 'match',
+          name: 'ALDER BAKERIES LIMITED',
+          address: { lines: ['1 Mill Lane'], postcode: 'LS1 4AB', countryCode: 'GB' },
+          processingDate: null,
+          consultationNumber: null,
+          comparison: { recordName: 'match', companiesHouseName: 'unknown', recordPostcode: 'match', companiesHousePostcode: 'unknown', nameMismatch: false, postcodeMismatch: false },
+          issueId: null,
+          message: 'HMRC holds this VAT number for ALDER BAKERIES LIMITED.'
+        })
+      }
+    })
+    const user = userEvent.setup()
+    renderTab()
+    const card = within(await screen.findByTestId('client-hmrc-identity'))
+    await user.click(card.getByRole('button', { name: 'Check with HMRC' }))
+    expect(callsTo(fake, 'hmrcVat.checkNumber')).toEqual([{ clientId: 1 }])
+    expect(await card.findByText('ALDER BAKERIES LIMITED')).toBeTruthy()
+    await waitFor(() => expect(card.queryByTestId('client-hmrc-identity-warning')).toBeNull())
+    expect(card.queryByRole('button', { name: 'Check with HMRC' })).toBeNull()
+    expect(card.getByRole('button', { name: 'This is the client' })).toBeTruthy()
+  })
+
+  it('lists a possible match as a link to that client’s file, counts the ones not the person’s, and opens the client’s details', async () => {
+    const sentence = 'Correct the VAT number: HMRC’s registration date fits Birch Holdings Ltd (BIR001), not this client.'
+    bridge({
+      'hmrcAgent.authorisation': () => ok(authorisation()),
+      'hmrcSync.identity': () =>
+        ok(
+          nameless({
+            possibleMatches: [{ id: 4, name: 'Birch Holdings Ltd (BIR001)', shares: ['name', 'registrationDate'], sharesText: 'The same name and HMRC’s registration date' }],
+            otherPossibleMatches: 1,
+            recommended: { action: 'correctVatNumber', sentence }
+          })
+        ),
+      'hmrcSync.suggestions': noSuggestions
+    })
+    const user = userEvent.setup()
+    renderTab()
+    const card = within(await screen.findByTestId('client-hmrc-identity'))
+    const match = within(card.getByTestId('client-hmrc-identity-match-4'))
+    expect(match.getByText('The same name and HMRC’s registration date')).toBeTruthy()
+    expect(card.getByTestId('client-hmrc-identity-matches-more').textContent).toContain('1 other client')
+    expect(card.getByTestId('client-hmrc-identity-recommended').textContent).toContain(sentence)
+
+    await user.click(card.getByRole('button', { name: 'Open the client’s details' }))
+    expect(useRouter.getState().location).toEqual({ id: 'clientFile', params: { clientId: 1, tab: 'hmrc', edit: 'references' } })
+
+    await user.click(match.getByRole('button', { name: 'Open Birch Holdings Ltd (BIR001)' }))
+    expect(useRouter.getState().location).toEqual({ id: 'clientFile', params: { clientId: 4 } })
+    useRouter.getState().reset()
+  })
+
+  it('shows staff the facts, the warning and why they can’t confirm, with no button to confirm', async () => {
+    const reason = 'Only a manager or partner can confirm the business HMRC returns.'
+    bridge(
+      {
+        'hmrcAgent.authorisation': () => ok(authorisation({ canDeauthorise: false })),
+        'hmrcSync.identity': () => ok(nameless({ canConfirm: false, reason })),
+        'hmrcSync.suggestions': noSuggestions
+      },
+      STAFF
+    )
+    renderTab()
+    const card = within(await screen.findByTestId('client-hmrc-identity'))
+    expect(card.getByTestId('client-hmrc-identity-facts')).toBeTruthy()
+    expect(card.getByTestId('client-hmrc-identity-warning').textContent).toBe(NO_NAME)
+    expect(card.getByTestId('client-hmrc-identity-reason').textContent).toBe(reason)
+    expect(card.queryByRole('button', { name: 'This is the client' })).toBeNull()
+  })
+})
+
 describe('the choice of filing client for a shared VAT number', () => {
   const ALDER = { id: 1, name: 'Alder Bakeries Ltd (ALD001)' }
   const BIRCH = { id: 4, name: 'Birch Holdings Ltd (BIR001)' }
