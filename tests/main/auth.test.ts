@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { hashPassword, passwordProblem, verifyPassword } from '@main/auth/passwords'
+import { hashPasswordAsync, passwordProblem, verifyPasswordAsync } from '@main/auth/passwords'
 import { TEST_PASSWORD, TEST_SCRYPT_COST, createTestDb } from '../helpers/db'
 import { createTestIpc } from '../helpers/ipc'
 
 describe('passwords', () => {
-  it('hash with scrypt and verify in constant time', () => {
-    const stored = hashPassword('a long passphrase', TEST_SCRYPT_COST)
+  it('hash with scrypt and verify in constant time', async () => {
+    const stored = await hashPasswordAsync('a long passphrase', TEST_SCRYPT_COST)
     expect(stored).toMatch(/^scrypt\$1024\$8\$1\$/)
-    expect(verifyPassword('a long passphrase', stored)).toBe(true)
-    expect(verifyPassword('a long passphrasf', stored)).toBe(false)
-    expect(verifyPassword('anything', 'not a hash')).toBe(false)
-    expect(hashPassword('same', TEST_SCRYPT_COST)).not.toBe(hashPassword('same', TEST_SCRYPT_COST))
+    expect(await verifyPasswordAsync('a long passphrase', stored)).toBe(true)
+    expect(await verifyPasswordAsync('a long passphrasf', stored)).toBe(false)
+    expect(await verifyPasswordAsync('anything', 'not a hash')).toBe(false)
+    expect(await hashPasswordAsync('same', TEST_SCRYPT_COST)).not.toBe(await hashPasswordAsync('same', TEST_SCRYPT_COST))
+  })
+
+  it('keep no synchronous hashing to block the main process', async () => {
+    const passwords = await import('@main/auth/passwords')
+    for (const name of ['hashPassword', 'verifyPassword', 'decoyHash']) expect(name in passwords).toBe(false)
   })
 
   it('say plainly what is wrong with a new password', () => {

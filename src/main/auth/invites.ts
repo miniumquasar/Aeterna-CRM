@@ -35,7 +35,7 @@ import { requireRole } from '../access/policy'
 import type { Db } from '../db/connection'
 import { UserFacingError, invalid } from '../ipc/errors'
 import { record, requiredId, requiredText } from '../ipc/input'
-import { hashPassword, type ScryptCost } from './passwords'
+import { hashPasswordAsync, type ScryptCost } from './passwords'
 import { checkNewPassword, checkNewUsername, checkOptionalEmail, firmName, startSession, type SignedIn } from './service'
 
 export const INVITE_ATTEMPT_LIMIT = 10
@@ -251,15 +251,17 @@ export function checkInvite(db: Db, input: { code: string }, key: string, now: D
   }
 }
 
-/** The invited person joins: their account, the invitation used up, the partners told, and a session. */
-export function acceptInvite(db: Db, input: AcceptInviteInput, key: string, now: Date = new Date(), cost?: ScryptCost): SignedIn {
+/** The invited person joins: their account, the invitation used up, the partners told, and a session. The password is hashed off the main thread. */
+export async function acceptInvite(db: Db, input: AcceptInviteInput, key: string, now: Date = new Date(), cost?: ScryptCost): Promise<SignedIn> {
   const body = record(input)
   const invite = openInvite(db, body.code, key, now)
   const name = requiredText(body.name, 'name', 'Your name', { max: 120 })
   const username = checkNewUsername(db, body.username)
   const password = checkNewPassword(body.password, { username, name })
-  const hash = hashPassword(password, cost)
+  const hash = await hashPasswordAsync(password, cost)
   return db.transaction((): SignedIn => {
+    // Checked again: while the password was hashed, someone else may have taken the username.
+    checkNewUsername(db, username)
     const at = now.toISOString()
     // The same code can't be used twice, even by two windows at once.
     const used = db.prepare('UPDATE invites SET accepted_at = ?, username = ?, updated_at = ? WHERE id = ? AND accepted_at IS NULL AND cancelled_at IS NULL').run(at, username, at, invite.id)

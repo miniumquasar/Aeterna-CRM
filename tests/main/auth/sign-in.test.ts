@@ -6,8 +6,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import { LOCK_AFTER_FAILURES, SELF_UNLOCK_MINUTES } from '@shared/contracts/auth'
-import { hashPassword } from '@main/auth/passwords'
-import { TEST_PASSWORD, minutes, practice, useCheapHashes } from './helpers'
+import { DEFAULT_COST, hashPasswordAsync, verifyPasswordAsync } from '@main/auth/passwords'
+import { authenticateAsync, completePasswordChangeAsync, signIn } from '@main/auth/service'
+import { START, TEST_PASSWORD, minutes, practice, useCheapHashes } from './helpers'
 
 useCheapHashes()
 
@@ -103,7 +104,7 @@ describe('signing in', () => {
 
   it('replaces a temporary password before anything else, with no session until then', async () => {
     const p = practice()
-    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(hashPassword('temporary pass 1'))
+    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(await hashPasswordAsync('temporary pass 1'))
     const answer = await p.ipc.ok('auth.signIn', { username: 'sam.staff', password: 'temporary pass 1' })
     expect(answer).toMatchObject({ signedIn: false, passwordChange: { username: 'sam.staff', name: 'Sam Staff' } })
     expect(p.db.prepare('SELECT count(*) AS n FROM sessions').get()).toEqual({ n: 0 })
@@ -139,5 +140,63 @@ describe('signing in', () => {
       { user_id: 2, end_reason: null }
     ])
     expect(await p.ipc.ok('auth.status', undefined)).toMatchObject({ actor: { id: 2 } })
+  })
+})
+
+describe('checking passwords off the main thread (GAP-TRD-10)', () => {
+  it('makes and reads the stored scrypt form', async () => {
+    const made = await hashPasswordAsync('a long passphrase')
+    expect(made).toMatch(/^scrypt\$1024\$8\$1\$/)
+    expect(await verifyPasswordAsync('a long passphrase', made)).toBe(true)
+    const otherCost = await hashPasswordAsync('a long passphrase', { N: 2 ** 11, r: 8, p: 1 })
+    expect(otherCost).toMatch(/^scrypt\$2048\$8\$1\$/)
+    expect(await verifyPasswordAsync('a long passphrase', otherCost)).toBe(true)
+    expect(await verifyPasswordAsync('a long passphrasf', made)).toBe(false)
+    expect(await verifyPasswordAsync('anything', 'not a hash')).toBe(false)
+    expect(await verifyPasswordAsync('anything', null)).toBe(false)
+    expect(await hashPasswordAsync('same')).not.toBe(await hashPasswordAsync('same'))
+  })
+
+  it('lets timers run while a real-cost password is checked', async () => {
+    const p = practice()
+    p.db.prepare('UPDATE users SET password_hash = ? WHERE id = 3').run(await hashPasswordAsync(TEST_PASSWORD, DEFAULT_COST))
+    let ticks = 0
+    const timer = setInterval(() => ticks++, 1)
+    try {
+      expect(await signIn(p.db, { username: 'sam.staff', password: TEST_PASSWORD }, START)).toMatchObject({ kind: 'signedIn', actor: { id: 3 } })
+    } finally {
+      clearInterval(timer)
+    }
+    expect(ticks).toBeGreaterThan(0)
+  })
+
+  it('gives unknown names and wrong passwords the same answer, and keeps the lock', async () => {
+    const p = practice()
+    const refusal = (username: string, password: string) => authenticateAsync(p.db, username, password, START).then(() => null, (err: Error) => err.message)
+    expect(await refusal('nobody.here', 'some password')).toBe(await refusal('pat.partner', 'some password'))
+    // Five wrong passwords at once still lock the account, however the checks interleave.
+    await Promise.all(Array.from({ length: LOCK_AFTER_FAILURES }, (_, i) => refusal('sam.staff', `wrong password ${i}`)))
+    expect(p.db.prepare('SELECT failed_sign_ins, locked_at IS NOT NULL AS locked FROM users WHERE id = 3').get()).toEqual({ failed_sign_ins: LOCK_AFTER_FAILURES, locked: 1 })
+    expect(await refusal('sam.staff', TEST_PASSWORD)).toMatch(/locked after too many wrong passwords/)
+    expect(events(p).map((e) => e.outcome)).toEqual(['unknown_user', 'wrong_password', ...Array(LOCK_AFTER_FAILURES).fill('wrong_password'), 'locked'])
+  })
+
+  it('swaps a temporary password, running the extra step in the same transaction', async () => {
+    const p = practice()
+    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(await hashPasswordAsync('temporary pass 1'))
+    const change = (newPassword: string, also?: () => void) => completePasswordChangeAsync(p.db, { username: 'sam.staff', currentPassword: 'temporary pass 1', newPassword }, START, undefined, also)
+    await expect(change('temporary pass 1')).rejects.toMatchObject({ field: 'newPassword', message: expect.stringMatching(/not the temporary one/) })
+    await expect(
+      change('my own new password', () => {
+        throw new Error('the extra step failed')
+      })
+    ).rejects.toThrow('the extra step failed')
+    expect(p.db.prepare('SELECT must_change_password FROM users WHERE id = 3').get()).toEqual({ must_change_password: 1 })
+    let ran = 0
+    expect(await change('my own new password', () => ran++)).toMatchObject({ actor: { id: 3 } })
+    expect(ran).toBe(1)
+    expect(await verifyPasswordAsync('my own new password', (p.db.prepare('SELECT password_hash FROM users WHERE id = 3').get() as { password_hash: string }).password_hash)).toBe(true)
+    // No longer temporary: refused as conflict, not changed again.
+    await expect(completePasswordChangeAsync(p.db, { username: 'sam.staff', currentPassword: 'my own new password', newPassword: 'another new one' }, START)).rejects.toMatchObject({ code: 'conflict' })
   })
 })

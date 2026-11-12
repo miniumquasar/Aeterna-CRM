@@ -95,13 +95,13 @@ export function registerReferencesHandlers(): void {
   // ── The vault ─────────────────────────────────────────────────────────────
   const changed = (ctx: HandlerContext, unlocked: boolean): void => ctx.emit('vault.changed', { unlocked })
   handle('vault.status', (_req, ctx) => vaultStatus(ctx.db, ctx.requireActor(), ctx.now()))
-  handle('vault.setUp', (req, ctx) => {
-    const status = setUpVault(ctx.db, ctx.requireActor(), req, ctx.now())
+  handle('vault.setUp', async (req, ctx) => {
+    const status = await setUpVault(ctx.db, ctx.requireActor(), req, ctx.now())
     changed(ctx, status.unlocked)
     return status
   })
-  handle('vault.unlock', (req, ctx) => {
-    const status = unlockVault(ctx.db, ctx.requireActor(), req, ctx.now())
+  handle('vault.unlock', async (req, ctx) => {
+    const status = await unlockVault(ctx.db, ctx.requireActor(), req, ctx.now())
     changed(ctx, true)
     return status
   })
@@ -115,10 +115,10 @@ export function registerReferencesHandlers(): void {
     changed(ctx, status.unlocked)
     return status
   })
-  handle('vault.changePassphrase', (req, ctx) => {
+  handle('vault.changePassphrase', async (req, ctx) => {
     const actor = ctx.requireActor()
     requireRecentReauth(ctx, 'change the vault passphrase')
-    const result = changePassphrase(ctx.db, actor, req, ctx.now())
+    const result = await changePassphrase(ctx.db, actor, req, ctx.now())
     changed(ctx, result.status.unlocked)
     return result
   })

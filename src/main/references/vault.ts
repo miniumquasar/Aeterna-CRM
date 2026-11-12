@@ -30,7 +30,7 @@
  * Every function takes the database, the person acting and the time, so the
  * rules are tested here and the handlers stay thin.
  */
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { PersonRef } from '@shared/contracts/clients'
 import type {
   CredentialConsent,
@@ -135,7 +135,16 @@ interface KeyRow {
 
 const keyRow = (db: Db): KeyRow | undefined => db.prepare('SELECT version, salt, n, r, p, verifier FROM vault_keys ORDER BY version DESC LIMIT 1').get() as KeyRow | undefined
 
-const deriveKey = (passphrase: string, salt: Buffer, kdf: KdfParams): Buffer => scryptSync(passphrase.normalize('NFKC'), salt, 32, { N: kdf.N, r: kdf.r, p: kdf.p, maxmem: 512 * 1024 * 1024 })
+const scryptOptions = (kdf: KdfParams) => ({ N: kdf.N, r: kdf.r, p: kdf.p, maxmem: 512 * 1024 * 1024 })
+
+/**
+ * scrypt(passphrase, salt), derived on libuv's thread pool, so the main
+ * thread keeps answering IPC and window events during the half second.
+ */
+const deriveKeyAsync = (passphrase: string, salt: Buffer, kdf: KdfParams): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    scrypt(passphrase.normalize('NFKC'), salt, 32, scryptOptions(kdf), (err, key) => (err ? reject(err) : resolve(key)))
+  })
 
 const verifierFor = (key: Buffer): Buffer => createHmac('sha256', key).update(VERIFIER_LABEL).digest()
 
@@ -288,27 +297,34 @@ function installKey(key: Buffer, version: number, passphrase: string, now: Date)
   state.sheet = { passphrase, version, untilMs: now.getTime() + SHEET_WINDOW_MINUTES * 60_000 }
 }
 
-export function setUpVault(db: Db, actor: Actor, req: unknown, now: Date): VaultStatus {
+export async function setUpVault(db: Db, actor: Actor, req: unknown, now: Date): Promise<VaultStatus> {
   requireRole(actor, 'partner', 'set up the vault')
   if (keyRow(db)) throw conflict('The vault is already set up. A partner can change its passphrase in Settings → Vault.')
   const body = record(req)
   const passphrase = checkedPassphrase(body, 'passphrase', 'confirm')
   const kdf = kdfForNewKeys
   const salt = randomBytes(16)
-  const key = deriveKey(passphrase, salt, kdf)
-  db.transaction(() => {
-    db.prepare('INSERT INTO vault_keys (version, kdf, salt, n, r, p, verifier, created_by, created_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-      'scrypt',
-      salt.toString('base64'),
-      kdf.N,
-      kdf.r,
-      kdf.p,
-      verifierFor(key).toString('base64'),
-      actor.id,
-      nowIso(now)
-    )
-    recordChange(db, actor, { action: 'vault.setUp', entity: 'vault', entityId: 1, summary: 'Set up the vault with its first passphrase', after: { version: 1 } }, now)
-  })()
+  const key = await deriveKeyAsync(passphrase, salt, kdf)
+  try {
+    db.transaction(() => {
+      // A set-up that finished while this key was being derived wins.
+      if (keyRow(db)) throw conflict('The vault was set up while this was being saved. Unlock it with the passphrase chosen then.')
+      db.prepare('INSERT INTO vault_keys (version, kdf, salt, n, r, p, verifier, created_by, created_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+        'scrypt',
+        salt.toString('base64'),
+        kdf.N,
+        kdf.r,
+        kdf.p,
+        verifierFor(key).toString('base64'),
+        actor.id,
+        nowIso(now)
+      )
+      recordChange(db, actor, { action: 'vault.setUp', entity: 'vault', entityId: 1, summary: 'Set up the vault with its first passphrase', after: { version: 1 } }, now)
+    })()
+  } catch (err) {
+    key.fill(0)
+    throw err
+  }
   installKey(key, 1, passphrase, now)
   return vaultStatus(db, actor, now)
 }
@@ -317,12 +333,28 @@ function pausedMessage(now: Date): string {
   return `Too many wrong passphrases. Try again in ${Math.max(1, Math.ceil((state.pausedUntilMs - now.getTime()) / 1000))} seconds.`
 }
 
-/** Derives the key for a typed passphrase against the current row; a wrong one counts towards the pause. */
-function keyForPassphrase(db: Db, actor: Actor, passphrase: string, failedAction: string, now: Date): { key: Buffer; row: KeyRow } {
+const PASSPHRASE_MOVED = 'The vault passphrase was changed while this was being checked. Try again with the new passphrase.'
+
+/** Refuses when the passphrase changed while a key was being derived against an older row. */
+function assertStillCurrent(db: Db, row: KeyRow): void {
+  if (keyRow(db)?.version !== row.version) throw conflict(PASSPHRASE_MOVED)
+}
+
+/**
+ * Derives the key for a typed passphrase against the current row, off the
+ * main thread; a wrong one counts towards the pause.
+ */
+async function keyForPassphrase(db: Db, actor: Actor, passphrase: string, failedAction: string, now: Date): Promise<{ key: Buffer; row: KeyRow }> {
   const row = keyRow(db)
   if (!row) throw conflict('The vault hasn’t been set up yet. A partner sets it up in Settings → Vault.')
   if (now.getTime() < state.pausedUntilMs) throw new UserFacingError('locked', pausedMessage(now))
-  const key = deriveKey(passphrase, Buffer.from(row.salt, 'base64'), { N: row.n, r: row.r, p: row.p })
+  const key = await deriveKeyAsync(passphrase, Buffer.from(row.salt, 'base64'), { N: row.n, r: row.r, p: row.p })
+  try {
+    assertStillCurrent(db, row)
+  } catch (err) {
+    key.fill(0)
+    throw err
+  }
   if (!matches(key, row)) {
     key.fill(0)
     state.failures += 1
@@ -337,12 +369,12 @@ function keyForPassphrase(db: Db, actor: Actor, passphrase: string, failedAction
   return { key, row }
 }
 
-export function unlockVault(db: Db, actor: Actor, req: unknown, now: Date): VaultStatus {
+export async function unlockVault(db: Db, actor: Actor, req: unknown, now: Date): Promise<VaultStatus> {
   requireRole(actor, 'manager', 'unlock the vault')
   const body = record(req)
   const passphrase = typeof body.passphrase === 'string' ? body.passphrase : ''
   if (!passphrase) throw invalid('Enter the vault passphrase.', 'passphrase')
-  const { key, row } = keyForPassphrase(db, actor, passphrase, 'vault.unlockFailed', now)
+  const { key, row } = await keyForPassphrase(db, actor, passphrase, 'vault.unlockFailed', now)
   if (state.key) state.key.fill(0)
   state.key = key
   state.version = row.version
@@ -393,22 +425,30 @@ interface SecretRow {
  * Every stored secret and posted code is opened with the current passphrase
  * and sealed again under the new one, in one transaction with the new key
  * row: everything moves or nothing does, and the old passphrase stops
- * working at once.
+ * working at once. Both keys are derived off the main thread; a change that
+ * finished in the meantime refuses this one, so nothing is sealed twice.
  */
-export function changePassphrase(db: Db, actor: Actor, req: unknown, now: Date): VaultChangeResult {
+export async function changePassphrase(db: Db, actor: Actor, req: unknown, now: Date): Promise<VaultChangeResult> {
   requireRole(actor, 'partner', 'change the vault passphrase')
   const body = record(req)
   const current = typeof body.current === 'string' ? body.current : ''
   if (!current) throw invalid('Enter the current passphrase.', 'current')
   const next = checkedPassphrase(body, 'passphrase', 'confirm', { current })
-  const { key: oldKey, row } = keyForPassphrase(db, actor, current, 'vault.changePassphraseFailed', now)
+  const { key: oldKey, row } = await keyForPassphrase(db, actor, current, 'vault.changePassphraseFailed', now)
   const kdf = kdfForNewKeys
   const salt = randomBytes(16)
-  const newKey = deriveKey(next, salt, kdf)
+  let newKey: Buffer
+  try {
+    newKey = await deriveKeyAsync(next, salt, kdf)
+  } catch (err) {
+    oldKey.fill(0)
+    throw err
+  }
   const version = row.version + 1
   let resealed = 0
   try {
     db.transaction(() => {
+      assertStillCurrent(db, row)
       db.prepare('INSERT INTO vault_keys (version, kdf, salt, n, r, p, verifier, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         version,
         'scrypt',
@@ -477,7 +517,7 @@ export async function outputPassphraseSheet(db: Db, actor: Actor, req: unknown, 
   let passphrase: string
   let pending = false
   if (typed) {
-    keyForPassphrase(db, actor, typed, 'vault.passphraseCheckFailed', now).key.fill(0)
+    (await keyForPassphrase(db, actor, typed, 'vault.passphraseCheckFailed', now)).key.fill(0)
     passphrase = typed
   } else if (state.sheet && state.sheet.version === row.version) {
     passphrase = state.sheet.passphrase

@@ -56,7 +56,7 @@ import { record } from '../ipc/input'
 import { decryptField, encryptField } from '../security/field-crypto'
 import { lockInfo, lockedMessage, recordWrongPassword } from './lockout'
 import type { ScryptCost } from './passwords'
-import { authenticate, completePasswordChange, recordSignInEvent, startSession, type SignInAnswer, type SignedIn, type UserRow } from './service'
+import { authenticateAsync, completePasswordChangeAsync, recordSignInEvent, startSession, type SignInAnswer, type SignedIn, type UserRow } from './service'
 
 /** The field-crypto context the secret is sealed under (05_Schema.md §6.9.12). */
 const SECRET_CONTEXT = 'user_totp.secret'
@@ -343,10 +343,10 @@ export type SecondFactorSignInAnswer = SignInAnswer | { kind: 'secondFactor'; pe
  * code. Without a code, nothing is started and the answer asks for one.
  * Replaces service.signIn() for the auth.signIn channel.
  */
-export function signInWithSecondFactor(db: Db, req: SignInInput, now: Date = new Date()): SecondFactorSignInAnswer {
+export async function signInWithSecondFactor(db: Db, req: SignInInput, now: Date = new Date()): Promise<SecondFactorSignInAnswer> {
   const body = record(req)
   // Not one transaction: a wrong password or code must stay recorded although the call is refused.
-  const result = authenticate(db, body.username, body.password, now)
+  const result = await authenticateAsync(db, body.username, body.password, now)
   const { user } = result
   if (result.kind === 'passwordChange') {
     return { kind: 'passwordChange', person: { username: user.username, name: user.name, secondFactor: secondFactorOn(db, user.id) } }
@@ -368,15 +368,14 @@ export function signInWithSecondFactor(db: Db, req: SignInInput, now: Date = new
  * their second factor is on. Replaces service.completePasswordChange() for
  * the auth.completePasswordChange channel.
  */
-export function completePasswordChangeWithSecondFactor(db: Db, req: CompletePasswordChangeInput, now: Date = new Date(), cost?: ScryptCost): SignedIn {
+export async function completePasswordChangeWithSecondFactor(db: Db, req: CompletePasswordChangeInput, now: Date = new Date(), cost?: ScryptCost): Promise<SignedIn> {
   const body = record(req)
-  const result = authenticate(db, body.username, body.currentPassword, now)
-  if (result.kind !== 'passwordChange') return completePasswordChange(db, req, now, cost)
+  const result = await authenticateAsync(db, body.username, body.currentPassword, now)
+  if (result.kind !== 'passwordChange') return completePasswordChangeAsync(db, req, now, cost)
   const check = checkSignInCode(db, result.user, body.code, now)
   if (check === 'needed') throw invalid(`Enter the ${TOTP_DIGITS}-digit code from your authenticator app.`, 'code')
-  return db.transaction((): SignedIn => {
-    const signed = completePasswordChange(db, req, now, cost)
+  // The code's step is used in the transaction that starts the session, so neither happens without the other.
+  return completePasswordChangeAsync(db, req, now, cost, (signed) => {
     if (check !== 'off') useStep(db, result.user.id, check, signed.sessionId, now)
-    return signed
-  })()
+  })
 }

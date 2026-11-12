@@ -36,7 +36,7 @@ import { UserFacingError, invalid } from '../ipc/errors'
 import { record, requiredId, requiredText } from '../ipc/input'
 import { listInvites, roleNoun } from './invites'
 import { lockInfo } from './lockout'
-import { hashPassword, type ScryptCost } from './passwords'
+import { hashPasswordAsync, type ScryptCost } from './passwords'
 import { personLinks } from './person-links'
 import { checkNewPassword, checkOptionalEmail } from './service'
 import { endPersonSessions, idleMinutesFor, practiceIdleMinutes } from './sessions'
@@ -246,13 +246,15 @@ export function unlockPerson(db: Db, actor: Actor | null, input: unknown, now: D
   return personById(db, partner, row.id, now)
 }
 
-/** A temporary password the person must replace at their next sign-in. The handler checks the partner's password was confirmed. */
-export function resetPassword(db: Db, actor: Actor | null, input: unknown, now: Date = new Date(), cost?: ScryptCost): Person {
+/** A temporary password the person must replace at their next sign-in, hashed off the main thread. The handler checks the partner's password was confirmed. */
+export async function resetPassword(db: Db, actor: Actor | null, input: unknown, now: Date = new Date(), cost?: ScryptCost): Promise<Person> {
   const partner = requirePartner(actor)
   const body = record(input)
-  const row = target(db, partner, body, 'Change your own password in Settings → Your sign-in.')
-  const password = checkNewPassword(body.temporaryPassword, { username: row.username, name: row.name }, 'temporaryPassword')
-  const hash = hashPassword(password, cost)
+  const checked = target(db, partner, body, 'Change your own password in Settings → Your sign-in.')
+  const password = checkNewPassword(body.temporaryPassword, { username: checked.username, name: checked.name }, 'temporaryPassword')
+  const hash = await hashPasswordAsync(password, cost)
+  // Read again after hashing: the person may have been changed or removed meanwhile.
+  const row = personRow(db, checked.id)
   db.transaction(() => {
     db.prepare(
       'UPDATE users SET password_hash = ?, must_change_password = 1, locked_at = NULL, failed_sign_ins = 0, updated_at = ?, updated_by = ? WHERE id = ?'

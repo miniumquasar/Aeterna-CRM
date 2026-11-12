@@ -349,13 +349,13 @@ describe('Gov-Client-Multi-Factor (P8.95e)', () => {
   const SIGNED_IN = new Date('2026-11-08T11:58:30.000Z')
 
   /** A practice where the partner turned the second factor on, then signed in with password and code. */
-  function practiceWithFactor(): { db: ReturnType<typeof createTestDb>['db']; userId: number; sessionId: string; secret: string } {
+  async function practiceWithFactor(): Promise<{ db: ReturnType<typeof createTestDb>['db']; userId: number; sessionId: string; secret: string }> {
     const { db, users } = createTestDb()
     const partner = users.partner
     const setup = beginSecondFactor(db, partner, new Date('2026-11-08T10:00:00.000Z'))
     const key = base32Decode(setup.secret)
     confirmSecondFactor(db, partner, null, { code: totpCode(key, new Date('2026-11-08T10:00:10.000Z')) }, new Date('2026-11-08T10:00:10.000Z'))
-    const answer = signInWithSecondFactor(db, { username: partner.username, password: TEST_PASSWORD, code: totpCode(key, SIGNED_IN) }, SIGNED_IN)
+    const answer = await signInWithSecondFactor(db, { username: partner.username, password: TEST_PASSWORD, code: totpCode(key, SIGNED_IN) }, SIGNED_IN)
     if (answer.kind !== 'signedIn') throw new Error(`expected a session, got ${answer.kind}`)
     return { db, userId: partner.id, sessionId: answer.sessionId, secret: setup.secret }
   }
@@ -365,7 +365,7 @@ describe('Gov-Client-Multi-Factor (P8.95e)', () => {
     (db.prepare('SELECT reference FROM user_totp WHERE user_id = ?').get(userId) as { reference: string }).reference
 
   it('sends type TOTP, the time the session’s code was checked and a hashed reference', async () => {
-    const { db, userId, sessionId } = practiceWithFactor()
+    const { db, userId, sessionId } = await practiceWithFactor()
     const hashed = createHash('sha256').update(referenceOf(db, userId)).digest('hex')
     expect(secondFactorInSession(db, userId, sessionId)).toEqual({ type: 'TOTP', verifiedAt: SIGNED_IN.toISOString(), uniqueReference: hashed })
 
@@ -380,7 +380,7 @@ describe('Gov-Client-Multi-Factor (P8.95e)', () => {
   })
 
   it('never puts the secret, a code or the raw reference in any header', async () => {
-    const { db, userId, secret } = practiceWithFactor()
+    const { db, userId, secret } = await practiceWithFactor()
     setDb(db)
     const key = base32Decode(secret)
     const set = await buildHeaderSet(setInput({ crmUserId: String(userId) }))
@@ -394,7 +394,7 @@ describe('Gov-Client-Multi-Factor (P8.95e)', () => {
 
   it('reports no value, with the reason, after a password-only sign-in; the omission rule then applies', async () => {
     const { db, users } = createTestDb()
-    const answer = signInWithSecondFactor(db, { username: users.staff.username, password: TEST_PASSWORD }, SIGNED_IN)
+    const answer = await signInWithSecondFactor(db, { username: users.staff.username, password: TEST_PASSWORD }, SIGNED_IN)
     expect(answer.kind).toBe('signedIn')
     expect(secondFactorInSession(db, users.staff.id)).toBeNull()
 
@@ -409,15 +409,15 @@ describe('Gov-Client-Multi-Factor (P8.95e)', () => {
   })
 
   it('stops sending it once the factor is turned off, even in the same session', async () => {
-    const { db, userId, sessionId } = practiceWithFactor()
+    const { db, userId, sessionId } = await practiceWithFactor()
     turnOffSecondFactor(db, { id: userId, username: 'pat.partner', name: 'Pat Partner', role: 'partner' }, new Date('2026-11-08T12:10:00.000Z'))
     expect(secondFactorInSession(db, userId, sessionId)).toBeNull()
     setDb(db)
     expect(await collectHeader('Gov-Client-Multi-Factor', ctx({ crmUserId: String(userId) }))).toMatchObject({ reason: expect.stringContaining('password only') })
   })
 
-  it('reads nothing for a session that has ended or belongs to someone else', () => {
-    const { db, userId, sessionId } = practiceWithFactor()
+  it('reads nothing for a session that has ended or belongs to someone else', async () => {
+    const { db, userId, sessionId } = await practiceWithFactor()
     expect(secondFactorInSession(db, userId + 1, sessionId)).toBeNull()
     db.prepare("UPDATE sessions SET ended_at = ?, end_reason = 'signed_out' WHERE id = ?").run('2026-11-08T12:30:00.000Z', sessionId)
     expect(secondFactorInSession(db, userId, sessionId)).toBeNull()
@@ -425,7 +425,7 @@ describe('Gov-Client-Multi-Factor (P8.95e)', () => {
   })
 
   it('never sends it in the batch set, nor for a background call', async () => {
-    const { db, userId } = practiceWithFactor()
+    const { db, userId } = await practiceWithFactor()
     setDb(db)
     const batch = await buildHeaderSet(setInput({ method: 'BATCH_PROCESS_DIRECT', crmUserId: String(userId), environment: 'production' }))
     expect('Gov-Client-Multi-Factor' in batch.headers).toBe(false)

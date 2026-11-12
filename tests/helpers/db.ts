@@ -8,7 +8,7 @@
  *   const actor = actorFor('staff')
  */
 import type { Actor, Role } from '@shared/domain/roles'
-import { hashPassword, setCostForNewHashes, type ScryptCost } from '@main/auth/passwords'
+import { hashPasswordAsync, setCostForNewHashes, type ScryptCost } from '@main/auth/passwords'
 import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
@@ -25,7 +25,11 @@ const SEEDED: Record<Role, Actor> = {
   staff: { id: 3, username: 'sam.staff', name: 'Sam Staff', role: 'staff' }
 }
 
-let cachedHash: string | null = null
+/**
+ * TEST_PASSWORD hashed at TEST_SCRYPT_COST, made once on the thread pool when
+ * this module loads, so the synchronous helpers can seed people with it.
+ */
+export const TEST_PASSWORD_HASH: string = await hashPasswordAsync(TEST_PASSWORD, TEST_SCRYPT_COST)
 
 export interface TestDb {
   db: Db
@@ -39,9 +43,8 @@ export function createTestDb(options: { seedUsers?: boolean; firmName?: string |
   // People created through the handlers (first partner, invites, resets) hash cheaply too.
   setCostForNewHashes(TEST_SCRYPT_COST)
   if (options.seedUsers !== false) {
-    cachedHash ??= hashPassword(TEST_PASSWORD, TEST_SCRYPT_COST)
     const insert = db.prepare('INSERT INTO users (id, username, name, role, password_hash) VALUES (?, ?, ?, ?, ?)')
-    for (const u of Object.values(SEEDED)) insert.run(u.id, u.username, u.name, u.role, cachedHash)
+    for (const u of Object.values(SEEDED)) insert.run(u.id, u.username, u.name, u.role, TEST_PASSWORD_HASH)
   }
   const firm = options.firmName === undefined ? 'Test Practice LLP' : options.firmName
   if (firm !== null) db.prepare('INSERT INTO firm (id, name) VALUES (1, ?)').run(firm)
