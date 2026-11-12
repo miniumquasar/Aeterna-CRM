@@ -256,7 +256,14 @@ describe('the pipeline', () => {
       ['CRED-0003', true],
       ['CRED-0004', true]
     ])
-    setUpVault(db, partner, { passphrase: 'a made-up vault passphrase', confirm: 'a made-up vault passphrase' }, NOW)
+    // Two set-ups made at once: the first to finish wins and the other is refused, so there is one key row.
+    const setUps = await Promise.allSettled([
+      setUpVault(db, partner, { passphrase: 'a made-up vault passphrase', confirm: 'a made-up vault passphrase' }, NOW),
+      setUpVault(db, partner, { passphrase: 'another made-up passphrase', confirm: 'another made-up passphrase' }, NOW)
+    ])
+    expect(setUps.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(((setUps.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason as Error).message).toBe('The vault was set up while this was being saved. Unlock it with the passphrase chosen then.')
+    expect(count(db, 'vault_keys')).toBe(1)
     setGovernmentSignIn(db, partner, { allowed: true }, NOW)
     const before = previewWorkbookLogins(db, manager, { sha256: file.sha256, rows }, NOW)
     expect(before.passwordRows).toBe(3)

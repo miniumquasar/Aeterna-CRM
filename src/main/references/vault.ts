@@ -30,7 +30,7 @@
  * Every function takes the database, the person acting and the time, so the
  * rules are tested here and the handlers stay thin.
  */
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { PersonRef } from '@shared/contracts/clients'
 import type {
   CredentialConsent,
@@ -137,10 +137,8 @@ const keyRow = (db: Db): KeyRow | undefined => db.prepare('SELECT version, salt,
 
 const scryptOptions = (kdf: KdfParams) => ({ N: kdf.N, r: kdf.r, p: kdf.p, maxmem: 512 * 1024 * 1024 })
 
-const deriveKey = (passphrase: string, salt: Buffer, kdf: KdfParams): Buffer => scryptSync(passphrase.normalize('NFKC'), salt, 32, scryptOptions(kdf))
-
 /**
- * The same key as deriveKey, derived on libuv's thread pool, so the main
+ * scrypt(passphrase, salt), derived on libuv's thread pool, so the main
  * thread keeps answering IPC and window events during the half second.
  */
 const deriveKeyAsync = (passphrase: string, salt: Buffer, kdf: KdfParams): Promise<Buffer> =>
@@ -299,27 +297,34 @@ function installKey(key: Buffer, version: number, passphrase: string, now: Date)
   state.sheet = { passphrase, version, untilMs: now.getTime() + SHEET_WINDOW_MINUTES * 60_000 }
 }
 
-export function setUpVault(db: Db, actor: Actor, req: unknown, now: Date): VaultStatus {
+export async function setUpVault(db: Db, actor: Actor, req: unknown, now: Date): Promise<VaultStatus> {
   requireRole(actor, 'partner', 'set up the vault')
   if (keyRow(db)) throw conflict('The vault is already set up. A partner can change its passphrase in Settings → Vault.')
   const body = record(req)
   const passphrase = checkedPassphrase(body, 'passphrase', 'confirm')
   const kdf = kdfForNewKeys
   const salt = randomBytes(16)
-  const key = deriveKey(passphrase, salt, kdf)
-  db.transaction(() => {
-    db.prepare('INSERT INTO vault_keys (version, kdf, salt, n, r, p, verifier, created_by, created_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-      'scrypt',
-      salt.toString('base64'),
-      kdf.N,
-      kdf.r,
-      kdf.p,
-      verifierFor(key).toString('base64'),
-      actor.id,
-      nowIso(now)
-    )
-    recordChange(db, actor, { action: 'vault.setUp', entity: 'vault', entityId: 1, summary: 'Set up the vault with its first passphrase', after: { version: 1 } }, now)
-  })()
+  const key = await deriveKeyAsync(passphrase, salt, kdf)
+  try {
+    db.transaction(() => {
+      // A set-up that finished while this key was being derived wins.
+      if (keyRow(db)) throw conflict('The vault was set up while this was being saved. Unlock it with the passphrase chosen then.')
+      db.prepare('INSERT INTO vault_keys (version, kdf, salt, n, r, p, verifier, created_by, created_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+        'scrypt',
+        salt.toString('base64'),
+        kdf.N,
+        kdf.r,
+        kdf.p,
+        verifierFor(key).toString('base64'),
+        actor.id,
+        nowIso(now)
+      )
+      recordChange(db, actor, { action: 'vault.setUp', entity: 'vault', entityId: 1, summary: 'Set up the vault with its first passphrase', after: { version: 1 } }, now)
+    })()
+  } catch (err) {
+    key.fill(0)
+    throw err
+  }
   installKey(key, 1, passphrase, now)
   return vaultStatus(db, actor, now)
 }

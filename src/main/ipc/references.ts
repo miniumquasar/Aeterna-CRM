@@ -95,8 +95,8 @@ export function registerReferencesHandlers(): void {
   // ── The vault ─────────────────────────────────────────────────────────────
   const changed = (ctx: HandlerContext, unlocked: boolean): void => ctx.emit('vault.changed', { unlocked })
   handle('vault.status', (_req, ctx) => vaultStatus(ctx.db, ctx.requireActor(), ctx.now()))
-  handle('vault.setUp', (req, ctx) => {
-    const status = setUpVault(ctx.db, ctx.requireActor(), req, ctx.now())
+  handle('vault.setUp', async (req, ctx) => {
+    const status = await setUpVault(ctx.db, ctx.requireActor(), req, ctx.now())
     changed(ctx, status.unlocked)
     return status
   })
