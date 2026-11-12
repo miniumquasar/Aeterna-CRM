@@ -33,7 +33,7 @@ import { UserFacingError, invalid } from '../ipc/errors'
 import { optionalText, record, requiredText } from '../ipc/input'
 import { firmName as storedFirmName, saveFirm } from './firm'
 import { clearFailures, lockInfo, lockedMessage, lockedNowMessage, nearLockWarning, recordWrongPassword } from './lockout'
-import { decoyHash, hashPassword, passwordProblem, verifyPassword, type ScryptCost } from './passwords'
+import { decoyHash, decoyHashAsync, hashPassword, hashPasswordAsync, passwordProblem, verifyPassword, verifyPasswordAsync, type ScryptCost } from './passwords'
 import { setupProgressStates } from './setup-state'
 
 export function hasUsers(db: Db): boolean {
@@ -180,28 +180,34 @@ function recentUnknown(db: Db, username: string, now: Date): number {
 
 export type Authenticated = { kind: 'ok'; user: UserRow } | { kind: 'passwordChange'; user: UserRow }
 
-/**
- * Checks a username and password, recording the attempt when it fails and
- * throwing the answer to give. On success nothing is recorded yet: the
- * caller starts the session (or asks for a new password first).
- */
-export function authenticate(db: Db, usernameInput: unknown, passwordInput: unknown, now: Date): Authenticated {
+interface Attempt {
+  username: string
+  password: string
+  user: UserRow | undefined
+}
+
+function userNamed(db: Db, username: string): UserRow | undefined {
+  return db
+    .prepare('SELECT id, username, name, role, password_hash, active, locked_at, must_change_password, failed_sign_ins FROM users WHERE username = ?')
+    .get(username) as UserRow | undefined
+}
+
+/** The typed username and password, and the person they name. */
+function attempt(db: Db, usernameInput: unknown, passwordInput: unknown): Attempt {
   const username = optionalText(usernameInput, 'username', 'The username', { max: 64 }) ?? ''
   const password = typeof passwordInput === 'string' ? passwordInput : ''
   if (!username || !password) throw invalid('Enter your username and password.', username ? 'password' : 'username')
+  return { username, password, user: userNamed(db, username) }
+}
 
-  const user = db
-    .prepare('SELECT id, username, name, role, password_hash, active, locked_at, must_change_password, failed_sign_ins FROM users WHERE username = ?')
-    .get(username) as UserRow | undefined
-
+/** The answer to an attempt once its password has been checked (`right`). */
+function judge(db: Db, { username, user }: Attempt, right: boolean, now: Date): Authenticated {
   if (!user || !user.password_hash) {
-    verifyPassword(password, decoyHash())
     recordSignInEvent(db, username, user?.id ?? null, 'unknown_user', now)
     const n = recentUnknown(db, username, now)
     throw new UserFacingError('invalid', n >= WARN_FROM_FAILURE ? `${WRONG} ${UNKNOWN_HINT}` : WRONG)
   }
 
-  const right = verifyPassword(password, user.password_hash)
   const lock = lockInfo(db, user, now)
   if (lock.locked) {
     recordSignInEvent(db, user.username, user.id, 'locked', now, right ? 'The right password, but the account is locked' : null)
@@ -227,32 +233,47 @@ export function authenticate(db: Db, usernameInput: unknown, passwordInput: unkn
   return user.must_change_password ? { kind: 'passwordChange', user } : { kind: 'ok', user }
 }
 
+/**
+ * Checks a username and password, recording the attempt when it fails and
+ * throwing the answer to give. On success nothing is recorded yet: the
+ * caller starts the session (or asks for a new password first).
+ *
+ * Synchronous scrypt: only for totp.ts until it moves to authenticateAsync (P2.9a, P2.9b).
+ */
+export function authenticate(db: Db, usernameInput: unknown, passwordInput: unknown, now: Date): Authenticated {
+  const a = attempt(db, usernameInput, passwordInput)
+  return judge(db, a, verifyPassword(a.password, a.user?.password_hash || decoyHash()), now)
+}
+
+/**
+ * authenticate() with scrypt off the main thread. An unknown name is checked
+ * against the decoy hash, so it takes as long as a wrong password. The
+ * person is read again once the hash is checked, so a lock or a new password
+ * from an attempt that finished meanwhile is not missed.
+ */
+export async function authenticateAsync(db: Db, usernameInput: unknown, passwordInput: unknown, now: Date): Promise<Authenticated> {
+  const a = attempt(db, usernameInput, passwordInput)
+  const checked = a.user?.password_hash
+  const right = await verifyPasswordAsync(a.password, checked || (await decoyHashAsync()))
+  const user = userNamed(db, a.username)
+  return judge(db, { ...a, user }, right && !!checked && user?.password_hash === checked, now)
+}
+
 export type SignInAnswer = { kind: 'signedIn'; actor: Actor; sessionId: string } | { kind: 'passwordChange'; person: PasswordChangeNeeded }
 
 /** Checks the password and starts a session, or says a new password is needed first. */
-export function signIn(db: Db, req: SignInInput, now: Date = new Date()): SignInAnswer {
+export async function signIn(db: Db, req: SignInInput, now: Date = new Date()): Promise<SignInAnswer> {
   const body = record(req)
   // Not one transaction: a wrong password must stay recorded although the call is refused.
-  const result = authenticate(db, body.username, body.password, now)
+  const result = await authenticateAsync(db, body.username, body.password, now)
   const { user } = result
   if (result.kind === 'passwordChange') return { kind: 'passwordChange', person: { username: user.username, name: user.name } }
   const sessionId = db.transaction(() => startSession(db, user, now, user.locked_at ? 'The lock had lifted by itself' : null))()
   return { kind: 'signedIn', actor: { id: user.id, username: user.username, name: user.name, role: user.role }, sessionId }
 }
 
-/** A temporary password swapped for the person's own; then they are signed in. */
-export function completePasswordChange(db: Db, req: CompletePasswordChangeInput, now: Date = new Date(), cost?: ScryptCost): SignedIn {
-  const body = record(req)
-  const result = authenticate(db, body.username, body.currentPassword, now)
-  const { user } = result
-  if (result.kind !== 'passwordChange') {
-    throw new UserFacingError('conflict', 'That account doesn’t need a new password. Sign in as usual.')
-  }
-  const password = checkNewPassword(body.newPassword, { username: user.username, name: user.name }, 'newPassword')
-  if (user.password_hash && verifyPassword(password, user.password_hash)) {
-    throw invalid('Choose a password of your own, not the temporary one.', 'newPassword')
-  }
-  const hash = hashPassword(password, cost)
+/** The temporary password replaced by `hash` and the person signed in, in one transaction; `also` runs inside it. */
+function swapTemporaryPassword(db: Db, user: UserRow, hash: string, now: Date, also?: (signed: SignedIn) => void): SignedIn {
   return db.transaction((): SignedIn => {
     const at = now.toISOString()
     db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, password_changed_at = ?, updated_at = ? WHERE id = ?').run(hash, at, at, user.id)
@@ -264,8 +285,49 @@ export function completePasswordChange(db: Db, req: CompletePasswordChangeInput,
       now
     )
     const sessionId = startSession(db, user, now, 'Chose a new password in place of a temporary one')
-    return { actor, sessionId }
+    const signed = { actor, sessionId }
+    also?.(signed)
+    return signed
   })()
+}
+
+const NOT_TEMPORARY = 'That account doesn’t need a new password. Sign in as usual.'
+const OWN_PASSWORD = 'Choose a password of your own, not the temporary one.'
+
+/**
+ * A temporary password swapped for the person's own; then they are signed in.
+ *
+ * Synchronous scrypt: only for totp.ts until it moves to completePasswordChangeAsync (P2.9a, P2.9b).
+ */
+export function completePasswordChange(db: Db, req: CompletePasswordChangeInput, now: Date = new Date(), cost?: ScryptCost): SignedIn {
+  const body = record(req)
+  const result = authenticate(db, body.username, body.currentPassword, now)
+  const { user } = result
+  if (result.kind !== 'passwordChange') throw new UserFacingError('conflict', NOT_TEMPORARY)
+  const password = checkNewPassword(body.newPassword, { username: user.username, name: user.name }, 'newPassword')
+  if (user.password_hash && verifyPassword(password, user.password_hash)) throw invalid(OWN_PASSWORD, 'newPassword')
+  return swapTemporaryPassword(db, user, hashPassword(password, cost), now)
+}
+
+/**
+ * completePasswordChange() with scrypt off the main thread. `also` runs in
+ * the transaction that starts the session (the second factor's step, totp.ts).
+ */
+export async function completePasswordChangeAsync(
+  db: Db,
+  req: CompletePasswordChangeInput,
+  now: Date = new Date(),
+  cost?: ScryptCost,
+  also?: (signed: SignedIn) => void
+): Promise<SignedIn> {
+  const body = record(req)
+  const result = await authenticateAsync(db, body.username, body.currentPassword, now)
+  const { user } = result
+  if (result.kind !== 'passwordChange') throw new UserFacingError('conflict', NOT_TEMPORARY)
+  const password = checkNewPassword(body.newPassword, { username: user.username, name: user.name }, 'newPassword')
+  if (user.password_hash && (await verifyPasswordAsync(password, user.password_hash))) throw invalid(OWN_PASSWORD, 'newPassword')
+  const hash = await hashPasswordAsync(password, cost)
+  return swapTemporaryPassword(db, user, hash, now, also)
 }
 
 /**
