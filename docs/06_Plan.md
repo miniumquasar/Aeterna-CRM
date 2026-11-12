@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/async-scrypt`, from the integration branch at `42b1013`; the app's code is as at `4d86d3a` · **Last recorded pass:** 187, on `716e736` (the full check of `fix/instant-shape-triggers`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/async-scrypt`, from the integration branch at `42b1013`; the app's code is as at `166025c` · **Last recorded pass:** 187, on `716e736` (the full check of `fix/instant-shape-triggers`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,14 +37,14 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 100 of 104 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 22 of 58 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 23 of 60 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| **All** | | **516 of 951 done** |
+| **All** | | **517 of 953 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -186,7 +186,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **3. Foundation** | Phases 1 and 2, then their own release | 94 (53 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 96 (54 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -1519,10 +1519,29 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Commit: `refactor(auth): hash passwords asynchronously for accounts, people and invites`
   - Note: people.resetPassword and auth.acceptInvite hash with hashPasswordAsync; resetPassword re-reads the person after hashing and acceptInvite re-checks the username in its transaction; account.ts already moved by P2.9b, and no caller outside passwords.ts uses the synchronous functions. Gates on 4d86d3a: npm run gate (typecheck, lint, related tests) passes; npm test -- tests/main/auth 76 of 76 pass unchanged; no screen changed, so no smoke; electron-vite build runs at the branch's merge (ruling of 10 November 2026).
 
+- [x] P2.11a Seed the test practices' password hash asynchronously — 166025c
+  - Why: GAP-TRD-10; split off P2.11 under plan rule 2. Removing `hashPassword` and `verifyPassword` from `passwords.ts` breaks seven test files that still call them, so they move first, in this task and P2.11b, and P2.11 removes the functions last; the entries sit before P2.11 so each commit type-checks. The shared helpers seed people synchronously (`createTestDb()` is called everywhere without `await`), so the hash is made once when the helper module loads.
+  - Files: `tests/helpers/db.ts` (exports `TEST_PASSWORD_HASH`, made with `hashPasswordAsync` at module load, and seeds with it), `tests/main/backup/helpers.ts` (seeds with `TEST_PASSWORD_HASH`), `tests/main/backup/handlers.test.ts` (inserts the partner with `TEST_PASSWORD_HASH`)
+  - Depends on: P2.10
+  - Acceptance: none of the three files imports `hashPassword` or `verifyPassword`; seeded people still sign in with `TEST_PASSWORD`; the backup tests and everything using `createTestDb` pass.
+  - Verify: `npm test -- tests/main/backup tests/main/auth.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/async-scrypt`
+  - Commit: `test(auth): seed test practices with an asynchronously made password hash`
+  - Note: tests/helpers/db.ts exports TEST_PASSWORD_HASH, made with hashPasswordAsync at module load (top-level await); createTestDb, the backup practice() helper and the backup handlers test seed people with it. Gates on 166025c: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
+
+- [ ] P2.11b Check passwords asynchronously in the sign-in tests
+  - Why: GAP-TRD-10; split off P2.11 under plan rule 2 (see P2.11a). Three auth tests still hash or verify synchronously.
+  - Files: `tests/main/auth/people.test.ts` (`verifyPasswordAsync`), `tests/main/auth/sign-in.test.ts` (`hashPasswordAsync`; the compatibility test checks the async functions against each other and the stored form), `tests/main/auth/totp.test.ts` (`hashPasswordAsync`)
+  - Depends on: P2.11a
+  - Acceptance: none of the three files imports `hashPassword` or `verifyPassword`; `tests/main/auth` pass.
+  - Verify: `npm test -- tests/main/auth`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/async-scrypt`
+  - Commit: `test(auth): hash and verify passwords asynchronously in the sign-in tests`
+
 - [ ] P2.11 Remove the synchronous password functions
   - Why: GAP-TRD-10
   - Files: `src/main/auth/passwords.ts`, `tests/main/auth.test.ts`
-  - Depends on: P2.10
+  - Depends on: P2.11b
   - Acceptance: `hashPassword`/`verifyPassword` (`passwords.ts:36,43`) are gone or private; `grep -rn "scryptSync" src/main/auth` prints nothing.
   - Verify: `npm test -- tests/main/auth tests/main/auth.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/async-scrypt`
