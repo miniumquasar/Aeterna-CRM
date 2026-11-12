@@ -96,6 +96,7 @@ const detail: InvoiceDetail = {
   clientAddressLines: ['1 Mill Lane', 'Leeds'],
   receipts: [{ id: 9, client: CLIENT, invoice: { id: 5, number: 'INV-0005' }, receivedOn: '2026-10-10', amountPence: 50000, method: 'bank_transfer', reference: 'BACS', notes: null, recordedBy: ME, createdAt: '', updatedAt: '', can: { edit: true, delete: true } }],
   creditNotes: [],
+  creditedPence: 0,
   wipEntries: 2,
   firm: { name: 'Alder & Birch LLP', addressLines: [], email: null, phone: null, website: null, vatNumber: null, companyNumber: null },
   licenceHolder: null
