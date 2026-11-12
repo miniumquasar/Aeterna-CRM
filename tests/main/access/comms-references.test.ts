@@ -22,7 +22,9 @@ import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
 import { dataPathsFor, setDataPaths } from '@main/app/paths'
-import { clearSessionBindings } from '@main/ipc/context'
+import { createSession } from '@main/auth/service'
+import { grantReauth } from '@main/auth/reauth'
+import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { followUpNotices } from '@main/records/comms/communications'
@@ -52,6 +54,15 @@ afterAll(() => {
   setVaultKdf(null)
   rmSync(scratch, { recursive: true, force: true })
 })
+
+/** Each caller signs in having just entered the password again, as showing a posted code asks. */
+function withPasswordEntered(k: ScopeKit): void {
+  k.signInAs = (who) => {
+    const sessionId = createSession(k.db, who === 'outsider' ? OUTSIDER.id : actorFor(who).id, k.now())
+    bindSession(k.ipc.senderId, sessionId)
+    grantReauth(sessionId, k.now())
+  }
+}
 
 /** Arranges a record through a channel, signed in as a partner unless someone else is named. */
 async function seed<C extends Channel>(k: ScopeKit, channel: C, req: Req<C>, who: Caller = 'partner'): Promise<Res<C>> {
@@ -232,7 +243,16 @@ proveClientScoping({
     },
     shows: 'refused'
   },
-  'references.revealAuthorisationCode': { arrange: async (k) => ({ id: await postedCode(k) }), shows: 'refused' },
+  // A posted code is shown only to a manager or a partner who has just entered their password again (OD-7, P1.58).
+  'references.revealAuthorisationCode': {
+    arrange: async (k) => {
+      const id = await postedCode(k)
+      withPasswordEntered(k)
+      return { id }
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
   // Whose reference is this? The client's Corporation Tax UTR, typed with a space.
   'references.lookup': {
     arrange: async (k) => {

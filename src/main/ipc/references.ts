@@ -12,8 +12,14 @@
  * whether the vault has a passphrase; wipes any vault key left in memory;
  * and starts the daily reminders for renewals falling due and authorisation
  * requests or codes past their expiry.
+ *
+ * A posted authorisation code is shown only to a manager or a partner who
+ * has entered their password in the last few minutes (OD-7); the refusal
+ * for want of it is forbidden with field 'reauth', which the screen answers
+ * by asking for the password and trying once more.
  */
 import type { VaultSheetResult } from '@shared/contracts/references'
+import { requireRole } from '../access/policy'
 import { registerPersonLinkCheck, registerSetupProbe, requireRecentReauth } from '../auth'
 import { SheetDrawingError, backupPlatform } from '../backup/platform'
 import { intervalJob, registerJob } from '../jobs'
@@ -89,7 +95,12 @@ export function registerReferencesHandlers(): void {
   handle('references.saveAuthorisation', (req, ctx) => saveAuthorisation(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('references.removeAuthorisation', (req, ctx) => removeAuthorisation(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('references.setAuthorisationCode', (req, ctx) => setAuthorisationCode(ctx.db, ctx.requireActor(), req, ctx.now()))
-  handle('references.revealAuthorisationCode', (req, ctx) => revealAuthorisationCode(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('references.revealAuthorisationCode', (req, ctx) => {
+    const actor = ctx.requireActor()
+    requireRole(actor, 'manager', 'see an authorisation code')
+    requireRecentReauth(ctx, 'show the authorisation code')
+    return revealAuthorisationCode(ctx.db, actor, req, ctx.now())
+  })
   handle('references.lookup', (req, ctx) => lookupReferences(ctx.db, ctx.requireActor(), req))
 
   // ── The vault ─────────────────────────────────────────────────────────────

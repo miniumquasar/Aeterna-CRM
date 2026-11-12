@@ -94,12 +94,14 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Add a client (becomes theirs if staff) | Yes | Yes | Yes | `clients.ts` header |
 | Assign clients; change a client code; bulk-add pasted clients | — | Yes | Yes | `clients.ts:461`, `clients.ts:173`, `paste-import.ts:182` |
 | Delete a client (refused while kept records exist) | — | Yes | Yes | `clients.ts:605` |
-| Reveal NI number / Companies House auth code (audited) | Own | All | All | `clients.reveal`, `clients.ts` header |
+| Reveal an NI number, a client's or a member's (audited; OD-7) | — | Yes, re-auth | Yes, re-auth | `clients.reveal` (`src/main/ipc/clients.ts`) |
+| Reveal a client's Companies House authentication code (audited) | Own | All | All | `clients.reveal`, `clients.ts` header |
 | Mark deadlines filed / not needed / reopen | Own | All | All | `src/main/records/compliance/deadlines.ts` |
 | Assign deadlines; recheck every client's deadlines | — | Yes | Yes | `deadlines.ts:818`, `:589` |
 | Log HMRC submissions | Own | All | All | `hmrc.ts` |
 | Delete an HMRC submission | — | — | Yes | `hmrc.ts:364` |
 | Record AML checks | Own | All | All | `src/main/records/aml/checks.ts` |
+| Reveal an AML check's ID document number (audited; OD-7) | — | Yes, re-auth | Yes, re-auth | `aml.reveal` (`src/main/ipc/aml.ts`) |
 | Delete an AML check (only after 5-year retention) | — | — | Yes | `checks.ts:597`, `:183` |
 | Work data issues | Own clients' | All, incl. practice issues | All | `src/main/records/aml/issues.ts` |
 | Read, check and export the audit log | — | Yes | Yes | `audit-log.ts:209`, `:237`, `:292` |
@@ -115,6 +117,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | Email settings, test email, Microsoft 365 sign-in | — | Yes | Yes | `src/main/email/service.ts:134-450` |
 | Practice identifiers (firm references) | View | Change | Change | `src/main/references/practice.ts:118`, `:193` |
 | Vault: unlock, store and reveal logins, record or withdraw a client's permission (OD-5 (a)) | — | Yes | Yes | `src/main/references/vault.ts:341`, `:563`, `:636`, `:840-947` |
+| Reveal a posted agent authorisation code (audited, vault unlocked; OD-7) | — | Yes, re-auth | Yes, re-auth | `references.revealAuthorisationCode` (`src/main/ipc/references.ts`) |
 | Vault: set up, switch government sign-ins on/off, change passphrase, print passphrase sheet, bulk permission | — | — | Yes | `vault.ts:292`, `:360`, `:399`, `:472`, `:592` |
 | People: invite, change role, access, unlock, reset password, remove, idle policy | — | — | Yes | `src/main/auth/people.ts:92`, `invites.ts:116-175` |
 | Firm details | View | Change | Change | `src/main/auth/firm.ts:127` |
@@ -131,7 +134,7 @@ Rank: partner ≥ manager ≥ staff (`roleAtLeast`, `src/shared/domain/roles.ts`
 | See Security: its overview and the sign-in history (OD-3 (a)) | — | Yes | Yes | `src/main/ipc/analytics.ts` (`security.overview`, `security.signIns`) |
 | Finish setup | — | — | Yes | `src/main/auth/service.ts:276` |
 
-Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contracts/auth.ts:463`) is required to restore a backup, print the recovery sheet, change the vault passphrase, print the passphrase sheet and set a temporary password (`src/main/ipc/backup.ts:289,431`, `references.ts:120,127`, `auth.ts:170`).
+Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contracts/auth.ts:463`) is required to restore a backup, print the recovery sheet, change the vault passphrase, print the passphrase sheet, set a temporary password and reveal a sealed value: an NI number, an AML ID document number or a posted authorisation code, each shown only to a manager or a partner (OD-7, the owner, 12 Nov 2026; P1.56–P1.58, `src/main/ipc/clients.ts`, `aml.ts`, `references.ts`; a refusal for want of the password is `forbidden` with field `reauth`, and the screen asks for the password and tries once more) (`src/main/ipc/backup.ts:289,431`, `references.ts:120,127`, `auth.ts:170`).
 
 **HMRC, the second factor and the new deadline actions (OD-36, OD-53; `docs/07_Onboarding_Corrections.md` §30.7).** The HMRC channels are in `src/main/ipc/hmrc.ts`, `src/main/integrations/hmrc/vat-return.ts` and `src/main/integrations/hmrc/sync/shadow.ts` and `facts.ts`; the second-factor channels are in `src/main/ipc/auth.ts`. Each is enforced in the main process, declared, handled and classified in the access matrix in one task, and refused while read-only unless §6.3 lists it. "Re-auth" means password re-entry within `REAUTH_MINUTES`. The re-authenticated actions are: HMRC settings and the licence secret, connect, disconnect, de-authorise a client, filing a VAT return, the feed, pilot, shadow and held decisions, and setting up or turning off a second factor (your own or, for a partner, someone else's).
 
