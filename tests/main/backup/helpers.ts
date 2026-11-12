@@ -11,7 +11,6 @@ import { join } from 'node:path'
 import type { Role } from '@shared/domain/roles'
 import { dataPathsFor, ensureDataFolders, setDataPaths, type DataPaths } from '@main/app/paths'
 import { setRuntimeInfo } from '@main/app/runtime'
-import { hashPassword } from '@main/auth/passwords'
 import { forgetBackupKeys } from '@main/backup/environment'
 import { setBackupPlatform, type BackupPlatform } from '@main/backup/platform'
 import { resetBackupState } from '@main/backup/service'
@@ -20,7 +19,7 @@ import { writeDatabaseKey } from '@main/db/key-file'
 import { migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
 import { initFieldCrypto } from '@main/security/field-crypto'
-import { TEST_PASSWORD, TEST_SCRYPT_COST, actorFor } from '../../helpers/db'
+import { TEST_PASSWORD, TEST_PASSWORD_HASH, actorFor } from '../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
 
 export { TEST_PASSWORD }
@@ -44,8 +43,6 @@ export function cleanUp(): void {
   setBackupPlatform(null)
 }
 
-let cachedHash: string | null = null
-
 export interface Practice {
   paths: DataPaths
   db: Db
@@ -65,11 +62,10 @@ export function practice(key = KEY, options: { users?: boolean; setPaths?: boole
   migrate(db, MIGRATIONS)
   initFieldCrypto(key)
   if (options.users !== false) {
-    cachedHash ??= hashPassword(TEST_PASSWORD, TEST_SCRYPT_COST)
     const insert = db.prepare('INSERT INTO users (id, username, name, role, password_hash) VALUES (?, ?, ?, ?, ?)')
     for (const role of ['partner', 'manager', 'staff'] as const) {
       const a = actorFor(role)
-      insert.run(a.id, a.username, a.name, a.role, cachedHash)
+      insert.run(a.id, a.username, a.name, a.role, TEST_PASSWORD_HASH)
     }
     db.prepare("INSERT INTO firm (id, name) VALUES (1, 'Alder & Birch LLP')").run()
   }

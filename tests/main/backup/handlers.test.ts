@@ -27,9 +27,8 @@ import { dailyTick } from '@main/ipc/backup'
 import { registeredJobs } from '@main/jobs'
 import { initFieldCrypto } from '@main/security/field-crypto'
 import { keyFingerprint } from '@main/security/recovery-sheet'
-import { TEST_PASSWORD, TEST_SCRYPT_COST, actorFor } from '../../helpers/db'
+import { TEST_PASSWORD_HASH, actorFor } from '../../helpers/db'
 import { createTestIpc } from '../../helpers/ipc'
-import { hashPassword } from '@main/auth/passwords'
 import { KEY, OTHER_KEY, cleanUp, kit, practice, scratch, fakePlatform } from './helpers'
 
 afterEach(() => {
@@ -316,7 +315,7 @@ describe('the daily backup job', () => {
 
       // Someone goes through the setup wizard instead of restoring: backups resume, but the ones holding clients stay.
       const partner = actorFor('partner')
-      empty.prepare('INSERT INTO users (id, username, name, role, password_hash) VALUES (?, ?, ?, ?, ?)').run(partner.id, partner.username, partner.name, partner.role, hashPassword(TEST_PASSWORD, TEST_SCRYPT_COST))
+      empty.prepare('INSERT INTO users (id, username, name, role, password_hash) VALUES (?, ?, ?, ?, ?)').run(partner.id, partner.username, partner.name, partner.role, TEST_PASSWORD_HASH)
       for (let day = 0; day < 3; day++) {
         await tick()
         now = new Date(now.getTime() + 24 * 3_600_000)
