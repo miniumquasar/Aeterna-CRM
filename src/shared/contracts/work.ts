@@ -323,12 +323,15 @@ export interface WipSummary {
   oldestUnbilled: CivilDate | null
 }
 
-export interface BillWipInput {
+/**
+ * The entries to bill: the ones chosen (`entryIds`), or with `allUnbilled` every unbilled,
+ * billable entry the client has, chosen in the same transaction that bills them (R-05).
+ */
+export type BillWipInput = {
   clientId: number
-  entryIds: number[]
   /** One line per entry (default), or one line per service with the entries added up. */
   groupBy?: 'entry' | 'service'
-}
+} & ({ entryIds: number[]; allUnbilled?: undefined } | { allUnbilled: true; entryIds?: undefined })
 
 // ── Invoices ────────────────────────────────────────────────────────────────
 

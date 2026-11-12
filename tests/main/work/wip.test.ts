@@ -155,4 +155,39 @@ describe('work in progress', () => {
     expect((await p.ok('staff', 'wip.list', { search: 'advice' })).total).toBe(0)
     expect((await p.refused('manager', 'wip.list', { offset: -1 })).field).toBe('offset')
   })
+  it('bills every unbilled, billable entry for a client in one step: 2,500 entries all go on the draft, with one audit entry (R-05)', async () => {
+    const fill = p.db.prepare(`
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+      INSERT INTO wip_entries (client_id, entry_date, kind, description, service, value_pence, billable)
+      SELECT ?, date('2026-10-27', '-' || (i % 400) || ' days'), 'fee', ? || ' ' || i, ?, 100, ? FROM n`)
+    fill.run(2_500, alder, 'Monthly bookkeeping', 'bookkeeping', 1)
+    fill.run(3, alder, 'Written off', 'bookkeeping', 0)
+    fill.run(4, cedar, 'Advice', 'tax_advice', 1)
+    const earlier = await p.ok('manager', 'wip.save', { values: { clientId: alder, entryDate: '2026-10-20', kind: 'fee', description: 'Already billed', valuePence: 999 } })
+    await p.ok('manager', 'wip.bill', { clientId: alder, entryIds: [earlier.id] })
+    const audits = p.audit('wip.bill').length
+
+    // One line per entry can't hold 2,500 lines, so nothing is billed and the reason is given.
+    expect((await p.refused('manager', 'wip.bill', { clientId: alder, allUnbilled: true })).message).toBe('An invoice can have at most 200 lines.')
+    expect(p.db.prepare('SELECT count(*) FROM wip_entries WHERE client_id = ? AND invoice_id IS NULL AND billable = 1').pluck().get(alder)).toBe(2_500)
+
+    const billed = await p.ok('manager', 'wip.bill', { clientId: alder, allUnbilled: true, groupBy: 'service' })
+    const onDraft = p.db.prepare('SELECT id FROM wip_entries WHERE invoice_id = ? ORDER BY id').pluck().all(billed.invoice.id) as number[]
+    expect(onDraft).toHaveLength(2_500)
+    expect(billed.invoice.netPence).toBe(250_000)
+    expect(billed.note).toBe('2500 entries are on the draft. Check the lines, then issue it.')
+    // The not-billable entries, the entry already on another draft and the other client's work are left alone.
+    expect(p.db.prepare('SELECT count(*) FROM wip_entries WHERE client_id = ? AND invoice_id IS NULL').pluck().get(alder)).toBe(3)
+    expect((await p.ok('manager', 'wip.get', { id: earlier.id })).invoice?.id).not.toBe(billed.invoice.id)
+    expect(p.db.prepare('SELECT count(*) FROM wip_entries WHERE client_id = ? AND invoice_id IS NULL').pluck().get(cedar)).toBe(4)
+    const audit = p.audit('wip.bill')
+    expect(audit).toHaveLength(audits + 1)
+    expect(audit.some((a) => a.summary === 'Billed 2500 work in progress entries (£2,500.00) onto a draft invoice for Alder Bakeries Ltd')).toBe(true)
+
+    // Nothing left to bill; a staff member can't bill a client outside their scope; the two ways can't be mixed.
+    expect((await p.refused('manager', 'wip.bill', { clientId: alder, allUnbilled: true })).code).toBe('conflict')
+    expect((await p.refused('staff', 'wip.bill', { clientId: cedar, allUnbilled: true })).code).toBe('forbidden')
+    expect((await p.refused('manager', 'wip.bill', { clientId: cedar, allUnbilled: true, entryIds: [earlier.id] } as never)).field).toBe('entryIds')
+    expect((await p.refused('manager', 'wip.bill', { clientId: cedar, allUnbilled: 'yes' as never })).field).toBe('allUnbilled')
+  })
 })

@@ -9,11 +9,11 @@
 import { useEffect, useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import { BadgePoundSterling, Clock, Hourglass, Plus, Receipt, SearchX, Users, X } from 'lucide-react'
-import { WIP_VIEWS, WIP_VIEW_LABELS, formatMinutes, type WipEntry, type WipView } from '@shared/contracts/work'
+import { WIP_VIEWS, WIP_VIEW_LABELS, formatMinutes, type BillWipInput, type WipClientTotal, type WipEntry, type WipView } from '@shared/contracts/work'
 import { daysBetween } from '@shared/domain/dates'
 import { Amount, EmptyState, GlassBadge, GlassButton, GlassCard, GlassTable, LoadProblem, PageHeader, Reference, SearchInput, Segmented, Select, StatTile, Skeleton, toast, useConfirm, type Column, type RowKey } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
-import { call, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatCount, formatDate, formatMoney, plural } from '@renderer/lib/format'
 import { useDebounced } from '@renderer/lib/hooks'
 import type { ScreenProps } from '@renderer/navigation/routes'
@@ -50,36 +50,35 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
   const filtered = clientId !== null || personId !== null || query !== ''
   const clear = (): void => state.set({ clientId: null, personId: null, search: '' })
 
-  const billEntries = async (client: { id: number; name: string }, entries: Array<{ id: number; valuePence: number }>): Promise<void> => {
-    const total = entries.reduce((s, e) => s + e.valuePence, 0)
+  const askAndBill = async (client: { id: number; name: string }, count: number, total: number, req: BillWipInput): Promise<void> => {
     const ok = await confirm({
-      title: `Bill ${plural(entries.length, 'entry', 'entries')} for ${client.name}?`,
+      title: `Bill ${plural(count, 'entry', 'entries')} for ${client.name}?`,
       body: `A draft invoice for ${formatMoney(total)} is made, with a line for each entry. You can change the lines before issuing it.`,
       confirmLabel: 'Make the draft invoice'
     })
     if (!ok) return
-    bill.mutate(
-      { clientId: client.id, entryIds: entries.map((e) => e.id) },
-      {
-        onSuccess: (r) => {
-          setSelected(new Set())
-          toast.success(`Draft invoice made for ${client.name}`, { description: r.note ?? undefined, action: { label: 'Open the draft', onClick: () => navigate('billing', { tab: 'invoices', invoice: r.invoice.id }) } })
-        },
-        onError: (e) => toast.error('The draft invoice couldn’t be made', { description: e.message })
+    bill.mutate(req, {
+      onSuccess: (r) => {
+        setSelected(new Set())
+        toast.success(`Draft invoice made for ${client.name}`, { description: r.note ?? undefined, action: { label: 'Open the draft', onClick: () => navigate('billing', { tab: 'invoices', invoice: r.invoice.id }) } })
+      },
+      onError: (e) => {
+        // Main bills what is unbilled when it runs; if that turns out to be nothing, say so (R-05).
+        if (req.allUnbilled && e.code === 'conflict' && !e.field) toast.info(`Nothing unbilled for ${client.name}`)
+        else toast.error('The draft invoice couldn’t be made', { description: e.message })
       }
-    )
+    })
   }
-  const billClient = async (client: { id: number; name: string }): Promise<void> => {
-    try {
-      const all = await call('wip.list', { clientId: client.id, show: 'unbilled', limit: 2000 })
-      if (all.rows.length === 0) {
-        toast.info(`Nothing unbilled for ${client.name}`)
-        return
-      }
-      await billEntries(client, all.rows)
-    } catch (e) {
-      toast.error('The entries couldn’t be read', { description: e instanceof Error ? e.message : undefined })
+  const billEntries = (client: { id: number; name: string }, entries: Array<{ id: number; valuePence: number }>): Promise<void> =>
+    askAndBill(client, entries.length, entries.reduce((s, e) => s + e.valuePence, 0), { clientId: client.id, entryIds: entries.map((e) => e.id) })
+  // Main reads and bills every unbilled entry the client has in one step, however many (R-05);
+  // the question uses the client's figures from the list.
+  const billClient = async (c: WipClientTotal): Promise<void> => {
+    if (c.entries === 0) {
+      toast.info(`Nothing unbilled for ${c.client.name}`)
+      return
     }
+    await askAndBill(c.client, c.entries, c.unbilledPence, { clientId: c.client.id, allUnbilled: true })
   }
 
   const chosen = (data?.rows ?? []).filter((r) => selected.has(r.id))
@@ -221,7 +220,7 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
                       </span>
                     </span>
                   </button>
-                  <WriteButton size="sm" icon={Receipt} aria-label={`Bill ${c.client.name}`} onClick={() => void billClient(c.client)} loading={bill.isPending && bill.variables?.clientId === c.client.id}>
+                  <WriteButton size="sm" icon={Receipt} aria-label={`Bill ${c.client.name}`} onClick={() => void billClient(c)} loading={bill.isPending && bill.variables?.clientId === c.client.id}>
                     Bill
                   </WriteButton>
                 </li>

@@ -653,12 +653,22 @@ export function deleteInvoice(db: Db, actor: Actor, req: { id: number } | undefi
 export function billWip(db: Db, actor: Actor, req: BillWipInput | undefined, now: Date): InvoiceSaveResult {
   const body = record(req)
   const clientId = requiredId(body.clientId, 'clientId', 'The client')
-  const ids = idList(body.entryIds, 'entries', 500)
+  if (body.allUnbilled !== undefined && body.allUnbilled !== true) throw invalid('Choose the entries to bill, or bill everything unbilled.', 'allUnbilled')
+  const allUnbilled = body.allUnbilled === true
+  if (allUnbilled && body.entryIds !== undefined && body.entryIds !== null) throw invalid('Choose the entries to bill, or bill everything unbilled, not both.', 'entryIds')
+  const chosen = allUnbilled ? null : idList(body.entryIds, 'entries', 500)
   const groupBy = body.groupBy === 'service' ? 'service' : 'entry'
   return db.transaction((): InvoiceSaveResult => {
     assertClientAccess(db, actor, clientId)
-    const entries = (db.prepare(`${SELECT_WIP} WHERE w.id IN (${ids.map(() => '?').join(', ')}) ORDER BY w.entry_date, w.id`).all(...ids) as WipDbRow[]).map((r) => toWipEntry(r, actor))
-    if (entries.length !== ids.length) throw notFound('Some of those entries are no longer on file. Refresh the list.')
+    // Every unbilled, billable entry is read inside the transaction that bills it, so none is left behind
+    // and none billed twice, however many there are (R-05).
+    const rows = chosen
+      ? (db.prepare(`${SELECT_WIP} WHERE w.id IN (${chosen.map(() => '?').join(', ')}) ORDER BY w.entry_date, w.id`).all(...chosen) as WipDbRow[])
+      : (db.prepare(`${SELECT_WIP} WHERE w.client_id = ? AND w.invoice_id IS NULL AND w.billable = 1 ORDER BY w.entry_date, w.id`).all(clientId) as WipDbRow[])
+    const entries = rows.map((r) => toWipEntry(r, actor))
+    if (chosen && entries.length !== chosen.length) throw notFound('Some of those entries are no longer on file. Refresh the list.')
+    if (entries.length === 0) throw conflict('There is no unbilled work in progress for this client to bill.')
+    const ids = entries.map((e) => e.id)
     for (const e of entries) {
       if (e.client.id !== clientId) throw invalid('Every entry on an invoice must be the same client’s.', 'entryIds')
       if (e.invoice) throw conflict(`The entry “${e.description}” is already on ${e.invoice.number ?? 'a draft invoice'}.`, 'entryIds')
@@ -679,7 +689,8 @@ export function billWip(db: Db, actor: Actor, req: BillWipInput | undefined, now
       lines = entries.map((e) => ({ description: `${formatCivilDate(e.entryDate)} · ${e.description}${e.kind === 'time' && e.minutes ? ` (${Math.floor(e.minutes / 60)}h ${e.minutes % 60}m)` : ''}`, service: e.service, netPence: e.valuePence, vatRate: settings.defaultVatRate }))
     }
     const created = saveInvoice(db, actor, { values: { clientId, kind: 'invoice', lines } }, now)
-    db.prepare(`UPDATE wip_entries SET invoice_id = ?, updated_at = ?, updated_by = ? WHERE id IN (${ids.map(() => '?').join(', ')})`).run(created.invoice.id, now.toISOString(), actor.id, ...ids)
+    const stamp = db.prepare('UPDATE wip_entries SET invoice_id = ?, updated_at = ?, updated_by = ? WHERE id = ?')
+    for (const id of ids) stamp.run(created.invoice.id, now.toISOString(), actor.id, id)
     recordChange(
       db,
       actor,
