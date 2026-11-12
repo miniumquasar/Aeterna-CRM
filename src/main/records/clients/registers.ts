@@ -72,6 +72,7 @@ import {
   keptAsEntered,
   type ReferenceResult
 } from '@shared/domain/references'
+import { linkKindProblem, otherClientProblem, payeReferenceProblem, taxYearProblem, type RegisterProblem } from '@shared/domain/registers'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess } from '../../access/policy'
@@ -86,6 +87,18 @@ import { SEALED, clientRowOrNotFound } from './rows'
 import { nameKey } from './search'
 
 // ── Small shared pieces ─────────────────────────────────────────────────────
+
+/** Refuses the save with a shared register rule's problem (src/shared/domain/registers.ts), when there is one. */
+function refuse(problem: RegisterProblem | null): void {
+  if (problem) throw invalid(problem.message, problem.field)
+}
+
+/** A value a shared register rule wants there: refuses with the rule's problem when it is missing, so what comes back is the value. */
+function required<T>(value: T | null | undefined, problem: RegisterProblem | null): T {
+  refuse(problem)
+  if (value === null || value === undefined) throw new Error('A register rule let a missing value through.')
+  return value
+}
 
 /** A reference typed into a box: null to clear it, or its check. Too long is the only refusal. */
 function referenceIf(body: Record<string, unknown>, key: string, label: string, check: (raw: string) => ReferenceResult): ReferenceResult | null | undefined {
@@ -439,7 +452,7 @@ export function savePayrollScheme(db: Db, actor: Actor, req: unknown, now: Date)
     if (before && before.client_id !== clientId) throw notFound('That PAYE scheme is no longer on this client’s file.')
     const values: Row = {}
     const paye = referenceIf(v, 'payeReference', 'The PAYE reference', checkPayeReference)
-    if (!before && !paye) throw invalid('Enter the employer PAYE reference, like 123/AB45678.', 'payeReference')
+    if (!before) refuse(payeReferenceProblem(paye?.value))
     if (paye === null) throw invalid('A PAYE scheme needs its employer PAYE reference. Remove the scheme instead if it no longer applies.', 'payeReference')
     if (paye) values.paye_reference = paye.value
     const ao = referenceIf(v, 'accountsOfficeRef', 'The Accounts Office reference', checkAccountsOfficeReference)
@@ -513,8 +526,8 @@ export function savePayrollYear(db: Db, actor: Actor, req: unknown, now: Date): 
     const scheme = schemeOf(db, actor, before ? before.scheme_id : requiredId(body.schemeId, 'schemeId', 'The PAYE scheme'))
     const values: Row = {}
     const year = taxYearIf(v, 'taxYear', 'The tax year')
-    if (!before && !year) throw invalid('Enter the tax year, like 2025-26.', 'taxYear')
-    if (year === null) throw invalid('Enter the tax year, like 2025-26.', 'taxYear')
+    // A new line needs its year; an existing one can leave it as it is, but not clear it.
+    if (!before || year === null) refuse(taxYearProblem(year))
     if (year) {
       const clash = db.prepare('SELECT 1 FROM payroll_scheme_years WHERE scheme_id = ? AND tax_year = ? AND id IS NOT ?').get(scheme.id, year, id)
       if (clash) throw conflict(`This scheme already has a line for ${year}.`, 'taxYear')
@@ -782,12 +795,12 @@ export function saveLink(db: Db, actor: Actor, req: unknown, now: Date): ClientL
     if (before && before.from_client_id !== clientId && before.to_client_id !== clientId) throw notFound('That link isn’t on this client’s file.')
     const wasOutgoing = before ? before.from_client_id === clientId : true
     const otherBefore = before ? (wasOutgoing ? before.to_client_id : before.from_client_id) : null
-    const other = has(v, 'otherClientId') ? requiredId(v.otherClientId, 'otherClientId', 'The other client') : otherBefore
-    if (other === null) throw invalid('Choose the other client.', 'otherClientId')
+    const chosen = has(v, 'otherClientId') ? requiredId(v.otherClientId, 'otherClientId', 'The other client') : otherBefore
+    const other = required(chosen, otherClientProblem(chosen))
     if (other === clientId) throw invalid('A client can’t be linked to itself.', 'otherClientId')
     assertClientAccess(db, actor, other)
-    const kind = (has(v, 'kind') ? oneOf(v.kind, LINK_KINDS, 'kind', 'How they are linked') : before?.kind) as LinkKind | undefined
-    if (!kind) throw invalid('Choose how they are linked.', 'kind')
+    const kindChosen = (has(v, 'kind') ? oneOf(v.kind, LINK_KINDS, 'kind', 'How they are linked') : before?.kind) as LinkKind | undefined
+    const kind = required(kindChosen, linkKindProblem(kindChosen))
     const direction = has(v, 'direction') ? oneOf(v.direction, ['outgoing', 'incoming'] as const, 'direction', 'Which way round') : wasOutgoing ? 'outgoing' : 'incoming'
     const outgoing = SYMMETRIC_LINKS.has(kind) ? true : direction === 'outgoing'
     const values: Row = { from_client_id: outgoing ? clientId : other, to_client_id: outgoing ? other : clientId, kind }
