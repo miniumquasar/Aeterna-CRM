@@ -127,7 +127,7 @@ Real HMRC data can flow only after the sandbox credentials (S5.2, before P8.96) 
 
 **GitHub billing (OD-18, deferred).** GitHub Actions jobs don't start ("recent account payments have failed or your spending limit needs to be increased"), so every check runs locally. P1.5 and P8.96 (the weekly sandbox run) wait for this.
 
-**Decisions still open.** None of them blocks the path to HMRC. They are taken in the order of the plan's decision table when their stage comes: OD-2, OD-7, OD-8, OD-12 to OD-15, OD-17, OD-19, OD-20, OD-22 to OD-24, OD-28, OD-54 and OD-56. OD-1 (5.1.0), OD-10 (the folder kept, marked) and OD-11 (the OS key store) were decided on 11 November 2026.
+**Decisions still open.** None of them blocks the path to HMRC. They are taken in the order of the plan's decision table when their stage comes: OD-2, OD-8, OD-12 to OD-15, OD-17, OD-19, OD-20, OD-22 to OD-24, OD-28, OD-54 and OD-56. OD-1 (5.1.0), OD-10 (the folder kept, marked) and OD-11 (the OS key store) were decided on 11 November 2026, and OD-7 (password re-entry and manager or above for every reveal) on 12 November 2026.
 
 ## Loose ends
 
