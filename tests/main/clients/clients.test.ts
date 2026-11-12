@@ -6,6 +6,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearClientChangeListeners, clearClientDeleteChecks, registerClientChangeListener, registerClientDeleteCheck, type ClientChange } from '@main/records/clients'
+import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { TEST_PASSWORD } from '../../helpers/db'
 import { practice, staff } from './helpers'
 
 afterEach(() => {
@@ -174,9 +176,11 @@ describe('references', () => {
     expect(JSON.stringify(p.audit('clients.update'))).not.toMatch(/AB123456C|AB 12 34 56 C/)
     expect(p.audit('clients.update')[0].after).toMatchObject({ nino_enc: expect.stringMatching(/^\[sealed [0-9a-f]{8}\]$/) })
 
-    expect(await p.ok('staff', 'clients.reveal', { kind: 'client', id, field: 'nino' })).toEqual({ value: 'AB123456C', display: 'AB 12 34 56 C' })
+    const manager = p.as('manager')
+    await manager.ok('auth.reauth', { password: TEST_PASSWORD })
+    expect(await manager.ok('clients.reveal', { kind: 'client', id, field: 'nino' })).toEqual({ value: 'AB123456C', display: 'AB 12 34 56 C' })
     expect(await p.ok('staff', 'clients.reveal', { kind: 'client', id, field: 'chAuthCode' })).toEqual({ value: null, display: null })
-    expect(p.audit('clients.reveal')).toEqual([expect.objectContaining({ actor_name: 'Sam Staff', summary: 'Looked at the National Insurance number of Jo Pine', client_id: id })])
+    expect(p.audit('clients.reveal')).toEqual([expect.objectContaining({ actor_name: 'Morgan Manager', summary: 'Looked at the National Insurance number of Jo Pine', client_id: id })])
     expect(JSON.stringify(p.audit('clients.reveal'))).not.toContain('AB123456C')
 
     // The same number sent again is no change; a wrong one is sealed and flagged without the number in the issue.
@@ -189,6 +193,33 @@ describe('references', () => {
     await p.ok('staff', 'clients.update', { id, values: { nino: null } })
     expect(p.issues(id)[0].status).toBe('resolved')
     expect((await p.ok('staff', 'clients.get', { id })).nino).toEqual({ set: false })
+  })
+
+  it('shows an NI number only to a manager or a partner who has just entered their password again (OD-7)', async () => {
+    const p = practice()
+    const { id } = await p.ok('partner', 'clients.quickAdd', { name: 'Jo Pine', type: 'individual', assignedToId: 3 })
+    await p.ok('staff', 'clients.update', { id, values: { nino: 'AB123456C' } })
+    const reveal = { kind: 'client', id, field: 'nino' } as const
+
+    // The member of staff looking after the client is refused for their role, whatever their password.
+    const staffWindow = p.as('staff')
+    await staffWindow.ok('auth.reauth', { password: TEST_PASSWORD })
+    expect(await staffWindow.call('clients.reveal', reveal)).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a manager or a partner can see an NI number.' } })
+
+    // A manager and a partner are asked for their password first, and nothing is recorded until they give it.
+    for (const role of ['manager', 'partner'] as const) {
+      expect(await p.refused(role, 'clients.reveal', reveal)).toEqual({
+        code: 'forbidden',
+        field: REAUTH_REQUIRED_FIELD,
+        message: 'For your security, enter your password again to show the NI number.'
+      })
+    }
+    expect(p.audit('clients.reveal')).toEqual([])
+
+    const partnerWindow = p.as('partner')
+    await partnerWindow.ok('auth.reauth', { password: TEST_PASSWORD })
+    expect(await partnerWindow.ok('clients.reveal', reveal)).toEqual({ value: 'AB123456C', display: 'AB 12 34 56 C' })
+    expect(p.audit('clients.reveal')).toEqual([expect.objectContaining({ actor_name: 'Pat Partner', summary: 'Looked at the National Insurance number of Jo Pine', client_id: id })])
   })
 
   it('lets nobody look at another member of staff’s client’s sealed values', async () => {
