@@ -3,12 +3,11 @@
  * per platform). Stored as `scrypt$N$r$p$salt$hash`, so the cost can rise
  * later and old hashes still verify. Comparison is constant-time.
  *
- * The `…Async` functions run scrypt on libuv's thread pool (`crypto.scrypt`),
+ * scrypt runs on libuv's thread pool (`crypto.scrypt`), never synchronously,
  * so the main process keeps answering IPC and window events meanwhile
- * (GAP-TRD-10). They make and read the same stored form as the synchronous
- * ones, which go once every caller has moved (P2.10, P2.11).
+ * (GAP-TRD-10).
  */
-import { randomBytes, scrypt, scryptSync, timingSafeEqual, type ScryptOptions } from 'node:crypto'
+import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from '@shared/contracts/auth'
 
 export { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem }
@@ -26,10 +25,6 @@ const SALT_BYTES = 16
 
 function options(cost: ScryptCost): ScryptOptions {
   return { N: cost.N, r: cost.r, p: cost.p, maxmem: 256 * cost.N * cost.r + 1024 * 1024 }
-}
-
-function derive(password: string, salt: Buffer, cost: ScryptCost): Buffer {
-  return scryptSync(password.normalize('NFKC'), salt, KEY_BYTES, options(cost))
 }
 
 function deriveAsync(password: string, salt: Buffer, cost: ScryptCost): Promise<Buffer> {
@@ -69,41 +64,25 @@ export function setCostForNewHashes(cost: ScryptCost): void {
   costForNewHashes = cost
 }
 
-export function hashPassword(password: string, cost: ScryptCost = costForNewHashes): string {
-  const salt = randomBytes(SALT_BYTES)
-  return encode(cost, salt, derive(password, salt, cost))
-}
-
-/** hashPassword() off the main thread. */
+/** A new stored hash for `password`, made off the main thread. */
 export async function hashPasswordAsync(password: string, cost: ScryptCost = costForNewHashes): Promise<string> {
   const salt = randomBytes(SALT_BYTES)
   return encode(cost, salt, await deriveAsync(password, salt, cost))
 }
 
-/** True when `password` matches `stored`. A malformed stored value never matches. */
-export function verifyPassword(password: string, stored: string | null | undefined): boolean {
-  const parts = decode(stored)
-  if (!parts) return false
-  return timingSafeEqual(derive(password, parts.salt, parts.cost), parts.expected)
-}
-
-/** verifyPassword() off the main thread. */
+/** True when `password` matches `stored`, checked off the main thread. A malformed stored value never matches. */
 export async function verifyPasswordAsync(password: string, stored: string | null | undefined): Promise<boolean> {
   const parts = decode(stored)
   if (!parts) return false
   return timingSafeEqual(await deriveAsync(password, parts.salt, parts.cost), parts.expected)
 }
 
-/** A hash to verify against when the username is unknown, so the time taken doesn't tell. */
-let decoy: string | null = null
-export function decoyHash(): string {
-  decoy ??= hashPassword(randomBytes(12).toString('hex'))
-  return decoy
-}
-
-/** decoyHash() made off the main thread: the same cost, so an unknown name still takes as long as a real one. */
+/**
+ * A hash to verify against when the username is unknown, made off the main
+ * thread at the same cost, so an unknown name still takes as long as a real one.
+ */
 let decoyAsync: Promise<string> | null = null
 export function decoyHashAsync(): Promise<string> {
-  decoyAsync ??= decoy !== null ? Promise.resolve(decoy) : hashPasswordAsync(randomBytes(12).toString('hex'))
+  decoyAsync ??= hashPasswordAsync(randomBytes(12).toString('hex'))
   return decoyAsync
 }
