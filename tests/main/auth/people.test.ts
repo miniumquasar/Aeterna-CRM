@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { registerPersonLinkCheck } from '@main/auth'
-import { verifyPassword } from '@main/auth/passwords'
+import { verifyPasswordAsync } from '@main/auth/passwords'
 import { addClient } from '../../helpers/db'
 import { TEST_PASSWORD, practice, useCheapHashes } from './helpers'
 
@@ -81,7 +81,7 @@ describe('people', () => {
     expect(audit.after_json).not.toMatch(/a temporary one/)
     expect(await staffWindow.ok('auth.status', undefined)).toMatchObject({ signedIn: false })
     const stored = p.db.prepare('SELECT password_hash FROM users WHERE id = 3').get() as { password_hash: string }
-    expect(verifyPassword('a temporary one', stored.password_hash)).toBe(true)
+    expect(await verifyPasswordAsync('a temporary one', stored.password_hash)).toBe(true)
     expect(await staffWindow.ok('auth.signIn', { username: 'sam.staff', password: 'a temporary one' })).toMatchObject({ passwordChange: { username: 'sam.staff' } })
   })
 

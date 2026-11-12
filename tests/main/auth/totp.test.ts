@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { LOCK_AFTER_FAILURES, REAUTH_MINUTES, TOTP_PERIOD_SECONDS } from '@shared/contracts/auth'
-import { hashPassword } from '@main/auth/passwords'
+import { hashPasswordAsync } from '@main/auth/passwords'
 import { base32Decode, base32Encode, hotp, matchingStep, otpauthUri, totpCode, totpStep } from '@main/auth/totp'
 import { TEST_PASSWORD, minutes, practice, type Practice, useCheapHashes } from './helpers'
 
@@ -222,7 +222,7 @@ describe('a person with the second factor on', () => {
   it('asks for the code with a temporary password too', async () => {
     const p = practice()
     const secret = await staffWithSecondFactor(p)
-    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(hashPassword('temporary pass 1'))
+    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(await hashPasswordAsync('temporary pass 1'))
     expect(await p.ipc.ok('auth.signIn', { username: 'sam.staff', password: 'temporary pass 1' })).toMatchObject({
       signedIn: false,
       passwordChange: { username: 'sam.staff', name: 'Sam Staff', secondFactor: true }
@@ -241,7 +241,7 @@ describe('a person with the second factor on', () => {
 
   it('doesn’t ask a person with it off for a code with a temporary password', async () => {
     const p = practice()
-    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(hashPassword('temporary pass 1'))
+    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(await hashPasswordAsync('temporary pass 1'))
     const answer = await p.ipc.ok('auth.signIn', { username: 'sam.staff', password: 'temporary pass 1' })
     expect(answer.passwordChange).toEqual({ username: 'sam.staff', name: 'Sam Staff', secondFactor: false })
     expect(await p.ipc.ok('auth.completePasswordChange', { username: 'sam.staff', currentPassword: 'temporary pass 1', newPassword: 'my own new password' })).toMatchObject({ signedIn: true })

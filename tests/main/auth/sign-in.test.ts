@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { LOCK_AFTER_FAILURES, SELF_UNLOCK_MINUTES } from '@shared/contracts/auth'
-import { DEFAULT_COST, hashPassword, hashPasswordAsync, verifyPassword, verifyPasswordAsync } from '@main/auth/passwords'
+import { DEFAULT_COST, hashPasswordAsync, verifyPasswordAsync } from '@main/auth/passwords'
 import { authenticateAsync, completePasswordChangeAsync, signIn } from '@main/auth/service'
 import { START, TEST_PASSWORD, minutes, practice, useCheapHashes } from './helpers'
 
@@ -104,7 +104,7 @@ describe('signing in', () => {
 
   it('replaces a temporary password before anything else, with no session until then', async () => {
     const p = practice()
-    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(hashPassword('temporary pass 1'))
+    p.db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = 3').run(await hashPasswordAsync('temporary pass 1'))
     const answer = await p.ipc.ok('auth.signIn', { username: 'sam.staff', password: 'temporary pass 1' })
     expect(answer).toMatchObject({ signedIn: false, passwordChange: { username: 'sam.staff', name: 'Sam Staff' } })
     expect(p.db.prepare('SELECT count(*) AS n FROM sessions').get()).toEqual({ n: 0 })
@@ -144,11 +144,13 @@ describe('signing in', () => {
 })
 
 describe('checking passwords off the main thread (GAP-TRD-10)', () => {
-  it('makes and reads the same hashes as the synchronous functions', async () => {
+  it('makes and reads the stored scrypt form', async () => {
     const made = await hashPasswordAsync('a long passphrase')
     expect(made).toMatch(/^scrypt\$1024\$8\$1\$/)
-    expect(verifyPassword('a long passphrase', made)).toBe(true)
-    expect(await verifyPasswordAsync('a long passphrase', hashPassword('a long passphrase'))).toBe(true)
+    expect(await verifyPasswordAsync('a long passphrase', made)).toBe(true)
+    const otherCost = await hashPasswordAsync('a long passphrase', { N: 2 ** 11, r: 8, p: 1 })
+    expect(otherCost).toMatch(/^scrypt\$2048\$8\$1\$/)
+    expect(await verifyPasswordAsync('a long passphrase', otherCost)).toBe(true)
     expect(await verifyPasswordAsync('a long passphrasf', made)).toBe(false)
     expect(await verifyPasswordAsync('anything', 'not a hash')).toBe(false)
     expect(await verifyPasswordAsync('anything', null)).toBe(false)
