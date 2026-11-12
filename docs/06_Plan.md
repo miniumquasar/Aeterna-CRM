@@ -1406,10 +1406,10 @@ Gates and CI first (nothing else can be called complete without them), then depe
 
 - [ ] P1.58b Ask for the password when showing an authorisation code
   - Why: P1.58's Acceptance (as P1.56, whose screen change was P1.56a): the authorisation dialog (`src/renderer/src/screens/practice/AuthorisationDialog.tsx`) calls `references.revealAuthorisationCode` and shows any refusal as an error toast, so once P1.58 refuses `forbidden` with field `reauth` the screen must ask for the password (`withReauth`, `src/renderer/src/components/session/reauth.ts`) and try once more instead; with P1.58's three files that is five code files (plan rule 2)
-  - Files: `src/renderer/src/screens/practice/AuthorisationDialog.tsx`, the renderer test that covers the dialog
+  - Files: `src/renderer/src/screens/practice/AuthorisationDialog.tsx`, `tests/renderer/references/screens.test.tsx`
   - Depends on: P1.58
-  - Acceptance: showing or copying a posted code that is refused for want of the password opens the password question (`requestReauth` with the action 'show the authorisation code') and, once it is confirmed, asks again and shows the code; no error toast is shown for that refusal; cancelling the question leaves the dots and shows no error; any other refusal (a member of staff's, for the role; a locked vault) is still a toast; a renderer test pins the retry and the cancel.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Acceptance: showing a posted code (the dialog's Show, after which it can be copied) that is refused for want of the password opens the password question (`requestReauth` with the action 'show the authorisation code') and, once it is confirmed, asks again and shows the code; no error toast is shown for that refusal; cancelling the question leaves the code hidden and shows no error; any other refusal (a member of staff's, for the role; a locked vault) is still a toast; a renderer test pins the retry and the cancel.
+  - Verify: `npm test -- tests/renderer/references`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `fix/reveal-rules`
   - Commit: `fix(references): ask for the password on screen before showing an authorisation code`
 
