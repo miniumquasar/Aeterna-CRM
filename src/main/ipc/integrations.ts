@@ -8,10 +8,10 @@
  * hourly for those not looked at in four hours (OD-66), and the optional
  * stream) as a background job; hears every change to a
  * client, so a new or changed company number is watched from then on;
- * registers Companies House red flags as a source of risk reasons; and
- * registers the register's dates (the last made-up-to date, the accounts
+ * and registers the register's dates (the last made-up-to date, the accounts
  * next due date, the accounting reference date) as facts for compliance's
- * deadline rules (07 §24 items 7 and 8). The HMRC integration's handlers
+ * deadline rules (07 §24 items 7 and 8). Companies House red flags reach
+ * the Risk report through app/cross-domain.ts, not from here. The HMRC integration's handlers
  * are registered from here too (./hmrc.ts, 07 §26.1).
  */
 import { DEFAULT_MODEL, MODEL_NAME, companyNumber, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
@@ -33,7 +33,6 @@ import { applyUpdate, clientForUpdate, listDiffering, previewUpdate } from '../i
 import { CompaniesHouseWatch, type WatchDeps } from '../integrations/companies-house/service'
 import { cleanKey, readSettings as readChSettings, saveSettings as saveChSettings } from '../integrations/companies-house/settings'
 import { companyStateFor, listChanges, listFlagged, listNotFound } from '../integrations/companies-house/watch'
-import { COMPANIES_HOUSE_RISK_SOURCE, registerRiskReasonSource } from '../integrations/risk-reasons'
 import { runtimeInfo } from '../app/runtime'
 import { registerJob } from '../jobs'
 import { isReadOnly } from '../licence/gate'
@@ -180,7 +179,6 @@ export function registerIntegrationsHandlers(): void {
       if (change.kind === 'created' || change.kind === 'deleting' || change.kind === 'status' || (change.kind === 'updated' && change.fields.includes('companyNumber'))) watch.companiesChanged()
     }
   })
-  registerRiskReasonSource(COMPANIES_HOUSE_RISK_SOURCE)
   registerDeadlineFactSource(COMPANIES_HOUSE_FACT_SOURCE)
 
   // ── Companies House ───────────────────────────────────────────────────────

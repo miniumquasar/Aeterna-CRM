@@ -7,7 +7,8 @@
  * screen's lists of red flags and companies not found.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { companiesHouseRiskReasons, riskReasonsFor } from '@main/integrations/risk-reasons'
+import { RISK_POINTS } from '@shared/contracts/analytics'
+import { companiesHouseRiskReasons } from '@main/integrations/risk-reasons'
 import { recordProblem, recordProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
 import { parseProfile } from '@main/integrations/companies-house/client'
 import { companyNameCase } from '@main/integrations/companies-house/preview'
@@ -158,8 +159,20 @@ describe('red flags as risk reasons', () => {
     expect(reasons.get(alpha)?.[0]).toMatchObject({ label: 'Proposal to strike off at Companies House', route: { id: 'clientFile', params: { clientId: alpha, tab: 'companiesHouse' } } })
     expect(reasons.get(beta)?.map((r) => r.label)).toEqual(['In liquidation at Companies House'])
     expect(reasons.has(quiet)).toBe(false)
-    // The registry the handlers filled: analytics asks it for every source at once.
-    expect(riskReasonsFor(p.db, [alpha, beta], NOW).get(beta)).toHaveLength(1)
+    // The Risk report reads them through analytics' own registry (app/cross-domain.ts), with its points.
+    const report = await p.ok('partner', 'risk.report', undefined)
+    expect(report.sources).toContain('companiesHouse')
+    const fromCh = (id: number): Array<[string, number]> => (report.rows.find((r) => r.client.id === id)?.reasons ?? []).filter((f) => f.source === 'companiesHouse').map((f) => [f.code, f.points])
+    expect(fromCh(alpha)).toEqual([
+      ['ch_strike_off', RISK_POINTS.strikeOff],
+      ['ch_accounts', RISK_POINTS.chAccountsOverdue],
+      ['ch_confirmation', RISK_POINTS.chConfirmationOverdue],
+      ['ch_insolvency', 10]
+    ])
+    expect(report.rows.find((r) => r.client.id === alpha)?.reasons.find((f) => f.code === 'ch_strike_off')).toMatchObject({ label: 'Proposal to strike off at Companies House', target: { route: 'clientFile', params: { clientId: alpha, tab: 'companiesHouse' }, label: 'Open Companies House' } })
+    // Liquidation is on the client record too: the status is counted once, at the same points.
+    expect(report.rows.find((r) => r.client.id === beta)?.reasons.filter((f) => f.code.startsWith('ch_')).map((f) => [f.code, f.points])).toEqual([['ch_status', RISK_POINTS.companyStatus]])
+    expect(fromCh(quiet)).toEqual([])
   })
 
   it('reads every client’s reasons in one statement, matching numbers however they were typed', async () => {
