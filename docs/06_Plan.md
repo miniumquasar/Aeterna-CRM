@@ -1787,13 +1787,21 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Note: Removed the handlers' registration into the integrations risk registry; the handlers test now checks Companies House risk reasons, points and targets through the risk.report channel (analytics' registry) instead of riskReasonsFor. Gates on 258b0e1: npm run gate (typecheck, lint, related tests) passes, and npm test -- tests/main/integrations tests/main/analytics passes (1261 tests); the app build runs at the branch's Full check.
 
 - [ ] P2.28 Delete the integrations risk registry and keep one set of points
-  - Why: D-03 (two registries; `src/main/app/cross-domain.ts:21-31` re-maps codes and points: 30/25/20/15/10/5 in integrations vs `RISK_POINTS`, `src/shared/contracts/analytics.ts:40`)
-  - Files: `src/main/integrations/risk-reasons.ts`, `src/main/integrations/index.ts`, `src/main/app/cross-domain.ts`
+  - Why: D-03 (two registries; `src/main/app/cross-domain.ts:21-31` re-maps codes and points: 30/25/20/15/10/5 in integrations vs `RISK_POINTS`, `src/shared/contracts/analytics.ts:40`). Split under plan rule 2: the whole change takes five code files (the three below, `RISK_POINTS`, which had no points for insolvency history or a number not found, and `tests/main/integrations/handlers.test.ts`, which checks the integrations points), so this task makes `RISK_POINTS` the only set the Risk screen scores Companies House with, and P2.28a deletes the registry and the points it no longer reads.
+  - Files: `src/shared/contracts/analytics.ts`, `src/main/app/cross-domain.ts`
   - Depends on: P2.27
-  - Acceptance: `risk-reasons.ts` exports only `companiesHouseRiskReasons()`, returning codes without points; points come only from `RISK_POINTS`; `records/analytics/registry.ts` is the only registry; `tests/main/analytics/risk.test.ts` passes unchanged.
-  - Verify: `npm test -- tests/main/analytics tests/main/integrations`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: `RISK_POINTS` gains `chInsolvency` (10) and `chNotFound` (5), so every score stays as it was; `companiesHouseReasons()` takes every Companies House reason's points from `RISK_POINTS` and never from the integrations domain's `points`, and a code it doesn't know isn't scored; `tests/main/analytics/risk.test.ts`, `tests/main/app/cross-domain.test.ts` and `tests/main/integrations/handlers.test.ts` pass unchanged.
+  - Verify: `npm test -- tests/main/analytics tests/main/integrations tests/main/app`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/one-risk-registry`
   - Commit: `refactor(analytics): keep one risk-reason registry and one set of points`
+- [ ] P2.28a Leave the Companies House risk reasons without points or a registry of their own
+  - Why: D-03, the rest of P2.28 (split under plan rule 2): once P2.28 scores Companies House from `RISK_POINTS` alone, the integrations domain's points (30/25/20/15/10/5) and its registry (`registerRiskReasonSource`, `clearRiskReasonSources`, `riskReasonSources`, `riskReasonsFor`, `COMPANIES_HOUSE_RISK_SOURCE` in `src/main/integrations/risk-reasons.ts`, re-exported by `src/main/integrations/index.ts`) are read by nothing but a test.
+  - Files: `src/main/integrations/risk-reasons.ts`, `src/main/integrations/index.ts`, `tests/main/integrations/handlers.test.ts`
+  - Depends on: P2.28
+  - Acceptance: `risk-reasons.ts` exports only `companiesHouseRiskReasons()`, returning codes without points; points come only from `RISK_POINTS`; `records/analytics/registry.ts` is the only registry; `tests/main/integrations/handlers.test.ts` checks the codes, labels and routes without points, and the Risk report's points from `RISK_POINTS`; `tests/main/analytics/risk.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/analytics tests/main/integrations tests/main/app`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `refactor/one-risk-registry`
+  - Commit: `refactor(integrations): give Companies House risk reasons codes, not points`
 
 - [ ] P2.29 Stream the audit log CSV export
   - Why: R-12 (`src/main/records/aml/audit-log.ts:303-315` pages reads but holds every line). The risk CSV (`src/main/ipc/analytics.ts:33`) writes a report that is already in memory, so it is left as is and recorded in `04_TRD.md`
