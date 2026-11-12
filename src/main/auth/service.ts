@@ -33,7 +33,7 @@ import { UserFacingError, invalid } from '../ipc/errors'
 import { optionalText, record, requiredText } from '../ipc/input'
 import { firmName as storedFirmName, saveFirm } from './firm'
 import { clearFailures, lockInfo, lockedMessage, lockedNowMessage, nearLockWarning, recordWrongPassword } from './lockout'
-import { decoyHash, decoyHashAsync, hashPassword, hashPasswordAsync, passwordProblem, verifyPassword, verifyPasswordAsync, type ScryptCost } from './passwords'
+import { decoyHashAsync, hashPasswordAsync, passwordProblem, verifyPasswordAsync, type ScryptCost } from './passwords'
 import { setupProgressStates } from './setup-state'
 
 export function hasUsers(db: Db): boolean {
@@ -121,7 +121,7 @@ export interface SignedIn {
  * While nobody can sign in: saves the firm's name (when given), creates the
  * first partner and starts their session, all in one transaction.
  */
-export function createFirstPartner(db: Db, req: FirstPartnerInput, now: Date = new Date(), cost?: ScryptCost): SignedIn {
+export async function createFirstPartner(db: Db, req: FirstPartnerInput, now: Date = new Date(), cost?: ScryptCost): Promise<SignedIn> {
   const body = record(req)
   const firm = optionalText(body.firmName, 'firmName', 'The firm’s name', { max: 200 })
   if (!firm && !storedFirmName(db)) throw invalid('Enter the firm’s name.', 'firmName')
@@ -131,7 +131,7 @@ export function createFirstPartner(db: Db, req: FirstPartnerInput, now: Date = n
   if (usernameIssue) throw invalid(usernameIssue, 'username')
   const email = checkOptionalEmail(body.email, 'email', 'Your email address')
   const password = checkNewPassword(body.password, { username, name })
-  const hash = hashPassword(password, cost)
+  const hash = await hashPasswordAsync(password, cost)
 
   return db.transaction((): SignedIn => {
     if (db.prepare('SELECT 1 FROM users LIMIT 1').get()) {
@@ -238,16 +238,8 @@ function judge(db: Db, { username, user }: Attempt, right: boolean, now: Date): 
  * throwing the answer to give. On success nothing is recorded yet: the
  * caller starts the session (or asks for a new password first).
  *
- * Synchronous scrypt: only for totp.ts until it moves to authenticateAsync (P2.9a, P2.9b).
- */
-export function authenticate(db: Db, usernameInput: unknown, passwordInput: unknown, now: Date): Authenticated {
-  const a = attempt(db, usernameInput, passwordInput)
-  return judge(db, a, verifyPassword(a.password, a.user?.password_hash || decoyHash()), now)
-}
-
-/**
- * authenticate() with scrypt off the main thread. An unknown name is checked
- * against the decoy hash, so it takes as long as a wrong password. The
+ * scrypt runs off the main thread. An unknown name is checked against the
+ * decoy hash, so it takes as long as a wrong password. The
  * person is read again once the hash is checked, so a lock or a new password
  * from an attempt that finished meanwhile is not missed.
  */
@@ -295,23 +287,9 @@ const NOT_TEMPORARY = 'That account doesn’t need a new password. Sign in as us
 const OWN_PASSWORD = 'Choose a password of your own, not the temporary one.'
 
 /**
- * A temporary password swapped for the person's own; then they are signed in.
- *
- * Synchronous scrypt: only for totp.ts until it moves to completePasswordChangeAsync (P2.9a, P2.9b).
- */
-export function completePasswordChange(db: Db, req: CompletePasswordChangeInput, now: Date = new Date(), cost?: ScryptCost): SignedIn {
-  const body = record(req)
-  const result = authenticate(db, body.username, body.currentPassword, now)
-  const { user } = result
-  if (result.kind !== 'passwordChange') throw new UserFacingError('conflict', NOT_TEMPORARY)
-  const password = checkNewPassword(body.newPassword, { username: user.username, name: user.name }, 'newPassword')
-  if (user.password_hash && verifyPassword(password, user.password_hash)) throw invalid(OWN_PASSWORD, 'newPassword')
-  return swapTemporaryPassword(db, user, hashPassword(password, cost), now)
-}
-
-/**
- * completePasswordChange() with scrypt off the main thread. `also` runs in
- * the transaction that starts the session (the second factor's step, totp.ts).
+ * A temporary password swapped for the person's own; then they are signed
+ * in. `also` runs in the transaction that starts the session (the second
+ * factor's step, totp.ts).
  */
 export async function completePasswordChangeAsync(
   db: Db,

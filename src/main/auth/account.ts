@@ -12,7 +12,7 @@ import type { Db } from '../db/connection'
 import { UserFacingError, invalid } from '../ipc/errors'
 import { record } from '../ipc/input'
 import { clearFailures, lockInfo, lockedNowMessage, nearLockWarning, recordWrongPassword } from './lockout'
-import { hashPassword, verifyPassword, type ScryptCost } from './passwords'
+import { hashPasswordAsync, verifyPasswordAsync, type ScryptCost } from './passwords'
 import { grantReauth } from './reauth'
 import { checkNewPassword, recordSignInEvent } from './service'
 import { endPersonSessions, practiceIdleMinutes } from './sessions'
@@ -63,10 +63,10 @@ export function getAccount(db: Db, actor: Actor): Account {
  * Checks the signed-in person's own password. A wrong one counts towards
  * the lock; the one that locks the account also signs them out.
  */
-export function confirmOwnPassword(db: Db, actor: Actor, password: unknown, now: Date, field: string, detail: string): void {
+export async function confirmOwnPassword(db: Db, actor: Actor, password: unknown, now: Date, field: string, detail: string): Promise<void> {
   const row = accountRow(db, actor.id)
   if (typeof password !== 'string' || password === '') throw invalid('Enter your password.', field)
-  if (verifyPassword(password, row.password_hash)) {
+  if (await verifyPasswordAsync(password, row.password_hash)) {
     clearFailures(db, actor.id)
     return
   }
@@ -83,13 +83,13 @@ export function confirmOwnPassword(db: Db, actor: Actor, password: unknown, now:
 }
 
 /** Changes your own password; your other sessions end, and this one may do protected actions for a few minutes. */
-export function changeOwnPassword(db: Db, actor: Actor, sessionId: string | null, input: unknown, now: Date = new Date(), cost?: ScryptCost): Account {
+export async function changeOwnPassword(db: Db, actor: Actor, sessionId: string | null, input: unknown, now: Date = new Date(), cost?: ScryptCost): Promise<Account> {
   const body = record(input)
-  confirmOwnPassword(db, actor, body.currentPassword, now, 'currentPassword', 'Wrong current password when changing it')
+  await confirmOwnPassword(db, actor, body.currentPassword, now, 'currentPassword', 'Wrong current password when changing it')
   const row = accountRow(db, actor.id)
   const password = checkNewPassword(body.newPassword, { username: row.username, name: row.name }, 'newPassword')
-  if (verifyPassword(password, row.password_hash)) throw invalid('That is your current password. Choose a new one.', 'newPassword')
-  const hash = hashPassword(password, cost)
+  if (await verifyPasswordAsync(password, row.password_hash)) throw invalid('That is your current password. Choose a new one.', 'newPassword')
+  const hash = await hashPasswordAsync(password, cost)
   db.transaction(() => {
     const at = now.toISOString()
     db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, password_changed_at = ?, updated_at = ?, updated_by = ? WHERE id = ?').run(hash, at, at, actor.id, actor.id)
