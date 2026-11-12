@@ -134,9 +134,9 @@ export function registerAuthHandlers(): void {
   // ── Invitations, accepted on this PC ──────────────────────────────────────
   handle('auth.checkInvite', (req, ctx) => checkInvite(ctx.db, req, inviteKey(ctx), ctx.now()))
 
-  handle('auth.acceptInvite', (req, ctx) => {
+  handle('auth.acceptInvite', async (req, ctx) => {
     const now = ctx.now()
-    const { actor, sessionId } = acceptInvite(ctx.db, req, inviteKey(ctx), now)
+    const { actor, sessionId } = await acceptInvite(ctx.db, req, inviteKey(ctx), now)
     bindNewSession(ctx, sessionId, now)
     return authStatus(ctx.db, actor)
   })
