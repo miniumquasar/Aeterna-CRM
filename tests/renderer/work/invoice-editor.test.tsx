@@ -67,6 +67,7 @@ const draft: InvoiceDetail = {
   clientAddressLines: [],
   receipts: [],
   creditNotes: [],
+  creditedPence: 0,
   wipEntries: 0,
   firm: { name: 'Alder & Birch LLP', addressLines: [], email: null, phone: null, website: null, vatNumber: null, companyNumber: null },
   licenceHolder: null

@@ -151,6 +151,29 @@ describe('invoices', () => {
     expect((await p.ok('manager', 'invoices.get', { id: a.id })).owedPence).toBe(4000)
   })
 
+  it('works out an invoice’s credited total in main: issued credit notes count, cancelled and draft ones don’t', async () => {
+    const a = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts', 100000)] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: a.id })
+    expect((await p.ok('manager', 'invoices.get', { id: a.id })).creditedPence).toBe(0)
+    const credit = async (netPence: number): Promise<number> => (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: a.id, lines: [line('Credit', netPence)] } })).invoice.id
+    const issued = await credit(10000) // £120.00 with VAT
+    await p.ok('manager', 'invoices.issue', { id: issued })
+    const second = await credit(2500) // £30.00 with VAT
+    await p.ok('manager', 'invoices.issue', { id: second })
+    const cancelled = await credit(5000)
+    await p.ok('manager', 'invoices.issue', { id: cancelled })
+    await p.ok('manager', 'invoices.cancel', { id: cancelled, reason: 'Duplicate' })
+    await credit(2000) // left as a draft
+    const detail = await p.ok('manager', 'invoices.get', { id: a.id })
+    expect(detail.creditNotes.map((c) => c.status)).toEqual(['open', 'open', 'cancelled', 'draft'])
+    // The sum the invoice dialog made in the renderer before P2.22, kept here as the rule main must agree with.
+    const inDialog = detail.creditNotes.filter((c) => c.status !== 'cancelled' && c.status !== 'draft').reduce((s, c) => s + c.grossPence, 0)
+    expect(detail.creditedPence).toBe(15000)
+    expect(detail.creditedPence).toBe(inDialog)
+    // A credit note itself has nothing credited against it.
+    expect((await p.ok('manager', 'invoices.get', { id: issued })).creditedPence).toBe(0)
+  })
+
   it('cancels with a reason (freeing billed work), reopens, and lets only partners delete issued invoices', async () => {
     const e = await p.ok('staff', 'wip.save', { values: { clientId: alder, entryDate: '2026-10-20', kind: 'time', description: 'Bookkeeping', service: 'bookkeeping', minutes: 60, ratePence: 10000 } })
     const f = await p.ok('staff', 'wip.save', { values: { clientId: alder, entryDate: '2026-10-21', kind: 'time', description: 'More bookkeeping', service: 'bookkeeping', minutes: 30, ratePence: 10000 } })

@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `cae6a3a`; the app's code is as at `dc37b8b` · **Last recorded pass:** 189, on `cae6a3a` (the full check of `fix/bill-client-all`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/rules-in-main`, from the integration branch at `b9e364d`; the app's code is as at `ae70273` · **Last recorded pass:** 189, on `cae6a3a` (the full check of `fix/bill-client-all`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,14 +37,14 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 100 of 104 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 29 of 61 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 34 of 62 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| **All** | | **523 of 954 done** |
+| **All** | | **528 of 955 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -186,7 +186,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **3. Foundation** | Phases 1 and 2, then their own release | 97 (60 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 98 (65 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -1661,7 +1661,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Commit: `fix(work): let Bill client bill everything unbilled`
   - Note: The Bill button by each client on Work in progress sends { clientId, allUnbilled: true } and no longer reads wip.list with limit 2000; the question uses the client's count and total from byClient, and a conflict with no field from main (nothing left to bill) shows "Nothing unbilled for <client>". Gates on dc37b8b: npm run gate (typecheck, lint, related tests) and smoke pass; the full npm test and electron-vite build run at the merge's Full check.
 
-- [ ] P2.22 Work out an invoice's credited total in main
+- [x] P2.22 Work out an invoice's credited total in main — 65b47ad
   - Why: R-07 (`src/renderer/src/screens/work/InvoiceDialog.tsx:82` sums credit notes in the renderer)
   - Files: `src/shared/contracts/work.ts` (`InvoiceDetail.creditedPence`), `src/main/records/work/invoices.ts`, `tests/main/work/invoices.test.ts`
   - Depends on: P2.16
@@ -1669,8 +1669,19 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/rules-in-main`
   - Commit: `refactor(work): work out an invoice's credited total in main`
+  - Note: InvoiceDetail.creditedPence is worked out in main (toDetail) as the gross of the credit notes against the invoice that are issued and not cancelled, as InvoiceDialog sums it today; a test holds it with two issued, one cancelled and one draft credit note. Gates on 65b47ad: npm run gate (typecheck, lint, related tests) passes. The field is optional so the renderer's InvoiceDetail fixtures still compile; P2.22a makes it required, and P3.23 switches the dialog to it.
 
-- [ ] P2.23 Share the invoice validator between main and the renderer
+- [x] P2.22a Make an invoice's credited total a required field — 1c5e6ca
+  - Why: R-07; split from P2.22 under plan rule 2. Making `InvoiceDetail.creditedPence` required breaks the two renderer test fixtures typed `InvoiceDetail`, so P2.22 added it as optional (with main always setting it) and this task makes it required and gives the fixtures it.
+  - Files: `src/shared/contracts/work.ts`, `tests/renderer/work/screens.test.tsx`, `tests/renderer/work/invoice-editor.test.tsx`
+  - Depends on: P2.22
+  - Acceptance: `creditedPence: number` is required on `InvoiceDetail`; both fixtures carry it (0 where they have no credit notes); typecheck passes and `tests/renderer/work` passes unchanged otherwise.
+  - Verify: `npm test -- tests/renderer/work tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `refactor/rules-in-main`
+  - Commit: `refactor(work): make an invoice's credited total a required field`
+  - Note: InvoiceDetail.creditedPence is now required and both renderer InvoiceDetail fixtures carry it (0, no credit notes). Gates on 1c5e6ca: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
+
+- [x] P2.23 Share the invoice validator between main and the renderer — 92944bf
   - Why: R-07 (`InvoiceEditor.tsx:99-118` repeats `invoices.ts:410,480`)
   - Files: `src/shared/domain/invoices.ts` (new; `validateInvoiceInput()` returning `{ field, message }[]`, proposed), `src/main/records/work/invoices.ts`, `tests/shared/work/invoices.test.ts` (new)
   - Depends on: P2.22
@@ -1678,8 +1689,9 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/shared/work tests/main/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/rules-in-main`
   - Commit: `refactor(work): share the invoice validator between main and screens`
+  - Note: src/shared/domain/invoices.ts holds the invoice value rules (validateInvoiceInput() and the dueDate, line-count, line-description and line-amount checks it is built from, each returning { field, message }), and main's save and issue refuse with them in the same order and with byte-identical sentences; checks of what was sent stay in main's input helpers. Gates on 92944bf: npm run gate (typecheck, lint, related tests) and npm test -- tests/shared/work tests/main/work pass (no screen changed, so no smoke; the build runs at the merge's Full check). The shared sentences are main's (e.g. 'Enter line 1’s description.'), not the editor's ('Say what the line is for.'), so P3.24 will change those two editor messages to main's.
 
-- [ ] P2.24 Share the register validators between main and the renderer
+- [x] P2.24 Share the register validators between main and the renderer — 2310a46
   - Why: R-07 (`RegisterDialogs.tsx` repeats 3 messages from `src/main/records/clients/registers.ts`)
   - Files: `src/shared/domain/registers.ts` (new), `src/main/records/clients/registers.ts`, `tests/shared/clients/registers.test.ts` (new)
   - Depends on: P2.23
@@ -1687,8 +1699,9 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/shared/clients tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/rules-in-main`
   - Commit: `refactor(clients): share the register validators between main and screens`
+  - Note: src/shared/domain/registers.ts holds the register value rules the dialogs repeat (payeReferenceProblem, taxYearProblem, otherClientProblem, linkKindProblem and validateLinkInput(), each returning { field, message }), and main's savePayrollScheme, savePayrollYear and saveLink refuse with them in the same order and with byte-identical sentences; checks of what was sent stay in main's input helpers. Gates on 2310a46: npm run gate (typecheck, lint, related tests) and npm test -- tests/shared/clients tests/main/clients pass (no screen changed, so no smoke; the build runs at the merge's Full check). The dialogs move onto the shared rules in P3.25.
 
-- [ ] P2.25 Hold duplicated validation sentences at today's count
+- [x] P2.25 Hold duplicated validation sentences at today's count — ae70273
   - Why: R-07 (18 sentences in both trees by the GAP_ANALYSIS method, a lower bound)
   - Files: `tests/shared/duplicate-messages.test.ts` (new)
   - Depends on: P2.24
@@ -1696,6 +1709,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/shared/duplicate-messages.test.ts`, `npm run lint`
   - Branch: `refactor/rules-in-main`
   - Commit: `test(shared): hold duplicated validation sentences at their current count`
+  - Note: Added tests/shared/duplicate-messages.test.ts: it counts single-quoted literals over 25 characters in both src/main and src/renderer (parsed with TypeScript, imports and channel names left out), prints them and holds the count at 30 (the gap analysis's 18 predates the HMRC screens). Gates on ae70273: npm run gate (typecheck, lint, related tests) and the task's own test pass.
 
 ### 2C. N+1, in-memory exports and one risk registry
 
