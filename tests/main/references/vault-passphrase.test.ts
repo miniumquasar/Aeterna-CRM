@@ -5,9 +5,10 @@
  * everything moves or nothing does, and the old passphrase stops working at
  * once. Made-up logins only.
  */
+import { createHmac, scryptSync } from 'node:crypto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { peekSecretForTest } from '@main/references/vault'
-import { OTHER_PASSPHRASE, PASSPHRASE, manager, practice, type Practice } from './helpers'
+import { changePassphrase, peekSecretForTest, unlockVault, vaultUnlocked } from '@main/references/vault'
+import { OTHER_PASSPHRASE, PASSPHRASE, manager, partner, practice, type Practice } from './helpers'
 
 describe('changing the vault passphrase', () => {
   let p: Practice
@@ -83,5 +84,45 @@ describe('changing the vault passphrase', () => {
     await p.ok('partner', 'vault.lock', undefined)
     expect((await p.ok('partner', 'vault.unlock', { passphrase: PASSPHRASE })).unlocked).toBe(true)
     expect(peekSecretForTest(p.db, secret(xero, 'password'), p.now())).toBe('xero-secret')
+  })
+
+  it('derives the keys off the main thread, with the stored settings and key unchanged', async () => {
+    await p.ok('partner', 'vault.lock', undefined)
+    // The call returns while scrypt is still running on the thread pool.
+    const unlocking = unlockVault(p.db, manager, { passphrase: PASSPHRASE }, p.now())
+    expect(unlocking).toBeInstanceOf(Promise)
+    expect(vaultUnlocked(p.db, p.now())).toBe(false)
+    expect((await unlocking).unlocked).toBe(true)
+
+    const changing = changePassphrase(p.db, partner, { current: PASSPHRASE, passphrase: OTHER_PASSPHRASE, confirm: OTHER_PASSPHRASE }, p.now())
+    expect(changing).toBeInstanceOf(Promise)
+    expect(p.db.prepare('SELECT version FROM vault_keys').all()).toEqual([{ version: 1 }])
+    expect((await changing).resealed).toBe(4)
+
+    // The same scrypt settings and the same key as the synchronous derivation.
+    const row = p.db.prepare('SELECT kdf, salt, n, r, p, verifier FROM vault_keys').get() as { kdf: string; salt: string; n: number; r: number; p: number; verifier: string }
+    expect(row).toMatchObject({ kdf: 'scrypt', n: 2 ** 12, r: 8, p: 1 })
+    expect(Buffer.from(row.salt, 'base64')).toHaveLength(16)
+    const key = scryptSync(OTHER_PASSPHRASE.normalize('NFKC'), Buffer.from(row.salt, 'base64'), 32, { N: row.n, r: row.r, p: row.p })
+    expect(createHmac('sha256', key).update('aeterna-vault-verifier-v1').digest('base64')).toBe(row.verifier)
+    expect(peekSecretForTest(p.db, secret(xero, 'password'), p.now())).toBe('xero-secret')
+  })
+
+  it('lets only one of two changes made at once through, and seals nothing twice', async () => {
+    const third = 'a third passphrase, quite long'
+    const results = await Promise.allSettled([
+      changePassphrase(p.db, partner, { current: PASSPHRASE, passphrase: OTHER_PASSPHRASE, confirm: OTHER_PASSPHRASE }, p.now()),
+      changePassphrase(p.db, partner, { current: PASSPHRASE, passphrase: third, confirm: third }, p.now())
+    ])
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult
+    expect((refused.reason as Error).message).toBe('The vault passphrase was changed while this was being checked. Try again with the new passphrase.')
+    expect(p.db.prepare('SELECT version FROM vault_keys').all()).toEqual([{ version: 2 }])
+    expect(p.db.prepare('SELECT DISTINCT key_version FROM credential_secrets').all()).toEqual([{ key_version: 2 }])
+    const winner = results[0].status === 'fulfilled' ? OTHER_PASSPHRASE : third
+    await p.ok('partner', 'vault.lock', undefined)
+    expect((await p.ok('manager', 'vault.unlock', { passphrase: winner })).unlocked).toBe(true)
+    expect(peekSecretForTest(p.db, secret(dext, 'password'), p.now())).toBe('dext-secret')
+    expect((await p.ok('manager', 'references.revealAuthorisationCode', { id: auth.id })).code).toBe('AB12CD')
   })
 })
