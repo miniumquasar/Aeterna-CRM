@@ -20,6 +20,7 @@ import {
   RISK_LEVEL_TONES,
   SANCTIONS_OUTCOME_LABELS,
   reviewDueWords,
+  type AmlRevealResult,
   type AmlState,
   type CddOutcome,
   type IssueSeverity,
@@ -31,6 +32,7 @@ import {
 import type { CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
 import { GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
+import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { useApiMutation } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
@@ -150,14 +152,23 @@ const MASKED = '•••• •••• ••'
 /**
  * The sealed ID document number of a check: dots until shown with the eye
  * (which the main process records in the audit log), with a copy button.
+ * It is shown only to a manager or a partner who entered their password
+ * lately: a refusal for want of it asks for the password and tries once more.
  */
 export function SealedIdNumber({ checkId, set, label = 'ID document number' }: { checkId: number; set: boolean; label?: string }): JSX.Element {
   const [shown, setShown] = useState<string | null>(null)
-  const look = useApiMutation('aml.reveal', { onError: (err) => toast.error(`The ${label.toLowerCase()} couldn’t be shown`, { description: err.message }) })
+  const look = useApiMutation('aml.reveal')
   const open = async (): Promise<string | null> => {
     if (shown) return shown
-    const r = await look.mutateAsync({ id: checkId }).catch(() => null)
-    if (!r?.value) return null
+    let r: AmlRevealResult
+    try {
+      // The number asks for the password again when it wasn't given lately (OD-7); the question is answered here, not as an error.
+      r = await withReauth(() => look.mutateAsync({ id: checkId }), { action: 'show the ID document number' })
+    } catch (err) {
+      if (!(err instanceof ReauthCancelled)) toast.error(`The ${label.toLowerCase()} couldn’t be shown`, { description: err instanceof Error ? err.message : String(err) })
+      return null
+    }
+    if (!r.value) return null
     setShown(r.value)
     return r.value
   }

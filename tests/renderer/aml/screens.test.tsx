@@ -19,7 +19,7 @@ import AuditLogTab, { prettyValue, shortValue } from '@renderer/screens/security
 import { screeningWords } from '@renderer/screens/aml/kit'
 import { useRouter } from '@renderer/stores/router'
 import { Toaster } from '@renderer/components/ui'
-import { callsTo, installBridge, ok, renderWithApp } from '../clients/kit'
+import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'
 const ALDER = { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd', type: 'company' as const, noLonger: null }
@@ -237,6 +237,62 @@ describe('the client file’s AML tab', () => {
     const sent = callsTo(bridge, 'aml.save').at(-1) as { values: Record<string, unknown> }
     expect(sent.values).toMatchObject({ clientId: 1, kind: 'cdd', riskLevel: 'high', eddDone: true, eddNotes: 'Senior approval; source of wealth checked.', outcome: 'verified', reviewDueOn: null })
     expect(await screen.findByText('Next review due in 12 months, on 27 Oct 2027.')).toBeTruthy()
+  })
+
+  it('asks for the password when showing the ID number needs it, tries once more, and stays quiet when cancelled', async () => {
+    let answered = 0
+    const bridge = installBridge({
+      'aml.forClient': () => ok(file()),
+      'aml.reveal': () => (answered === 0 ? refuse('forbidden', 'For your security, enter your password again to show the ID document number.', 'reauth') : ok({ value: '533845612' })),
+      'auth.reauth': () => {
+        answered++
+        return ok({ until: new Date(Date.now() + 300_000).toISOString() })
+      }
+    })
+    const { ReauthHost } = await import('@renderer/components/session/ReauthDialog')
+    renderWithApp(
+      <>
+        <ClientAmlTab clientId={1} />
+        <ReauthHost />
+        <Toaster />
+      </>
+    )
+    const user = userEvent.setup()
+    await screen.findByText('AML standing')
+
+    // Cancelled: the dots stay, and no error is shown.
+    await user.click(screen.getByRole('button', { name: 'Show the id document number' }))
+    expect(await screen.findByText('To show the ID document number, confirm it’s you.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByTestId('reauth-password')).toBeNull())
+    expect(screen.queryByText('533845612')).toBeNull()
+    expect(screen.queryByText('The id document number couldn’t be shown')).toBeNull()
+    expect(callsTo(bridge, 'aml.reveal')).toHaveLength(1)
+
+    // Answered: the number is asked for again and shown.
+    await user.click(screen.getByRole('button', { name: 'Show the id document number' }))
+    await user.type(await screen.findByTestId('reauth-password'), 'a made-up password{Enter}')
+    expect(await screen.findByText('533845612')).toBeTruthy()
+    expect(callsTo(bridge, 'aml.reveal')).toHaveLength(3)
+    expect(screen.queryByText('The id document number couldn’t be shown')).toBeNull()
+  })
+
+  it('still shows any other refusal of the ID number as an error', async () => {
+    installBridge({
+      'aml.forClient': () => ok(file()),
+      'aml.reveal': () => refuse('forbidden', 'Only a manager or a partner can see an ID document number.')
+    })
+    renderWithApp(
+      <>
+        <ClientAmlTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    const user = userEvent.setup()
+    await screen.findByText('AML standing')
+    await user.click(screen.getByRole('button', { name: 'Show the id document number' }))
+    expect(await screen.findByText('The id document number couldn’t be shown')).toBeTruthy()
+    expect(screen.getByText('Only a manager or a partner can see an ID document number.')).toBeTruthy()
   })
 })
 
