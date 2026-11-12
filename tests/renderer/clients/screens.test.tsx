@@ -285,6 +285,47 @@ describe('the client file', () => {
     expect(await screen.findByText('No services yet')).toBeTruthy()
   })
 
+  it('asks for the password when showing the NI number needs it, tries once more, and stays quiet when cancelled', async () => {
+    let answered = 0
+    const bridge = installBridge({
+      'clients.get': () => ok(client()),
+      'clients.reveal': () =>
+        answered === 0 ? refuse('forbidden', 'For your security, enter your password again to show the NI number.', 'reauth') : ok({ value: 'AB123456C', display: 'AB 12 34 56 C' }),
+      'auth.reauth': () => {
+        answered++
+        return ok({ until: new Date(Date.now() + 300_000).toISOString() })
+      },
+      'clients.services': () => ok([]),
+      'clients.contacts': () => ok([]),
+      'clients.registers': () => ok({ payroll: [], pensions: [], sa: null, incomeSources: [], links: [], otherNames: [], members: [] })
+    })
+    const { ReauthHost } = await import('@renderer/components/session/ReauthDialog')
+    renderWithApp(
+      <>
+        <ClientFileScreen params={{ clientId: 1 }} />
+        <ReauthHost />
+      </>
+    )
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { level: 1, name: 'Alder Bakeries Ltd' })
+
+    // Cancelled: the dots stay, and no error is shown.
+    await user.click(screen.getByRole('button', { name: 'Show the ni number' }))
+    expect(await screen.findByText('To show the NI number, confirm it’s you.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByTestId('reauth-password')).toBeNull())
+    expect(screen.queryByText('AB 12 34 56 C')).toBeNull()
+    expect(screen.queryByText('The ni number couldn’t be shown')).toBeNull()
+    expect(callsTo(bridge, 'clients.reveal')).toHaveLength(1)
+
+    // Answered: the value is asked for again and shown.
+    await user.click(screen.getByRole('button', { name: 'Show the ni number' }))
+    await user.type(await screen.findByTestId('reauth-password'), 'a made-up password{Enter}')
+    expect(await screen.findByText('AB 12 34 56 C')).toBeTruthy()
+    expect(callsTo(bridge, 'clients.reveal')).toHaveLength(3)
+    expect(screen.queryByText('The ni number couldn’t be shown')).toBeNull()
+  })
+
   it('opens the edit dialog at the group the route asks for, and takes the ask out of the route on closing', async () => {
     installBridge({
       'clients.get': () => ok(client()),
