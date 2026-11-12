@@ -20,7 +20,7 @@ import { useTasksState } from '@renderer/screens/work/tasksState'
 import { useWipState } from '@renderer/screens/work/wipState'
 import { useRouter } from '@renderer/stores/router'
 import { Toaster } from '@renderer/components/ui'
-import { callsTo, installBridge, ok, renderWithApp } from '../clients/kit'
+import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'
 const CLIENT = { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd', noLonger: null }
@@ -282,8 +282,32 @@ describe('Work in progress', () => {
     await user.click(screen.getByRole('button', { name: 'Bill Alder Bakeries Ltd' }))
     const question = await screen.findByRole('alertdialog', { name: 'Bill 1 entry for Alder Bakeries Ltd?' })
     await user.click(within(question).getByRole('button', { name: 'Make the draft invoice' }))
-    await waitFor(() => expect(callsTo(bridge, 'wip.bill')).toEqual([{ clientId: 1, entryIds: [20] }]))
+    await waitFor(() => expect(callsTo(bridge, 'wip.bill')).toEqual([{ clientId: 1, allUnbilled: true }]))
     expect(await screen.findByText('Draft invoice made for Alder Bakeries Ltd')).toBeTruthy()
+    // Main picks every unbilled entry itself, so the screen never lists them first (R-05).
+    expect(callsTo(bridge, 'wip.list').some((req) => (req as { limit?: number }).limit !== undefined)).toBe(false)
+  })
+
+  it('says there is nothing unbilled when main finds nothing left to bill for the client', async () => {
+    const bridge = installBridge({
+      'wip.list': () => ok(wipList),
+      'people.directory': () => ok([ME, SAM]),
+      'wip.bill': () => refuse('conflict', 'There is no unbilled work in progress for this client to bill.')
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <WipScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Bill Alder Bakeries Ltd' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Bill 1 entry for Alder Bakeries Ltd?' })
+    expect(within(question).getByText(/A draft invoice for £180\.00 is made/)).toBeTruthy()
+    await user.click(within(question).getByRole('button', { name: 'Make the draft invoice' }))
+    await waitFor(() => expect(callsTo(bridge, 'wip.bill')).toEqual([{ clientId: 1, allUnbilled: true }]))
+    expect(await screen.findByText('Nothing unbilled for Alder Bakeries Ltd')).toBeTruthy()
+    expect(screen.queryByText('The draft invoice couldn’t be made')).toBeNull()
   })
 })
 
