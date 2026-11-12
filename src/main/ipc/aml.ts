@@ -10,8 +10,14 @@
  * deleted); tells auth which checks name a person (so they can't be
  * removed while they do); and starts the daily reminder that raises a
  * notification for each AML review overdue or due within 30 days.
+ *
+ * An ID document number is shown only to a manager or a partner who has
+ * entered their password in the last few minutes (OD-7); the refusal for
+ * want of it is forbidden with field 'reauth', which the screen answers by
+ * asking for the password and trying once more.
  */
-import { registerPersonLinkCheck } from '../auth'
+import { requireRole } from '../access/policy'
+import { registerPersonLinkCheck, requireRecentReauth } from '../auth'
 import { backupPlatform } from '../backup/platform'
 import { intervalJob, registerJob } from '../jobs'
 import { registerClientDeleteCheck } from '../records/clients'
@@ -56,7 +62,12 @@ export function registerAmlHandlers(): void {
   handle('aml.get', (req, ctx) => getCheck(ctx.db, ctx.requireActor(), idOf(req, 'The AML check'), ctx.now()))
   handle('aml.save', (req, ctx) => saveCheck(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('aml.delete', (req, ctx) => deleteCheck(ctx.db, ctx.requireActor(), req, ctx.now()))
-  handle('aml.reveal', (req, ctx) => revealIdNumber(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('aml.reveal', (req, ctx) => {
+    const actor = ctx.requireActor()
+    requireRole(actor, 'manager', 'see an ID document number')
+    requireRecentReauth(ctx, 'show the ID document number')
+    return revealIdNumber(ctx.db, actor, req, ctx.now())
+  })
 
   // ── Data issues ───────────────────────────────────────────────────────────
   handle('issues.list', (req, ctx) => listIssues(ctx.db, ctx.requireActor(), req))

@@ -1373,6 +1373,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/reveal-rules`
   - Commit: `fix(aml): ask for the password again before showing an ID number`
 
+- [ ] P1.57a Ask for the password when showing an AML ID number
+  - Why: P1.57's Acceptance (as P1.56, whose screen change was P1.56a): `SealedIdNumber` (`src/renderer/src/screens/aml/kit.tsx`, used on a client's AML tab and in the AML check dialog) calls `aml.reveal` and shows any refusal as an error toast, so once P1.57 refuses `forbidden` with field `reauth` the screen must ask for the password (`withReauth`, `src/renderer/src/components/session/reauth.ts`) and try once more instead; with `src/main/ipc/aml.ts`, `tests/main/aml/checks.test.ts` and `tests/main/access/compliance-aml.test.ts` that is five code files (plan rule 2)
+  - Files: `src/renderer/src/screens/aml/kit.tsx`, `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P1.57
+  - Acceptance: showing or copying an ID document number that is refused for want of the password opens the password question (`requestReauth` with the action 'show the ID document number') and, once it is confirmed, asks again and shows the number; no error toast is shown for that refusal; cancelling the question leaves the dots and shows no error; any other refusal (a member of staff's, for the role) is still a toast; a renderer test pins the retry and the cancel.
+  - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/reveal-rules`
+  - Commit: `fix(aml): ask for the password on screen before showing an ID number`
+
 - [ ] P1.58 Apply the reveal rule to authorisation codes
   - Why: GAP-SC-13 (`references.revealAuthorisationCode`, `src/main/ipc/references.ts:92`)
   - Files: `src/main/ipc/references.ts`, `tests/main/references/authorisations.test.ts`
