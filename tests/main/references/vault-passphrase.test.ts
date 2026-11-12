@@ -39,6 +39,7 @@ describe('changing the vault passphrase', () => {
     expect((await p.ok('manager', 'vault.unlock', { passphrase: OTHER_PASSPHRASE })).unlocked).toBe(true)
     expect((await p.ok('manager', 'vault.reveal', { secretId: secret(xero, 'pin') })).value).toBe('4321')
     expect((await p.ok('manager', 'vault.reveal', { secretId: secret(dext, 'password') })).value).toBe('dext-secret')
+    await p.reauth('manager')
     expect((await p.ok('manager', 'references.revealAuthorisationCode', { id: auth.id })).code).toBe('AB12CD')
 
     // The old passphrase's settings go: nothing is sealed under them any more.
@@ -123,6 +124,7 @@ describe('changing the vault passphrase', () => {
     await p.ok('partner', 'vault.lock', undefined)
     expect((await p.ok('manager', 'vault.unlock', { passphrase: winner })).unlocked).toBe(true)
     expect(peekSecretForTest(p.db, secret(dext, 'password'), p.now())).toBe('dext-secret')
+    await p.reauth('manager')
     expect((await p.ok('manager', 'references.revealAuthorisationCode', { id: auth.id })).code).toBe('AB12CD')
   })
 })

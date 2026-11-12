@@ -1393,6 +1393,24 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/reveal-rules`
   - Commit: `fix(references): ask for the password again before showing an authorisation code`
 
+- [ ] P1.58a Show posted codes in the vault tests as a manager who entered the password again
+  - Why: P1.58 (plan rule 2): its rule refuses a member of staff and anyone without a recent password, which breaks the reveals of a posted code in `tests/main/references/vault.test.ts` (read-only, as a manager) and `tests/main/references/vault-passphrase.test.ts` (as a manager, after the passphrase changes); with `src/main/ipc/references.ts`, `tests/main/references/authorisations.test.ts` and `tests/main/access/comms-references.test.ts` that is five code files. The change passes on the code before P1.58 too, so it is built first on the branch (as P1.56b was) and every commit passes its gates
+  - Files: `tests/main/references/vault.test.ts`, `tests/main/references/vault-passphrase.test.ts`
+  - Depends on: OD-7
+  - Acceptance: both tests show the posted code as a manager just after `auth.reauth` (in read-only mode too), and pass before and after P1.58.
+  - Verify: `npm test -- tests/main/references`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/reveal-rules`
+  - Commit: `test(references): show posted codes as a manager who entered the password again`
+
+- [ ] P1.58b Ask for the password when showing an authorisation code
+  - Why: P1.58's Acceptance (as P1.56, whose screen change was P1.56a): the authorisation dialog (`src/renderer/src/screens/practice/AuthorisationDialog.tsx`) calls `references.revealAuthorisationCode` and shows any refusal as an error toast, so once P1.58 refuses `forbidden` with field `reauth` the screen must ask for the password (`withReauth`, `src/renderer/src/components/session/reauth.ts`) and try once more instead; with P1.58's three files that is five code files (plan rule 2)
+  - Files: `src/renderer/src/screens/practice/AuthorisationDialog.tsx`, the renderer test that covers the dialog
+  - Depends on: P1.58
+  - Acceptance: showing or copying a posted code that is refused for want of the password opens the password question (`requestReauth` with the action 'show the authorisation code') and, once it is confirmed, asks again and shows the code; no error toast is shown for that refusal; cancelling the question leaves the dots and shows no error; any other refusal (a member of staff's, for the role; a locked vault) is still a toast; a renderer test pins the retry and the cancel.
+  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/reveal-rules`
+  - Commit: `fix(references): ask for the password on screen before showing an authorisation code`
+
 ---
 
 ## Phase 2 — Core backend and IPC

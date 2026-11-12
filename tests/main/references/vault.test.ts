@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setBackupPlatform } from '@main/backup/platform'
 import { personLinks } from '@main/auth'
 import { peekSecretForTest } from '@main/references/vault'
+import { TEST_PASSWORD } from '../../helpers/db'
 import { createTestIpc } from '../../helpers/ipc'
 import { PASSPHRASE, fakePlatform, manager, partner, practice, staff, type Practice } from './helpers'
 
@@ -148,6 +149,8 @@ describe('the vault', () => {
     ro.signInAs('manager')
     expect((await ro.ok('vault.unlock', { passphrase: PASSPHRASE })).unlocked).toBe(true)
     expect((await ro.ok('vault.reveal', { secretId: xero.secrets[0].id })).value).toBe('xero-secret')
+    // A posted code is shown to a manager who has just entered their password again (OD-7), read-only or not.
+    await ro.ok('auth.reauth', { password: TEST_PASSWORD })
     expect((await ro.ok('references.revealAuthorisationCode', { id: auth.id })).code).toBe('AB12CD')
     expect(p.audit('vault.unlock')).toHaveLength(1)
     expect(p.audit('vault.reveal')).toHaveLength(1)
