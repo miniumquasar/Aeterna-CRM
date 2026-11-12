@@ -169,6 +169,7 @@ function toDetail(db: Db, r: InvoiceDbRow, actor: Actor, today: CivilDate, owed:
     clientAddressLines: addressLines(r),
     receipts,
     creditNotes,
+    creditedPence: creditNotes.filter((c) => c.status !== 'cancelled' && c.status !== 'draft').reduce((s, c) => s + c.grossPence, 0),
     wipEntries: wip,
     firm: firmOnInvoice(db),
     licenceHolder: licenceHolder()

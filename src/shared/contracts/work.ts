@@ -474,6 +474,12 @@ export interface InvoiceDetail extends InvoiceRow {
   receipts: ReceiptRow[]
   /** Credit notes raised against it. */
   creditNotes: InvoiceRow[]
+  /**
+   * What those credit notes take off this invoice, in pence: the gross of
+   * every one issued and not cancelled (a draft or a cancelled credit note
+   * credits nothing). Optional until P2.22a gives the screens' fixtures it.
+   */
+  creditedPence?: number
   /** Work in progress billed on it. */
   wipEntries: number
   /** For the printed invoice. */
