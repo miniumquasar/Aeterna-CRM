@@ -553,6 +553,14 @@ export const REAUTH_MINUTES = 5
  * The renderer asks for the password (components/session/reauth.ts) and tries again.
  */
 export const REAUTH_REQUIRED_FIELD = 'reauth'
+/**
+ * The protected actions named both by the channel that refuses them and by the
+ * screen that asks for the password, so the two can't drift (P2.25).
+ */
+export const REAUTH_ACTIONS = {
+  idNumber: 'show the ID document number',
+  authorisationCode: 'show the authorisation code',
+} as const
 
 /** The second factor's codes: TOTP (RFC 6238), six digits, a new one every 30 seconds. */
 export const TOTP_DIGITS = 6

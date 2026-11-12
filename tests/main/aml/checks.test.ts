@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { reviewNotices } from '@main/records/aml/checks'
 import { decryptField } from '@main/security/field-crypto'
-import { TODAY, manager, practice, staff, verifiedCheck, type Practice } from './helpers'
+import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import type { Role } from '@shared/domain/roles'
+import { TEST_PASSWORD } from '../../helpers/db'
+import type { TestIpc } from '../../helpers/ipc'
+import { TODAY, manager, partner, practice, staff, verifiedCheck, type Practice } from './helpers'
 
 describe('AML checks', () => {
   let p: Practice
@@ -12,6 +16,13 @@ describe('AML checks', () => {
     alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
     cedar = await p.client('Cedar Consulting Ltd', { assignedToId: manager.id })
   })
+
+  /** A window signed in as the role, having just entered the password again, as showing an ID number asks (OD-7). */
+  const withPassword = async (role: Role): Promise<TestIpc> => {
+    const w = p.as(role)
+    await w.ok('auth.reauth', { password: TEST_PASSWORD })
+    return w
+  }
 
   it('records customer due diligence, seals the ID number, and works out the review date from the risk', async () => {
     const r = await p.ok('staff', 'aml.save', { values: verifiedCheck(alder) as never })
@@ -133,12 +144,36 @@ describe('AML checks', () => {
     expect(p.ipc.auditCount()).toBe(count)
     // The number: kept unless changed, removed with null, shown only on request.
     expect((await p.ok('staff', 'aml.get', { id: check.id })).idNumber).toEqual({ set: true })
-    expect(await p.ok('staff', 'aml.reveal', { id: check.id })).toEqual({ value: '533845612' })
-    expect(p.audit('aml.reveal')[0].summary).toBe('Looked at the ID document number on the customer due diligence of Alder Bakeries Ltd')
+    expect(await (await withPassword('manager')).ok('aml.reveal', { id: check.id })).toEqual({ value: '533845612' })
+    expect(p.audit('aml.reveal')[0]).toMatchObject({ actor_name: manager.name, summary: 'Looked at the ID document number on the customer due diligence of Alder Bakeries Ltd' })
     await p.ok('staff', 'aml.save', { id: check.id, values: { idNumber: null } })
-    expect(await p.ok('staff', 'aml.reveal', { id: check.id })).toEqual({ value: null })
-    expect((await p.refused('manager', 'aml.reveal', { id: 999 })).code).toBe('not_found')
+    expect(await (await withPassword('manager')).ok('aml.reveal', { id: check.id })).toEqual({ value: null })
+    expect(await (await withPassword('manager')).call('aml.reveal', { id: 999 })).toMatchObject({ ok: false, error: { code: 'not_found' } })
     expect((await p.refused('staff', 'aml.get', { id: (await p.ok('manager', 'aml.save', { values: verifiedCheck(cedar) as never })).check.id })).code).toBe('forbidden')
+  })
+
+  it('shows an ID document number only to a manager or a partner who has just entered their password again (OD-7)', async () => {
+    const { check } = await p.ok('staff', 'aml.save', { values: verifiedCheck(alder) as never })
+    const reveal = { id: check.id }
+
+    // The member of staff looking after the client is refused for their role, whatever their password.
+    expect(await (await withPassword('staff')).call('aml.reveal', reveal)).toMatchObject({
+      ok: false,
+      error: { code: 'forbidden', message: 'Only a manager or a partner can see an ID document number.' }
+    })
+
+    // A manager and a partner are asked for their password first, and nothing is recorded until they give it.
+    for (const role of ['manager', 'partner'] as const) {
+      expect(await p.refused(role, 'aml.reveal', reveal)).toEqual({
+        code: 'forbidden',
+        field: REAUTH_REQUIRED_FIELD,
+        message: 'For your security, enter your password again to show the ID document number.'
+      })
+    }
+    expect(p.audit('aml.reveal')).toEqual([])
+
+    expect(await (await withPassword('partner')).ok('aml.reveal', reveal)).toEqual({ value: '533845612' })
+    expect(p.audit('aml.reveal')).toEqual([expect.objectContaining({ actor_name: partner.name, summary: 'Looked at the ID document number on the customer due diligence of Alder Bakeries Ltd' })])
   })
 
   it('keeps the records five years after the relationship ends; only a partner deletes them, after that', async () => {

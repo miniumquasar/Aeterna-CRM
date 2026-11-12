@@ -5,15 +5,19 @@
  * (proveClientScoping(), tests/helpers/access.ts). What a call needs is
  * arranged on the client through the channels, signed in as a partner.
  * A code already taken names the client holding it only to someone who may
- * see that client (P1.43a).
+ * see that client (P1.43a). An NI number is shown only to a manager or a
+ * partner who has just entered their password again (OD-7, P1.56), so its
+ * callers sign in having done so and a member of staff is refused forbidden.
  * Made-up data only.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
-import { clearSessionBindings } from '@main/ipc/context'
+import { createSession } from '@main/auth/service'
+import { grantReauth } from '@main/auth/reauth'
+import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
-import { checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
+import { checkClientScoping, OUTSIDER, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
 import { actorFor, addClient } from '../../helpers/db'
 import { registerAllForTest } from '../../helpers/ipc'
 
@@ -27,6 +31,15 @@ afterEach(() => {
 async function seed<C extends Channel>(k: ScopeKit, channel: C, req: Req<C>): Promise<Res<C>> {
   k.signInAs('partner')
   return k.ipc.ok(channel, req)
+}
+
+/** Each caller signs in having just entered the password again, as showing an NI number asks. */
+function withPasswordEntered(k: ScopeKit): void {
+  k.signInAs = (who) => {
+    const sessionId = createSession(k.db, who === 'outsider' ? OUTSIDER.id : actorFor(who).id, k.now())
+    bindSession(k.ipc.senderId, sessionId)
+    grantReauth(sessionId, k.now())
+  }
 }
 
 const nameOf = (k: ScopeKit): string => (k.db.prepare('SELECT name FROM clients WHERE id = ?').get(k.clientId) as { name: string }).name
@@ -71,9 +84,11 @@ proveClientScoping({
   'clients.reveal': {
     arrange: async (k) => {
       await seed(k, 'clients.update', { id: k.clientId, values: { nino: 'AB123456C' } })
+      withPasswordEntered(k)
       return { kind: 'client', id: k.clientId, field: 'nino' }
     },
-    shows: 'refused'
+    shows: 'refused',
+    minRole: 'manager'
   },
   // Managers and partners only; a pasted row with the client's name is skipped, naming it.
   'clients.importPreview': {
@@ -142,10 +157,24 @@ proveClientScoping({
 })
 
 describe('client scoping, by a second route', () => {
-  it('clients.reveal keeps a member of staff to the registers of the clients assigned to them', () =>
+  it('clients.reveal keeps a member of staff to the authentication codes of the clients assigned to them', () =>
     checkClientScoping('clients.reveal', {
-      arrange: async (k) => ({ kind: 'member', id: (await member(k)).id, field: 'nino' }),
+      arrange: async (k) => {
+        await seed(k, 'clients.update', { id: k.clientId, values: { chAuthCode: 'A1B2C3' } })
+        return { kind: 'client', id: k.clientId, field: 'chAuthCode' }
+      },
       shows: 'refused'
+    }))
+
+  it('clients.reveal shows a member’s NI number on the registers only to a manager or above, and keeps scoping', () =>
+    checkClientScoping('clients.reveal', {
+      arrange: async (k) => {
+        const { id } = await member(k)
+        withPasswordEntered(k)
+        return { kind: 'member', id, field: 'nino' }
+      },
+      shows: 'refused',
+      minRole: 'manager'
     }))
 })
 

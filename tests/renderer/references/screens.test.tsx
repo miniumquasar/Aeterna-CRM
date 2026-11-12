@@ -260,6 +260,66 @@ describe('the client file’s References tab', () => {
     expect(within(dialog).getByPlaceholderText('Code from the letter')).toBeTruthy()
   })
 
+  it('asks for the password when showing a posted code needs it, tries once more, and stays quiet when cancelled', async () => {
+    let answered = 0
+    const bridge = installBridge({
+      'references.forClient': () => ok(sheet({ authorisations: [authorisation({ codeHeld: true })] })),
+      'references.revealAuthorisationCode': () => (answered === 0 ? refuse('forbidden', 'For your security, enter your password again to show the authorisation code.', 'reauth') : ok({ code: 'AB12CD34' })),
+      'auth.reauth': () => {
+        answered++
+        return ok({ until: new Date(Date.now() + 300_000).toISOString() })
+      }
+    })
+    const { ReauthHost } = await import('@renderer/components/session/ReauthDialog')
+    renderWithApp(
+      <>
+        <ClientReferencesTab clientId={1} />
+        <ReauthHost />
+        <Toaster />
+      </>
+    )
+    const user = userEvent.setup()
+    await screen.findByText('On the client record')
+    await user.click(screen.getByRole('row', { name: 'Open the Corporation Tax authorisation' }))
+    const dialog = await screen.findByRole('dialog')
+
+    // Cancelled: the code stays hidden, and no error is shown.
+    await user.click(within(dialog).getByRole('button', { name: /Show the code/ }))
+    const question = (await screen.findByText('To show the authorisation code, confirm it’s you.')).closest('[role="dialog"]') as HTMLElement
+    await user.click(within(question).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByTestId('reauth-password')).toBeNull())
+    expect(screen.queryByText('AB12CD34')).toBeNull()
+    expect(screen.queryByText('The code couldn’t be shown')).toBeNull()
+    expect(callsTo(bridge, 'references.revealAuthorisationCode')).toHaveLength(1)
+
+    // Answered: the code is asked for again and shown.
+    await user.click(within(screen.getByRole('dialog', { name: /Corporation Tax authorisation/ })).getByRole('button', { name: /Show the code/ }))
+    await user.type(await screen.findByTestId('reauth-password'), 'a made-up password{Enter}')
+    expect(await screen.findByText('AB12CD34')).toBeTruthy()
+    expect(callsTo(bridge, 'references.revealAuthorisationCode')).toHaveLength(3)
+    expect(screen.queryByText('The code couldn’t be shown')).toBeNull()
+  })
+
+  it('still shows any other refusal of a posted code as an error', async () => {
+    installBridge({
+      'references.forClient': () => ok(sheet({ authorisations: [authorisation({ codeHeld: true })] })),
+      'references.revealAuthorisationCode': () => refuse('forbidden', 'Only a manager or a partner can see an authorisation code.')
+    })
+    renderWithApp(
+      <>
+        <ClientReferencesTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    const user = userEvent.setup()
+    await screen.findByText('On the client record')
+    await user.click(screen.getByRole('row', { name: 'Open the Corporation Tax authorisation' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: /Show the code/ }))
+    expect(await screen.findByText('The code couldn’t be shown')).toBeTruthy()
+    expect(screen.getByText('Only a manager or a partner can see an authorisation code.')).toBeTruthy()
+  })
+
   it('says what a client with nothing recorded needs', async () => {
     installBridge({ 'references.forClient': () => ok(sheet({ core: [], identifiers: [], authorisations: [], consent: { active: null, history: [] }, logins: [], vault: vault({ setUp: false, keyVersion: 0, can: { manage: false, setUp: false, administer: false } }), can: { edit: true, manage: false } })) })
     renderWithApp(<ClientReferencesTab clientId={1} />)

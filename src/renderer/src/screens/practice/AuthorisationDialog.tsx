@@ -2,10 +2,13 @@
  * One agent authorisation: the tax service, how it was asked for, where it
  * stands, the dates each status implies (filled in when left out), the code
  * HMRC posted (stored sealed in the vault and shown with the look recorded)
- * and notes. Owned by the references domain.
+ * and notes. Owned by the references domain. The code is shown only to a
+ * manager or a partner who entered their password lately (OD-7): a refusal
+ * for want of it asks for the password and tries once more.
  */
 import { useId, useState } from 'react'
 import { KeyRound } from 'lucide-react'
+import { REAUTH_ACTIONS } from '@shared/contracts/auth'
 import type { ClientType } from '@shared/contracts/clients'
 import type { AgentAuthorisation, VaultStatus } from '@shared/contracts/references'
 import {
@@ -22,7 +25,8 @@ import { todayInLondon } from '@shared/domain/dates'
 import { DateInput, Field, GlassButton, GlassModal, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
-import { invoke, useApiMutation } from '@renderer/lib/api'
+import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
+import { useApiMutation } from '@renderer/lib/api'
 import { formatDate } from '@renderer/lib/format'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { CodeStatusBadge, Problem, REFERENCE_QUERIES, SecretReveal, SectionTitle } from './kit'
@@ -60,6 +64,7 @@ export function AuthorisationDialog({ client, authorisation: a, taken, vault, on
   const save = useApiMutation('references.saveAuthorisation', { invalidates: REFERENCE_QUERIES })
   const remove = useApiMutation('references.removeAuthorisation', { invalidates: REFERENCE_QUERIES })
   const setCodeStored = useApiMutation('references.setAuthorisationCode', { invalidates: REFERENCE_QUERIES })
+  const look = useApiMutation('references.revealAuthorisationCode')
   const methodOptions = (service?.methods ?? []).map((m) => ({ value: m, label: AUTHORISATION_METHOD_LABELS[m] }))
   const waiting = status === 'requested' || status === 'code_posted'
   const clear = (field: string): void => {
@@ -115,12 +120,13 @@ export function AuthorisationDialog({ client, authorisation: a, taken, vault, on
 
   const revealCode = async (): Promise<string | null> => {
     if (!a) return null
-    const r = await invoke('references.revealAuthorisationCode', { id: a.id })
-    if (!r.ok) {
-      toast.error('The code couldn’t be shown', { description: r.error.message })
+    try {
+      // The code asks for the password again when it wasn't given lately (OD-7); the question is answered here, not as an error.
+      return (await withReauth(() => look.mutateAsync({ id: a.id }), { action: REAUTH_ACTIONS.authorisationCode })).code
+    } catch (err) {
+      if (!(err instanceof ReauthCancelled)) toast.error('The code couldn’t be shown', { description: err instanceof Error ? err.message : String(err) })
       return null
     }
-    return r.data.code
   }
 
   const dates = (

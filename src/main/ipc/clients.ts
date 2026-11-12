@@ -4,11 +4,17 @@
  * live in src/main/records/clients/; every handler names the person signed
  * in, and every write is audited there in the same transaction.
  *
+ * An NI number (a client's or a member's) is shown only to a manager or a
+ * partner who has entered their password in the last few minutes (OD-7);
+ * the refusal for want of it is forbidden with field 'reauth', which the
+ * screen answers by asking for the password and trying once more.
+ *
  * Registering also tells auth which records name a person (who looks after
  * a client, its responsible partner), so that person can't be removed while
  * clients are under them.
  */
-import { registerPersonLinkCheck } from '../auth'
+import { requireRole } from '../access/policy'
+import { registerPersonLinkCheck, requireRecentReauth } from '../auth'
 import type { Db } from '../db/connection'
 import { assignClients, clientDeleteCheck, deleteClient, getClient, nextCode, quickAddClient, revealSealed, setClientStatus, updateClient } from '../records/clients/clients'
 import { record, requiredId } from '../records/clients/common'
@@ -72,7 +78,14 @@ export function registerClientsHandlers(): void {
   handle('clients.setStatus', (req, ctx) => setClientStatus(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('clients.deleteCheck', (req, ctx) => clientDeleteCheck(ctx.db, ctx.requireActor(), idOf(req, 'The client')))
   handle('clients.delete', (req, ctx) => deleteClient(ctx.db, ctx.requireActor(), idOf(req, 'The client'), ctx.now()))
-  handle('clients.reveal', (req, ctx) => revealSealed(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('clients.reveal', (req, ctx) => {
+    const actor = ctx.requireActor()
+    if (record(req).field === 'nino') {
+      requireRole(actor, 'manager', 'see an NI number')
+      requireRecentReauth(ctx, 'show the NI number')
+    }
+    return revealSealed(ctx.db, actor, req, ctx.now())
+  })
   handle('clients.importPreview', (req, ctx) => previewImport(ctx.db, ctx.requireActor(), req))
   handle('clients.importRows', (req, ctx) => importRows(ctx.db, ctx.requireActor(), req, ctx.now()))
 

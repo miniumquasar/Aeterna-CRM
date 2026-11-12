@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { authorisationNotices, authorisationsProvided } from '@main/references/authorisations'
 import { applyHmrcRelationship, hmrcAuthorisationServiceKey, hmrcAuthorisationStatus, type HmrcRelationshipState, type HmrcRequestStatus } from '@main/references'
+import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
 import { actorFor } from '../../helpers/db'
-import { manager, practice, staff, type Practice } from './helpers'
+import { manager, partner, practice, staff, type Practice } from './helpers'
 
 describe('agent authorisations', () => {
   let p: Practice
@@ -83,11 +84,11 @@ describe('agent authorisations', () => {
     expect(row.code_enc.startsWith('vault1:')).toBe(true)
     expect(row.code_key_version).toBe(1)
     expect(p.auditText()).not.toContain('AB12CD34')
-    expect(await p.ok('staff', 'references.revealAuthorisationCode', { id: a.id })).toEqual({ code: 'AB12CD34' })
-    expect(p.audit('references.revealAuthorisationCode')[0].summary).toBe('Looked at the posted PAYE for employers code of Alder Bakeries Ltd')
-    // Another client's code is out of reach for staff; a manager sees it.
-    expect((await p.refused('staff', 'references.revealAuthorisationCode', { id: a.id + 100 })).code).toBe('not_found')
-    expect((await p.ok('manager', 'references.revealAuthorisationCode', { id: a.id })).code).toBe('AB12CD34')
+    // Shown to a manager who has just entered their password again (OD-7), the look recorded.
+    await p.reauth('manager')
+    expect(await p.ok('manager', 'references.revealAuthorisationCode', { id: a.id })).toEqual({ code: 'AB12CD34' })
+    expect(p.audit('references.revealAuthorisationCode')[0]).toMatchObject({ actor_name: manager.name, summary: 'Looked at the posted PAYE for employers code of Alder Bakeries Ltd' })
+    expect((await p.refused('manager', 'references.revealAuthorisationCode', { id: a.id + 100 })).code).toBe('not_found')
     // Locked: the code stays stored but can't be shown.
     await p.ok('manager', 'vault.lock', undefined)
     expect((await p.refused('manager', 'references.revealAuthorisationCode', { id: a.id })).code).toBe('locked')
@@ -98,7 +99,32 @@ describe('agent authorisations', () => {
     expect((await p.ok('manager', 'references.revealAuthorisationCode', { id: a.id })).code).toBe('AB12CD34')
     await p.ok('manager', 'vault.lock', undefined)
     expect((await p.ok('staff', 'references.setAuthorisationCode', { id: a.id, code: null })).codeHeld).toBe(false)
-    expect((await p.refused('staff', 'references.revealAuthorisationCode', { id: a.id })).code).toBe('not_found')
+    expect((await p.refused('manager', 'references.revealAuthorisationCode', { id: a.id })).code).toBe('not_found')
+  })
+
+  it('shows a posted code only to a manager or a partner who has just entered their password again (OD-7)', async () => {
+    const a = (await p.ok('staff', 'references.saveAuthorisation', { values: { clientId: alder, service: 'paye', method: 'online_code', status: 'requested', requestedOn: '2026-10-10' } })).authorisation
+    await p.setUpVault()
+    await p.ok('staff', 'references.setAuthorisationCode', { id: a.id, code: 'ab12 cd34' })
+    const reveal = { id: a.id }
+
+    // The member of staff looking after the client is refused for their role, whatever their password.
+    await p.reauth('staff')
+    expect(await p.refused('staff', 'references.revealAuthorisationCode', reveal)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can see an authorisation code.' })
+
+    // A manager and a partner are asked for their password first, and nothing is recorded until they give it.
+    for (const role of ['manager', 'partner'] as const) {
+      expect(await p.refused(role, 'references.revealAuthorisationCode', reveal)).toEqual({
+        code: 'forbidden',
+        field: REAUTH_REQUIRED_FIELD,
+        message: 'For your security, enter your password again to show the authorisation code.'
+      })
+    }
+    expect(p.audit('references.revealAuthorisationCode')).toEqual([])
+
+    await p.reauth('partner')
+    expect(await p.ok('partner', 'references.revealAuthorisationCode', reveal)).toEqual({ code: 'AB12CD34' })
+    expect(p.audit('references.revealAuthorisationCode')).toEqual([expect.objectContaining({ actor_name: partner.name, summary: 'Looked at the posted PAYE for employers code of Alder Bakeries Ltd' })])
   })
 })
 

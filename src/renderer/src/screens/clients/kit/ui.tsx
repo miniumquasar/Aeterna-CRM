@@ -6,12 +6,13 @@
  */
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Ban, Check, Copy, Eye, EyeOff, FileQuestion, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { CLIENT_TYPE_LABELS, type ClientType, type ReferenceNote } from '@shared/contracts/clients'
+import { CLIENT_TYPE_LABELS, type ClientType, type ReferenceNote, type RevealResult } from '@shared/contracts/clients'
 import { CLIENT_STATUS_LABELS, CLIENT_STATUS_TONES, type ClientStatus } from '@shared/domain/client-status'
 import { MASKED } from '@shared/domain/references'
 import type { Channel } from '@shared/ipc/contract'
 import { Avatar, EmptyState, GlassBadge, GlassButton, GlassModal, LoadProblem, Reference, Tooltip, toast, type ModalSize } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
+import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useReadOnly } from '@renderer/components/licence/useLicence'
 import { ApiCallError, useApiMutation } from '@renderer/lib/api'
@@ -120,7 +121,9 @@ export function KeyReference({ label, value, display, note, className }: { label
 
 /**
  * A sealed value (an NI number, an authentication code): dots until asked
- * for. Showing or copying it is recorded in the audit log.
+ * for. Showing or copying it is recorded in the audit log. An NI number is
+ * shown only to a manager or a partner who entered their password lately: a
+ * refusal for want of it asks for the password and tries once more.
  */
 export function SealedReference({
   label,
@@ -139,11 +142,18 @@ export function SealedReference({
   className?: string
 }): JSX.Element {
   const [shown, setShown] = useState<{ value: string; display: string } | null>(null)
-  const look = useApiMutation('clients.reveal', { onError: (err) => toast.error(`The ${label.toLowerCase()} couldn’t be shown`, { description: err.message }) })
+  const look = useApiMutation('clients.reveal')
   const open = async (): Promise<{ value: string; display: string } | null> => {
     if (shown) return shown
-    const r = await look.mutateAsync(reveal).catch(() => null)
-    if (!r?.value) return null
+    let r: RevealResult
+    try {
+      // An NI number asks for the password again when it wasn't given lately (OD-7); the question is answered here, not as an error.
+      r = await withReauth(() => look.mutateAsync(reveal), { action: reveal.field === 'nino' ? 'show the NI number' : `show the ${label.toLowerCase()}` })
+    } catch (err) {
+      if (!(err instanceof ReauthCancelled)) toast.error(`The ${label.toLowerCase()} couldn’t be shown`, { description: err instanceof Error ? err.message : String(err) })
+      return null
+    }
+    if (!r.value) return null
     const v = { value: r.value, display: r.display ?? r.value }
     setShown(v)
     return v

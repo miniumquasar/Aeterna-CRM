@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `fc78793`; the app's code is as at `ae70273` · **Last recorded pass:** 190, on `fc78793` (the full check of `refactor/rules-in-main`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/reveal-rules`, from the integration branch at `dabb93b`; the app's code is as at `2047e9e` · **Last recorded pass:** 190, on `fc78793` (the full check of `refactor/rules-in-main`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 100 of 104 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 108 of 109 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 34 of 62 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -44,7 +44,7 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| **All** | | **528 of 955 done** |
+| **All** | | **536 of 960 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -186,7 +186,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **3. Foundation** | Phases 1 and 2, then their own release | 98 (65 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 103 (73 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -1334,7 +1334,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `fix(references): align read-only flags with the policy and pin the list`
   - Note: OD-6 (b), no flag changes: tests/main/licence/handlers.test.ts pins the 57 channels flagged allowWhenReadOnly by the rows of 01_PRD.md §6.3 and reads that table beside them (each row's named channels and area.* families equal the pinned row, nothing named refused is flagged, every name is a write channel), and through the real gate after the trial only the pinned writes get past; §6.3 now names every row's channels in code and says how the test reads it. Gates on 128b93a: typecheck, lint, npm test 1,959 of 1,959, electron-vite build pass; the Verify run (licence, references) 131 of 131; no smoke (nothing on screen changed).
 
-- [ ] P1.56 Apply the reveal rule to NI numbers
+- [x] P1.56 Apply the reveal rule to NI numbers — 3ffdd58
   - Why: GAP-SC-13 (`clients.reveal`, `src/main/ipc/clients.ts:75`, needs client access only)
   - Files: `src/main/ipc/clients.ts`, `tests/main/clients/clients.test.ts`
   - Depends on: OD-7, P1.47
@@ -1342,8 +1342,29 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/reveal-rules`
   - Commit: `fix(clients): ask for the password again before showing an NI number`
+  - Note: clients.reveal now shows a client's or a member's NI number only to a manager or a partner who entered their password in the last few minutes (OD-7): staff are refused forbidden for the role, others without a recent password forbidden with field reauth, nothing audited until shown; the Companies House authentication code keeps the client-access rule. tests/main/clients/clients.test.ts pins the rule and tests/main/access/clients.test.ts proves it (minRole manager), with a new authentication-code fixture keeping staff scoping proved; both fail without the fix. The registers test change is P1.56b (built first), the screen's password prompt P1.56a. Gates on 3ffdd58: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P1.57 Apply the reveal rule to AML ID numbers
+- [x] P1.56a Ask for the password when showing an NI number on a client's page — 095fd15
+  - Why: P1.56's Acceptance: `SealedReference` (`src/renderer/src/screens/clients/kit/ui.tsx`) calls `clients.reveal` and shows any refusal as an error toast, so once P1.56 refuses `forbidden` with field `reauth` the screen must ask for the password (`withReauth`, `src/renderer/src/components/session/reauth.ts`) and try once more instead
+  - Files: `src/renderer/src/screens/clients/kit/ui.tsx`, `tests/renderer/clients/screens.test.tsx`
+  - Depends on: P1.56
+  - Acceptance: showing or copying a sealed value on a client's page that is refused for want of the password opens the password question (`requestReauth` with the action 'show the NI number') and, once it is confirmed, asks again and shows the value; no error toast is shown for that refusal; cancelling the question leaves the dots and shows no error; any other refusal is still a toast; a renderer test pins the retry and the cancel.
+  - Verify: `npm test -- tests/renderer/clients`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/reveal-rules`
+  - Commit: `fix(clients): ask for the password on a client's page before showing a sealed value`
+  - Note: SealedReference on a client's page now runs clients.reveal through withReauth: a refusal for want of the password opens the password question ('show the NI number') and tries once more; cancelling leaves the dots with no error; other refusals are still a toast. tests/renderer/clients/screens.test.tsx pins the cancel and the retry and fails without the change. Gates on 095fd15: npm run gate (typecheck, lint, related tests) and smoke (52 route visits, 12 client-file tabs, 13 settings sections) pass.
+
+- [x] P1.56b Reveal a member's NI number in the registers test as a manager who entered the password again — 7c590e8
+  - Why: P1.56 (plan rule 2): its rule refuses a member of staff and anyone without a recent password, which breaks `tests/main/clients/registers.test.ts`'s member reveal as staff; with `src/main/ipc/clients.ts`, `tests/main/clients/clients.test.ts` and `tests/main/access/clients.test.ts` that is four code files. The change passes on the code before P1.56 too, so it is built first on the branch and every commit passes its gates
+  - Files: `tests/main/clients/registers.test.ts`
+  - Depends on: OD-7
+  - Acceptance: the partners-and-members test shows the member's NI number as a manager after `auth.reauth`, and passes before and after P1.56.
+  - Verify: `npm test -- tests/main/clients/registers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/reveal-rules`
+  - Commit: `test(clients): reveal a member's NI number as a manager who entered the password again`
+  - Note: tests/main/clients/registers.test.ts now shows the member's NI number as a manager after auth.reauth, which passes before and after P1.56's rule, so it was built first on the branch and every commit keeps its gates. Gates on 7c590e8: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
+
+- [x] P1.57 Apply the reveal rule to AML ID numbers — 2eb617d
   - Why: GAP-SC-13 (`aml.reveal`, `src/main/ipc/aml.ts:59`)
   - Files: `src/main/ipc/aml.ts`, `tests/main/aml/checks.test.ts`
   - Depends on: P1.56
@@ -1351,8 +1372,19 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/reveal-rules`
   - Commit: `fix(aml): ask for the password again before showing an ID number`
+  - Note: aml.reveal now shows an AML ID document number only to a manager or a partner who entered their password in the last few minutes (OD-7): staff are refused forbidden for the role, others without a recent password forbidden with field reauth, nothing audited until shown. tests/main/aml/checks.test.ts pins the rule and tests/main/access/compliance-aml.test.ts proves it (minRole manager); both fail without the fix. The screen's password prompt is P1.57a. Gates on 2eb617d: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P1.58 Apply the reveal rule to authorisation codes
+- [x] P1.57a Ask for the password when showing an AML ID number — ad2bd28
+  - Why: P1.57's Acceptance (as P1.56, whose screen change was P1.56a): `SealedIdNumber` (`src/renderer/src/screens/aml/kit.tsx`, used on a client's AML tab and in the AML check dialog) calls `aml.reveal` and shows any refusal as an error toast, so once P1.57 refuses `forbidden` with field `reauth` the screen must ask for the password (`withReauth`, `src/renderer/src/components/session/reauth.ts`) and try once more instead; with `src/main/ipc/aml.ts`, `tests/main/aml/checks.test.ts` and `tests/main/access/compliance-aml.test.ts` that is five code files (plan rule 2)
+  - Files: `src/renderer/src/screens/aml/kit.tsx`, `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P1.57
+  - Acceptance: showing or copying an ID document number that is refused for want of the password opens the password question (`requestReauth` with the action 'show the ID document number') and, once it is confirmed, asks again and shows the number; no error toast is shown for that refusal; cancelling the question leaves the dots and shows no error; any other refusal (a member of staff's, for the role) is still a toast; a renderer test pins the retry and the cancel.
+  - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/reveal-rules`
+  - Commit: `fix(aml): ask for the password on screen before showing an ID number`
+  - Note: SealedIdNumber (a client's AML tab, the AML check dialog) now runs aml.reveal through withReauth: a refusal for want of the password opens the password question ('show the ID document number') and tries once more; cancelling leaves the dots with no error; other refusals are still a toast. tests/renderer/aml/screens.test.tsx pins the cancel, the retry and the other refusal, and the retry test fails without the change. Gates on ad2bd28: npm run gate (typecheck, lint, related tests) and smoke (52 route visits, 12 client-file tabs, 13 settings sections) pass.
+
+- [x] P1.58 Apply the reveal rule to authorisation codes — 7621bbd
   - Why: GAP-SC-13 (`references.revealAuthorisationCode`, `src/main/ipc/references.ts:92`)
   - Files: `src/main/ipc/references.ts`, `tests/main/references/authorisations.test.ts`
   - Depends on: P1.57
@@ -1360,6 +1392,27 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/references`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/reveal-rules`
   - Commit: `fix(references): ask for the password again before showing an authorisation code`
+  - Note: references.revealAuthorisationCode now shows a posted authorisation code only to a manager or a partner who entered their password in the last few minutes (OD-7), vault unlocked as before: staff are refused forbidden for the role, others without a recent password forbidden with field reauth, nothing audited until shown. tests/main/references/authorisations.test.ts pins the rule and tests/main/access/comms-references.test.ts proves it (minRole manager); both fail without the fix; 01_PRD.md §3.2 and 05_Schema.md §7 record the rule for all three values and close GAP-SC-13. The vault tests' change is P1.58a (built first), the screen's password prompt P1.58b. Gates on 7621bbd: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke; the full npm test and electron-vite build run at the branch's merge.
+
+- [x] P1.58a Show posted codes in the vault tests as a manager who entered the password again — 54f1c35
+  - Why: P1.58 (plan rule 2): its rule refuses a member of staff and anyone without a recent password, which breaks the reveals of a posted code in `tests/main/references/vault.test.ts` (read-only, as a manager) and `tests/main/references/vault-passphrase.test.ts` (as a manager, after the passphrase changes); with `src/main/ipc/references.ts`, `tests/main/references/authorisations.test.ts` and `tests/main/access/comms-references.test.ts` that is five code files. The change passes on the code before P1.58 too, so it is built first on the branch (as P1.56b was) and every commit passes its gates
+  - Files: `tests/main/references/vault.test.ts`, `tests/main/references/vault-passphrase.test.ts`
+  - Depends on: OD-7
+  - Acceptance: both tests show the posted code as a manager just after `auth.reauth` (in read-only mode too), and pass before and after P1.58.
+  - Verify: `npm test -- tests/main/references`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/reveal-rules`
+  - Commit: `test(references): show posted codes as a manager who entered the password again`
+  - Note: tests/main/references/vault.test.ts (read-only) and vault-passphrase.test.ts now show a posted code as a manager just after auth.reauth, passing before and after P1.58's rule, so it is built first on the branch and every commit keeps its gates. Gates on 54f1c35: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
+
+- [x] P1.58b Ask for the password when showing an authorisation code — 2047e9e
+  - Why: P1.58's Acceptance (as P1.56, whose screen change was P1.56a): the authorisation dialog (`src/renderer/src/screens/practice/AuthorisationDialog.tsx`) calls `references.revealAuthorisationCode` and shows any refusal as an error toast, so once P1.58 refuses `forbidden` with field `reauth` the screen must ask for the password (`withReauth`, `src/renderer/src/components/session/reauth.ts`) and try once more instead; with P1.58's three files that is five code files (plan rule 2)
+  - Files: `src/renderer/src/screens/practice/AuthorisationDialog.tsx`, `tests/renderer/references/screens.test.tsx`
+  - Depends on: P1.58
+  - Acceptance: showing a posted code (the dialog's Show, after which it can be copied) that is refused for want of the password opens the password question (`requestReauth` with the action 'show the authorisation code') and, once it is confirmed, asks again and shows the code; no error toast is shown for that refusal; cancelling the question leaves the code hidden and shows no error; any other refusal (a member of staff's, for the role; a locked vault) is still a toast; a renderer test pins the retry and the cancel.
+  - Verify: `npm test -- tests/renderer/references`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/reveal-rules`
+  - Commit: `fix(references): ask for the password on screen before showing an authorisation code`
+  - Note: The authorisation dialog now runs references.revealAuthorisationCode through withReauth: a refusal for want of the password opens the password question ('show the authorisation code') and tries once more; cancelling leaves the code hidden with no error; other refusals are still a toast. tests/renderer/references/screens.test.tsx pins the cancel, the retry and the other refusal, and the retry test fails without the change. Gates on 2047e9e: npm run gate (typecheck, lint, related tests) and smoke (52 route visits, 12 client-file tabs, 13 settings sections) pass.
 
 ---
 

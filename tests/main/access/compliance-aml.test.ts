@@ -19,10 +19,12 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
 import { raiseIssue } from '@main/access/issues'
 import { setBackupPlatform } from '@main/backup/platform'
-import { clearSessionBindings } from '@main/ipc/context'
+import { createSession } from '@main/auth/service'
+import { grantReauth } from '@main/auth/reauth'
+import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
-import { SCOPE_AT, checkClientScoping, proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
+import { OUTSIDER, SCOPE_AT, checkClientScoping, proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
 import { registerAllForTest } from '../../helpers/ipc'
 
@@ -45,6 +47,15 @@ afterAll(() => {
 async function seed<C extends Channel>(k: ScopeKit, channel: C, req: Req<C>): Promise<Res<C>> {
   k.signInAs('partner')
   return k.ipc.ok(channel, req)
+}
+
+/** Each caller signs in having just entered the password again, as showing an ID number asks. */
+function withPasswordEntered(k: ScopeKit): void {
+  k.signInAs = (who) => {
+    const sessionId = createSession(k.db, who === 'outsider' ? OUTSIDER.id : actorFor(who).id, k.now())
+    bindSession(k.ipc.senderId, sessionId)
+    grantReauth(sessionId, k.now())
+  }
 }
 
 const nameOf = (k: ScopeKit): string => (k.db.prepare('SELECT name FROM clients WHERE id = ?').get(k.clientId) as { name: string }).name
@@ -209,7 +220,16 @@ proveClientScoping({
     shows: 'refused',
     minRole: 'partner'
   },
-  'aml.reveal': { arrange: async (k) => ({ id: (await check(k)).check.id }), shows: 'refused' },
+  // An ID number is shown only to a manager or a partner who has just entered their password again (OD-7, P1.57).
+  'aml.reveal': {
+    arrange: async (k) => {
+      const id = (await check(k)).check.id
+      withPasswordEntered(k)
+      return { id }
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
 
   // ── Data issues ──
   'issues.list': {
