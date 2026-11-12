@@ -83,19 +83,19 @@ export function registerAuthHandlers(): void {
   // ── Signing in and out ────────────────────────────────────────────────────
   handle('auth.status', (_req, ctx) => authStatus(ctx.db, ctx.actor))
 
-  handle('auth.signIn', (req, ctx) => {
+  handle('auth.signIn', async (req, ctx) => {
     const now = ctx.now()
     // The password, and the authenticator app's code when the person's second factor is on.
-    const answer = signInWithSecondFactor(ctx.db, req, now)
+    const answer = await signInWithSecondFactor(ctx.db, req, now)
     if (answer.kind === 'passwordChange') return { ...authStatus(ctx.db, ctx.actor), passwordChange: answer.person }
     if (answer.kind === 'secondFactor') return { ...authStatus(ctx.db, ctx.actor), secondFactor: answer.person }
     bindNewSession(ctx, answer.sessionId, now)
     return authStatus(ctx.db, answer.actor)
   })
 
-  handle('auth.completePasswordChange', (req, ctx) => {
+  handle('auth.completePasswordChange', async (req, ctx) => {
     const now = ctx.now()
-    const { actor, sessionId } = completePasswordChangeWithSecondFactor(ctx.db, req, now)
+    const { actor, sessionId } = await completePasswordChangeWithSecondFactor(ctx.db, req, now)
     bindNewSession(ctx, sessionId, now)
     return authStatus(ctx.db, actor)
   })
