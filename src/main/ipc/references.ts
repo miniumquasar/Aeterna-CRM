@@ -18,6 +18,7 @@
  * for want of it is forbidden with field 'reauth', which the screen answers
  * by asking for the password and trying once more.
  */
+import { REAUTH_ACTIONS } from '@shared/contracts/auth'
 import type { VaultSheetResult } from '@shared/contracts/references'
 import { requireRole } from '../access/policy'
 import { registerPersonLinkCheck, registerSetupProbe, requireRecentReauth } from '../auth'
@@ -98,7 +99,7 @@ export function registerReferencesHandlers(): void {
   handle('references.revealAuthorisationCode', (req, ctx) => {
     const actor = ctx.requireActor()
     requireRole(actor, 'manager', 'see an authorisation code')
-    requireRecentReauth(ctx, 'show the authorisation code')
+    requireRecentReauth(ctx, REAUTH_ACTIONS.authorisationCode)
     return revealAuthorisationCode(ctx.db, actor, req, ctx.now())
   })
   handle('references.lookup', (req, ctx) => lookupReferences(ctx.db, ctx.requireActor(), req))

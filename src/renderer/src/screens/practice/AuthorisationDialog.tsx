@@ -8,6 +8,7 @@
  */
 import { useId, useState } from 'react'
 import { KeyRound } from 'lucide-react'
+import { REAUTH_ACTIONS } from '@shared/contracts/auth'
 import type { ClientType } from '@shared/contracts/clients'
 import type { AgentAuthorisation, VaultStatus } from '@shared/contracts/references'
 import {
@@ -121,7 +122,7 @@ export function AuthorisationDialog({ client, authorisation: a, taken, vault, on
     if (!a) return null
     try {
       // The code asks for the password again when it wasn't given lately (OD-7); the question is answered here, not as an error.
-      return (await withReauth(() => look.mutateAsync({ id: a.id }), { action: 'show the authorisation code' })).code
+      return (await withReauth(() => look.mutateAsync({ id: a.id }), { action: REAUTH_ACTIONS.authorisationCode })).code
     } catch (err) {
       if (!(err instanceof ReauthCancelled)) toast.error('The code couldn’t be shown', { description: err instanceof Error ? err.message : String(err) })
       return null

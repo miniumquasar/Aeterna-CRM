@@ -16,6 +16,7 @@
  * want of it is forbidden with field 'reauth', which the screen answers by
  * asking for the password and trying once more.
  */
+import { REAUTH_ACTIONS } from '@shared/contracts/auth'
 import { requireRole } from '../access/policy'
 import { registerPersonLinkCheck, requireRecentReauth } from '../auth'
 import { backupPlatform } from '../backup/platform'
@@ -65,7 +66,7 @@ export function registerAmlHandlers(): void {
   handle('aml.reveal', (req, ctx) => {
     const actor = ctx.requireActor()
     requireRole(actor, 'manager', 'see an ID document number')
-    requireRecentReauth(ctx, 'show the ID document number')
+    requireRecentReauth(ctx, REAUTH_ACTIONS.idNumber)
     return revealIdNumber(ctx.db, actor, req, ctx.now())
   })
 

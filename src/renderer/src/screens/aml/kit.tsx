@@ -29,6 +29,7 @@ import {
   type RiskLevel,
   type SanctionsOutcome
 } from '@shared/contracts/aml'
+import { REAUTH_ACTIONS } from '@shared/contracts/auth'
 import type { CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
 import { GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
@@ -163,7 +164,7 @@ export function SealedIdNumber({ checkId, set, label = 'ID document number' }: {
     let r: AmlRevealResult
     try {
       // The number asks for the password again when it wasn't given lately (OD-7); the question is answered here, not as an error.
-      r = await withReauth(() => look.mutateAsync({ id: checkId }), { action: 'show the ID document number' })
+      r = await withReauth(() => look.mutateAsync({ id: checkId }), { action: REAUTH_ACTIONS.idNumber })
     } catch (err) {
       if (!(err instanceof ReauthCancelled)) toast.error(`The ${label.toLowerCase()} couldn’t be shown`, { description: err instanceof Error ? err.message : String(err) })
       return null
