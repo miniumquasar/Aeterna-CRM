@@ -10,7 +10,7 @@ import { openMemoryDatabase } from '@main/db/connection'
 import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
 import { clearClientChangeListeners, registerClientChangeListener, type ClientChange } from '@main/records/clients'
-import { addClient } from '../../helpers/db'
+import { addClient, TEST_PASSWORD } from '../../helpers/db'
 import { createTestIpc } from '../../helpers/ipc'
 import { NOW, practice } from './helpers'
 
@@ -206,7 +206,10 @@ describe('partners, members and trustees', () => {
     })
     expect(jo).toMatchObject({ utr: '1234567802', nino: { set: true }, sharePercent: 33.33, capitalPence: 50_025, referenceNotes: {} })
     expect(JSON.stringify(jo)).not.toContain('AB123456C')
-    expect(await p.ok('staff', 'clients.reveal', { kind: 'member', id: jo.id, field: 'nino' })).toEqual({ value: 'AB123456C', display: 'AB 12 34 56 C' })
+    // Showing it takes a manager or above who has just entered their password again (OD-7).
+    const manager = p.as('manager')
+    await manager.ok('auth.reauth', { password: TEST_PASSWORD })
+    expect(await manager.ok('clients.reveal', { kind: 'member', id: jo.id, field: 'nino' })).toEqual({ value: 'AB123456C', display: 'AB 12 34 56 C' })
     expect(p.audit('clients.reveal')[0].summary).toBe('Looked at the National Insurance number of Jo Bloggs')
 
     const sam = await p.ok('staff', 'clients.saveMember', { clientId: p.id, values: { kind: 'partner', name: 'Sam Bloggs', utr: '2234567802', nino: 'QQ123456A' } })

@@ -1343,6 +1343,24 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/reveal-rules`
   - Commit: `fix(clients): ask for the password again before showing an NI number`
 
+- [ ] P1.56a Ask for the password when showing an NI number on a client's page
+  - Why: P1.56's Acceptance: `SealedReference` (`src/renderer/src/screens/clients/kit/ui.tsx`) calls `clients.reveal` and shows any refusal as an error toast, so once P1.56 refuses `forbidden` with field `reauth` the screen must ask for the password (`withReauth`, `src/renderer/src/components/session/reauth.ts`) and try once more instead
+  - Files: `src/renderer/src/screens/clients/kit/ui.tsx`, `tests/renderer/clients/screens.test.tsx`
+  - Depends on: P1.56
+  - Acceptance: showing or copying a sealed value on a client's page that is refused for want of the password opens the password question (`requestReauth` with the action 'show the NI number') and, once it is confirmed, asks again and shows the value; no error toast is shown for that refusal; cancelling the question leaves the dots and shows no error; any other refusal is still a toast; a renderer test pins the retry and the cancel.
+  - Verify: `npm test -- tests/renderer/clients`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/reveal-rules`
+  - Commit: `fix(clients): ask for the password on a client's page before showing a sealed value`
+
+- [ ] P1.56b Reveal a member's NI number in the registers test as a manager who entered the password again
+  - Why: P1.56 (plan rule 2): its rule refuses a member of staff and anyone without a recent password, which breaks `tests/main/clients/registers.test.ts`'s member reveal as staff; with `src/main/ipc/clients.ts`, `tests/main/clients/clients.test.ts` and `tests/main/access/clients.test.ts` that is four code files. The change passes on the code before P1.56 too, so it is built first on the branch and every commit passes its gates
+  - Files: `tests/main/clients/registers.test.ts`
+  - Depends on: OD-7
+  - Acceptance: the partners-and-members test shows the member's NI number as a manager after `auth.reauth`, and passes before and after P1.56.
+  - Verify: `npm test -- tests/main/clients/registers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/reveal-rules`
+  - Commit: `test(clients): reveal a member's NI number as a manager who entered the password again`
+
 - [ ] P1.57 Apply the reveal rule to AML ID numbers
   - Why: GAP-SC-13 (`aml.reveal`, `src/main/ipc/aml.ts:59`)
   - Files: `src/main/ipc/aml.ts`, `tests/main/aml/checks.test.ts`
