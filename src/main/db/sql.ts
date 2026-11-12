@@ -16,6 +16,53 @@ export function dateCheck(column: string): string {
   return `CHECK (${column} IS NULL OR (${column} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(${column}) IS ${column}))`
 }
 
+/** The stored shape of an instant, for GLOB: 'YYYY-MM-DDTHH:MM:SS.mmmZ'. */
+const INSTANT_GLOB = '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'
+
+/**
+ * The condition that `expr` is null or an instant as stored: text shaped
+ * 'YYYY-MM-DDTHH:MM:SS.mmmZ' that is a real instant, so `strftime()` gives
+ * back exactly the same text ('2026-13-01T00:00:00.000Z' and
+ * '2026-02-30T10:00:00.000Z' are refused). As in dateCheck(), the comparison
+ * is `IS`, so the condition is always 1 or 0, never NULL (GAP-SC-17).
+ */
+export function instantCondition(expr: string): string {
+  return `(${expr} IS NULL OR (typeof(${expr}) = 'text' AND ${expr} GLOB '${INSTANT_GLOB}' AND strftime('%Y-%m-%dT%H:%M:%fZ', ${expr}) IS ${expr}))`
+}
+
+const SQL_NAME = /^[a-z_][a-z0-9_]*$/
+
+/**
+ * The two triggers that check the shape of new instants on `table` (OD-9,
+ * GAP-SC-06): `<table>_instant_insert`, BEFORE INSERT, and
+ * `<table>_instant_update`, BEFORE UPDATE OF the columns, each refusing the
+ * write unless every column in `columns` meets instantCondition() (on
+ * update, every one whose value changes). Triggers,
+ * not a CHECK: a CHECK can't be added to a table that exists without
+ * rebuilding it, and rows written before are left as they are. A NULL passes;
+ * NOT NULL, where a column has it, refuses it.
+ */
+export function instantTriggers(table: string, columns: readonly string[]): string {
+  if (!SQL_NAME.test(table)) throw new Error(`instantTriggers: '${table}' is not a plain table name.`)
+  if (columns.length === 0) throw new Error(`instantTriggers: ${table} needs at least one instant column.`)
+  for (const column of columns) {
+    if (!SQL_NAME.test(column)) throw new Error(`instantTriggers: '${column}' is not a plain column name.`)
+  }
+  const bad = (column: string): string => `${instantCondition(`NEW.${column}`)} IS NOT 1`
+  const refusedNew = columns.map(bad).join(' OR ')
+  // On update only a value that changes is checked, so a row written before the triggers can still be updated elsewhere.
+  const refusedChanged = columns.map((column) => `(NEW.${column} IS NOT OLD.${column} AND ${bad(column)})`).join(' OR ')
+  const message = `A time on ${table} must be a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ, like 2026-10-20T15:36:18.992Z.`
+  return `
+CREATE TRIGGER ${table}_instant_insert BEFORE INSERT ON ${table}
+WHEN ${refusedNew}
+BEGIN SELECT RAISE(ABORT, '${message}'); END;
+CREATE TRIGGER ${table}_instant_update BEFORE UPDATE OF ${columns.join(', ')} ON ${table}
+WHEN ${refusedChanged}
+BEGIN SELECT RAISE(ABORT, '${message}'); END;
+`
+}
+
 /** A CHECK that `column` is 0 or 1. */
 export function boolCheck(column: string): string {
   return `CHECK (${column} IN (0, 1))`
