@@ -369,11 +369,11 @@ the foundation settled while it was being built.
   Security → Overview's vault tile reads `vaultStatus` (references). Each domain keeps its own
   rule; the bridge only translates shapes.
 - **integrations:** built. Companies House and the local assistant, all re-exported from
-  `src/main/integrations/index.ts`. Risk: `registerRiskReasonSource({ id, reasons(db, clientIds,
-  now) })`, `riskReasonsFor(db, clientIds, now)` and `companiesHouseRiskReasons(db, clientIds)`
+  `src/main/integrations/index.ts`. Risk: `companiesHouseRiskReasons(db, clientIds)` alone
   (strike-off, not active, accounts or confirmation statement overdue at Companies House,
-  insolvency history, number not found), each reason with a route to the client's Companies
-  House tab. Deadline facts: `COMPANIES_HOUSE_FACT_SOURCE` (`companies-house/facts.ts`,
+  insolvency history, number not found), each reason a code, a label and a route to the client's
+  Companies House tab, with no points: `cross-domain.ts` scores them from `RISK_POINTS` and adds
+  them to analytics' registry, the only one (P2.28, P2.28a). Deadline facts: `COMPANIES_HOUSE_FACT_SOURCE` (`companies-house/facts.ts`,
   `companiesHouseDeadlineFacts(db, clientIds, today)`), registered with compliance's
   `registerDeadlineFactSource` from `registerIntegrationsHandlers()`, gives each client whose company
   was checked the last made-up-to date (`csMadeUpTo`), the accounts next due date

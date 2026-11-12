@@ -141,7 +141,7 @@ describe('updating a client from Companies House', () => {
 })
 
 describe('red flags as risk reasons', () => {
-  it('gives each watched company its reasons, with points and where to deal with them', async () => {
+  it('gives each watched company its reasons and where to deal with them, the points being the Risk screen’s', async () => {
     const p = practice()
     const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567' })
     const beta = await p.client('Beta Ltd', { companyNumber: '07654321' })
@@ -150,16 +150,13 @@ describe('red flags as risk reasons', () => {
     recordProfile(p.db, watched.get('01234567')!, parseProfile(profileFixture({ company_status_detail: 'active-proposal-to-strike-off', accounts: { next_due: '2026-01-31', overdue: true }, confirmation_statement: { overdue: true }, has_insolvency_history: true }), '01234567'), NOW)
     recordProfile(p.db, watched.get('07654321')!, parseProfile(profileFixture({ company_number: '07654321', company_status: 'liquidation' }), '07654321'), NOW)
     const reasons = companiesHouseRiskReasons(p.db, [alpha, beta, quiet, 999])
-    expect(reasons.get(alpha)?.map((r) => [r.code, r.points, r.severity])).toEqual([
-      ['ch_strike_off', 30, 'high'],
-      ['ch_accounts_overdue', 20, 'medium'],
-      ['ch_confirmation_overdue', 15, 'medium'],
-      ['ch_insolvency', 10, 'medium']
-    ])
+    expect(reasons.get(alpha)?.map((r) => r.code)).toEqual(['ch_strike_off', 'ch_accounts_overdue', 'ch_confirmation_overdue', 'ch_insolvency'])
+    // Codes without points: what each is worth is RISK_POINTS, on the Risk screen.
+    expect(reasons.get(alpha)?.some((r) => 'points' in r)).toBe(false)
     expect(reasons.get(alpha)?.[0]).toMatchObject({ label: 'Proposal to strike off at Companies House', route: { id: 'clientFile', params: { clientId: alpha, tab: 'companiesHouse' } } })
     expect(reasons.get(beta)?.map((r) => r.label)).toEqual(['In liquidation at Companies House'])
     expect(reasons.has(quiet)).toBe(false)
-    // The Risk report reads them through analytics' own registry (app/cross-domain.ts), with its points.
+    // The Risk report reads them through analytics' registry, the only one (app/cross-domain.ts), with its points.
     const report = await p.ok('partner', 'risk.report', undefined)
     expect(report.sources).toContain('companiesHouse')
     const fromCh = (id: number): Array<[string, number]> => (report.rows.find((r) => r.client.id === id)?.reasons ?? []).filter((f) => f.source === 'companiesHouse').map((f) => [f.code, f.points])
@@ -167,7 +164,7 @@ describe('red flags as risk reasons', () => {
       ['ch_strike_off', RISK_POINTS.strikeOff],
       ['ch_accounts', RISK_POINTS.chAccountsOverdue],
       ['ch_confirmation', RISK_POINTS.chConfirmationOverdue],
-      ['ch_insolvency', 10]
+      ['ch_insolvency', RISK_POINTS.chInsolvency]
     ])
     expect(report.rows.find((r) => r.client.id === alpha)?.reasons.find((f) => f.code === 'ch_strike_off')).toMatchObject({ label: 'Proposal to strike off at Companies House', target: { route: 'clientFile', params: { clientId: alpha, tab: 'companiesHouse' }, label: 'Open Companies House' } })
     // Liquidation is on the client record too: the status is counted once, at the same points.
@@ -197,7 +194,7 @@ describe('red flags as risk reasons', () => {
     expect([...reasons.keys()]).toEqual([spaced, scottish, short])
     expect(reasons.get(spaced)?.map((r) => r.label)).toEqual(['In liquidation at Companies House'])
     expect(reasons.get(scottish)?.map((r) => r.code)).toEqual(['ch_status'])
-    expect(reasons.get(short)?.map((r) => [r.code, r.points])).toEqual([['ch_accounts_overdue', 20]])
+    expect(reasons.get(short)?.map((r) => r.code)).toEqual(['ch_accounts_overdue'])
     // A number companyNumber() cannot read, or one with a digit too many, matches nothing.
     typed(spaced, '01234567X')
     typed(scottish, 'SC0123456')
