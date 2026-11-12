@@ -52,6 +52,7 @@ import {
 } from '@shared/contracts/work'
 import { addDays, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { daysBetween } from '@shared/domain/dates'
+import { dueDateProblem, lineAmountProblem, lineCountProblem, lineDescriptionProblem, type InvoiceProblem } from '@shared/domain/invoices'
 import { formatPence, invoiceTotals, vatOn } from '@shared/domain/money'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
@@ -314,18 +315,26 @@ interface CleanLine {
   vat_pence: number
 }
 
+/** Refuses the values with the shared rule's problem, when there is one. */
+function refuse(problem: InvoiceProblem | null): void {
+  if (problem) throw invalid(problem.message, problem.field)
+}
+
 function cleanLines(value: unknown): CleanLine[] {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) throw invalid('The lines couldn’t be read.', 'lines')
-  if (value.length > 200) throw invalid('An invoice can have at most 200 lines.', 'lines')
+  refuse(lineCountProblem(value.length))
   return value.map((raw, i) => {
     const l = record(raw) as Partial<InvoiceLineInput> & Record<string, unknown>
     const field = `lines.${i}`
-    const description = requiredText(l.description, `${field}.description`, `Line ${i + 1}’s description`, { max: BILLING_LIMITS.description })
+    // Whether what was sent is text, and an amount, is main's to check; what a line must say is the shared rule.
+    const description = optionalText(l.description, `${field}.description`, `Line ${i + 1}’s description`, { max: BILLING_LIMITS.description }) ?? ''
+    refuse(lineDescriptionProblem(i, description))
     const net = optionalPence(l.netPence, `${field}.netPence`, `Line ${i + 1}’s amount`)
-    if (net === null) throw invalid(`Enter line ${i + 1}’s amount.`, `${field}.netPence`)
+    refuse(lineAmountProblem(i, net))
+    const amount = net as number // a missing amount was refused just above
     const rate = l.vatRate === undefined || l.vatRate === null ? 'standard' : oneOf(l.vatRate, VAT_RATES, `${field}.vatRate`, `Line ${i + 1}’s VAT rate`)
-    return { description, service: optionalText(l.service, `${field}.service`, 'The service', { max: 60 }), net_pence: net, vat_rate: rate, vat_pence: vatOn(net, VAT_RATE_PERCENT[rate]) }
+    return { description, service: optionalText(l.service, `${field}.service`, 'The service', { max: 60 }), net_pence: amount, vat_rate: rate, vat_pence: vatOn(amount, VAT_RATE_PERCENT[rate]) }
   })
 }
 
@@ -437,7 +446,7 @@ export function saveInvoice(db: Db, actor: Actor, req: SaveInvoiceInput | undefi
     if (!before || has(v, 'dueDate')) values.due_date = optionalDate(v.dueDate, 'dueDate', 'The due date')
     const invoiceDate = (has(values, 'invoice_date') ? values.invoice_date : before?.invoice_date) as string | null
     const dueDate = (has(values, 'due_date') ? values.due_date : before?.due_date) as string | null
-    if (invoiceDate && dueDate && dueDate < invoiceDate) throw invalid('The due date can’t be before the invoice date.', 'dueDate')
+    refuse(dueDateProblem(invoiceDate, dueDate))
     if (!before || has(v, 'reference')) values.reference = optionalText(v.reference, 'reference', 'The reference', { max: BILLING_LIMITS.reference })
     if (!before || has(v, 'notes')) values.notes = optionalText(v.notes, 'notes', 'The notes', { max: BILLING_LIMITS.notes })
     const lines = draft && (!before || has(v, 'lines')) ? cleanLines(v.lines) : null
@@ -507,7 +516,7 @@ export function issueInvoice(db: Db, actor: Actor, req: IssueInvoiceInput | unde
     const settings = readBillingSettings(db)
     const invoiceDate = optionalDate(body.invoiceDate, 'invoiceDate', 'The invoice date') ?? before.invoice_date ?? today
     const dueDate = optionalDate(body.dueDate, 'dueDate', 'The due date') ?? (before.kind === 'credit_note' ? invoiceDate : (before.due_date ?? addDays(invoiceDate, settings.defaultDueDays)))
-    if (dueDate < invoiceDate) throw invalid('The due date can’t be before the invoice date.', 'dueDate')
+    refuse(dueDateProblem(invoiceDate, dueDate))
     if (before.credits_invoice_id !== null) checkCreditTotal(db, creditTarget(db, before.credits_invoice_id, before.client_id), before.id, before.gross_pence)
     const n = takeNextNumber(db, before.kind, actor.id)
     updateRow(db, 'invoices', before.id, { status: 'open', number: n.number, prefix: n.prefix, sequence: n.sequence, invoice_date: invoiceDate, due_date: dueDate, issued_at: now.toISOString(), issued_by: actor.id }, actor, now)
