@@ -285,7 +285,10 @@ Companies House), `deadlines.ts` (statutory due-date rules), `clients.ts` (clien
 services and fees, register choices, tax years and year ends, field checks; re-exported by
 `contracts/clients.ts`), `aml.ts` (AML check kinds, risk levels and review dates, outcomes,
 retention, a client's AML standing, data issue statuses and sources, the audit log's words;
-re-exported by `contracts/aml.ts`).
+re-exported by `contracts/aml.ts`), `auth.ts` (how a refused sign-in is named, the firm's
+fields and reference checks, setup steps, password and username rules, idle and lockout
+choices, second-factor and invitation codes, role descriptions; re-exported by
+`contracts/auth.ts`).
 
 ## Renderer
 
