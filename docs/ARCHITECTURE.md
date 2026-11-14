@@ -291,7 +291,10 @@ choices, second-factor and invitation codes, role descriptions; re-exported by
 `contracts/auth.ts`), `comms.ts` (communication channels, directions and statuses, follow-up
 states, limits, merge fields and filling them, template keys and the built-in templates, the
 WhatsApp number rule, email methods, conversation filters, document categories; re-exported by
-`contracts/comms.ts`).
+`contracts/comms.ts`), `work.ts` (task statuses, priorities and groups and when a task is due,
+list limits, work-in-progress kinds and views, reading and writing time, invoice kinds,
+statuses, VAT rates, standings and filters, receipt methods, billing limits, invoice numbers
+and the prefix rule; re-exported by `contracts/work.ts`).
 
 ## Renderer
 

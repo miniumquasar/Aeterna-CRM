@@ -15,7 +15,7 @@
  * Checks of what was sent (text that isn't text, an amount that isn't one)
  * stay in main's input helpers: a screen never sends those.
  */
-import { BILLING_LIMITS } from '../contracts/work'
+import { BILLING_LIMITS } from './work'
 
 /** One thing wrong with an invoice's values: the field it is about ('dueDate', 'lines', 'lines.0.netPence') and the sentence to show. */
 export interface InvoiceProblem {
