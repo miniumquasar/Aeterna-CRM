@@ -1,15 +1,39 @@
 /**
- * The app's menu (plain data) and the offline spelling checker.
+ * The app's menu (plain data), how its actions reach the screens, and the
+ * offline spelling checker.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { MenuItemConstructorOptions } from 'electron'
 import { DOWNLOAD_PAGE, PRODUCT_NAME, SUPPORT_EMAIL } from '@shared/product'
 import { SUPPORT_MAILTO, menuTemplate, type MenuRoute } from '@main/release/menu-template'
 import { DICTIONARY_FILE, OFFLINE_DOWNLOAD_URL, dictionaryPlan, installDictionary, installOfflineSpellCheck, type SpellCheckSession } from '@main/release/spellcheck'
 import { isAllowedExternalUrl } from '@main/app/external-links'
+import { installAppMenu } from '@main/app/menu'
+import { tapEvents } from '@main/events'
+
+/** A stand-in main window and menu: installAppMenu hands its template to Menu. */
+const fake = vi.hoisted(() => ({
+  template: [] as MenuItemConstructorOptions[],
+  calls: [] as string[],
+  window: {
+    isDestroyed: () => false,
+    show: () => fake.calls.push('show'),
+    webContents: {
+      getURL: () => 'app://aeterna/index.html',
+      focus: () => fake.calls.push('focus'),
+      executeJavaScript: () => fake.calls.push('executeJavaScript'),
+      sendInputEvent: () => fake.calls.push('sendInputEvent')
+    }
+  }
+}))
+vi.mock('electron', () => ({
+  BrowserWindow: { getFocusedWindow: () => fake.window, getAllWindows: () => [fake.window] },
+  Menu: { buildFromTemplate: (t: MenuItemConstructorOptions[]) => ((fake.template = t), t), setApplicationMenu: () => undefined }
+}))
+vi.mock('@main/app/window', () => ({ isAppUrl: () => true, openExternalIfAllowed: () => undefined }))
 
 /** Every menu item, depth first. */
 function items(menu: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
@@ -55,6 +79,31 @@ describe('the app’s menu', () => {
   it('opens only places on the app’s allow-list', () => {
     expect(isAllowedExternalUrl(SUPPORT_MAILTO)).toBe(true)
     expect(isAllowedExternalUrl(DOWNLOAD_PAGE)).toBe(true)
+  })
+})
+
+describe('the menu’s actions reach the screens as typed events', () => {
+  it('sends menu.goTo and menu.openGoTo, and never runs script in the page or fakes a key press', () => {
+    installAppMenu(true)
+    const seen: Array<[string, unknown]> = []
+    const stop = tapEvents((event, payload) => seen.push([event, payload]))
+    const click = (label: string): void => {
+      const item = items(fake.template).find((i) => i.label === label)
+      expect(item, label).toBeDefined()
+      ;(item?.click as unknown as () => void)()
+    }
+    try {
+      click('Settings')
+      click(`About ${PRODUCT_NAME}`)
+      click('Go to…')
+    } finally {
+      stop()
+    }
+    expect(seen.map(([event]) => event)).toEqual(['menu.goTo', 'menu.goTo', 'menu.openGoTo'])
+    expect(seen[0][1]).toEqual({ route: 'settings' })
+    expect(seen[1][1]).toEqual({ route: 'about' })
+    expect(typeof (seen[2][1] as { at: unknown }).at).toBe('string')
+    expect(fake.calls).toEqual(['show', 'show', 'show', 'focus'])
   })
 })
 

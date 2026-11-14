@@ -29,6 +29,13 @@ export interface ApiEvents {
   'licence.reminderOpened': { at: string }
   // ── end licence ───────────────────────────────────────────────────────────
 
+  // ── menu (release domain) ─────────────────────────────────────────────────
+  /** A menu item asked for a screen (About and help, Settings): the shell opens it. */
+  'menu.goTo': { route: 'about' | 'settings' }
+  /** The menu's Go to… item was chosen: the shell opens the command palette. */
+  'menu.openGoTo': { at: string }
+  // ── end menu ──────────────────────────────────────────────────────────────
+
   // ── backup ────────────────────────────────────────────────────────────────
   /** A backup, test, restore or tidy moved on (null when it ended): Settings → Backups shows its progress. */
   'backup.progressed': { activity: 'backup' | 'test' | 'restore' | 'tidy'; stage: string; done: number; total: number } | null
@@ -109,6 +116,11 @@ const EVENT_NAMES = {
   'licence.changed': true,
   'licence.reminderOpened': true,
   // ── end licence ──
+
+  // ── menu ──
+  'menu.goTo': true,
+  'menu.openGoTo': true,
+  // ── end menu ──
 
   // ── backup ──
   'backup.progressed': true,

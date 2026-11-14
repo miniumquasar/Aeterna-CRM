@@ -3,10 +3,12 @@
  * floating over it — the sidebar and the main panel with the banners and
  * the current screen — with Go to… on Ctrl+K and back / forward on
  * Alt+← / Alt+→ and the mouse's side buttons. The main panel carries the
- * pointer highlight (Full effects only).
+ * pointer highlight (Full effects only). The application menu's typed
+ * events (menu.goTo, menu.openGoTo) open a screen or Go to….
  */
 import { Suspense, useEffect, useRef, useState } from 'react'
 import type { Actor } from '@shared/domain/roles'
+import { useApiEvent } from '../../lib/api'
 import { useHotkey } from '../../lib/hooks'
 import { canOpen } from '../../navigation/nav'
 import { ROUTE_BY_ID } from '../../navigation/routes'
@@ -50,6 +52,9 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
     e.preventDefault()
     setPaletteOpen((open) => !open)
   }, { mod: true })
+  // The application menu's items (src/main/app/menu.ts): open a screen, or Go to….
+  useApiEvent('menu.goTo', ({ route }) => useRouter.getState().navigate(route))
+  useApiEvent('menu.openGoTo', () => setPaletteOpen(true))
   useHotkey('ArrowLeft', (e) => {
     if (dialogOpen()) return
     e.preventDefault()
