@@ -20,18 +20,15 @@ import { formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
 import { raiseIssue, resolveIssuesNotIn } from '../../access/issues'
 import type { Db } from '../../db/connection'
+import type { ClientsRow, InvoicesRow } from '../../db/schema.generated'
 
 export const ORPHAN_CREDIT_NOTE_PREFIX = 'work:credit_note_without_invoice:'
 
 export const orphanCreditNoteKey = (creditNoteId: number): string => `${ORPHAN_CREDIT_NOTE_PREFIX}${creditNoteId}`
 
-interface OrphanRow {
-  id: number
-  number: string
-  client_id: number
-  client_name: string
-  gross_pence: number
-  invoice_date: string | null
+/** An issued credit note whose invoice has gone, with its client's name. */
+type OrphanCreditNote = Pick<InvoicesRow, 'id' | 'number' | 'client_id' | 'gross_pence' | 'invoice_date'> & {
+  client_name: ClientsRow['name']
 }
 
 export interface CreditNoteCheckResult {
@@ -53,7 +50,7 @@ export function checkCreditNotes(db: Db, now: Date): CreditNoteCheckResult {
           WHERE i.kind = 'credit_note' AND i.credits_invoice_id IS NULL AND i.status IN ('open', 'paid')
           ORDER BY i.sequence, i.id`
       )
-      .all() as OrphanRow[]
+      .all() as OrphanCreditNote[]
     const stillTrue = new Set<string>()
     let raised = 0
     for (const r of rows) {
