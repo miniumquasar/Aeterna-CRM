@@ -14,7 +14,8 @@
 import { BrowserWindow, Menu } from 'electron'
 import { log } from './logger'
 import { isAppUrl, openExternalIfAllowed } from './window'
-import { menuTemplate, type MenuRoute } from '../release/menu-template'
+import { emit as emitEvent } from '../events'
+import { menuTemplate } from '../release/menu-template'
 
 /** The app's page in the main window, if it is open. */
 function appWindow(): BrowserWindow | null {
@@ -22,27 +23,24 @@ function appWindow(): BrowserWindow | null {
   return win && !win.isDestroyed() && isAppUrl(win.webContents.getURL()) ? win : null
 }
 
-/** The routes a menu item may open, by the address the router mirrors (#/about). */
-const ROUTE_HASH: Record<MenuRoute, string> = { about: '#/about', settings: '#/settings' }
-
+/**
+ * The menu's actions reach the screens as typed events (src/shared/ipc/events.ts,
+ * menu.goTo and menu.openGoTo); the shell opens the screen or Go to… (D-08).
+ */
 export function installAppMenu(isPackaged: boolean): void {
   const template = menuTemplate(process.platform, isPackaged, {
     goTo: (route) => {
       const win = appWindow()
       if (!win) return
       win.show()
-      // The router keeps the route in the address's #hash and follows changes to it.
-      void win.webContents.executeJavaScript(`window.location.hash = ${JSON.stringify(ROUTE_HASH[route])}`, true).catch((err: unknown) => log().warn('Couldn’t open the screen from the menu.', err))
+      emitEvent('menu.goTo', { route })
     },
     openGoTo: () => {
       const win = appWindow()
       if (!win) return
       win.show()
       win.webContents.focus()
-      // The same key the screens answer (Ctrl K, ⌘K on a Mac), as if pressed.
-      const modifiers: Array<'control' | 'meta'> = process.platform === 'darwin' ? ['meta'] : ['control']
-      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'k', modifiers })
-      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'k', modifiers })
+      emitEvent('menu.openGoTo', { at: new Date().toISOString() })
     },
     openExternal: (url) => openExternalIfAllowed(url, log())
   })
