@@ -113,14 +113,9 @@ export default tseslint.config(
     // import-dictionary.ts is the data dictionary the schema tests check against
     // the migrated tables; its lookups (tableSpec, columnLabel, maskValue, …)
     // read that table and belong with it, so it is the one exception.
-    // Until P2.40a and P2.40b move them, analytics.ts (riskBandFor) and
-    // insights.ts (notificationGroup) are left out too; each of those tasks
-    // removes its file from this list.
-    ignores: [
-      'src/shared/contracts/import-dictionary.ts',
-      'src/shared/contracts/analytics.ts',
-      'src/shared/contracts/insights.ts'
-    ],
+    // Until P2.40b moves it, insights.ts (notificationGroup) is left out too;
+    // that task removes it from this list.
+    ignores: ['src/shared/contracts/import-dictionary.ts', 'src/shared/contracts/insights.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
