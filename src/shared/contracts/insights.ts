@@ -43,28 +43,8 @@ export const NOTIFICATION_GROUP_LABELS: Record<NotificationGroup, string> = {
   other: 'Other'
 }
 
-/** Which group a kind falls in: 'deadlines.overdue' → deadlines, 'backup.failed' → practice. */
-export function notificationGroup(kind: string): NotificationGroup {
-  const area = kind.split('.')[0]
-  switch (area) {
-    case 'deadlines':
-      return 'deadlines'
-    case 'tasks':
-      return 'tasks'
-    case 'comms':
-      return 'followUps'
-    case 'aml':
-      return 'aml'
-    case 'backup':
-    case 'licence':
-    case 'system':
-      return 'practice'
-    case 'people':
-      return 'people'
-    default:
-      return 'other'
-  }
-}
+/** Which group a kind falls in (notificationGroup). */
+export * from '../domain/notifications'
 
 export interface AppNotification {
   id: number

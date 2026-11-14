@@ -281,7 +281,29 @@ Pure functions, used by main (truth) and renderer (instant feedback), fully unit
 `references.ts` (UTR, NINO, VAT, company number with every prefix, PAYE, Accounts Office,
 CIS, EORI…: format and check-digit checks returning a note, never refusing), `client-status.ts`
 (current versus "no longer clients": Former client, Ceased, Dissolved, or dissolved at
-Companies House), `deadlines.ts` (statutory due-date rules).
+Companies House), `deadlines.ts` (statutory due-date rules), `clients.ts` (client types,
+services and fees, register choices, tax years and year ends, field checks; re-exported by
+`contracts/clients.ts`), `aml.ts` (AML check kinds, risk levels and review dates, outcomes,
+retention, a client's AML standing, data issue statuses and sources, the audit log's words;
+re-exported by `contracts/aml.ts`), `auth.ts` (how a refused sign-in is named, the firm's
+fields and reference checks, setup steps, password and username rules, idle and lockout
+choices, second-factor and invitation codes, role descriptions; re-exported by
+`contracts/auth.ts`), `comms.ts` (communication channels, directions and statuses, follow-up
+states, limits, merge fields and filling them, template keys and the built-in templates, the
+WhatsApp number rule, email methods, conversation filters, document categories; re-exported by
+`contracts/comms.ts`), `work.ts` (task statuses, priorities and groups and when a task is due,
+list limits, work-in-progress kinds and views, reading and writing time, invoice kinds,
+statuses, VAT rates, standings and filters, receipt methods, billing limits, invoice numbers
+and the prefix rule; re-exported by `contracts/work.ts`), `companies-house.ts` (the Companies
+House streams and the kinds of change the watch notices, company numbers, red-flag statuses, the
+words for company types, officer roles, PSC kinds and natures of control, the fields an update
+from the register can change; re-exported by `contracts/integrations.ts`), `recovery.ts` (the daily
+backup's time and its half-hour choices, the recovery sheet's codec: its alphabet, groups and
+check characters, reading a typed key back and naming the group with a slip, fingerprints;
+re-exported by `contracts/backup.ts`), `licence-keys.ts` (a licence key's alphabet and lengths,
+reading typed key text, its groups of 8, the shape of a key box and the sentence for one that
+can't hold a whole key, a key found in pasted text, day counts and whose licence this is, file
+names that carry the licence holder's name; re-exported by `contracts/licence.ts`).
 
 ## Renderer
 

@@ -329,11 +329,13 @@ Pattern: a service that needs Electron (dialogs, `shell`, `net`, `BrowserWindow`
 
 | Folder | What belongs there |
 |---|---|
-| `contracts/<domain>.ts` | Each domain's channel types and flags table, shared constants (for example `MIN_PASSWORD_LENGTH`) |
+| `contracts/<domain>.ts` | Each domain's channel types and flags table, shared constants (for example `MIN_PASSWORD_LENGTH`), label maps and `is…` type guards. Nothing that computes a business value: that lives in `domain/`, and a contract may re-export it until P3.173 removes the re-exports. |
 | `domain/` | Pure logic: `money.ts`, `dates.ts`, `deadlines.ts`, `references.ts`, `reference-types.ts`, `client-status.ts`, `roles.ts` |
 | `ipc/` | `result.ts`, `spec.ts`, `contract.ts`, `events.ts`, `bridge.ts`, `transport.ts` |
 | `theme/` | `palettes.ts`, `variables.ts`, `colour.ts`, `appearance.ts` (data; see `docs/design/PALETTES.md` and `03_UI_Spec`) |
 | `product.ts` | Product facts (name, app ID, vendor, support, locale) |
+
+**Rule: no logic in contracts (current, lint error since P2.40).** `eslint.config.mjs` refuses, in `src/shared/contracts/**`, an exported function declaration or an exported arrow-function or function-expression constant whose name doesn't match `^is[A-Z]` (`no-restricted-syntax`); re-exports (`export * from`, `export { … } from`) are allowed. The one exception is `contracts/import-dictionary.ts`, the data dictionary the schema tests check against the migrated tables, whose lookups (`tableSpec`, `columnLabel`, `maskValue`, …) read that table and stay with it. The two functions the rule found when it landed moved out with it: `riskBandFor` into `domain/risk.ts` (P2.40a) and `notificationGroup` into `domain/notifications.ts` (P2.40b).
 
 ### 4.6 Dependency direction rules
 
@@ -824,7 +826,7 @@ The same list is in code, `EGRESS` in `src/main/app/egress.ts` (P2.7): one entry
 | `https://test-www.tax.service.gov.uk/oauth/authorize` (sandbox), `https://www.tax.service.gov.uk/oauth/authorize` (production) | Handed to the OS (the system browser); HMRC's sign-in pages are never automated | `integrations/hmrc/config.ts` (P8.1), `integrations/hmrc/platform.ts` (`HmrcPlatform.openBrowser`, which opens only these two URLs and a checked payment redirect, P8.2) | Connecting to HMRC with the agent services account | PKCE S256 and `state`; the client secret is never sent to `/authorize` | n/a | n/a |
 | `https://tax.gov.uk/payments/start/` (sandbox and production) | Handed to the OS (the system browser) | `integrations/hmrc/platform.ts` (`mayOpenInBrowser`, `PAYMENT_PAGE`, P8.47a; registered by P8.47b) | **Pay now**: the `redirectURL` an Initiate payment 1.0 journey returns (HMRC's OpenAPI file 1.0.3 names this one page for both environments; read 9 November 2026). Exactly the host `tax.gov.uk`, no subdomains | None; the page address is never stored | n/a | n/a |
 | `http://localhost:8095/hmrc-callback` (ports 8095–8099), served on `127.0.0.1` and `[::1]` (**inbound**, loopback) | One-shot HTTP listener for HMRC's OAuth redirect; 8096–8099 tried in order only if the owner registers them with HMRC (A3) | `integrations/hmrc/config.ts` (the redirect URI, P8.1), `integrations/hmrc/oauth/loopback.ts` (`openHmrcLoopback`, P8.3; PKCE S256 and `state` in `oauth/pkce.ts`) | During an HMRC sign-in only | `state` checked in constant time; only `GET /hmrc-callback`; `error=access_denied` handled; a port is busy when another program holds `127.0.0.1` or `::1` | closes at the first answer that settles the sign-in, or after 10 minutes | n/a |
-| `mailto:` / `https://wa.me/<number>?text=…` | Handed to the OS (`shell.openExternal`) | `records/comms/platform.ts:55-59`, `whatsapp.ts`; the link built in `shared/contracts/comms.ts:432`; allowed by `app/external-links.ts` (§9.11) | Mail-app and WhatsApp messages | None | n/a | n/a |
+| `mailto:` / `https://wa.me/<number>?text=…` | Handed to the OS (`shell.openExternal`) | `records/comms/platform.ts:55-59`, `whatsapp.ts`; the link built in `shared/domain/comms.ts:457`; allowed by `app/external-links.ts` (§9.11) | Mail-app and WhatsApp messages | None | n/a | n/a |
 | `http://127.0.0.1:9/dictionaries/` | Chromium's dictionary download, pointed at the discard port | `release/spellcheck.ts:27` | Never succeeds, by design | — | — | — |
 | `https://gov.uk`, `https://ollama.com`, `https://bitopi.co.uk` and their subdomains | Handed to the OS (the browser), through the allow-list (§9.11) | `app/external-links.ts:7`, `app/window.ts:99-105`; the download page `shared/product.ts:17` | A link the person follows (HMRC and Companies House pages, the assistant's installer); Help → Download page (`release/menu-template.ts:92`) | None | n/a | n/a |
 
