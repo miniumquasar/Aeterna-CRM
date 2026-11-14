@@ -17,7 +17,7 @@
  *   9. Background jobs.
  */
 import { dirname, join } from 'node:path'
-import { app, dialog, ipcMain, nativeTheme, net, protocol, session } from 'electron'
+import { app, dialog, ipcMain, nativeTheme, protocol, session } from 'electron'
 import { APP_ID } from '@shared/product'
 import { createFileLogger, log, setAppLogger } from './app/logger'
 import { describeLease, holdLease, thisComputer, type HeldLease, type LeaseReading } from './app/lease'
@@ -27,7 +27,7 @@ import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDa
 import { setRuntimeInfo } from './app/runtime'
 import { installAppMenu } from './app/menu'
 import { installOfflineSpellCheck } from './release/spellcheck'
-import { answerAppScheme, APP_SCHEME, createMainWindow, getMainWindow, isAppUrl } from './app/window'
+import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
 import { applyPendingRestore, recoverDatabaseKey } from './backup/startup'
 import { closeDb, getDb, setDb } from './db/connection'
 import { migrate } from './db/migrate'
@@ -84,7 +84,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standa
 /** Answers the app scheme with files from the renderer folder only, each with the page's CSP header; anything else is refused (404). */
 function serveAppScheme(rendererDir: string): void {
   protocol.handle(APP_SCHEME, (request) =>
-    answerAppScheme(rendererDir, request.url, (fileUrl) => net.fetch(fileUrl), (url) => {
+    answerAppScheme(rendererDir, request.url, fetchPageFile, (url) => {
       log().warn(`Refused a request for ${url}: it isn’t a file of the app’s own page.`)
     })
   )

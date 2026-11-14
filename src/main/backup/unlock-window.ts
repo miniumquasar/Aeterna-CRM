@@ -16,12 +16,12 @@ import { fail, ok, type Result } from '@shared/ipc/result'
 import { INVOKE_CHANNEL } from '@shared/ipc/transport'
 import { PRODUCT_NAME } from '@shared/product'
 import type { UnlockStatus } from '@shared/contracts/backup'
-import { answerAppScheme, APP_PAGE_URL, APP_SCHEME } from '../app/window'
+import { answerAppScheme, APP_PAGE_URL, APP_SCHEME, fetchPageFile } from '../app/window'
 import type { KeyRecovery } from './startup'
 import { UnlockRefused, unlockWithSheet } from './unlock'
 
 export async function openUnlockWindow(ctx: KeyRecovery): Promise<string | null> {
-  const { BrowserWindow, ipcMain, app, net, protocol } = await import('electron')
+  const { BrowserWindow, ipcMain, app, protocol } = await import('electron')
   return new Promise<string | null>((resolve) => {
     let settled = false
     // The built page comes from the app scheme; the dev server serves itself.
@@ -30,7 +30,7 @@ export async function openUnlockWindow(ctx: KeyRecovery): Promise<string | null>
       const rendererDir = dirname(ctx.window.rendererFile)
       // Each answer carries the page's CSP header, as the main window's handler does (P2.43).
       protocol.handle(APP_SCHEME, (request) =>
-        answerAppScheme(rendererDir, request.url, (fileUrl) => net.fetch(fileUrl), (url) => {
+        answerAppScheme(rendererDir, request.url, fetchPageFile, (url) => {
           ctx.log.warn(`Refused a request for ${url}: it isn’t a file of the app’s own page.`)
         })
       )

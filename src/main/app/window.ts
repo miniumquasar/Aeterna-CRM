@@ -21,7 +21,7 @@
  * to the PC's crash reports at once; if it is still stuck ten seconds later
  * the person is asked whether to wait or reload (watchForHang).
  */
-import { BrowserWindow, dialog, shell } from 'electron'
+import { BrowserWindow, dialog, net, shell } from 'electron'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PRODUCT_NAME } from '@shared/product'
@@ -115,15 +115,26 @@ export function withContentSecurityPolicy(res: Response): Response {
 }
 
 /**
+ * Reads one of the page's own files (a file:// URL resolveAppFile allowed)
+ * with Electron's net.fetch, which gives it its content type. It reaches no
+ * host; it lives here, in a module the egress register already lists
+ * (04_TRD.md §10.1), so the scheme's handlers in index.ts and
+ * unlock-window.ts make no network call of their own.
+ */
+export function fetchPageFile(fileUrl: string): Promise<Response> {
+  return net.fetch(fileUrl)
+}
+
+/**
  * The answer to an app-scheme request: the file resolveAppFile allows,
- * fetched with `fetchFile` (Electron's net.fetch), or 404 when it is refused
- * or can't be read. Every answer, a 404 included, carries the page's
+ * fetched with `fetchFile` (fetchPageFile by default), or 404 when it is
+ * refused or can't be read. Every answer, a 404 included, carries the page's
  * Content-Security-Policy header.
  */
 export async function answerAppScheme(
   rendererDir: string,
   requestUrl: string,
-  fetchFile: (fileUrl: string) => Promise<Response>,
+  fetchFile: (fileUrl: string) => Promise<Response> = fetchPageFile,
   onRefused?: (requestUrl: string) => void
 ): Promise<Response> {
   const notFound = (): Response => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
