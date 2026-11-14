@@ -708,7 +708,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-05 | Compliance | Go to… deadline results open the client file's Deadlines tab; there is no per-deadline route | Verified: `screens/compliance/searchProvider.ts:53` |
 | KL-06 | Work | Owed by client and the client Work tab tables scroll horizontally at 1440 px | Reported |
 | KL-07 | Work | Credit notes are deliberately simple; no per-practice invoice template or logo | Reported |
-| KL-08 | Work | Credit notes whose invoice was deleted by an older version lost their link (`ON DELETE SET NULL`) and count as money on account; the original invoice isn't recorded | Foreign key verified (`invoices.credits_invoice_id` → `invoices`, `ON DELETE SET NULL`, `0601_work.ts:78`); behaviour reported |
+| KL-08 | Work | Credit notes whose invoice was deleted by an older version lost their link (`ON DELETE SET NULL`) and count as money on account; the original invoice isn't recorded | Foreign key verified (`invoices.credits_invoice_id` → `invoices`, `ON DELETE SET NULL`, `0601_work.ts:78`); behaviour reported. A daily check raises a data issue for each issued one, so a partner can review it (`work.creditNotes`, P2.30) |
 | KL-09 | Work | An older database whose next invoice number had been raised reports "highest used or set aside" as that value minus 1 (safe side) | Reported |
 | KL-10 | AML | The AML list is computed over every visible client in memory: fine for thousands, not tens of thousands | Reported |
 | KL-11 | AML | No notification for an expiring ID document | Reported |

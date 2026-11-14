@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { registeredJobs } from '@main/jobs'
 import { matches, words } from '@main/records/work/common'
+import { checkCreditNotes, orphanCreditNoteKey } from '@main/records/work/credit-note-check'
 import { INVOICE_FILTERS, INVOICE_STANDINGS, type InvoiceFilter, type InvoiceListQuery, type InvoiceRow, type InvoiceStanding, type ReceiptListQuery, type ReceiptRow } from '@shared/contracts/work'
 import { TODAY, manager, partner, practice, resetPlatform, staff, fakePlatform, type Practice } from './helpers'
 
@@ -43,6 +45,8 @@ function receiptsInJs(all: ReceiptRow[], search: string): { ids: number[]; total
   const rows = all.filter((r) => matches([r.client.name, r.client.code, r.reference ?? '', r.invoice?.number ?? '', r.notes ?? ''].join(' '), query))
   return { ids: rows.map((r) => r.id), totalPence: rows.reduce((s, r) => s + r.amountPence, 0) }
 }
+
+const NOW_CHECK = new Date('2026-10-27T12:00:00Z')
 
 const line =(description: string, netPence: number, vatRate: 'standard' | 'reduced' | 'zero' | 'exempt' = 'standard'): { description: string; netPence: number; vatRate: typeof vatRate } => ({ description, netPence, vatRate })
 
@@ -290,6 +294,46 @@ describe('invoices', () => {
     // Reopening the invoice puts the credit back against it.
     await p.ok('manager', 'invoices.reopen', { id: a.id })
     expect(await p.ok('manager', 'billing.summary', undefined)).toMatchObject({ invoicedPence: 110000, creditedPence: 60000, owedPence: 50000, creditPence: 0 })
+  })
+
+  it('raises one data issue per issued credit note whose invoice an older version deleted, and nothing new when run again', async () => {
+    const issues = (): Array<{ dedupe_key: string; source: string; kind: string; status: string; title: string; detail: string; client_id: number; entity: string; entity_id: string }> =>
+      p.db.prepare("SELECT dedupe_key, source, kind, status, title, detail, client_id, entity, entity_id FROM data_issues WHERE source = 'work' ORDER BY id").all() as never
+    const a = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, lines: [line('Accounts', 60000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: a.id })
+    const cn = (await p.ok('manager', 'invoices.save', { values: { clientId: cedar, kind: 'credit_note', creditsInvoiceId: a.id, lines: [line('Raised in error', 60000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: cn.id, invoiceDate: '2026-10-01' })
+    // A credit note still against its invoice, and a draft one against nothing, raise nothing.
+    const kept = (await p.ok('manager', 'invoices.save', { values: { clientId: alder, lines: [line('Payroll', 10000, 'zero')] } })).invoice
+    await p.ok('manager', 'invoices.issue', { id: kept.id })
+    await p.ok('manager', 'invoices.issue', { id: (await p.ok('manager', 'invoices.save', { values: { clientId: alder, kind: 'credit_note', creditsInvoiceId: kept.id, lines: [line('Part', 100, 'zero')] } })).invoice.id })
+    await p.ok('manager', 'invoices.save', { values: { clientId: alder, kind: 'credit_note', lines: [line('Not yet issued', 100, 'zero')] } })
+    expect(checkCreditNotes(p.db, NOW_CHECK)).toEqual({ found: 0, raised: 0, resolved: 0 })
+    // As an older version allowed: the invoice deleted from under its credit note, so the link is cleared.
+    p.db.prepare('DELETE FROM invoices WHERE id = ?').run(a.id)
+    expect((p.db.prepare('SELECT credits_invoice_id FROM invoices WHERE id = ?').get(cn.id) as { credits_invoice_id: number | null }).credits_invoice_id).toBeNull()
+    expect(checkCreditNotes(p.db, NOW_CHECK)).toEqual({ found: 1, raised: 1, resolved: 0 })
+    expect(issues()).toEqual([
+      {
+        dedupe_key: orphanCreditNoteKey(cn.id),
+        source: 'work',
+        kind: 'credit_note_without_invoice',
+        status: 'open',
+        title: 'Credit note CN-0001 for Cedar Consulting Ltd isn’t against an invoice',
+        detail: expect.stringMatching(/^Credit note CN-0001 of 1 Oct 2026 for £600\.00 points at no invoice, so it counts as money on account\. /) as unknown as string,
+        client_id: cedar,
+        entity: 'invoice',
+        entity_id: String(cn.id)
+      }
+    ])
+    // Running again raises nothing new: the one issue is refreshed.
+    expect(checkCreditNotes(p.db, NOW_CHECK)).toEqual({ found: 1, raised: 0, resolved: 0 })
+    expect(issues()).toHaveLength(1)
+    // Once the credit note is cancelled it counts for nothing, and its issue resolves itself.
+    await p.ok('manager', 'invoices.cancel', { id: cn.id, reason: 'Its invoice is gone' })
+    expect(checkCreditNotes(p.db, NOW_CHECK)).toEqual({ found: 0, raised: 0, resolved: 1 })
+    expect(issues().map((i) => i.status)).toEqual(['resolved'])
+    expect(registeredJobs()).toContain('work.creditNotes')
   })
 
   it('checks a credit note again when it is reopened', async () => {

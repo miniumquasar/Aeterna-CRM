@@ -9,13 +9,16 @@
  * closed by them, work they did, invoices they issued, receipts they
  * recorded), so that person can't be removed while they do; and tells
  * clients that invoices, receipts and work in progress are records the
- * practice must keep.
+ * practice must keep; and starts the daily check that raises a data issue
+ * for each credit note whose invoice an older version deleted (R-16).
  */
 import { registerPersonLinkCheck } from '../auth'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
+import { intervalJob, registerJob } from '../jobs'
 import { registerClientDeleteCheck } from '../records/clients'
 import { clientWork } from '../records/work/client-work'
+import { checkCreditNotes } from '../records/work/credit-note-check'
 import { billWip, cancelInvoice, deleteInvoice, getInvoice, issueInvoice, listInvoices, markInvoicePaid, printInvoice, reopenInvoice, saveInvoice, saveInvoicePdf } from '../records/work/invoices'
 import { listenToClients } from '../records/work/listeners'
 import { allClientReceivables, receivablesSummary, unbilledWip } from '../records/work/receivables'
@@ -31,8 +34,17 @@ const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${o
 const idOf = (req: unknown, label: string): number => requiredId(record(req).id, 'id', label)
 const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
 
+/** The daily look for credit notes against nothing (R-16): soon after start, then once a day. */
+export const CREDIT_NOTE_CHECK = { name: 'work.creditNotes', firstRunAfterMs: 150_000, everyMs: 24 * 60 * 60_000 } as const
+
 export function registerWorkHandlers(): void {
   listenToClients()
+  registerJob(
+    intervalJob(CREDIT_NOTE_CHECK.name, CREDIT_NOTE_CHECK, (ctx) => {
+      const r = checkCreditNotes(ctx.db, ctx.now())
+      if (r.raised || r.resolved) ctx.log.info(`Credit notes against no invoice: ${r.found} found, ${r.raised} newly raised, ${r.resolved} resolved.`)
+    })
+  )
 
   registerPersonLinkCheck({
     id: 'work.tasks',
