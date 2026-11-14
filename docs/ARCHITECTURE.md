@@ -297,7 +297,10 @@ statuses, VAT rates, standings and filters, receipt methods, billing limits, inv
 and the prefix rule; re-exported by `contracts/work.ts`), `companies-house.ts` (the Companies
 House streams and the kinds of change the watch notices, company numbers, red-flag statuses, the
 words for company types, officer roles, PSC kinds and natures of control, the fields an update
-from the register can change; re-exported by `contracts/integrations.ts`).
+from the register can change; re-exported by `contracts/integrations.ts`), `recovery.ts` (the daily
+backup's time and its half-hour choices, the recovery sheet's codec: its alphabet, groups and
+check characters, reading a typed key back and naming the group with a slip, fingerprints;
+re-exported by `contracts/backup.ts`).
 
 ## Renderer
 
