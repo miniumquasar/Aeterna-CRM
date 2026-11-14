@@ -1,11 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { recordChange, SYSTEM_ACTOR } from '@main/access/audit'
 import { setBackupPlatform, type BackupPlatform } from '@main/backup/platform'
 import { changesOf, londonDayEnd, londonDayStart } from '@main/records/aml/audit-log'
 import { csvCell } from '@main/records/aml/csv'
+import { writeStreamAtomic } from '@main/system/atomic-write'
 import { practice, staff, verifiedCheck, type Practice } from './helpers'
 
 const fakePlatform = (savePath: string | null): BackupPlatform => ({
@@ -126,6 +127,80 @@ describe('the audit log', () => {
     const q = practice({ readOnly: true })
     setBackupPlatform(fakePlatform(join(dir, 'ro.csv')))
     expect((await q.ok('partner', 'audit.exportCsv', {})).saved).toBe(true)
+  })
+
+  it('writes a long export page by page, every entry once, newest first, with the file private to the account', async () => {
+    const at = new Date('2026-10-27T12:00:00Z')
+    p.db.transaction(() => {
+      for (let i = 0; i < 4500; i++) recordChange(p.db, { ...SYSTEM_ACTOR, name: 'Bulk' }, { action: 'deadlines.recheck', entity: 'deadline', summary: `Entry ${i}` }, at)
+    })()
+    const path = join(dir, 'long.csv')
+    setBackupPlatform(fakePlatform(path))
+    const total = (await p.ok('manager', 'audit.list', {})).total
+    const r = await p.ok('manager', 'audit.exportCsv', {})
+    expect(r.entries).toBe(total)
+    const text = readFileSync(path, 'utf8')
+    expect(text.endsWith('\r\n')).toBe(true)
+    const ids = text.slice(1).trimEnd().split('\r\n').slice(1).map((l) => Number(l.split(',')[0]))
+    expect(ids).toHaveLength(total)
+    expect(ids.every((id, i) => i === 0 || id < ids[i - 1])).toBe(true)
+    if (process.platform !== 'win32') expect(statSync(path).mode & 0o777).toBe(0o600)
+    expect(readdirSync(dir)).toEqual(['long.csv'])
+  })
+
+  it('leaves nothing at the chosen name when the export fails part way, and keeps a file already there', async () => {
+    const at = new Date('2026-10-27T12:00:00Z')
+    p.db.transaction(() => {
+      for (let i = 0; i < 2100; i++) recordChange(p.db, { ...SYSTEM_ACTOR, name: 'Bulk' }, { action: 'deadlines.recheck', entity: 'deadline', summary: `Entry ${i}` }, at)
+    })()
+    const fresh = join(dir, 'fresh.csv')
+    const kept = join(dir, 'kept.csv')
+    writeFileSync(kept, 'earlier export')
+    const prepare = p.db.prepare.bind(p.db)
+    const spy = vi.spyOn(p.db, 'prepare').mockImplementation(((sql: string) => {
+      const stmt = prepare(sql)
+      if (!sql.includes('FROM audit_log a') || !sql.includes('a.id < ?')) return stmt
+      let pages = 0
+      return new Proxy(stmt, {
+        get(target, key) {
+          if (key !== 'all') return Reflect.get(target, key)
+          return (...args: unknown[]) => {
+            if (++pages > 1) throw new Error('disk went away')
+            return target.all(...args)
+          }
+        }
+      })
+    }) as typeof p.db.prepare)
+    try {
+      for (const path of [fresh, kept]) {
+        setBackupPlatform(fakePlatform(path))
+        await expect(p.ok('manager', 'audit.exportCsv', {})).rejects.toThrow()
+      }
+    } finally {
+      spy.mockRestore()
+    }
+    expect(existsSync(fresh)).toBe(false)
+    expect(readFileSync(kept, 'utf8')).toBe('earlier export')
+    expect(readdirSync(dir)).toEqual(['kept.csv'])
+    expect(p.audit('audit.exportCsv')).toHaveLength(0)
+  })
+
+  it('streams a file into place only once it is written in full', () => {
+    const path = join(dir, 'stream.txt')
+    writeStreamAtomic(path, (write) => {
+      write('one,')
+      write(Buffer.from('two'))
+      expect(existsSync(path)).toBe(false)
+    })
+    expect(readFileSync(path, 'utf8')).toBe('one,two')
+    expect(() =>
+      writeStreamAtomic(path, (write) => {
+        write('half')
+        throw new Error('stopped')
+      })
+    ).toThrow('stopped')
+    expect(readFileSync(path, 'utf8')).toBe('one,two')
+    expect(readdirSync(dir)).toEqual(['stream.txt'])
   })
 
   it('reads changes, UK day bounds and CSV cells the way Excel needs', () => {

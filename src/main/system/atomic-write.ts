@@ -3,6 +3,7 @@
  * never leaves half of one, for any domain:
  *
  *   writeFileAtomic(path, text)     temp file beside it, flushed, then renamed over it
+ *   writeStreamAtomic(path, fill)   the same, written piece by piece as `fill` produces it
  *   renameWithRetry(from, to)       a rename that waits out Windows' brief locks
  *   removeWithRetry(path)           the same for removing a file or folder
  *
@@ -57,12 +58,24 @@ export function removeWithRetry(path: string, attempts = ATTEMPTS): void {
  * never part of either.
  */
 export function writeFileAtomic(path: string, data: string | Buffer, options: { mode?: number } = {}): void {
+  writeStreamAtomic(path, (write) => write(data), options)
+}
+
+/**
+ * Like writeFileAtomic, but the content is written as `fill` produces it, so
+ * a large file never has to be held in memory: each `write(chunk)` goes
+ * straight to the temporary file. If `fill` throws, the temporary file is
+ * removed and nothing appears at `path`.
+ */
+export function writeStreamAtomic(path: string, fill: (write: (chunk: string | Buffer) => void) => void, options: { mode?: number } = {}): void {
   const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
   const fd = openSync(temp, 'wx', options.mode ?? 0o600)
   try {
-    const buf = typeof data === 'string' ? Buffer.from(data, 'utf8') : data
-    let written = 0
-    while (written < buf.length) written += writeSync(fd, buf, written, buf.length - written)
+    fill((chunk) => {
+      const buf = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk
+      let written = 0
+      while (written < buf.length) written += writeSync(fd, buf, written, buf.length - written)
+    })
     fsyncSync(fd)
   } catch (err) {
     closeSync(fd)

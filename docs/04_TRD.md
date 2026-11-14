@@ -537,7 +537,8 @@ The detailed schema is `05_Schema`. Technical requirements:
 | Pre-upgrade copy | When migrations are pending, start-up step 3 copies the database (checkpoint, then copy, encrypted) to `aeterna-pre-upgrade-YYYYMMDD-HHMMSS.db` (UTC) in the data folder before the first migration, and names it in the start-up log; with nothing pending no copy is made; if the copy fails, start-up stops with a plain message and no migration runs. Retention: the three newest copies are kept, older ones deleted (P1.22, R-03) | `src/main/startup/database.ts` (`copyBeforeMigrations`), `src/main/backup/database-copy.ts` (`snapshotDatabase`) |
 | Ranges | `0001` core … `1100` insights (to 1149), **`1150` analytics (to 1199)**, `1200` integrations (`docs/ARCHITECTURE.md` omits the 1150 range) | `src/main/db/migrations/index.ts:30-45` |
 | Money, dates, booleans | Integer pence `*_pence`; dates as `TEXT`; booleans as 0/1 | `docs/ARCHITECTURE.md`, Database |
-| Atomic file writes | Temp file opened `wx` with mode `0o600`, then renamed | `src/main/system/atomic-write.ts:59-61` |
+| Atomic file writes | Temp file opened `wx` with mode `0o600`, then renamed; `writeStreamAtomic` writes the temp file piece by piece and removes it if writing fails, so nothing appears at the target | `src/main/system/atomic-write.ts` (`writeFileAtomic`, `writeStreamAtomic`) |
+| Large CSV exports | The audit log CSV (`audit.exportCsv`) reads 2,000 rows a time and writes each page to the temp file as it is read (`writeStreamAtomic`), so the whole log is never held in memory (P2.29, R-12). The risk CSV (`risk.exportCsv`) is left writing in one piece: it saves a report already built in memory for the screen, one row per client, so streaming would save nothing | `src/main/records/aml/audit-log.ts` (`exportAuditCsv`), `src/main/ipc/analytics.ts` |
 
 ---
 

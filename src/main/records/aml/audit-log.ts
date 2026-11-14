@@ -31,7 +31,7 @@ import type { Db } from '../../db/connection'
 import { invalid } from '../../ipc/errors'
 import { optionalDate, optionalText, record, requiredId } from '../../ipc/input'
 import { licensedFileName } from '../../licence/gate'
-import { writeFileAtomic } from '../../system/atomic-write'
+import { writeStreamAtomic } from '../../system/atomic-write'
 import { CSV_BOM, csvLine } from './csv'
 
 const DEFAULT_LIMIT = 100
@@ -262,6 +262,9 @@ export function checkAuditChain(db: Db, actor: Actor, now: Date): AuditChainRepo
 
 // ── CSV export ──────────────────────────────────────────────────────────────
 
+/** Rows read, and written to the file, at a time by the CSV export. */
+const EXPORT_PAGE = 2000
+
 export const CSV_HEADER = ['Entry', 'When (UTC)', 'When (UK)', 'Who', 'Action', 'Kind of record', 'Record', 'Client code', 'Client', 'Summary', 'Fields changed', 'Before', 'After'] as const
 
 export function csvRowFor(e: AuditEntry): unknown[] {
@@ -285,8 +288,8 @@ export function csvRowFor(e: AuditEntry): unknown[] {
 
 /**
  * Every entry the filters match, newest first, as CSV where the person
- * chooses; written in full beside the chosen name and then put in place,
- * so a failure never leaves half a file. The export is recorded in the log.
+ * chooses; written page by page beside the chosen name and then put in
+ * place, so a failure never leaves half a file. The export is recorded in the log.
  */
 export async function exportAuditCsv(db: Db, actor: Actor, req: AuditQuery | undefined, platform: BackupPlatform, now: Date): Promise<AuditExportResult> {
   requireRole(actor, 'manager', 'export the audit log')
@@ -300,19 +303,26 @@ export async function exportAuditCsv(db: Db, actor: Actor, req: AuditQuery | und
   const w = whereFor(q)
   const client = clientLookup(db)
   const page = db.prepare(`SELECT ${COLUMNS} FROM audit_log a${w.sql ? `${w.sql} AND` : ' WHERE'} a.id < ? ORDER BY a.id DESC LIMIT ?`)
-  const lines: string[] = [csvLine(CSV_HEADER)]
-  let before = Number.MAX_SAFE_INTEGER
-  let entries = 0
-  for (;;) {
-    const rows = page.all(...w.params, before, 2000) as AuditDbRow[]
-    if (!rows.length) break
-    for (const r of rows) lines.push(csvLine(csvRowFor(toEntry(r, client))))
-    entries += rows.length
-    before = rows[rows.length - 1].id
-    if (rows.length < 2000) break
-  }
   const target = path.toLowerCase().endsWith('.csv') ? path : `${path}.csv`
-  writeFileAtomic(target, `${CSV_BOM}${lines.join('\r\n')}\r\n`, { mode: 0o600 })
+  let entries = 0
+  // Each page goes to the temporary file as it is read; the file is put in
+  // place only once every page is written.
+  writeStreamAtomic(
+    target,
+    (write) => {
+      write(`${CSV_BOM}${csvLine(CSV_HEADER)}\r\n`)
+      let before = Number.MAX_SAFE_INTEGER
+      for (;;) {
+        const rows = page.all(...w.params, before, EXPORT_PAGE) as AuditDbRow[]
+        if (!rows.length) break
+        write(rows.map((r) => `${csvLine(csvRowFor(toEntry(r, client)))}\r\n`).join(''))
+        entries += rows.length
+        before = rows[rows.length - 1].id
+        if (rows.length < EXPORT_PAGE) break
+      }
+    },
+    { mode: 0o600 }
+  )
   const filters = Object.fromEntries(Object.entries({ from: q.from, to: q.to, actor: q.actor, action: q.action, entity: q.entity, clientId: q.clientId, search: q.search }).filter(([, v]) => v !== null))
   recordChange(
     db,
