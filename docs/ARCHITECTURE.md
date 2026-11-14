@@ -288,7 +288,10 @@ retention, a client's AML standing, data issue statuses and sources, the audit l
 re-exported by `contracts/aml.ts`), `auth.ts` (how a refused sign-in is named, the firm's
 fields and reference checks, setup steps, password and username rules, idle and lockout
 choices, second-factor and invitation codes, role descriptions; re-exported by
-`contracts/auth.ts`).
+`contracts/auth.ts`), `comms.ts` (communication channels, directions and statuses, follow-up
+states, limits, merge fields and filling them, template keys and the built-in templates, the
+WhatsApp number rule, email methods, conversation filters, document categories; re-exported by
+`contracts/comms.ts`).
 
 ## Renderer
 
