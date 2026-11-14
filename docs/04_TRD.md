@@ -745,13 +745,13 @@ Set in `electron-builder.yml` (`electronFuses`) and read back from the pass 19 p
 | `enableCookieEncryption` | `false` (the app keeps no cookies) | false | current |
 | `resetAdHocDarwinSignature` | `true` (macOS only) | n/a | current |
 | `loadBrowserProcessSpecificV8Snapshot` | not set | false | current (default) |
-| `grantFileProtocolExtraPrivileges` | **not set** | **true** | **gap, GAP-TRD-12** |
+| `grantFileProtocolExtraPrivileges` | `false` (since P2.44; the renderer is served from `aeterna://app/`, P2.41) | false (read back from a `npm run dist:win:linux` build on 14 Nov 2026; `scripts/release/fuses.mjs` fails a binary where it is on) | current |
 | A ninth fuse byte, unnamed in `scripts/release/fuses.mjs` (printed as `fuse8`) | not set | true | **unverified**: the script's `FUSE_NAMES` lists eight names, so what this fuse controls is not established here |
 
 - `asar: true`. `asarUnpack` covers `**/*.{node,dll,dylib,so}` and the whole `better-sqlite3-multiple-ciphers` package.
 - `scripts/release/asar-tamper-check.mjs` proves an edited `app.asar` refuses to start (run by the Windows CI job and by hand, `docs/RELEASING.md` §3).
 
-**GAP-TRD-12.** The app is served from `file://` (`win.loadFile`, `window.ts:188`), and the `grantFileProtocolExtraPrivileges` fuse is left on. **Target:** serve the renderer from a privileged custom scheme (`protocol.handle`), turn that fuse off, and send the CSP as a response header (which also serves GAP-TRD-11).
+**GAP-TRD-12.** The app is served from `file://` (`win.loadFile`, `window.ts:188`), and the `grantFileProtocolExtraPrivileges` fuse is left on (turned off by P2.44). **Target:** serve the renderer from a privileged custom scheme (`protocol.handle`), turn that fuse off, and send the CSP as a response header (which also serves GAP-TRD-11).
 
 ### 9.10 Web-centric standards mapped honestly
 

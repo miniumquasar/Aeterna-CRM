@@ -36,7 +36,10 @@ export const EXPECTED = {
   enableNodeCliInspectArguments: false,
   enableCookieEncryption: false,
   enableEmbeddedAsarIntegrityValidation: true,
-  onlyLoadAppFromAsar: true
+  onlyLoadAppFromAsar: true,
+  // The renderer is served from aeterna://app/, never file:// (GAP-TRD-12),
+  // so file:// pages keep no privileges beyond a browser's.
+  grantFileProtocolExtraPrivileges: false
 }
 
 /** The fuses in a binary, by name: true (on), false (off) or 'removed'; null when the sentinel isn't there. */
