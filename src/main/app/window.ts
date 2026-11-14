@@ -23,7 +23,6 @@
  */
 import { BrowserWindow, dialog, shell } from 'electron'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { PRODUCT_NAME } from '@shared/product'
 import type { WindowColours } from '../preferences/appearance'
 import { plainPageHtml } from '../startup/error-window'
@@ -55,7 +54,9 @@ let mainWindow: BrowserWindow | null = null
 /**
  * The built page is served from the app's own privileged scheme (GAP-TRD-12),
  * not from file://. index.ts registers the scheme before the app is ready and
- * answers it with files from out/renderer only (resolveAppFile).
+ * answers it with files from out/renderer only (resolveAppFile); while start-up
+ * waits on the unlock window, before the main window, that window answers it
+ * itself (backup/unlock-window.ts).
  */
 export const APP_SCHEME = 'aeterna'
 export const APP_HOST = 'app'
@@ -63,23 +64,23 @@ export const APP_HOST = 'app'
 export const APP_PAGE_URL = `${APP_SCHEME}://${APP_HOST}/index.html`
 
 /**
- * The app's own page: the built index.html served from the app scheme (with,
- * until P2.42 moves the unlock window too, the same file's file:// address),
- * or (run from source) the dev server's origin.
+ * The app's own page: the built index.html served from the app scheme, or
+ * (run from source) the dev server's origin. file:// is never the app's page
+ * (GAP-TRD-12): the main window and the unlock window both load the scheme.
  */
-export type AppPage = { kind: 'built'; fileHref: string } | { kind: 'origin'; origin: string }
+export type AppPage = { kind: 'built' } | { kind: 'origin'; origin: string }
 
 let appPage: AppPage | null = null
 
-export function appPageFor(o: { devServerUrl: string | null; rendererFile: string }): AppPage {
-  return o.devServerUrl ? { kind: 'origin', origin: new URL(o.devServerUrl).origin } : { kind: 'built', fileHref: pathToFileURL(o.rendererFile).href }
+export function appPageFor(o: { devServerUrl: string | null }): AppPage {
+  return o.devServerUrl ? { kind: 'origin', origin: new URL(o.devServerUrl).origin } : { kind: 'built' }
 }
 
 /**
- * True when `url` is the app's own page: exactly aeterna://app/index.html, or
- * (until P2.42) the built index.html's file:// address, with any #route or
- * ?query (never a sibling file, nor a longer path that merely starts the
- * same), or any page on the dev server's own origin.
+ * True when `url` is the app's own page: exactly aeterna://app/index.html,
+ * with any #route or ?query (never a sibling file, nor a longer path that
+ * merely starts the same), or any page on the dev server's own origin. A
+ * file:// address is always refused.
  */
 export function isUrlOfAppPage(url: string, page: AppPage | null): boolean {
   if (!page) return false
@@ -92,8 +93,7 @@ export function isUrlOfAppPage(url: string, page: AppPage | null): boolean {
   if (page.kind === 'origin') return u.origin === page.origin
   u.hash = ''
   u.search = ''
-  if (u.protocol === `${APP_SCHEME}:`) return !u.username && !u.password && !u.port && u.href === APP_PAGE_URL
-  return u.protocol === 'file:' && u.href === page.fileHref
+  return u.protocol === `${APP_SCHEME}:` && !u.username && !u.password && !u.port && u.href === APP_PAGE_URL
 }
 
 /** A `.` or `..` path segment, also when written with %2e, before the URL parser folds it away. */

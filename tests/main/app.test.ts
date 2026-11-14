@@ -34,13 +34,14 @@ describe('external links', () => {
 
 describe('the app’s own page', () => {
   const page = resolve('/app/out/renderer/index.html')
-  const built = appPageFor({ devServerUrl: null, rendererFile: page })
+  const built = appPageFor({ devServerUrl: null })
   const href = pathToFileURL(page).href
 
   it.each([
-    ['index.html itself', href, true],
-    ['a route', `${href}#/clientFile?clientId=4`, true],
-    ['a query', `${href}?x=1`, true],
+    ['the built index.html’s file:// address', href, false],
+    ['its file:// address at a route', `${href}#/clientFile?clientId=4`, false],
+    ['its file:// address at the unlock route', `${href}#/unlock`, false],
+    ['its file:// address with a query', `${href}?x=1`, false],
     ['a longer name that starts the same', `${href}.evil.html`, false],
     ['a sibling page', pathToFileURL(resolve('/app/out/renderer/other.html')).href, false],
     ['a page in a folder below', pathToFileURL(resolve('/app/out/renderer/index.html/x.html')).href, false],
@@ -48,6 +49,7 @@ describe('the app’s own page', () => {
     ['the app scheme’s page', 'aeterna://app/index.html', true],
     ['the app scheme’s page at a route', 'aeterna://app/index.html#/clientFile?clientId=4', true],
     ['the app scheme’s page with a query', 'aeterna://app/index.html?x=1', true],
+    ['the app scheme’s page at the unlock route', 'aeterna://app/index.html#/unlock', true],
     ['another file on the app scheme', 'aeterna://app/assets/index.js', false],
     ['the app scheme’s root', 'aeterna://app/', false],
     ['another host on the app scheme', 'aeterna://evil/index.html', false],
@@ -111,7 +113,7 @@ describe('the app’s own page', () => {
   })
 
   it('accepts only the dev server’s own origin when run from source', () => {
-    const dev = appPageFor({ devServerUrl: 'http://localhost:5173/', rendererFile: '' })
+    const dev = appPageFor({ devServerUrl: 'http://localhost:5173/' })
     expect(isUrlOfAppPage('http://localhost:5173/#/home', dev)).toBe(true)
     expect(isUrlOfAppPage('http://localhost:5174/', dev)).toBe(false)
     expect(isUrlOfAppPage('https://localhost:5173/', dev)).toBe(false)
@@ -126,6 +128,103 @@ describe('the app’s own page', () => {
     expect(mayReloadAfterCrash([], 0)).toBe(true)
     const old = [0, 1000, 2000]
     expect(mayReloadAfterCrash(old, 70_000)).toBe(true)
+  })
+})
+
+describe('the unlock window', () => {
+  type Handler = (request: { url: string }) => Promise<Response> | Response
+  function fakeElectron(opts: { handled: boolean }) {
+    const loaded: string[] = []
+    const closed: Array<() => void> = []
+    const handlers = new Map<string, Handler>()
+    const fetched: string[] = []
+    const electron = {
+      app: { isPackaged: true },
+      ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
+      net: { fetch: vi.fn(async (url: string) => { fetched.push(url); return new Response('file') }) },
+      protocol: {
+        isProtocolHandled: vi.fn(() => opts.handled),
+        handle: vi.fn((scheme: string, h: Handler) => void handlers.set(scheme, h)),
+        unhandle: vi.fn((scheme: string) => void handlers.delete(scheme))
+      },
+      BrowserWindow: class {
+        webContents = {}
+        on(event: string, fn: () => void): void {
+          if (event === 'closed') closed.push(fn)
+        }
+        once(): void {}
+        isDestroyed(): boolean {
+          return true
+        }
+        loadURL(url: string): Promise<void> {
+          loaded.push(url)
+          return Promise.resolve()
+        }
+        loadFile(): Promise<void> {
+          throw new Error('The unlock window must not load a file:// page.')
+        }
+      },
+      dialog: {},
+      shell: {}
+    }
+    return { electron, loaded, closed, handlers, fetched }
+  }
+
+  async function open(opts: { handled: boolean; devServerUrl?: string }) {
+    const fake = fakeElectron(opts)
+    vi.resetModules()
+    vi.doMock('electron', () => ({ ...fake.electron, default: fake.electron }))
+    const { openUnlockWindow } = await import('@main/backup/unlock-window')
+    const rendererFile = resolve('/app/out/renderer/index.html')
+    const result = openUnlockWindow({
+      paths: dataPathsFor(resolve('/data')),
+      log: createMemoryLogger(),
+      now: new Date(),
+      problem: 'missing_key',
+      message: 'The key file is missing.',
+      window: { preloadPath: '/app/out/preload/index.js', rendererFile, devServerUrl: opts.devServerUrl ?? null }
+    })
+    await vi.waitFor(() => expect(fake.loaded.length).toBe(1))
+    return { ...fake, result, rendererFile }
+  }
+
+  afterEach(() => {
+    vi.doUnmock('electron')
+    vi.resetModules()
+  })
+
+  it('loads the app scheme’s page at #/unlock and answers the scheme from the renderer folder only', async () => {
+    const w = await open({ handled: false })
+    expect(w.loaded).toEqual([`${APP_PAGE_URL}#/unlock`])
+    const serve = w.handlers.get('aeterna')
+    expect(serve).toBeDefined()
+    await serve!({ url: 'aeterna://app/assets/index.js' })
+    expect(w.fetched).toEqual([pathToFileURL(resolve('/app/out/renderer/assets/index.js')).href])
+    expect((await serve!({ url: 'aeterna://app/%2e%2e/secret.txt' })).status).toBe(404)
+    expect((await serve!({ url: 'aeterna://evil/index.html' })).status).toBe(404)
+    expect(w.fetched).toHaveLength(1)
+    // Closing the window resolves null and removes the handler, so the main window can install its own.
+    w.closed.forEach((fn) => fn())
+    await expect(w.result).resolves.toBeNull()
+    expect(w.electron.protocol.unhandle).toHaveBeenCalledWith('aeterna')
+    expect(w.handlers.size).toBe(0)
+  })
+
+  it('leaves a handler that is already installed alone', async () => {
+    const w = await open({ handled: true })
+    expect(w.loaded).toEqual([`${APP_PAGE_URL}#/unlock`])
+    expect(w.electron.protocol.handle).not.toHaveBeenCalled()
+    w.closed.forEach((fn) => fn())
+    await expect(w.result).resolves.toBeNull()
+    expect(w.electron.protocol.unhandle).not.toHaveBeenCalled()
+  })
+
+  it('run from source, loads the dev server and serves no scheme', async () => {
+    const w = await open({ handled: false, devServerUrl: 'http://localhost:5173/' })
+    expect(w.loaded).toEqual(['http://localhost:5173/#/unlock'])
+    expect(w.electron.protocol.handle).not.toHaveBeenCalled()
+    w.closed.forEach((fn) => fn())
+    await expect(w.result).resolves.toBeNull()
   })
 })
 
