@@ -7,8 +7,8 @@
  *              progress not yet billed, by the person who did it.
  *   fees       what the practice expects to bill: each active service's fee
  *              by how often it is billed (weekly, monthly, quarterly, yearly,
- *              one-off), from its start date; a client's own fee when its
- *              services have no fees. A fee with no start date is spread
+ *              one-off), from its start date. A client's fee is its
+ *              services' fees only (OD-8 (a)). A fee with no start date is spread
  *              evenly over the year. Nothing is placed after a service's
  *              end date. A one-off fee with no date can't be placed and is
  *              counted instead.
@@ -189,7 +189,8 @@ export function forecast(db: Db, actor: Actor, req: ForecastQuery | undefined, n
 
   // ── Fees ────────────────────────────────────────────────────────────────────
   const clientScope = clientScopeSql(actor, 'c')
-  const clients = (db.prepare(`SELECT c.id, c.assigned_to, c.fee_pence FROM clients c WHERE ${liveClientsSql('c')} AND ${clientScope.sql}`).all(...clientScope.params) as Array<{ id: number; assigned_to: number | null; fee_pence: number | null }>).filter((c) => mine(c.assigned_to))
+  // A client's fee is the sum of its services' fees (OD-8 (a)); `clients.fee_pence` is not read.
+  const clients = (db.prepare(`SELECT c.id, c.assigned_to FROM clients c WHERE ${liveClientsSql('c')} AND ${clientScope.sql}`).all(...clientScope.params) as Array<{ id: number; assigned_to: number | null }>).filter((c) => mine(c.assigned_to))
   const inScope = new Set(clients.map((c) => c.id))
   const fees = { annualPence: 0, byMonth: zeros(), oneOffPence: 0, clientsWithFees: 0, clientsWithout: 0, spreadEvenly: 0, unscheduled: 0 }
   /** Whether month `i` of those shown is on or before the service's end date (if it has one). */
@@ -198,9 +199,9 @@ export function forecast(db: Db, actor: Actor, req: ForecastQuery | undefined, n
     if (s.ends_on && monthIndex(s.ends_on) < m) return false
     return true
   }
-  /** A yearly amount shared over the months shown; for a service, only up to its end date. */
-  const spread = (yearly: number, s?: ServiceRow): void => {
-    for (let i = 0; i < q.months; i++) if (!s || inRange(i, s)) fees.byMonth[i] += monthlyShare(yearly, (first + i) % 12)
+  /** A service's yearly amount shared over the months shown, up to its end date. */
+  const spread = (yearly: number, s: ServiceRow): void => {
+    for (let i = 0; i < q.months; i++) if (inRange(i, s)) fees.byMonth[i] += monthlyShare(yearly, (first + i) % 12)
   }
   /** A fee every `step` months from its start date's month (carried forward in the same rhythm when that is past). */
   const every = (s: ServiceRow, step: number): void => {
@@ -247,14 +248,7 @@ export function forecast(db: Db, actor: Actor, req: ForecastQuery | undefined, n
     else every(s, 12)
   }
   for (const c of clients) {
-    const own = c.fee_pence
-    const hasServiceFee = withServiceFees.has(c.id)
-    if (!hasServiceFee && typeof own === 'number' && own > 0) {
-      fees.annualPence += own
-      spread(own)
-      fees.spreadEvenly += 1
-    }
-    if (hasServiceFee || (typeof own === 'number' && own > 0)) fees.clientsWithFees += 1
+    if (withServiceFees.has(c.id)) fees.clientsWithFees += 1
     else fees.clientsWithout += 1
   }
 
@@ -307,7 +301,7 @@ export function forecast(db: Db, actor: Actor, req: ForecastQuery | undefined, n
     })
   }
   if (fees.clientsWithFees === 0) {
-    notes.push({ code: 'no_fees', text: 'No fees are recorded yet. Add each service’s fee and how often it is billed (open a client, then its services), or the client’s own fee, and billing is forecast here.' })
+    notes.push({ code: 'no_fees', text: 'No fees are recorded yet. Add each service’s fee and how often it is billed (open a client, then its services), and billing is forecast here.' })
   }
   if (fees.unscheduled > 0) {
     notes.push({ code: 'unscheduled_fees', text: `${plural(fees.unscheduled, 'one-off fee')} ${fees.unscheduled === 1 ? 'has' : 'have'} no date, so ${fees.unscheduled === 1 ? 'it is' : 'they are'} left out of the billing forecast.` })
