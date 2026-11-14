@@ -513,6 +513,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `comms.followUps` | 90 s | 12 h | `src/main/ipc/comms.ts:36` |
 | `aml.reviews` | 120 s | 12 h | `src/main/ipc/aml.ts:30` |
 | `references.reminders` | 180 s | 12 h | `src/main/ipc/references.ts:55` |
+| `work.creditNotes` | 150 s | 24 h (raises a data issue, source `work`, for each issued credit note whose invoice is gone; R-16, P2.30) | `src/main/ipc/work.ts` (`CREDIT_NOTE_CHECK`); `src/main/records/work/credit-note-check.ts` |
 | `comms.startup` | one-off timer | — | `src/main/ipc/comms.ts:72` |
 | `integrations.companiesHouse` | daily check 2 min after start; then looks every 60 min; at start whatever was last read over an hour ago is re-read, then every four hours while the app is open, with *Refresh now* (OD-66); stream if switched on | continuous | `src/main/ipc/integrations.ts:154`; `integrations/companies-house/service.ts` |
 | `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:37` |
