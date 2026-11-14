@@ -2,10 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isAllowedExternalUrl } from '@main/app/external-links'
 import { DATA_DIR_IGNORED_WARNING, dataDirOverride, dataPathsFor, resolveDataRoot } from '@main/app/paths'
 import { createMemoryLogger } from '@main/app/logger'
-import { appPageFor, HANG_ASK_DELAY_MS, isUrlOfAppPage, mayReloadAfterCrash, watchForHang } from '@main/app/window'
+import {
+  answerAppScheme,
+  APP_CONTENT_SECURITY_POLICY,
+  APP_PAGE_URL,
+  appPageFor,
+  HANG_ASK_DELAY_MS,
+  isUrlOfAppPage,
+  mayReloadAfterCrash,
+  resolveAppFile,
+  watchForHang
+} from '@main/app/window'
 import { startupErrorHtml } from '@main/startup/error-window'
 import { StartupFailure, StartupRunner } from '@main/startup/steps'
-import { join, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 describe('external links', () => {
@@ -34,23 +45,132 @@ describe('external links', () => {
 
 describe('the app’s own page', () => {
   const page = resolve('/app/out/renderer/index.html')
-  const built = appPageFor({ devServerUrl: null, rendererFile: page })
+  const built = appPageFor({ devServerUrl: null })
   const href = pathToFileURL(page).href
 
   it.each([
-    ['index.html itself', href, true],
-    ['a route', `${href}#/clientFile?clientId=4`, true],
-    ['a query', `${href}?x=1`, true],
+    ['the built index.html’s file:// address', href, false],
+    ['its file:// address at a route', `${href}#/clientFile?clientId=4`, false],
+    ['its file:// address at the unlock route', `${href}#/unlock`, false],
+    ['its file:// address with a query', `${href}?x=1`, false],
     ['a longer name that starts the same', `${href}.evil.html`, false],
     ['a sibling page', pathToFileURL(resolve('/app/out/renderer/other.html')).href, false],
     ['a page in a folder below', pathToFileURL(resolve('/app/out/renderer/index.html/x.html')).href, false],
-    ['the same path over https', `https://app${new URL(href).pathname}`, false]
+    ['the same path over https', `https://app${new URL(href).pathname}`, false],
+    ['the app scheme’s page', 'aeterna://app/index.html', true],
+    ['the app scheme’s page at a route', 'aeterna://app/index.html#/clientFile?clientId=4', true],
+    ['the app scheme’s page with a query', 'aeterna://app/index.html?x=1', true],
+    ['the app scheme’s page at the unlock route', 'aeterna://app/index.html#/unlock', true],
+    ['another file on the app scheme', 'aeterna://app/assets/index.js', false],
+    ['the app scheme’s root', 'aeterna://app/', false],
+    ['another host on the app scheme', 'aeterna://evil/index.html', false],
+    ['a user on the app scheme', 'aeterna://u@app/index.html', false],
+    ['a port on the app scheme', 'aeterna://app:1/index.html', false],
+    ['a longer name on the app scheme', 'aeterna://app/index.html.evil', false],
+    ['the page over https', 'https://app/index.html', false]
   ])('built: %s', (_label, url, allowed) => {
     expect(isUrlOfAppPage(url, built)).toBe(allowed)
   })
 
+  it('is loaded from the app scheme, and the trusted-sender check passes for it', () => {
+    expect(APP_PAGE_URL).toBe('aeterna://app/index.html')
+    // index.ts: isTrustedSender is a top frame whose URL isAppUrl accepts; the URL a frame reports carries its #route.
+    expect(isUrlOfAppPage(`${APP_PAGE_URL}#/home`, built)).toBe(true)
+    expect(isUrlOfAppPage(`${APP_PAGE_URL}#/home`, null)).toBe(false)
+  })
+
+  describe('files served on the app scheme', () => {
+    const dir = resolve('/app/out/renderer')
+
+    it.each([
+      ['the page', 'aeterna://app/index.html', join(dir, 'index.html')],
+      ['a script, query and route ignored', 'aeterna://app/assets/index-KkabHd5b.js?v=1#x', join(dir, 'assets', 'index-KkabHd5b.js')],
+      ['an encoded space', 'aeterna://app/assets/a%20b.woff2', join(dir, 'assets', 'a b.woff2')]
+    ])('serves %s', (_label, url, file) => {
+      expect(resolveAppFile(dir, url)).toBe(file)
+    })
+
+    it.each([
+      ['a .. segment', 'aeterna://app/../main/index.js'],
+      ['a .. segment further in', 'aeterna://app/assets/../../preload/index.js'],
+      ['a .. segment at the end', 'aeterna://app/assets/..'],
+      ['an encoded .. segment', 'aeterna://app/%2e%2e/main/index.js'],
+      ['a half-encoded .. segment', 'aeterna://app/.%2E/main/index.js'],
+      ['an encoded slash with ..', 'aeterna://app/assets%2f..%2f..%2fmain%2findex.js'],
+      ['a backslash', 'aeterna://app/assets\\..\\..\\main\\index.js'],
+      ['an encoded backslash', 'aeterna://app/assets%5c..%5cindex.html'],
+      ['a . segment', 'aeterna://app/./index.html'],
+      ['an encoded NUL', 'aeterna://app/index.html%00.js'],
+      ['a broken escape', 'aeterna://app/%E0%A4%A'],
+      ['the root folder', 'aeterna://app/'],
+      ['a folder', 'aeterna://app/assets/'],
+      ['an empty segment', 'aeterna://app/assets//index.js'],
+      ['another host', 'aeterna://evil/index.html'],
+      ['a user', 'aeterna://u@app/index.html'],
+      ['a port', 'aeterna://app:8080/index.html'],
+      ['another scheme', 'file:///app/out/renderer/index.html'],
+      ['https', 'https://app/index.html'],
+      ['not a URL', 'not a url']
+    ])('refuses %s', (_label, url) => {
+      expect(resolveAppFile(dir, url)).toBeNull()
+    })
+
+    it('never answers with a file outside the renderer folder', () => {
+      for (const url of ['aeterna://app/index.html', 'aeterna://app/assets/x.css', 'aeterna://app/a/b/c.png']) {
+        const file = resolveAppFile(dir, url)
+        expect(file?.startsWith(dir + sep)).toBe(true)
+      }
+    })
+  })
+
+  describe('the Content-Security-Policy header', () => {
+    const dir = resolve('/app/out/renderer')
+    const csp = (res: Response): string | null => res.headers.get('content-security-policy')
+
+    it('is the same policy as the page’s meta tag', () => {
+      const html = readFileSync(resolve('src/renderer/index.html'), 'utf8')
+      const meta = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"\s*\/>/.exec(html)
+      expect(meta?.[1]).toBe(APP_CONTENT_SECURITY_POLICY)
+    })
+
+    it('comes with a file the scheme serves, keeping its status, headers and body', async () => {
+      const fetched: string[] = []
+      const fetchFile = async (url: string): Promise<Response> => {
+        fetched.push(url)
+        return new Response('console.log(1)', { status: 200, headers: { 'content-type': 'text/javascript' } })
+      }
+      const res = await answerAppScheme(dir, 'aeterna://app/assets/index.js', fetchFile)
+      expect(fetched).toEqual([pathToFileURL(join(dir, 'assets', 'index.js')).href])
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-type')).toBe('text/javascript')
+      expect(csp(res)).toBe(APP_CONTENT_SECURITY_POLICY)
+      expect(await res.text()).toBe('console.log(1)')
+    })
+
+    it('comes with a refusal, which never reads a file', async () => {
+      const refused: string[] = []
+      const fetchFile = vi.fn(async () => new Response('secret'))
+      const res = await answerAppScheme(dir, 'aeterna://app/../main/index.js', fetchFile, (url) => void refused.push(url))
+      expect(fetchFile).not.toHaveBeenCalled()
+      expect(refused).toEqual(['aeterna://app/../main/index.js'])
+      expect(res.status).toBe(404)
+      expect(csp(res)).toBe(APP_CONTENT_SECURITY_POLICY)
+    })
+
+    it('comes with the 404 for a file that can’t be read', async () => {
+      const res = await answerAppScheme(dir, 'aeterna://app/missing.js', () => Promise.reject(new Error('ENOENT')))
+      expect(res.status).toBe(404)
+      expect(csp(res)).toBe(APP_CONTENT_SECURITY_POLICY)
+    })
+
+    it('replaces any policy the fetched file came with', async () => {
+      const res = await answerAppScheme(dir, 'aeterna://app/index.html', async () => new Response('<html>', { headers: { 'content-security-policy': "default-src *" } }))
+      expect(csp(res)).toBe(APP_CONTENT_SECURITY_POLICY)
+    })
+  })
+
   it('accepts only the dev server’s own origin when run from source', () => {
-    const dev = appPageFor({ devServerUrl: 'http://localhost:5173/', rendererFile: '' })
+    const dev = appPageFor({ devServerUrl: 'http://localhost:5173/' })
     expect(isUrlOfAppPage('http://localhost:5173/#/home', dev)).toBe(true)
     expect(isUrlOfAppPage('http://localhost:5174/', dev)).toBe(false)
     expect(isUrlOfAppPage('https://localhost:5173/', dev)).toBe(false)
@@ -65,6 +185,106 @@ describe('the app’s own page', () => {
     expect(mayReloadAfterCrash([], 0)).toBe(true)
     const old = [0, 1000, 2000]
     expect(mayReloadAfterCrash(old, 70_000)).toBe(true)
+  })
+})
+
+describe('the unlock window', () => {
+  type Handler = (request: { url: string }) => Promise<Response> | Response
+  function fakeElectron(opts: { handled: boolean }) {
+    const loaded: string[] = []
+    const closed: Array<() => void> = []
+    const handlers = new Map<string, Handler>()
+    const fetched: string[] = []
+    const electron = {
+      app: { isPackaged: true },
+      ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
+      net: { fetch: vi.fn(async (url: string) => { fetched.push(url); return new Response('file') }) },
+      protocol: {
+        isProtocolHandled: vi.fn(() => opts.handled),
+        handle: vi.fn((scheme: string, h: Handler) => void handlers.set(scheme, h)),
+        unhandle: vi.fn((scheme: string) => void handlers.delete(scheme))
+      },
+      BrowserWindow: class {
+        webContents = {}
+        on(event: string, fn: () => void): void {
+          if (event === 'closed') closed.push(fn)
+        }
+        once(): void {}
+        isDestroyed(): boolean {
+          return true
+        }
+        loadURL(url: string): Promise<void> {
+          loaded.push(url)
+          return Promise.resolve()
+        }
+        loadFile(): Promise<void> {
+          throw new Error('The unlock window must not load a file:// page.')
+        }
+      },
+      dialog: {},
+      shell: {}
+    }
+    return { electron, loaded, closed, handlers, fetched }
+  }
+
+  async function open(opts: { handled: boolean; devServerUrl?: string }) {
+    const fake = fakeElectron(opts)
+    vi.resetModules()
+    vi.doMock('electron', () => ({ ...fake.electron, default: fake.electron }))
+    const { openUnlockWindow } = await import('@main/backup/unlock-window')
+    const rendererFile = resolve('/app/out/renderer/index.html')
+    const result = openUnlockWindow({
+      paths: dataPathsFor(resolve('/data')),
+      log: createMemoryLogger(),
+      now: new Date(),
+      problem: 'missing_key',
+      message: 'The key file is missing.',
+      window: { preloadPath: '/app/out/preload/index.js', rendererFile, devServerUrl: opts.devServerUrl ?? null }
+    })
+    await vi.waitFor(() => expect(fake.loaded.length).toBe(1))
+    return { ...fake, result, rendererFile }
+  }
+
+  afterEach(() => {
+    vi.doUnmock('electron')
+    vi.resetModules()
+  })
+
+  it('loads the app scheme’s page at #/unlock and answers the scheme from the renderer folder only', async () => {
+    const w = await open({ handled: false })
+    expect(w.loaded).toEqual([`${APP_PAGE_URL}#/unlock`])
+    const serve = w.handlers.get('aeterna')
+    expect(serve).toBeDefined()
+    const served = await serve!({ url: 'aeterna://app/assets/index.js' })
+    expect(w.fetched).toEqual([pathToFileURL(resolve('/app/out/renderer/assets/index.js')).href])
+    expect(served.headers.get('content-security-policy')).toBe(APP_CONTENT_SECURITY_POLICY)
+    const refused = await serve!({ url: 'aeterna://app/%2e%2e/secret.txt' })
+    expect(refused.status).toBe(404)
+    expect(refused.headers.get('content-security-policy')).toBe(APP_CONTENT_SECURITY_POLICY)
+    expect((await serve!({ url: 'aeterna://evil/index.html' })).status).toBe(404)
+    expect(w.fetched).toHaveLength(1)
+    // Closing the window resolves null and removes the handler, so the main window can install its own.
+    w.closed.forEach((fn) => fn())
+    await expect(w.result).resolves.toBeNull()
+    expect(w.electron.protocol.unhandle).toHaveBeenCalledWith('aeterna')
+    expect(w.handlers.size).toBe(0)
+  })
+
+  it('leaves a handler that is already installed alone', async () => {
+    const w = await open({ handled: true })
+    expect(w.loaded).toEqual([`${APP_PAGE_URL}#/unlock`])
+    expect(w.electron.protocol.handle).not.toHaveBeenCalled()
+    w.closed.forEach((fn) => fn())
+    await expect(w.result).resolves.toBeNull()
+    expect(w.electron.protocol.unhandle).not.toHaveBeenCalled()
+  })
+
+  it('run from source, loads the dev server and serves no scheme', async () => {
+    const w = await open({ handled: false, devServerUrl: 'http://localhost:5173/' })
+    expect(w.loaded).toEqual(['http://localhost:5173/#/unlock'])
+    expect(w.electron.protocol.handle).not.toHaveBeenCalled()
+    w.closed.forEach((fn) => fn())
+    await expect(w.result).resolves.toBeNull()
   })
 })
 

@@ -334,6 +334,11 @@ describe('reading the fuses from a binary', () => {
     expect(fuseProblems(readFuses(wire('00001100')).fuses)).toEqual([])
     expect(readFuses(Buffer.from('no sentinel here'))).toBeNull()
   })
+  it('fails a binary that leaves the file protocol’s extra privileges on, or has no byte for that fuse', () => {
+    expect(EXPECTED).toHaveProperty('grantFileProtocolExtraPrivileges', false)
+    expect(fuseProblems(readFuses(wire('00001101')).fuses)).toEqual(['grantFileProtocolExtraPrivileges: true, wanted false'])
+    expect(fuseProblems(readFuses(wire('0000110')).fuses)).toEqual(['grantFileProtocolExtraPrivileges: undefined, wanted false'])
+  })
 })
 
 describe('the tamper check', () => {

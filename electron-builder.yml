@@ -61,6 +61,7 @@ electronFuses:
   enableCookieEncryption: false                # left off: the app keeps no cookies, and the key would need the OS keychain
   enableEmbeddedAsarIntegrityValidation: true  # Windows and macOS: an edited app.asar refuses to start
   onlyLoadAppFromAsar: true                    # only app.asar is loaded — never an unpacked, edited app folder
+  grantFileProtocolExtraPrivileges: false      # file:// pages get no extra powers: the app is served from aeterna://app/ (GAP-TRD-12)
   resetAdHocDarwinSignature: true              # Apple silicon: re-sign ad hoc after flipping fuses, or unsigned builds won't launch
 
 win:
