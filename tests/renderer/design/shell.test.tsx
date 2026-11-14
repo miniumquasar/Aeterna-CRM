@@ -4,7 +4,8 @@
  * to <html> at once (density, effects, transparency, a print theme in Day),
  * cached for the next start — and the shell around it: the splash (short,
  * skippable, none under reduced motion) and the sidebar's folding groups,
- * remembered for each person on this PC.
+ * remembered for each person on this PC — and the application menu's typed
+ * events, which open a screen or Go to… in the shell.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -14,6 +15,7 @@ import type { AeternaBridge } from '@shared/ipc/bridge'
 import { DEFAULT_APPEARANCE, normaliseAppearance, type AppearancePrefs } from '@shared/theme/appearance'
 import { PALETTES } from '@shared/theme/palettes'
 import { hexToChannels } from '@shared/theme/variables'
+import { AppShell } from '@renderer/components/layout/AppShell'
 import { Sidebar } from '@renderer/components/layout/Sidebar'
 import { useRouter } from '@renderer/stores/router'
 import { ThemeProvider, useTheme } from '@renderer/theme'
@@ -195,5 +197,36 @@ describe('the sidebar', () => {
     expect(screen.getByRole('radio', { name: 'Day' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'About and help, version 1.4.2' }).textContent).toBe('Version 1.4.2')
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+  })
+})
+
+describe('the menu events', () => {
+  it('opens the screen a menu item names and opens Go to… when asked', async () => {
+    const fake = bridge()
+    const listeners = new Map<string, Set<(payload: unknown) => void>>()
+    fake.on = ((event: string, listener: (payload: unknown) => void) => {
+      const set = listeners.get(event) ?? new Set()
+      set.add(listener)
+      listeners.set(event, set)
+      return () => set.delete(listener)
+    }) as AeternaBridge['on']
+    const fire = (event: string, payload: unknown): void => {
+      for (const l of listeners.get(event) ?? []) l(payload)
+    }
+    window.aeterna = fake
+    act(() => useRouter.getState().navigate('billing'))
+    const actor = { id: 7, username: 'pat', name: 'Pat Partner', role: 'partner' as const }
+    render(withTheme(<AppShell actor={actor} firmName="Test Practice" />))
+    await waitFor(() => expect(listeners.get('menu.goTo')?.size).toBe(1))
+    expect(listeners.get('menu.openGoTo')?.size).toBe(1)
+
+    act(() => fire('menu.goTo', { route: 'settings' }))
+    expect(useRouter.getState().location.id).toBe('settings')
+    act(() => fire('menu.goTo', { route: 'about' }))
+    expect(useRouter.getState().location.id).toBe('about')
+
+    expect(screen.queryByRole('dialog', { name: 'Go to a client or a screen' })).toBeNull()
+    act(() => fire('menu.openGoTo', { at: '2026-11-14T09:00:00Z' }))
+    await screen.findByRole('dialog', { name: 'Go to a client or a screen' })
   })
 })

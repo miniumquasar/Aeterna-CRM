@@ -451,7 +451,7 @@ Role and client-scope checks are **not** in the registry. Each handler or servic
 
 ### 5.5 Events (`src/shared/ipc/events.ts`)
 
-There are 15 main → renderer events, declared in `ApiEvents` and `EVENT_NAMES`: `system.statusChanged`, `appearance.osChanged`, `session.ended`, `licence.changed`, `licence.reminderOpened`, `backup.progressed`, `backup.changed`, `recovery.changed`, `vault.changed`, `notifications.changed`, `notifications.raised`, `notifications.openRequested`, `assistant.pullProgressed`, `companiesHouse.checkProgressed`, `companiesHouse.changed`. Events go only to the main window's `webContents` (`src/main/events.ts`; `setEventTarget`, `src/main/index.ts:177`). The preload drops any event name not in the table (`src/preload/index.ts:17`).
+There are 20 main → renderer events, declared in `ApiEvents` and `EVENT_NAMES`: `system.statusChanged`, `appearance.osChanged`, `session.ended`, `licence.changed`, `licence.reminderOpened`, `menu.goTo`, `menu.openGoTo`, `backup.progressed`, `backup.changed`, `recovery.changed`, `vault.changed`, `notifications.changed`, `notifications.raised`, `notifications.openRequested`, `assistant.pullProgressed`, `companiesHouse.checkProgressed`, `companiesHouse.changed`, `hmrcConnection.changed`, `hmrcSync.progressed`, `hmrcData.changed`. The two `menu.*` events (P2.51) are how the application menu asks the shell to open a screen or Go to…; the shell listens for them (`AppShell.tsx`), and the menu moves onto them in a later task (D-08). Events go only to the main window's `webContents` (`src/main/events.ts`; `setEventTarget`, `src/main/index.ts:177`). The preload drops any event name not in the table (`src/preload/index.ts:17`).
 
 ### 5.6 The bridge (`src/preload/index.ts`)
 
