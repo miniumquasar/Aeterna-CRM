@@ -5,19 +5,18 @@
  * (aeterna://app/index.html, never file://; GAP-TRD-12). Start-up reaches
  * here before the main window's scheme handler is installed, so this window
  * answers the scheme itself, with files from the renderer folder only
- * (resolveAppFile), and removes that handler when it closes. The IPC registry isn't installed yet, so this
+ * (answerAppScheme, with the CSP header), and removes that handler when it closes. The IPC registry isn't installed yet, so this
  * answers the page's calls itself on INVOKE_CHANNEL — only the unlock
  * channels, only from this window — and removes the handler before it
  * resolves. Closing the window, or choosing Quit, resolves null: start-up
  * then stops with its plain explanation.
  */
 import { dirname } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { fail, ok, type Result } from '@shared/ipc/result'
 import { INVOKE_CHANNEL } from '@shared/ipc/transport'
 import { PRODUCT_NAME } from '@shared/product'
 import type { UnlockStatus } from '@shared/contracts/backup'
-import { APP_PAGE_URL, APP_SCHEME, resolveAppFile } from '../app/window'
+import { answerAppScheme, APP_PAGE_URL, APP_SCHEME } from '../app/window'
 import type { KeyRecovery } from './startup'
 import { UnlockRefused, unlockWithSheet } from './unlock'
 
@@ -29,15 +28,12 @@ export async function openUnlockWindow(ctx: KeyRecovery): Promise<string | null>
     const servesScheme = !ctx.window.devServerUrl && !protocol.isProtocolHandled(APP_SCHEME)
     if (servesScheme) {
       const rendererDir = dirname(ctx.window.rendererFile)
-      protocol.handle(APP_SCHEME, (request) => {
-        const notFound = (): Response => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
-        const file = resolveAppFile(rendererDir, request.url)
-        if (!file) {
-          ctx.log.warn(`Refused a request for ${request.url}: it isn’t a file of the app’s own page.`)
-          return notFound()
-        }
-        return net.fetch(pathToFileURL(file).href).catch(notFound)
-      })
+      // Each answer carries the page's CSP header, as the main window's handler does (P2.43).
+      protocol.handle(APP_SCHEME, (request) =>
+        answerAppScheme(rendererDir, request.url, (fileUrl) => net.fetch(fileUrl), (url) => {
+          ctx.log.warn(`Refused a request for ${url}: it isn’t a file of the app’s own page.`)
+        })
+      )
     }
     const win = new BrowserWindow({
       title: `${PRODUCT_NAME}: unlock the practice database`,
