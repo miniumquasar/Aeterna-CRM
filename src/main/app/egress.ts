@@ -181,7 +181,7 @@ export const EGRESS: readonly EgressDestination[] = [
     schemes: ['mailto', 'https'],
     hosts: ['wa.me'],
     ports: [443],
-    modules: [COMMS_PLATFORM, 'src/shared/contracts/comms.ts', EXTERNAL_LINKS]
+    modules: [COMMS_PLATFORM, 'src/shared/domain/comms.ts', EXTERNAL_LINKS]
   },
   {
     destination: 'http://127.0.0.1:9/dictionaries/',
