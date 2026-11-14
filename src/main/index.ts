@@ -17,7 +17,6 @@
  *   9. Background jobs.
  */
 import { dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { app, dialog, ipcMain, nativeTheme, net, protocol, session } from 'electron'
 import { APP_ID } from '@shared/product'
 import { createFileLogger, log, setAppLogger } from './app/logger'
@@ -28,7 +27,7 @@ import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDa
 import { setRuntimeInfo } from './app/runtime'
 import { installAppMenu } from './app/menu'
 import { installOfflineSpellCheck } from './release/spellcheck'
-import { APP_SCHEME, createMainWindow, getMainWindow, isAppUrl, resolveAppFile } from './app/window'
+import { answerAppScheme, APP_SCHEME, createMainWindow, getMainWindow, isAppUrl } from './app/window'
 import { applyPendingRestore, recoverDatabaseKey } from './backup/startup'
 import { closeDb, getDb, setDb } from './db/connection'
 import { migrate } from './db/migrate'
@@ -82,17 +81,13 @@ app.commandLine.appendSwitch('lang', 'en-GB')
 // secure (a secure context, as file:// was).
 protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }])
 
-/** Answers the app scheme with files from the renderer folder only; anything else is refused (404). */
+/** Answers the app scheme with files from the renderer folder only, each with the page's CSP header; anything else is refused (404). */
 function serveAppScheme(rendererDir: string): void {
-  protocol.handle(APP_SCHEME, (request) => {
-    const notFound = (): Response => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
-    const file = resolveAppFile(rendererDir, request.url)
-    if (!file) {
-      log().warn(`Refused a request for ${request.url}: it isn’t a file of the app’s own page.`)
-      return notFound()
-    }
-    return net.fetch(pathToFileURL(file).href).catch(notFound)
-  })
+  protocol.handle(APP_SCHEME, (request) =>
+    answerAppScheme(rendererDir, request.url, (fileUrl) => net.fetch(fileUrl), (url) => {
+      log().warn(`Refused a request for ${url}: it isn’t a file of the app’s own page.`)
+    })
+  )
 }
 
 // Tests and smoke runs (AETERNA_DATA_DIR) keep Chromium's own profile (page

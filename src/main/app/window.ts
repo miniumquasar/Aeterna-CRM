@@ -23,6 +23,7 @@
  */
 import { BrowserWindow, dialog, shell } from 'electron'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { PRODUCT_NAME } from '@shared/product'
 import type { WindowColours } from '../preferences/appearance'
 import { plainPageHtml } from '../startup/error-window'
@@ -94,6 +95,45 @@ export function isUrlOfAppPage(url: string, page: AppPage | null): boolean {
   u.hash = ''
   u.search = ''
   return u.protocol === `${APP_SCHEME}:` && !u.username && !u.password && !u.port && u.href === APP_PAGE_URL
+}
+
+/**
+ * The page's Content-Security-Policy, sent as a response header on every
+ * app-scheme response (GAP-TRD-11, GAP-TRD-12). It is the same string as the
+ * meta tag in src/renderer/index.html, which stays for the dev server (whose
+ * relaxations electron.vite.config.ts makes to the tag); tests/main/app.test.ts
+ * compares the two so they cannot drift.
+ */
+export const APP_CONTENT_SECURITY_POLICY =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:"
+
+/** `res` with the page's Content-Security-Policy header added (a fetched response's headers can't be changed in place). */
+export function withContentSecurityPolicy(res: Response): Response {
+  const headers = new Headers(res.headers)
+  headers.set('content-security-policy', APP_CONTENT_SECURITY_POLICY)
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+}
+
+/**
+ * The answer to an app-scheme request: the file resolveAppFile allows,
+ * fetched with `fetchFile` (Electron's net.fetch), or 404 when it is refused
+ * or can't be read. Every answer, a 404 included, carries the page's
+ * Content-Security-Policy header.
+ */
+export async function answerAppScheme(
+  rendererDir: string,
+  requestUrl: string,
+  fetchFile: (fileUrl: string) => Promise<Response>,
+  onRefused?: (requestUrl: string) => void
+): Promise<Response> {
+  const notFound = (): Response => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+  const file = resolveAppFile(rendererDir, requestUrl)
+  if (!file) {
+    onRefused?.(requestUrl)
+    return withContentSecurityPolicy(notFound())
+  }
+  const res = await fetchFile(pathToFileURL(file).href).catch(notFound)
+  return withContentSecurityPolicy(res)
 }
 
 /** A `.` or `..` path segment, also when written with %2e, before the URL parser folds it away. */

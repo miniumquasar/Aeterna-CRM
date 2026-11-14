@@ -2,9 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isAllowedExternalUrl } from '@main/app/external-links'
 import { DATA_DIR_IGNORED_WARNING, dataDirOverride, dataPathsFor, resolveDataRoot } from '@main/app/paths'
 import { createMemoryLogger } from '@main/app/logger'
-import { APP_PAGE_URL, appPageFor, HANG_ASK_DELAY_MS, isUrlOfAppPage, mayReloadAfterCrash, resolveAppFile, watchForHang } from '@main/app/window'
+import {
+  answerAppScheme,
+  APP_CONTENT_SECURITY_POLICY,
+  APP_PAGE_URL,
+  appPageFor,
+  HANG_ASK_DELAY_MS,
+  isUrlOfAppPage,
+  mayReloadAfterCrash,
+  resolveAppFile,
+  watchForHang
+} from '@main/app/window'
 import { startupErrorHtml } from '@main/startup/error-window'
 import { StartupFailure, StartupRunner } from '@main/startup/steps'
+import { readFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -109,6 +120,52 @@ describe('the app’s own page', () => {
         const file = resolveAppFile(dir, url)
         expect(file?.startsWith(dir + sep)).toBe(true)
       }
+    })
+  })
+
+  describe('the Content-Security-Policy header', () => {
+    const dir = resolve('/app/out/renderer')
+    const csp = (res: Response): string | null => res.headers.get('content-security-policy')
+
+    it('is the same policy as the page’s meta tag', () => {
+      const html = readFileSync(resolve('src/renderer/index.html'), 'utf8')
+      const meta = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"\s*\/>/.exec(html)
+      expect(meta?.[1]).toBe(APP_CONTENT_SECURITY_POLICY)
+    })
+
+    it('comes with a file the scheme serves, keeping its status, headers and body', async () => {
+      const fetched: string[] = []
+      const fetchFile = async (url: string): Promise<Response> => {
+        fetched.push(url)
+        return new Response('console.log(1)', { status: 200, headers: { 'content-type': 'text/javascript' } })
+      }
+      const res = await answerAppScheme(dir, 'aeterna://app/assets/index.js', fetchFile)
+      expect(fetched).toEqual([pathToFileURL(join(dir, 'assets', 'index.js')).href])
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-type')).toBe('text/javascript')
+      expect(csp(res)).toBe(APP_CONTENT_SECURITY_POLICY)
+      expect(await res.text()).toBe('console.log(1)')
+    })
+
+    it('comes with a refusal, which never reads a file', async () => {
+      const refused: string[] = []
+      const fetchFile = vi.fn(async () => new Response('secret'))
+      const res = await answerAppScheme(dir, 'aeterna://app/../main/index.js', fetchFile, (url) => void refused.push(url))
+      expect(fetchFile).not.toHaveBeenCalled()
+      expect(refused).toEqual(['aeterna://app/../main/index.js'])
+      expect(res.status).toBe(404)
+      expect(csp(res)).toBe(APP_CONTENT_SECURITY_POLICY)
+    })
+
+    it('comes with the 404 for a file that can’t be read', async () => {
+      const res = await answerAppScheme(dir, 'aeterna://app/missing.js', () => Promise.reject(new Error('ENOENT')))
+      expect(res.status).toBe(404)
+      expect(csp(res)).toBe(APP_CONTENT_SECURITY_POLICY)
+    })
+
+    it('replaces any policy the fetched file came with', async () => {
+      const res = await answerAppScheme(dir, 'aeterna://app/index.html', async () => new Response('<html>', { headers: { 'content-security-policy': "default-src *" } }))
+      expect(csp(res)).toBe(APP_CONTENT_SECURITY_POLICY)
     })
   })
 
