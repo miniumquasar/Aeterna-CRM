@@ -294,7 +294,10 @@ WhatsApp number rule, email methods, conversation filters, document categories; 
 `contracts/comms.ts`), `work.ts` (task statuses, priorities and groups and when a task is due,
 list limits, work-in-progress kinds and views, reading and writing time, invoice kinds,
 statuses, VAT rates, standings and filters, receipt methods, billing limits, invoice numbers
-and the prefix rule; re-exported by `contracts/work.ts`).
+and the prefix rule; re-exported by `contracts/work.ts`), `companies-house.ts` (the Companies
+House streams and the kinds of change the watch notices, company numbers, red-flag statuses, the
+words for company types, officer roles, PSC kinds and natures of control, the fields an update
+from the register can change; re-exported by `contracts/integrations.ts`).
 
 ## Renderer
 
