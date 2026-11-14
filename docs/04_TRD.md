@@ -329,11 +329,13 @@ Pattern: a service that needs Electron (dialogs, `shell`, `net`, `BrowserWindow`
 
 | Folder | What belongs there |
 |---|---|
-| `contracts/<domain>.ts` | Each domain's channel types and flags table, shared constants (for example `MIN_PASSWORD_LENGTH`) |
+| `contracts/<domain>.ts` | Each domain's channel types and flags table, shared constants (for example `MIN_PASSWORD_LENGTH`), label maps and `is…` type guards. Nothing that computes a business value: that lives in `domain/`, and a contract may re-export it until P3.173 removes the re-exports. |
 | `domain/` | Pure logic: `money.ts`, `dates.ts`, `deadlines.ts`, `references.ts`, `reference-types.ts`, `client-status.ts`, `roles.ts` |
 | `ipc/` | `result.ts`, `spec.ts`, `contract.ts`, `events.ts`, `bridge.ts`, `transport.ts` |
 | `theme/` | `palettes.ts`, `variables.ts`, `colour.ts`, `appearance.ts` (data; see `docs/design/PALETTES.md` and `03_UI_Spec`) |
 | `product.ts` | Product facts (name, app ID, vendor, support, locale) |
+
+**Rule: no logic in contracts (current, lint error since P2.40).** `eslint.config.mjs` refuses, in `src/shared/contracts/**`, an exported function declaration or an exported arrow-function or function-expression constant whose name doesn't match `^is[A-Z]` (`no-restricted-syntax`); re-exports (`export * from`, `export { … } from`) are allowed. The one exception is `contracts/import-dictionary.ts`, the data dictionary the schema tests check against the migrated tables, whose lookups (`tableSpec`, `columnLabel`, `maskValue`, …) read that table and stay with it. Until P2.40a and P2.40b move `riskBandFor` (`contracts/analytics.ts`) and `notificationGroup` (`contracts/insights.ts`) into `domain/`, those two files are also left out of the rule.
 
 ### 4.6 Dependency direction rules
 

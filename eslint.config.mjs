@@ -104,6 +104,42 @@ export default tseslint.config(
       ]
     }
   },
+  // Contract files hold channel types, flags, constants, label maps and is… type
+  // guards; anything that computes a business value lives in src/shared/domain
+  // (docs/04_TRD.md §4.5). Re-exports (export * from, export { … } from) stay
+  // allowed until P3.173 removes them.
+  {
+    files: ['src/shared/contracts/**/*.ts'],
+    // import-dictionary.ts is the data dictionary the schema tests check against
+    // the migrated tables; its lookups (tableSpec, columnLabel, maskValue, …)
+    // read that table and belong with it, so it is the one exception.
+    // Until P2.40a and P2.40b move them, analytics.ts (riskBandFor) and
+    // insights.ts (notificationGroup) are left out too; each of those tasks
+    // removes its file from this list.
+    ignores: [
+      'src/shared/contracts/import-dictionary.ts',
+      'src/shared/contracts/analytics.ts',
+      'src/shared/contracts/insights.ts'
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ExportNamedDeclaration > FunctionDeclaration[id.name!=/^is[A-Z]/]',
+          message: 'Contracts hold types, flags, constants, labels and is… guards; put this function in src/shared/domain and re-export it (docs/04_TRD.md §4.5).'
+        },
+        {
+          selector: 'ExportDefaultDeclaration > :matches(FunctionDeclaration, ArrowFunctionExpression, FunctionExpression)',
+          message: 'Contracts hold types, flags, constants, labels and is… guards; put this function in src/shared/domain and re-export it (docs/04_TRD.md §4.5).'
+        },
+        {
+          selector:
+            'ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name!=/^is[A-Z]/][init.type=/^(ArrowFunctionExpression|FunctionExpression)$/]',
+          message: 'Contracts hold types, flags, constants, labels and is… guards; put this function in src/shared/domain and re-export it (docs/04_TRD.md §4.5).'
+        }
+      ]
+    }
+  },
   // Only the preload uses ipcRenderer.
   {
     files: ['src/**'],
