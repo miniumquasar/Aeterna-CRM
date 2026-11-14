@@ -16,7 +16,7 @@
  * Checks of what was sent (text that isn't text, a reference too long to
  * keep, a tax year typed in a shape it can't be read from) stay in main's
  * input helpers: a screen never sends those. A tax year is checked once it
- * has been read with normaliseTaxYear() (src/shared/contracts/clients.ts).
+ * has been read with normaliseTaxYear() (src/shared/domain/clients.ts).
  */
 
 /** One thing wrong with a register's values: the field it is about ('payeReference', 'taxYear', 'kind') and the sentence to show. */

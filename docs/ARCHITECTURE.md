@@ -281,7 +281,9 @@ Pure functions, used by main (truth) and renderer (instant feedback), fully unit
 `references.ts` (UTR, NINO, VAT, company number with every prefix, PAYE, Accounts Office,
 CIS, EORI…: format and check-digit checks returning a note, never refusing), `client-status.ts`
 (current versus "no longer clients": Former client, Ceased, Dissolved, or dissolved at
-Companies House), `deadlines.ts` (statutory due-date rules).
+Companies House), `deadlines.ts` (statutory due-date rules), `clients.ts` (client types,
+services and fees, register choices, tax years and year ends, field checks; re-exported by
+`contracts/clients.ts`).
 
 ## Renderer
 
