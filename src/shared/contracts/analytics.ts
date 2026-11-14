@@ -33,9 +33,10 @@ export const RISK_THRESHOLDS = { high: 45, medium: 25 } as const
 export const riskBandFor = (score: number): RiskBand => (score >= RISK_THRESHOLDS.high ? 'high' : score >= RISK_THRESHOLDS.medium ? 'medium' : score > 0 ? 'low' : 'clear')
 
 /**
- * The points each reason carries. The built-in sources use them; a source
- * another domain registers (Companies House, authorisations) uses the same
- * scale so a client's score reads the same whoever found the reason.
+ * The points each reason carries: the only set. The built-in sources use
+ * them, and so does every source another domain registers (Companies House,
+ * authorisations), so a client's score reads the same whoever found the
+ * reason.
  */
 export const RISK_POINTS = {
   overdueFirst: 15,
@@ -46,6 +47,8 @@ export const RISK_POINTS = {
   companyStatus: 30,
   chAccountsOverdue: 15,
   chConfirmationOverdue: 10,
+  chInsolvency: 10,
+  chNotFound: 5,
   feesOverdue: 10,
   feesLong: 6,
   amlMissing: 8,

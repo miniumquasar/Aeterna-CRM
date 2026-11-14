@@ -21,26 +21,32 @@ import { companiesHouseRiskReasons } from '../integrations/risk-reasons'
 import { registerRiskReasonSource, registerVaultStatusSource, type RiskReasonFor } from '../records/analytics'
 import { vaultStatus } from '../references'
 
-/** Companies House codes as the Risk screen names them, and its points for each. */
-const CH_CODES: Record<string, { code: string; points?: number }> = {
+/**
+ * Companies House codes as the Risk screen names them, and their points:
+ * RISK_POINTS, the only set. The integrations domain says which flags a
+ * client has; Risk alone says what each is worth. A code not listed here
+ * isn't scored.
+ */
+const CH_CODES: Readonly<Record<string, { code: string; points: number }>> = {
   ch_strike_off: { code: 'ch_strike_off', points: RISK_POINTS.strikeOff },
   ch_status: { code: 'ch_status', points: RISK_POINTS.companyStatus },
   ch_accounts_overdue: { code: 'ch_accounts', points: RISK_POINTS.chAccountsOverdue },
   ch_confirmation_overdue: { code: 'ch_confirmation', points: RISK_POINTS.chConfirmationOverdue },
-  ch_insolvency: { code: 'ch_insolvency' },
-  ch_not_found: { code: 'ch_not_found' }
+  ch_insolvency: { code: 'ch_insolvency', points: RISK_POINTS.chInsolvency },
+  ch_not_found: { code: 'ch_not_found', points: RISK_POINTS.chNotFound }
 }
 
 export function companiesHouseReasons(db: Db, clientIds: readonly number[]): RiskReasonFor[] {
   const out: RiskReasonFor[] = []
   for (const [clientId, reasons] of companiesHouseRiskReasons(db, clientIds)) {
     for (const r of reasons) {
-      const mapped = CH_CODES[r.code] ?? { code: r.code }
+      const mapped = CH_CODES[r.code]
+      if (!mapped) continue
       const tab = r.route.params.tab
       out.push({
         clientId,
         code: mapped.code,
-        points: mapped.points ?? r.points,
+        points: mapped.points,
         label: r.label,
         target: { route: r.route.id, params: r.route.params, label: tab === 'companiesHouse' ? 'Open Companies House' : 'Open the client file' }
       })

@@ -6,8 +6,9 @@
  * person, deadlines following), red flags as risk reasons, and the watch
  * screen's lists of red flags and companies not found.
  */
-import { describe, expect, it } from 'vitest'
-import { companiesHouseRiskReasons, riskReasonsFor } from '@main/integrations/risk-reasons'
+import { describe, expect, it, vi } from 'vitest'
+import { RISK_POINTS } from '@shared/contracts/analytics'
+import { companiesHouseRiskReasons } from '@main/integrations/risk-reasons'
 import { recordProblem, recordProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
 import { parseProfile } from '@main/integrations/companies-house/client'
 import { companyNameCase } from '@main/integrations/companies-house/preview'
@@ -140,7 +141,7 @@ describe('updating a client from Companies House', () => {
 })
 
 describe('red flags as risk reasons', () => {
-  it('gives each watched company its reasons, with points and where to deal with them', async () => {
+  it('gives each watched company its reasons and where to deal with them, the points being the Risk screen’s', async () => {
     const p = practice()
     const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567' })
     const beta = await p.client('Beta Ltd', { companyNumber: '07654321' })
@@ -149,17 +150,56 @@ describe('red flags as risk reasons', () => {
     recordProfile(p.db, watched.get('01234567')!, parseProfile(profileFixture({ company_status_detail: 'active-proposal-to-strike-off', accounts: { next_due: '2026-01-31', overdue: true }, confirmation_statement: { overdue: true }, has_insolvency_history: true }), '01234567'), NOW)
     recordProfile(p.db, watched.get('07654321')!, parseProfile(profileFixture({ company_number: '07654321', company_status: 'liquidation' }), '07654321'), NOW)
     const reasons = companiesHouseRiskReasons(p.db, [alpha, beta, quiet, 999])
-    expect(reasons.get(alpha)?.map((r) => [r.code, r.points, r.severity])).toEqual([
-      ['ch_strike_off', 30, 'high'],
-      ['ch_accounts_overdue', 20, 'medium'],
-      ['ch_confirmation_overdue', 15, 'medium'],
-      ['ch_insolvency', 10, 'medium']
-    ])
+    expect(reasons.get(alpha)?.map((r) => r.code)).toEqual(['ch_strike_off', 'ch_accounts_overdue', 'ch_confirmation_overdue', 'ch_insolvency'])
+    // Codes without points: what each is worth is RISK_POINTS, on the Risk screen.
+    expect(reasons.get(alpha)?.some((r) => 'points' in r)).toBe(false)
     expect(reasons.get(alpha)?.[0]).toMatchObject({ label: 'Proposal to strike off at Companies House', route: { id: 'clientFile', params: { clientId: alpha, tab: 'companiesHouse' } } })
     expect(reasons.get(beta)?.map((r) => r.label)).toEqual(['In liquidation at Companies House'])
     expect(reasons.has(quiet)).toBe(false)
-    // The registry the handlers filled: analytics asks it for every source at once.
-    expect(riskReasonsFor(p.db, [alpha, beta], NOW).get(beta)).toHaveLength(1)
+    // The Risk report reads them through analytics' registry, the only one (app/cross-domain.ts), with its points.
+    const report = await p.ok('partner', 'risk.report', undefined)
+    expect(report.sources).toContain('companiesHouse')
+    const fromCh = (id: number): Array<[string, number]> => (report.rows.find((r) => r.client.id === id)?.reasons ?? []).filter((f) => f.source === 'companiesHouse').map((f) => [f.code, f.points])
+    expect(fromCh(alpha)).toEqual([
+      ['ch_strike_off', RISK_POINTS.strikeOff],
+      ['ch_accounts', RISK_POINTS.chAccountsOverdue],
+      ['ch_confirmation', RISK_POINTS.chConfirmationOverdue],
+      ['ch_insolvency', RISK_POINTS.chInsolvency]
+    ])
+    expect(report.rows.find((r) => r.client.id === alpha)?.reasons.find((f) => f.code === 'ch_strike_off')).toMatchObject({ label: 'Proposal to strike off at Companies House', target: { route: 'clientFile', params: { clientId: alpha, tab: 'companiesHouse' }, label: 'Open Companies House' } })
+    // Liquidation is on the client record too: the status is counted once, at the same points.
+    expect(report.rows.find((r) => r.client.id === beta)?.reasons.filter((f) => f.code.startsWith('ch_')).map((f) => [f.code, f.points])).toEqual([['ch_status', RISK_POINTS.companyStatus]])
+    expect(fromCh(quiet)).toEqual([])
+  })
+
+  it('reads every client’s reasons in one statement, matching numbers however they were typed', async () => {
+    const p = practice()
+    const spaced = await p.client('Spaced Ltd', { companyNumber: '01234567' })
+    const scottish = await p.client('Scottish Ltd', { companyNumber: 'SC012345' })
+    const short = await p.client('Short Ltd', { companyNumber: '07654321' })
+    const watched = watchedCompanies(p.db)
+    recordProfile(p.db, watched.get('01234567')!, parseProfile(profileFixture({ company_status: 'liquidation' }), '01234567'), NOW)
+    recordProfile(p.db, watched.get('SC012345')!, parseProfile(profileFixture({ company_number: 'SC012345', company_status: 'administration' }), 'SC012345'), NOW)
+    recordProfile(p.db, watched.get('07654321')!, parseProfile(profileFixture({ company_number: '07654321', accounts: { next_due: '2026-01-31', overdue: true } }), '07654321'), NOW)
+    // The numbers as a person might have typed them: companyNumber() reads each as its company.
+    const typed = (id: number, value: string): void => void p.db.prepare('UPDATE clients SET company_number = ? WHERE id = ?').run(value, id)
+    typed(spaced, ' 01 234-567 ')
+    typed(scottish, 'sc.12345')
+    typed(short, '7654321')
+    const ids = [spaced, scottish, short, ...Array.from({ length: 497 }, (_, i) => 10_000 + i)]
+    const prepare = vi.spyOn(p.db, 'prepare')
+    const reasons = companiesHouseRiskReasons(p.db, ids)
+    expect(prepare).toHaveBeenCalledTimes(1)
+    prepare.mockRestore()
+    expect([...reasons.keys()]).toEqual([spaced, scottish, short])
+    expect(reasons.get(spaced)?.map((r) => r.label)).toEqual(['In liquidation at Companies House'])
+    expect(reasons.get(scottish)?.map((r) => r.code)).toEqual(['ch_status'])
+    expect(reasons.get(short)?.map((r) => r.code)).toEqual(['ch_accounts_overdue'])
+    // A number companyNumber() cannot read, or one with a digit too many, matches nothing.
+    typed(spaced, '01234567X')
+    typed(scottish, 'SC0123456')
+    expect([...companiesHouseRiskReasons(p.db, ids).keys()]).toEqual([short])
+    expect(companiesHouseRiskReasons(p.db, []).size).toBe(0)
   })
 })
 

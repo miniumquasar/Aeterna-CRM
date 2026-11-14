@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `32d9a04`; the app's code is as at `081cdd3` · **Last recorded pass:** 191, on `32d9a04` (the full check of `fix/reveal-rules`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/one-risk-registry`, from the integration branch at `45bf53c`; the app's code is as at `1acdecb` · **Last recorded pass:** 191, on `32d9a04` (the full check of `fix/reveal-rules`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,14 +37,14 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 108 of 109 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 34 of 62 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 38 of 63 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| **All** | | **536 of 960 done** |
+| **All** | | **540 of 961 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -186,7 +186,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **3. Foundation** | Phases 1 and 2, then their own release | 103 (73 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 104 (77 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -1766,7 +1766,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
 
 ### 2C. N+1, in-memory exports and one risk registry
 
-- [ ] P2.26 Read Companies House risk reasons in one query
+- [x] P2.26 Read Companies House risk reasons in one query — 7466d2a
   - Why: R-08 (`src/main/integrations/risk-reasons.ts:81-85`: a prepare and query per client, 2N per Risk report)
   - Files: `src/main/integrations/risk-reasons.ts`, `tests/main/integrations/handlers.test.ts`
   - Depends on: Phase 1 complete
@@ -1774,8 +1774,9 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/main/integrations tests/main/analytics/risk.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/one-risk-registry`
   - Commit: `fix(integrations): read Companies House risk reasons in one query`
+  - Note: companiesHouseRiskReasons() now reads every client's Companies House state in one statement (clients joined to ch_company_state on the company number normalised in SQL as companyNumber() does, for c.id IN json_each(?)), with the same reasons in the order asked; a test checks one prepare for 500 clients and typed-number variants. Gates on 7466d2a: npm run gate (typecheck, lint, related tests) passes, and npm test -- tests/main/integrations tests/main/analytics/risk.test.ts passes; electron-vite build runs at the branch's Full check. P1.5 (a CI run) is not needed by this change.
 
-- [ ] P2.27 Stop registering into the integrations risk registry
+- [x] P2.27 Stop registering into the integrations risk registry — 258b0e1
   - Why: R-08, D-03 (`src/main/ipc/integrations.ts:167` registers; `riskReasonsFor()` is called only from `tests/main/integrations/handlers.test.ts:158`)
   - Files: `src/main/ipc/integrations.ts`, `tests/main/integrations/handlers.test.ts`
   - Depends on: P2.26
@@ -1783,15 +1784,26 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm test -- tests/main/integrations tests/main/analytics`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/one-risk-registry`
   - Commit: `refactor(integrations): stop feeding the unused risk registry`
+  - Note: Removed the handlers' registration into the integrations risk registry; the handlers test now checks Companies House risk reasons, points and targets through the risk.report channel (analytics' registry) instead of riskReasonsFor. Gates on 258b0e1: npm run gate (typecheck, lint, related tests) passes, and npm test -- tests/main/integrations tests/main/analytics passes (1261 tests); the app build runs at the branch's Full check.
 
-- [ ] P2.28 Delete the integrations risk registry and keep one set of points
-  - Why: D-03 (two registries; `src/main/app/cross-domain.ts:21-31` re-maps codes and points: 30/25/20/15/10/5 in integrations vs `RISK_POINTS`, `src/shared/contracts/analytics.ts:40`)
-  - Files: `src/main/integrations/risk-reasons.ts`, `src/main/integrations/index.ts`, `src/main/app/cross-domain.ts`
+- [x] P2.28 Delete the integrations risk registry and keep one set of points — c76a508
+  - Why: D-03 (two registries; `src/main/app/cross-domain.ts:21-31` re-maps codes and points: 30/25/20/15/10/5 in integrations vs `RISK_POINTS`, `src/shared/contracts/analytics.ts:40`). Split under plan rule 2: the whole change takes five code files (the three below, `RISK_POINTS`, which had no points for insolvency history or a number not found, and `tests/main/integrations/handlers.test.ts`, which checks the integrations points), so this task makes `RISK_POINTS` the only set the Risk screen scores Companies House with, and P2.28a deletes the registry and the points it no longer reads.
+  - Files: `src/shared/contracts/analytics.ts`, `src/main/app/cross-domain.ts`
   - Depends on: P2.27
-  - Acceptance: `risk-reasons.ts` exports only `companiesHouseRiskReasons()`, returning codes without points; points come only from `RISK_POINTS`; `records/analytics/registry.ts` is the only registry; `tests/main/analytics/risk.test.ts` passes unchanged.
-  - Verify: `npm test -- tests/main/analytics tests/main/integrations`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: `RISK_POINTS` gains `chInsolvency` (10) and `chNotFound` (5), so every score stays as it was; `companiesHouseReasons()` takes every Companies House reason's points from `RISK_POINTS` and never from the integrations domain's `points`, and a code it doesn't know isn't scored; `tests/main/analytics/risk.test.ts`, `tests/main/app/cross-domain.test.ts` and `tests/main/integrations/handlers.test.ts` pass unchanged.
+  - Verify: `npm test -- tests/main/analytics tests/main/integrations tests/main/app`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/one-risk-registry`
   - Commit: `refactor(analytics): keep one risk-reason registry and one set of points`
+  - Note: RISK_POINTS gains chInsolvency (10) and chNotFound (5) and cross-domain.ts scores every Companies House reason from RISK_POINTS alone, unknown codes unscored; split under plan rule 2, P2.28a removes the integrations registry and points. Gates on c76a508: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
+- [x] P2.28a Leave the Companies House risk reasons without points or a registry of their own — 1acdecb
+  - Why: D-03, the rest of P2.28 (split under plan rule 2): once P2.28 scores Companies House from `RISK_POINTS` alone, the integrations domain's points (30/25/20/15/10/5) and its registry (`registerRiskReasonSource`, `clearRiskReasonSources`, `riskReasonSources`, `riskReasonsFor`, `COMPANIES_HOUSE_RISK_SOURCE` in `src/main/integrations/risk-reasons.ts`, re-exported by `src/main/integrations/index.ts`) are read by nothing but a test.
+  - Files: `src/main/integrations/risk-reasons.ts`, `src/main/integrations/index.ts`, `tests/main/integrations/handlers.test.ts`
+  - Depends on: P2.28
+  - Acceptance: `risk-reasons.ts` exports only `companiesHouseRiskReasons()`, returning codes without points; points come only from `RISK_POINTS`; `records/analytics/registry.ts` is the only registry; `tests/main/integrations/handlers.test.ts` checks the codes, labels and routes without points, and the Risk report's points from `RISK_POINTS`; `tests/main/analytics/risk.test.ts` passes unchanged.
+  - Verify: `npm test -- tests/main/analytics tests/main/integrations tests/main/app`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `refactor/one-risk-registry`
+  - Commit: `refactor(integrations): give Companies House risk reasons codes, not points`
+  - Note: risk-reasons.ts exports only companiesHouseRiskReasons(), its reasons codes, labels and routes without points or severity; the integrations registry is deleted, so records/analytics/registry.ts is the only one and RISK_POINTS the only points. Gates on 1acdecb: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke; risk.test.ts unchanged.
 
 - [ ] P2.29 Stream the audit log CSV export
   - Why: R-12 (`src/main/records/aml/audit-log.ts:303-315` pages reads but holds every line). The risk CSV (`src/main/ipc/analytics.ts:33`) writes a report that is already in memory, so it is left as is and recorded in `04_TRD.md`
