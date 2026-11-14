@@ -283,7 +283,9 @@ CIS, EORI…: format and check-digit checks returning a note, never refusing), `
 (current versus "no longer clients": Former client, Ceased, Dissolved, or dissolved at
 Companies House), `deadlines.ts` (statutory due-date rules), `clients.ts` (client types,
 services and fees, register choices, tax years and year ends, field checks; re-exported by
-`contracts/clients.ts`).
+`contracts/clients.ts`), `aml.ts` (AML check kinds, risk levels and review dates, outcomes,
+retention, a client's AML standing, data issue statuses and sources, the audit log's words;
+re-exported by `contracts/aml.ts`).
 
 ## Renderer
 
