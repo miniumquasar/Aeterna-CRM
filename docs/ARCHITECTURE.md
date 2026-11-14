@@ -300,7 +300,10 @@ words for company types, officer roles, PSC kinds and natures of control, the fi
 from the register can change; re-exported by `contracts/integrations.ts`), `recovery.ts` (the daily
 backup's time and its half-hour choices, the recovery sheet's codec: its alphabet, groups and
 check characters, reading a typed key back and naming the group with a slip, fingerprints;
-re-exported by `contracts/backup.ts`).
+re-exported by `contracts/backup.ts`), `licence-keys.ts` (a licence key's alphabet and lengths,
+reading typed key text, its groups of 8, the shape of a key box and the sentence for one that
+can't hold a whole key, a key found in pasted text, day counts and whose licence this is, file
+names that carry the licence holder's name; re-exported by `contracts/licence.ts`).
 
 ## Renderer
 
