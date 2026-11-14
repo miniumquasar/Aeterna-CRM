@@ -22,6 +22,7 @@
  * the person is asked whether to wait or reload (watchForHang).
  */
 import { BrowserWindow, dialog, shell } from 'electron'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PRODUCT_NAME } from '@shared/product'
 import type { WindowColours } from '../preferences/appearance'
@@ -51,19 +52,34 @@ export interface MainWindowOptions {
 
 let mainWindow: BrowserWindow | null = null
 
-/** The app's own page: the built index.html, or (run from source) the dev server's origin. */
-export type AppPage = { kind: 'file'; href: string } | { kind: 'origin'; origin: string }
+/**
+ * The built page is served from the app's own privileged scheme (GAP-TRD-12),
+ * not from file://. index.ts registers the scheme before the app is ready and
+ * answers it with files from out/renderer only (resolveAppFile).
+ */
+export const APP_SCHEME = 'aeterna'
+export const APP_HOST = 'app'
+/** The main window's page. */
+export const APP_PAGE_URL = `${APP_SCHEME}://${APP_HOST}/index.html`
+
+/**
+ * The app's own page: the built index.html served from the app scheme (with,
+ * until P2.42 moves the unlock window too, the same file's file:// address),
+ * or (run from source) the dev server's origin.
+ */
+export type AppPage = { kind: 'built'; fileHref: string } | { kind: 'origin'; origin: string }
 
 let appPage: AppPage | null = null
 
 export function appPageFor(o: { devServerUrl: string | null; rendererFile: string }): AppPage {
-  return o.devServerUrl ? { kind: 'origin', origin: new URL(o.devServerUrl).origin } : { kind: 'file', href: pathToFileURL(o.rendererFile).href }
+  return o.devServerUrl ? { kind: 'origin', origin: new URL(o.devServerUrl).origin } : { kind: 'built', fileHref: pathToFileURL(o.rendererFile).href }
 }
 
 /**
- * True when `url` is the app's own page: exactly the built index.html with
- * any #route or ?query (never a sibling file, nor a longer path that merely
- * starts the same), or any page on the dev server's own origin.
+ * True when `url` is the app's own page: exactly aeterna://app/index.html, or
+ * (until P2.42) the built index.html's file:// address, with any #route or
+ * ?query (never a sibling file, nor a longer path that merely starts the
+ * same), or any page on the dev server's own origin.
  */
 export function isUrlOfAppPage(url: string, page: AppPage | null): boolean {
   if (!page) return false
@@ -76,7 +92,50 @@ export function isUrlOfAppPage(url: string, page: AppPage | null): boolean {
   if (page.kind === 'origin') return u.origin === page.origin
   u.hash = ''
   u.search = ''
-  return u.protocol === 'file:' && u.href === page.href
+  if (u.protocol === `${APP_SCHEME}:`) return !u.username && !u.password && !u.port && u.href === APP_PAGE_URL
+  return u.protocol === 'file:' && u.href === page.fileHref
+}
+
+/** A `.` or `..` path segment, also when written with %2e, before the URL parser folds it away. */
+const DOT_SEGMENT = /(^|[/\\])(\.|%2e){1,2}([/\\?#]|$)/i
+
+/**
+ * The file an app-scheme request is answered with: a file inside the
+ * renderer folder (out/renderer), or null to refuse it. Refused: another
+ * scheme or host, a user, password or port, any `.` or `..` segment (written
+ * plainly, with %2e, or hidden behind an encoded slash), a backslash or NUL,
+ * a folder rather than a file, and anything that would resolve outside the
+ * folder. The query and #route are ignored.
+ */
+export function resolveAppFile(rendererDir: string, requestUrl: string): string | null {
+  const rest = requestUrl.startsWith(`${APP_SCHEME}://${APP_HOST}/`) ? requestUrl.slice(`${APP_SCHEME}://${APP_HOST}`.length) : null
+  if (rest === null) return null
+  const rawPath = rest.split(/[?#]/, 1)[0]
+  if (DOT_SEGMENT.test(rawPath) || rawPath.includes('\\')) return null
+  let u: URL
+  try {
+    u = new URL(requestUrl)
+  } catch {
+    return null
+  }
+  if (u.protocol !== `${APP_SCHEME}:` || u.hostname !== APP_HOST || u.username || u.password || u.port) return null
+  const segments: string[] = []
+  for (const raw of u.pathname.split('/').slice(1)) {
+    let segment: string
+    try {
+      segment = decodeURIComponent(raw)
+    } catch {
+      return null
+    }
+    if (!segment || segment === '.' || segment === '..' || /[/\\\0]/.test(segment)) return null
+    segments.push(segment)
+  }
+  if (!segments.length) return null
+  const root = resolve(rendererDir)
+  const file = resolve(root, ...segments)
+  const inside = relative(root, file)
+  if (!inside || inside.startsWith(`..${sep}`) || inside === '..' || isAbsolute(inside)) return null
+  return file
 }
 
 export function getMainWindow(): BrowserWindow | null {
@@ -305,7 +364,7 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
 }
 
 function loadPage(win: BrowserWindow, o: MainWindowOptions): Promise<void> {
-  return o.devServerUrl ? win.loadURL(o.devServerUrl) : win.loadFile(o.rendererFile)
+  return win.loadURL(o.devServerUrl ?? APP_PAGE_URL)
 }
 
 /** Recolours the window behind the page and its window controls (after an appearance change). */

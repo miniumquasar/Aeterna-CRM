@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isAllowedExternalUrl } from '@main/app/external-links'
 import { DATA_DIR_IGNORED_WARNING, dataDirOverride, dataPathsFor, resolveDataRoot } from '@main/app/paths'
 import { createMemoryLogger } from '@main/app/logger'
-import { appPageFor, HANG_ASK_DELAY_MS, isUrlOfAppPage, mayReloadAfterCrash, watchForHang } from '@main/app/window'
+import { APP_PAGE_URL, appPageFor, HANG_ASK_DELAY_MS, isUrlOfAppPage, mayReloadAfterCrash, resolveAppFile, watchForHang } from '@main/app/window'
 import { startupErrorHtml } from '@main/startup/error-window'
 import { StartupFailure, StartupRunner } from '@main/startup/steps'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 describe('external links', () => {
@@ -44,9 +44,70 @@ describe('the app’s own page', () => {
     ['a longer name that starts the same', `${href}.evil.html`, false],
     ['a sibling page', pathToFileURL(resolve('/app/out/renderer/other.html')).href, false],
     ['a page in a folder below', pathToFileURL(resolve('/app/out/renderer/index.html/x.html')).href, false],
-    ['the same path over https', `https://app${new URL(href).pathname}`, false]
+    ['the same path over https', `https://app${new URL(href).pathname}`, false],
+    ['the app scheme’s page', 'aeterna://app/index.html', true],
+    ['the app scheme’s page at a route', 'aeterna://app/index.html#/clientFile?clientId=4', true],
+    ['the app scheme’s page with a query', 'aeterna://app/index.html?x=1', true],
+    ['another file on the app scheme', 'aeterna://app/assets/index.js', false],
+    ['the app scheme’s root', 'aeterna://app/', false],
+    ['another host on the app scheme', 'aeterna://evil/index.html', false],
+    ['a user on the app scheme', 'aeterna://u@app/index.html', false],
+    ['a port on the app scheme', 'aeterna://app:1/index.html', false],
+    ['a longer name on the app scheme', 'aeterna://app/index.html.evil', false],
+    ['the page over https', 'https://app/index.html', false]
   ])('built: %s', (_label, url, allowed) => {
     expect(isUrlOfAppPage(url, built)).toBe(allowed)
+  })
+
+  it('is loaded from the app scheme, and the trusted-sender check passes for it', () => {
+    expect(APP_PAGE_URL).toBe('aeterna://app/index.html')
+    // index.ts: isTrustedSender is a top frame whose URL isAppUrl accepts; the URL a frame reports carries its #route.
+    expect(isUrlOfAppPage(`${APP_PAGE_URL}#/home`, built)).toBe(true)
+    expect(isUrlOfAppPage(`${APP_PAGE_URL}#/home`, null)).toBe(false)
+  })
+
+  describe('files served on the app scheme', () => {
+    const dir = resolve('/app/out/renderer')
+
+    it.each([
+      ['the page', 'aeterna://app/index.html', join(dir, 'index.html')],
+      ['a script, query and route ignored', 'aeterna://app/assets/index-KkabHd5b.js?v=1#x', join(dir, 'assets', 'index-KkabHd5b.js')],
+      ['an encoded space', 'aeterna://app/assets/a%20b.woff2', join(dir, 'assets', 'a b.woff2')]
+    ])('serves %s', (_label, url, file) => {
+      expect(resolveAppFile(dir, url)).toBe(file)
+    })
+
+    it.each([
+      ['a .. segment', 'aeterna://app/../main/index.js'],
+      ['a .. segment further in', 'aeterna://app/assets/../../preload/index.js'],
+      ['a .. segment at the end', 'aeterna://app/assets/..'],
+      ['an encoded .. segment', 'aeterna://app/%2e%2e/main/index.js'],
+      ['a half-encoded .. segment', 'aeterna://app/.%2E/main/index.js'],
+      ['an encoded slash with ..', 'aeterna://app/assets%2f..%2f..%2fmain%2findex.js'],
+      ['a backslash', 'aeterna://app/assets\\..\\..\\main\\index.js'],
+      ['an encoded backslash', 'aeterna://app/assets%5c..%5cindex.html'],
+      ['a . segment', 'aeterna://app/./index.html'],
+      ['an encoded NUL', 'aeterna://app/index.html%00.js'],
+      ['a broken escape', 'aeterna://app/%E0%A4%A'],
+      ['the root folder', 'aeterna://app/'],
+      ['a folder', 'aeterna://app/assets/'],
+      ['an empty segment', 'aeterna://app/assets//index.js'],
+      ['another host', 'aeterna://evil/index.html'],
+      ['a user', 'aeterna://u@app/index.html'],
+      ['a port', 'aeterna://app:8080/index.html'],
+      ['another scheme', 'file:///app/out/renderer/index.html'],
+      ['https', 'https://app/index.html'],
+      ['not a URL', 'not a url']
+    ])('refuses %s', (_label, url) => {
+      expect(resolveAppFile(dir, url)).toBeNull()
+    })
+
+    it('never answers with a file outside the renderer folder', () => {
+      for (const url of ['aeterna://app/index.html', 'aeterna://app/assets/x.css', 'aeterna://app/a/b/c.png']) {
+        const file = resolveAppFile(dir, url)
+        expect(file?.startsWith(dir + sep)).toBe(true)
+      }
+    })
   })
 
   it('accepts only the dev server’s own origin when run from source', () => {

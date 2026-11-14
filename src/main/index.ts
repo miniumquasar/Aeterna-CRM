@@ -13,11 +13,12 @@
  *   5. Licence.
  *   6. Every handler group.
  *   7. Wiring report: any contract channel without a handler.
- *   8. Main window.
+ *   8. Main window, its page served from the app scheme (aeterna://app/).
  *   9. Background jobs.
  */
-import { join } from 'node:path'
-import { app, dialog, ipcMain, nativeTheme, session } from 'electron'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { app, dialog, ipcMain, nativeTheme, net, protocol, session } from 'electron'
 import { APP_ID } from '@shared/product'
 import { createFileLogger, log, setAppLogger } from './app/logger'
 import { describeLease, holdLease, thisComputer, type HeldLease, type LeaseReading } from './app/lease'
@@ -27,7 +28,7 @@ import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDa
 import { setRuntimeInfo } from './app/runtime'
 import { installAppMenu } from './app/menu'
 import { installOfflineSpellCheck } from './release/spellcheck'
-import { createMainWindow, getMainWindow, isAppUrl } from './app/window'
+import { APP_SCHEME, createMainWindow, getMainWindow, isAppUrl, resolveAppFile } from './app/window'
 import { applyPendingRestore, recoverDatabaseKey } from './backup/startup'
 import { closeDb, getDb, setDb } from './db/connection'
 import { migrate } from './db/migrate'
@@ -74,6 +75,25 @@ async function confirmLeaseTakeOver(reading: LeaseReading): Promise<boolean> {
 // defaults on any Windows locale (date boxes otherwise follow the system's).
 // Switches must be set before the app is ready.
 app.commandLine.appendSwitch('lang', 'en-GB')
+
+// The built page is served from aeterna://app/, not file:// (GAP-TRD-12). A
+// scheme's privileges can only be set before the app is ready: standard (so
+// the page has an origin, and 'self' in its policy means that origin) and
+// secure (a secure context, as file:// was).
+protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }])
+
+/** Answers the app scheme with files from the renderer folder only; anything else is refused (404). */
+function serveAppScheme(rendererDir: string): void {
+  protocol.handle(APP_SCHEME, (request) => {
+    const notFound = (): Response => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+    const file = resolveAppFile(rendererDir, request.url)
+    if (!file) {
+      log().warn(`Refused a request for ${request.url}: it isn’t a file of the app’s own page.`)
+      return notFound()
+    }
+    return net.fetch(pathToFileURL(file).href).catch(notFound)
+  })
+}
 
 // Tests and smoke runs (AETERNA_DATA_DIR) keep Chromium's own profile (page
 // storage, caches and the single-instance lock) inside their data folder, so
@@ -203,6 +223,7 @@ async function start(): Promise<void> {
     const deny = (_wc: unknown, permission: string): boolean => permission === 'clipboard-sanitized-write'
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback(deny(wc, permission)))
     session.defaultSession.setPermissionCheckHandler((wc, permission) => deny(wc, permission))
+    serveAppScheme(dirname(windowFiles.rendererFile))
     mainWindowOpened = true
     const win = createMainWindow({
       ...windowFiles,
