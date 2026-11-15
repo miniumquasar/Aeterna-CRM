@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { personLinks } from '@main/auth'
-import { decryptFile, documentKeys } from '@main/backup/crypto'
+import { decryptFile, documentKeys, encryptFile } from '@main/backup/crypto'
 import { makeBackup } from '@main/backup/create'
 import { applyPendingRestore, stageRestore } from '@main/backup/restore'
 import { namedFor } from '@main/backup/store'
@@ -175,18 +175,60 @@ describe('documents', () => {
     add.run(alder, 'letter.pdf', 'CL0001/letter (old).pdf', 14)
     rmSync(join(p.paths.documents, 'CL0001', 'letter (old).pdf'), { force: true })
     try {
-      expect(bringDocumentsIn(p.db, p.paths.documents, ['', earlier, p.paths.root])).toEqual({ present: 1, copied: 2, missing: 1 })
+      expect(await bringDocumentsIn(p.db, p.paths.documents, ['', earlier, p.paths.root], documentKeys(TEST_DB_KEY))).toEqual({ present: 1, copied: 2, missing: 1, failed: [] })
       const paths = (p.db.prepare('SELECT rel_path FROM documents ORDER BY id').all() as Array<{ rel_path: string }>).map((r) => r.rel_path)
       expect(kept.fileName).toBe('letter.pdf')
       expect(paths).toEqual(['CL0001/letter.pdf', 'CL0001/return.pdf', 'CL0001/gone.pdf', 'CL0001/letter (old).pdf'])
-      expect(readFileSync(join(p.paths.documents, 'CL0001', 'return.pdf'), 'utf8')).toBe('the return')
+      // Stored encrypted at rest, like a document added here; no working file left behind.
+      expect(readFileSync(join(p.paths.documents, 'CL0001', 'return.pdf')).includes(Buffer.from('the return'))).toBe(false)
+      expect(await storedText(join(p.paths.documents, 'CL0001', 'return.pdf'))).toBe('the return')
+      expect(readdirSync(join(p.paths.documents, 'CL0001')).filter((n) => n.endsWith('.partial'))).toEqual([])
       // Found by its name in the client's folder, and kept under the name recorded: never on top of the different file.
-      expect(readFileSync(join(p.paths.documents, 'CL0001', 'letter (old).pdf'), 'utf8')).toBe('the old letter')
+      expect(await storedText(join(p.paths.documents, 'CL0001', 'letter (old).pdf'))).toBe('the old letter')
       expect(await storedText(join(p.paths.documents, 'CL0001', 'letter.pdf'))).toBe('a newer, different letter')
       expect(existsSync(join(earlier, 'documents', 'CL0001', 'return.pdf'))).toBe(true)
       expect(p.audit('documents.broughtIn')).toHaveLength(2)
       // The next start finds nothing more to do.
-      expect(bringDocumentsIn(p.db, p.paths.documents, [earlier])).toEqual({ present: 3, copied: 0, missing: 1 })
+      expect(await bringDocumentsIn(p.db, p.paths.documents, [earlier], documentKeys(TEST_DB_KEY))).toEqual({ present: 3, copied: 0, missing: 1, failed: [] })
+    } finally {
+      rmSync(earlier, { recursive: true, force: true })
+    }
+  })
+
+  it('leaves out a document brought in that can’t be stored encrypted, rather than storing it plain', async () => {
+    const earlier = mkdtempSync(join(tmpdir(), 'aeterna-earlier-'))
+    const dir = join(earlier, 'documents', 'CL0001')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'plain.pdf'), 'a plain letter')
+    // Encrypted by an earlier build under this database's key, and under another one.
+    const sealed = join(inbox, 'sealed.pdf')
+    writeFileSync(sealed, 'already encrypted')
+    await encryptFile(documentKeys(TEST_DB_KEY), 'stored', sealed, join(dir, 'same-key.pdf'))
+    await encryptFile(documentKeys('ab'.repeat(32)), 'stored', sealed, join(dir, 'other-key.pdf'))
+    const add = p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, ?, ?, 'general', ?)")
+    add.run(alder, 'plain.pdf', 'CL0001/plain.pdf', 14)
+    add.run(alder, 'same-key.pdf', 'CL0001/same-key.pdf', 17)
+    const otherId = Number(add.run(alder, 'other-key.pdf', 'CL0001/other-key.pdf', 17).lastInsertRowid)
+    const here = (name: string): string => join(p.paths.documents, 'CL0001', name)
+    try {
+      // No key: nothing is copied in plain; each found file is listed with the reason.
+      const without = await bringDocumentsIn(p.db, p.paths.documents, [earlier], null)
+      expect(without).toMatchObject({ present: 0, copied: 0, missing: 0 })
+      expect(without.failed.map((f) => f.fileName)).toEqual(['plain.pdf', 'same-key.pdf', 'other-key.pdf'])
+      expect(without.failed[0].reason).toMatch(/database key/)
+      expect(existsSync(here('plain.pdf'))).toBe(false)
+      expect(p.audit('documents.broughtIn')).toHaveLength(0)
+      // With the key: the plain file is encrypted, the one encrypted under this key is copied as it is, the other is left out.
+      const r = await bringDocumentsIn(p.db, p.paths.documents, [earlier], documentKeys(TEST_DB_KEY))
+      expect(r).toMatchObject({ present: 0, copied: 2, missing: 0 })
+      expect(r.failed).toEqual([{ id: otherId, fileName: 'other-key.pdf', reason: expect.stringMatching(/different database key/) as unknown as string }])
+      expect(await storedText(here('plain.pdf'))).toBe('a plain letter')
+      expect(readFileSync(here('same-key.pdf')).equals(readFileSync(join(dir, 'same-key.pdf')))).toBe(true)
+      expect(await storedText(here('same-key.pdf'))).toBe('already encrypted')
+      expect(existsSync(here('other-key.pdf'))).toBe(false)
+      expect(readdirSync(join(p.paths.documents, 'CL0001')).filter((n) => n.endsWith('.partial'))).toEqual([])
+      expect((p.db.prepare('SELECT rel_path FROM documents WHERE id = ?').get(otherId) as { rel_path: string }).rel_path).toBe('CL0001/other-key.pdf')
+      expect(p.audit('documents.broughtIn').map((a) => a.summary?.match(/“(.+?)”/)?.[1])).toEqual(['plain.pdf', 'same-key.pdf'])
     } finally {
       rmSync(earlier, { recursive: true, force: true })
     }
