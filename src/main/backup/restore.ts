@@ -4,13 +4,15 @@
  *   inspect   what a backup is, from its header alone (no key needed)
  *   test      a full trial restore that changes nothing: the database is copied
  *             out to a working folder, opened read-only with the key and
- *             integrity-checked, its counts compared with the header, and every
+ *             integrity-checked, its counts and its audit chain head compared
+ *             with the header (the head the header anchors, OD-12), and every
  *             stored document decrypted and checked against its fingerprint
  *   stage     the same work, keeping the results in restore-staging/ inside the
  *             data folder: the database (brought up to this version's schema
  *             there and then, so a backup this version can't take is refused
  *             with nothing changed) and the documents that are missing or
- *             different here
+ *             different here; a database whose audit chain head isn't the one
+ *             the header anchors is refused before anything is recorded in it
  *   apply     at the next start, before the key is read: the staged database
  *             takes the live one's place (the live one, with its -wal and -shm,
  *             is kept as a safety copy); when the backup came with a key typed
@@ -35,7 +37,7 @@ import { keyFingerprint } from '../security/recovery-sheet'
 import { removeWithRetry, renameWithRetry, writeFileAtomic } from '../system/atomic-write'
 import { backupKeys, decryptFile, hashFile, type BackupKeys } from './crypto'
 import { countsIn, migrationsIn, openCopy, opensWithKey, schemaProblem } from './database-copy'
-import { BackupFileError, extractDatabase, headerIsGenuine, readBackupHeader, readIndex, safeParts, type BackupHeader, type BackupIndex } from './file'
+import { anchoredHeadProblem, auditHeadIn, BackupFileError, extractDatabase, headerIsGenuine, readBackupHeader, readIndex, safeParts, type BackupHeader, type BackupIndex } from './file'
 import { blobPath, blobsIn, filesUnder } from './store'
 
 export class RestoreError extends Error {
@@ -138,6 +140,8 @@ export async function testBackup(
       const check = String(db.pragma('integrity_check', { simple: true }))
       if (check !== 'ok') throw new RestoreError('The database in this backup failed its integrity check.')
       counts = countsIn(db)
+      const anchor = anchoredHeadProblem(header, auditHeadIn(db))
+      if (anchor) problems.push(anchor)
       const schema = schemaProblem(migrationsIn(db), header.appVersion)
       if (schema) problems.push(schema)
     } finally {
@@ -325,6 +329,9 @@ export async function stageRestore(path: string, databaseKey: string, o: StageOp
       if (check !== 'ok') throw new RestoreError('The database in this backup failed its integrity check, so it wasn’t restored. Try an earlier backup.')
       counts = countsIn(db)
       if (!sameCounts(counts, header.counts)) throw new RestoreError('The database’s counts don’t match what the backup recorded when it was made, so it isn’t trusted.')
+      // The audit log must end where the header anchored it, checked before migrating or recording anything (OD-12).
+      const anchor = anchoredHeadProblem(header, auditHeadIn(db))
+      if (anchor) throw new RestoreError(anchor)
       const schema = schemaProblem(migrationsIn(db), header.appVersion)
       if (schema) throw new RestoreError(schema)
       // A backup from an earlier version is brought up to date now, so a failure here changes nothing live.
