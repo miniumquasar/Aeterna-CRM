@@ -11,12 +11,23 @@
  * removed from the end, or added after it, outside the app are noticed too,
  * and stay noticed after the app writes again.
  *
+ * The chain is keyed (OD-12, GAP-SC-10): once the app holds the audit MAC
+ * key (useAuditKey(); a random key kept in the OS key store, never in the
+ * database file), it records one switch-over entry ('audit.keyed'), and
+ * from that entry on each `hash` is HMAC-SHA256 under that key over the same
+ * text, instead of plain SHA-256. Entries before it stay as they were and
+ * are checked as before. Someone holding only the database key can still
+ * recompute the unkeyed prefix, but not a keyed entry: rewriting one, or
+ * removing the switch-over and recomputing what follows as unkeyed, fails
+ * verifyAuditChain().
+ *
  * Values in fields named like secrets (password, passphrase, secret, token,
  * NI number, authentication code, recovery words, backup codes) are never
  * written; sealed `*_enc` values are recorded only as a short fingerprint,
  * so a change still shows without the value.
  */
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
+import type { AuditChainReason } from '@shared/contracts/aml'
 import type { Actor } from '@shared/domain/roles'
 import type { Db } from '../db/connection'
 
@@ -98,10 +109,7 @@ function readHead(db: Db): ChainHead | null {
 }
 
 function writeHead(db: Db, head: ChainHead, at: string): void {
-  db.prepare(
-    `INSERT INTO app_meta (key, value, created_at, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-  ).run(AUDIT_HEAD_KEY, JSON.stringify(head), at, at)
+  writeMeta(db, AUDIT_HEAD_KEY, JSON.stringify(head), at)
 }
 
 function toJson(value: unknown): string | null {
@@ -132,6 +140,58 @@ export function entryHash(r: Omit<AuditRow, 'hash'>): string {
   return createHash('sha256').update(r.prev_hash).update('\n').update(canonicalEntry(r)).digest('hex')
 }
 
+/** A keyed entry's `hash`: HMAC-SHA256 under the audit key over the same text as entryHash(). */
+export function entryMac(r: Omit<AuditRow, 'hash'>, key: Buffer): string {
+  return createHmac('sha256', key).update(r.prev_hash).update('\n').update(canonicalEntry(r)).digest('hex')
+}
+
+/** The action of the entry from which the chain is keyed (it is the first keyed entry). */
+export const AUDIT_KEYED_ACTION = 'audit.keyed'
+
+/** Where the switch-over entry's id is kept, so a write needn't look for it. A cache only: the check never trusts it. */
+export const AUDIT_KEYED_FROM_KEY = 'audit_keyed_from'
+
+interface AuditKeyState {
+  key: Buffer
+  /** The switch-over entry's id as recorded outside the database, when known: a chain without it there was rewritten. */
+  keyedFromId: number | null
+}
+
+let auditKey: AuditKeyState | null = null
+
+/**
+ * Sets the audit MAC key that new entries are keyed with and the chain is
+ * checked with (null: none on this PC). `keyedFromId` is the switch-over
+ * entry's id when it was recorded outside the database (beside the sealed
+ * key); with it, the switch-over is never recorded again elsewhere.
+ */
+export function useAuditKey(key: Buffer | null, keyedFromId: number | null = null): void {
+  if (key !== null && key.length < 32) throw new Error('The audit key must be at least 32 bytes.')
+  auditKey = key === null ? null : { key: Buffer.from(key), keyedFromId }
+}
+
+function isSwitchOver(r: Pick<AuditRow, 'action' | 'entity'>): boolean {
+  return r.action === AUDIT_KEYED_ACTION && r.entity === 'audit_log'
+}
+
+function findSwitchOver(db: Db): { id: number; cached: boolean } | null {
+  const cached = db.prepare('SELECT value FROM app_meta WHERE key = ?').get(AUDIT_KEYED_FROM_KEY) as { value: string } | undefined
+  const cachedId = cached ? Number(cached.value) : NaN
+  if (Number.isInteger(cachedId)) {
+    const row = db.prepare('SELECT action, entity FROM audit_log WHERE id = ?').get(cachedId) as Pick<AuditRow, 'action' | 'entity'> | undefined
+    if (row && isSwitchOver(row)) return { id: cachedId, cached: true }
+  }
+  const row = db.prepare("SELECT id FROM audit_log WHERE action = ? AND entity = 'audit_log' ORDER BY id LIMIT 1").get(AUDIT_KEYED_ACTION) as { id: number } | undefined
+  return row ? { id: row.id, cached: false } : null
+}
+
+function writeMeta(db: Db, key: string, value: string, at: string): void {
+  db.prepare(
+    `INSERT INTO app_meta (key, value, created_at, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).run(key, value, at, at)
+}
+
 function isSystem(actor: Actor | SystemActor | null): actor is SystemActor | null {
   return actor === null || (actor as SystemActor).kind === 'system'
 }
@@ -139,36 +199,68 @@ function isSystem(actor: Actor | SystemActor | null): actor is SystemActor | nul
 /** Adds one entry to the log and returns its id. Runs inside the caller's transaction (or its own). */
 export function recordChange(db: Db, actor: Actor | SystemActor | null, change: ChangeRecord, now: Date = new Date()): number {
   const write = (): number => {
-    const last = db.prepare('SELECT id, hash FROM audit_log ORDER BY id DESC LIMIT 1').get() as ChainHead | undefined
-    // Chain from the recorded head, so a tail removed (or rows added) outside the app stays visible; never reuse an id.
-    const head = readHead(db) ?? last ?? null
-    const system = isSystem(actor)
-    const row: Omit<AuditRow, 'hash'> = {
-      id: Math.max(head?.id ?? 0, last?.id ?? 0) + 1,
-      actor_kind: system ? 'system' : 'user',
-      actor_id: system ? null : actor.id,
-      actor_name: system ? (actor?.name ?? SYSTEM_ACTOR.name) : actor.name,
-      action: change.action,
-      entity: change.entity,
-      entity_id: change.entityId === null || change.entityId === undefined ? null : String(change.entityId),
-      client_id: change.clientId ?? null,
-      summary: change.summary ?? null,
-      before_json: toJson(change.before),
-      after_json: toJson(change.after),
-      prev_hash: head?.hash ?? GENESIS_HASH,
-      created_at: now.toISOString()
-    }
-    const hash = entryHash(row)
-    db.prepare(
-      `INSERT INTO audit_log (id, actor_kind, actor_id, actor_name, action, entity, entity_id, client_id, summary,
-         before_json, after_json, prev_hash, hash, created_at)
-       VALUES (@id, @actor_kind, @actor_id, @actor_name, @action, @entity, @entity_id, @client_id, @summary,
-         @before_json, @after_json, @prev_hash, @hash, @created_at)`
-    ).run({ ...row, hash })
-    writeHead(db, { id: row.id, hash }, row.created_at)
-    return row.id
+    if (auditKey) ensureSwitchOver(db, auditKey, now)
+    return appendEntry(db, actor, change, now)
   }
   return db.inTransaction ? write() : db.transaction(write)()
+}
+
+/** Records the switch-over entry when the chain isn't keyed yet, and returns its id (null: none, and it mustn't be recorded here). */
+function ensureSwitchOver(db: Db, state: AuditKeyState, now: Date): number | null {
+  const found = findSwitchOver(db)
+  if (found !== null) {
+    if (!found.cached) writeMeta(db, AUDIT_KEYED_FROM_KEY, String(found.id), now.toISOString())
+    return found.id
+  }
+  // Recorded outside the database but missing from it: the chain was rewritten, and a fresh switch-over would hide that.
+  if (state.keyedFromId !== null) return null
+  const id = appendEntry(db, SYSTEM_ACTOR, { action: AUDIT_KEYED_ACTION, entity: 'audit_log', summary: 'The audit log is keyed from this entry on' }, now)
+  writeMeta(db, AUDIT_KEYED_FROM_KEY, String(id), now.toISOString())
+  return id
+}
+
+/**
+ * Keys the chain from now on, once the audit key is set (start-up calls this
+ * straight after useAuditKey()): records the switch-over entry if there is
+ * none and returns its id, or null when there is no key or it mustn't be
+ * recorded (see useAuditKey()).
+ */
+export function startKeyedChain(db: Db, now: Date = new Date()): number | null {
+  const state = auditKey
+  if (!state) return null
+  const run = (): number | null => ensureSwitchOver(db, state, now)
+  return db.inTransaction ? run() : db.transaction(run)()
+}
+
+function appendEntry(db: Db, actor: Actor | SystemActor | null, change: ChangeRecord, now: Date): number {
+  const last = db.prepare('SELECT id, hash FROM audit_log ORDER BY id DESC LIMIT 1').get() as ChainHead | undefined
+  // Chain from the recorded head, so a tail removed (or rows added) outside the app stays visible; never reuse an id.
+  const head = readHead(db) ?? last ?? null
+  const system = isSystem(actor)
+  const row: Omit<AuditRow, 'hash'> = {
+    id: Math.max(head?.id ?? 0, last?.id ?? 0) + 1,
+    actor_kind: system ? 'system' : 'user',
+    actor_id: system ? null : actor.id,
+    actor_name: system ? (actor?.name ?? SYSTEM_ACTOR.name) : actor.name,
+    action: change.action,
+    entity: change.entity,
+    entity_id: change.entityId === null || change.entityId === undefined ? null : String(change.entityId),
+    client_id: change.clientId ?? null,
+    summary: change.summary ?? null,
+    before_json: toJson(change.before),
+    after_json: toJson(change.after),
+    prev_hash: head?.hash ?? GENESIS_HASH,
+    created_at: now.toISOString()
+  }
+  const hash = auditKey ? entryMac(row, auditKey.key) : entryHash(row)
+  db.prepare(
+    `INSERT INTO audit_log (id, actor_kind, actor_id, actor_name, action, entity, entity_id, client_id, summary,
+       before_json, after_json, prev_hash, hash, created_at)
+     VALUES (@id, @actor_kind, @actor_id, @actor_name, @action, @entity, @entity_id, @client_id, @summary,
+       @before_json, @after_json, @prev_hash, @hash, @created_at)`
+  ).run({ ...row, hash })
+  writeHead(db, { id: row.id, hash }, row.created_at)
+  return row.id
 }
 
 /** The fields whose values differ between two versions of a record, with both values. */
@@ -191,21 +283,30 @@ export type ChainCheck =
       /** The first entry that doesn't fit the chain (for entries removed from the end, the first one missing). */
       firstBadId: number
       /**
-       * changed         an entry's content no longer matches its hash
-       * missing_before  entries before this one are gone
-       * reordered       this entry doesn't follow the one before it
-       * missing_at_end  the newest entries are gone
-       * added_outside   entries after the newest the app wrote
+       * changed          an entry's content no longer matches its hash (or, from the switch-over on, its MAC)
+       * missing_before   entries before this one are gone
+       * reordered        this entry doesn't follow the one before it
+       * missing_at_end   the newest entries are gone
+       * added_outside    entries after the newest the app wrote
+       * unkeyed          the app holds the audit key but the chain's keyed part (the switch-over on) is gone or was replaced
+       * key_unavailable  the chain is keyed from this entry on, and the audit key isn't on this PC to check it
        */
-      reason: 'changed' | 'missing_before' | 'reordered' | 'missing_at_end' | 'added_outside'
+      reason: AuditChainReason
       message: string
     }
 
-/** Runs the chain from the first entry and names the first that was changed, removed or inserted outside the app. */
+/**
+ * Runs the chain from the first entry and names the first that was changed,
+ * removed or inserted outside the app. Entries before the switch-over are
+ * checked by their SHA-256 as before; the switch-over and every entry after
+ * it by their MAC under the audit key.
+ */
 export function verifyAuditChain(db: Db): ChainCheck {
   let expectedPrev = GENESIS_HASH
   let expectedId = 1
   let entries = 0
+  let keyedFrom: number | null = null
+  const state = auditKey
   const head = readHead(db)
   for (const r of db.prepare('SELECT * FROM audit_log ORDER BY id').iterate() as IterableIterator<AuditRow>) {
     if (head && r.id > head.id) {
@@ -218,8 +319,23 @@ export function verifyAuditChain(db: Db): ChainCheck {
     if (r.prev_hash !== expectedPrev) {
       return { ok: false, entries, firstBadId: r.id, reason: 'reordered', message: `Audit entry ${r.id} doesn’t follow the entry before it.` }
     }
+    if (keyedFrom === null) {
+      // The switch-over must be where it was recorded outside the database, when that is known.
+      const expectedSwitchOver = state?.keyedFromId ?? null
+      if (expectedSwitchOver !== null && r.id >= expectedSwitchOver && !(r.id === expectedSwitchOver && isSwitchOver(r))) return unkeyed(entries, expectedSwitchOver)
+      if (isSwitchOver(r)) keyedFrom = r.id
+    }
     const { hash, ...rest } = r
-    if (entryHash(rest) !== hash) {
+    if (keyedFrom !== null && !state) {
+      return {
+        ok: false,
+        entries,
+        firstBadId: r.id,
+        reason: 'key_unavailable',
+        message: `The audit log is keyed from entry ${r.id} on, and its key isn’t on this PC, so entries ${r.id} on can’t be checked here. The entries before them are as the app wrote them.`
+      }
+    }
+    if ((keyedFrom !== null && state ? entryMac(rest, state.key) : entryHash(rest)) !== hash) {
       return { ok: false, entries, firstBadId: r.id, reason: 'changed', message: `Audit entry ${r.id} was changed outside the app.` }
     }
     expectedPrev = hash
@@ -240,5 +356,17 @@ export function verifyAuditChain(db: Db): ChainCheck {
       return { ok: false, entries, firstBadId: lastId, reason: 'changed', message: `Audit entry ${lastId} was changed outside the app.` }
     }
   }
+  // The app holds the key, so it recorded a switch-over; a chain without one had its keyed part replaced.
+  if (state && keyedFrom === null && (entries > 0 || state.keyedFromId !== null)) return unkeyed(entries, state.keyedFromId ?? expectedId)
   return { ok: true, entries }
+}
+
+function unkeyed(entries: number, firstBadId: number): ChainCheck {
+  return {
+    ok: false,
+    entries,
+    firstBadId,
+    reason: 'unkeyed',
+    message: `The audit log’s keyed entries, from entry ${firstBadId} on, are missing or were replaced outside the app.`
+  }
 }

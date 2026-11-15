@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest'
-import { AUDIT_HEAD_KEY, GENESIS_HASH, SYSTEM_ACTOR, changedFields, entryHash, recordChange, verifyAuditChain } from '@main/access/audit'
+import { randomBytes } from 'node:crypto'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  AUDIT_HEAD_KEY,
+  AUDIT_KEYED_ACTION,
+  GENESIS_HASH,
+  SYSTEM_ACTOR,
+  changedFields,
+  entryHash,
+  entryMac,
+  recordChange,
+  startKeyedChain,
+  useAuditKey,
+  verifyAuditChain
+} from '@main/access/audit'
 import { actorFor, addClient, createTestDb } from '../helpers/db'
 
 function entries(db: ReturnType<typeof createTestDb>['db']): Array<Record<string, unknown>> {
@@ -152,3 +165,146 @@ describe('the audit log', () => {
   })
 })
 
+
+describe('the keyed audit chain (OD-12)', () => {
+  afterEach(() => useAuditKey(null))
+
+  type Db = ReturnType<typeof createTestDb>['db']
+  type Entry = Parameters<typeof entryHash>[0]
+
+  function withoutHash(row: Record<string, unknown>): Entry {
+    const { hash: _hash, ...rest } = row
+    return rest as unknown as Entry
+  }
+
+  /** What someone holding only the database key can do: drop the triggers and recompute every hash from `fromId` on with plain SHA-256. */
+  function rehashFrom(db: Db, fromId: number, edit: (row: Record<string, unknown>) => void = () => {}): void {
+    db.exec('DROP TRIGGER IF EXISTS audit_log_append_only_update')
+    let prev = fromId === 1 ? GENESIS_HASH : ((db.prepare('SELECT hash FROM audit_log WHERE id = ?').get(fromId - 1) as { hash: string }).hash)
+    const rows = (db.prepare('SELECT * FROM audit_log WHERE id >= ? ORDER BY id').all(fromId) as Array<Record<string, unknown>>).map((r) => ({ ...r }))
+    // Clear the old hashes first, so the UNIQUE column takes the new ones.
+    for (const r of rows) db.prepare('UPDATE audit_log SET hash = ? WHERE id = ?').run(`${'0'.repeat(56)}${String(r.id).padStart(8, '0')}`, r.id)
+    let last = { id: 0, hash: '' }
+    for (const r of rows) {
+      edit(r)
+      r.prev_hash = prev
+      const hash = entryHash(withoutHash(r))
+      db.prepare('UPDATE audit_log SET action = ?, entity = ?, summary = ?, prev_hash = ?, hash = ? WHERE id = ?').run(r.action, r.entity, r.summary, prev, hash, r.id)
+      prev = hash
+      last = { id: r.id as number, hash }
+    }
+    db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run(JSON.stringify(last), AUDIT_HEAD_KEY)
+  }
+
+  function unkeyedThenKeyed(db: Db, key: Buffer): number {
+    for (let i = 0; i < 2; i++) recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task', entityId: i })
+    useAuditKey(key)
+    const switchOver = startKeyedChain(db) as number
+    for (let i = 0; i < 2; i++) recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task', entityId: 10 + i })
+    return switchOver
+  }
+
+  it('keys the entries from a recorded switch-over on with a MAC, and checks both parts', () => {
+    const { db } = createTestDb()
+    const key = randomBytes(32)
+    const switchOver = unkeyedThenKeyed(db, key)
+    expect(switchOver).toBe(3)
+    const rows = entries(db)
+    expect(rows[2]).toMatchObject({ id: 3, actor_kind: 'system', action: AUDIT_KEYED_ACTION, entity: 'audit_log', prev_hash: rows[1].hash })
+    for (const r of rows.slice(0, 2)) expect(r.hash).toBe(entryHash(withoutHash(r)))
+    for (const r of rows.slice(2)) {
+      expect(r.hash).toBe(entryMac(withoutHash(r), key))
+      expect(r.hash).not.toBe(entryHash(withoutHash(r)))
+    }
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 5 })
+    // Once, not again on the next start.
+    expect(startKeyedChain(db)).toBe(3)
+    expect(entries(db)).toHaveLength(5)
+  })
+
+  it('records the switch-over before the first keyed write when start-up hasn’t', () => {
+    const { db } = createTestDb()
+    useAuditKey(randomBytes(32))
+    recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task' })
+    expect(entries(db).map((e) => e.action)).toEqual([AUDIT_KEYED_ACTION, 'tasks.update'])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 2 })
+  })
+
+  it('refuses a keyed entry rewritten with only the database key', () => {
+    const { db } = createTestDb()
+    unkeyedThenKeyed(db, randomBytes(32))
+    rehashFrom(db, 4, (r) => {
+      if (r.id === 4) r.summary = 'nothing to see'
+    })
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 4, reason: 'changed' })
+  })
+
+  it('refuses a keyed entry rewritten with a fresh hash of its own, as an unkeyed check would accept', () => {
+    const { db } = createTestDb()
+    unkeyedThenKeyed(db, randomBytes(32))
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    const last = entries(db)[3]
+    db.prepare('UPDATE audit_log SET summary = ?, hash = ? WHERE id = 4').run('nothing to see', entryHash({ ...withoutHash(last), summary: 'nothing to see' }))
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 4, reason: 'changed' })
+  })
+
+  it('still names an unkeyed entry changed before the switch-over', () => {
+    const { db } = createTestDb()
+    unkeyedThenKeyed(db, randomBytes(32))
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 2").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 2, reason: 'changed' })
+  })
+
+  it('refuses a chain whose switch-over was taken out and the rest recomputed as unkeyed', () => {
+    const { db } = createTestDb()
+    unkeyedThenKeyed(db, randomBytes(32))
+    rehashFrom(db, 3, (r) => {
+      if (r.id === 3) {
+        r.action = 'tasks.update'
+        r.entity = 'task'
+      }
+    })
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, reason: 'unkeyed' })
+  })
+
+  it('refuses a fresh switch-over when the one recorded outside the database is gone', () => {
+    const { db } = createTestDb()
+    const key = randomBytes(32)
+    unkeyedThenKeyed(db, key)
+    rehashFrom(db, 3, (r) => {
+      if (r.id === 3) {
+        r.action = 'tasks.update'
+        r.entity = 'task'
+      }
+    })
+    db.prepare("DELETE FROM app_meta WHERE key = 'audit_keyed_from'").run()
+    // The next start knows the switch-over was entry 3, so it doesn't record another to cover the rewrite.
+    useAuditKey(key, 3)
+    expect(startKeyedChain(db)).toBeNull()
+    recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task' })
+    expect(entries(db).filter((e) => e.action === AUDIT_KEYED_ACTION)).toHaveLength(0)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 3, reason: 'unkeyed' })
+  })
+
+  it('refuses an entry keyed with another key', () => {
+    const { db } = createTestDb()
+    unkeyedThenKeyed(db, randomBytes(32))
+    useAuditKey(randomBytes(32))
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 3, reason: 'changed' })
+  })
+
+  it('says so when the chain is keyed and the key isn’t on this PC, after checking the unkeyed part', () => {
+    const { db } = createTestDb()
+    unkeyedThenKeyed(db, randomBytes(32))
+    useAuditKey(null)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 3, reason: 'key_unavailable' })
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 1").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 1, reason: 'changed' })
+  })
+
+  it('refuses a key shorter than 32 bytes', () => {
+    expect(() => useAuditKey(randomBytes(16))).toThrow()
+  })
+})
