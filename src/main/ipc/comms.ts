@@ -15,6 +15,8 @@
  * documents left by an earlier build into the documents folder.
  */
 import { dataPaths, findLegacyData } from '../app/paths'
+import { documentKeys } from '../backup/crypto'
+import { backupEnvironment } from '../backup/environment'
 import { registerPersonLinkCheck } from '../auth'
 import { emailSettings, emailStatus, microsoftSignIn, microsoftSignOut, saveEmailSettings, sendEmail, sendTestEmail, type EmailDeps } from '../email/service'
 import { intervalJob, registerJob } from '../jobs'
@@ -78,9 +80,12 @@ export function registerCommsHandlers(): void {
           if (added) ctx.log.info(`Built-in templates added: ${added}.`)
           const p = dataPaths()
           void import('electron')
-            .then(({ app }) => {
-              const r = bringDocumentsIn(ctx.db, p.documents, findLegacyData(app.getPath('appData'), p.root), ctx.now())
-              if (r.copied || r.missing) ctx.log.info(`Documents: ${r.present} in place, ${r.copied} brought in from an earlier folder, ${r.missing} missing.`)
+            .then(async ({ app }) => {
+              // Documents brought in are stored encrypted under the database key; without it none is copied in plain.
+              const env = backupEnvironment(ctx.db)
+              const r = await bringDocumentsIn(ctx.db, p.documents, findLegacyData(app.getPath('appData'), p.root), env.ok ? documentKeys(env.env.key) : null, ctx.now())
+              if (r.copied || r.missing || r.failed.length) ctx.log.info(`Documents: ${r.present} in place, ${r.copied} brought in from an earlier folder, ${r.missing} missing, ${r.failed.length} left out.`)
+              for (const f of r.failed) ctx.log.warn(`The document “${f.fileName}” (${f.id}) wasn’t brought in from an earlier folder: ${f.reason}. It is tried again at the next start.`)
             })
             .catch((err: unknown) => ctx.log.warn('Documents from an earlier build couldn’t be looked for.', err))
         } catch (err) {
