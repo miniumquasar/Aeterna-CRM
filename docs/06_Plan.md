@@ -2073,6 +2073,15 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Commit: `fix(comms): encrypt documents stored by earlier versions`
   - Note: Start-up step 4 encrypts, once, every document still stored plain from before P2.48 (convertStoredDocuments() in conversions.ts): encrypted under a working name, read back and checked, flushed and renamed over the plain file, each converted document recorded in app_meta so a run cut off part-way resumes, the run recorded as done once nothing is left; a file that can't be converted stays plain, is logged and retried at the next start. Gates on f72b933: npm run gate (typecheck, lint, related tests), npm test -- tests/main/startup-database.test.ts tests/main/comms and npx electron-vite build pass; no screen changed, so no smoke. Left: documents brought in from an earlier build's folder by bringDocumentsIn() (documents-folder.ts) are still copied plain, and after this conversion is recorded as done they stay plain; that needs its own task.
 
+
+- [ ] P2.49a Encrypt documents brought in from an earlier data folder
+  - Why: GAP-SC-15; left open by P2.49. `bringDocumentsIn()` in `src/main/records/comms/documents-folder.ts` copies documents from an earlier folder as plain files, and once P2.49's conversion is recorded as done they stay plain.
+  - Files: `src/main/records/comms/documents-folder.ts`, `tests/main/comms` (the documents-folder test)
+  - Depends on: P2.49
+  - Acceptance: every document `bringDocumentsIn()` copies is stored encrypted in the same format as P2.48 (working name, read back, renamed into place); a copy that can't be encrypted is left out with a plain message rather than stored plain; existing tests still pass.
+  - Verify: `npm test -- tests/main/comms tests/main/startup-database.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `fix/documents-brought-in`
+  - Commit: `fix(comms): encrypt documents brought in from an earlier folder`
 - [x] P2.50 Record the accepted main-process behaviours — 4e9e935
   - Why: R-18 (print cancel detected by `/cancel/i`, `src/main/backup/platform.ts:125-127`; vault idle lock applied lazily, `src/main/references/vault.ts:163`); D-09 (AML list scores every visible client in JS, batched, `src/main/records/aml/checks.ts:293-375`); GAP-TRD-19 (Ollama loopback)
   - Files: `docs/04_TRD.md` (documentation only)
