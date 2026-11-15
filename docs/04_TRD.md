@@ -729,7 +729,7 @@ frame-src 'none'; worker-src 'self' blob:
 
 There is no CSP response header: the page is loaded from `file://`, so there are no headers, and no `onHeadersReceived` hook exists. In development only, `script-src` gains `'unsafe-inline'` and `connect-src` gains `ws://localhost:* http://localhost:*` (§3.4).
 
-**GAP-TRD-11.** `style-src 'unsafe-inline'` is allowed in production. **Target:** remove it (style nonces, or a custom protocol that can send a header with hashes), or record why it is needed (inline `style` attributes from React and framer-motion) as an accepted risk.
+**GAP-TRD-11 (accepted risk, OD-15, owner, 14 November 2026).** `style-src 'unsafe-inline'` stays in production. Reason: React and `framer-motion` write inline `style` attributes (positions, sizes, animated values) at run time, and a `file://` page can neither send a header nor take a nonce for them; removing it would mean moving every inline style out. The risk is small: inline styles cannot run script, and `script-src 'self'` stays locked down (no `'unsafe-inline'`, no `'unsafe-eval'`), as do `object-src 'none'`, `base-uri 'none'` and `form-action 'none'`. Revisit if the page moves to a custom protocol that can send a CSP header (GAP-TRD-12).
 
 ### 9.9 Fuses and asar integrity
 
@@ -1173,7 +1173,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-08 | Architecture | Boundaries partly lint-enforced: bare Node built-ins in renderer and shared, preload → main, main-internal layering and cycles not checked | Extend lint rules; add a cycle and layer check | Low |
 | GAP-TRD-09 | IPC | No runtime request schema; validation by hand per handler | Schema per channel in `dispatch()`, or a malformed-input test over all 279 channels | Medium |
 | GAP-TRD-10 | Performance | Synchronous scrypt (sign-in about 100 ms, vault about 0.5 s) and SQLite on the main thread block IPC | Async scrypt or a worker; a main-thread budget in `06_Plan` | Low |
-| GAP-TRD-11 | CSP | `style-src 'unsafe-inline'`; CSP as a meta tag only | Remove, or record as an accepted risk; header with GAP-TRD-12 | Low |
+| GAP-TRD-11 | CSP | `style-src 'unsafe-inline'`; CSP as a meta tag only | Accepted risk (OD-15, §9.8); header with GAP-TRD-12 | Low |
 | GAP-TRD-12 | Electron | Renderer served from `file://`; `grantFileProtocolExtraPrivileges` fuse on | Custom privileged scheme; fuse off | Medium |
 | GAP-TRD-13 | Network | **Closed** by P2.7 (the register and its test, `src/main/app/egress.ts`, `tests/main/egress.test.ts`) and P2.8 to P2.8b (one proxy rule, OD-16, §10.6): Companies House's REST calls and stream, Graph and Resend over `net.fetch`; SMTP through Chromium's `resolveProxy` and a `CONNECT` tunnel | — | Low |
 | GAP-TRD-14 | Network | **Closed** by P2.6 (§10.5): every Microsoft token, Graph and Resend call carries a 30 s `AbortSignal` | — | Low |
