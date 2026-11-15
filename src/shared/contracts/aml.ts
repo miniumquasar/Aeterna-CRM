@@ -401,7 +401,7 @@ export interface AuditPage {
   entities: Array<{ entity: string; label: string; count: number }>
 }
 
-export type AuditChainReason = 'changed' | 'missing_before' | 'reordered' | 'missing_at_end' | 'added_outside'
+export type AuditChainReason = 'changed' | 'missing_before' | 'reordered' | 'missing_at_end' | 'added_outside' | 'unkeyed' | 'key_unavailable'
 
 export interface AuditChainReport {
   ok: boolean

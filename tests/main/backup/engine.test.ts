@@ -11,11 +11,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { recoveryGroups } from '@shared/contracts/backup'
 import { readDatabaseKey } from '@main/db/key-file'
 import { MIGRATIONS } from '@main/db/migrations'
+import { recordChange } from '@main/access/audit'
 import { namedFor, blobPath, blobsIn, storeFolderIn } from '@main/backup/store'
 import { backupKeys, CHUNK, decryptFile, encryptFile, openBuffer, sealBuffer } from '@main/backup/crypto'
-import { makeBackup, type BackupSource } from '@main/backup/create'
+import { checkWrittenBackup, makeBackup, type BackupSource } from '@main/backup/create'
 import { openCopy, opensWithKey } from '@main/backup/database-copy'
-import { MAGIC, readBackupHeader } from '@main/backup/file'
+import { anchoredHeadProblem, auditHeadIn, extractDatabase, headerIsGenuine, MAGIC, readBackupHeader, readIndex, sealIndex, writeBackupFile, type AuditAnchor, type BackupHeader } from '@main/backup/file'
 import { cleanUpStore } from '@main/backup/maintain'
 import { applyPendingRestore, inspectBackup, readPendingRestore, restoreMarkerPath, stageRestore, testBackup } from '@main/backup/restore'
 import { AUTOMATIC_ACTOR } from '@main/backup/service'
@@ -156,6 +157,47 @@ describe('making a backup', () => {
     expect(made.header.counts.clients).toBe(52)
   })
 
+  it('anchors the audit chain head of the database it holds in its authenticated header (P2.47)', async () => {
+    const p = practice()
+    const store = join(p.paths.root, 'backups')
+    // No audit entries yet: the header says so.
+    const empty = await makeBackup(source(p), store, { kind: 'manual', actor: partner, note: null })
+    expect(empty.header.auditHead).toBeNull()
+
+    recordChange(p.db, partner, { action: 'clients.update', entity: 'client', entityId: 1, summary: 'Changed the year end' }, new Date('2026-10-12T09:30:00Z'))
+    const before = auditHeadIn(p.db)
+    expect(before).toMatchObject({ id: expect.any(Number), hash: expect.stringMatching(/^[0-9a-f]{64}$/) })
+    const src = source(p, '2026-10-12T10:00:00Z')
+    const made = await makeBackup(src, store, { kind: 'manual', actor: partner, note: null })
+    // The head at the moment of the backup: not the entry recording the backup, written after it.
+    expect(made.header.auditHead).toEqual(before)
+    expect(auditHeadIn(p.db)?.id).toBeGreaterThan(before?.id ?? 0)
+    const { header } = await readBackupHeader(made.path)
+    expect(header.auditHead).toEqual(before)
+    expect(headerIsGenuine(backupKeys(KEY), header)).toBe(true)
+    await expect(checkWrittenBackup(made.path, backupKeys(KEY))).resolves.toMatchObject({ auditHead: before })
+
+    // The anchor is under the header's MAC: changing it is refused once the key is given.
+    expect(headerIsGenuine(backupKeys(KEY), { ...header, auditHead: { id: before!.id, hash: '0'.repeat(64) } })).toBe(false)
+    expect(headerIsGenuine(backupKeys(KEY), { ...header, auditHead: null })).toBe(false)
+    expect(headerIsGenuine(backupKeys(KEY), { ...header, auditHead: undefined })).toBe(false)
+
+    // The comparison restore makes: the same head passes; another, or none, is refused in plain words; an older backup anchors nothing.
+    expect(anchoredHeadProblem(header, before)).toBeNull()
+    expect(anchoredHeadProblem(header, { id: before!.id, hash: 'f'.repeat(64) })).toMatch(/audit log in this backup’s database doesn’t end where it did/)
+    expect(anchoredHeadProblem(header, { id: before!.id + 1, hash: before!.hash })).not.toBeNull()
+    expect(anchoredHeadProblem(header, null)).not.toBeNull()
+    expect(anchoredHeadProblem(empty.header, before)).not.toBeNull()
+    expect(anchoredHeadProblem(empty.header, null)).toBeNull()
+    expect(anchoredHeadProblem({ ...header, auditHead: undefined }, before)).toBeNull()
+
+    // A head in the header that isn't one is a damaged header.
+    const text = readFileSync(made.path).toString('latin1').replace(`"auditHead":{"hash":"${before!.hash}"`, `"auditHead":{"hash":"${'x'.repeat(64)}"`)
+    expect(text).toContain('x'.repeat(64))
+    writeFileSync(made.path, Buffer.from(text, 'latin1'))
+    await expect(readBackupHeader(made.path)).rejects.toThrow(/header is damaged/)
+  })
+
   it('never copies the folder of documents it isn’t, and lists a document it can’t read', async () => {
     const p = practice()
     writeFileSync(join(p.paths.root, 'elsewhere.pdf'), 'NOT IN THE DOCUMENTS FOLDER')
@@ -214,6 +256,65 @@ describe('testing a backup', () => {
 })
 
 describe('restoring', () => {
+  /** A backup re-made with the key (header re-sealed) from `made`, its database changed by `change` and its anchor set to `auditHead`. */
+  async function remade(made: { path: string }, name: string, change: (db: ReturnType<typeof openCopy>) => void, auditHead: (h: BackupHeader) => AuditAnchor | null | undefined): Promise<string> {
+    const keys = backupKeys(KEY)
+    const { header, dataStart } = await readBackupHeader(made.path)
+    const copy = join(scratch(), 'copy.db')
+    await extractDatabase(made.path, header, dataStart, copy)
+    const db = openCopy(copy, KEY)
+    try {
+      change(db)
+      db.pragma('journal_mode = DELETE')
+    } finally {
+      db.close()
+    }
+    const index = await readIndex(made.path, keys, header, dataStart)
+    const { mac: _mac, database: _db, index: _index, format: _format, version: _version, ...fields } = header
+    const target = join(made.path, '..', name)
+    await writeBackupFile(target, keys, { ...fields, auditHead: auditHead(header) }, copy, sealIndex(keys, index))
+    return target
+  }
+
+  it('refuses a backup whose database doesn’t end its audit log where the header anchored it (P2.47a)', async () => {
+    const p = practice()
+    p.addDocument('CL0001/a.pdf', 'a document')
+    recordChange(p.db, partner, { action: 'clients.update', entity: 'client', entityId: 1, summary: 'Changed the year end' }, new Date('2026-10-12T08:00:00Z'))
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    const anchored = made.header.auditHead as AuditAnchor
+    const stage = (path: string): Promise<unknown> =>
+      stageRestore(path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: partner, now: new Date('2026-10-13T07:59:00Z') })
+    const work = join(p.paths.root, 'work')
+    const refusal = /audit log in this backup’s database doesn’t end where it did when the backup was made/
+
+    // The head altered inside the backed-up database, the header left anchoring the real one.
+    const altered = await remade(made, 'altered.aeterna', (db) => {
+      db.prepare("UPDATE app_meta SET value = ? WHERE key = 'audit_head'").run(JSON.stringify({ id: anchored.id, hash: 'e'.repeat(64) }))
+    }, (h) => h.auditHead)
+    await expect(stage(altered)).rejects.toThrow(refusal)
+    expect(readPendingRestore(p.paths.root)).toBeNull()
+    expect(existsSync(join(p.paths.root, 'restore-staging'))).toBe(false)
+    const tested = await testBackup(altered, KEY, { workDir: work, now: new Date() })
+    expect(tested.ok).toBe(false)
+    expect(tested.problems.join(' ')).toMatch(refusal)
+
+    // The database as it was, under a header anchoring another head (or none).
+    const otherAnchor = await remade(made, 'other-anchor.aeterna', () => {}, () => ({ id: anchored.id + 1, hash: anchored.hash }))
+    await expect(stage(otherAnchor)).rejects.toThrow(refusal)
+    const noneAnchored = await remade(made, 'none-anchored.aeterna', () => {}, () => null)
+    await expect(stage(noneAnchored)).rejects.toThrow(refusal)
+    expect(readPendingRestore(p.paths.root)).toBeNull()
+
+    // A backup made before P2.47 anchors nothing and restores as before; the genuine one restores too.
+    const older = await remade(made, 'older.aeterna', () => {}, () => undefined)
+    expect((await readBackupHeader(older)).header.auditHead).toBeUndefined()
+    expect((await testBackup(older, KEY, { workDir: work, now: new Date() })).ok).toBe(true)
+    await expect(stage(older)).resolves.toBeTruthy()
+    expect((await testBackup(made.path, KEY, { workDir: work, now: new Date() })).ok).toBe(true)
+    await expect(stage(made.path)).resolves.toBeTruthy()
+    expect(readPendingRestore(p.paths.root)).toMatchObject({ fileName: made.fileName })
+  })
+
   it('on the same PC: database back as it was, documents put back, changed ones kept aside, a safety copy kept', async () => {
     const p = practice()
     const kept = p.addDocument('CL0001/engagement.pdf', 'ORIGINAL ENGAGEMENT LETTER')

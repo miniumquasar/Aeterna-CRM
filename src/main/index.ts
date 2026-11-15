@@ -46,6 +46,7 @@ import { recordCrash, startCrashReports, writeCrashReport } from './system/crash
 import { runConversions } from './startup/conversions'
 import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { osKeyProtector } from './app/key-store'
+import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 
@@ -170,6 +171,15 @@ async function start(): Promise<void> {
     copyBeforeMigrations(opened.db, paths, MIGRATIONS, { now: () => new Date(), line: (message) => runner.line(message) })
     const result = migrate(opened.db, MIGRATIONS, log().child('migrate'))
     runner.line(`migrations: ${result.applied.length} applied, ${result.total} in all`)
+    // The audit chain's MAC key, sealed by the OS key store, never in the database file (OD-12).
+    startAuditKey({
+      db: opened.db,
+      file: join(paths.root, AUDIT_KEY_FILE),
+      protector: osKeyProtector(),
+      now: new Date(),
+      notice: addStartupNotice,
+      line: (message) => runner.line(message)
+    })
     const closed = closeAbandonedSessions(opened.db)
     if (closed) runner.line(`${closed} session(s) from the last run closed`)
     // A return cut off mid-flight (a crash, or a restored backup) is `unknown`,

@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/csp-style-accepted`, from the integration branch at `fe91282`; the app's code is as at `624b7a2` · **Last recorded pass:** 198, on `ce1bef1` (the full check of `fix/client-fee-source`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/audit-chain-key`, from the integration branch at `4a210ec`; the app's code is as at `5d0403b` · **Last recorded pass:** 198, on `ce1bef1` (the full check of `fix/client-fee-source`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,14 +37,14 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 108 of 109 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 61 of 66 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 65 of 68 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| **All** | | **563 of 964 done** |
+| **All** | | **567 of 966 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -186,7 +186,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **3. Foundation** | Phases 1 and 2, then their own release | 107 (100 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 109 (104 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -2013,7 +2013,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Commit: `fix(app): drop unsafe-inline styles from the content security policy` (or `docs(trd): accept inline styles in the content security policy`)
   - Note: Recorded the accepted risk in 04_TRD.md 9.8 and the gap table (OD-15 accept path). Documents only, gates not run.
 
-- [ ] P2.46 Key the audit hash chain
+- [x] P2.46 Key the audit hash chain — 808278d
   - Why: GAP-SC-10, GAP-TRD-15 (unkeyed chain; anyone with the key file can rewrite it)
   - Files: `src/main/access/audit.ts`, `tests/main/audit.test.ts`
   - Depends on: OD-12, P1.20
@@ -2021,8 +2021,19 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: `npm test -- tests/main/audit.test.ts tests/main/aml/audit-log.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/audit-chain-key`
   - Commit: `fix(access): key the audit hash chain`
+  - Note: audit.ts keys the chain from a recorded switch-over entry (audit.keyed) with HMAC-SHA256 under the audit key set by useAuditKey(); verifyAuditChain() checks the unkeyed prefix by SHA-256 and the keyed part by MAC, with new reasons unkeyed and key_unavailable (AuditChainReason in src/shared/contracts/aml.ts). Gates on 808278d: npm run gate (typecheck, lint, related tests) passes; audit and aml audit-log tests pass. Loading the key at start-up is split off as P2.46a.
 
-- [ ] P2.47 Anchor the audit chain head in each backup
+- [x] P2.46a Load the audit MAC key at start-up and key the chain — d0cf36e
+  - Why: GAP-SC-10, GAP-TRD-15, OD-12. P2.46 keys the chain in `src/main/access/audit.ts` (`useAuditKey()`, `startKeyedChain()`), but nothing gives it the key yet: the key and its sealed file need a module, start-up wiring and a test, a fourth to sixth file beyond P2.46's three (plan rule 2).
+  - Files: `src/main/access/audit-key.ts` (new), `src/main/index.ts`, `tests/main/audit-key.test.ts` (new)
+  - Depends on: P2.46, P1.20
+  - Acceptance: start-up step 3, after the migrations, reads `audit-key.json` from the data folder (32 random bytes sealed by the OS key store through the `KeyProtector` of `src/main/db/key-file.ts`; never in the database file and never in the clear), or creates it on first run when the key store is available; calls `useAuditKey(key, keyedFromId)` and `startKeyedChain()`, then writes the switch-over entry's id into the sealed file once, so a later start passes it as `keyedFromId` and a chain rewritten without its switch-over reads `unkeyed`. With no key store (Linux `basic_text`) or a file this account can't unseal, the chain stays as it is, no new key replaces the old one, and a start-up notice says the audit log's keyed part can't be checked on this PC. A database whose newest entry is older than the recorded switch-over (a backup restored from before it) has the recorded id cleared and is keyed afresh, with a start-up notice saying so, instead of reading `unkeyed`.
+  - Verify: `npm test -- tests/main/audit-key.test.ts tests/main/audit.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-chain-key`
+  - Commit: `fix(access): load the audit MAC key at start-up`
+  - Note: src/main/access/audit-key.ts loads or makes audit-key.json (sealed by the OS key store), calls useAuditKey() and startAuditKey() keys the chain in start-up step 3 after the migrations, keeping the switch-over id in the sealed file; no key store leaves the chain unkeyed, an unsealable file is never replaced and raises a notice, a restored older database is keyed afresh with a notice. Gates on d0cf36e: npm run gate (typecheck, lint, related tests) passes; audit-key and audit tests pass. The full npm test and electron-vite build run at the branch's merge.
+
+- [x] P2.47 Anchor the audit chain head in each backup — 0db0b37
   - Why: GAP-SC-10 (head lives in the same file, `app_meta.audit_head`)
   - Files: `src/main/backup/file.ts` (header field), `src/main/backup/create.ts`, `tests/main/backup/engine.test.ts`
   - Depends on: P2.46
@@ -2030,6 +2041,17 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: `npm test -- tests/main/backup tests/main/audit.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/audit-chain-key`
   - Commit: `fix(backup): anchor the audit chain head in every backup`
+  - Note: Each backup's authenticated header now holds the audit chain head (auditHead) read from the copied database at the moment of the backup, with auditHeadIn() and anchoredHeadProblem() in file.ts; the restore-side refusal is split off as P2.47a (fourth code file). Gates on 0db0b37: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/backup tests/main/audit.test.ts pass; no screen changed.
+
+- [x] P2.47a Refuse a restore whose audit chain head doesn't match its backup's anchor — 5d0403b
+  - Why: GAP-SC-10, OD-12. Split from P2.47 under plan rule 2: P2.47 puts the head in each backup's authenticated header (`file.ts`, `create.ts`, the engine test) and the comparison `anchoredHeadProblem()` beside it, but the restore that applies it is a fourth code file.
+  - Files: `src/main/backup/restore.ts`, `tests/main/backup/engine.test.ts`
+  - Depends on: P2.47
+  - Acceptance: `stageRestore()` reads the staged database's head (`auditHeadIn()`) before it migrates or records anything, and refuses with `anchoredHeadProblem()`'s plain message when it differs from the header's `auditHead`, leaving nothing staged; `testBackup()` reports the same message as a problem; a backup made before P2.47 (no `auditHead`) restores as before; a test changes the database inside a backup (re-sealed header with a different anchor, or a head altered in the copy) and sees the refusal.
+  - Verify: `npm test -- tests/main/backup tests/main/audit.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-chain-key`
+  - Commit: `fix(backup): refuse a restore whose audit head doesn't match its anchor`
+  - Note: stageRestore() refuses, and testBackup() reports, a backup whose database's audit chain head differs from the header's anchor, checked before migrating or recording anything; backups without an anchor restore as before. Gates on 5d0403b: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/backup tests/main/audit.test.ts pass; no screen changed.
 
 - [ ] P2.48 Encrypt stored documents at rest
   - Why: GAP-SC-15 (`copyFileSync` into the data folder, `src/main/records/comms/documents.ts:218`)
