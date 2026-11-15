@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `d73b2e7`; the app's code is as at `5d0403b` · **Last recorded pass:** 199, on `d73b2e7` (the full check of `fix/audit-chain-key`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/documents-at-rest`, from the integration branch at `279281a`; the app's code is as at `f72b933` · **Last recorded pass:** 199, on `d73b2e7` (the full check of `fix/audit-chain-key`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,14 +37,14 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 108 of 109 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 65 of 68 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 67 of 68 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| **All** | | **567 of 966 done** |
+| **All** | | **569 of 966 done** |
 | Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
 
 ---
@@ -186,7 +186,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **3. Foundation** | Phases 1 and 2, then their own release | 109 (104 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 109 (106 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -2053,7 +2053,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Commit: `fix(backup): refuse a restore whose audit head doesn't match its anchor`
   - Note: stageRestore() refuses, and testBackup() reports, a backup whose database's audit chain head differs from the header's anchor, checked before migrating or recording anything; backups without an anchor restore as before. Gates on 5d0403b: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/backup tests/main/audit.test.ts pass; no screen changed.
 
-- [ ] P2.48 Encrypt stored documents at rest
+- [x] P2.48 Encrypt stored documents at rest — e050184
   - Why: GAP-SC-15 (`copyFileSync` into the data folder, `src/main/records/comms/documents.ts:218`)
   - Files: `src/main/records/comms/documents.ts`, `src/main/backup/crypto.ts` (reuse the chunked AES-256-GCM), `tests/main/comms/documents.test.ts`
   - Depends on: OD-13, Phase 1 complete
@@ -2061,8 +2061,9 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: `npm test -- tests/main/comms tests/main/backup`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/documents-at-rest`
   - Commit: `fix(comms): encrypt stored documents at rest`
+  - Note: New documents are encrypted at rest under a key derived from the database key (backup stream format, purpose 'stored', with a leading mark, written under a working name and renamed); opening or showing one decrypts to a read-only copy in a private temporary folder removed after 30 minutes, at a later opening or at quit, and plain files from earlier versions open as they are until P2.49. Gates on e050184: npm run gate (typecheck, lint, related tests), npm test -- tests/main/comms tests/main/backup and npx electron-vite build pass; no screen changed, so no smoke. Changes made to an opened copy aren't kept (save elsewhere and add again), recorded in 05_Schema.md §8.1.
 
-- [ ] P2.49 Convert documents stored before P2.48
+- [x] P2.49 Convert documents stored before P2.48 — f72b933
   - Why: GAP-SC-15
   - Files: `src/main/startup/conversions.ts` (start-up step 4, "Conversion of older sealed values"), `tests/main/startup-database.test.ts`
   - Depends on: P2.48
@@ -2070,6 +2071,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: `npm test -- tests/main/startup-database.test.ts tests/main/comms`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/documents-at-rest`
   - Commit: `fix(comms): encrypt documents stored by earlier versions`
+  - Note: Start-up step 4 encrypts, once, every document still stored plain from before P2.48 (convertStoredDocuments() in conversions.ts): encrypted under a working name, read back and checked, flushed and renamed over the plain file, each converted document recorded in app_meta so a run cut off part-way resumes, the run recorded as done once nothing is left; a file that can't be converted stays plain, is logged and retried at the next start. Gates on f72b933: npm run gate (typecheck, lint, related tests), npm test -- tests/main/startup-database.test.ts tests/main/comms and npx electron-vite build pass; no screen changed, so no smoke. Left: documents brought in from an earlier build's folder by bringDocumentsIn() (documents-folder.ts) are still copied plain, and after this conversion is recorded as done they stay plain; that needs its own task.
 
 - [x] P2.50 Record the accepted main-process behaviours — 4e9e935
   - Why: R-18 (print cancel detected by `/cancel/i`, `src/main/backup/platform.ts:125-127`; vault idle lock applied lazily, `src/main/references/vault.ts:163`); D-09 (AML list scores every visible client in JS, batched, `src/main/records/aml/checks.ts:293-375`); GAP-TRD-19 (Ollama loopback)
