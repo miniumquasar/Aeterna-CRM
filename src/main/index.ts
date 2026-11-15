@@ -43,7 +43,7 @@ import { startLicence } from './licence/startup'
 import { readAppearance, windowColours } from './preferences/appearance'
 import { initFieldCrypto } from './security/field-crypto'
 import { recordCrash, startCrashReports, writeCrashReport } from './system/crash-reports'
-import { runConversions } from './startup/conversions'
+import { convertStoredDocumentsAtStart, runConversions } from './startup/conversions'
 import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { osKeyProtector } from './app/key-store'
 import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
@@ -189,8 +189,11 @@ async function start(): Promise<void> {
   })
 
   // 4 ─ Values sealed under an older scheme, once.
-  await runner.run(4, 'Conversion of older sealed values', () => {
+  await runner.run(4, 'Conversion of older sealed values', async () => {
     runConversions(getDb(), log().child('conversions'))
+    // Documents stored as plain files before encryption at rest (P2.49).
+    const docs = await convertStoredDocumentsAtStart(getDb(), log().child('conversions'))
+    if (docs?.ran) runner.line(`documents encrypted at rest: ${docs.converted} converted, ${docs.failed.length} left to try again`)
   })
 
   // 5 ─ The licence.

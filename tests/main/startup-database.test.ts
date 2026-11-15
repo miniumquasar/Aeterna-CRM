@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryLogger } from '@main/app/logger'
 import { dataPathsFor, ensureDataFolders, type DataPaths } from '@main/app/paths'
@@ -12,6 +12,9 @@ import { opensWithKey, openCopy, migrationsIn } from '@main/backup/database-copy
 import { migrate, type Migration } from '@main/db/migrate'
 import { copyBeforeMigrations, openPracticeDatabase, PreUpgradeCopyError, type DatabaseStartupDeps } from '@main/startup/database'
 import { readdirSync } from 'node:fs'
+import { decryptFile, documentKeys, isStoredDocument, sealBuffer } from '@main/backup/crypto'
+import { STORED_DOCUMENTS_CONVERSION, convertStoredDocuments } from '@main/startup/conversions'
+import { TEST_DB_KEY, addClient, createTestDb } from '../helpers/db'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -264,5 +267,103 @@ describe('start-up step 3: the pre-upgrade copy', () => {
       'aeterna-pre-upgrade-20261111-050000.db'
     ])
     db.close()
+  })
+})
+
+describe('start-up step 4: documents stored before encryption at rest (P2.49)', () => {
+  const keys = documentKeys(TEST_DB_KEY)
+
+  async function plainOf(path: string): Promise<string> {
+    const parts: Buffer[] = []
+    await decryptFile(keys, 'stored', path, (b) => void parts.push(Buffer.from(b)))
+    return Buffer.concat(parts).toString('utf8')
+  }
+
+  /** A migrated database with one client and its documents (plain text files unless sealed), and the documents folder. */
+  function stored(files: Record<string, string | Buffer>): { db: ReturnType<typeof createTestDb>['db']; docs: string; ids: Record<string, number> } {
+    const { db } = createTestDb()
+    const docs = folder().documents
+    const clientId = addClient(db, { code: 'CL0001' })
+    const ids: Record<string, number> = {}
+    const insert = db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes, added_by) VALUES (?, ?, ?, 'general', ?, 1)")
+    for (const [name, content] of Object.entries(files)) {
+      const rel = `CL0001/${name}`
+      mkdirSync(join(docs, 'CL0001'), { recursive: true })
+      writeFileSync(join(docs, 'CL0001', name), content)
+      ids[name] = Number(insert.run(clientId, name, rel, Buffer.byteLength(content)).lastInsertRowid)
+    }
+    return { db, docs, ids }
+  }
+
+  const meta = (db: ReturnType<typeof createTestDb>['db'], key: string): string | undefined => (db.prepare('SELECT value FROM app_meta WHERE key = ?').get(key) as { value: string } | undefined)?.value
+
+  it('encrypts every plain document in place, keeps its content, skips encrypted and missing ones, and runs once', async () => {
+    const { db, docs, ids } = stored({ 'a.txt': 'first', 'b.pdf': 'second', 'new.txt': sealBuffer(keys, 'stored', Buffer.from('already')) })
+    db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes, added_by) SELECT client_id, 'gone.txt', 'CL0001/gone.txt', 'general', 1, 1 FROM documents LIMIT 1").run()
+    const r = await convertStoredDocuments(db, createMemoryLogger(), { documentsDir: docs, databaseKey: TEST_DB_KEY })
+    expect(r).toMatchObject({ ran: true, converted: 2, alreadyEncrypted: 1, missing: 1, failed: [] })
+    for (const [name, text] of [['a.txt', 'first'], ['b.pdf', 'second'], ['new.txt', 'already']]) {
+      const path = join(docs, 'CL0001', name)
+      expect(await isStoredDocument(path)).toBe(true)
+      expect(await plainOf(path)).toBe(text)
+    }
+    // No working files are left beside them.
+    expect(readdirSync(join(docs, 'CL0001')).sort()).toEqual(['a.txt', 'b.pdf', 'new.txt'])
+    expect(JSON.parse(meta(db, `conversion:${STORED_DOCUMENTS_CONVERSION}`) ?? '{}')).toMatchObject({ converted: 2, missing: 1 })
+    expect(meta(db, `conversion:${STORED_DOCUMENTS_CONVERSION}:progress`)).toBeUndefined()
+    expect(ids['a.txt']).toBeGreaterThan(0)
+
+    // Recorded as done: a later start changes nothing, even a plain file put back by hand.
+    writeFileSync(join(docs, 'CL0001', 'a.txt'), 'put back')
+    const again = await convertStoredDocuments(db, createMemoryLogger(), { documentsDir: docs, databaseKey: TEST_DB_KEY })
+    expect(again).toMatchObject({ ran: false, converted: 0 })
+    expect(readFileSync(join(docs, 'CL0001', 'a.txt'), 'utf8')).toBe('put back')
+  })
+
+  it('resumes a run cut off part-way: what was converted is recorded and not done again', async () => {
+    const { db, docs, ids } = stored({ 'a.txt': 'first', 'b.txt': 'second' })
+    // The first run encrypted a.txt and recorded it, then stopped (simulated: a.txt sealed, recorded, not finished).
+    writeFileSync(join(docs, 'CL0001', 'a.txt'), sealBuffer(keys, 'stored', Buffer.from('first')))
+    db.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?)').run(`conversion:${STORED_DOCUMENTS_CONVERSION}:progress`, JSON.stringify({ ids: [ids['a.txt']] }))
+    // A half-written working file from the crash is ignored (it isn't a document).
+    writeFileSync(join(docs, 'CL0001', '.b.txt.abcdef.partial'), 'half')
+    const r = await convertStoredDocuments(db, createMemoryLogger(), { documentsDir: docs, databaseKey: TEST_DB_KEY })
+    expect(r).toMatchObject({ converted: 1, alreadyEncrypted: 1, failed: [] })
+    expect(await plainOf(join(docs, 'CL0001', 'a.txt'))).toBe('first')
+    expect(await plainOf(join(docs, 'CL0001', 'b.txt'))).toBe('second')
+    expect(JSON.parse(meta(db, `conversion:${STORED_DOCUMENTS_CONVERSION}`) ?? '{}')).toMatchObject({ converted: 2 })
+  })
+
+  it('records each document as it is converted, so the progress survives a stop before the end', async () => {
+    const { db, docs, ids } = stored({ 'a.txt': 'first', 'b.txt': 'second' })
+    // b.txt can't be converted this time (its path is a folder), so the run doesn't finish.
+    rmSync(join(docs, 'CL0001', 'b.txt'))
+    mkdirSync(join(docs, 'CL0001', 'b.txt'))
+    const log = createMemoryLogger()
+    const r = await convertStoredDocuments(db, log, { documentsDir: docs, databaseKey: TEST_DB_KEY })
+    expect(r.converted).toBe(1)
+    expect(r.failed.map((f) => f.id)).toEqual([ids['b.txt']])
+    expect(meta(db, `conversion:${STORED_DOCUMENTS_CONVERSION}`)).toBeUndefined()
+    expect(JSON.parse(meta(db, `conversion:${STORED_DOCUMENTS_CONVERSION}:progress`) ?? '{}')).toEqual({ ids: [ids['a.txt']] })
+
+    // Put right, the next start converts it and finishes.
+    rmSync(join(docs, 'CL0001', 'b.txt'), { recursive: true })
+    writeFileSync(join(docs, 'CL0001', 'b.txt'), 'second')
+    const next = await convertStoredDocuments(db, createMemoryLogger(), { documentsDir: docs, databaseKey: TEST_DB_KEY })
+    expect(next).toMatchObject({ converted: 1, alreadyEncrypted: 1, failed: [] })
+    expect(await plainOf(join(docs, 'CL0001', 'b.txt'))).toBe('second')
+    expect(meta(db, `conversion:${STORED_DOCUMENTS_CONVERSION}`)).toBeDefined()
+  })
+
+  it('leaves a document plain, and the run unfinished, when its stored path points outside the documents folder', async () => {
+    const { db, docs } = stored({})
+    const outside = join(dirname(docs), 'outside.txt')
+    writeFileSync(outside, 'not ours')
+    const clientId = (db.prepare('SELECT id FROM clients LIMIT 1').get() as { id: number }).id
+    db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes, added_by) VALUES (?, 'outside.txt', '../outside.txt', 'general', 8, 1)").run(clientId)
+    const r = await convertStoredDocuments(db, createMemoryLogger(), { documentsDir: docs, databaseKey: TEST_DB_KEY })
+    expect(r.failed).toHaveLength(1)
+    expect(readFileSync(outside, 'utf8')).toBe('not ours')
+    expect(meta(db, `conversion:${STORED_DOCUMENTS_CONVERSION}`)).toBeUndefined()
   })
 })
