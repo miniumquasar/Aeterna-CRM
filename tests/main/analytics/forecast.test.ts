@@ -131,7 +131,7 @@ describe('fees', () => {
   })
 
   it('places each fee in the months it is billed, in exact pence', async () => {
-    const alder = await p.client('Alder Ltd', {}, [
+    await p.client('Alder Ltd', {}, [
       { service: 'bookkeeping', frequency: 'monthly', feePence: 10_000, startsOn: '2026-12-15' },
       { service: 'vat', frequency: 'quarterly', feePence: 30_000, startsOn: '2026-11-01' }
     ])
@@ -141,13 +141,10 @@ describe('fees', () => {
       { service: 'other', frequency: 'one_off', feePence: 5_000 }, // no date: can't be placed
       { service: 'registered_office', frequency: 'monthly', feePence: 0 }
     ])
-    const cedar = await p.client('Cedar Ltd') // no services: the client's own fee
-    p.db.prepare('UPDATE clients SET fee_pence = ? WHERE id = ?').run(99_999, cedar)
-    p.db.prepare('UPDATE clients SET fee_pence = ? WHERE id = ?').run(777_777, alder) // has service fees: not counted twice
     const f = forecast(p.db, partner, undefined, NOW)
-    expect(f.fees.byMonth).toEqual([18333, 48333, 28333, 28334, 58334, 78334, 28333, 58333, 28333, 28333, 58333, 28333])
-    expect(f.fees.byMonth.reduce((a, b) => a + b, 0)).toBe(10 * 10_000 + 4 * 30_000 + 120_000 + 50_000 + 99_999)
-    expect(f.fees).toMatchObject({ annualPence: 120_000 + 120_000 + 120_000 + 99_999, oneOffPence: 50_000, clientsWithFees: 3, clientsWithout: 0, spreadEvenly: 2, unscheduled: 1 })
+    expect(f.fees.byMonth).toEqual([10000, 40000, 20000, 20000, 50000, 70000, 20000, 50000, 20000, 20000, 50000, 20000])
+    expect(f.fees.byMonth.reduce((a, b) => a + b, 0)).toBe(10 * 10_000 + 4 * 30_000 + 120_000 + 50_000)
+    expect(f.fees).toMatchObject({ annualPence: 120_000 + 120_000 + 120_000, oneOffPence: 50_000, clientsWithFees: 2, clientsWithout: 0, spreadEvenly: 1, unscheduled: 1 })
     expect(f.notes.find((n) => n.code === 'unscheduled_fees')?.text).toBe('1 one-off fee has no date, so it is left out of the billing forecast.')
     expect(f.notes.map((n) => n.code)).not.toContain('no_fees')
   })
@@ -180,13 +177,22 @@ describe('fees', () => {
 
   it('narrows fees by the client’s person, and staff see their own clients’ only', async () => {
     await p.client('Alder Ltd', { assignedToId: staff.id }, [{ service: 'accounts', frequency: 'annual', feePence: 240_000 }])
-    const cedar = await p.client('Cedar Ltd')
-    p.db.prepare('UPDATE clients SET fee_pence = ? WHERE id = ?').run(99_999, cedar)
+    await p.client('Cedar Ltd', {}, [{ service: 'accounts', frequency: 'annual', feePence: 99_999 }])
     expect(forecast(p.db, staff, undefined, NOW).fees).toMatchObject({ annualPence: 240_000, clientsWithFees: 1, clientsWithout: 0 })
     expect(forecast(p.db, partner, { whose: 'unassigned' }, NOW).fees).toMatchObject({ annualPence: 99_999, clientsWithFees: 1 })
     const none = forecast(practice().db, partner, undefined, NOW)
     expect(none.fees).toMatchObject({ annualPence: 0, clientsWithFees: 0, clientsWithout: 0 })
     expect(none.notes.map((n) => n.code)).toContain('no_fees')
+  })
+
+  it('reads a client’s fee only from its services, never from clients.fee_pence (OD-8 (a))', async () => {
+    const alder = await p.client('Alder Ltd', {}, [{ service: 'accounts', frequency: 'annual', feePence: 120_000 }])
+    const cedar = await p.client('Cedar Ltd') // no services
+    p.db.prepare('UPDATE clients SET fee_pence = ? WHERE id = ?').run(777_777, alder)
+    p.db.prepare('UPDATE clients SET fee_pence = ? WHERE id = ?').run(99_999, cedar)
+    const f = forecast(p.db, partner, undefined, NOW).fees
+    expect(f).toMatchObject({ annualPence: 120_000, clientsWithFees: 1, clientsWithout: 1, spreadEvenly: 1 })
+    expect(f.byMonth.reduce((a, b) => a + b, 0)).toBe(120_000)
   })
 })
 

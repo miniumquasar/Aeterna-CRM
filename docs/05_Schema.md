@@ -331,7 +331,7 @@ Columns:
 | `partner_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | Responsible partner; no ON DELETE action, as above. |
 | `engagement_letter_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) |  |
 | `relationship_ended_on` | TEXT |  |  | civil date `YYYY-MM-DD` that is a real calendar date (or null) | When the relationship ended (AML records are kept five years after it). |
-| `fee_pence` | INTEGER |  |  | ≥ 0 (or null) | money, whole pence |
+| `fee_pence` | INTEGER |  |  | ≥ 0 (or null) | money, whole pence. **Not a client's fee (OD-8 (a), owner, 14 Nov 2026):** a client's fee is the sum of its `client_services.fee_pence` (§6.1.2); no handler writes this column and, since P2.31, nothing reads it (the forecast's fallback to it is gone). The column stays until a migration drops it. |
 | `notes` | TEXT |  |  |  |  |
 | `legacy_ref` | TEXT |  |  |  | The client's id in the workbook or system it was imported from. |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
