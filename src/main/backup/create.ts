@@ -5,7 +5,9 @@
  *      checkpoint), which is then copied in the same step: nothing can be
  *      written between the two, so the copy is complete and consistent.
  *   2. The copy is opened with the key, switched to a self-contained journal
- *      (so it opens read-only anywhere) and checked before anything else.
+ *      (so it opens read-only anywhere) and checked before anything else. Its
+ *      audit chain head is read there, so the header anchors the head of the
+ *      database the backup holds (OD-12).
  *   3. Each file in the documents folder is encrypted into the backup folder,
  *      only if that folder doesn't already hold it, so an unchanged document
  *      is kept once however many backups there are. Each one written is read
@@ -30,7 +32,7 @@ import { keyFingerprint } from '../security/recovery-sheet'
 import { renameWithRetry } from '../system/atomic-write'
 import { backupKeys, blobName, decryptFile, encryptFile, hashFile, type BackupKeys } from './crypto'
 import { countsIn, DatabaseCopyError, migrationsIn, openCopy, snapshotDatabase } from './database-copy'
-import { headerIsGenuine, readBackupHeader, sealIndex, writeBackupFile, type BackupHeader, type BackupIndex, type IndexEntry } from './file'
+import { auditHeadIn, headerIsGenuine, readBackupHeader, sealIndex, writeBackupFile, type BackupHeader, type BackupIndex, type IndexEntry } from './file'
 import { blobPath, ensureStore, filesUnder, newBackupName, removeLeftovers } from './store'
 
 export class BackupError extends Error {
@@ -222,6 +224,7 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
     snapshotDatabase(src.db, src.dbPath, snapshot)
     let counts: BackupHeader['counts']
     let migration: string | null
+    let auditHead: BackupHeader['auditHead']
     const copy = openCopy(snapshot, src.databaseKey)
     try {
       // A self-contained file: it opens read-only on any PC, with no log beside it.
@@ -230,6 +233,7 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
       if (check !== 'ok') throw new BackupError('The database failed its check, so no backup was made. Restore the latest good backup, or contact support.')
       counts = countsIn(copy)
       migration = migrationsIn(copy).at(-1) ?? null
+      auditHead = auditHeadIn(copy)
     } finally {
       copy.close()
     }
@@ -264,7 +268,8 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
         keyFingerprint: fingerprint,
         kind: opts.kind,
         counts,
-        documents: { listed: entries.length, stored: stored.length, bytes: stored.reduce((n, e) => n + (e.size ?? 0), 0), missing: entries.length - stored.length }
+        documents: { listed: entries.length, stored: stored.length, bytes: stored.reduce((n, e) => n + (e.size ?? 0), 0), missing: entries.length - stored.length },
+        auditHead
       },
       snapshot,
       sealIndex(keys, index)

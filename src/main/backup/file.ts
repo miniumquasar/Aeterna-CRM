@@ -11,12 +11,20 @@
  * the key, so a changed header is refused once the key is given. The two
  * parts carry SHA-256 checksums in the header.
  *
+ * The header also anchors the audit log (OD-12, GAP-SC-10): it holds the
+ * chain's head (app_meta.audit_head, the newest entry's id and hash) as it
+ * was in the database copied into the backup, so a restore can check that
+ * the database it puts back still ends where it did when the backup was
+ * made (anchoredHeadProblem()).
+ *
  * The documents themselves are not in this file: they are kept once each, in
  * the "documents" folder beside it (store.ts), shared by every backup there.
  */
 import { createHash } from 'node:crypto'
 import { open, type FileHandle } from 'node:fs/promises'
 import type { BackupKind } from '@shared/contracts/backup'
+import { AUDIT_HEAD_KEY } from '../access/audit'
+import type { Db } from '../db/connection'
 import { BackupCryptoError, canonicalJson, headerMac, macMatches, openBuffer, readChunk, sealBuffer, type BackupKeys } from './crypto'
 
 export const MAGIC = Buffer.from('AETBAK03', 'ascii')
@@ -39,7 +47,50 @@ export interface BackupHeader {
   documents: { listed: number; stored: number; bytes: number; missing: number }
   database: { bytes: number; sha256: string }
   index: { bytes: number; sha256: string }
+  /**
+   * The audit chain's head in the backed-up database at the moment of the
+   * backup (null: it had none). Not in backups made before P2.47, which
+   * restore without the check.
+   */
+  auditHead?: AuditAnchor | null
   mac: string
+}
+
+/** The newest audit entry's id and hash, as app_meta.audit_head holds them. */
+export interface AuditAnchor {
+  id: number
+  hash: string
+}
+
+const isAnchor = (v: unknown): v is AuditAnchor => {
+  const a = v as Partial<AuditAnchor> | null
+  return !!a && typeof a === 'object' && Number.isSafeInteger(a.id) && (a.id as number) > 0 && typeof a.hash === 'string' && /^[0-9a-f]{64}$/.test(a.hash)
+}
+
+/** The audit chain's head recorded in a database (null: none, or not readable as one). */
+export function auditHeadIn(db: Db): AuditAnchor | null {
+  const row = db.prepare('SELECT value FROM app_meta WHERE key = ?').get(AUDIT_HEAD_KEY) as { value: string } | undefined
+  if (!row) return null
+  try {
+    const v = JSON.parse(row.value) as unknown
+    return isAnchor(v) ? { id: v.id, hash: v.hash } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Why a database taken from a backup doesn't match the audit head the
+ * backup's header anchors, in words for the screen; null when it matches or
+ * the backup anchors none (made before P2.47). Check the header is genuine
+ * first (headerIsGenuine), or the anchor proves nothing.
+ */
+export function anchoredHeadProblem(header: BackupHeader, head: AuditAnchor | null): string | null {
+  if (header.auditHead === undefined) return null
+  const anchored = header.auditHead
+  if (anchored === null && head === null) return null
+  if (anchored !== null && head !== null && anchored.id === head.id && anchored.hash === head.hash) return null
+  return 'The audit log in this backup’s database doesn’t end where it did when the backup was made, so it has been changed since and isn’t trusted. Try another backup.'
 }
 
 export interface IndexEntry {
@@ -166,6 +217,7 @@ export async function readBackupHeader(path: string): Promise<{ header: BackupHe
     }
     if (header?.format !== 'aeterna-crm-backup') throw new BackupFileError('This isn’t an AETERNA CRM backup file.')
     if (header.version !== 3) throw new BackupFileError('This backup was made by a newer version of AETERNA CRM. Install the latest version, then restore it.')
+    if (header.auditHead !== undefined && header.auditHead !== null && !isAnchor(header.auditHead)) throw new BackupFileError('The backup file’s header is damaged.')
     const dataStart = PREFIX + length
     const dbBytes = Number(header.database?.bytes)
     const indexBytes = Number(header.index?.bytes)

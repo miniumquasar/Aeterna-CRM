@@ -11,11 +11,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { recoveryGroups } from '@shared/contracts/backup'
 import { readDatabaseKey } from '@main/db/key-file'
 import { MIGRATIONS } from '@main/db/migrations'
+import { recordChange } from '@main/access/audit'
 import { namedFor, blobPath, blobsIn, storeFolderIn } from '@main/backup/store'
 import { backupKeys, CHUNK, decryptFile, encryptFile, openBuffer, sealBuffer } from '@main/backup/crypto'
-import { makeBackup, type BackupSource } from '@main/backup/create'
+import { checkWrittenBackup, makeBackup, type BackupSource } from '@main/backup/create'
 import { openCopy, opensWithKey } from '@main/backup/database-copy'
-import { MAGIC, readBackupHeader } from '@main/backup/file'
+import { anchoredHeadProblem, auditHeadIn, headerIsGenuine, MAGIC, readBackupHeader } from '@main/backup/file'
 import { cleanUpStore } from '@main/backup/maintain'
 import { applyPendingRestore, inspectBackup, readPendingRestore, restoreMarkerPath, stageRestore, testBackup } from '@main/backup/restore'
 import { AUTOMATIC_ACTOR } from '@main/backup/service'
@@ -154,6 +155,47 @@ describe('making a backup', () => {
     expect(statSync(`${p.paths.database}-wal`).size).toBeGreaterThan(0)
     const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
     expect(made.header.counts.clients).toBe(52)
+  })
+
+  it('anchors the audit chain head of the database it holds in its authenticated header (P2.47)', async () => {
+    const p = practice()
+    const store = join(p.paths.root, 'backups')
+    // No audit entries yet: the header says so.
+    const empty = await makeBackup(source(p), store, { kind: 'manual', actor: partner, note: null })
+    expect(empty.header.auditHead).toBeNull()
+
+    recordChange(p.db, partner, { action: 'clients.update', entity: 'client', entityId: 1, summary: 'Changed the year end' }, new Date('2026-10-12T09:30:00Z'))
+    const before = auditHeadIn(p.db)
+    expect(before).toMatchObject({ id: expect.any(Number), hash: expect.stringMatching(/^[0-9a-f]{64}$/) })
+    const src = source(p, '2026-10-12T10:00:00Z')
+    const made = await makeBackup(src, store, { kind: 'manual', actor: partner, note: null })
+    // The head at the moment of the backup: not the entry recording the backup, written after it.
+    expect(made.header.auditHead).toEqual(before)
+    expect(auditHeadIn(p.db)?.id).toBeGreaterThan(before?.id ?? 0)
+    const { header } = await readBackupHeader(made.path)
+    expect(header.auditHead).toEqual(before)
+    expect(headerIsGenuine(backupKeys(KEY), header)).toBe(true)
+    await expect(checkWrittenBackup(made.path, backupKeys(KEY))).resolves.toMatchObject({ auditHead: before })
+
+    // The anchor is under the header's MAC: changing it is refused once the key is given.
+    expect(headerIsGenuine(backupKeys(KEY), { ...header, auditHead: { id: before!.id, hash: '0'.repeat(64) } })).toBe(false)
+    expect(headerIsGenuine(backupKeys(KEY), { ...header, auditHead: null })).toBe(false)
+    expect(headerIsGenuine(backupKeys(KEY), { ...header, auditHead: undefined })).toBe(false)
+
+    // The comparison restore makes: the same head passes; another, or none, is refused in plain words; an older backup anchors nothing.
+    expect(anchoredHeadProblem(header, before)).toBeNull()
+    expect(anchoredHeadProblem(header, { id: before!.id, hash: 'f'.repeat(64) })).toMatch(/audit log in this backup’s database doesn’t end where it did/)
+    expect(anchoredHeadProblem(header, { id: before!.id + 1, hash: before!.hash })).not.toBeNull()
+    expect(anchoredHeadProblem(header, null)).not.toBeNull()
+    expect(anchoredHeadProblem(empty.header, before)).not.toBeNull()
+    expect(anchoredHeadProblem(empty.header, null)).toBeNull()
+    expect(anchoredHeadProblem({ ...header, auditHead: undefined }, before)).toBeNull()
+
+    // A head in the header that isn't one is a damaged header.
+    const text = readFileSync(made.path).toString('latin1').replace(`"auditHead":{"hash":"${before!.hash}"`, `"auditHead":{"hash":"${'x'.repeat(64)}"`)
+    expect(text).toContain('x'.repeat(64))
+    writeFileSync(made.path, Buffer.from(text, 'latin1'))
+    await expect(readBackupHeader(made.path)).rejects.toThrow(/header is damaged/)
   })
 
   it('never copies the folder of documents it isn’t, and lists a document it can’t read', async () => {

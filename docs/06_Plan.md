@@ -2042,6 +2042,15 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Branch: `fix/audit-chain-key`
   - Commit: `fix(backup): anchor the audit chain head in every backup`
 
+- [ ] P2.47a Refuse a restore whose audit chain head doesn't match its backup's anchor
+  - Why: GAP-SC-10, OD-12. Split from P2.47 under plan rule 2: P2.47 puts the head in each backup's authenticated header (`file.ts`, `create.ts`, the engine test) and the comparison `anchoredHeadProblem()` beside it, but the restore that applies it is a fourth code file.
+  - Files: `src/main/backup/restore.ts`, `tests/main/backup/engine.test.ts`
+  - Depends on: P2.47
+  - Acceptance: `stageRestore()` reads the staged database's head (`auditHeadIn()`) before it migrates or records anything, and refuses with `anchoredHeadProblem()`'s plain message when it differs from the header's `auditHead`, leaving nothing staged; `testBackup()` reports the same message as a problem; a backup made before P2.47 (no `auditHead`) restores as before; a test changes the database inside a backup (re-sealed header with a different anchor, or a head altered in the copy) and sees the refusal.
+  - Verify: `npm test -- tests/main/backup tests/main/audit.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-chain-key`
+  - Commit: `fix(backup): refuse a restore whose audit head doesn't match its anchor`
+
 - [ ] P2.48 Encrypt stored documents at rest
   - Why: GAP-SC-15 (`copyFileSync` into the data folder, `src/main/records/comms/documents.ts:218`)
   - Files: `src/main/records/comms/documents.ts`, `src/main/backup/crypto.ts` (reuse the chunked AES-256-GCM), `tests/main/comms/documents.test.ts`
