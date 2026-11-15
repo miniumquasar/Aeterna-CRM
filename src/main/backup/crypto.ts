@@ -14,6 +14,14 @@
  *              chunk moved, removed, added or cut off is refused.
  *
  * Large documents are streamed a chunk at a time, never read whole.
+ *
+ * The same stream format keeps the documents folder encrypted at rest
+ * (`documentKeys()`, purpose 'stored', GAP-SC-15, OD-13): one content key per
+ * file, from its own random salt, under a key derived from the database key
+ * with its own HKDF info, so a stored document's key is never a backup's.
+ * Such a file starts with a fixed 16-byte mark before the salt, so an
+ * encrypted file is told from a plain one left by an earlier version even
+ * when it has been damaged.
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
 import { open, type FileHandle } from 'node:fs/promises'
@@ -21,9 +29,12 @@ import { open, type FileHandle } from 'node:fs/promises'
 export const CHUNK = 1024 * 1024
 const SALT_BYTES = 16
 const TAG_BYTES = 16
+/** The mark a document encrypted at rest starts with (purpose 'stored' only). */
+const STORED_MARK = Buffer.from('AETERNA-DOC-v1\n\0', 'latin1')
+const lead = (purpose: Purpose): Buffer => (purpose === 'stored' ? STORED_MARK : Buffer.alloc(0))
 
 /** What an encrypted stream holds; part of what each chunk is authenticated against. */
-export type Purpose = 'document' | 'index'
+export type Purpose = 'document' | 'index' | 'stored'
 
 export class BackupCryptoError extends Error {
   constructor(message: string) {
@@ -32,10 +43,14 @@ export class BackupCryptoError extends Error {
   }
 }
 
-export interface BackupKeys {
+/** What an encrypted stream needs: its content key, from the stream's salt. */
+export interface ContentKeys {
+  content: (salt: Buffer) => Buffer
+}
+
+export interface BackupKeys extends ContentKeys {
   header: Buffer
   names: Buffer
-  content: (salt: Buffer) => Buffer
 }
 
 const derive = (databaseKey: Buffer, salt: Buffer | string, info: string): Buffer =>
@@ -50,6 +65,13 @@ export function backupKeys(databaseKeyHex: string): BackupKeys {
     names: derive(ikm, 'aeterna-crm/backup', 'backup-document-names-v3'),
     content: (salt) => derive(ikm, salt, 'backup-content-v3')
   }
+}
+
+/** The keys a stored document in the documents folder is encrypted with at rest, for a 64-hex database key. */
+export function documentKeys(databaseKeyHex: string): ContentKeys {
+  if (!/^[0-9a-f]{64}$/.test(databaseKeyHex)) throw new BackupCryptoError('Stored documents need the database’s key.')
+  const ikm = Buffer.from(databaseKeyHex, 'hex')
+  return { content: (salt) => derive(ikm, salt, 'stored-document-content-v1') }
 }
 
 /** A stored document's name in the backup folder: keyed, so it says nothing about the content. */
@@ -87,16 +109,19 @@ function unseal(key: Buffer, purpose: Purpose, index: number, final: boolean, se
 }
 
 /** Encrypts a small buffer (the list of documents) in the stream format. */
-export function sealBuffer(keys: BackupKeys, purpose: Purpose, plain: Buffer): Buffer {
+export function sealBuffer(keys: ContentKeys, purpose: Purpose, plain: Buffer): Buffer {
   const salt = randomBytes(SALT_BYTES)
   const key = keys.content(salt)
-  const parts: Buffer[] = [salt]
+  const parts: Buffer[] = [lead(purpose), salt]
   const count = Math.max(1, Math.ceil(plain.length / CHUNK))
   for (let i = 0; i < count; i++) parts.push(seal(key, purpose, i, i === count - 1, plain.subarray(i * CHUNK, (i + 1) * CHUNK)))
   return Buffer.concat(parts)
 }
 
-export function openBuffer(keys: BackupKeys, purpose: Purpose, data: Buffer): Buffer {
+export function openBuffer(keys: ContentKeys, purpose: Purpose, sealed: Buffer): Buffer {
+  const mark = lead(purpose)
+  if (!sealed.subarray(0, mark.length).equals(mark)) throw new BackupCryptoError('This isn’t an encrypted document.')
+  const data = sealed.subarray(mark.length)
   if (data.length < SALT_BYTES + TAG_BYTES) throw new BackupCryptoError('The encrypted data is cut short.')
   const key = keys.content(data.subarray(0, SALT_BYTES))
   const out: Buffer[] = []
@@ -144,7 +169,7 @@ export async function hashFile(path: string): Promise<{ sha256: string; bytes: n
  * Encrypts a file into `target` (which must not exist yet). Returns the SHA-256
  * and size of what was read, so the caller can check the file didn't change.
  */
-export async function encryptFile(keys: BackupKeys, purpose: Purpose, source: string, target: string): Promise<{ sha256: string; bytes: number }> {
+export async function encryptFile(keys: ContentKeys, purpose: Purpose, source: string, target: string): Promise<{ sha256: string; bytes: number }> {
   const src = await open(source, 'r')
   let out: FileHandle | null = null
   const hash = createHash('sha256')
@@ -153,7 +178,7 @@ export async function encryptFile(keys: BackupKeys, purpose: Purpose, source: st
     out = await open(target, 'wx', 0o600)
     const salt = randomBytes(SALT_BYTES)
     const key = keys.content(salt)
-    await out.write(salt)
+    await out.write(Buffer.concat([lead(purpose), salt]))
     let current = await readChunk(src)
     for (let i = 0; ; i++) {
       // Look one chunk ahead: the last chunk is marked as the last.
@@ -178,7 +203,7 @@ export async function encryptFile(keys: BackupKeys, purpose: Purpose, source: st
  * `sink` (write it somewhere, or null to only check it). Returns the SHA-256 and size.
  */
 export async function decryptFile(
-  keys: BackupKeys,
+  keys: ContentKeys,
   purpose: Purpose,
   source: string,
   sink: ((plain: Buffer) => Promise<void> | void) | null
@@ -187,7 +212,9 @@ export async function decryptFile(
   const hash = createHash('sha256')
   let bytes = 0
   try {
-    const size = (await fh.stat()).size
+    const mark = lead(purpose)
+    if (!(await readChunk(fh, mark.length)).equals(mark)) throw new BackupCryptoError('This isn’t an encrypted document.')
+    const size = (await fh.stat()).size - mark.length
     if (size < SALT_BYTES + TAG_BYTES) throw new BackupCryptoError('The encrypted file is cut short.')
     const salt = await readChunk(fh, SALT_BYTES)
     const key = keys.content(salt)
@@ -213,10 +240,12 @@ export async function decryptFile(
  * alone (a large document isn't read whole). False for another key's file,
  * or one too damaged to tell.
  */
-export async function madeWith(keys: BackupKeys, purpose: Purpose, path: string): Promise<boolean> {
+export async function madeWith(keys: ContentKeys, purpose: Purpose, path: string): Promise<boolean> {
   const fh = await open(path, 'r')
   try {
-    const size = (await fh.stat()).size
+    const mark = lead(purpose)
+    if (!(await readChunk(fh, mark.length)).equals(mark)) return false
+    const size = (await fh.stat()).size - mark.length
     if (size < SALT_BYTES + TAG_BYTES) return false
     const salt = await readChunk(fh, SALT_BYTES)
     const len = Math.min(CHUNK + TAG_BYTES, size - SALT_BYTES)
@@ -226,6 +255,16 @@ export async function madeWith(keys: BackupKeys, purpose: Purpose, path: string)
     return true
   } catch {
     return false
+  } finally {
+    await fh.close()
+  }
+}
+
+/** True when the file starts with the mark of a document encrypted at rest (whatever key, intact or not). */
+export async function isStoredDocument(path: string): Promise<boolean> {
+  const fh = await open(path, 'r')
+  try {
+    return (await readChunk(fh, STORED_MARK.length)).equals(STORED_MARK)
   } finally {
     await fh.close()
   }

@@ -9,7 +9,19 @@
  *   records    a path relative to the documents folder ('CL0042/Accounts.pdf'),
  *              so a backup restored on another PC still finds the files
  *   adding     the file the person chose is copied in, never moved or changed
- *   opening    by document id, never by a path a screen sends. Only document
+ *   at rest    each file is written encrypted (AES-256-GCM in 1 MiB chunks,
+ *              src/main/backup/crypto.ts) under a key derived from the
+ *              database key (GAP-SC-15, OD-13), written under a working name
+ *              and renamed into place, so a half-written file is never taken
+ *              for a document. A backup copies the encrypted file as it is and
+ *              a restore puts it back, so the same database key opens it.
+ *              A plain file left by an earlier version opens as it is until
+ *              start-up converts it (P2.49)
+ *   opening    by document id, never by a path a screen sends. The file is
+ *              decrypted to a read-only copy in a private temporary folder,
+ *              which is removed half an hour later, at the next opening after
+ *              that, or when the app closes; changes made to that copy aren't
+ *              kept (save it elsewhere and add it again). Only document
  *              types — PDFs, Office files, text, pictures, emails, zip files —
  *              open in their app; anything else is shown in its folder, so
  *              opening a document can never start software
@@ -18,11 +30,16 @@
  *
  * Owned by the comms domain.
  */
-import { copyFileSync, existsSync, lstatSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, MAX_DOCUMENT_BYTES, type AddDocumentsResult, type ClientDocument, type ClientDocuments, type DocumentCategory, type OpenDocumentResult } from '@shared/contracts/comms'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { assertClientAccess, requirePartnerToDelete } from '../../access/policy'
+import { decryptFile, documentKeys, encryptFile, isStoredDocument, sealBuffer, type ContentKeys } from '../../backup/crypto'
+import { backupEnvironment } from '../../backup/environment'
 import type { Db } from '../../db/connection'
 import { UserFacingError, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalOneOf, optionalText, record, requiredId } from '../../ipc/input'
@@ -104,6 +121,129 @@ export function destinationFor(documentsRoot: string, folder: string, fileName: 
     candidate = join(dir, name)
   }
   return { absolute: candidate, relPath: relPathOf(folder, name), fileName: name }
+}
+
+// ── At rest ─────────────────────────────────────────────────────────────────
+
+/** The database key to use instead of the key file's (tests); null stores plain files; undefined reads the key file. */
+let keyOverride: string | null | undefined
+
+/** Sets the database key documents are encrypted with (tests); undefined goes back to the key file. */
+export function setDocumentsKey(databaseKeyHex: string | null | undefined): void {
+  keyOverride = databaseKeyHex
+}
+
+const KEY_UNREADABLE = 'Documents can’t be stored or opened just now: the database key file can’t be read. Restart AETERNA CRM; if it says the key is missing, unlock it with the recovery sheet.'
+
+/**
+ * The keys stored documents are encrypted with: derived from the database
+ * key, read from the key file and checked against the open database (once a
+ * run). Null only for a database held in memory (tests), whose documents are
+ * stored plain; an on-disk database whose key can't be read refuses.
+ */
+function atRestKeys(db: Db): ContentKeys | null {
+  if (keyOverride !== undefined) return keyOverride === null ? null : documentKeys(keyOverride)
+  const env = backupEnvironment(db)
+  if (env.ok) return documentKeys(env.env.key)
+  if (!db.name || db.name === ':memory:') return null
+  throw new UserFacingError('unavailable', KEY_UNREADABLE)
+}
+
+/** A name beside `target` for the file while it is written; renamed into place once complete. */
+const workingName = (target: string): string => join(dirname(target), `.${basename(target)}.${randomBytes(6).toString('hex')}.partial`)
+
+/** True when the stored file is encrypted at rest (false for a plain file from an earlier version). */
+export const isEncryptedAtRest = (path: string): Promise<boolean> => isStoredDocument(path)
+
+/** How long a decrypted copy is kept for the app it was opened in. */
+export const OPENED_COPY_LIFETIME_MS = 30 * 60_000
+const OPENED_PREFIX = 'aeterna-opened-'
+/** The copies' folders made this run, with when. */
+const openedCopies = new Map<string, number>()
+let removeOnExit = false
+
+function removeCopyFolder(dir: string): boolean {
+  try {
+    for (const name of readdirSync(dir)) {
+      try {
+        chmodSync(join(dir, name), 0o600)
+      } catch {
+        /* removed below or not at all */
+      }
+    }
+    rmSync(dir, { recursive: true, force: true })
+    return !existsSync(dir)
+  } catch {
+    // Still open in its app (Windows keeps it locked): tried again later.
+    return false
+  }
+}
+
+/** Removes the decrypted copies (all of them, or those older than the lifetime); returns how many folders went. */
+export function removeOpenedCopies(olderThanMs = 0, nowMs = Date.now()): number {
+  let removed = 0
+  for (const [dir, madeAt] of openedCopies) {
+    if (nowMs - madeAt < olderThanMs) continue
+    if (removeCopyFolder(dir)) {
+      openedCopies.delete(dir)
+      removed += 1
+    }
+  }
+  // Copies an earlier run left behind (it stopped before tidying them).
+  try {
+    const root = tmpdir()
+    for (const name of readdirSync(root)) {
+      if (!name.startsWith(OPENED_PREFIX)) continue
+      const dir = join(root, name)
+      if (openedCopies.has(dir)) continue
+      try {
+        if (nowMs - statSync(dir).mtimeMs < Math.max(olderThanMs, OPENED_COPY_LIFETIME_MS)) continue
+      } catch {
+        continue
+      }
+      if (removeCopyFolder(dir)) removed += 1
+    }
+  } catch {
+    /* the temporary folder can't be listed */
+  }
+  return removed
+}
+
+/**
+ * The file to hand to its app: a stored document decrypted into a private
+ * temporary folder, read-only, under its own name (so it opens in the right
+ * app); a plain file from an earlier version is used where it is.
+ */
+async function readableCopy(db: Db, row: DocRow, path: string): Promise<string> {
+  const keys = atRestKeys(db)
+  if (!(await isEncryptedAtRest(path))) return path
+  if (!keys) throw new UserFacingError('unavailable', KEY_UNREADABLE)
+  removeOpenedCopies(OPENED_COPY_LIFETIME_MS)
+  const dir = mkdtempSync(join(tmpdir(), OPENED_PREFIX))
+  const target = join(dir, safeFileName(row.file_name))
+  try {
+    const out = await open(target, 'wx', 0o600)
+    try {
+      await decryptFile(keys, 'stored', path, async (plain) => {
+        await out.write(plain)
+      })
+    } finally {
+      await out.close()
+    }
+    chmodSync(target, 0o400)
+  } catch {
+    removeCopyFolder(dir)
+    throw new UserFacingError('conflict', `“${row.file_name}” couldn’t be opened: the stored file has been changed or damaged outside the app.`)
+  }
+  openedCopies.set(dir, Date.now())
+  setTimeout(() => {
+    if (openedCopies.has(dir) && removeCopyFolder(dir)) openedCopies.delete(dir)
+  }, OPENED_COPY_LIFETIME_MS).unref()
+  if (!removeOnExit) {
+    removeOnExit = true
+    process.once('exit', () => removeOpenedCopies())
+  }
+  return target
 }
 
 // ── Records ─────────────────────────────────────────────────────────────────
@@ -188,6 +328,7 @@ export async function addDocuments(db: Db, actor: Actor, req: unknown, deps: Doc
     if (!chosen) return { added: [], skipped: [], cancelled: true }
     paths = chosen
   }
+  const keys = atRestKeys(db)
   const folder = folderFor(client.client_code)
   const added: ClientDocument[] = []
   const skipped: AddDocumentsResult['skipped'] = []
@@ -213,16 +354,31 @@ export async function addDocuments(db: Db, actor: Actor, req: unknown, deps: Doc
       continue
     }
     const dest = destinationFor(deps.documentsRoot, folder, name)
+    const working = workingName(dest.absolute)
+    let sizeBytes: number
     try {
       mkdirSync(dirname(dest.absolute), { recursive: true })
-      withRetry(() => copyFileSync(source, dest.absolute))
+      if (keys) {
+        sizeBytes = (await encryptFile(keys, 'stored', source, working)).bytes
+        if (sizeBytes > MAX_DOCUMENT_BYTES) throw Object.assign(new Error('too large'), { code: 'EFBIG' })
+      } else {
+        withRetry(() => copyFileSync(source, working))
+        sizeBytes = statSync(working).size
+      }
+      if (existsSync(dest.absolute)) throw Object.assign(new Error('taken'), { code: 'EEXIST' })
+      renameWithRetry(working, dest.absolute)
     } catch (err) {
+      try {
+        removeWithRetry(working)
+      } catch {
+        /* never written */
+      }
       skipped.push({ name, reason: `The file couldn’t be copied in${err instanceof Error && (err as NodeJS.ErrnoException).code ? ` (${(err as NodeJS.ErrnoException).code})` : ''}.` })
       continue
     }
     try {
       const id = db.transaction(() => {
-        const id = insertRow(db, 'documents', { client_id: clientId, file_name: dest.fileName, rel_path: dest.relPath, category, size_bytes: statSync(dest.absolute).size, added_by: actor.id }, actor, now)
+        const id = insertRow(db, 'documents', { client_id: clientId, file_name: dest.fileName, rel_path: dest.relPath, category, size_bytes: sizeBytes, added_by: actor.id }, actor, now)
         auditChange(db, actor, { action: 'documents.add', entity: 'document', entityId: id, clientId, summary: `Stored the document “${dest.fileName}” for ${client.client_name}`, after: rowOf(db, id) as unknown as Row }, now)
         return id
       })()
@@ -264,8 +420,21 @@ export function storeGeneratedDocument(db: Db, actor: Actor, doc: GeneratedDocum
   if (content.length > MAX_DOCUMENT_BYTES) throw invalid('The file is larger than 200 MB.', 'content')
   const dest = destinationFor(documentsRoot, folderFor(client.client_code), safeFileName(doc.fileName))
   if (!isInside(documentsRoot, dest.absolute)) throw new UserFacingError('conflict', 'That file would be outside the app’s documents folder, so it isn’t stored.')
+  const keys = atRestKeys(db)
   mkdirSync(dirname(dest.absolute), { recursive: true })
-  withRetry(() => writeFileSync(dest.absolute, content, { flag: 'wx' }))
+  const working = workingName(dest.absolute)
+  try {
+    withRetry(() => writeFileSync(working, keys ? sealBuffer(keys, 'stored', content) : content, { flag: 'wx', mode: 0o600 }))
+    if (existsSync(dest.absolute)) throw new UserFacingError('conflict', `A document called “${dest.fileName}” is already in this client’s folder.`)
+    renameWithRetry(working, dest.absolute)
+  } catch (err) {
+    try {
+      removeWithRetry(working)
+    } catch {
+      /* never written */
+    }
+    throw err
+  }
   try {
     const id = db.transaction(() => {
       const id = insertRow(db, 'documents', { client_id: doc.clientId, file_name: dest.fileName, rel_path: dest.relPath, category, size_bytes: content.length, note: doc.note ?? null, added_by: actor.id }, actor, now)
@@ -287,11 +456,12 @@ export async function openDocument(db: Db, actor: Actor, req: unknown, deps: Doc
   const id = requiredId(record(req).id, 'id', 'The document')
   const { row, path } = documentFor(db, actor, id, deps)
   if (!existsSync(path)) throw new UserFacingError('not_found', `“${row.file_name}” is missing from the documents folder. It may have been moved or deleted outside the app.`)
-  if (!opensDirectly(path)) {
-    await deps.platform.showInFolder(path)
+  const readable = await readableCopy(db, row, path)
+  if (!opensDirectly(readable)) {
+    await deps.platform.showInFolder(readable)
     return { shownInFolder: true }
   }
-  const problem = await deps.platform.openPath(path)
+  const problem = await deps.platform.openPath(readable)
   if (problem) throw new UserFacingError('unavailable', `“${row.file_name}” couldn’t be opened: ${problem}`)
   return { shownInFolder: false }
 }
@@ -300,7 +470,8 @@ export async function showDocumentInFolder(db: Db, actor: Actor, req: unknown, d
   const id = requiredId(record(req).id, 'id', 'The document')
   const { row, path } = documentFor(db, actor, id, deps)
   if (!existsSync(path)) throw new UserFacingError('not_found', `“${row.file_name}” is missing from the documents folder. It may have been moved or deleted outside the app.`)
-  await deps.platform.showInFolder(path)
+  // The stored file is encrypted, so the person is shown its readable copy.
+  await deps.platform.showInFolder(await readableCopy(db, row, path))
 }
 
 export async function openClientFolder(db: Db, actor: Actor, req: unknown, deps: DocumentDeps): Promise<void> {

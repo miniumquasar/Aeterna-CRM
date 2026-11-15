@@ -1,12 +1,27 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { personLinks } from '@main/auth'
+import { decryptFile, documentKeys } from '@main/backup/crypto'
+import { makeBackup } from '@main/backup/create'
+import { applyPendingRestore, stageRestore } from '@main/backup/restore'
+import { namedFor } from '@main/backup/store'
 import { bringDocumentsIn } from '@main/records/comms/documents-folder'
-import { destinationFor, folderFor, isInside, opensDirectly, safeFileName } from '@main/records/comms/documents'
+import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument } from '@main/records/comms/documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
+import { TEST_DB_KEY, actorFor } from '../../helpers/db'
+import { KEY, cleanUp, practice as installation } from '../backup/helpers'
 import { manager, partner, practice, staff, type Practice } from './helpers'
+
+/** A stored document's content, decrypted as the app would. */
+async function storedText(path: string, key = TEST_DB_KEY): Promise<string> {
+  const parts: Buffer[] = []
+  await decryptFile(documentKeys(key), 'stored', path, (plain) => {
+    parts.push(plain)
+  })
+  return Buffer.concat(parts).toString('utf8')
+}
 
 describe('document paths', () => {
   it('keep folder and file names safe and inside the documents folder', () => {
@@ -39,6 +54,7 @@ describe('documents', () => {
     return path
   }
   beforeEach(async () => {
+    setDocumentsKey(TEST_DB_KEY)
     p = practice()
     inbox = mkdtempSync(join(tmpdir(), 'aeterna-inbox-'))
     alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
@@ -48,6 +64,8 @@ describe('documents', () => {
     p.close()
     rmSync(inbox, { recursive: true, force: true })
     setCommsPlatform(null)
+    removeOpenedCopies()
+    setDocumentsKey(undefined)
   })
 
   it('copies chosen files into the client’s folder, recorded by a relative path, and lists them', async () => {
@@ -62,12 +80,15 @@ describe('documents', () => {
     ])
     expect(r.skipped.map((s) => s.reason)).toEqual(['The file can’t be found.', 'Only files can be stored, not folders or shortcuts.', 'The file is part of the app’s own data, so it can’t be stored as a document.'])
     const stored = join(p.paths.documents, 'CL0001', 'Accounts 2026.pdf')
-    expect(readFileSync(stored, 'utf8')).toBe('the accounts')
+    // Encrypted at rest: the plain words aren't in the stored file, and the database key's document key opens it.
+    expect(readFileSync(stored).includes(Buffer.from('the accounts'))).toBe(false)
+    expect(await storedText(stored)).toBe('the accounts')
+    expect(readdirSync(join(p.paths.documents, 'CL0001')).filter((n) => n.endsWith('.partial'))).toEqual([])
     expect(existsSync(a)).toBe(true) // copied, never moved
     expect((p.db.prepare('SELECT rel_path FROM documents ORDER BY id').all() as Array<{ rel_path: string }>).map((x) => x.rel_path)).toEqual(['CL0001/Accounts 2026.pdf', 'CL0001/Accounts 2026.pdf.bak'])
     // The same name again gets a number, never overwriting.
     await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('Accounts 2026.pdf', 'a newer version')] })
-    expect(readFileSync(stored, 'utf8')).toBe('the accounts')
+    expect(await storedText(stored)).toBe('the accounts')
     const list = await p.ok('staff', 'documents.list', { clientId: alder })
     expect(list.documents.map((d) => d.fileName)).toEqual(['Accounts 2026 (2).pdf', 'Accounts 2026.pdf.bak', 'Accounts 2026.pdf'])
     expect(list).toMatchObject({ folder: join(p.paths.documents, 'CL0001'), canDelete: false, totalBytes: 12 + 8 + 15 })
@@ -84,11 +105,28 @@ describe('documents', () => {
   it('opens documents with their own app, shows other types in their folder, and never a file outside the folder', async () => {
     const [pdf, exe] = (await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('a.pdf'), file('setup.exe')] })).added
     expect(await p.ok('staff', 'documents.open', { id: pdf.id })).toEqual({ shownInFolder: false })
-    expect(p.platform.openedPaths).toEqual([join(p.paths.documents, 'CL0001', 'a.pdf')])
+    // Opened as a decrypted, read-only copy under its own name in a private temporary folder, never the stored file.
+    const [copy] = p.platform.openedPaths
+    expect(basename(copy)).toBe('a.pdf')
+    expect(isInside(tmpdir(), copy)).toBe(true)
+    expect(isInside(p.paths.root, copy)).toBe(false)
+    expect(readFileSync(copy, 'utf8')).toBe('contents')
+    if (process.platform !== 'win32') {
+      expect(statSync(copy).mode & 0o222).toBe(0)
+      expect(statSync(dirname(copy)).mode & 0o077).toBe(0)
+    }
     expect(await p.ok('staff', 'documents.open', { id: exe.id })).toEqual({ shownInFolder: true })
-    expect(p.platform.shown).toEqual([join(p.paths.documents, 'CL0001', 'setup.exe')])
+    expect(basename(p.platform.shown[0])).toBe('setup.exe')
+    expect(readFileSync(p.platform.shown[0], 'utf8')).toBe('contents')
     await p.ok('staff', 'documents.showInFolder', { id: pdf.id })
     expect(p.platform.shown).toHaveLength(2)
+    expect(readFileSync(p.platform.shown[1], 'utf8')).toBe('contents')
+    // The copies are removed after use: not before their time, then all of them.
+    expect(removeOpenedCopies(OPENED_COPY_LIFETIME_MS)).toBe(0)
+    expect(existsSync(copy)).toBe(true)
+    expect(removeOpenedCopies(OPENED_COPY_LIFETIME_MS, Date.now() + OPENED_COPY_LIFETIME_MS)).toBe(3)
+    expect(existsSync(dirname(copy))).toBe(false)
+    expect(existsSync(p.platform.shown[0])).toBe(false)
     await p.ok('staff', 'documents.openFolder', { clientId: alder })
     expect(p.platform.openedPaths[1]).toBe(join(p.paths.documents, 'CL0001'))
     expect((await p.refused('manager', 'documents.open', { id: pdf.id + 99 })).code).toBe('not_found')
@@ -104,7 +142,7 @@ describe('documents', () => {
     const [doc] = (await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('scan.jpg', 'pixels'), file('other.jpg')] })).added
     const renamed = await p.ok('staff', 'documents.update', { id: doc.id, values: { fileName: 'Passport - Jo Alder.jpg', category: 'identity', note: 'Expires 2031' } })
     expect(renamed).toMatchObject({ fileName: 'Passport - Jo Alder.jpg', category: 'identity', categoryLabel: 'Identity (AML)', note: 'Expires 2031', present: true })
-    expect(readFileSync(join(p.paths.documents, 'CL0001', 'Passport - Jo Alder.jpg'), 'utf8')).toBe('pixels')
+    expect(await storedText(join(p.paths.documents, 'CL0001', 'Passport - Jo Alder.jpg'))).toBe('pixels')
     expect(existsSync(join(p.paths.documents, 'CL0001', 'scan.jpg'))).toBe(false)
     expect(p.audit('documents.update')[0].summary).toBe('Changed the name, category, note of the document “scan.jpg” for Alder Bakeries Ltd')
     expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { fileName: 'other.jpg' } })).code).toBe('conflict')
@@ -144,7 +182,7 @@ describe('documents', () => {
       expect(readFileSync(join(p.paths.documents, 'CL0001', 'return.pdf'), 'utf8')).toBe('the return')
       // Found by its name in the client's folder, and kept under the name recorded: never on top of the different file.
       expect(readFileSync(join(p.paths.documents, 'CL0001', 'letter (old).pdf'), 'utf8')).toBe('the old letter')
-      expect(readFileSync(join(p.paths.documents, 'CL0001', 'letter.pdf'), 'utf8')).toBe('a newer, different letter')
+      expect(await storedText(join(p.paths.documents, 'CL0001', 'letter.pdf'))).toBe('a newer, different letter')
       expect(existsSync(join(earlier, 'documents', 'CL0001', 'return.pdf'))).toBe(true)
       expect(p.audit('documents.broughtIn')).toHaveLength(2)
       // The next start finds nothing more to do.
@@ -152,5 +190,59 @@ describe('documents', () => {
     } finally {
       rmSync(earlier, { recursive: true, force: true })
     }
+  })
+
+  it('stores a file the app made encrypted, and refuses to open a stored file changed outside the app', async () => {
+    const doc = storeGeneratedDocument(p.db, partner, { clientId: alder, fileName: 'VAT return receipt 2026-03-31.txt', content: 'Form bundle number: 123', category: 'vat' }, p.paths.documents, new Date())
+    const path = join(p.paths.documents, 'CL0001', 'VAT return receipt 2026-03-31.txt')
+    expect(doc.sizeBytes).toBe(23)
+    expect(readFileSync(path).includes(Buffer.from('Form bundle number'))).toBe(false)
+    expect(await storedText(path)).toBe('Form bundle number: 123')
+    await p.ok('staff', 'documents.open', { id: doc.id })
+    expect(readFileSync(p.platform.openedPaths[0], 'utf8')).toBe('Form bundle number: 123')
+    // A byte changed in the stored file: refused, and no copy is left behind.
+    const bytes = readFileSync(path)
+    bytes[bytes.length - 1] ^= 1
+    writeFileSync(path, bytes)
+    expect((await p.refused('staff', 'documents.open', { id: doc.id })).message).toMatch(/changed or damaged outside the app/)
+    expect(p.platform.openedPaths).toHaveLength(1)
+  })
+
+  it('opens a plain file stored by an earlier version where it is, until start-up converts it', async () => {
+    mkdirSync(join(p.paths.documents, 'CL0001'), { recursive: true })
+    writeFileSync(join(p.paths.documents, 'CL0001', 'old.pdf'), 'plain')
+    const id = Number(p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, 'old.pdf', 'CL0001/old.pdf', 'general', 5)").run(alder).lastInsertRowid)
+    await p.ok('staff', 'documents.open', { id })
+    expect(p.platform.openedPaths).toEqual([join(p.paths.documents, 'CL0001', 'old.pdf')])
+  })
+})
+
+describe('documents at rest in a real installation', () => {
+  afterEach(() => {
+    cleanUp()
+    removeOpenedCopies()
+  })
+
+  it('are encrypted under the key file’s database key, and come back from a backup still opening with it', async () => {
+    const p = installation()
+    const partner = actorFor('partner')
+    const clientId = (p.db.prepare("SELECT id FROM clients WHERE code = 'CL0001'").get() as { id: number }).id
+    const now = new Date('2026-10-12T09:00:00Z')
+    const doc = storeGeneratedDocument(p.db, partner, { clientId, fileName: 'Engagement letter.txt', content: 'THE ENGAGEMENT LETTER', category: 'engagement' }, p.paths.documents, now)
+    const path = join(p.paths.documents, 'CL0001', 'Engagement letter.txt')
+    expect(doc.sizeBytes).toBe(21)
+    expect(readFileSync(path).includes(Buffer.from('ENGAGEMENT'))).toBe(false)
+    expect(await storedText(path, KEY)).toBe('THE ENGAGEMENT LETTER')
+    const made = await makeBackup(
+      { db: p.db, dbPath: p.paths.database, docsDir: p.paths.documents, workDir: join(p.paths.root, 'backup-work'), databaseKey: KEY, appVersion: '1.0.0-test', fileName: namedFor('Alder & Birch LLP'), now: () => now },
+      join(p.paths.root, 'backups'),
+      { kind: 'manual', actor: partner, note: null }
+    )
+    rmSync(path)
+    await stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: partner, now: new Date('2026-10-13T07:59:00Z') })
+    p.close()
+    expect(applyPendingRestore({ root: p.paths.root, database: p.paths.database, keyFile: p.paths.keyFile, documents: p.paths.documents }, new Date('2026-10-13T08:00:00Z'))).toMatchObject({ restored: true })
+    expect(readFileSync(path).includes(Buffer.from('ENGAGEMENT'))).toBe(false)
+    expect(await storedText(path, KEY)).toBe('THE ENGAGEMENT LETTER')
   })
 })
