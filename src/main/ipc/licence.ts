@@ -91,13 +91,13 @@ export function registerLicenceHandlers(): void {
     return service().chooseTrial(actor, ctx.now())
   })
 
-  handle('licence.clipboardKey', (_req, ctx) => {
+  handle('licence.clipboardKey', async (_req, ctx) => {
     requireRole(ctx.actor, 'manager', 'enter licence keys')
     const read = clipboardReader()
     if (!read) throw new UserFacingError('unavailable', 'The clipboard can’t be read here. Click in the key box and press Ctrl+V instead.')
     let text = ''
     try {
-      text = read()
+      text = await read()
     } catch {
       text = ''
     }

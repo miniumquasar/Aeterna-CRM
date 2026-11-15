@@ -38,7 +38,7 @@ export function desktopNotifier(): DesktopNotifier | null {
 }
 
 /** Reads the clipboard's text (the Paste key button). */
-export type ClipboardReader = () => string
+export type ClipboardReader = () => string | Promise<string>
 
 let clipboard: ClipboardReader | null = null
 
