@@ -498,21 +498,41 @@ describe('the start-up probe', () => {
     expect(probe([exe, '--no-sandbox', 'C:\\Users\\a\\file.txt'])).toEqual({ probed: false, written: [], exits: [] })
   })
 
-  it('is answered in index.ts before anything is set up, and start-up runs only when there was no probe', () => {
-    const source = readFileSync(resolve('src/main/index.ts'), 'utf8')
+  /** What is wrong with the probe's place in index.ts, as text: nothing when it is answered first and start-up waits on it. */
+  function wiringProblems(source: string): string[] {
     const body = source.slice(source.lastIndexOf('\nimport '))
-    const at = (text: string): number => {
-      const index = body.indexOf(text)
-      expect(index, text).toBeGreaterThan(-1)
-      return index
-    }
-    const probed = at('const probed = answerStartupProbe({ exit: (code) => app.exit(code) })')
+    const probed = body.indexOf('const probed = answerStartupProbe({ exit: (code) => app.exit(code) })')
+    if (probed < 0) return ['the probe is not answered']
+    const problems: string[] = []
     for (const later of ['new StartupRunner(', 'app.commandLine.appendSwitch(', 'protocol.registerSchemesAsPrivileged(', "app.setPath('userData'", 'async function start()']) {
-      expect(probed, later).toBeLessThan(at(later))
+      const at = body.indexOf(later)
+      if (at < 0) problems.push(`${later} is missing`)
+      else if (at < probed) problems.push(`${later} comes before the probe`)
     }
     // start() is called once, and only when the app was not probed.
-    expect(body.match(/(?<!function )\bstart\(\)/g)).toHaveLength(1)
-    expect(body).toMatch(/\nif \(!probed\) \{\n {2}start\(\)\.catch\(/)
+    if (body.match(/(?<!function )\bstart\(\)/g)?.length !== 1) problems.push('start() is not called exactly once')
+    if (!/\nif \(!probed\) \{\r?\n {2}start\(\)\.catch\(/.test(body)) problems.push('start() is not behind the probe')
+    return problems
+  }
+
+  it('is answered in index.ts before anything is set up, and start-up runs only when there was no probe', () => {
+    const source = readFileSync(resolve('src/main/index.ts'), 'utf8')
+    expect(wiringProblems(source)).toEqual([])
+    // The same on a checkout with Windows line endings, and with line feeds, whichever this one has.
+    const lf = source.replace(/\r\n/g, '\n')
+    expect(wiringProblems(lf)).toEqual([])
+    expect(wiringProblems(lf.replace(/\n/g, '\r\n'))).toEqual([])
+  })
+
+  it('notices index.ts starting up when probed, or answering the probe late', () => {
+    const source = readFileSync(resolve('src/main/index.ts'), 'utf8').replace(/\r\n/g, '\n')
+    const unguarded = source.replace('\nif (!probed) {\n  start().catch(', '\n{\n  start().catch(')
+    expect(unguarded).not.toBe(source)
+    expect(wiringProblems(unguarded)).toEqual(['start() is not behind the probe'])
+    const line = 'const probed = answerStartupProbe({ exit: (code) => app.exit(code) })\n'
+    const late = source.replace(line, '').replace('const runner = new StartupRunner(9)\n', `const runner = new StartupRunner(9)\n${line}`)
+    expect(wiringProblems(late)).toEqual(['new StartupRunner( comes before the probe'])
+    expect(wiringProblems(source.replace(line, ''))).toEqual(['the probe is not answered'])
   })
 })
 
