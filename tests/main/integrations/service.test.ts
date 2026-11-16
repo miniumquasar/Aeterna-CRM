@@ -6,16 +6,52 @@
  * app a problem; the stream keeps only events about clients, remembers
  * where it got to, holds that place while nothing can be saved, and reads
  * Companies House's newline-delimited JSON. Companies House is made up.
+ *
+ * The holds (07 §53.11, P9.25): a check holds the database from its first
+ * read until after its last write, and so does the assistant's model
+ * download, the one piece of work the integrations' handlers leave running,
+ * until its audit entry is written; stopping the watch forgets the API key.
+ * The download is played by a function here; Ollama's own pull is tested in
+ * ollama.test.ts.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AiPullProgress } from '@shared/contracts/integrations'
 import type { EventName } from '@shared/ipc/events'
-import { CompaniesHouseWatch } from '@main/integrations/companies-house/service'
+import { holdCount, holdNames, onIdle } from '@main/db/gate'
+import type * as Ollama from '@main/integrations/assistant/ollama'
+import { CHECK_HOLD, CompaniesHouseWatch } from '@main/integrations/companies-house/service'
+import { DOWNLOAD_HOLD, stopAssistantDownloads } from '@main/ipc/integrations'
 import { readLastRun, readTimepoints, saveSettings, writeLastRun, writeTimepoints } from '@main/integrations/companies-house/settings'
 import { companiesDue } from '@main/integrations/companies-house/watch'
 import { addClient } from '../../helpers/db'
 import { parseStreamLine, Streamer, type Connect, type ConnectHandlers } from '@main/integrations/companies-house/stream'
 import { createMemoryLogger } from '@main/app/logger'
 import { alphaRoutes, fakeCompaniesHouse, json, manager, NOW, practice, profileFixture, staff, type Practice } from './helpers'
+
+/** Each model download started, ended when a test says so. */
+const ollama = vi.hoisted(() => ({ downloads: [] as Array<{ model: string; end: (status: string, error?: string | null) => void }> }))
+
+vi.mock('@main/integrations/assistant/ollama', async (importOriginal) => {
+  const real = await importOriginal<typeof Ollama>()
+  return {
+    ...real,
+    pullModel: (model: string, onProgress: (p: AiPullProgress) => void): ReturnType<typeof Ollama.pullModel> => {
+      let resolve: (p: AiPullProgress) => void = () => undefined
+      const done = new Promise<AiPullProgress>((r) => (resolve = r))
+      let ended = false
+      // Once only, however it ends, as Ollama's own pull.
+      const end = (status: string, error: string | null = null): void => {
+        if (ended) return
+        ended = true
+        const last: AiPullProgress = { model, status, completed: null, total: null, done: true, error }
+        onProgress(last)
+        resolve(last)
+      }
+      ollama.downloads.push({ model, end })
+      return { done, cancel: () => end('Cancelled') }
+    }
+  }
+})
 
 interface Rig {
   p: Practice
@@ -337,5 +373,168 @@ describe('the stream', () => {
   it('answers a fake Companies House directly for a sanity check of the fixtures', async () => {
     const ch = fakeCompaniesHouse(alphaRoutes())
     expect((await ch.http('https://api.company-information.service.gov.uk/company/01234567', {}, 1000)).status).toBe(200)
+  })
+})
+
+describe('holding the database (07 §53.11)', () => {
+  const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
+  it('holds it under the check’s name from the check’s first read until after its last write', async () => {
+    const r = await rig()
+    current = r.watch
+    const held = new Set<number>()
+    const prepare = r.p.db.prepare.bind(r.p.db)
+    const spy = vi.spyOn(r.p.db, 'prepare').mockImplementation(((source: string) => {
+      held.add(holdCount())
+      return prepare(source)
+    }) as typeof r.p.db.prepare)
+    const seen: string[][] = []
+    r.p.ch.routes['/company/01234567'] = () => {
+      seen.push(holdNames())
+      return json(profileFixture())
+    }
+    await r.watch.look()
+    spy.mockRestore()
+    // Every read and write of the run, the run's record and its notice among them, was made inside the one hold.
+    expect(held).toEqual(new Set([1]))
+    expect(seen).toEqual([[CHECK_HOLD]])
+    expect(readLastRun(r.p.db)).toMatchObject({ checked: 2 })
+    expect(notices(r.p)).toHaveLength(1)
+    expect(holdCount()).toBe(0)
+  })
+
+  it('lets go once a run is over, a run stopped part-way included', async () => {
+    let answer: (v: { status: number; body: string }) => void = () => undefined
+    const r = await rig({ routes: { '/company/01234567': () => new Promise((resolve) => (answer = resolve)) } })
+    current = r.watch
+    expect(r.watch.checkNow()).toMatchObject({ started: true })
+    await settle()
+    expect(holdNames()).toEqual([CHECK_HOLD])
+    // A second check asked for meanwhile starts nothing and takes no second hold.
+    expect(r.watch.checkNow()).toMatchObject({ started: false, reason: 'A check is already running.' })
+    await r.watch.look()
+    expect(holdCount()).toBe(1)
+    r.watch.stop()
+    answer(json(profileFixture()))
+    await r.watch.settled()
+    expect(holdCount()).toBe(0)
+    expect(readLastRun(r.p.db)).toBeNull()
+  })
+
+  it('lets go after a check with nothing to do and after one that fails, and takes none once stopped', async () => {
+    const off = await rig({ apiKey: false })
+    current = off.watch
+    await off.watch.look()
+    expect(holdCount()).toBe(0)
+
+    const r = await rig()
+    current = r.watch
+    await r.watch.look()
+    // Both companies were looked at a moment ago: the next look has nothing to do.
+    await r.watch.look()
+    expect(holdCount()).toBe(0)
+    expect(r.p.ch.requests.filter((q) => q.startsWith('/company/'))).toHaveLength(2)
+
+    // The settings can be read for the key, and then not.
+    let reads = 0
+    const failing = new CompaniesHouseWatch({
+      db: () => {
+        reads += 1
+        if (reads > 1) throw new Error('The database can’t be read just now.')
+        return r.p.db
+      },
+      now: () => NOW,
+      writeRefusal: () => null,
+      emit: () => undefined,
+      log: createMemoryLogger(),
+      http: { http: r.p.ch.http },
+      paceMs: 0,
+      backOffMs: 0
+    })
+    await expect(failing.look()).rejects.toThrow('The database can’t be read just now.')
+    expect(holdCount()).toBe(0)
+
+    r.watch.stop()
+    let during = -1
+    const stopListening = onIdle(() => (during = holdCount()))
+    await r.watch.look()
+    stopListening()
+    expect([during, holdCount()]).toEqual([-1, 0])
+  })
+
+  it('forgets the API key when stopped, after saving the stream’s place, and reads the saved key again at the next use or start', async () => {
+    const r = await rig({ stream: true })
+    current = r.watch
+    r.watch.start()
+    const first = r.watch.restClient()
+    expect(first).not.toBeNull()
+    expect(r.watch.restClient()).toBe(first)
+    r.connections[0].handlers.onStatus(200)
+    r.connections[0].handlers.onLine(JSON.stringify({ resource_kind: 'filing-history', resource_id: 'f9', resource_uri: '/company/09999999/filing-history/f9', data: {}, event: { timepoint: 9, type: 'changed' } }))
+
+    r.watch.stop()
+    expect(readTimepoints(r.p.db)).toEqual({ '/filings': 9 })
+    // The saved key changes while the watch is stopped, and nobody tells it.
+    saveSettings(r.p.db, manager, { apiKey: 'a-second-made-up-rest-key-98765' }, NOW)
+    const again = r.watch.restClient()
+    expect(again).not.toBe(first)
+    await again!.profile('01234567')
+    expect(r.p.ch.keys.at(-1)).toBe('a-second-made-up-rest-key-98765')
+
+    r.watch.stop()
+    saveSettings(r.p.db, manager, { apiKey: 'a-third-made-up-rest-key-24680' }, NOW)
+    r.watch.start()
+    // Changed again while running and nobody tells it: the key read at the start stands, as today.
+    saveSettings(r.p.db, manager, { apiKey: 'a-fourth-made-up-rest-key-13579' }, NOW)
+    await r.watch.restClient()!.profile('01234567')
+    expect(r.p.ch.keys.at(-1)).toBe('a-third-made-up-rest-key-24680')
+
+    r.watch.stop()
+    saveSettings(r.p.db, manager, { apiKey: null }, NOW)
+    expect(r.watch.restClient()).toBeNull()
+    expect(r.watch.checkNow()).toMatchObject({ started: false, reason: 'Add the practice’s Companies House API key in Settings → Companies House first.' })
+  })
+
+  it('holds it for a model download until its audit entry is written, or it fails or is cancelled', async () => {
+    const p = practice()
+    const model = 'llama3.1:8b'
+    const atIdle: number[] = []
+    const stopListening = onIdle(() => void atIdle.push(p.audit('assistant.download').length))
+    try {
+      expect(await p.ok('manager', 'assistant.pullModel', { model })).toEqual({ started: true, model })
+      expect(holdNames()).toEqual([DOWNLOAD_HOLD])
+      // Asking again for the same model starts nothing and takes no second hold.
+      expect(await p.ok('manager', 'assistant.pullModel', { model })).toEqual({ started: false, model })
+      expect(holdCount()).toBe(1)
+      ollama.downloads.at(-1)!.end('Downloaded')
+      await settle()
+      expect(holdCount()).toBe(0)
+      // The audit entry was written before the hold was let go.
+      expect(atIdle).toEqual([1])
+      expect(p.audit('assistant.download')).toEqual([expect.objectContaining({ summary: `Downloaded the assistant’s model ${model}`, after: { model } })])
+
+      await p.ok('manager', 'assistant.pullModel', { model })
+      expect(holdCount()).toBe(1)
+      ollama.downloads.at(-1)!.end('Failed', `There is no model called “${model}”. Check the name in Settings → Assistant.`)
+      await settle()
+      expect(holdCount()).toBe(0)
+
+      await p.ok('manager', 'assistant.pullModel', { model })
+      expect(holdCount()).toBe(1)
+      expect(await p.ok('manager', 'assistant.cancelPull', undefined)).toEqual({ cancelled: model })
+      await settle()
+      expect(holdCount()).toBe(0)
+
+      // Stopped at quit.
+      await p.ok('manager', 'assistant.pullModel', { model })
+      expect(holdCount()).toBe(1)
+      stopAssistantDownloads()
+      await settle()
+      expect(holdCount()).toBe(0)
+      expect(atIdle).toEqual([1, 1, 1, 1])
+      expect(p.audit('assistant.download')).toHaveLength(1)
+    } finally {
+      stopListening()
+    }
   })
 })

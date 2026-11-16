@@ -13,6 +13,9 @@
  * deadline rules (07 §24 items 7 and 8). Companies House red flags reach
  * the Risk report through app/cross-domain.ts, not from here. The HMRC integration's handlers
  * are registered from here too (./hmrc.ts, 07 §26.1).
+ *
+ * A model download is the one piece of work a handler leaves running, so it
+ * holds the database (07 §53.11) until its audit entry is written.
  */
 import { DEFAULT_MODEL, MODEL_NAME, companyNumber, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
@@ -21,6 +24,7 @@ import { assertClientAccess, clientScopeSql, requireRole } from '../access/polic
 import { log } from '../app/logger'
 import type { Db } from '../db/connection'
 import { getDb } from '../db/connection'
+import { hold } from '../db/gate'
 import { emit } from '../events'
 import { CLIENT_INSTRUCTION, clientContext, FORECAST_INSTRUCTION, forecastContext } from '../integrations/assistant/context'
 import { chat, deleteConversation, listConversations, readConversation } from '../integrations/assistant/chat'
@@ -106,12 +110,20 @@ async function readCompany(db: Db, actor: Actor, number: string): Promise<Compan
 
 let pulling: { model: string; last: AiPullProgress; cancel: () => void } | null = null
 
-/** Starts downloading a model; progress goes to the window, a few times a second, and always the last. */
+/** The name a model download holds the database under (07 §53.11). */
+export const DOWNLOAD_HOLD = 'integrations.assistant.download'
+
+/**
+ * Starts downloading a model; progress goes to the window, a few times a
+ * second, and always the last. The download holds the database from its start
+ * until its audit entry is written, or it fails or is cancelled.
+ */
 function startPull(db: Db, model: string, actor: Actor): { started: boolean; model: string } {
   if (pulling) {
     if (pulling.model === model) return { started: false, model }
     throw new UserFacingError('conflict', `“${pulling.model}” is downloading. Wait for it to finish, or cancel it first.`)
   }
+  const release = hold(DOWNLOAD_HOLD)
   let sentAt = -Infinity
   let lastStatus = ''
   const job = pullModel(model, (p) => {
@@ -133,7 +145,7 @@ function startPull(db: Db, model: string, actor: Actor): { started: boolean; mod
         log().warn('The model download couldn’t be recorded in the audit log.', err)
       }
     }
-  })
+  }).finally(release)
   return { started: true, model }
 }
 
