@@ -2093,6 +2093,15 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Commit: `docs(trd): record the accepted main-process behaviours`
   - Note: Recorded GAP-TRD-19 as accepted (OD-17) and the print-cancel match, lazy vault idle lock and AML list scoring in new TRD 9.16, each with reason and limit. Documents only, gates not run.
 
+- [ ] P2.50a Lock the vault when a session ends
+  - Why: the security audit of 15 Nov 2026 (pass 203) and the owner's request the same day ("the vault should be locked after sign out"). The vault key is one process-wide variable, wiped only on Lock, at exit and after 15 idle minutes (`src/main/references/vault.ts`); neither `auth.signOut` (`src/main/ipc/auth.ts`) nor `finishSession` (`src/main/auth/sessions.ts`) touched it, so a manager who signed in within 15 minutes of a partner's sign-out could reveal stored logins without the passphrase. A correction of today's behaviour, not a new feature; the first step of 07 §53 (the database closed after the last sign-out).
+  - Files: `src/main/ipc/context.ts`, `src/main/references/vault.ts`, `tests/main/references/vault-session.test.ts` (new); `docs/04_TRD.md` §9 (the vault's unlocked state), `docs/01_PRD.md` §4.10, `docs/ADMIN-GUIDE.md` §4
+  - Depends on: nothing
+  - Acceptance: `endSession` tells keyed listeners (`onSessionEnd(id, listener)`) only when its update ended an open session; a listener that throws is logged and never undoes the session's end. The vault registers one listener when its module loads. After a sign-out, the idle sign-out, a person's sessions being ended (access off, reset, removal), the window closing, or someone else signing in on the window, `vault.reveal` is refused `locked` and `vault.status` says locked. The lock is audited once as the system's, and not at all when the vault was already locked; the passphrase sheet waiting to be printed is forgotten; five wrong passphrases still pause unlocking across a sign-out; an unlock whose session ends while the passphrase is being checked is refused and leaves the vault locked with no `vault.unlock` entry; while the same session carries on the vault stays open.
+  - Verify: `npm run gate`; `npm test -- tests/main/references tests/main/auth`
+  - Branch: `fix/vault-locks-with-session`
+  - Commit: `fix(references): lock the vault when a session ends`
+
 ### 2G. Menu actions as typed events
 
 - [x] P2.51 Declare the menu events and listen for them in the shell — e96419d
