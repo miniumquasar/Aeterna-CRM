@@ -3155,3 +3155,783 @@ Not designed in full here and not to be started before its decisions. It belongs
 - **The handle on a real encrypted file,** with the app's driver and settings: transactions, nested and immediate, the SQL function and `iterate` work through it; closing a small file took 1.7 ms and left the `.db` alone (an earlier measurement closed a 57 MB file in 37 ms); a closed touch throws the typed error; reopening took 0.3 ms; a replaced file is noticed by its time; a missing file creates nothing; the handle costs 0.11 microseconds a call.
 - **Not run:** `npm run smoke` and a packaged build, which need the built app and belong to P9.30 and P9.32; anything on real Windows or a Mac. On a Mac the key store's behaviour at each opening (a Keychain question after an update) is for the Installer pass to see.
 - The trial files are in the scratch folder beside this document: `vault-session-trial.patch`, `gate-trial.patch`, `gate-probe/gate-probe.cjs`. They are sketches for the tasks, not finished code.
+
+---
+
+# Part F — Four ways to keep the practice's data (owner request, 16 Nov 2026)
+
+**Status:** **proposed; nothing in this part is built.** Lines marked *current* were read from the code at `730e34b`. Names, files, numbers and thresholds marked *proposed* do not exist yet. The decisions in §63 (OD-100 to OD-114) were taken on the owner's instruction to "use your best judgement and take necessary actions without breaking the app"; §63 says which of them he may want to overturn, and OD-113 needs his own yes before any code is written. Part F builds on Part D (§37 to §52), Part E (§53) and §15, and §60 says what it keeps, renumbers and drops of each.
+
+**How this part was made.** An architect's design for the four ways and a design for the practice's host were attacked by two reviews: one for security and data protection, one for feasibility against the code. Between them they raised 22 points, 5 of them blockers. Every disputed fact was checked against the code at `730e34b`. Each point is either fixed in this text or stated as a limit, with what the buyer sees; §66 lists them. **Nothing was tested on a real NAS, a real OneDrive or iCloud Drive folder, a Mac or a second PC.** The first proofs are the Installer passes that end each stage.
+
+---
+
+## 54. What the owner asked for, and the short answers
+
+### 54.1 In his words
+
+On 16 November 2026: *"we have not yet started using AETERNA CRM, what we want from it is buyers' preferred method and it should support their need and preference. Some AETERNA buyers prefer a full offline one-PC solution, some buyers would use a NAS, some would use OneDrive and iCloud, some buyers want multi-user access at once. For these kinds of versatile need we need to build something that can serve everyone and their needs and preference."* The same day he chose the order: *"the cloud folder now, the host later"*.
+
+On 15 November he asked that the database be locked after everyone signs out (Part E); that the first run ask first for an existing database and otherwise offer to create one or import (§41); and that the app work on Windows and Mac. He said: *"use your best judgement and take necessary actions without breaking the app"*. A past Electron upgrade crashed the app for him, so every step here is small, switched off until its stage is proved, and has a way back.
+
+### 54.2 What "not yet in use" changes
+
+- **No practice's data has to be rescued or carried across.** Part D's checked copy out of a cloud folder (§40.4; P9.5, P9.7, P9.7a) and the support waiver (§40.3) are dropped (OD-104). The stop itself stays: a live database in a synced folder is still refused.
+- **The developer's own installs keep working**, and so do the `AETERNA_DATA_DIR` runs, the smoke run, the tests and the Windows release. Nothing here changes a file that an older build reads into a form that build would reject (§57.2).
+- **The plan's build order rests on "the practice already uses the app"** (`06_Plan.md`, *Why this order*), and so do OD-29 (a), OD-55 (a), OD-90, OD-98 and steps S2 to S4. That premise is now wrong. This part does not re-decide those; P9.40 files a review of them (OD-114).
+
+### 54.3 The short answers
+
+| Question | Short answer |
+|---|---|
+| Can one app serve all four kinds of buyer? | Yes. One installer, one code base, one set of screens. How a PC keeps the data is a small file on that PC, read once at start-up (§57) |
+| Fully offline on one PC? | Yes, as today. HMRC, Companies House and email go online only when they are used |
+| On a NAS? | Yes, **one PC at a time**. A live database on a share can't safely be written by two PCs at once, so the app holds a lease and the second PC waits (§58) |
+| OneDrive or iCloud Drive? | Yes, as Part D designed: each PC keeps its live database on its own disk, and the cloud folder carries encrypted snapshots. Everyone can look at once; one PC at a time edits. iCloud Drive only once the firm's adviser has approved the account (§56.9) |
+| Several people at once? | Yes, through an office PC that acts as the practice's host (§59). The other PCs keep no data. The host must be on and reachable, and it comes last, as the owner chose |
+| Closed and locked after the last sign-out? | Closed in every way (Part E stage 1, block 9B). Truly locked by people's passwords later (9H) |
+| Windows and Mac? | Windows first. The Mac in 9G, once the Apple Developer ID exists (A13) |
+| What is built first? | 9A: the guard against a live database in a synced folder, the first run in the owner's order, the audit fix after a restore on another PC, and the PC's own mode file and identity, unused. Then 9B (closed) and 9C (snapshots) |
+| Does anything need an Electron upgrade? | Not ways 1 to 3. The host's network listener is not switched on for any buyer until Electron is back inside its support window (OD-99, OD-110) |
+
+---
+
+## 55. The four ways, in a buyer's words
+
+### 55.1 What each way gives
+
+| The buyer says | Way | How many at once | It gives | It does not give | The buyer needs |
+|---|---|---|---|---|---|
+| "Just this PC, offline" | **1. This PC only** | One person, on one PC | Today's app. Backups to any folder: another drive, a NAS or OneDrive | A second PC, except by backup and restore | Nothing |
+| "Our data on the office NAS" | **2. A shared network folder** | One PC at a time | The practice's data on the NAS. Any office PC opens it once the PC before has signed out | Two PCs at once. A PC that loses its connection in the middle of a save can damage the file | A NAS or file server (SMB), wired PCs, nightly backups to another disk |
+| "OneDrive or iCloud Drive, office and home" | **3. A cloud folder** | Everyone can look; one PC edits ("the pen") | Office and home with no server, on Windows and Mac. Each PC keeps a live copy; the folder holds encrypted, signed snapshots | Two people changing things at once. Other PCs see changes minutes later. A PC that edited out of touch may have to retype | A business cloud account with a data-processing agreement; the recovery sheet; a partner's approval for each PC |
+| "Everyone working at once" | **4. The practice's host** | Everyone | One live database on an always-on office PC. Other PCs keep no data and no key, so a staff PC can't be read for the practice's data | Any work while the host can't be reached. Use from home without the firm's VPN or Tailscale. HMRC filing from other PCs until HMRC confirms the arrangement (§59.4) | An always-on PC with disk encryption, a UPS, and someone to sign in to Windows on it after a restart (until 9H) |
+
+### 55.2 The honest limits, and what the buyer sees
+
+**Way 1.** The PC is the practice. A lost or broken PC is recovered from the newest backup and the recovery sheet, as today. Until 9H, anyone who can use the unlocked Windows or Mac account can open the data with other tools (§53.2).
+
+**Way 2.**
+- *One PC at a time, in those words.* A second PC shows: "In use on *PC-NAME* (Jane) since 09:12. One PC at a time can use the practice's data. Try again when it has signed out there." After 9B, a PC lets the folder go a few seconds after its last person signs out, so "finished" means "signed out", not "closed the app".
+- *A connection lost in the middle of a save can damage the file.* SQLite on a share depends on the share's locks and on its promise that a write has reached the disk. A Wi-Fi drop or a NAS power cut breaks that promise. The guide asks for wired PCs, a UPS for the NAS and nightly backups to another disk. A PC that loses the share closes the practice's data at once and says: "The connection to the practice's folder on *NAS* was lost. Nothing more was saved. Close AETERNA CRM and start it again once the folder is back."
+- *Slower than a local disk.* Every change waits for the NAS (no WAL, `synchronous = FULL`). Fine for a small office; a busy one wants way 4.
+- *The NAS's administrator, and anything that can write to the share, can replace the file.* Each PC remembers the newest data it has seen and refuses an older file (§58.3). Beyond that it can't tell.
+- *A sync program running on the NAS itself* (Synology Drive, Cloud Sync) that copies the live folder can't be seen from a PC. The guide forbids it.
+
+**Way 3.** As Part D says (§39, §43): everyone looks, one PC edits; others see changes minutes later; a PC superseded while out of touch loses its unpublished work alone, and is shown the list; on a PC that holds the data, roles are rules of the app, not a lock against that PC's owner.
+
+**Way 4.**
+- *Nothing works on a PC that can't reach the host*, and nothing is kept there to merge later: "Can't reach the practice's host, *Office PC*, since 10:42. Nothing has been saved on this PC since then."
+- *The host is guarded as today's one PC is*: by its Windows password, its screen lock and its disk encryption. Roles hold against every other PC, because those hold no data and no key. They don't hold against someone who can use the host's own Windows account.
+- *After a restart the host waits for a person to sign in to Windows on it.* There is no automatic sign-in (OD-110). The other PCs show: "The practice's host, *Office PC*, has restarted and is waiting for someone to sign in to Windows on it." 9H later lets a host start locked and be unlocked by a partner from another PC.
+- *HMRC actions a person starts are made at the host's own screen* until HMRC's Software Developer Support Team confirms the arrangement in writing (A4). Other PCs show: "File this at the host PC, *Office PC*, for now." A host with no screen (headless) can't make them at all until then. The background HMRC check runs as today.
+- *Two people editing one record.* The five kinds of record most often edited by two people refuse a save made from an out-of-date copy; elsewhere the last save wins (OD-111).
+
+### 55.3 Combinations
+
+| Combination | Verdict | Why |
+|---|---|---|
+| Any way, with backups to a folder on a NAS or in OneDrive | **Sensible; safe today** | Backups are encrypted, written once and checked on restore (§40.6). One backup folder per PC |
+| Way 1 or 2, with snapshots published to OneDrive (9C) | **Sensible** | A verified copy off the premises, with no second PC needed |
+| Way 4, with the host's backups on another disk and its snapshots in OneDrive | **Recommended for way 4** | The host is a single point of failure; the copy off the premises is what replaces it |
+| Way 4 with the host running on the NAS itself (H6) | **Later; gated** | The NAS is on anyway, but it needs 9H and a Linux build (§59.1) |
+| Way 2 with backups in `backups\` on the same NAS volume | **Allowed, with a warning** | A failed NAS takes both. The screen says "Your backups are on the same disk as the practice's data" |
+| A live database in any folder a sync program keeps | **Refused** | Part D §38 |
+| A host whose database is on a share | **Refused** | Way 2's limits, with many people behind them |
+| Way 3's pen and a host in one practice | **Refused** | Two sources of truth |
+| Way 2 with the NAS syncing the live folder to a cloud | **Forbidden in the guide** | The app can't see it from a PC |
+| One Windows account that is both a host's client and the holder of a practice of its own | **Refused** | One way per PC and account (§57.2) |
+
+### 55.4 Who is trusted in each way
+
+| | Way 1 | Way 2 | Way 3 | Way 4 |
+|---|---|---|---|---|
+| Holds the data and the key | This PC's Windows or Mac account | Every PC that has used the folder (each with its own key file), and the NAS (the data, encrypted) | Every approved PC (a full copy each), and the cloud provider (encrypted snapshots) | The host's Windows or Mac account only |
+| Can read the practice's data with other tools | Whoever can use that account | Whoever can use any of those accounts | Whoever can use any of those accounts | Whoever can use the host's account |
+| Can put an older or damaged file in place of the data | That account | Those accounts, the NAS's administrator, anyone who can write to the share | Partly: an approved PC; a folder that goes back is refused (§39.4 rule 5) | The host's account |
+| Roles hold against | People using the app | People using the app | People using the app | Every other PC |
+| What protects a lost or stolen PC | Disk encryption and the Windows password | The same, on each PC | The same, plus removing the PC and changing the practice's key (§42.3) | A client holds nothing to protect; the host has disk encryption |
+
+The table goes into `ADMIN-GUIDE.md` and into the privacy notice for each way (P9.2, and each stage's switch-on task).
+
+---
+
+## 56. What every way shares, built once
+
+### 56.1 The first run, in the owner's order
+
+Shown only while nobody can sign in and no firm has been saved, as §41 sets out, with two changes.
+
+1. **"Does your practice already use AETERNA CRM?"**
+   - *Yes:* "Where is it?", offering only what is built: **From a backup file** (today's restore, 9A); **From the practice's network folder** (way 2, 9D); **From the practice's OneDrive or iCloud Drive folder** (way 3, 9E); **Connect to the practice's host PC** (way 4, Phase 10). The source sets the way.
+   - *No:* **Start a new practice**, or **Start a new practice and bring in our workbook**. The second is the same wizard. An import needs a partner's session, so as soon as the first partner exists it opens the Import step instead of leaving it to the end. This is change 1: the owner asked for create *or* import, and §41 offered the import only as a line of text.
+2. **"Where will the practice's data live?"**, for a new practice, before Firm details. This is change 2, and it replaces P6.6's step 0. Only way 2 changes where the database is made: **On this PC** (way 1) or **In a shared network folder** (way 2). Ways 3 and 4 make the practice on this PC and add sharing once the first partner exists, so the cards **On this PC, shared through OneDrive or iCloud Drive** and **On this PC, as the practice's host** make the wizard's last step open Settings → PCs. With only one choice built, question 2 is skipped.
+
+Choices that aren't built are absent, never shown switched off. A PC that already holds a practice, or is a host's client, sees neither question.
+
+### 56.2 The PC folder and the PC's identity
+
+**The PC folder** is `<appData>/AETERNA CRM/` (*current*: it holds the pointer, and in way 1 the data too). It holds what belongs to this PC and this account and never travels: the pointer, `data-mode.json` (§57.2), `pc-identity.json`, a network root's database key and audit key (§58.3), and the record of the newest data this PC has accepted. In a run from source with `AETERNA_DATA_DIR`, it is `AETERNA_PC_DIR` if set, otherwise `<AETERNA_DATA_DIR>/.this-pc/`, so that two processes on one machine can act as two PCs in tests. An installed copy ignores both variables, as it ignores `AETERNA_DATA_DIR` today (`src/main/app/paths.ts:97-102`).
+
+**The PC's identity** (P9.42, OD-107) is a random id and an Ed25519 key pair whose private half is sealed by the OS key store. It belongs to one Windows or Mac **account** on one PC: two accounts on one PC are two "PCs" to the app. It is not HMRC's device id, which is per device on Windows (`src/main/integrations/hmrc/platform.ts:258-267`) and stays as it is. A copied folder can't unseal the private half, so the app makes a new identity and sets the old one aside; that is how a cloned PC is noticed. The lease names the identity (way 2), the audit stretches name it (ways 2 and 3), snapshots are signed with it (way 3), and pairing pins it (way 4).
+
+### 56.3 Joining a PC
+
+| Way | How a PC joins | What a partner does |
+|---|---|---|
+| 1 | It doesn't. A replacement PC is restored from a backup (§41) | Types the recovery sheet if this PC's key doesn't open the backup |
+| 2 | First run → *From the practice's network folder* → choose the folder | Types the recovery sheet once on that PC. The key file is written to the PC folder, never to the share (OD-26 (a), P9.46) |
+| 3 | First run → *From the practice's OneDrive or iCloud Drive folder* | Types the recovery sheet, then approves the PC from an approved PC with a short code (§42.3) |
+| 4 | First run → *Connect to the practice's host PC* | Chooses *Add a PC* on the host or an approved PC, gives the pairing code, and compares the check number on both screens (§59.3). No recovery sheet: a client holds no key |
+
+When a PC joins in ways 2, 3 or 4, or a host is switched on, the app checks for disk encryption where Windows or macOS lets an ordinary account read it, and otherwise asks the partner to confirm it (OD-112). It never refuses on that alone; the guide says why it matters.
+
+### 56.4 Closed after the last sign-out, and locked
+
+| | Closed (Part E stage 1, 9B) | Locked (Part E stage 2, 9H) |
+|---|---|---|
+| Way 1 | As Part E | As §53.16 |
+| Way 2 | As Part E, and the PC also lets the folder's lease go when it closes and takes it again at the next sign-in, once the strict lease is in (P9.55; OD-106 replaces OD-96 for network roots). The backup check skips while another PC holds the folder | Slots are wrapped by each person's password and not by a PC's key store, because the database is shared. 9H decides it |
+| Way 3 | Closing publishes the final snapshot and frees the pen (§39.4 rule 10) | After 9E, so that slots can travel in the snapshots (§53.16 decision 2) |
+| Way 4 | "The last sign-out" means across every PC. The host's listener stays up while the data is closed, and a client's sign-in opens it | Lets a host start locked and be unlocked by a partner from another PC; H6 needs it |
+
+### 56.5 A Mac
+
+One signed and notarised build (A13, 9G), because the Keychain ties what it seals to the app's signature (§42.4).
+
+- **Way 1:** the Mac build.
+- **Way 2:** a share mounted under `/Volumes` must count as a network root. *Current:* `dataRootKind` calls every path that isn't on Windows `local` (`src/main/app/paths.ts:146`), so such a share would get WAL. P9.45 counts a root on any other device than the home folder as `network`. A local external disk then gets the slower, safe journal too, which costs only speed. Node's `statfs` doesn't name a Mac's file-system type, so the rule compares devices rather than parsing `mount`. The unit tests prove it in 9D; the installed app proves it in 9G.
+- **Way 3:** files iCloud has evicted are "not arrived" (§42.4). Where Windows and Mac are mixed, OneDrive.
+- **Way 4:** from macOS 15 a client asks for Local Network access, so the build declares `NSLocalNetworkUsageDescription`. A Mac mini can be a host.
+
+Ready-made builds of the database module (12.11.1) exist for Electron 42 on Mac arm64 and x64; the feasibility review fetched them. Proving them in an installed app is 9G's first task.
+
+### 56.6 The licence
+
+| Way | Keys | The sealed state | The trial |
+|---|---|---|---|
+| 1 | Any. A machine-bound key binds the PC | Four copies, as today | As today |
+| 2 | An unbound key, or one per PC. The two copies in the shared folder (the root's `licence-state.json` and the `licence_state` row) carry keys only (P9.47, P9.47a) | Each PC's own two copies (beside the data folder, and outside it). The shared ones are never checked against a seal | Each PC's own, as a second PC restored from a backup has today |
+| 3 | Unbound, or one per PC. Keys travel in the snapshot (§46) | Never travels | The practice's start travels, earliest wins (OD-87) |
+| 4 | The host's. A machine-bound key works. Clients hold none | On the host only | The host's |
+
+*Current, and why way 2 needs P9.47.* The copies are sealed by a key made from the machine's id (`src/main/licence/store.ts:51-63`), so on a second PC the root's two copies fail. `merge` then counts the state as tampered and, if that PC has no copy of its own yet, sets the trial to `TRIAL_FORFEITED` (`store.ts:119`): a NAS's second PC would start with its trial used up. And `persist()` reseals every copy for the PC it runs on (`src/main/licence/service.ts:291`), so each PC spoils the other's. Marking the root's two copies *shared* fixes both, with no migration (the `licence_state` row stays one row, `CHECK (id = 1)`, `0201_licence.ts:20`). The price is two fewer sealed copies on a network root against a clock turned back. That is a stated limit.
+
+**Seats and a binding to the practice (OD-109).** A key has an optional machine code and no count of PCs (`src/main/licence/format.ts`), and a key whose firm name differs from the practice's is only a warning (`service.ts:554`). Before 9E or Phase 10 is switched on, the vendor decides whether keys carry a number of PCs and a binding to the practice's `install_id` (A16). If so, the format gains them as optional fields. A key without them behaves exactly as today's keys do, so nothing already issued stops working. A host in a container can't rely on a machine id (`/etc/machine-id` is shared through the image, or missing), so a container host needs the binding to the practice.
+
+### 56.7 HMRC's fraud-prevention headers
+
+| Way | Who calls HMRC | Connection method |
+|---|---|---|
+| 1 | This PC | `DESKTOP_APP_DIRECT` for a person; `BATCH_PROCESS_DIRECT` for the background check (*current*) |
+| 2 | The PC holding the lease | The same. The device id is that PC's own (`platform.ts:258-267`) |
+| 3 | The editing PC only. The outside keys never reach a PC that only looks (§43.2) | The same. A PC that looks shows "Connected on the editing PC" |
+| 4 | The host | Background: `BATCH_PROCESS_DIRECT`. A person at the host's screen: `DESKTOP_APP_DIRECT`. A person on another PC: `DESKTOP_APP_VIA_SERVER`, refused until A4's written answer (§59.4) |
+
+### 56.8 Jobs, backups and the things that happen once
+
+The fifteen background jobs run where the data is written: on the one PC (way 1), on the PC holding the lease (way 2), on the editing PC (way 3, §45), on the host (way 4). In ways 2 and 3 each job run first checks that this PC still may write: the lease (P9.51) or the pen. Backups are made there too.
+
+In way 2 the backup list holds absolute paths (`backups.file_path`, *current*), so every PC must reach the folder by the same path. The folder chooser stores a mapped drive's UNC path (P6.5), and the guide says so.
+
+### 56.9 Data protection
+
+- **The privacy notice says, for each way, where the data is and who holds it** (the table of §55.4), and it names HMRC, which it doesn't today. A DPIA template for each way goes in `docs/legal/` (OD-112). A solicitor confirms the wording (A12).
+- **A cloud provider holding snapshots is the firm's processor.** OneDrive for Business, under Microsoft's data-processing terms, is the folder the app recommends. A consumer iCloud account has no such terms for business use and may be a restricted transfer, so iCloud Drive is not presented as OneDrive's equal: choosing it asks a partner to confirm that the firm's adviser has approved that account, and the guide says why. The question is a rule of the app, not legal advice.
+- **Every file in the shared folder is encrypted and signed**, notes, seats and approvals included, and no file name carries a person's or a client's name. This corrects §39.3's table, which signed some of those files without encrypting them.
+- **Erasure.** Snapshots and stored documents in the shared folder follow the retention rule of §43.3. A stored document that no snapshot inside the retention period lists is removed, by the editing PC only. The provider's own version history must be set to match, and the guide says how.
+- **Incidents.** The guide's steps for a lost PC name the ICO's 72-hour deadline for reporting a breach.
+
+---
+
+## 57. One app, in layers
+
+### 57.1 The picture
+
+```
+Renderer and preload      the same in every way, except: one data.changed listener,
+                          one "can't reach the host" banner (way 4), the first-run
+                          questions, and Settings → PCs
+installIpc (ipcMain)      the single entry; start-up chooses it once:
+   local                  → dispatch()                       ways 1-3, the host
+   forward                → the host, over TLS               a way-4 client: no database
+dispatch()                src/main/ipc/registry.ts:117
+   gates, before getDb()  closed (Part E) → lease lost (way 2) → looking only (way 3)
+                          → runs here? (way 4 placement)
+   then, as today         session → licence read-only → handler
+Handlers and services     unchanged; roles stay inside them (requireRole, 119 calls;
+                          assertClientAccess, 102). Named exceptions in §59.2
+getDb()                   one handle for the life of the app (Part E, P9.21)
+   local root             WAL                                  ways 1, 3, the host
+   network root           DELETE journal, synchronous FULL,
+                          the strict lease                     way 2
+Beside the handle         the snapshot publisher               way 3; any way's copy
+                                                               off the premises
+```
+
+### 57.2 The PC's way: a file of its own, never a new pointer
+
+The architect's draft made the pointer version 2. *Current:* `parseDataLocation` throws "it is not version 1" for anything else (`src/main/app/paths.ts:64`), and an unreadable pointer stops start-up (`:70-85`). A developer who ran a newer build and then an older one for an Installer pass, or a buyer who went back a version, would be left with an app that does not start. So (OD-101):
+
+- **The pointer stays version 1 and this part never rewrites it.** It names the root, as today.
+- **`data-mode.json`** in the PC folder, `{ version: 1, mode, … }`, names the way only where the root can't tell it: `cloud-folder` (with the shared folder's path), `client` (with the paired host) or `host`. Older builds don't read it.
+- **With no file, the way is derived:** a `network` root is way 2; any other root is way 1. A way-1 PC writes nothing.
+- **An unknown `mode` or `version` stops start-up** with "This PC was set up by a newer version of AETERNA CRM. Install version *x* or later." The file is left untouched. A `client` or `host` mode with a `network` root stops with the reason.
+- **The way back on one PC** is to rename `data-mode.json`; the PC is then way 1 (or 2) on its own data. `ADMIN-GUIDE.md` says how.
+- **Source-only overrides** for tests and smoke runs: `AETERNA_DATA_MODE`, `AETERNA_PC_DIR` and `AETERNA_ROOT_KIND`. An installed copy ignores each and logs a warning, as it does for `AETERNA_DATA_DIR`.
+
+**Older builds and the new files.** An older build ignores `data-mode.json`. On a way-3 PC it therefore opens that PC's own copy and lets people edit it, and those edits are never published; on a client it opens an empty practice of its own. That is a stated limit (§47): update every PC before use, and never install an older version on a PC that shares. Way 2's strict lease keeps writing today's lease file beside its own (§58.2), so an older build on another PC still finds the folder in use.
+
+### 57.3 Start-up reads it once
+
+`src/main/startup/mode.ts` (*proposed*, P9.48) is a pure function from the facts (the pointer, `data-mode.json`, the root's kind, the switches, the escape files) to the choices start-up makes:
+
+| Step (`src/main/index.ts`) | What the choice decides |
+|---|---|
+| 2 | The root, the sync guard, today's lease or the strict one, and the PC folder |
+| 3 | Whether a database is opened at all (not on a client), and its journal |
+| 6 | Which entry `installIpc` gets (local or forward), and which gates |
+| 9 | Whether jobs start here (not on a client; not on a PC that only looks) |
+
+`index.ts` gains one call per step and no branching of its own. This answers the feasibility review's warning that P9.6, P9.10, P9.32, P6.3 and 9D would otherwise each edit start-up separately: their decisions are tested in one place, for every way. A test pins that only `src/main/startup/**` and `src/main/index.ts` import `data-mode.ts`. (The review found that a test limited to `src/main/startup/**` reading the pointer would fail today, because `src/main/app/paths.ts` and `index.ts` already read it; the pin is therefore on the mode file.)
+
+### 57.4 The entry, the gates and the placement list
+
+The architect's draft called `dispatch` the single seam. It is the seam for checks, not for transport.
+
+- *Current:* the unlock window answers the renderer's calls itself on `INVOKE_CHANNEL` before the main window exists (`src/main/backup/unlock-window.ts:73`); `dispatch` fetches the database before it resolves the session (`src/main/ipc/registry.ts:122-125`); and roles are checked inside handlers, not by `dispatch`.
+- So **the forwarder sits in `installIpc`** (`registry.ts:171-173`). A client's main process has no database, so nothing under `dispatch` may run there.
+- **The gates run before `getDb()`**, through the optional gate Part E's P9.28 adds. Each way adds one gate, composed in a fixed order (H0). "Role" is not a gate: it stays in the handlers, and on a host they run unchanged for every caller.
+- **The unlock window stays outside `dispatch`** on a PC that holds a key. 9H's unlock by password, and H6's unlock from another PC, go through `dispatch` behind a gate that answers before the database is fetched (H0).
+- **The placement list**, `src/shared/ipc/placement.ts` (*proposed*, H0), says for each of the 339 channels where it runs (`host`, the default, or `local`) and whether a PC that only looks may call it (`refused`, the default, or `allowed`). Only the exceptions are listed, so no contract file changes. A test fails for any channel not classified on purpose, and for a new channel until someone decides.
+
+### 57.5 What changes in the screens
+
+The architect's draft said the renderer is unchanged in every way. It isn't, and the changes are named.
+
+- *Current:* queries never retry a refused call, mutations never retry, `refetchOnWindowFocus` is off and data counts as fresh for 15 seconds (`src/renderer/src/App.tsx:42-46`). The 177 `invalidates:` lists refresh only the PC that made the change.
+- **A `data.changed` event** (H0). After an audited write, the host (way 4), or a PC bringing in a newer snapshot (way 3), emits it with the tables that changed; `App.tsx`'s gate invalidates the matching queries, at most once every two seconds.
+- **One banner** for a host that can't be reached, instead of an error on each screen (H2).
+- **A write whose answer was lost** says "It isn't known whether this was saved. Look before trying again." rather than offering to try again blindly (H2).
+- **The first-run questions** (9A, 9D) and **Settings → PCs** (9E, Phase 10).
+
+### 57.6 Testing several PCs
+
+One test process can't be two PCs: the database, the paths and the keys are globals of the process (§50.4). Three layers are used.
+
+1. **Pure logic**, with everything passed in: the strict lease's races, the pen, the start-up choices.
+2. **Two sessions on one database** (`createTestIpc` twice), for way 4's state per person. These are written first, and fail, before H0 changes anything.
+3. **Two processes**, each with its own `AETERNA_PC_DIR`: two PCs on one shared folder (way 2, with `AETERNA_ROOT_KIND=network`); two copies with mirrored folders (way 3); a host and a client over loopback TLS (way 4).
+
+---
+
+## 58. Way 2 in full: a shared network folder
+
+### 58.1 Today (*current*)
+
+P6.1, P6.2 and P6.2a are built: the pointer, the lease and no WAL on a network root. Nothing writes the pointer yet, so a network root is reached only through a hand-written `data-location.json`. Read against the code, it isn't safe yet.
+
+| Defect | Evidence | Fixed by |
+|---|---|---|
+| Taking the lease reads, then writes; two PCs that both find it stale both take it | `src/main/app/lease.ts:161-174`; no exclusive create | P9.43 |
+| A PC that finds its lease taken only logs it, and carries on writing | `lease.ts:220-229`; `src/main/index.ts:135-140` | P9.44, P9.50 |
+| "This PC's own lease" means the same computer name | `lease.ts:92`, `:105` | P9.43 |
+| Freshness compares the other PC's clock with this one's | `lease.ts:106-107` | P9.44 |
+| The key file is in the root, so a second PC's unlock renames the first PC's key aside | `src/main/app/paths.ts:157`; `src/main/backup/unlock.ts:59-66` | P9.46 |
+| The audit key is in the root, sealed for one PC. Another PC can't unseal it, appends entries without the key, and the first PC then reports them as changed | `index.ts:177`; `src/main/access/audit-key.ts:122-128` | P9.52, P9.52a |
+| A second PC's trial is forfeited, and the PCs spoil each other's licence copies | §56.6 | P9.47, P9.47a |
+| A share mounted on a Mac counts as local and gets WAL | `paths.ts:146` | P9.45 |
+| An older file put in place of the database isn't noticed | — | P9.53 |
+
+The lease runs at every start, on local roots too (`index.ts:135`). So every change below applies **only to a network root, and only with the `networkFolders` switch on**; a local root keeps today's lease exactly.
+
+### 58.2 The lease made safe (OD-106)
+
+1. **Taken with an exclusive create.** `data-lease.lock` is created with `wx`, which the share's server decides, not the PC's own cache. It names the PC's identity (§56.2), its name, the person, `since` and a counter. Today's `data-lease.json` is still written beside it, so that an older build on another PC finds the folder in use and refuses it.
+2. **Read back after two seconds** through a new handle. Anything but its own id and `since` means another PC won.
+3. **A stale lock** is renamed aside and created again with `wx`. Of two PCs doing this at once, one create fails.
+4. **Silence is judged by the counter**, watched for 75 seconds by this PC's own steady clock, never by comparing two PCs' clocks. A PC that finds a lock whose counter doesn't move shows "Checking whether *PC-NAME* is still using the folder…" for up to 75 seconds, then offers **Take over**.
+5. **Checked before every write.** Before a write, the lease gate (P9.50) checks the lock again if its last check is more than 30 seconds old. A job checks before each run, and a wake from sleep checks at once (`powerMonitor`, P9.51). A lost lease refuses the write, closes the data through Part E's handle, and the PC shows the message of §55.2.
+6. **Let go at the last sign-out** and taken again at the next sign-in, once 9B is in (P9.55).
+7. **`locking_mode = EXCLUSIVE`** on a network root, as a second line behind the lease. It is kept only if the backup copy, the restore check and the integrity check all pass under it on a real NAS (P9.56).
+
+### 58.3 Keys, the audit log and older data
+
+- **The database key** for a network root is kept in the PC folder, named by a digest of the root's real path (P9.46). A key file already in a network root is left where it is and never read.
+- **The audit key** for a network root is kept in the PC folder too, and each PC keys its own stretches (P9.52, OD-108, extending OD-86). At each new lease, the PC starts a stretch unless the newest entry is already in one of its own. The check verifies the links of the whole chain and the content of this PC's stretches, and shows the others as "written on *PC-NAME*; checked there" (§44.3). Which PC wrote an entry is known from its stretch, so `audit_log` gets no new column and its hash rules don't change.
+- **Older data is refused.** Each PC records in the PC folder the newest audit entry it has accepted (its id and hash). At opening, a file whose chain doesn't hold that entry is refused: "This PC has seen newer data than the folder now holds. Someone may have put an older copy in its place. Nothing has been changed." The partner's way forward is a restore, as today (P9.53). The same rule serves way 3 (§39.4 rule 5).
+
+### 58.4 What the screens say
+
+- **The in-use window** (P6.3): the PC, the person and since when; **Try again**; **Take over** only for a silent lock, with a confirmation; **Quit**.
+- **The sign-in screen** while another PC holds the folder (after 9B): "The practice's data is open on *PC-NAME* (Jane) since 09:12. You can sign in here once it has been signed out there."
+- **Settings → Backups → *The data folder*** (P6.7): the path; the badge *Shared network folder, one PC at a time*; and **Move the practice…**, which explains backup and restore (OD-105).
+
+### 58.5 The guide (P6.8, rewritten as P9.58)
+
+A share that only the practice's people can reach. Two-factor sign-in for the NAS's administrator. QuickConnect and other remote access off, unless the firm's IT has secured them. No NAS sync or cloud backup app watching the live folder: back up the NAS's backup folder instead. The NAS's own snapshots on, against ransomware. A UPS. Wired PCs. The same path on every PC. Backups to another disk. And, in those words, "one PC at a time".
+
+---
+
+## 59. Way 4 in full: the practice's host
+
+### 59.1 Where the host runs, ranked
+
+1. **The desktop app on an always-on office PC, with "Let other PCs use this practice" switched on.** A partner switches it on in Settings → PCs, typing their password again. The PC needs disk encryption (BitLocker or FileVault, checked where readable, otherwise confirmed), a UPS, Windows Update's restarts set outside office hours, a screen lock, and someone to sign in to Windows after each restart. **There is no automatic Windows sign-in** (OD-110): the database key is sealed for the host's Windows account, so automatic sign-in would hand the practice to anyone who switched the PC on. The app starts at sign-in and keeps the PC awake while hosting. An existing desktop, or a mini PC at £250–£450, about £25 a year in electricity; a UPS at £80–£150. **Built first.**
+2. **Headless on Windows or a Mac:** the same installer started with `--host`, with a tray icon and no window. The same needs. A Mac mini uses a few watts but needs the signed Mac build (9G). No HMRC action started by a person until H3 (§59.4). **Built second.**
+3. **A NAS container** (H6: an x86-64 Synology Plus or QNAP running Docker). Gated on four things:
+   - 9H, so that the host starts locked and a partner unlocks it from another PC, because a container has no OS key store;
+   - a main process that runs without a desktop, proved by the test suite (*current:* `src/main/ipc/appearance.ts` imports `nativeTheme`, `src/main/app/key-store.ts` needs `safeStorage`, and Companies House and email use Electron's `net` and `session`);
+   - the database module's N-API line (OD-99), so one build serves every runtime;
+   - the container's own design: an image signed and pinned by its digest, updated by hand and never by pulling `latest`, running as an ordinary user, listening only on the office network, its volume outside every share. Licences there use the binding to the practice (§56.6).
+   **Later.**
+4. **A cloud server.** It would put client data and the key on a third party's machine, which needs a processor contract and a DPIA, and it reverses `01_PRD.md` §7. **Not offered. The vendor never hosts** (OD-110).
+
+### 59.2 The transport
+
+- **The client** is the same installer, with `data-mode.json` `{ mode: 'client', host }`. Its main process opens no database, key, lease, licence or job. `installIpc` gets the forwarder, which sends each call to the host.
+- **The wire:** HTTP/2 over TLS 1.3, with `node:http2`, which is built in. `POST /call {id, window, channel, req}` returns the Result; `GET /events` is one stream per client window; `POST /reply` answers the host's questions to the client; `/files/<id>` carries bytes. JSON is enough: no contract carries binary data or dates.
+- **The listener runs in a utility process** (Electron's `utilityProcess`), which holds the TLS key but never the database key, and never touches the database. It passes whole, size-checked calls to the main process over a message port, so the main process never parses bytes from the network.
+- **Sessions bind to a client window**, keyed by the PC's identity and a window token that only the client's main process holds, and given a sender number from a range the local window can't use. A dropped link keeps the binding for two minutes. Write results are kept for five minutes by call id, so a retried call never runs a write twice.
+- **One open session per person across PCs** (OD-111): signing in on a second PC ends the session on the first, with today's notice. `sessions` records the PC (one migration in the auth range, in H1), so each audit entry's person maps to one PC at that moment.
+- **Events** each get an audience in `src/shared/ipc/events.ts`: *caller* (`session.ended`, `vault.changed`), *person* (`notifications.*`), *everyone* (`licence.changed`, `system.statusChanged`, `backup.*`, `data.changed`) and *local* (`appearance.osChanged`, `menu.*`). *Current:* events go to one window (`src/main/events.ts:19-27`), and the notifier asks only the main window who is signed in (`src/main/services/notifier.ts:61-63`).
+- **Files and dialogs.** `dispatch` records the caller in an `AsyncLocalStorage`. For a remote caller, the platform seams (`src/main/records/comms/platform.ts`, `src/main/import/platform.ts`, `src/main/backup/platform.ts`, and HMRC's) are fulfilled by the client:
+  - choosing a file uploads it, within a size limit;
+  - saving: the eight services that choose a path and then write the file themselves are changed to hand bytes to the platform, one task each in H2;
+  - PDFs and printing happen on the client;
+  - files waiting on the host are encrypted, tied to the PC and session that asked, and deleted once fetched;
+  - documents opened on a client are cleared from its temporary folder at sign-out.
+  So a client keeps no practice data except files a person deliberately saves there.
+- **Host only:** `unlock.*`, restoring a backup, the data-folder channels, and printing the recovery sheet or the vault's passphrase sheet ("Print this at the host PC, *Office PC*."). Those two sheets never cross the wire.
+- **Local to the client:** `appearance.*`, `system.ping`, `system.info`, `system.reportRendererError`, the menus, the window and the spelling checker.
+- **Signing in to HMRC and Microsoft** uses a loopback listener on the PC with the browser (`src/main/integrations/hmrc/oauth/loopback.ts`, `src/main/email/microsoft.ts`). The client runs it and passes the code to the host, which keeps the verifier and the secret.
+- **Edits that cross.** *Current:* no update checks what it is replacing. A client's record, a contact, a deadline, a task and an invoice not yet issued carry the `updated_at` they were read at, and a save from an out-of-date copy is refused: "*Jane* changed this at 10:42, so your changes weren't saved. Reload to see hers." Elsewhere the last save wins, and the guide says so (OD-111).
+
+### 59.3 Pairing, TLS and the network
+
+- **Off by default**, per practice, and by the build switch `practiceHost`.
+- **Bound to one network**, the one the partner chooses when switching the host on. Private addresses only. Tailscale's `100.64.0.0/10` only on Tailscale's own interface, because guest Wi-Fi also uses private addresses and that range is shared by internet providers. No UPnP. From outside the office: the firm's VPN or Tailscale.
+- **TLS:** each side makes an ECDSA P-256 key and a self-signed certificate, sealed by `safeStorage`. Mutual TLS, each side pinning the other's SHA-256 fingerprint. Node has no API for writing certificates, so H1's first task is a spike that proves a small builder (parsed by `X509Certificate`, accepted in a real handshake), or failing that a pinned library: the only new dependency this part may add, and only with the owner's agreement.
+- **Pairing, proved both ways.** A partner chooses *Add a PC*. The host shows a 16-character code (80 bits), valid for 10 minutes, with five tries. **The host proves it knows the code first**, then the client, each with an HMAC over both certificates' fingerprints. A device pretending to be the host can't prove the code, so it gets nothing; a device pretending to be a client sees only a proof it can't reverse in time. Both screens then show a six-digit check number made from both fingerprints, which the partner compares while naming the PC. (A password-authenticated key exchange such as SPAKE2 would be stronger still; Node has none built in. The spike may adopt a vetted one, with the owner's agreement.)
+- **Certificates expire after a year** and renew over the paired link in their last 60 days. One that lapses needs pairing again.
+- **Removing a PC** drops its fingerprint, cuts its link and ends its sessions as `access_removed`, with an audit entry. Removing a person (`people.remove`) offers to remove the PCs that person paired. The list of paired PCs is a sealed file in the host's PC folder, readable while the data is closed.
+- **Limits:** unpaired certificates are refused at the handshake unless a pairing window is open; ten sign-ins a minute per PC, on top of today's lock; 50 calls a second per window; a limit on uploads.
+- **Firewalls.** Windows: the first listen raises "Windows Defender Firewall has blocked some features". The installer is per user (`perMachine: false`, `electron-builder.yml:86`), so switching the host on adds one rule, with the administrator's approval, for the Private profile and the local subnet only. macOS: "accept incoming network connections" if its firewall is on, and Local Network access on every Mac from macOS 15.
+- **The runtime.** Electron 42 is outside Electron's support window (`docs/04_TRD.md`, OD-99), and a network listener is exposure the app doesn't have today. So **the listener is not switched on for any buyer until OD-99's move to the database module's N-API line has let Electron return inside its support window.** H0 to H2 can be built and tested meanwhile; H5's release waits.
+
+### 59.4 HMRC from the host and its clients
+
+- **The background check** describes the host: `BATCH_PROCESS_DIRECT`, unchanged.
+- **A person at the host's own screen:** `DESKTOP_APP_DIRECT`, unchanged.
+- **A person on a client** would be `DESKTOP_APP_VIA_SERVER`. The client would supply its screens, window size, network interfaces, time zone, OS user and device id over `/reply` (`CollectContext.platform` in `src/main/integrations/hmrc/fph/collect.ts` already allows a platform to be passed), and the public address would be the one the host sees. But HMRC expects a public client address, and on an office network the host sees a private one. **Until SDST confirms the arrangement in writing (A4), such calls are refused** with "File this at the host PC, *Office PC*, for now." H3 is built only after that answer.
+- **A headless host has no screen**, so `Gov-Client-Screens` and `Gov-Client-Window-Size` (`collect.ts:174`, `:217`) can't describe a person there. No HMRC call started by a person is possible on such a host until H3. The buyer table says so.
+- **The second factor.** *Current:* when no session is named, the Multi-Factor header reads the person's open session seen most recently (`src/main/auth/totp.ts:288-296`), and the collector names none (`collect.ts:128`). With several PCs that could describe the wrong one. H0 passes the caller's session id, which is also right for one PC.
+- **One migration** widens `hmrc_api_log.connection_method`'s CHECK (`src/main/db/migrations/1200_integrations/1211_hmrc_api_log.ts:61`, a table rebuild), in H3, with its `05_Schema.md` entry as one unit (OD-76).
+
+### 59.5 Jobs, backups, the vault and the audit log on the host
+
+- **The fifteen jobs run on the host only**, so HMRC's single-use refresh token, Companies House, deadlines and notifications each run once.
+- **Backups** go to a folder on another disk, and snapshots to OneDrive as the copy off the premises (9C). If the host dies, the newest backup or snapshot is restored on another PC, which becomes the host, and the clients pair again.
+- **The vault.** *Current:* one key for the whole process, wiped when any session ends (`src/main/references/vault.ts:119`, P2.50a). With many PCs, one person signing out would lock everyone's vault. H0 makes it one key per session, proved by two-session tests written first. The passphrase is typed on the client and sent over the TLS link.
+- **The audit log** is unchanged: one writer, one chain.
+
+### 59.6 When the host can't be reached
+
+The banner of §55.2. Calls fail as `unavailable`, and the client tries again every few seconds. A session survives a gap of up to two minutes. A write that was in flight is tried again once, by its id; otherwise the person is told it isn't known whether it was saved. There is no cache, no queue and no local database, so nothing ever needs merging. A version mismatch at the handshake (the app's version, and a digest of the contract) says which PC needs updating.
+
+### 59.7 The licence on a host
+
+One key on the host; the clients hold no licence state. Once keys carry a number of PCs (OD-109, A16), the host counts its paired PCs against it, and *Add a PC* says when the number is reached.
+
+### 59.8 The one-PC buyer, unchanged
+
+With no `data-mode.json` and the switch off, no socket opens and no utility process starts. Every call takes today's `ipcMain` path into the same `dispatch`, with today's platforms and window, and with one session the vault behaves as it does now. A start-up test proves that no listener exists. Switching the host on later moves no data.
+
+### 59.9 The build, and the riskiest parts
+
+| Block | About | What it holds | Entry gate |
+|---|---|---|---|
+| **H0 Seams** (Phase 9, during the cloud gate) | 20 | The caller's context; the gate chain; the placement list for all 339 channels; `data.changed`; event audiences; the notifier per person; the vault per session; unlocking through `dispatch`; the session id for the second factor; one session per person; a list of every module-level variable that assumes one person (the two reviews counted about 80 and about 110; the first task settles it) | Two-session tests written first |
+| **H1 Host** | 22 | The certificate spike; the paired-PC list; the listener in a utility process, off; the handshake (version, contract digest); pairing both ways; renewal; removal; Settings → PCs; limits; the store of write results; `sessions` records the PC (one migration) | H0 |
+| **H2 Client** | 30 | The start-up choice; the forwarder in `installIpc`; the remote platforms; the eight services that save files; the local channels; the sign-in relay; *Connect to the practice's host PC*; the banner; the version checks on five kinds of record; clearing opened copies | H1 |
+| **H3 HMRC from a client** | 8 | The migration pair; the client's device facts; the via-server headers; a sandbox pass | A4's written answer |
+| **H4 Headless** | 6 | `--host`, the tray icon, starting at sign-in, a setup code for the first partner | H2 |
+| **H5 Release** | 6 | The guide; the privacy notice for way 4; the firewall rule; Installer passes on two Windows PCs and a Mac | OD-99's module move and a supported Electron; OD-109 settled |
+| **H6 NAS host** | 14 | §59.1 rank 3 | 9H; a main process proved headless on Linux; the container's design |
+
+How the riskiest parts are proved:
+
+1. **H0 changes working single-person code.** Two sessions on one database, written first and failing: B's vault survives A's sign-out, and A's notifications never reach B.
+2. **Parity.** One test sends every channel both locally and remotely, with the access-matrix test's requests and roles. The Results must match, refusals included.
+3. **The transport.** First in one process over loopback TLS. Then two processes, with the host killed in the middle of a write: the retry returns the stored result, and nothing is written twice.
+4. **Security.** An unpaired PC, a removed PC, an expired code, an address from the wrong network, a fake host, an oversized upload, garbage frames.
+5. **Smoke.** `e2e/two-pcs.mjs` pairs two Electron processes. A partner adds a client; a staff member's list updates; staff are refused a partner action in the same words as on one PC. Today's smoke run passes unchanged.
+6. **One thread.** A long synchronous step on the host (a backup copy, an import, `quick_check`) stalls every PC. Each is timed on a large practice in H1, and any step over two seconds gets its own task.
+
+---
+
+## 60. How Part D, Part E and §15 fit
+
+### 60.1 Part D (§37 to §52)
+
+| Part D | In Part F | What changes |
+|---|---|---|
+| Stage 1 Protect (P9.1 to P9.10, P6.9a to P6.9h) | **9A**, kept | The checked copy (P9.5, P9.7, P9.7a) and the waiver are dropped (OD-104). P9.6's stop offers **Use this PC's own folder** and **Quit**. P6.9a gains *Start a new practice and bring in our workbook* (§56.1); if that needs a fourth code file, it becomes P6.9i. P9.10's Installer pass drops the copy's checks |
+| Stage 2 Snapshots | **9C**, kept | Every file encrypted and signed, with names that carry no personal data; the retention and erasure rule; the PC's identity in every backup; the measurements become the numbers of §61.2 |
+| The gate (§39.5) | **The cloud gate**, kept as evidence | His 16 Nov words answer the two questions. The gate becomes measured numbers (§61.2) and no longer chooses between ways 3 and 4 (OD-103) |
+| Stage 3 Join and look | **9E**, kept | Plus: every read from the cloud folder off the main thread, in a utility process with timeouts, copied to a local staging folder before any check (*current:* backup, restore and the document store make their file calls synchronously, and a placeholder that OneDrive must fetch would freeze the app); the disk-encryption check on joining; the way-3 privacy notice; OD-109 settled first |
+| Stage 4 The pen | **9F**, kept | Its gate for PCs that look is the placement list's `whenLooking` (H0) |
+| Stage 5 Mac | **9G**, kept | Also proves P9.45 on a mounted share |
+| Stage 6 Optional requests | **Dropped** | The host lets people add entries at once |
+| Stage 7 Host, "instead of 3, 4 and 6" | **Phase 10**, as well as, not instead of | §59 |
+| OD-81 to OD-92 | Kept, except as noted | OD-82 narrowed by OD-104; OD-83 and OD-84's "instead of" replaced by OD-103; OD-86 extended to way 2 by OD-108; OD-87 refined by OD-109; OD-88 and OD-92 refined by OD-112; OD-90's ground replaced by OD-113 |
+
+### 60.2 Part E (§53)
+
+| Part E | In Part F | What changes |
+|---|---|---|
+| Step 0 (P2.50a) | Built (`0f6805f`) | — |
+| Stage 1 (P9.20 to P9.32) | **9B**, kept | P9.28's gate is the first in the chain of §57.4. OD-96 stands for local roots; for network roots it is replaced by OD-106 (the lease let go at closing, P9.55). OD-98's ground is replaced by OD-113 |
+| Stage 2 (§53.16) | **9H**, after 9E | Way 2's slots are wrapped by passwords only; the host and H6 need it |
+
+### 60.3 §15 and P6.1 to P6.8
+
+| Task | In Part F |
+|---|---|
+| P6.1, P6.2, P6.2a | Built; kept. Local roots keep P6.2's lease exactly |
+| P6.2b to P6.2d (named in §40.7, never filed) | Replaced by P9.43, P9.44, P9.46 and P9.50 |
+| P6.3 | Kept, in 9D, with the "Checking…" state of §58.2 |
+| P6.4, P6.5 | **Changed:** no `data.relocate` and no move. `data.chooseNetworkFolder` either makes a new practice in an empty network folder or opens the one already there; refuses a sync folder (P9.3) and a local folder; stores a mapped drive's UNC path; writes the version 1 pointer; relaunches |
+| P6.6, P6.6a | **Changed:** step 0 becomes question 2 of §56.1 |
+| P6.7 | **Changed:** **Move the practice…** explains backup and restore (OD-105) |
+| P6.8 | **Rewritten** as the NAS guide, P9.58 |
+| P6.10 (named in §41, never filed) | Renumbered P9.57 |
+
+### 60.4 Task ids, in one place
+
+| | Ids |
+|---|---|
+| **Kept** | P9.1 to P9.4, P9.6, P9.8 to P9.8b, P9.9, P9.10, P6.9a to P6.9h; P9.20 to P9.32; P6.3; P6.8 (rewritten as P9.58) |
+| **Changed** | P9.6 (two choices), P9.10 (no copy), P6.9a (the workbook choice), P6.4 to P6.7 |
+| **Added** | P9.40 to P9.59 (9A's additions and 9D); H0 from P9.70; 9C and 9E to 9H when each is filed, from the next free id after H0; Phase 10 as P10.x when H1 is filed |
+| **Dropped** | P9.5, P9.7, P9.7a, Part D's waiver, Part D stage 6, `data.relocate` |
+| **Renumbered** | The architect's P9.11 and P9.12 become P9.41 and P9.42; Part D's P6.10 becomes P9.57; P6.2b to P6.2d become P9.43, P9.44, P9.46 and P9.50 |
+
+P9.40 also corrects the task ids that the OD-81 to OD-92 rows of `06_Plan.md` cite from an earlier draft (*current:* OD-82 → P9.2–P9.5, OD-85 → P9.6, OD-86 → P9.7, OD-89 → P9.9, OD-92 → P9.8, none of which match §50), and lists A10 to A16, which the rows name but the *Owner actions* list (ending at A9) doesn't.
+
+---
+
+## 61. The build order
+
+### 61.1 Stage by stage
+
+Each stage merges on its own branch or branches with its behaviour off, until its switch-on task, whose Installer pass is the owner's action. The switches live in `src/shared/several-pcs.ts` (*proposed*, made by P9.3).
+
+| # | Stage | About | Delivers on its own | Switch | What could break, and the guard |
+|---|---|---|---|---|---|
+| 1 | **9A Foundations** | 22 | The sync-folder guard; the first run in the owner's order; no false audit alarm after a restore elsewhere; the PC folder, `data-mode.json` and the PC's identity, unused | `syncFolderGuard`, `firstRunChoice` (P9.10) | Step 2 (P9.6): fails open, smoke both ways, Installer pass. The audit check (P9.8): a PC that never restored takes today's path, with its tests unedited |
+| 2 | **9B Closed** | 15 | Closed after the last sign-out (Part E) | None; on for everyone, with `keep-open` as the way back (OD-97) | P9.32, high: the handle under every main-process test, standing down, smoke both ways, Installer pass |
+| 3 | **9C Snapshots** | 14 | A verified, encrypted copy off the premises for ways 1 and 2 and, later, the host; the size and delay measured | `cloudSnapshots` | Publishing split from `makeBackup`, whose tests stay unedited; it writes only into a folder a partner chose |
+| 4 | **The cloud gate** (two weeks) | — | The numbers of §61.2, recorded | — | — |
+| 5 | **9D Network folder** (during and after the gate) | 26 | Way 2 | `networkFolders` | Only network roots change; a local root keeps today's lease. Installer pass with two PCs on A14's NAS |
+| 6 | **H0 Seams** (during the gate) | 20 | Nothing visible; one PC sturdier; the groundwork for 9E and Phase 10 | None needed | Two-session tests first; every existing test unedited |
+| 7 | **9E Join and look** | 34 | Way 3, looking | `cloudSharing` | The placement list pins every channel; cloud reads off the main thread |
+| 8 | **9F The pen** | 22 | Way 3 in full | `cloudPen` | A superseded PC loses alone; a smoke run with two copies |
+| 9 | **9G Mac** (after A13) | 8 | Ways 1 to 3 on a Mac | Packaging only | The Windows installer untouched; a Mac Installer pass |
+| 10 | **9H Locked** | 30 | Only a password opens the data | `lockedByPassword`, then a setting | Its own way back; after 9E, so that slots travel |
+| 11 | **Phase 10 Host** (H1 to H5) | 72 | Way 4 | `practiceHost`, then the per-practice setting, off | No listener unless on; the parity test; the entry gates of §59.9 |
+| 12 | **H6 NAS host** | 14 | Way 4 on the NAS | `practiceHost` | Gated (§59.1) |
+
+The owner's "the cloud folder now, the host later" is kept: 9A to 9C, then the gate. 9D and H0 fill the gate's fortnight because neither depends on its outcome, and H0 is wanted by both 9E and Phase 10, so a change of course after the gate loses nothing.
+
+### 61.2 The gates between stages
+
+**The cloud gate, before 9E.** Recorded in `06_Plan.md` as a pass:
+
+1. A fortnight of weekly trial restores of the newest snapshot on a second PC (the existing *test* restore, which changes nothing), all clean (§39.5 item 2).
+2. On a test practice the size of the owner's own (P9.40 records the figures to use), a snapshot is published in under 60 seconds with no stall of the app's main thread over 200 milliseconds; and it has fully arrived and passed its checks on the second PC within 10 minutes of publishing in at least 19 of 20 tries, and within 30 minutes in all of them.
+3. A12 answered.
+
+If item 2 fails, the owner is shown the figures and chooses: 9E and 9F with the delay stated plainly, or Phase 10 first. Nothing already built is lost either way.
+
+**Phase 10's entry gates:** H0 done; OD-99's module move and an Electron inside its support window before H5, and before any build with the listener switched on reaches a buyer; A4's written answer before H3; OD-109 settled before H5.
+
+### 61.3 Size, honestly
+
+About 77 tasks finish ways 1 and 2 (9A to 9D); about 160 finish ways 1 to 3 with H0 and the Mac; about 190 with 9H; about 275 with the host and the NAS host. The architect's draft said 225. The difference is what the reviews added: the safe lease, the licence's shared copies, the audit stretches on a share, reading the cloud folder off the main thread, the screens' changes, the eight saving services, the edit checks, pairing proved both ways, the utility process and the container's design. Ways 1 to 3 add no migration before 9H; Phase 10 adds two (`sessions` records the PC; HMRC's connection method). Nothing needs an Electron change except the host's switch-on.
+
+### 61.4 Risk of breaking today's app
+
+| Tasks | What they touch | Risk, and the guard |
+|---|---|---|
+| P9.40 | Documents and `.cursorrules` | None to the app |
+| P9.41 to P9.44, P9.47, P9.48 | New files, or new functions nothing calls | None until they are wired in |
+| P9.45, P9.46, P9.47a | `paths.ts`, step 2 and the licence's copies, behind `networkFolders` | Low: with the switch off the results are today's, and the existing tests pass unedited |
+| P9.49, P9.50 | Step 2, and `dispatch`'s gate for network roots | Medium: every start passes step 2. Guards: the switch; the start-up function's tests for every way; the smoke run |
+| P9.52, P9.52a | The audit check | Medium: the core of the audit log. Guard: a local root takes today's path, with its tests unedited |
+| P9.59 | Switches way 2 on | Medium: the first real network roots. Guard: the Installer pass with two PCs, a pulled cable and a sleeping laptop |
+| H0 | The vault, events, the notifier | Medium: working single-person code. Guard: two-session tests first; with one window the behaviour is today's |
+| Phase 10 | A network listener | High, once on. Guards: off by default twice over; no socket unless on, proved by a start-up test; a supported runtime first; the utility process |
+
+---
+
+## 62. Failure modes, and what the buyer sees
+
+| # | Way | What goes wrong | What the app does | What the buyer sees |
+|---|---|---|---|---|
+| 1 | All | The pointer or a link puts the live database in a synced folder | Stops, and touches nothing there (§40.3) | The reason, with **Use this PC's own folder** and **Quit** |
+| 2 | All | `data-mode.json` is from a newer version, or can't be read | Stops, and leaves the file alone | "This PC was set up by a newer version of AETERNA CRM. Install version *x* or later." |
+| 3 | 1, 2 | The last person signs out | Closes the data (9B) and, in way 2, lets the folder go | The sign-in screen's line: "The practice's data is closed on this PC." |
+| 4 | 2 | Another PC holds the folder | Refuses to open | "In use on *PC-NAME* (Jane) since 09:12. One PC at a time can use the practice's data." |
+| 5 | 2 | The holder went silent (a crash, a pulled cable) | Watches its counter for up to 75 seconds, then offers to take over | "Checking whether *PC-NAME* is still using the folder…", then **Take over**, with a confirmation |
+| 6 | 2 | Two PCs take over at once | One exclusive create fails, and that PC refuses | Row 4's message, on one PC |
+| 7 | 2 | A laptop wakes after another PC took the folder | Checks at once on waking, and closes the data before any write | "*PC-NAME* has had the practice's data since 10:42. Nothing more was saved here." |
+| 8 | 2 | The share drops in the middle of a session | Closes the data at the first I/O error | "The connection to the practice's folder on *NAS* was lost. Nothing more was saved…" |
+| 9 | 2 | An older build on another PC | It finds today's lease file and refuses the folder; the strict holder treats an older build's fresh lease as in use | The older build's own "In use" message |
+| 10 | 2, 3 | An older copy is put in place of the data | Refused | "This PC has seen newer data than the folder now holds…" |
+| 11 | 2 | A second PC starts on the folder for the first time | Asks for the recovery sheet; writes the key to its own PC folder; starts its own audit stretch | The unlock window, as today, and one notice about the audit log |
+| 12 | 2 | Backups on the same NAS volume as the data | Warns | "Your backups are on the same disk as the practice's data." |
+| 13 | 2 | A Mac on a mounted share, before 9G | Unit-tested only | Not offered on a Mac until 9G |
+| 14 | 3 | Each of Part D's rows 14 to 29 | As §48 | As §48 |
+| 15 | 3 | A snapshot that OneDrive must first download | Read in a utility process with a time limit, into a local staging folder | "Waiting for OneDrive to download the practice's newest data." The app stays responsive |
+| 16 | 3 | iCloud Drive chosen | Asks a partner to confirm the firm's adviser approved the account | The question, and a line in the guide |
+| 17 | 4 | The host can't be reached | No cache, no queue | One banner: "Can't reach the practice's host, *Office PC*, since 10:42. Nothing has been saved on this PC since then." |
+| 18 | 4 | The host has restarted | Waits for someone to sign in to Windows on it | "The practice's host, *Office PC*, has restarted and is waiting for someone to sign in to Windows on it." |
+| 19 | 4 | A write's answer is lost | Tried again once, by its id | "It isn't known whether this was saved. Look before trying again." |
+| 20 | 4 | Two people save the same record | For five kinds of record, the save from an out-of-date copy is refused | "*Jane* changed this at 10:42, so your changes weren't saved. Reload to see hers." |
+| 21 | 4 | A person signs in on a second PC | Their session on the first ends | Today's notice, on the first PC |
+| 22 | 4 | Filing with HMRC from a client, before A4's answer | Refused | "File this at the host PC, *Office PC*, for now." |
+| 23 | 4 | Printing the recovery sheet or the vault sheet on a client | Refused | "Print this at the host PC, *Office PC*." |
+| 24 | 4 | A device pretends to be the host | It can't prove the code, and pairing stops | "This PC couldn't confirm it was talking to *Office PC*. Nothing was sent." |
+| 25 | 4 | A paired PC is lost | A partner removes it, and its sessions end | Settings → PCs, and the guide's incident steps, with the ICO's 72-hour deadline |
+| 26 | 4 | The versions differ | The handshake refuses | "Update AETERNA CRM on *this PC* to version *x* to connect." |
+| 27 | 4 | A PC's certificate has lapsed (unused for a year) | Refused at the handshake | "Pair this PC again: ask a partner to choose Add a PC." |
+| 28 | All | The recovery sheet is lost | Unchanged | As today |
+
+---
+
+## 63. Decisions
+
+Decided on the owner's instruction of 16 November 2026 ("use your best judgement and take necessary actions without breaking the app"), each as recommended. OD-100 is the next free number (`06_Plan.md` ends at OD-99).
+
+| Id | Decided | Replaces or changes | Owner may want to overturn |
+|---|---|---|---|
+| OD-100 | The four ways of §55, chosen per practice; one installer and one code base | `01_PRD.md` §7: "multi-PC shared database", "server mode" and "cloud storage or sync" become the four ways, with their limits | |
+| OD-101 | The way is kept per PC and account in `data-mode.json` in the PC folder. The pointer stays version 1 and is never rewritten. With no file, the way is derived from the root. Source-only overrides for tests | 07 §15.6; the architect's version 2 pointer | |
+| OD-102 | The order of §61: 9A, 9B, 9C; 9D and H0 during the cloud gate; 9E and 9F if the gate's numbers pass; 9G after A13; 9H; Phase 10 after its entry gates; H6 last | §39.2; §53.14's placement | **Yes**: the network folder first, or the host before the pen |
+| OD-103 | Ways 3 and 4 are both built. The cloud gate is evidence, no longer a fork. Part D stage 6 is dropped | OD-83, OD-84; §39.2, §39.5 | |
+| OD-104 | No practice is in use, so the checked copy and the waiver go; the stop stays | OD-82 | |
+| OD-105 | Changing way or place goes through backup and restore, never a file move. P6.5 makes a new practice in a network folder, or opens the one there | 07 §15.4, §15.5; P6.4 to P6.7 | **Yes**, for a one-click move |
+| OD-106 | Way 2's strict lease (§58.2), let go at the last sign-out and taken at sign-in. Local roots keep today's lease | OD-96 for network roots; §15.3 item 1 | |
+| OD-107 | One identity per PC and account, in the PC folder; never on a share or in a backup; not HMRC's device id | 07 §42.1 | |
+| OD-108 | In ways 2 and 3, each PC keys its own audit stretches with a key in its PC folder, and refuses data older than the newest it has accepted | Extends OD-86 to network roots | |
+| OD-109 | Shared licence copies carry keys only. The trial is per PC in way 2 and the practice's in way 3. Keys may gain optional fields for a number of PCs and a binding to the practice, settled before 9E and Phase 10 are switched on | Refines OD-87 | **Yes**: pricing is the vendor's call (A16) |
+| OD-110 | The host: no automatic Windows sign-in; disk encryption; the listener in a utility process; switched on only once Electron is back inside its support window; pairing proved both ways; HMRC actions a person starts made at the host's screen until A4's answer; the NAS host gated; the vendor never hosts | The host draft's §1 and §3 | **Yes**: he may accept automatic sign-in for convenience, against the advice |
+| OD-111 | Way 4: one open session per person across PCs; `sessions` records the PC; five kinds of record refuse a save from an out-of-date copy, and elsewhere the last save wins | — | **Yes**: every record checked (about 20 more tasks), or none |
+| OD-112 | Data protection per way (§56.9): OneDrive for Business recommended; iCloud Drive after a partner's confirmation; every shared file encrypted; retention and erasure; a notice and a DPIA template per way; disk encryption checked or confirmed when a PC joins | Refines OD-88 and OD-92 | No, but a solicitor confirms the wording (A12) |
+| OD-113 | Phases 9 and 10 are built ahead of Phases 1 and 2 on the owner's request of 16 Nov 2026, as a further exception in `CLAUDE.md`, no longer on the ground of data loss in an app already in use | OD-90, OD-98; `CLAUDE.md` | **Needs his own yes first (A10)** |
+| OD-114 | P9.40 files a review of the plan's premise "the practice already uses the app" (OD-29 (a), OD-55 (a), S2 to S4, *Why this order*). It is not decided here | `06_Plan.md` | |
+
+---
+
+## 64. The owner's actions
+
+After A9 in `06_Plan.md`'s *Owner actions*. A10 to A13 are Part D's, restated.
+
+- **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F.
+- **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F.
+- **A12** Have a solicitor confirm the privacy notice's wording for each way, the position on iCloud Drive, and that the guide should ask for a business cloud account with a data-processing agreement.
+- **A13** An Apple Developer ID, before 9G.
+- **A14** (new) A NAS to test on, before 9D is switched on: an x86-64 Synology "Plus" (DS224+ class), which can later run H6.
+- **A15** (new) A spare Windows PC and a Mac for the Installer passes from 9D on.
+- **A16** (new) Decide whether licence keys carry a number of PCs and a binding to the practice (OD-109), before 9E.
+- **A4** (existing) SDST's written answer gates H3, and with it HMRC filing from a host's other PCs.
+
+---
+
+## 65. The first tasks
+
+P9.40 to P9.42 belong to 9A. P9.40 follows P9.1 and P9.20 on their documents branch; P9.41 and P9.42 are built alongside Part D's stage 1. P9.43 to P9.47a are 9D's first tasks. Each is unused, or behind the `networkFolders` switch, so they can be built as soon as P9.42 is in; together they remove the blocker that would let two PCs write one file. Every code task changes at most three code files, tests counted (plan rule 2), and runs `npm run typecheck`, `npm run lint` and the tests it names; the full `npm test` and `npx electron-vite build` run at each branch's *Full check* (`CLAUDE.md`, the ruling of 10 November 2026). None adds a migration, a channel, a dependency or an Electron change. Every code task depends on A10 through P9.1.
+
+- [ ] **P9.40 Record Part F, OD-100 to OD-114 and the re-cut of Phase 9**
+  - Why: the owner's request of 16 Nov 2026; 07 §54 to §68
+  - Files: `.cursorrules` (the one code file). Documents: `CLAUDE.md` (the exception widened to the tasks of 9A, 9D and H0 the owner confirms under A10), `docs/06_Plan.md` (rows OD-100 to OD-114; owner actions A10 to A16 after A9; Phase 9's blocks 9A to 9H and H0, and Phase 10 in outline; P9.5, P9.7, P9.7a and Part D stage 6 marked *dropped* with their reasons; P6.4 to P6.7 re-cut; the corrected task ids of the OD-81 to OD-92 rows; the review of OD-114 filed as a lettered task; the test practice's size for the cloud gate), `docs/01_PRD.md` (§7 reworded by OD-100), `docs/GAP_ANALYSIS.md` (GAP-24 the lease is taken by reading then writing; GAP-25 a NAS's second PC forfeits its trial; GAP-26 a second PC on a network root appends audit entries the first reports as changed; GAP-27 a share mounted on a Mac counts as local), `docs/07_Onboarding_Corrections.md` (this part)
+  - Depends on: P9.1 and P9.20, which depend on A10
+  - Acceptance: `git diff --name-only` shows only `docs/**`, `*.md` and `.cursorrules`; `CLAUDE.md` and `.cursorrules` name the same tasks; `grep -c "^| OD-1[01][0-9] |" docs/06_Plan.md` is 15; A10 to A16 follow A9; every dropped task is marked *dropped* with its reason, never deleted; the OD-82, OD-85, OD-86, OD-89 and OD-92 rows cite the ids of §50; no task id is used twice in `06_Plan.md` (a sorted list of task headings' ids has no repeats)
+  - Verify: `git diff --name-only`; `npm run typecheck`; `npm run lint`; a *Full check* at the merge, because `.cursorrules` changes
+  - Branch: `docs/several-pcs`
+  - Commit: `docs(plan): record the four ways to keep the practice's data`
+
+- [ ] **P9.41 Read the PC folder and the PC's data-mode file (unused)**
+  - Why: §57.2, §56.2; OD-101. A version 2 pointer would stop older builds starting (`src/main/app/paths.ts:64`), and tests could not reach ways 2 to 4 (`AETERNA_DATA_DIR` overrides the pointer, `paths.ts:116-117`)
+  - Files: `src/main/app/pc-folder.ts` (new), `src/main/app/data-mode.ts` (new), `tests/main/app/data-mode.test.ts` (new)
+  - Depends on: P9.1
+  - Acceptance:
+    - `pcFolderFor(appData, env, packaged)` is `<appData>/AETERNA CRM` in an installed copy, whatever the environment says, and returns a warning line when `AETERNA_PC_DIR` is set there and ignored. In a run from source it is `AETERNA_PC_DIR` if set, else `<AETERNA_DATA_DIR>/.this-pc` when that is set, else `<appData>/AETERNA CRM`.
+    - `readDataMode(pcFolder, rootKind, env, packaged)` returns the way and where it came from (`derived`, `file` or `override`). With no `data-mode.json`: way 2 for a `network` root, way 1 for any other, and nothing is written.
+    - A file `{ version: 1, mode: 'cloud-folder' | 'client' | 'host', … }` gives that mode; extra fields are ignored. An unknown `mode` or `version` gives a stop with the words of §57.2, and the file's bytes are unchanged afterwards. Text that isn't JSON gives a stop that names the file. `client` or `host` with a `network` root gives a stop with the reason.
+    - `AETERNA_DATA_MODE` is honoured only in a run from source; an installed copy ignores it and returns a warning line.
+    - Neither module writes, renames or reads `data-location.json`: a test compares the pointer's bytes before and after every case.
+    - A test walks `src/` and fails if any file other than `src/main/index.ts` and those under `src/main/startup/` imports `data-mode.ts`. Nothing imports either module yet.
+  - Verify: `npm test -- tests/main/app/data-mode.test.ts tests/main/app/paths.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/data-modes`
+  - Commit: `feat(system): read the PC folder and the PC's data-mode file`
+
+- [ ] **P9.42 Give each PC its own identity (unused)**
+  - Why: §56.2; OD-107. The lease (P9.43), the audit stretches (P9.52), snapshots (9C, 9E) and pairing (H1) each need an id that a computer's name can't give
+  - Files: `src/main/app/pc-identity.ts` (new), `tests/main/app/pc-identity.test.ts` (new)
+  - Depends on: P9.41
+  - Acceptance:
+    - `loadPcIdentity(pcFolder, protector, now)` makes `pc-identity.json` on the first call: `{ version: 1, id, publicKey, wrappedPrivateKey, createdAt }`, where `id` is 26 base32 characters from 16 random bytes and the key pair is Ed25519, its private half sealed by the key protector passed in (`osKeyProtector()` in production, as the audit key uses; a fake in tests). It is written through a temporary name and a rename.
+    - Later calls return the same id. A file whose private half can't be unsealed (another account, a copied folder) is renamed `pc-identity.json.set-aside-<stamp>` and a new identity is made; the result says `replaced: 'unsealable'`. With no key store the result is `{ state: 'no_key_store' }` and nothing is written.
+    - `sign` and `verify` round-trip; a signature by another identity fails to verify.
+    - A PC folder that `dataRootKind` calls `network` is refused, with nothing written.
+    - Nothing imports the module yet.
+  - Verify: `npm test -- tests/main/app/pc-identity.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/data-modes`
+  - Commit: `feat(system): give each PC its own identity`
+
+- [ ] **P9.43 Take a network folder's lease with an exclusive create (unused)**
+  - Why: §58.1, §58.2 items 1 to 3; OD-106. *Current:* `acquireLease` reads and then writes (`src/main/app/lease.ts:161-174`), so two PCs that both find the lease stale both take it, and "own" means the same computer name (`:92`, `:105`)
+  - Files: `src/main/app/lease.ts`, `tests/main/app/lease-strict.test.ts` (new)
+  - Depends on: P9.42
+  - Acceptance:
+    - `acquireStrictLease(root, o)`, with `self: { pcId, pc, user }`, creates `data-lease.lock` with an exclusive create (`wx`) holding `{ version: 1, pcId, pc, user, since, counter: 0 }`, then writes today's `data-lease.json` (version 1, this PC's name) so that an older build on another PC finds the folder in use.
+    - It throws `LeaseInUseError` for a lock held by another `pcId`, and for a fresh version 1 lease from another computer name with no lock beside it (an older build holds the folder).
+    - A lock the caller has been told is stale is, once confirmed, renamed to `data-lease.lock.stale-<pcId>-<stamp>` and created again with `wx`; if that create fails, another PC won, and `LeaseInUseError` is thrown.
+    - After creating the lock it waits `LEASE_SETTLE_MS` (2 seconds, *proposed*; passed in by tests) and reads the lock back through a new handle; anything but its own `pcId` and `since` throws `LeaseInUseError`.
+    - "Own" means the same `pcId`; a lock written under the same computer name by another id is another PC's.
+    - A test runs two simulated PCs on one folder through every interleaving of their steps; each ends with exactly one holder.
+    - `acquireLease`, `refreshLease`, `holdLease` and `releaseLease` are unchanged, `tests/main/app/lease.test.ts` passes unedited, and nothing calls the new function yet.
+  - Verify: `npm test -- tests/main/app/lease.test.ts tests/main/app/lease-strict.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/network-folder-lease`
+  - Commit: `feat(system): take a network folder's lease with an exclusive create`
+
+- [ ] **P9.44 Watch a network folder's lease by its counter, and report its loss at once (unused)**
+  - Why: §58.2 items 4 and 5. *Current:* freshness compares the other PC's clock with this one's (`lease.ts:106-107`), and a lost lease is only logged (`:220-229`)
+  - Files: `src/main/app/lease.ts`, `tests/main/app/lease-strict.test.ts`
+  - Depends on: P9.43
+  - Acceptance:
+    - `holdStrictLease(root, o)` takes the lease through P9.43, then every 60 seconds reads the lock and, while it is still its own, adds one to `counter` and writes it through a temporary name, refreshing today's `data-lease.json` too.
+    - A lock that is no longer its own (another `pcId`, or `since` changed) is *lost*: `onLost` is called once, before anything more is written, and the heartbeat stops.
+    - `check()` reads the lock and returns `held` or `lost`; it never throws, and an unreadable file gives `lost`.
+    - `watchLease(root, o)` judges another PC's lock stale only when its counter hasn't moved for 75 seconds of this PC's monotonic clock (`performance.now`, passed in by tests), never by comparing that PC's timestamps with this PC's clock. Moving the wall clock an hour either way in the test changes no result.
+    - `release()` removes the lock only while it is still its own (renamed aside, then removed), and today's file only while it names this PC.
+    - Nothing calls the new functions yet, and `tests/main/app/lease.test.ts` passes unedited.
+  - Verify: `npm test -- tests/main/app/lease.test.ts tests/main/app/lease-strict.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/network-folder-lease`
+  - Commit: `feat(system): watch a network folder's lease by its counter`
+
+- [ ] **P9.45 Count a share mounted on a Mac as a network folder (behind a switch)**
+  - Why: §56.5; GAP-27. *Current:* `dataRootKind` returns `local` for every path that isn't on Windows (`src/main/app/paths.ts:146`)
+  - Files: `src/main/app/paths.ts`, `src/shared/several-pcs.ts`, `tests/main/app/paths.test.ts`
+  - Depends on: P9.3 (which makes the switch file)
+  - Acceptance:
+    - `src/shared/several-pcs.ts` gains `networkFolders: false`.
+    - `RootProbe` gains `deviceOf(path)`. With `networkFolders` passed true and the platform `darwin`, a root whose deepest existing part is on another device from the home folder is `network`, and so is one whose device can't be read; one on the home folder's device stays `local`.
+    - With the switch false, and on Windows and Linux whatever the switch, every result is today's, and every existing test in `tests/main/app/paths.test.ts` passes unedited. The Windows probe calls no new function.
+    - `AETERNA_ROOT_KIND=network` forces `network` in a run from source and is ignored, with a warning, in an installed copy.
+  - Verify: `npm test -- tests/main/app/paths.test.ts tests/main/startup-database.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/network-folders`
+  - Commit: `feat(system): count a share mounted on a Mac as a network folder`
+
+- [ ] **P9.46 Keep a network folder's database key on this PC (behind the switch)**
+  - Why: §58.3; OD-26 (a). *Current:* the key file is in the root (`src/main/app/paths.ts:157`), so on a share the second PC's unlock renames the first PC's key aside (`src/main/backup/unlock.ts:59-66`)
+  - Files: `src/main/app/paths.ts`, `src/main/index.ts`, `tests/main/app/paths.test.ts`
+  - Depends on: P9.41, P9.45
+  - Acceptance:
+    - `dataPathsFor(root, probe, { pcFolder, networkFolders })`: for a `network` root with the switch on, `keyFile` is `<pcFolder>/keys/database-key-<16 hex characters of SHA-256 of the root's real path, case-folded on Windows>.json`; for a local root, or with the switch off, it is `<root>/database-key.json`, as today.
+    - Step 2 passes the PC folder from `pcFolderFor` (P9.41); nothing else in `index.ts` changes.
+    - With the switch on, a key file already in a network root is left where it is and never read, so start-up asks for the recovery sheet through today's unlock window, which writes the local file through `paths.keyFile`. The unlock window, the restore and the backup code already use `paths.keyFile`, so none of them is edited; a search shows no other join of the key file's name outside `paths.ts`.
+    - Every existing test passes unedited, and with the switch off the smoke run passes unchanged.
+  - Verify: `npm test -- tests/main/app/paths.test.ts tests/main/startup-database.test.ts tests/main/backup`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `feat/network-folders`
+  - Commit: `feat(system): keep a network folder's database key on this PC`
+
+- [ ] **P9.47 Let a shared licence copy carry keys only (unused)**
+  - Why: §56.6; GAP-25. *Current:* on a second PC, `merge` counts the root's copies as tampered and forfeits the trial (`src/main/licence/store.ts:110-120`)
+  - Files: `src/main/licence/store.ts`, `tests/main/licence/store.test.ts`
+  - Depends on: P9.1
+  - Acceptance:
+    - A `MarkerSink` may be marked `shared: true`, and the copy opened from it carries the mark.
+    - `merge` takes licence keys from a shared copy as from any present copy (each key is still checked by its signature later), but a shared copy is never counted in `present`, `valid` or `tampered`, and gives no trial start, high-water mark or reminder date.
+    - A test: a second PC's first start, with only the first PC's shared copies present, keeps the first PC's keys, is not tampered and does not get `TRIAL_FORFEITED`.
+    - With no sink marked shared, every existing test in `tests/main/licence/store.test.ts` passes unedited, and a copy that fails its seal still counts as tampered. Nothing marks a sink shared yet.
+  - Verify: `npm test -- tests/main/licence/store.test.ts tests/main/licence/service.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/network-folders`
+  - Commit: `feat(licence): let a shared licence copy carry keys only`
+
+- [ ] **P9.47a Treat a network folder's licence copies as shared (behind the switch)**
+  - Why: §56.6. *Current:* the database's copy is made inside the service (`src/main/licence/service.ts:236`) and `persist()` reseals every copy for this PC (`:291`), so two PCs on one folder spoil each other's
+  - Files: `src/main/licence/boot.ts`, `src/main/licence/service.ts`, `tests/main/licence/boot.test.ts`
+  - Depends on: P9.45, P9.47
+  - Acceptance:
+    - `licenceCopies` marks the data folder's copy shared when the root's kind (from `dataRootKind(env.dataRoot)`, or a kind the test passes) is `network` and `networkFolders` is on; `bootLicence` then asks the service to mark its database copy shared too (a new option, off by default).
+    - Otherwise neither is marked, and every existing test under `tests/main/licence/` passes unedited. The isolated run (`AETERNA_DATA_DIR`) keeps its copies as today.
+    - A test alternates two machine ids on one folder and one database, five starts each: no start logs the tamper warning, each machine keeps its own trial, and a key entered on one is seen on the other.
+  - Verify: `npm test -- tests/main/licence`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/network-folders`
+  - Commit: `feat(licence): treat a network folder's licence copies as shared`
+
+**9D's other tasks, in outline** (filed by P9.40; each at most three code files): P9.48 start-up's choices from one pure function, unused (`src/main/startup/mode.ts`); P9.49 step 2 asks it, and a network root takes the strict lease, behind the switch; P9.50 the lease gate in `dispatch`, so that a lost lease closes the data (after P9.28); P9.51 the lease checked at wake from sleep and before each job run; P9.52 and P9.52a the audit key per PC for a network root, a stretch at each new lease, and a check over many stretches (after P9.8); P9.53 the newest accepted audit entry, and older data refused; P9.54 an I/O error on a network root closes the data; P9.55 the lease let go at the last sign-out (after P9.32); P9.56 `locking_mode = EXCLUSIVE`, kept only if backup, restore and the integrity check pass under it; P6.3 and P6.3a the in-use window; P6.4 and P6.5 the network-folder channels, re-cut; P6.6 and P6.6a question 2; P9.57 *From the practice's network folder* on the first run; P6.7 the Settings block; P9.58 the guide and the way-2 privacy notice; P9.59 the switch on, with the Installer pass on A14's NAS.
+
+---
+
+## 66. What was raised against the design, and what became of it
+
+| Raised | By | Outcome |
+|---|---|---|
+| Automatic Windows sign-in on the host hands the key to anyone who switches it on | Security, blocker | **Fixed.** No automatic sign-in (OD-110); disk encryption; the limit stated (§55.2). Not taken: making all of Phase 10 wait for 9H. Without automatic sign-in the host is guarded as today's one PC is; 9H is needed only for an unattended restart and for H6 |
+| A network listener on Electron 42, which is outside its support window | Security, blocker | **Fixed.** The listener isn't switched on for any buyer until OD-99's module move has brought Electron back inside its window; it runs in a utility process without the database key (§59.3) |
+| Way 4 can't file with HMRC from clients; a headless host has no screen; the second factor may name the wrong session | Security, blocker | **Fixed as a gate and stated as a limit.** HMRC actions a person starts are made at the host's screen until A4's answer; H3 waits for it; a headless host can't make them until then; H0 passes the session id (§59.4) |
+| Way 2 loses the audit log's keying | Security, serious | **Fixed.** A key per PC in the PC folder and a stretch at each new lease (P9.52, P9.52a). The PC is known from its stretch, so no column is added to `audit_log` and its hash rules don't change. Way 4 records the PC in `sessions` instead |
+| The NAS share is unguarded | Security, serious | **Fixed** where a PC can see it: older data refused (P9.53); the guide (§58.5). **A limit** where it can't: a sync program on the NAS |
+| Pairing proved one way only; certificates never expire; removing a person leaves their PCs paired | Security, serious | **Fixed.** The host proves the code first, then the client, with an 80-bit code; a check number; a year's certificates renewed in use; `people.remove` offers to remove that person's PCs. SPAKE2 not adopted, because Node has none built in; the spike may adopt a vetted one |
+| Files crossing the wire have no owner; the outbox is unencrypted; clients keep opened documents | Security, serious | **Fixed** (§59.2). The table no longer says a client holds nothing: it holds only what a person deliberately saves there |
+| No device baseline for ways 2 and 3 | Security, serious | **Fixed.** Disk encryption checked or confirmed on joining; the key changed after a loss (§42.3); the trust table (§55.4); the ICO's deadline in the guide |
+| UK GDPR treated as one checkbox | Security, serious | **Fixed** (§56.9, OD-112). iCloud Drive is not refused outright, because the owner asked for it, but it is no longer presented as OneDrive's equal |
+| The licence invites abuse, and fixing it later would break working installs | Security, serious | **Fixed by a gate.** OD-109 and A16 before 9E and Phase 10; optional fields, so issued keys keep working; a container host bound to the practice |
+| Docker has no design | Security, serious | **Fixed** (§59.1 rank 3) |
+| Guest Wi-Fi and the `100.64.0.0/10` range; `whenLooking` should default to refused; the PC's identity versus HMRC's device id | Security, minor | **Fixed** (§59.3, §57.4, §56.2) |
+| The lease can let two PCs write at once | Feasibility, blocker | **Fixed** (§58.2; P9.43, P9.44, P9.50, P9.51, P9.56) |
+| A version 2 pointer stops older builds starting; a version 1 pointer to a share is already way 2 | Feasibility, blocker | **Fixed.** `data-mode.json`; the pointer never rewritten; the way derived from the root (OD-101) |
+| Tests and the smoke run can't reach ways 2 to 4 | Feasibility, serious | **Fixed.** The PC folder and source-only overrides (§56.2, §57.2) |
+| "The renderer is unchanged" is false | Feasibility, serious | **Fixed.** The changes are named (§57.5) |
+| `dispatch` is not the one seam | Feasibility, serious | **Fixed.** The forwarder in `installIpc`; gates before `getDb()`; role removed from the gate list; unlocking through `dispatch` in H0 (§57.4) |
+| Reading from the cloud folder freezes the app | Feasibility, serious | **Fixed.** Reads off the main thread in 9E; a numeric limit on stalls in the cloud gate (§61.2) |
+| Licence state per PC on a NAS contradicts "no migration" | Feasibility, serious | **Fixed without a migration** (P9.47, P9.47a). The weaker defence against a clock turned back is stated |
+| "No handler changes" on the host is false: eight services write files; the sheets would reach a client; the last save silently wins | Feasibility, serious | **Fixed.** The eight services are counted in H2; the sheets stay on the host; OD-111 |
+| H6 gated on the wrong thing | Feasibility, minor | **Fixed.** The gate is a main process proved headless, with 9H and the container's design (§59.1) |
+| The counts | Feasibility, minor | **Fixed.** 339 channels checked; the module-level count left to H0's first task; the pin test re-scoped (§57.3); about 275 tasks in all |
+| The three likeliest failures: a corrupted NAS database; an app that stops starting; the pen stalling on real OneDrive | Feasibility | The lease fixed before way 2 can be chosen; start-up's choices in one tested function, no file rewritten that an older build reads, and one Installer pass per switch; the cloud gate's numbers decide 9E, with H0 built first so that a change of course loses nothing |
+
+---
+
+## 67. What it will not do
+
+- Let two PCs write one live database on a share, or keep a live database in a folder a sync program keeps.
+- Let anyone work on a way-4 client while the host can't be reached, or merge work done apart.
+- Listen to the internet, or offer port forwarding, a vendor relay or a browser client.
+- Have the vendor host any practice's data, or switch to another host by itself.
+- Restart a host and carry on with nobody signing in to Windows on it, before 9H.
+- Switch the host's listener on for a buyer before Electron is back inside its support window.
+- File with HMRC from a host's other PCs before HMRC has confirmed the arrangement in writing.
+- Make roles a lock against someone who can use a PC that holds the data and its key: any PC in ways 1 to 3, and the host's own account in way 4.
+- Protect a share from its own administrator, or see a sync program running on the NAS.
+- Run way 3's pen and a host in one practice.
+- Move a practice between ways or places by moving its files.
+- Change a file an older build reads into a form that build would reject.
+- Promise how quickly way 3 shows changes before the cloud gate's numbers exist.
+- Need an Electron upgrade, a new native module or a new dependency for ways 1 to 3.
+
+---
+
+## 68. Sources for Part F
+
+**Code, read at `730e34b`:** `src/main/app/{paths,lease,key-store}.ts`; `src/main/index.ts` (steps 2, 3, 6, 9 and quit); `src/main/startup/database.ts`; `src/main/db/connection.ts`; `src/main/access/audit-key.ts`; `src/main/licence/{store,service,boot,startup,format}.ts`; `src/main/db/migrations/0001_core.ts` (`sessions`, `audit_log`), `0200_licence/0201_licence.ts`, `1200_integrations/1211_hmrc_api_log.ts`; `src/main/ipc/registry.ts`; `src/main/backup/unlock-window.ts`; `src/main/events.ts`; `src/main/services/notifier.ts`; `src/main/auth/totp.ts`; `src/main/integrations/hmrc/fph/collect.ts` and `platform.ts`; `src/main/ipc/appearance.ts`; `src/renderer/src/App.tsx`; `src/shared/contracts/` (339 channels, 22 public; 119 `requireRole` and 102 `assertClientAccess` calls in `src/main`; 177 `invalidates:` lists in the renderer); `package.json`; `electron-builder.yml`.
+
+**Documents:** `docs/06_Plan.md` (OD-81 to OD-99, *Owner actions*, *Why this order*, Phase 6A); this document §15, Part D and Part E; `docs/04_TRD.md` (Electron's support window, OD-99); `docs/PASSES.md` (passes 203 to 205); `CLAUDE.md`.
+
+**Design notes beside this part (scratch, not in the repository):** the architect's draft (`modes/four-ways.md`), the host design (`modes/practice-host.md`), the security review (`modes/review-security.md`), the feasibility review, the earlier host sketch and the judge's report, and the maps of the code (`multi-pc-map.txt`, `database-lifecycle-map.md`).
+
+**Checked, and how.** Every *current* claim above was read in the code at `730e34b`; the counts are by search. The ready-made Mac and Linux builds of the database module were fetched by the feasibility review, not here. **Not checked:** anything on a real NAS, OneDrive or iCloud Drive folder, Mac, second PC or HMRC endpoint. Outside sources, by name, none tested here: SQLite's "SQLite Over a Network, Caveats and Considerations" and "How To Corrupt An SQLite Database File"; Electron's release and support policy and its `utilityProcess` documentation; Microsoft's documentation of SMB, BitLocker and the Windows Firewall; Apple's documentation of FileVault and Local Network privacy; HMRC's fraud-prevention header specification; the ICO's guidance on breach reporting and international transfers. The repository was not changed.
