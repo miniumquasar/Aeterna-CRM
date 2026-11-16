@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AUDIT_KEY_FILE, startAuditKey, type AuditKeyStartup } from '@main/access/audit-key'
+import { AUDIT_KEY_AFTER_RESTORE, AUDIT_KEY_FILE, auditKeyAfterRestorePath, startAuditKey, type AuditKeyStartup } from '@main/access/audit-key'
 import { AUDIT_HEAD_KEY, AUDIT_KEYED_ACTION, entryHash, recordChange, useAuditKey, verifyAuditChain } from '@main/access/audit'
-import type { KeyProtector } from '@main/db/key-file'
+import { applyPendingRestore, restoreMarkerPath, type RestorePaths } from '@main/backup/restore'
+import { readDatabaseKey, writeDatabaseKey, type KeyProtector } from '@main/db/key-file'
 import { actorFor, createTestDb } from '../helpers/db'
 
 type Db = ReturnType<typeof createTestDb>['db']
@@ -162,5 +163,172 @@ describe('the audit MAC key at start-up (OD-12)', () => {
     expect(outcome).toEqual({ state: 'locked' })
     expect(notices).toHaveLength(1)
     expect(readFileSync(file, 'utf8')).toBe('{ not json')
+  })
+})
+
+describe('the audit key after a restore from another PC (07 §44.2, OD-86)', () => {
+  const NOW = new Date('2026-11-15T10:00:00Z')
+  const STAMP = '20261115-100000'
+  /** PC A's database key, as typed from its recovery sheet on PC B, and PC B's own. */
+  const KEY_A = 'ab'.repeat(32)
+  const KEY_B = 'cd'.repeat(32)
+
+  /** PC A's practice: two entries before any key, the switch-over at 3, then `after` more, keyed by PC A's audit key. */
+  function keyedOnA(after = 2): Db {
+    const db = createTestDb().db
+    write(db, 2)
+    start(db, join(tempDir(), AUDIT_KEY_FILE), fakeKeyStore('pat-on-a'))
+    write(db, after)
+    useAuditKey(null)
+    return db
+  }
+
+  /** PC B's audit key file, made at PC B's own first start. */
+  function keyFileOnB(): string {
+    const file = join(tempDir(), AUDIT_KEY_FILE)
+    start(createTestDb().db, file, fakeKeyStore('pat-on-b'))
+    useAuditKey(null)
+    return file
+  }
+
+  /** PC B's data folder with a restore staged as stageRestore() leaves it; the database files stand in (opening them is faked). */
+  function stagedOnB(dir: string, typedKey: string | null): RestorePaths {
+    const paths = { root: dir, database: join(dir, 'aeterna.db'), keyFile: join(dir, 'database-key.json'), documents: join(dir, 'documents') }
+    writeDatabaseKey(paths.keyFile, KEY_B)
+    writeFileSync(paths.database, 'PC B’s database')
+    mkdirSync(join(dir, 'restore-staging'))
+    writeFileSync(join(dir, 'restore-staging', 'aeterna.db'), 'PC A’s database')
+    const marker = { version: 3, database: join('restore-staging', 'aeterna.db'), documentsDir: null, fileName: 'practice.aeterna', backupMadeAt: null, requestedBy: null, requestedAt: NOW.toISOString(), clients: 2, documentCount: 0 }
+    writeFileSync(restoreMarkerPath(dir), JSON.stringify(typedKey ? { ...marker, key: typedKey } : marker))
+    return paths
+  }
+
+  const switchOvers = (db: Db): unknown[] => rows(db).filter((r) => r.action === AUDIT_KEYED_ACTION).map((r) => r.id)
+
+  it('sets this PC’s key aside once the restored database opens, and keys a new stretch at the start (PC A’s database, PC B’s key file)', () => {
+    const db = keyedOnA()
+    const fileB = keyFileOnB()
+    const dirB = dirname(fileB)
+    const before = readFileSync(fileB, 'utf8')
+
+    expect(applyPendingRestore(stagedOnB(dirB, KEY_A), NOW, () => true).restored).toBe(true)
+    expect(existsSync(fileB)).toBe(false)
+    expect(readFileSync(join(dirB, `${AUDIT_KEY_FILE}.before-restore-${STAMP}`), 'utf8')).toBe(before)
+    expect(existsSync(join(dirB, `aeterna.before-restore-${STAMP}.db`))).toBe(true)
+    expect(existsSync(auditKeyAfterRestorePath(fileB))).toBe(true)
+
+    // The start that follows, with PC A's database open on PC B.
+    const { outcome, notices } = start(db, fileB, fakeKeyStore('pat-on-b'))
+    expect(outcome).toEqual({ state: 'keyed', created: true, keyedFromId: 6 })
+    expect(notices).toEqual([['info', 'The audit log was keyed on another PC up to entry 5. From entry 6 it is keyed on this PC.']])
+    expect(existsSync(auditKeyAfterRestorePath(fileB))).toBe(false)
+    const contents = JSON.parse(readFileSync(fileB, 'utf8'))
+    expect(contents).toMatchObject({ version: 1, keyedFromId: 6, keyedElsewhereBefore: true })
+    expect(Buffer.from(contents.wrappedKey, 'base64').toString('utf8')).toMatch(/^sealed-for-pat-on-b:[0-9a-f]{64}$/)
+    expect(rows(db)[5]).toMatchObject({ id: 6, action: AUDIT_KEYED_ACTION, summary: 'The audit log is keyed on this PC from this entry on' })
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 6, keyedElsewhere: { fromId: 3, toId: 5 } })
+    write(db, 1)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 7, keyedElsewhere: { fromId: 3, toId: 5 } })
+
+    // Later starts read the flag back from the file: no notice, no further switch-over, still in order.
+    useAuditKey(null)
+    expect(start(db, fileB, fakeKeyStore('pat-on-b'))).toEqual({ outcome: { state: 'keyed', created: false, keyedFromId: 6 }, notices: [] })
+    expect(switchOvers(db)).toEqual([3, 6])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 7, keyedElsewhere: { fromId: 3, toId: 5 } })
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 7").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 7, reason: 'changed' })
+  })
+
+  it('leaves the audit key alone when the restored database won’t open and everything is put back', () => {
+    const fileB = keyFileOnB()
+    const dirB = dirname(fileB)
+    const before = readFileSync(fileB, 'utf8')
+    const paths = stagedOnB(dirB, KEY_A)
+    expect(applyPendingRestore(paths, NOW, () => false).restored).toBe(false)
+    expect(readDatabaseKey(paths.keyFile)).toBe(KEY_B)
+    expect(readFileSync(fileB, 'utf8')).toBe(before)
+    expect(readdirSync(dirB).filter((f) => f.startsWith('audit-key'))).toEqual([AUDIT_KEY_FILE])
+  })
+
+  it('changes nothing for a restore that keeps the key', () => {
+    for (const typed of [null, KEY_B]) {
+      const fileB = keyFileOnB()
+      const dirB = dirname(fileB)
+      const before = readFileSync(fileB, 'utf8')
+      expect(applyPendingRestore(stagedOnB(dirB, typed), NOW, () => true).restored).toBe(true)
+      expect(readFileSync(fileB, 'utf8')).toBe(before)
+      // No marker beside it, so the next start takes today's path.
+      expect(readdirSync(dirB).filter((f) => f.startsWith('audit-key'))).toEqual([AUDIT_KEY_FILE])
+    }
+  })
+
+  it('still sets the key aside when an earlier start was cut off after the restored database went in', () => {
+    const fileB = keyFileOnB()
+    const dirB = dirname(fileB)
+    const paths = stagedOnB(dirB, KEY_A)
+    // As the cut-off start left it: PC B's database and key file aside, PC A's in place.
+    const m = JSON.parse(readFileSync(restoreMarkerPath(dirB), 'utf8'))
+    renameSync(paths.database, join(dirB, 'aeterna.before-restore-cut.db'))
+    renameSync(join(dirB, m.database), paths.database)
+    renameSync(paths.keyFile, join(dirB, 'database-key.json.before-restore-cut'))
+    writeDatabaseKey(paths.keyFile, KEY_A)
+    writeFileSync(restoreMarkerPath(dirB), JSON.stringify({ ...m, safety: 'aeterna.before-restore-cut.db', keyAside: 'database-key.json.before-restore-cut', auditKeyAfresh: true }))
+    expect(applyPendingRestore(paths, NOW, () => true).restored).toBe(true)
+    expect(existsSync(fileB)).toBe(false)
+    expect(existsSync(join(dirB, `${AUDIT_KEY_FILE}.before-restore-${STAMP}`))).toBe(true)
+    expect(existsSync(auditKeyAfterRestorePath(fileB))).toBe(true)
+  })
+
+  it('sets aside a key file still there beside the marker, never writing over it', () => {
+    const db = keyedOnA()
+    const fileB = keyFileOnB()
+    const before = readFileSync(fileB, 'utf8')
+    writeFileSync(join(dirname(fileB), AUDIT_KEY_AFTER_RESTORE), '{}')
+    const { outcome, notices } = start(db, fileB, fakeKeyStore('pat-on-b'))
+    expect(outcome).toEqual({ state: 'keyed', created: true, keyedFromId: 6 })
+    expect(notices).toHaveLength(1)
+    expect(readFileSync(join(dirname(fileB), `${AUDIT_KEY_FILE}.set-aside-${STAMP}`), 'utf8')).toBe(before)
+    expect(readFileSync(fileB, 'utf8')).not.toBe(before)
+    expect(existsSync(auditKeyAfterRestorePath(fileB))).toBe(false)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 6, keyedElsewhere: { fromId: 3, toId: 5 } })
+  })
+
+  it('says only where this PC’s keying starts when the restored log was never keyed', () => {
+    const db = createTestDb().db
+    write(db, 2)
+    const file = join(tempDir(), AUDIT_KEY_FILE)
+    writeFileSync(auditKeyAfterRestorePath(file), '{}')
+    const { outcome, notices } = start(db, file, fakeKeyStore('pat-on-b'))
+    expect(outcome).toEqual({ state: 'keyed', created: true, keyedFromId: 3 })
+    expect(notices).toEqual([['info', 'The audit log is keyed on this PC from entry 3.']])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 3 })
+  })
+
+  it('takes the marker away where there is no key store, leaving the restored log as it is', () => {
+    const db = keyedOnA()
+    const file = join(tempDir(), AUDIT_KEY_FILE)
+    writeFileSync(auditKeyAfterRestorePath(file), '{}')
+    expect(start(db, file, null)).toEqual({ outcome: { state: 'no_key_store' }, notices: [] })
+    expect(readdirSync(dirname(file))).toEqual([])
+    expect(switchOvers(db)).toEqual([3])
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 3, reason: 'key_unavailable' })
+  })
+
+  it('starts this PC’s stretch again when a database from before it is restored under the same key', () => {
+    const db = keyedOnA()
+    const fileB = keyFileOnB()
+    applyPendingRestore(stagedOnB(dirname(fileB), KEY_A), NOW, () => true)
+    start(db, fileB, fakeKeyStore('pat-on-b'))
+    expect(JSON.parse(readFileSync(fileB, 'utf8'))).toMatchObject({ keyedFromId: 6, keyedElsewhereBefore: true })
+    useAuditKey(null)
+    // An older backup of PC A's, restored on PC B with the key it already holds: entries 1 to 4, keyed on PC A from 3.
+    const older = keyedOnA(1)
+    const { outcome, notices } = start(older, fileB, fakeKeyStore('pat-on-b'))
+    expect(outcome).toEqual({ state: 'keyed', created: false, keyedFromId: 5 })
+    expect(notices).toEqual([['info', expect.stringMatching(/from before it was keyed \(entry 6\)/)]])
+    expect(JSON.parse(readFileSync(fileB, 'utf8'))).toMatchObject({ keyedFromId: 5, keyedElsewhereBefore: true })
+    expect(switchOvers(older)).toEqual([3, 5])
+    expect(verifyAuditChain(older)).toEqual({ ok: true, entries: 5, keyedElsewhere: { fromId: 3, toId: 4 } })
   })
 })
