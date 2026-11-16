@@ -654,6 +654,24 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `fix(app): ignore AETERNA_DATA_DIR in installed copies`
   - Note: resolveDataRoot ignores AETERNA_DATA_DIR when app.isPackaged and warns (startup log and app log); unpackaged runs unchanged. Gates on 1e3fcac: npm run gate (typecheck, lint, related tests) and smoke pass; 61 licence tests (service, handlers, reminders, generator, boot) fail identically on the untouched base, so they are not caused by this task.
 
+- [ ] P1.19a Answer a start-up probe before step 1
+  - Why: GAP-TRD-17, GAP-TRD-23; left open by P1.19. The tamper check (`launch()` in `scripts/release/asar-tamper-check.mjs`) starts the packaged app with `AETERNA_DATA_DIR` set to a temporary folder and takes `logs/startup.log` appearing there as proof that the app's code ran. Since `1e3fcac` a packaged copy ignores the variable, so the control run opens the default data folder instead: on 15 Nov 2026, with a packaged Linux folder (`npx electron-builder --linux --dir`), it ran all nine steps in `~/.config/AETERNA CRM` (a new database, key file and licence state) while the script reported "Control failed". On a PC that holds a practice it would open the practice's own folder. Two ways were weighed. Pointing the child's per-user folders at a temporary one (`APPDATA`, `XDG_CONFIG_HOME`, `HOME`) leaves the app untouched, but the app still starts in full, and step 5 keeps the trial's record outside every folder (`HKCU\Software\Bitopi\AETERNA CRM` on Windows, `src/main/licence/store.ts`), which no variable moves; and if Windows or macOS did not follow the variable, the real folder would be opened. A probe the app answers before step 1 never reaches a data folder on any system, so it is the one built. The rule that an installed copy ignores `AETERNA_DATA_DIR` is not changed.
+  - Files: `src/main/app/startup-probe.ts` (new), `src/main/index.ts`, `tests/main/app.test.ts`; `docs/04_TRD.md` §6.1 and §11
+  - Depends on: P1.19
+  - Acceptance: started with `--aeterna-startup-probe=<token>` (16 to 64 letters and digits), the app writes the one line `aeterna-startup-probe: <token>` to its standard output and exits with code 0 before start-up step 1: no single-instance lock, no data folder, no database, no licence state and no window; the switch with any other value writes nothing and exits with code 2, never starting up; without the switch start-up is as before; the line doesn't hold the product's name, because the tamper check edits the first copy of the name in the main bundle; `resolveDataRoot` and `dataDirOverride` are unchanged.
+  - Verify: `npm test -- tests/main/app.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Branch: `claude/great-gates-tenndo`
+  - Commit: `fix(app): answer the tamper check's start-up probe before step 1`
+
+- [ ] P1.19b Prove the packaged app ran by its start-up probe, not by `AETERNA_DATA_DIR`
+  - Why: GAP-TRD-17, GAP-TRD-23; as P1.19a, whose probe this uses
+  - Files: `scripts/release/asar-tamper-check.mjs`, `tests/main/release/packaging.test.ts`; `docs/RELEASING.md` §3 and §7, `docs/BUILDING.md` (release), `docs/04_TRD.md` §9.9, §11 and §12.5
+  - Depends on: P1.19a
+  - Acceptance: the script never sets `AETERNA_DATA_DIR` and never waits for a file in a data folder; it starts the app with the probe switch and a temporary Chromium profile (`--user-data-dir`), and "the code ran" means the probe's line came back; a build whose main bundle has no probe is refused before it is started; a copy that begins start-up instead of answering is stopped at once and fails the check; the control passes on a packaged build and nothing is written outside the temporary folder; an edited copy that answers fails the check on Windows and macOS and is reported as not applicable on Linux; a test runs the control against a stand-in that follows the app's own packaged rules (`resolveDataRoot` with `packaged: true`, `startupProbeToken`) and fails if a data folder is opened, and another holds the switch and the line equal between the script and the app.
+  - Verify: `npm test -- tests/main/release tests/main/app.test.ts`, `npm run typecheck`, `npm run lint`; then on a packaged build (`npx electron-vite build`, `npx electron-builder --linux --dir --publish never`), `node scripts/release/asar-tamper-check.mjs release/linux-unpacked` passes its control with the home and configuration folders pointed at an empty folder, which is still empty afterwards. The refusal itself is proved only on Windows and macOS (`release/win-unpacked`, `release/mac-arm64`).
+  - Branch: `claude/great-gates-tenndo`
+  - Commit: `fix(release): prove the packaged app ran by its start-up probe`
+
 ### 1D. Secrets handling
 
 - [x] P1.20 Wrap the database key with the OS key store — b7fd693
