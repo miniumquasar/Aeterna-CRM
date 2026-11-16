@@ -6,7 +6,7 @@ This notice explains what AETERNA CRM does with information, and what Bitopi (th
 
 ## The short version
 
-- **Everything stays on the firm's own computer.** AETERNA CRM is a desktop application with no cloud service behind it. The practice's data — clients, records, documents, communications, references and sign-ins — is kept in an encrypted database on the computer where the software is installed, and in the backups the firm makes. Bitopi cannot see it, does not receive it, and has no way to reach it.
+- **The data is kept where the firm puts it, and never with Bitopi.** AETERNA CRM is a desktop application with no Bitopi cloud service behind it. The practice's data — clients, records, documents, communications, references and sign-ins — is kept in an encrypted database on the computer where the software is installed, and in the encrypted backups the firm makes, wherever the firm chooses to keep them, which may be a cloud folder (section 2). Bitopi cannot see it, does not receive it, and has no way to reach it.
 - **The software does not phone home.** It makes no connection to Bitopi. It does not check for updates, does not report usage or crashes, and does not send analytics. Licence keys are checked on the computer itself.
 - **It connects to other services only when the firm turns them on**, and then only to those services: Companies House, the firm's own email provider, and the download of the optional local assistant.
 - **Bitopi receives information only when a firm contacts it**: to buy or renew a licence, or for support.
@@ -23,7 +23,9 @@ Everything the firm enters is stored in `%APPDATA%\AETERNA CRM` on each computer
 
 The software also keeps on the computer: a start-up log and crash reports (technical details only: times, steps, error messages, with no client records), an audit log of changes to records (who changed what, and the values before and after — kept so the firm can show what was done), sign-in history, and each person's own preferences (such as the colour theme).
 
-Backups contain the database and the documents, encrypted with the same key. They are written where the firm chooses: the app's own folder, another drive, a NAS or a USB drive. Bitopi never receives a backup.
+Backups contain the database and the documents, encrypted with the same key. They are written where the firm chooses: the app's own folder, another drive, a NAS, a USB drive, or a folder kept by a cloud storage program such as OneDrive, Dropbox, Google Drive or iCloud Drive. Bitopi never receives a backup.
+
+**Backups in a cloud folder.** When the firm puts its backup folder in a cloud folder, the cloud provider holds those backups, encrypted: it holds the firm's client data, though it cannot read it without the key. The provider is then the firm's processor, so the firm should use a business account that comes with a data-processing agreement; a personal account, a consumer account or an account belonging to a member of staff should not hold client data until the firm's adviser has confirmed it **[REVIEW]**. Backups are written once and not changed, so a client whose details are erased stays in older backups, and in the provider's version history and recycle bin, until those are removed; the firm should set how long it keeps backups, and the provider's own retention, to match **[REVIEW: the retention period]**. The working database itself is never kept in a cloud folder.
 
 ## 3. What leaves the computer, and when
 
