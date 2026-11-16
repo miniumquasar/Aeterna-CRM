@@ -69,6 +69,11 @@ try {
   }
 
   // The wizard, then a licence for a made-up firm.
+  // With the firstRunChoice switch on (src/shared/several-pcs.ts) the wizard first asks whether the
+  // practice already uses the app (07 §41): answer "Start a new practice". With it off, Firm details comes first.
+  const newPractice = page.getByTestId('first-run-new')
+  await newPractice.or(page.getByTestId('setup-firm-name')).first().waitFor()
+  if (await newPractice.isVisible()) await newPractice.click()
   await page.getByTestId('setup-firm-name').fill('Alder & Finch Accountants Ltd')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByTestId('setup-partner-name').fill('Pat Partner')

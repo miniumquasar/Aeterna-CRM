@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `4b26d69`; the app's code is as at `f8a913b` · **Last recorded pass:** 209, on `4b26d69` (the full check of `feat/sync-folder-guard`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/first-run-order`, from the integration branch at `ffaebf4`; the app's code is as at `a4546ce` · **Last recorded pass:** 209, on `4b26d69` (the full check of `feat/sync-folder-guard`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -41,11 +41,11 @@
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
-| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 44 done |
+| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 11 of 30 done |
-| **All** | | **582 of 1006 done** |
+| **All** | | **590 of 1006 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -221,7 +221,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 39 (12 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
+| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 39 (20 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 110 (107 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -9999,7 +9999,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Commit: `fix(backup): leave stored documents alone in a synced backup folder`
   - Note: Built tidyStoredDocuments in src/main/backup/service.ts: with syncFolderGuard on, both tidies of stored documents (after the daily backup and after a deletion) ask syncFolderOf first (the deep look for a chosen folder, not the app's own), and a folder a sync program keeps, or one it can't judge, keeps every stored document, the result's reason naming the program; off, nothing is looked at. A third code file, src/shared/several-pcs.ts, changed only in its comments (the backup tidy is the second call that passes the switch's value); 07 §40.6 records what was built. Gates on f8a913b: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/backup (54 tests) pass; the existing tidy tests unedited; no screen changed, so no smoke.
 
-- [ ] P6.9a Ask first whether the practice already uses the app
+- [x] P6.9a Ask first whether the practice already uses the app — 8496f06
   - Why: the owner's request of 15 Nov 2026; 07 §41, §56.1; OD-89
   - Files: `src/renderer/src/screens/setup/FirstRunChoice.tsx` (new, visual only), `src/renderer/src/screens/setup/SetupWizard.tsx`, `e2e/smoke.mjs`
   - Depends on: P9.3 (the switch file)
@@ -10007,8 +10007,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `feat/first-run-order`
   - Commit: `feat(setup): ask first whether the practice already uses the app`
+  - Note: Built FirstRunChoice (visual only: Yes, From a backup file, with §41's line about a second PC; No, Start a new practice and Start a new practice and bring in our workbook; no shared-folder or network-share choice) and the wizard's use of it behind firstRunChoice, which SetupWizard takes as a prop defaulting to the switch: asked only while setupNeeded and no firm is saved, Yes opens RestoreDialog mode=setup, No starts at Firm details, and the workbook choice puts Import straight after the first partner (Step 3 of 7; not recorded as the position there, so a restart on it carries on at the Recovery sheet with Import in its usual place); RestoreOffer stays under the steps. The switch file's comment, which names the calls that read a switch, gains the wizard at P9.10, which changes that file. Gates on 8496f06: npm run gate (typecheck, lint, related tests) and npm run smoke on a fresh build pass; the smoke also passes on a scratch copy built with the switch on, where it answers the question (screenshot setup-first-run.png). P6.9b adds the tests.
 
-- [ ] P6.9b Test the first-run question
+- [x] P6.9b Test the first-run question — 6319318
   - Why: 07 §41. One unit with P6.9a
   - Files: `tests/renderer/auth/first-run.test.tsx` (new)
   - Depends on: P6.9a
@@ -10016,8 +10017,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm test -- tests/renderer/auth/first-run.test.tsx tests/renderer/slots.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/first-run-order`
   - Commit: `test(setup): cover the first-run question`
+  - Note: Added tests/renderer/auth/first-run.test.tsx (9 tests, fake bridge keeping a small practice, a host reading auth.status as App.tsx does): the question with the switch on and not off, and following the switch by default; No shows Firm details with the usual step order and the restore offer; Yes opens the restore dialog in setup mode and Cancel returns to the question; the workbook choice shows Firm details, then Import as Step 3 of 7 once the first partner exists, not recorded as the position, and Skip goes on to the Recovery sheet; no question once a firm is saved or someone can sign in; no shared-folder, network-share, OneDrive, iCloud or host choice, and no disabled button. Gates on 6319318: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/auth/first-run.test.tsx tests/renderer/slots.test.tsx (73 tests) pass; no screen changed, so no smoke. With P6.9a, the pair is done.
 
-- [ ] P6.9c Choose "set up a new practice" in the `aml`, `analytics` and `auth` screenshot scripts
+- [x] P6.9c Choose "set up a new practice" in the `aml`, `analytics` and `auth` screenshot scripts — e1e3491
   - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
   - Files: `tests/renderer/aml/screenshots.mjs`, `tests/renderer/analytics/screenshots.mjs`, `tests/renderer/auth/screenshots.mjs`
   - Depends on: P6.9a
@@ -10025,8 +10027,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm run lint`; one script of each task run by hand
   - Branch: `feat/first-run-order`
   - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+  - Note: The aml, analytics and auth screenshot scripts wait for whichever of first-run-new and setup-firm-name appears first and click Start a new practice when the question is there, as e2e/smoke.mjs does. Gates on e1e3491: npm run gate (typecheck, lint, related tests) passes; all three scripts run by hand under xvfb-run pass on a fresh build (switch off, Firm details first) and on a scratch copy built with firstRunChoice on, where the question is shown and answered; no screen changed, so no smoke.
 
-- [ ] P6.9d Choose "set up a new practice" in the `backup`, `clients` and `comms` screenshot scripts
+- [x] P6.9d Choose "set up a new practice" in the `backup`, `clients` and `comms` screenshot scripts — d0d83b5
   - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
   - Files: `tests/renderer/backup/screenshots.mjs`, `tests/renderer/clients/screenshots.mjs`, `tests/renderer/comms/screenshots.mjs`
   - Depends on: P6.9a
@@ -10034,8 +10037,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm run lint`; one script of each task run by hand
   - Branch: `feat/first-run-order`
   - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+  - Note: The backup, clients and comms screenshot scripts wait for whichever of first-run-new and setup-firm-name appears first and click Start a new practice when the question is there; the backup script does so at both of its first starts (before the Firm details shots, and on the new PC before the restore offer). Gates on d0d83b5: npm run gate (typecheck, lint, related tests) passes; all three scripts run by hand under xvfb-run pass on a fresh build (switch off, Firm details first) and on a scratch copy built with firstRunChoice on, where the question is shown and answered; no screen changed, so no smoke. Found while running: the backup script stops before launching on Node 22.22 because tsx's tsImport cannot load src/shared/contracts/backup.ts (ENOENT on recovery.ts?namespace=..., the same without this change); it was run from a scratch copy that loads the module with tsx/cjs/api's require instead, and the script itself is left as it was.
 
-- [ ] P6.9e Choose "set up a new practice" in the `compliance`, `import` and `insights` screenshot scripts
+- [x] P6.9e Choose "set up a new practice" in the `compliance`, `import` and `insights` screenshot scripts — 9a8ec19
   - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
   - Files: `tests/renderer/compliance/screenshots.mjs`, `tests/renderer/import/screenshots.mjs`, `tests/renderer/insights/screenshots.mjs`
   - Depends on: P6.9a
@@ -10043,8 +10047,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm run lint`; one script of each task run by hand
   - Branch: `feat/first-run-order`
   - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+  - Note: The compliance, import and insights screenshot scripts wait for whichever of first-run-new and setup-firm-name appears first and click Start a new practice when the question is there, as e2e/smoke.mjs does. Gates on 9a8ec19: npm run gate (typecheck, lint, related tests) passes; all three scripts run by hand under xvfb-run pass on a fresh build (switch off, Firm details first) and on a scratch copy built with firstRunChoice on, where the question is shown and answered; no screen changed, so no smoke.
 
-- [ ] P6.9f Choose "set up a new practice" in the `integrations`, `licence` and `references` screenshot scripts
+- [x] P6.9f Choose "set up a new practice" in the `integrations`, `licence` and `references` screenshot scripts — e4e27b0
   - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
   - Files: `tests/renderer/integrations/screenshots.mjs`, `tests/renderer/licence/screenshots.mjs`, `tests/renderer/references/screenshots.mjs`
   - Depends on: P6.9a
@@ -10052,8 +10057,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm run lint`; one script of each task run by hand
   - Branch: `feat/first-run-order`
   - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+  - Note: The integrations, licence and references screenshot scripts wait for whichever of first-run-new and setup-firm-name appears first and click Start a new practice when the question is there, as e2e/smoke.mjs does; the licence script does so through one helper at each of its four first starts. Gates on e4e27b0: npm run gate (typecheck, lint, related tests) passes; all three scripts run by hand under xvfb-run on a fresh build (switch off, Firm details first) and on a scratch copy built with firstRunChoice on, where the question is shown and answered; no screen changed, so no smoke. Found while running: the licence script's read-only run reports one problem, its probe write setup.saveFirm is refused as conflict (a partner already exists, src/main/auth/setup.ts) before any read-only check; it is the same without this change and is left as it was.
 
-- [ ] P6.9g Choose "set up a new practice" in the `release` and `work` screenshot scripts
+- [x] P6.9g Choose "set up a new practice" in the `release` and `work` screenshot scripts — a4546ce
   - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
   - Files: `tests/renderer/release/screenshots.mjs`, `tests/renderer/work/screenshots.mjs`
   - Depends on: P6.9a
@@ -10061,8 +10067,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm run lint`; one script of each task run by hand
   - Branch: `feat/first-run-order`
   - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+  - Note: The release and work screenshot scripts wait for whichever of first-run-new and setup-firm-name appears first and click Start a new practice when the question is there, as e2e/smoke.mjs does; grep -L "first-run-new" tests/renderer/*/screenshots.mjs now prints nothing. Gates on a4546ce: npm run gate (typecheck, lint, related tests) passes; both scripts run by hand under xvfb-run on a fresh build (switch off, Firm details first) and on a scratch copy built with firstRunChoice on, where the question is shown and answered; no screen changed, so no smoke.
 
-- [ ] P6.9h Describe the first-run question
+- [x] P6.9h Describe the first-run question — 188a8ed
   - Why: 07 §41
   - Files: `docs/02_AppFlow.md` (§4, §5), `docs/07_Onboarding_Corrections.md` (§15.5), `docs/USER-GUIDE.md` — documents only
   - Depends on: P6.9b
@@ -10070,12 +10077,13 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `git diff --name-only`
   - Branch: `feat/first-run-order`
   - Commit: `docs(setup): describe the first-run question`
+  - Note: Described the first-run question in 02_AppFlow §5.1 and §4, 07 §15.5 and the user guide. Documents only.
 
 - [ ] P9.10 Switch stage 1 on
   - Why: 07 §40, §41
   - Files: `src/shared/several-pcs.ts`. Documents: `docs/ADMIN-GUIDE.md` (where backups may go, where the data may not, and how to undo a hand-made link), `docs/PASSES.md`
   - Depends on: P9.2, P9.3, P9.4, P9.6, P9.8b, P9.9, P6.9b, P6.9g and P6.9h, merged; A11
-  - Acceptance: both switches are true; the full `npm test`, `npx electron-vite build` and `npm run smoke` pass; an *Installer* pass on a real Windows PC with OneDrive (A11) is recorded with these results: a standard installation starts as before; a pointer into OneDrive with no database gives the question, and **Use this PC's own folder** works; a pointer into a OneDrive folder that holds a test practice is stopped with the same two choices, and the cloud folder's listing and hashes are unchanged (the checked copy is dropped, OD-104); a link from the data folder into OneDrive is stopped; a SharePoint library synced by OneDrive is recognised
+  - Acceptance: both switches are true, and the file's comment names the setup wizard (`SetupWizard.tsx`, P6.9a) among the calls that read a switch; the full `npm test`, `npx electron-vite build` and `npm run smoke` pass; an *Installer* pass on a real Windows PC with OneDrive (A11) is recorded with these results: a standard installation starts as before; a pointer into OneDrive with no database gives the question, and **Use this PC's own folder** works; a pointer into a OneDrive folder that holds a test practice is stopped with the same two choices, and the cloud folder's listing and hashes are unchanged (the checked copy is dropped, OD-104); a link from the data folder into OneDrive is stopped; a SharePoint library synced by OneDrive is recognised
   - Verify: `npm run build`, `npm run smoke`, `npm run dist:win:linux`; *Installer pass*
   - Branch: `feat/several-pcs-stage-1-on`
   - Commit: `feat(system): switch on the sync-folder guard and the first-run question`

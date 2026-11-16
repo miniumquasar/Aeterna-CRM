@@ -331,6 +331,8 @@ What this does **not** give: two people on two PCs at the same time. That needs 
 
 ### 15.5 Screen spec (the `02_AppFlow.md` §5 and §12 forms)
 
+With the first-run question on (§41; `02_AppFlow.md` §5.1), step 0 follows the *new practice* choice, not before the question.
+
 **Wizard step 0 — "Where the data lives"** (before Firm details; shown only while `setupNeeded` and only to the first partner-to-be, like *Restore from a backup*):
 
 | Card | Copy | Action |

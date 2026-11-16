@@ -57,6 +57,11 @@ try {
   const settled = () => page.waitForFunction(() => !document.querySelector('main [role="status"]'), undefined, { timeout: 8_000 }).catch(() => undefined)
 
   // ── The wizard ───────────────────────────────────────────────────────────
+  // With the firstRunChoice switch on (src/shared/several-pcs.ts) the wizard first asks whether the
+  // practice already uses the app (07 §41): answer "Start a new practice". With it off, Firm details comes first.
+  const newPractice = page.getByTestId('first-run-new')
+  await newPractice.or(page.getByTestId('setup-firm-name')).first().waitFor()
+  if (await newPractice.isVisible()) await newPractice.click()
   await page.getByTestId('setup-firm-name').fill('Alder & Birch LLP')
   await page.getByLabel('Town or city').fill('Leeds')
   await page.getByLabel('Postcode').fill('ls1 4ap')

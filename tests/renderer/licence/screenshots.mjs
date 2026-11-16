@@ -114,8 +114,19 @@ async function launch(dataDir) {
   return kit
 }
 
+/**
+ * With the firstRunChoice switch on (src/shared/several-pcs.ts) the wizard first asks whether the practice
+ * already uses the app (07 §41): answer "Start a new practice". With it off, Firm details comes first.
+ */
+async function answerFirstRun(k) {
+  const newPractice = k.page.getByTestId('first-run-new')
+  await newPractice.or(k.page.getByTestId('setup-firm-name')).first().waitFor()
+  if (await newPractice.isVisible()) await newPractice.click()
+}
+
 /** The wizard as far as its Trial or licence step. */
 async function toLicenceStep(k) {
+  await answerFirstRun(k)
   await k.page.getByTestId('setup-firm-name').fill('Test Practice LLP')
   await k.page.getByRole('button', { name: 'Continue' }).click()
   await k.page.getByTestId('setup-partner-name').fill('Pat Partner')
@@ -249,6 +260,7 @@ await run('read-only', async (dir, open, close) => {
 await run('trial-used', async (dir, open) => {
   sealState(dir, { trialStartedOn: addDays(today, -200), keys: [] })
   const k = await open()
+  await answerFirstRun(k)
   await k.page.getByTestId('setup-firm-name').fill('Test Practice LLP')
   await k.page.getByRole('button', { name: 'Continue' }).click()
   await k.page.waitForTimeout(600)

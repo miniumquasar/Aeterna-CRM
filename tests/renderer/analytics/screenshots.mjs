@@ -101,6 +101,11 @@ async function launch(dataDir) {
 }
 
 async function wizard(k) {
+  // With the firstRunChoice switch on (src/shared/several-pcs.ts) the wizard first asks whether the
+  // practice already uses the app (07 §41): answer "Start a new practice". With it off, Firm details comes first.
+  const newPractice = k.page.getByTestId('first-run-new')
+  await newPractice.or(k.page.getByTestId('setup-firm-name')).first().waitFor()
+  if (await newPractice.isVisible()) await newPractice.click()
   await k.page.getByTestId('setup-firm-name').fill('Alder & Birch LLP')
   await k.page.getByRole('button', { name: 'Continue' }).click()
   await k.page.getByTestId('setup-partner-name').fill('Pat Partner')
