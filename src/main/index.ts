@@ -2,6 +2,8 @@
  * AETERNA CRM's main process. Start-up runs nine steps in this order, each
  * logged to logs/startup.log in the data folder; a step that fails shows a
  * plain-language error window with the log's path, and nothing after it runs.
+ * Started with the release tamper check's probe switch (app/startup-probe.ts),
+ * the app answers and stops before step 1 instead.
  *
  *   1. Single-instance lock and the Windows app ID.
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
@@ -25,6 +27,7 @@ import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
 import { setRuntimeInfo } from './app/runtime'
+import { answerStartupProbe } from './app/startup-probe'
 import { installAppMenu } from './app/menu'
 import { installOfflineSpellCheck } from './release/spellcheck'
 import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
@@ -49,6 +52,10 @@ import { osKeyProtector } from './app/key-store'
 import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
+
+// The release tamper check's probe: answered before anything else, and the app
+// stops here. Start-up below never begins, so no data folder is opened.
+const probed = answerStartupProbe({ exit: (code) => app.exit(code) })
 
 const runner = new StartupRunner(9)
 
@@ -286,14 +293,16 @@ app.on('will-quit', () => {
   heldLease = null
 })
 
-start().catch((err: unknown) => {
-  const cause = err instanceof StartupFailure ? err.cause : err
-  const step = err instanceof StartupFailure ? ` (step ${err.step}: ${err.stepName})` : ''
-  const message = isPlainError(cause) ? cause.message : `Something unexpected stopped start-up${step}. The start-up log says what happened.`
-  try {
-    log().error('Start-up stopped.', err)
-  } catch {
-    // Logging is best effort here.
-  }
-  void showStartupError(message, runner.logFile)
-})
+if (!probed) {
+  start().catch((err: unknown) => {
+    const cause = err instanceof StartupFailure ? err.cause : err
+    const step = err instanceof StartupFailure ? ` (step ${err.step}: ${err.stepName})` : ''
+    const message = isPlainError(cause) ? cause.message : `Something unexpected stopped start-up${step}. The start-up log says what happened.`
+    try {
+      log().error('Start-up stopped.', err)
+    } catch {
+      // Logging is best effort here.
+    }
+    void showStartupError(message, runner.logFile)
+  })
+}
