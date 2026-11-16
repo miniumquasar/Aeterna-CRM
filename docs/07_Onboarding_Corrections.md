@@ -1971,3 +1971,1187 @@ The rules touch only generated rows and never remove HMRC rows. `planDeadlineCha
 - **Pinned unchanged** (C15.8b): no notice at 30 or 90 days for a year-in-progress row; Home and the forecast unchanged; quarterly, monthly and annual VAT row sets unchanged.
 - **Round trips:** stop then undo (dates, status, rows, ids, lists); a back-dated stop then undo with an untouched VAT row more than 31 days overdue (same id and status back); a service removed then restored (same id, note kept); a year end changed and back; an override then two rechecks (the date kept); an imported override undone (origin `imported`, the workbook date); a rules-version bump (no per-client "moved", counted as reversioned).
 - **Rollout pass:** the health check before and after C15.8 on the practice's database copy (§23.4), recorded in `PASSES.md`.
+
+---
+
+# Part D — Several PCs at once through a cloud folder (owner request, 15 Nov 2026)
+
+**Status:** **proposed; nothing in this part is built.** Lines marked *current* were read from the code at `1a8e865`. Names, files, numbers and thresholds marked *proposed* do not exist yet. The decisions in §49 (OD-81 to OD-92) were taken on the owner's instruction of 15 November 2026, "Use your best judgement and take necessary actions without breaking the app"; §49 says which of them he may want to overturn. The tasks in §50 become Phase 9 of `docs/06_Plan.md` when P9.1 records them; that phase does not exist there yet.
+
+> **What this answers.** The owner asked, on 15 November 2026: *"Local database will be on OneDrive or iCloud Drive, so that all kinds of user from different PCs (Mac, Windows) can have access simultaneously with their user level."* This part says what can and cannot be had from a OneDrive or iCloud Drive folder, gives a staged design that delivers as much of the request as is safe, and lists the first stage as tasks that protect the practice's data and leave today's app working.
+
+**How this part was made.** Three designs were drawn: a host PC with live clients, a hand-over with one editor at a time, and a merge of change logs. They were judged against the code, and a staged combination was chosen. Three reviews then attacked it, one for data loss, one for security and roles, one for feasibility. They found 33 points, 9 of them blockers. Each is either fixed in this text or stated as a limit, with what the person sees; §50.5 lists the few not acted on. The facts about OneDrive, iCloud Drive, Dropbox and Google Drive come from those products' documentation and general knowledge. **None of them was tested here on a real synced folder.** The first proof is the Installer pass in P9.10.
+
+---
+
+## 37. What the owner asked for, and the short answers
+
+| Question | Short answer |
+|---|---|
+| Can the live database sit in OneDrive or iCloud Drive and be opened from several PCs? | No. It would lose or damage the practice's data, and the app must refuse it (§38). |
+| Can several PCs, Windows and Mac, use one practice's data through that folder? | Yes, by another route: the live database stays on each PC's own disk, and the cloud folder carries only encrypted files that are written once and never changed (§39). |
+| At the same moment? | Everyone can **open and look** at the same moment. **One PC at a time changes things**, and the others see the changes a few minutes later. Two people typing at the same moment needs a host PC, which a cloud folder cannot be (§39.5). |
+| With their user level? | The app applies each person's role on every PC. That is a rule of the app, not a lock: a PC that holds the practice's data and its key can be read with other tools by whoever owns that PC (§43). |
+| What is built first? | Stage 1 (§40, §50): the app refuses a live database in a cloud folder and offers a checked way out, the first screen asks whether the practice already uses the app, and two defects that already affect a second PC today are fixed. |
+| What is safe today, with no new code? | Settings → Backups → *Choose a folder for backups*, with a folder inside OneDrive. Backups are encrypted, written once and checked on restore. Give each PC its own backup folder (§40.6). |
+
+---
+
+## 38. The honest answer about a live database in OneDrive or iCloud Drive
+
+### 38.1 What these programs are
+
+OneDrive and iCloud Drive are file-sync programs, not shared disks.
+
+- Each PC has its own copy of every file. A change is uploaded seconds or minutes after it is written, and reaches the other PCs later still.
+- There are no locks between PCs. When two PCs change the same file, one change is lost or a "conflicted copy" appears beside it.
+- A file can be uploaded half-way through a write.
+- A file can be an "online-only" placeholder (Files On-Demand, Optimise Mac Storage) that is fetched or evicted at any time.
+
+SQLite's own documentation says a live database must never be kept in such a folder (§52). SQLite's safety depends on locks and on several files changing together, and a sync program gives neither.
+
+### 38.2 What this app would do in such a folder today (*current*)
+
+| What happens | Evidence |
+|---|---|
+| A sync folder counts as `local`: no code names OneDrive, iCloud Drive, Dropbox or Google Drive. The database therefore opens there in WAL mode, as three files (`aeterna.db`, `-wal`, `-shm`) that are uploaded separately | `src/main/app/paths.ts:144-149`; `src/main/startup/database.ts:79` |
+| A database that arrives half-synced fails its check, is renamed aside, and **a new, empty database is started in its place**. The sync program then uploads the empty one to every PC | `src/main/db/connection.ts:275-295` |
+| A PC that finds a key file it can read and no database yet (the database has not arrived) also starts a new, empty practice | `src/main/db/key-file.ts:248-259` |
+| The key file is in the data folder and is wrapped for one Windows account on one PC. A second PC cannot read it, asks for the recovery sheet, renames the first PC's key file aside and writes its own. The first PC then does the same, at every change of PC | `src/main/app/paths.ts:157`; `src/main/backup/unlock.ts:59-66` |
+| The lease that keeps a network share to one PC at a time is an ordinary file. In a sync folder it arrives late, "own" means "the same computer name", and a PC that finds its lease taken only writes a line in the log and stays open | `src/main/app/lease.ts:105`, `:111-121`, `:220-229` |
+| Every background job starts on every PC that opens the app, so two PCs would both call HMRC and both spend its single-use refresh token | `src/main/index.ts:255-258`; `src/main/integrations/hmrc/oauth/refresh.ts:5-7` |
+
+So two PCs on one live database in a cloud folder **will** lose data. One PC alone in such a folder is less dangerous but still wrong: the copy in the cloud is not a backup that can be trusted, and the next PC to be added turns it into the case above.
+
+### 38.3 How a practice could be in that state today
+
+Nothing in the app writes the data-location pointer yet (no file but `src/main/app/paths.ts` names it), and no screen chooses a data folder. A live database reaches a cloud folder today only by hand: a hand-written `data-location.json`, or a link (a junction) from the data folder into OneDrive. The protection in §40 must land **before** P6.5, P6.10 or any screen that chooses a folder.
+
+---
+
+## 39. The design, stage by stage
+
+### 39.1 The principle, and the options
+
+**The live database stays on each PC's own disk. The cloud folder carries only encrypted files that are written once and never changed, and no file in it has two writers.** A sync program handles such files well: there is nothing to lock and nothing to merge.
+
+| Option | For | Against |
+|---|---|---|
+| A. A host PC with live clients | One writer and one audit log. People can type at the same moment. It alone truly enforces roles, because a staff PC holds no data | Every PC must reach the host: one office network, or a VPN. One PC must stay on. About 60 tasks, and it rewrites state that assumes one person (one event target, one vault key, about 80 module-level variables). OneDrive would carry only backups |
+| **B. Hand-over through the cloud folder, one editor at a time** | Uses the owner's cloud folder. Works between an office and a home with no server and no network set-up. Changes no table. Reuses the backup and restore checks | One PC edits at a time. A PC that was out of touch can lose the minutes of work it typed (it is told, and the work is listed). Roles cannot be enforced against the owner of a PC that holds the data. About 58 tasks for stages 2 to 4 once the reviews' findings are counted, not the 38 first estimated |
+| C. Merging change logs from several PCs | The only way to type at the same moment through a cloud folder | It must translate ids across about 150 foreign keys with no `AUTOINCREMENT`, split a gapless audit chain, and put a trigger on every one of 77 tables. It can produce a record nobody typed. **Rejected** |
+
+**Chosen: a staged combination.** Stage 1 protects. Stage 2 is useful whichever way the practice goes. Stages 3 and 4 are option B. Option A stays as the one route to typing at the same moment (stage 7). The choice between B and A is made at the gate in §39.5, on two facts only the owner knows.
+
+### 39.2 The stages
+
+| Stage | What the practice gets | What a PC writes to the cloud folder | Size |
+|---|---|---|---|
+| **1 Protect** | A live database in a cloud folder is refused, with a checked way out. The first screen asks whether the practice already uses the app. A second PC no longer raises a false alarm about the audit log | Nothing. Each PC uses its own data folder, as today | 21 tasks (§50.1) |
+| **2 Snapshots** | The one working PC publishes a verified, encrypted copy of the practice to the cloud folder as it works. The real size and delay are measured. Every backup names the PC that made it | The working PC only: snapshots and stored documents, each written once | about 12 |
+| **Gate** | The owner's answers to two questions, a fortnight of clean checks on a second PC, and the cloud account confirmed (§39.5) | | |
+| **3 Join and look** | Every approved PC opens the practice read-only: "data as of 10:42". A partner approves and removes PCs. The practice's key can be changed | Each PC: its own seat file and its own notes | about 24 |
+| **4 The pen** | **Ask to edit**: one PC at a time holds the pen and changes things | Each PC: its own claims | about 22 |
+| **5 Mac** | A signed Mac build. It can be done at any time after stage 1 | | about 8 |
+| **6 Optional** | Readers' time entries and notes sent as requests that the editing PC applies | Each PC: its own requests | about 10 |
+| **7 Instead of 3, 4 and 6** | A host PC with live clients: people type at the same moment | The host: backups only | about 60 |
+
+Stages 1 to 5 come to about 87 tasks. That is no smaller than stage 1, the host and the Mac build together (about 89). The cloud-folder route is chosen for where it works, not because it is less to build.
+
+### 39.3 The shared folder (*proposed*, stages 2 to 4)
+
+`<cloud>/AETERNA CRM shared <key fingerprint>/`. Everything in it is encrypted under a key derived from the database key, so the cloud provider holds nothing it can read, not even who is working when.
+
+| Path | Written by | Rule |
+|---|---|---|
+| `snapshots/<generation>-<digest>-<pc>.aeterna` | The editing PC | Written once. Today's backup file, plus a first block any version can read: generation, the parent's digest, schema, the publishing PC, `final`, and that PC's signature |
+| `documents/ab/<name>` | The editing PC | Written once: the existing store of encrypted documents (`src/main/backup/store.ts:29`). **Never deleted automatically** |
+| `devices/<pc>-<n>.json` | An approving PC | Written once: a partner's approval or removal of a PC, signed |
+| `seats/<pc>.json` | That PC only | Rewritten by its one owner, through a temporary name: app version, a heartbeat counter, the newest snapshot that has fully arrived, the counters it has seen from the other PCs |
+| `pen/<generation>-claim-<pc>.json` | That PC only | Written once, signed |
+| `notes/<pc>/<n>.json` | That PC only | Written once, signed: what a reader did that the practice's audit log should hold (§44) |
+
+Never in the cloud folder: a live `aeterna.db`, `-wal`, `-shm`, `database-key.json`, `audit-key.json`, the lease, licence files, device keys.
+
+Each PC keeps a small local file, `sharing.json`, that a partner creates when the PC joins. Without it no code path differs from today's.
+
+### 39.4 The rules that make it safe (added after the reviews)
+
+1. **A snapshot has arrived only when all of it has.** A PC treats a snapshot as arrived when its database passes the restore checks **and every document it lists is present and decrypts**. A PC may take the pen only from a snapshot that has fully arrived. Until then it shows "Waiting for 14 documents from the practice's folder".
+2. **A snapshot's document list comes from the database, not from the PC's folder.** It is built from the `documents` table and the parent snapshot's list. *Current:* a backup lists the files it finds on that PC (`src/main/backup/create.ts:243`) and a tidy removes stored documents no backup lists after a day (`src/main/backup/maintain.ts:59-65`), so a PC that never received some documents would delete them for everyone. In the shared folder nothing removes a stored document automatically.
+3. **"Newest" is decided by headers, and an unreadable newer file blocks.** A file whose name shows a newer generation but which this PC cannot read (a placeholder not downloaded, an iCloud stub, a newer version's schema, damage) stops this PC taking the pen and is shown: "A newer copy exists that this PC can't read yet", with the reason.
+4. **Every snapshot is signed by the PC that published it**, and each PC accepts snapshots only from PCs a partner has approved (§42). Snapshot keys derived from the database key cannot do this: every PC holds that key (`src/main/backup/crypto.ts:56-68`).
+5. **Each PC remembers the newest generation and audit head it has accepted**, in a local file. A folder that has gone back to an older snapshot is refused: "This PC has seen newer data than the folder now holds." A PC that has just joined cannot know, which is a stated limit.
+6. **A cloned PC is caught.** Every name and parent reference carries a digest of the content. If the folder shows a higher counter for this PC's id than the PC itself remembers, the PC was cloned or restored from an image: it takes a new id, becomes a reader and asks a partner to approve it again.
+7. **Taking the pen.** A PC writes a claim, then waits until every seat that is alive has shown it has seen the claim. Two claims that cross are both seen by both PCs before either edits; the lower PC id wins and the other withdraws. A claim that no live seat answers within two minutes proceeds, and rule 9 bounds the damage.
+8. **In touch, or working alone.** A PC is *in touch* while another seat shows its recent heartbeat. After a start, a wake from sleep or ten minutes without that, editing waits two minutes, and for the folder to be quiet for one minute, so that a laptop that was away sees what arrived while it was away before it edits. After that it may edit under an amber banner: "No other PC has been heard from since 09:12. If someone else has edited since, the work typed here will have to be typed again."
+9. **A superseded PC loses alone.** A PC that finds the practice has moved on without it (a newer snapshot that does not descend from its own) goes read-only **by itself**. The other PCs are never frozen. Its unpublished work is set aside and listed from its own audit entries for retyping. Nothing is merged, with the one exception in §45.
+10. **Publishing.** The editing PC publishes on a timer while there are changes (ten minutes *proposed*; stage 2 measures what the database's size allows), at the last sign-out, and at once after anything the outside world keeps (§45). Quitting shows "Publishing. Keep this PC on and connected" until the snapshot is written and, for up to a minute, until another seat has seen it.
+11. **A silent holder.** A partner or a manager may take the pen from a PC that has shown no heartbeat for 15 minutes. The app says honestly that it cannot tell whether that PC is off or this PC's own sync is down. If the old holder was only offline, rule 9 applies to it when it returns.
+
+### 39.5 The gate before stage 3, and the honest size
+
+Stages 3 and 4 do not start until all three of these are recorded in `06_Plan.md`:
+
+1. **The owner's answer to two questions.** *Must two people ever change things at the same moment?* and *Are the PCs in one office, or in different places?* If two people must type at once, the practice goes from stage 2 to stage 7 (the host), and stages 3, 4 and 6 are not built. If the PCs are in different places and one editor at a time is enough, stages 3 and 4 are the right route: a host would need a VPN.
+2. **A fortnight of clean checks on a second PC.** A person on a second PC tests the newest snapshot each week with the existing trial restore, which changes nothing (`src/main/backup/restore.ts`, *test*). The working PC's own nightly check reads the header and the database only. It cannot be the gate, because it reads its own local file and would pass with OneDrive paused or full.
+3. **The cloud account confirmed** as one the practice may keep client data in (§43.3).
+
+If stage 4 is built and a PC is superseded more than about once a month in real use, that is the signal to move to the host.
+
+---
+
+## 40. What is built first to protect data (stage 1)
+
+Stage 1 adds no shared file and no new holder of the key. It has four parts: recognise the folders, stop before opening one, offer a checked way out, and fix two defects that a second PC meets today.
+
+### 40.1 Recognising a folder kept by a sync program (*proposed*)
+
+`syncFolderOf(path)` in `src/main/app/sync-folders.ts` names the program that keeps a folder, or returns nothing. It compares real paths (links resolved, from the deepest part of the path that exists, so a folder not yet created is still judged), ignoring case on Windows and macOS.
+
+| Program | Recognised by what it reports | Recognised by name |
+|---|---|---|
+| OneDrive (Windows) | The `OneDrive`, `OneDriveCommercial` and `OneDriveConsumer` environment variables. For a path that is not the standard data folder, also the sync roots OneDrive registers in the registry, which is how a SharePoint or Teams library synced outside the OneDrive folder is found | `OneDrive` and `OneDrive - <name>` under the home folder |
+| OneDrive, Dropbox, Google Drive, Box (macOS) | | `~/Library/CloudStorage/<Program>-<account>` |
+| iCloud Drive | | `~/Library/Mobile Documents` on a Mac; `iCloudDrive` under the home folder on Windows. On a Mac, `~/Desktop` and `~/Documents` are always treated as iCloud folders, because the app cannot cheaply tell whether "Desktop & Documents Folders" is switched on |
+| Dropbox | The roots in Dropbox's own `info.json` | `Dropbox` under the home folder |
+| Google Drive (Windows) | | A drive that holds `My Drive`; `My Drive` under the home folder |
+
+Limits, stated plainly. A folder kept by a program not in this table (Nextcloud, Synology Drive, pCloud) is not recognised. A renamed folder is recognised only if its program reports it. The registry read and the SharePoint case are from Windows knowledge and are not checked here; the Installer pass in P9.10 proves or corrects them. The guide must say "any folder a sync program keeps", not a list of names.
+
+### 40.2 Refusing to choose one
+
+Every screen that will choose a folder for the live database (P6.5, P6.10, the first-run screen's later choices) calls `syncFolderOf` and refuses such a folder, saying why and offering it for backups instead. None of those screens exists yet, so this is a rule recorded now and applied when they are built.
+
+### 40.3 The stop at start-up (*proposed*)
+
+The check runs first in start-up step 2, before any folder, log or lease is created (`src/main/index.ts:121-149`). **If the check itself fails for any reason, start-up carries on as today** and the failure is logged: a fault in the guard must never stop a healthy PC.
+
+| What start-up finds | What it does | What the person sees |
+|---|---|---|
+| The standard data folder, reached without a link, not in a sync folder | Carries on. The only new work is one path look-up; no program is run and the registry is not read | Nothing new |
+| The standard data folder inside a recognised sync folder, with no link and no sign of a second PC | Carries on | A warning at each start: "This PC's data folder is inside OneDrive. Keep AETERNA CRM to this one PC until it is moved." |
+| The same, with a sign of a second PC: a lease naming another PC, a key file this PC cannot read, a conflict copy of the database | Stops | As the last two rows |
+| The data folder is a link into a sync folder | Stops | "AETERNA CRM's data folder on this PC is a link into OneDrive (`<folder>`). Two PCs using it would damage the practice's data." **Copy it to this PC**, **Use this PC's own folder**, **Quit** |
+| The pointer names a sync folder that holds no database | Stops. Nothing is created there | "The data folder is set to `<folder>`, which OneDrive keeps. AETERNA CRM does not keep its working data in a synced folder." **Use this PC's own folder**, **Quit** |
+| The pointer names a sync folder that holds a practice | Stops. Nothing is changed there | The same, with the PC and time of the last use if a lease shows them. **Copy it to this PC**, **Use this PC's own folder**, **Quit** |
+
+**Use this PC's own folder** renames the pointer to `data-location.json.set-aside-<stamp>` and restarts. For a link, it removes the link itself with a call that cannot remove a folder holding files, never what the link points at. The PC then opens its own folder: an existing practice if one is there, or the first-run screen (§41). The cloud folder is left exactly as it was. **Quit** changes nothing.
+
+Every stop therefore has a way to a working app on this PC, and none of them touches the practice's data. When the stopped folder is not the standard one, the start-up log is written to the standard folder so the error window can point to it.
+
+**A link higher up the path** (the whole `AppData` folder, or the profile) is not the app's to remove. That stop offers **Quit** and the steps to undo the link by hand.
+
+**The waiver.** Support can write `sync-guard-waiver.json` in `<appData>/AETERNA CRM support/` naming one PC, one folder and an end date at most 30 days ahead. Under it the stop becomes a red notice at every start. It never applies when there is a sign of a second PC. It exists so that a wrong match, or a fault in the guard, can be lived with for days without a new installer on every PC. The stop's own message does not mention it.
+
+### 40.4 Bringing the practice onto this PC: a checked copy, never a move (*proposed*)
+
+The first draft moved the data and renamed the old database. The reviews showed that the rename would sync to the other PC and take its database away, and that an older version there would then start an empty practice in the shared folder. **The app therefore never renames, changes or deletes anything in the cloud folder.** It adds one file there, a plain note.
+
+| Step | Rule |
+|---|---|
+| Offered only when | This PC can read the folder's key file (so the copy can be checked, and the PC that last used the practice is the one that copies it); no lease shows another PC inside the last 3 minutes; no note shows that another PC has already copied the practice; no restore is waiting in that folder. Otherwise the message says which of these it is and what to do |
+| Copy | To a new, empty folder beside the standard one, `<appData>/AETERNA CRM data` (*proposed*), never one inside a sync folder: `aeterna.db`, its `-wal` if there is one (never `-shm`), `database-key.json`, `audit-key.json`, `licence-state.json`, `documents/` and `backups/`. Logs, the lease, set-aside files and a staged restore are left behind and listed |
+| Each file | Read twice; if the two readings differ, the sync program is still writing it, and the copy stops: "OneDrive is still changing `<file>`. Wait until it shows 'Up to date', then try again." A file that cannot be read (a placeholder, and the PC offline) stops it the same way |
+| Check | The copied database is opened with the key and must pass SQLite's full integrity check and foreign-key check; the audit head it records must be its newest audit entry; its schema must not be newer than this version |
+| Conflict copies | If the sync program has kept more than one copy of the database (`aeterna-<PC>.db` and the like), each one that passes the checks is offered by name with the time of its last change, and the person chooses. The others are kept beside the copy, untouched |
+| Confirm | "412 clients; last change 15/11/2026 at 17:02. Use this copy on this PC?" **Use it** or **Leave everything as it was** (the example figures are invented) |
+| Then, and only then | The pointer is written in one rename and the app restarts. A note is added to the cloud folder: "This practice was copied to `<PC>` on `<date>`. That copy is the working one." The next start records the copy in the audit log |
+| If any step fails | The new folder is removed, the pointer is as it was, and the cloud folder has had nothing added, changed or removed |
+
+A second PC whose pointer names the same cloud folder is stopped by its own guard, reads the note and is told where the practice went: "Make a backup on `<PC>`, then choose *Use this PC's own folder* here and bring the practice in from that backup."
+
+**Limits.** An older version on another PC does not have the guard and will keep opening the cloud copy; nothing in this version can stop an older one. The message says: "Do this when AETERNA CRM is closed on every other PC, and update those PCs before they are used again. Changes made there after this copy will not be in it." The old folder stays in the cloud with a full copy of the practice until a partner deletes it; the message and the guide say so.
+
+### 40.5 The audit log after a restore on another PC (*current* defect, fixed in stage 1)
+
+Restoring a backup on a second PC is offered today ("Moving to a new PC?", `src/renderer/src/components/recovery/RestoreOffer.tsx:17-19`). The restore never touches `audit-key.json` (nothing under `src/main/backup/` names it), so the new PC checks the practice's audit log with its own key and reports "Audit entry *n* was changed outside the app" for entries nobody changed (`src/main/access/audit-key.ts:142-157`; `src/main/access/audit.ts:338-339`). A scratch test of the audit module reproduced it. §44 gives the fix, and it lands before the first-run screen makes this path its first choice.
+
+### 40.6 Backups in a cloud folder (safe today, with two rules)
+
+Backups are encrypted, written under a temporary name and renamed, never changed afterwards, and checked on restore (`src/main/backup/create.ts:258-281`). A backup folder inside OneDrive is therefore safe today.
+
+- **Each PC has its own backup folder.** Two PCs that hold the same practice and back up into one folder mix two histories under one name, because a backup does not yet say which PC made it. Stage 2 adds the PC's name to the file and the list. Until then the guide says: one backup folder per PC.
+- **No tidying in a sync folder** (P9.9). The tidy that removes stored documents no backup lists could remove ones that another PC's backup, not yet arrived, still needs. In a recognised sync folder the tidy leaves them, and says so. The folder grows a little.
+
+A restore reads every file, so a backup folder set to "online-only" needs the PC to be online; a file that cannot be fetched is reported by the existing checks as not in the folder.
+
+### 40.7 The network-share lease is a separate job
+
+OD-25's shared folder is a real network share, one PC at a time. Before P6.5 lets anyone choose one, the lease must name a PC by an id kept on that PC, not its computer name; judge silence by a counter watched on its own clock; and make a PC that loses the lease go read-only. The key file must also sit outside a network root, which OD-26 (a) requires and `src/main/app/paths.ts:157` does not yet do. These are P6.2b to P6.2d (*proposed*). They are not part of stage 1, because the guard already keeps a sync folder out altogether and the lease runs on every start, so changing it is not a protective step.
+
+---
+
+## 41. The first-run order
+
+Shown only while nobody can sign in and no firm has been saved: **"Does your practice already use AETERNA CRM?"**
+
+| Choice | What happens | Stage |
+|---|---|---|
+| **Yes: bring it onto this PC from a backup** | The existing restore dialog (`RestoreDialog mode="setup"`): choose the backup file, type the recovery key if this PC's key does not open it, restore and restart, sign in. The line under it reads: "For replacing a PC, or for a second PC that only needs to look. Work done on this PC afterwards stays on this PC. It does not go back to the other one." | 1 |
+| **No: set up a new practice** | The wizard as today, from Firm details | 1 |
+| *Bring data in from the master workbook* | A line, not a button: "That is step 6 of setting up a new practice." An import needs a partner's session, so it cannot come first | 1 |
+| Yes: from the practice's shared folder | Choose the cloud folder, type the recovery key, ask a partner to approve this PC (§42) | 3. **Absent until then, not shown disabled** |
+| Yes: from a network share | P6.10, after P6.3 to P6.5 and §40.7, one PC at a time | Later. Absent until then |
+
+- A PC that already holds a practice never sees the question (`src/renderer/src/App.tsx:84`). Once the firm is saved, or after a restart part-way through the wizard, it does not return.
+- Start-up still makes an empty database and key in the standard folder before the question (`src/main/index.ts:158-189`). A restore keeps them as its safety copy and never merges them.
+- P6.6's step 0, "Where the data lives", follows the *new practice* choice. It no longer comes before the question.
+- The question is not a wizard step, so the step list, "Step n of 7" and the resume rule are untouched.
+
+---
+
+## 42. Keys and joining a PC, including a Mac
+
+### 42.1 What each PC holds
+
+| Thing | Where it lives | Does it travel? |
+|---|---|---|
+| The database key | `database-key.json` in the PC's own data folder, wrapped by Windows DPAPI or the Mac Keychain for one account on one PC (`src/main/app/key-store.ts`) (*current*) | Never as a file. A partner types it once on each PC from the recovery sheet. **No key file is ever written to the cloud folder**, and no backup or snapshot holds the key |
+| The recovery sheet | Paper, locked away | Whoever holds it can read every backup and snapshot of that key |
+| The vault passphrase | People's heads; never stored (`src/main/references/vault.ts`) (*current*) | Typed where the vault is opened: on the editing PC only, from stage 3 |
+| The audit key | `audit-key.json`, sealed for one PC (*current*) | Never. Each PC keys the entries it writes (§44) |
+| The PC's own key pair (*proposed*, stage 3) | Made on that PC, sealed by its key store. One half signs what the PC publishes; the other half receives what a partner sends it | The public halves, inside the approval files |
+| The outside key (*proposed*, stage 3) | On editing PCs only | Given at approval, wrapped for that one PC |
+| The licence state | Sealed to one machine (*current*) | Never (§46) |
+
+Because every PC's live data folder is local, OD-26 (a) holds for the cloud-folder design with nothing to build: each PC's key file is in its own folder.
+
+### 42.2 Bringing a second PC in at stage 1
+
+By backup and restore, with the recovery sheet, as today. The second PC then holds its own copy, which changes only on that PC. This is the honest meaning of stage 1 for a second PC, and the first-run screen says it.
+
+### 42.3 Joining from stage 3 (*proposed*)
+
+1. Install, and choose *Yes: from the practice's shared folder*.
+2. Choose the cloud folder. A partner types the recovery key. That lets the PC read the snapshots.
+3. The PC makes its own key pair and shows a short code.
+4. On a PC that is already approved, a partner opens Settings → PCs → *Approve a PC*, types the code after entering their password again, and chooses **can look** or **can edit**. The approval is a signed file in the folder. A PC that can edit is also given the outside key.
+5. The new PC checks the approval back to the practice's first PC, brings in the newest snapshot that has fully arrived, and the person signs in with their own username and password.
+
+The recovery key alone lets a PC *read*: nothing can prevent that for someone who holds the sheet and can reach the folder. Approval decides whose snapshots and claims the other PCs *believe*. A PC that only looks never holds the pen: **staff PCs are approved as "can look"**.
+
+**Removing a PC** (a leaver, a sold PC, a lost laptop) is a partner's action on an approved PC. That PC's later files are ignored by every PC. What it already holds cannot be taken back by any design. To stop it reading what comes later, the practice takes away its access to the cloud folder and, where the PC or the sheet may be in the wrong hands, uses **Change the practice's key**: a new key, a new recovery sheet and a new shared folder, and every PC joins again. The code has no such routine today. It ships with stage 3 (OD-91), because without it "remove a PC" would be a promise the app cannot keep.
+
+**A copy goes stale.** A PC that has not heard from the practice's folder for 14 days (*proposed*) opens only to say so, until it has. This limits how long a disabled account stays usable on a PC that has stopped syncing. It is a rule of the app, and §43.2 applies to it.
+
+### 42.4 A Mac (stage 5)
+
+- The Mac build is configured, not built (`electron-builder.yml:109-129`); the workflow's Mac job is switched off; the database module is native and built per processor.
+- The Keychain ties what it wraps to the app's signature. An unsigned build is signed afresh each time it is built, so after an update the Keychain may ask for the Mac's password or refuse, and the recovery sheet would be needed again. **A signed and notarised build with the owner's Apple Developer ID is a condition of stage 5.** This is from Apple's documentation and is not tested here.
+- The standard data folder, `~/Library/Application Support/AETERNA CRM`, is not synced by iCloud. `~/Desktop` and `~/Documents` are refused for a live database (§40.1).
+- "Optimise Mac Storage" replaces files with stubs. The app must treat a stub as "not arrived yet" and ask the person to keep the practice's folder downloaded.
+- OneDrive on a Mac lives under `~/Library/CloudStorage` and behaves like OneDrive on Windows. **Where Windows and Mac are mixed, OneDrive is the folder to use.**
+- Small things: the unlock message says "Windows account" (`src/main/db/key-file.ts:125`); stored documents' names must be valid on both systems.
+
+---
+
+## 43. Roles, and what they can honestly promise
+
+### 43.1 What a role means in each arrangement
+
+| Arrangement | Who may change things | How far the role holds |
+|---|---|---|
+| Today: one PC | Whoever is signed in, by role and client scope, checked in each service (`src/main/access/policy.ts`) (*current*) | Against people using the app. The key file is readable by anyone signed in to that Windows account (`docs/ADMIN-GUIDE.md` §8) |
+| Stage 3: a PC that looks | Nobody on that PC. Every write channel is refused except a short named list (signing in and out, and the channels that join and refresh) | The same, on a PC that now holds a full copy of the practice |
+| Stage 4: the PC holding the pen | Whoever is signed in there, by role | The same |
+| Stage 7: a host | Each person, from their own PC, by role | **Truly enforced.** A staff PC holds no data and no key; the host decides every request |
+
+### 43.2 What the app cannot promise on a PC that holds the data
+
+The database key on a PC is wrapped for the Windows or Mac account, not for the app. A person who owns that account can unwrap it and open the database with other tools. On their own PC a member of staff could therefore read every client, colleagues' password hashes and second-factor secrets, and the vault's contents in a form they could try passphrases against. This is true of today's single PC as well; several PCs give more people such a PC.
+
+The design does what it can:
+
+- **The practice's outside keys never reach a PC that only looks.** HMRC's client secret and refresh tokens, the Companies House key and the email passwords are sealed today under a key derived from the database key (`src/main/integrations/hmrc/connections.ts:54`), so every PC with the database could act as the practice at HMRC. From stage 3 they are sealed under a second key that only editing PCs hold (§42.1). A PC that looks shows "Connected on the editing PC". This matters for HMRC's terms, which ask for access by role (§25.3).
+- **Staff PCs never hold the pen** (§42.3).
+- **Vault reveals are refused on a PC that looks.** Otherwise the record of who revealed what would be lost at the next refresh.
+- **The screens and the guide say it.** The first-run screen, Settings → PCs and `ADMIN-GUIDE.md` say that a PC which holds the practice's data is as trusted as the person who owns it, and that a practice which cannot accept that needs the host.
+
+The reader's gate is its own list. The licence's read-only gate cannot be reused: it lets 64 write channels through (`allowWhenReadOnly`), among them `people.remove`, `vault.changePassphrase` and `vault.reveal`, and a change made through one on a PC that looks would be silently undone by the next snapshot. A test names every write channel and pins the list.
+
+### 43.3 The cloud provider and the firm's duties
+
+The draft privacy notice says "Everything stays on the firm's own computer" (`docs/legal/PRIVACY-NOTICE.md:9`). That stops being true the day a backup folder is put in OneDrive, which is possible today.
+
+- The provider then holds the firm's client data, encrypted. It is the firm's processor, and the firm needs an account with a data-processing agreement: a business account. A personal OneDrive, a consumer iCloud account or an account that belongs to a member of staff should not hold client data until the firm's adviser has confirmed it. **This needs a solicitor's confirmation; it is not legal advice.**
+- Snapshots are written once, so an erased client stays in older snapshots, in safety copies and in the provider's version history and recycle bin. Stage 2 adds a retention rule: the editing PC, and only it, removes snapshots older than the period the practice sets, never the newest three, and the guide tells the firm to set the provider's own retention to match.
+- P9.2 rewrites the notice and `ADMIN-GUIDE.md` §8 and §10 accordingly.
+
+---
+
+## 44. The audit log
+
+### 44.1 Today (*current*)
+
+The audit log is one chain: ids with no gap, each entry's hash over the one before, the head kept in `app_meta` (`src/main/access/audit.ts:235-264`). From a switch-over entry on, each hash is keyed with the audit key, which is sealed for one PC and never in the database (OD-12; `src/main/access/audit-key.ts`). A backup's header records the audit head, and a restore checks it (`src/main/backup/file.ts:88-94`).
+
+### 44.2 Stage 1: a new stretch after a restore from another PC (*proposed*)
+
+The log becomes a chain of **stretches**, each keyed by the PC that wrote it.
+
+- When a restore brings in a database from another installation (the restore changed the database key, `src/main/backup/restore.ts:520`), the old `audit-key.json` is set aside beside the safety copy it belongs to, and the next start makes a new audit key and records a new switch-over entry: "The audit log is keyed on this PC from this entry on."
+- The check then verifies every link in the whole chain, the content of every entry written before any key, and the content of every entry in this PC's own stretch. The entries of the earlier stretch were checked against the backup's audit head when the backup was restored. They cannot be rechecked on this PC, and the check says so rather than calling them changed.
+- A PC that has never restored from another PC takes exactly today's path. Its existing tests pass unedited.
+
+**What the person sees:** one notice at the start after the restore: "The audit log was keyed on another PC up to entry 1,204. From entry 1,205 it is keyed on this PC." The Security tile still says the log is in order. From then on that means "in order from the restore on, and linked without a gap before it".
+
+**Limit.** Someone who can stage a restore on the PC itself, with the database key, can replace history; the screen then shows a stretch "keyed on another PC" where a PC that never restored would expect none. That is visible, but it is weaker than "changed". OD-12 never protected against a person with full control of the PC's files.
+
+Leaving the log unkeyed after such a restore would be a smaller change. It was rejected: every practice that changes PC would lose the keyed log for good.
+
+### 44.3 Stages 3 and 4 (*proposed*)
+
+- **There is no shared audit key.** The first draft sealed one under the database key; every PC holds that key, so it would prove nothing.
+- At each hand-over of the pen, the new holder starts a stretch under its own audit key. Each PC checks the links of the whole chain and the content of its own stretches, and shows the others as "written on `<PC>`; checked there".
+- A signed snapshot ties the audit head to the PC that published it, and a PC accepts a snapshot only if the head it last accepted is still in the chain. Together these let any PC see that nothing it has already seen was removed or reordered, without holding another PC's key.
+- **A PC that looks writes no audit entries of the practice's.** What it does that the practice should be able to see later (signing in and out, failed sign-ins, exports and prints) goes into signed notes that the editing PC records in the one audit log at its next publish, as "on `<PC>`: …". Until then they exist only on that PC and in its notes. A PC that never syncs never reports, which is a stated limit.
+
+---
+
+## 45. Things that happen once
+
+Some things must be done by one PC only, or are kept by the outside world and cannot be undone by choosing another snapshot.
+
+| Thing | Today (*current*) | Rule from stage 3 (*proposed*) |
+|---|---|---|
+| The fifteen background jobs | All start on every PC that opens the app (`src/main/index.ts:255-258`) | Only the PC holding the pen starts them. A PC that looks starts none |
+| HMRC's refresh token | Single use: spending it issues a new one and kills the old (`src/main/integrations/hmrc/oauth/refresh.ts:5-7`) | Only the editing PC holds it (§43.2). It publishes at once after each rotation. After a forced take-over the connection is marked *check first*: one refresh is tried, and if HMRC refuses it, a partner connects again |
+| A VAT return sent to HMRC | Start-up marks a return left `sending` as `unknown` and never re-posts it (`src/main/integrations/hmrc/vat-return.ts:267`) | Publish at once after each submission. After a take-over, the sync fetches HMRC's obligations before anyone is asked to file |
+| Invoice and credit-note numbers; client codes | The later of the setting and the highest used, plus one (`src/main/records/work/settings.ts:164-172`) | Publish at once after each issue. After a forced take-over the new holder skips 100 numbers and records the gap, so a number the old holder gave a client while out of touch is never given twice |
+| Email | Sent only when a person sends it | Publish at once after each send |
+| Filing, sending and invoicing after a forced take-over | | Held until the old holder's seat shows it has seen the take-over, or a partner removes that PC (§42.3) |
+| The recovery sheet, the vault passphrase, the licence key, the HMRC connection, the first-run wizard, the workbook import | Once per installation | Once per practice, on the editing PC. A joining PC never runs the wizard |
+| Schema migrations | Run when the database is opened | The editing PC runs them on the practice's data; a PC that looks runs them on its own copy (§47) |
+| Closing sessions the last run left open; idle sign-out | Ends every open session, whichever PC wrote it (`src/main/ipc/context.ts:110-112`; `src/main/auth/sessions.ts:138-152`) | Unchanged in effect: a PC's sessions are in its own copy, and the holder's are ended when the pen moves |
+
+**The one thing that is carried across.** When a PC is superseded (§39.4 rule 9), its records of what the outside world already holds are brought into the practice's data, not listed for retyping: accepted VAT returns with HMRC's receipt, the submissions log, emails sent and invoices issued. They are matched by the client's code and HMRC's period key, and the invoice numbers fall inside the gap that was skipped. Anything that cannot be matched is listed for a partner. Everything else typed on the superseded PC is listed for retyping.
+
+Sending email and filing with HMRC need the PC to be in touch with the folder (they need the internet in any case). An invoice can be issued out of touch.
+
+---
+
+## 46. The licence
+
+*Current.* The licence state is kept in four sealed copies, and the seal is keyed from the machine's id (`src/main/licence/store.ts:51-63`). On another PC the copy in the database fails its seal and is ignored; keys count wherever they are found, each by its signature; a key bound to one machine is refused elsewhere (`src/main/licence/service.ts:348`); a PC's trial starts from its own valid copies, so each new PC would start a trial of its own (`src/main/licence/store.ts:110-137`).
+
+| Point | Decision (*proposed*) |
+|---|---|
+| Stage 1 | Nothing changes. A second PC restored from a backup behaves as today |
+| Licence keys | A shared practice needs a key that is not bound to one machine, or one per PC. Keys in the database travel in the snapshot and are checked by signature on each PC |
+| The licence state row | Never travels: it is left out of every snapshot, so no PC sees another's as tampered |
+| The trial | Its start travels in the snapshot's header, and each PC takes the earlier of its own and the practice's. Adding a PC no longer restarts it |
+| A limit on the number of PCs per key | Not designed. It is the vendor's commercial decision |
+
+---
+
+## 47. Mixed versions
+
+Each release is a full installer (`src/shared/product.ts`), so PCs will run different versions for days.
+
+| Case | Rule | What the person sees |
+|---|---|---|
+| Stage 1: one PC has the guard and another has an older version | The older version opens a cloud folder as before. Nothing in the new version can stop it (§40.4) | The guide and the stop's message say: update every PC |
+| The shared folder's format is newer than this PC knows | The PC goes read-only | "Update AETERNA CRM on this PC to carry on" |
+| A snapshot's schema is newer than this PC's version | The PC cannot open it (`src/main/backup/database-copy.ts:78-85`, *current*). It stays on the newest snapshot it can read and cannot take the pen (§39.4 rule 3) | "This PC needs version 5.3 or later to see the practice's newest data. It is showing data as of 14/11/2026." (the example figures are invented) |
+| This PC's version is newer than the practice's schema | A PC that looks brings its own copy up to date; that copy is disposable | Nothing |
+| A newer PC wants the pen | Its next snapshot would have a schema the older PCs cannot read. Each seat says which schemas it can read; the pen is given when every live seat can, or when a partner confirms the others will be updated | "Two PCs have an older version and will stop seeing new data until they are updated: `<names>`." |
+
+Update the PCs that look first and the editing PC last.
+
+---
+
+## 48. Failure modes, and what the person sees
+
+Rows marked *1* are stage 1. The others are designed here and built with their stage.
+
+| # | Stage | What goes wrong | What the app does | What the person sees |
+|---|---|---|---|---|
+| 1 | 1 | The pointer names a cloud folder with no database | Stops; creates nothing there | The reason, with **Use this PC's own folder** and **Quit** |
+| 2 | 1 | The pointer names a cloud folder that holds the practice | Stops; changes nothing there | The reason, the last PC and time if known, with **Copy it to this PC**, **Use this PC's own folder**, **Quit** |
+| 3 | 1 | The data folder is a link into a cloud folder | Stops | As row 2; for a link higher up, **Quit** and the steps |
+| 4 | 1 | The standard folder is inside a sync folder with no link | Carries on; stops only on a sign of a second PC | A warning at each start |
+| 5 | 1 | The guard itself fails | Carries on as today; logs it | Nothing |
+| 6 | 1 | During the copy a file is still being synced, or cannot be fetched | Stops the copy; removes the new folder | "OneDrive is still changing `<file>`. Wait until it shows 'Up to date'." |
+| 7 | 1 | The copied database fails its checks | Stops; the cloud folder is as it was | "The copy of the database didn't pass its checks, so nothing was changed. Restore your latest backup on this PC, or contact support." |
+| 8 | 1 | Another PC has the folder open, or has already copied the practice | No copy is offered | Which PC, since when, and what to do there |
+| 9 | 1 | The sync program kept two copies of the database | Each good one is offered by name | A choice, with the time of each one's last change |
+| 10 | 1 | Another PC still runs an older version on the cloud copy | Nothing can be done from here (limit) | The warning before the copy; the note in the folder |
+| 11 | 1 | A practice is restored on a second PC | A new stretch of the audit log (§44.2) | One notice; no "changed outside the app" |
+| 12 | 1 | Two PCs back up into one cloud folder | The tidy leaves stored documents alone | "Left alone: this folder is kept by OneDrive." The guide: one folder per PC |
+| 13 | Today | The recovery sheet is lost | Unchanged: no backup or snapshot can be read without it | As today |
+| 14 | 2–4 | The sync is paused, or the cloud is full | Nothing this PC publishes is seen by anyone | "The practice's folder has confirmed nothing from this PC since 09:12." |
+| 15 | 3 | A snapshot has not fully arrived | The PC stays on the one before | "Waiting for 14 documents from the practice's folder" |
+| 16 | 3 | A newer snapshot cannot be read here | Blocks the pen on this PC | The reason: not downloaded, a newer version, or damaged |
+| 17 | 3 | The folder has gone back to older data | The PC refuses it | "This PC has seen newer data than the folder now holds." |
+| 18 | 3 | A PC was cloned or restored from an image | It becomes a reader under a new id | "This PC needs a partner's approval again." |
+| 19 | 3 | A file comes from a PC that is not approved | Ignored | A line in Settings → PCs |
+| 20 | 3 | Someone tries to change something on a PC that looks | Refused | "This PC is showing the practice's data as of 10:42. Changes are made on `<PC>`." |
+| 21 | 3 | Newer data is ready on a PC that looks | Brought in at a restart | "Newer data is ready. Refresh now" restarts the app, and the person signs in again |
+| 22 | 3 | The PC has been out of touch for 14 days | Opens only to say so | "This PC hasn't heard from the practice's folder since 01/11/2026." |
+| 23 | 3 | A laptop is lost, or someone leaves | A partner removes the PC; for a lost PC or sheet, changes the practice's key | Settings → PCs; the guide's incident steps |
+| 24 | 4 | Two PCs ask for the pen together | The lower id wins before either edits | "`<PC>` is editing now." |
+| 25 | 4 | The holder's lid is closed and a partner takes over | The laptop is superseded when it returns, alone | On the laptop: "The practice carried on without this PC at 14:05. These 6 changes were not included", with the list |
+| 26 | 4 | A PC edits while out of touch | Allowed, under the amber banner | The banner of §39.4 rule 8 |
+| 27 | 4 | A take-over, then HMRC | Filing is held; the connection is checked first | "Filing is held until `<PC>` has been heard from, or a partner removes it." |
+| 28 | 4 | The app is closed while publishing | Quitting waits | "Publishing. Keep this PC on and connected." |
+| 29 | 5 | iCloud has evicted the practice's files on a Mac | Treated as not arrived | "Waiting for iCloud to download the practice's folder." |
+
+---
+
+## 49. Decisions
+
+Decided on the owner's instruction of 15 November 2026 ("use your best judgement"), each as recommended. OD-81 is the next free number (`06_Plan.md` ends at OD-80).
+
+| Id | Decided | Replaces or changes | Owner may want to overturn |
+|---|---|---|---|
+| OD-81 | The staged design of §39: protect, snapshots, the gate, then join and look, the pen, the Mac build | `01_PRD.md` §7 "Cloud storage or sync of any kind" is reworded: no cloud service of the app's own; a synced folder may hold backups and snapshots, never a live database | |
+| OD-82 | A live database is refused in a folder a sync program keeps: the stop of §40.3, a checked copy and never a move (§40.4), the standard folder stopped only for a link or a sign of a second PC, and a 30-day waiver that support writes | Narrows OD-25: a shared folder is a real network share, one PC at a time | The waiver, yes: drop it and a wrong match needs a new installer |
+| OD-83 | Through a cloud folder, one PC at a time edits. Nothing is merged, except the records of §45 that the outside world already holds | `01_PRD.md` §7 "multi-PC shared database" becomes "several PCs, one editor at a time" | **Yes.** If two people must type at the same moment, go from stage 2 to stage 7. His answer is the gate before stage 3 |
+| OD-84 | Typing at the same moment means a host PC: later, optional, never a merge | Would reverse `01_PRD.md` §7 "server mode" | **Yes** |
+| OD-85 | Each PC is given the database key once, from the recovery sheet, by a partner. No key file is ever in the cloud folder. From stage 3 a PC also needs a partner's approval, and only editing PCs hold the outside key | OD-26 (a) stands and now covers cloud folders. The first draft's "joining by approval" moves from stage 6 to stage 3 | Yes: a partner types the sheet on each PC |
+| OD-86 | The audit log is keyed per PC, in stretches; snapshots are signed by the PC that published them; there is no shared audit key. A restore from another PC starts a new stretch, in stage 1 | Refines OD-12: "keyed by the PC that wrote the entry". Replaces the first draft's shared key | Yes |
+| OD-87 | A shared practice needs a licence key not bound to one machine. The licence state never travels; the trial's start does, earliest wins. No limit on PCs per key is designed | 07 §15.3 item 6 | Yes: it is the vendor's commercial decision |
+| OD-88 | The cloud folder must be on a business account with a data-processing agreement, confirmed by the firm's adviser. OneDrive is the folder to use where Windows and Mac are mixed. The Mac build needs the owner's Apple Developer ID | `01_PRD.md` §7 "macOS release", at stage 5 | Yes |
+| OD-89 | The first-run order of §41 | 07 §15.5: step 0 follows the question | |
+| OD-90 | Stage 1 is built now, as a third exception in `CLAUDE.md`. The guard, the copy and the audit fix stop data loss in an app that is already in use, on the ground OD-29 (a) used; the first screen is the owner's own request. Later stages wait for P1.5 and P2.53 | `CLAUDE.md`, *Core Workflow Constraints* | **Yes, and it needs his own yes first.** `CLAUDE.md` is the owner's rule file and says "forbidden". P9.1 does not start until he has confirmed the wording |
+| OD-91 | Stage 3 is not switched on without: approval of PCs, removing a PC, changing the practice's key, the 14-day rule, and the outside key kept off PCs that look | The first draft left revoking a PC to stage 6 | Yes: he may accept "take away the folder" as enough, and save about 8 tasks |
+| OD-92 | The privacy notice and the guide stop saying that everything stays on the firm's own computer, and say what a cloud provider then holds; a retention rule for snapshots | `docs/legal/PRIVACY-NOTICE.md` §2; `docs/ADMIN-GUIDE.md` §8, §10 | No, but a solicitor confirms the wording |
+
+**Owner actions** (*proposed*, after A9 in the *Build order*): **A10**, confirm OD-90's wording; **A11**, the Installer pass of P9.10 on two Windows PCs that share one OneDrive folder; **A12**, answer the two questions of §39.5 and confirm the cloud account; **A13**, an Apple Developer ID, before stage 5.
+
+---
+
+## 50. Tasks
+
+### 50.1 Stage 1 (Phase 9A, and P6.9 in Phase 6A)
+
+Two switches, `syncFolderGuard` and `firstRunChoice`, live in `src/shared/several-pcs.ts` (*proposed*). Both are off until P9.10. Every function takes its switch as a parameter, so tests cover both settings. Stage 1 has no migration, no new channel, no new dependency and no Electron change.
+
+Every task runs `npm run typecheck`, `npm run lint` and the tests it names; the full `npm test` and `npx electron-vite build` run in the *Full check* at each branch's merge (`CLAUDE.md`, the ruling of 10 November 2026).
+
+- [ ] **P9.1 Record the owner's request, OD-81 to OD-92 and Phase 9**
+  - Why: the owner's request of 15 Nov 2026; 07 §37–§52
+  - Files: `.cursorrules` (the one code file). Documents: `CLAUDE.md` (the third exception, naming P9.1 to P9.10 and P6.9a to P6.9h), `docs/06_Plan.md` (the OD table, Phase 9, the progress table, owner actions A10 to A13), `docs/01_PRD.md` (§7 reworded; GAP-22 "a live database in a sync folder is opened"; GAP-23 "a restore on another PC reports the audit log as changed"), `docs/GAP_ANALYSIS.md`, `docs/07_Onboarding_Corrections.md` (this part)
+  - Depends on: A10, the owner's own confirmation of OD-90's wording
+  - Acceptance: `git diff --name-only` shows only `docs/**`, `*.md` and `.cursorrules`; `CLAUDE.md` and `.cursorrules` name the same tasks; `grep -c "OD-9[0-2]\|OD-8[1-9]" docs/06_Plan.md` is at least 12
+  - Verify: `git diff --name-only`; `npm run typecheck`; `npm run lint`; a *Full check* at the merge, because `.cursorrules` changes
+  - Branch: `docs/several-pcs`
+  - Commit: `docs(plan): record the several-PC decisions and Phase 9`
+
+- [ ] **P9.2 Say what a cloud folder holds, in the privacy notice and the guide**
+  - Why: 07 §43.3; OD-92. A backup folder in OneDrive is possible today, so the notice is already wrong
+  - Files: `docs/legal/PRIVACY-NOTICE.md`, `docs/ADMIN-GUIDE.md` (§8, §10) — documents only
+  - Depends on: P9.1
+  - Acceptance: `grep -c "Everything stays on the firm's own computer" docs/legal/PRIVACY-NOTICE.md` is 0; the notice says that backups the firm puts in a cloud folder are held there encrypted, and that the provider is then the firm's processor; the guide says one backup folder per PC and that the working data never goes in a synced folder; `git diff --name-only` shows only `docs/**`
+  - Verify: `git diff --name-only`
+  - Branch: `docs/several-pcs`
+  - Commit: `docs(legal): say what a cloud backup folder holds`
+
+- [ ] **P9.3 Recognise a folder kept by a sync program**
+  - Why: 07 §40.1; GAP-22
+  - Files: `src/main/app/sync-folders.ts` (new), `src/shared/several-pcs.ts` (new), `tests/main/app/sync-folders.test.ts` (new)
+  - Depends on: P9.1
+  - Acceptance: `syncFolderOf(path, probe)` names the program for `C:\Users\a\OneDrive - Firm\x`; a path under each OneDrive environment root; a SharePoint library the probe's registry reader returns; `C:\Users\a\iCloudDrive\x`; a root from Dropbox's `info.json`; `G:\My Drive\x` when the probe finds `G:\My Drive`; `~/Library/Mobile Documents/x`, `~/Library/CloudStorage/OneDrive-Firm/x`, `~/Desktop/x` and `~/Documents/x` on a Mac; a link into any of them; and a path whose last two parts do not exist yet. It returns nothing for `C:\Users\a\AppData\Roaming\AETERNA CRM`, `/Users/a/Library/Application Support/AETERNA CRM`, `C:\Users\OneDriveFan\AppData\Roaming\AETERNA CRM`, `D:\Data\x` and a UNC path. Case is ignored on Windows and macOS. The registry reader is called only when asked for the deep check. With each probe function made to throw in turn, the result is "not recognised" with the error returned, never thrown. `grep -rn "sync-folders" src` shows only the file itself
+  - Verify: `npm test -- tests/main/app/sync-folders.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): recognise folders kept by a sync program`
+
+- [ ] **P9.4 Decide what start-up may do with the data folder**
+  - Why: 07 §40.3
+  - Files: `src/main/startup/sync-guard.ts` (new), `tests/main/startup-sync-guard.test.ts` (new)
+  - Depends on: P9.3
+  - Acceptance: `guardDataRoot(input, deps)` returns `proceed`, `warn` or `stop` with its reason and facts, one test per row of §40.3's table. With the switch off it returns `proceed` and calls no dependency. For the standard folder reached without a link it calls no registry reader. A sign of a second PC (a lease naming another PC, a key file the fake key store cannot open, a conflict copy's name, another PC's note) turns the warning into a stop. A waiver that names this PC and this folder, with an end date not past and no more than 30 days after the file was written, turns a stop into `warn` unless there is a sign of a second PC. With each dependency made to throw in turn the result is `proceed` and the error is in `problems`. The fake file system records no write
+  - Verify: `npm test -- tests/main/startup-sync-guard.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): decide whether start-up may open the data folder`
+
+- [ ] **P9.5 Copy a practice out of a cloud folder onto this PC, checked**
+  - Why: 07 §40.4
+  - Files: `src/main/app/copy-practice.ts` (new), `tests/main/app/copy-practice.test.ts` (new)
+  - Depends on: P9.3
+  - Acceptance: every row of §40.4's table has a test. The copy is refused, with the reason, when the key file cannot be opened here, a lease shows another PC inside 3 minutes, another PC's note is there, a restore is staged there, the target exists and is not empty, or the target is in a sync folder. A file whose two readings differ, or that cannot be read, stops the copy and names the file. The copied database must pass `integrity_check` and `foreign_key_check`, its audit head must be its newest audit row, and `schemaProblem` must be null. `finish()` writes the pointer by one rename, and only after the caller's confirmation. With each step made to fail in turn, the source folder's listing and file hashes are identical before and after, the pointer's text is unchanged and the target is gone. The record of file-system calls shows no rename, removal or write under the source except the one new note
+  - Verify: `npm test -- tests/main/app/copy-practice.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): copy a practice from a cloud folder to this PC, checked`
+
+- [ ] **P9.6 Stop at start-up before opening a data folder a sync program keeps**
+  - Why: 07 §40.3; GAP-22
+  - Files: `src/main/index.ts`, `src/main/startup/sync-guard.ts`, `tests/main/startup-sync-guard.test.ts`
+  - Depends on: P9.4
+  - Acceptance: `runSyncGuard(deps)` is the first call in step 2, before `ensureDataFolders`, with the question, the restart and the pointer functions passed in. With the switch off it returns at once and the smoke run passes unchanged. A stop with no database offers **Use this PC's own folder** and **Quit**; the first renames `data-location.json` to `data-location.json.set-aside-<stamp>` and asks for a restart; **Quit** changes nothing. For a link that is the data folder itself, **Use this PC's own folder** removes the link with a call that fails on a folder holding files. For a link higher up, only **Quit**. In every stop the fake file system shows nothing created in the stopped folder, and the start-up log is attached to the standard folder when that is not the stopped one. `warn` adds a start-up notice and proceeds. A throw anywhere inside `runSyncGuard` gives `proceed` and a log line. `AETERNA_SYNC_ROOTS`, ignored in an installed copy as `AETERNA_DATA_DIR` is, names extra sync roots for tests
+  - Verify: `npm test -- tests/main/startup-sync-guard.test.ts tests/main/app.test.ts`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): stop before opening a data folder kept by a sync program`
+
+- [ ] **P9.7 Offer the checked copy from the stop**
+  - Why: 07 §40.3, §40.4
+  - Files: `src/main/startup/sync-guard.ts`, `src/main/startup/wait-window.ts` (new), `tests/main/startup-sync-guard.test.ts`
+  - Depends on: P9.5, P9.6
+  - Acceptance: when the stopped folder holds a practice and P9.5's conditions hold, the question also offers **Copy it to this PC**. While the copy runs, a plain window with no script says "Copying the practice to this PC. Keep this PC on." The summary question names the clients and the time of the last change; **Use it** calls `finish()` and asks for a restart; **Leave everything as it was** removes the new folder. Each conflict copy that passes the checks is offered by name with the time of its last change. When the copy is refused, the message carries P9.5's reason. With the switch off, none of this is reachable
+  - Verify: `npm test -- tests/main/startup-sync-guard.test.ts`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): offer a checked copy when the data folder is in a cloud folder`
+
+- [ ] **P9.7a Record the copy in the audit log at the next start**
+  - Why: 07 §15.7 (moving the data folder is audited), §40.4
+  - Files: `src/main/index.ts`, `src/main/startup/sync-guard.ts`, `tests/main/startup-sync-guard.test.ts`
+  - Depends on: P9.7
+  - Acceptance: at the first start after a copy, once step 3 has opened the database, one `dataFolder.copied` entry by the system is recorded with from, to and when, and no secret; the copy's note is marked as recorded and a second start records nothing; a failure to record is logged and does not stop start-up; with no note, no query is run
+  - Verify: `npm test -- tests/main/startup-sync-guard.test.ts tests/main/audit.test.ts`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): record a copied data folder in the audit log`
+
+- [ ] **P9.8 Check an audit log whose earlier part was keyed on another PC**
+  - Why: 07 §40.5, §44.2; GAP-23; OD-86
+  - Files: `src/main/access/audit.ts`, `tests/main/audit.test.ts`
+  - Depends on: P9.1
+  - Acceptance: `useAuditKey` takes a flag "the entries before my switch-over were keyed elsewhere". With the flag unset, every existing test in `tests/main/audit.test.ts` passes unedited. With it set, on a chain keyed by key A to entry 5 and by key B from a switch-over at entry 6: `verifyAuditChain` is `ok` and reports entries 3 to 5 as keyed elsewhere; changing entry 7 gives `changed` at 7; removing entry 4 gives `missing_before`; breaking the link between 5 and 6 gives `reordered`; changing entry 2, written before any key, gives `changed` at 2. `startNewKeyedStretch` appends one switch-over entry even when the chain already holds one
+  - Verify: `npm test -- tests/main/audit.test.ts tests/main/audit-key.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-after-restore`
+  - Commit: `fix(audit): check a log whose earlier part was keyed on another PC`
+
+- [ ] **P9.8a Key the audit log afresh after a restore from another PC**
+  - Why: 07 §44.2; GAP-23. One unit with P9.8b
+  - Files: `src/main/access/audit-key.ts`, `src/main/backup/restore.ts`, `tests/main/audit-key.test.ts`
+  - Depends on: P9.8
+  - Acceptance: when a restore that changed the database key has been applied and its database has opened, `audit-key.json` is renamed to `audit-key.json.before-restore-<stamp>` and a marker is left; a restore that fails and is put back leaves `audit-key.json` untouched. With the marker, `startAuditKey` makes a new key, records a new switch-over, writes its id with the flag of P9.8, shows one notice and removes the marker. A restore that keeps the key leaves no marker and changes nothing. With no marker, every existing test in `tests/main/audit-key.test.ts` passes unedited. The reproduced case (PC A's database, PC B's key file, after a restore) verifies `ok`
+  - Verify: `npm test -- tests/main/audit-key.test.ts tests/main/audit.test.ts tests/main/backup`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-after-restore`
+  - Commit: `fix(audit): start a new keyed stretch after a restore from another PC`
+
+- [ ] **P9.8b Test the audit log through a whole restore on a second PC**
+  - Why: 07 §44.2. One unit with P9.8a, ticked together
+  - Files: `tests/main/backup/startup-and-system.test.ts`
+  - Depends on: P9.8a
+  - Acceptance: a practice with a keyed audit log is backed up under one fake key store; restored into a second data folder under another, with the key from the sheet; started; and `verifyAuditChain` is `ok` there, both before and after the second PC writes an entry
+  - Verify: `npm test -- tests/main/backup/startup-and-system.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-after-restore`
+  - Commit: `test(audit): cover the audit log through a restore on a second PC`
+
+- [ ] **P9.9 Leave stored documents alone in a backup folder a sync program keeps**
+  - Why: 07 §40.6
+  - Files: `src/main/backup/service.ts`, `tests/main/backup/engine.test.ts`
+  - Depends on: P9.3
+  - Acceptance: with the switch on and the backup folder inside a recognised sync folder, the tidy removes nothing and its result says the folder is kept by that program; in any other folder, and with the switch off, the existing tidy tests pass unedited
+  - Verify: `npm test -- tests/main/backup`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `fix(backup): leave stored documents alone in a synced backup folder`
+
+- [ ] **P6.9a Ask first whether the practice already uses the app**
+  - Why: the owner's request of 15 Nov 2026; 07 §41; OD-89
+  - Files: `src/renderer/src/screens/setup/FirstRunChoice.tsx` (new, visual only), `src/renderer/src/screens/setup/SetupWizard.tsx`, `e2e/smoke.mjs`
+  - Depends on: P9.3 (the switch file)
+  - Acceptance: with `firstRunChoice` on, `setupNeeded` true and no firm saved, the wizard's frame shows the question with the two choices and the workbook line, in §41's words; *No: set up a new practice* (`data-testid="first-run-new"`) shows Firm details; *Yes* opens the existing restore dialog; the choices for a shared folder and a network share are absent from the page; `RestoreOffer` and its `restore-offer` id stay. With the switch off the wizard renders exactly as today. `FirstRunChoice.tsx` calls no API. The smoke run waits for whichever of `first-run-new` and `setup-firm-name` appears first, so it passes with the switch either way
+  - Verify: `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `feat/first-run-order`
+  - Commit: `feat(setup): ask first whether the practice already uses the app`
+
+- [ ] **P6.9b Test the first-run question**
+  - Why: 07 §41. One unit with P6.9a
+  - Files: `tests/renderer/auth/first-run.test.tsx` (new)
+  - Depends on: P6.9a
+  - Acceptance: with a fake bridge: the question renders with the switch on and not with it off; *No* shows Firm details; *Yes* opens the restore dialog; the workbook line has no button; no question when a firm is saved or when `setupNeeded` is false; no element for a shared folder or a network share
+  - Verify: `npm test -- tests/renderer/auth/first-run.test.tsx tests/renderer/slots.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/first-run-order`
+  - Commit: `test(setup): cover the first-run question`
+
+- [ ] **P6.9c to P6.9g Choose "set up a new practice" in the screenshot scripts** (five tasks)
+  - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
+  - Files: three scripts a task: P6.9c `aml`, `analytics`, `auth`; P6.9d `backup`, `clients`, `comms`; P6.9e `compliance`, `import`, `insights`; P6.9f `integrations`, `licence`, `references`; P6.9g `release`, `work`
+  - Depends on: P6.9a
+  - Acceptance: each script waits for whichever of `first-run-new` and `setup-firm-name` appears first and clicks the first when it is there; `grep -L "first-run-new" tests/renderer/*/screenshots.mjs` prints nothing after P6.9g
+  - Verify: `npm run lint`; one script of each task run by hand
+  - Branch: `feat/first-run-order`
+  - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+
+- [ ] **P6.9h Describe the first-run question**
+  - Why: 07 §41
+  - Files: `docs/02_AppFlow.md` (§4, §5), `docs/07_Onboarding_Corrections.md` (§15.5), `docs/USER-GUIDE.md` — documents only
+  - Depends on: P6.9b
+  - Acceptance: the question, its choices and the line about a second PC are in `02_AppFlow.md`; `git diff --name-only` shows only `docs/**`
+  - Verify: `git diff --name-only`
+  - Branch: `feat/first-run-order`
+  - Commit: `docs(setup): describe the first-run question`
+
+- [ ] **P9.10 Switch stage 1 on**
+  - Why: 07 §40, §41
+  - Files: `src/shared/several-pcs.ts`. Documents: `docs/ADMIN-GUIDE.md` (where backups may go, where the data may not, and how to undo a hand-made link), `docs/PASSES.md`
+  - Depends on: every task above, merged; A11
+  - Acceptance: both switches are true; the full `npm test`, `npx electron-vite build` and `npm run smoke` pass; an *Installer* pass on two real Windows PCs that share one OneDrive folder is recorded with these results: a standard installation starts as before on both; a pointer into OneDrive with no database gives the question, and **Use this PC's own folder** works; a pointer into a OneDrive folder that holds a test practice gives **Copy it to this PC**, the copy opens, and the cloud folder's listing and hashes are unchanged but for the note; the second PC is told where the practice went; a link from the data folder into OneDrive is stopped; a SharePoint library synced by OneDrive is recognised
+  - Verify: `npm run build`, `npm run smoke`, `npm run dist:win:linux`; *Installer pass*
+  - Branch: `feat/several-pcs-stage-1-on`
+  - Commit: `feat(system): switch on the sync-folder guard and the first-run question`
+
+### 50.2 Risk of breaking today's app, honestly
+
+| Tasks | What they touch | Risk |
+|---|---|---|
+| P9.1, P9.2, P6.9h | Documents and `.cursorrules` | None to the app |
+| P9.3, P9.4, P9.5 | New files that nothing calls | None until they are wired in |
+| **P9.6** | Step 2 of `src/main/index.ts`, which every start runs | **Low to medium.** It is the one place in stage 1 that could stop the app starting. Held by: the switch being off until P9.10; fail-open; a standard installation only ever getting "carry on" or a warning; the smoke run. The question itself is a native dialog that no automated test can click: its decisions are unit-tested, and its wiring is proved only by the Installer pass |
+| P9.7, P9.7a | Reached only from a stop; P9.7a adds one guarded call in step 3 | Low; P9.7a low to medium, because step 3 runs on every start |
+| **P9.8, P9.8a, P9.8b** | The audit log's check and its key at start-up | **Medium.** This is the core of the audit log, and step 3 runs it on every start. Held by: a PC that has never restored from another PC taking exactly today's path, with the existing tests unedited. The new path replaces a certain false alarm |
+| P9.9 | The backup tidy | Low. Its only effect is that fewer files are removed |
+| P6.9a to P6.9g | The first-run wizard and scripts | Low. A practice that already has a user never reaches the wizard. A mistake would show on a new PC's first screen; the test and the smoke run cover it |
+| P9.10 | Turns the guard and the question on | Low to medium: this is when the guard first acts on real PCs. Hence the Installer pass on two PCs first |
+
+Two things stage 1 cannot do. It cannot recognise every sync program (§40.1). And it protects only PCs that have this version (§40.4).
+
+### 50.3 Later stages, in outline
+
+| Stage | What its tasks cover | About |
+|---|---|---|
+| Before P6.5 | P6.2b to P6.2d: the lease by a PC's own id, silence by a counter, read-only when the lease is lost; the key file outside a network root. P6.4 to P6.8 are then re-cut: the chooser refuses a sync folder, and the move is P9.5's checked copy | 6 |
+| 2 Snapshots | Publishing split from `makeBackup`, so that a publish adds no `backups` row and no audit entry (`src/main/backup/create.ts:284-317`); the first block any version can read; the document list from the database and the parent; no automatic removal of stored documents; the retention rule; the PC's name in every backup and in the list; the nightly check of header and database; the partner's "shared folder" block; size and delay recorded; a fake sync folder for tests | 12 |
+| 3 Join and look | Each PC's key pair; approvals and removals; signed snapshots; the local record of what was accepted; the reader's own way of bringing a snapshot in (not the restore's swap at start-up, which keeps a safety copy each time and writes a restore entry); the reader's gate and its pinned list; jobs only on the editing PC; readers' notes into the audit log; the licence state left out and the trial's start carried; the outside key; the 14-day rule; changing the practice's key; seats; the mixed-version rules; the first-run choice; Settings → PCs; the guide and the incident steps; a smoke run with two copies of the app | 24 |
+| 4 The pen | Claims and the wait for seats; publishing on a timer and at once after outside effects; quitting held while publishing; taking over a silent holder; the superseded state and its list; the hold on filing and sending after a take-over; skipped number blocks; HMRC checked first; the carry-over of §45; audit stretches at each hand-over; the version rule for the pen; **Ask to edit** and the banners | 22 |
+| 5 Mac | The Developer ID; a signed and notarised disk image; the Mac job in the workflow; the Keychain across updates; document names valid on both systems; iCloud stubs; an Installer pass on a Mac | 8 |
+| 6 Optional | Readers' time entries and notes as requests, each carrying the row's id **and** its `created_at`, because without `AUTOINCREMENT` a deleted highest id is reused | 10 |
+| 7 Instead of 3, 4 and 6 | The host with live clients | 60 |
+
+### 50.4 How stages 2 to 4 are tested
+
+The database, the paths, the field key and the audit key are globals of one process, and the machine id has no override, so two PCs cannot be imitated inside one test process. Three layers are used instead.
+
+1. **The pen's logic is pure**, with the folder passed in: claims, seats, "in touch", superseded.
+2. **A fake sync** in tests: one mirror folder per PC, never one shared folder, with delay, reordering, half-written files, conflict copies and placeholders.
+3. **A smoke run with two copies of the app**, each with its own data folder, using source-only switches for the sync roots and the PC's id, ignored in an installed copy.
+
+### 50.5 Review findings not acted on, and why
+
+| Finding | Why not |
+|---|---|
+| Rename the old database after the move, so no PC can open it again (the first draft) | Reversed. The rename syncs to the other PC and takes its database away (§40.4). The cost is a stated limit: an older version elsewhere keeps opening the cloud copy |
+| Refuse the copy whenever a `-wal` file is present | Not as stated. A `-wal` is also left by this PC's own crash. It is copied with the database and the copy must pass the checks; the copy is refused when a lease shows another PC inside 3 minutes |
+| Editing waits until another seat has answered, always | Not as stated. A practice whose other PCs are switched off could never edit. Editing waits two minutes and for a quiet folder, then proceeds under the banner, and a superseded PC loses alone |
+| Keep sign-in secrets (second-factor secrets, password hashes) off PCs that look | Not possible: a person signs in on that PC against its own copy. Stated as a limit (§43.2). The outside keys are kept off |
+| A limit on the number of PCs per licence key | The vendor's commercial decision; not designed (§46) |
+| A `synced` kind in `dataPathsFor` (the first draft's P9.3) | Dropped. The guard asks `syncFolderOf` itself, so `src/main/app/paths.ts`, which every start runs and which two other modules read, is not changed in stage 1 |
+| One shared audit key (one review asked for it; another showed it proves nothing) | Replaced by stretches keyed per PC and signed snapshots (§44) |
+
+---
+
+## 51. What it will not do
+
+- Let two people change things at the same moment through OneDrive or iCloud Drive, or merge work done apart, beyond the records of §45.
+- Open a live database in a folder a sync program keeps. The one exception is the 30-day waiver of §40.3, on one PC with no sign of a second.
+- Recognise every sync program. A folder kept by one it does not know is opened as today.
+- Stop an older version of the app, on another PC, from opening a cloud folder.
+- Make roles a security boundary on a PC that holds the practice's data and its key. Only the host does that.
+- Take back what a lost or removed PC already holds. Changing the practice's key protects what comes after.
+- Know that the sync program has uploaded a file. It shows what other PCs have confirmed.
+- Keep an erased client out of old snapshots, or out of the provider's version history, before the retention period ends.
+- Need an Electron upgrade, a new native module or a new dependency. Stage 1 needs no migration either.
+
+---
+
+## 52. Sources for Part D
+
+**Code, read at `1a8e865`:** `src/main/app/{paths,lease,key-store}.ts`; `src/main/index.ts`; `src/main/startup/{database,steps,error-window}.ts`; `src/main/db/{connection,key-file}.ts`; `src/main/access/{audit,audit-key}.ts`; `src/main/backup/{create,crypto,file,store,maintain,restore,unlock,startup,database-copy,service}.ts`; `src/main/ipc/{registry,context,hmrc}.ts`; `src/main/licence/{store,service,machine}.ts`; `src/main/records/work/settings.ts`; `src/main/integrations/hmrc/oauth/refresh.ts`; `src/main/auth/sessions.ts`; `src/shared/product.ts`; `src/shared/contracts/` (64 channels flagged `allowWhenReadOnly`; 194 write and 145 read channels); `src/main/db/migrations/` (144 `REFERENCES`, no `AUTOINCREMENT`); `src/renderer/src/App.tsx`, `screens/setup/SetupWizard.tsx`, `components/recovery/RestoreOffer.tsx`; `e2e/smoke.mjs`; `electron-builder.yml`; `tests/main/{audit,audit-key,app,startup-database}.test.ts`, `tests/main/app/`, `tests/main/backup/`.
+
+**Documents:** `docs/01_PRD.md` §7, §8; `docs/06_Plan.md` (the rules, the progress table, P1.5, P2.53, P6.1 to P6.8); this document §15, §19; `docs/ADMIN-GUIDE.md` §8, §10; `docs/legal/PRIVACY-NOTICE.md` §2; `CLAUDE.md`.
+
+**Reproduced:** the false audit alarm on a second PC, by a scratch test of the audit module run outside the repository. The repository was not changed, and no real client data was seen.
+
+**Outside sources, by name (none tested here):** SQLite's documentation, "How To Corrupt An SQLite Database File" and "SQLite Over a Network, Caveats and Considerations"; Microsoft's documentation of OneDrive Files On-Demand and of syncing SharePoint libraries; Apple's documentation of iCloud Drive, "Desktop & Documents Folders" and "Optimise Mac Storage"; Dropbox's and Google Drive's documentation of their desktop folders; HMRC's terms of use for software (§25.3 of this document).
+
+---
+
+# Part E — The database closes after the last sign-out (owner request, 15 Nov 2026)
+
+## 53. The database closes after the last sign-out, and locks in a later stage (owner request, 15 Nov 2026)
+
+**Status:** proposed; nothing here is built. Lines marked *current* were read from the code at `1a8e865`. Names marked *proposed* (files, functions, task and decision numbers) don't exist yet. Part D (§37 to §52) is the several-PC design; this section is written to fit it.
+
+Three things were tried in a scratch copy of the sources, never in the repository (§53.18): the vault change of §53.4 with its test, the forwarding handle of §53.11 under every main-process test, and the handle on a real encrypted file.
+
+### 53.1 What the owner asked for
+
+"Database should be locked after all sign out." And: "Use your best judgement and take necessary actions without breaking the app."
+
+A past upgrade crashed the whole app for the owner. So the change must be the smallest that honestly does what he asked, nothing that works today may stop working, and the risks are stated plainly. The practice's data is also to be used from several PCs through a OneDrive or iCloud Drive folder (Part D (§37 to §52)): each PC keeps its working database on its own disk, and a new PC has to be given the database key.
+
+Read against the code, the request splits into three, and only the first two can be built safely now:
+
+| Step | What the person gets | When |
+|---|---|---|
+| **0. The vault locks at every session end** | The next person to sign in never finds the client logins already unlocked | Now. A correction, safe by itself (§53.4) |
+| **1. Closed** | After the last sign-out the app stops its background work, closes the practice's data file and forgets the keys it holds. One whole, encrypted file is left on the disk. Signing in opens it again | Now, in small tasks that change nothing until the last one (§53.5–§53.14) |
+| **2. Locked** | Nothing on the PC can open the practice's data until a person types their password: the password is what brings the key | Later, with the several-PC key work, after the decisions of §53.16 |
+
+The word matters. After stage 1 the data is **closed**, not locked: the PC still keeps the key in `database-key.json`, which opens for the Windows or Mac account without a password. Every screen, guide and decision uses "closed" until stage 2 is built (OD-94, *proposed*).
+
+### 53.2 What "locked" means, threat by threat
+
+Each cell says how much protection there is: **Real**, **Partly** or **Not at all**.
+
+| Threat | Today (*current*) | After step 0 and stage 1 (closed) | After stage 2 (locked) |
+|---|---|---|---|
+| The next person to sign in on this PC | **Not at all** for the vault: its key stays in memory after sign-out (`src/main/references/vault.ts:119`), so a manager who signs in after a partner can show stored passwords without the passphrase, for up to 15 minutes. **Real** for everything else (the session is gone) | **Real**: the vault key is wiped at every session end; the passphrase is never on disk | Real |
+| A copy of the data folder made while the app sits signed out (a backup program, a sync program, a USB stick) | **Partly**: the copy is encrypted but can be torn, because the newest changes are in `aeterna.db-wal`, a separate file | **Real**: one complete, encrypted `aeterna.db` and no `-wal` (measured, §53.18). The key file is still beside it, sealed to the Windows or Mac account | Real |
+| HMRC and Companies House being called, and the practice's records changing, with nobody signed in | **Not at all**: fifteen background jobs run from start-up to quit, whoever is or isn't signed in (`src/main/index.ts:255-258`) | **Real**: nothing calls out and nothing writes while closed. Only the backup check opens the file (§53.9) | Real |
+| Someone at the unlocked Windows or Mac account (a colleague, a visitor, IT support) | **Not at all**: the key file opens for that account without a password, and the running app holds the key | **Not at all** for the practice database: a short script can still unseal the key file. **Real** for the vault's secrets | **Real, with limits**: a person's password is needed. A keylogger, an altered copy of the app, an old copy of the key file or a saved recovery sheet still defeat it |
+| A stolen laptop, switched off | **Partly**: the Windows password and disk encryption guard the key file | **Partly**, unchanged. Disk encryption and the Windows password remain the guard, and `ADMIN-GUIDE.md` says so | **Partly**, a little better: a password must also be guessed, offline, once the account's seal is beaten |
+| Malware running as the person | **Not at all** | **Not at all** | **Partly**: only while someone is signed in, or by capturing a password |
+| Memory read from outside (a crash dump, the page file, hibernation) | **Not at all**: the keys are in memory for the whole run | **Partly**: SQLCipher's key and the field keys are gone while closed. JavaScript strings, the page file and a dump written earlier can't be wiped, and the audit key stays (§53.6) | **Partly**, with the same limits |
+
+What stage 1 will not do must be said where the owner will read it: it does not keep out someone who can use the unlocked Windows or Mac account. Until stage 2, a screen lock on the PC and disk encryption are what protect the data from a person at the keyboard.
+
+### 53.3 The two designs, and the choice
+
+| Option | For | Against |
+|---|---|---|
+| A. Close and forget: close the file after the last sign-out; the key stays in the key file | No change to how the key is kept, so no new way to be locked out. One stable handle means the fifteen jobs, the licence service, HMRC and Companies House need no re-pointing | It is not a lock (§53.2). As first drawn it reopened by itself for the sign-in screen, could lose the HMRC connection, and ran production through a handle no test used |
+| B. Passwords hold the key: the key exists only in key slots, one per person, wrapped by that person's password | The only design that earns the word "locked" | Old key files and saved recovery sheets still open today's database, because the key never changes. Slots sealed per PC break password changes across several PCs. Migrations move behind the first sign-in. A lost slot or a forgotten password is a lock-out unless recovery is built first |
+| **C. Staged: step 0 now, A's closed state as stage 1, B as stage 2 with the several-PC key work** | Each stage is honest about what it gives. Stage 1 cannot lock anyone out, and its handle, holds and channel rules are exactly what stage 2 needs | The owner's word is not fully met until stage 2 |
+
+**Chosen: C** (OD-93, *proposed*). Stage 1 takes A's stable handle, and takes from B and from the two reviews: the vault task fired from `endSession` only; routine sign-in screen calls answered without opening the file; a way back to today's behaviour that is read before anything is built; never closing while no person exists; a hold for every background run so a close can't cut an HMRC token refresh in half. §53.15 lists every objection raised and what became of it.
+
+### 53.4 Step 0: the vault locks at every session end
+
+**Today (*current*).**
+
+- The vault key is one module variable (`src/main/references/vault.ts:119`). It is wiped when the handlers register (`src/main/ipc/references.ts:65`), on **Lock**, at exit, and lazily after 15 minutes without use (`vault.ts:171-174`).
+- Signing out clears only the password re-entry proof (`src/main/auth/sessions.ts:57-61`). So a partner unlocks, signs out, a manager signs in, and `vault.reveal` works without the passphrase.
+- The passphrase just chosen is kept in memory for the print window (`vault.ts:291-297`), and that outlives the session too.
+- After start-up every session end goes through `endSession` (`src/main/ipc/context.ts:97-99`): sign-out, idle, access off, a reset, removal, the wrong-password lock, a second sign-in on the window (`src/main/ipc/auth.ts:37-44`) and a closed window (`context.ts:102-107`). Nothing is told when it happens.
+
+**Proposed.**
+
+- `endSession` tells keyed listeners when its `UPDATE` changed a row (`onSessionEnd(id, listener)`, *proposed*). A listener that throws is logged and never undoes the session's end.
+- The vault registers one listener when its module loads, so `src/main/ipc/references.ts` is not touched. It wipes the key at once, forgets the passphrase waiting to be printed, keeps the pause after five wrong passphrases, and writes `vault.lock` to the audit log as the system's, only when the vault was open.
+- A passphrase still being checked when a session ends does not unlock the vault afterwards. Unlocking derives its key off the main thread for about half a second (`vault.ts:372-384`), and a sign-out can land inside that.
+- The listener is on `endSession` only, never on `bindSession`: the test helpers re-bind a session per role with the vault open (`tests/main/references/helpers.ts:53-57`), and a new person can only arrive through `bindNewSession`, which ends the previous session first.
+
+What the person sees: after signing in, the vault is always locked and asks for its passphrase. Nothing else changes.
+
+### 53.5 Stage 1: two states, and what moves between them
+
+There are two states. **Open** is today's. **Closed** means the file is shut, the keys of §53.6 are forgotten and no job runs. The controller hears that a session has ended through step 0's `onSessionEnd`.
+
+| From | What happens | To | What the app does |
+|---|---|---|---|
+| Open | The last open session ends, by any route | Open, closing considered | A 3-second timer starts (`CLOSE_AFTER_MS`, *proposed*). Nothing runs inside the call that ended the session |
+| Open, closing considered | The timer fires and everything in the rules below holds | Closed | The closing steps of §53.6: the copy is taken first, then everything else in one turn of the event loop |
+| Open, closing considered | Something still uses the data (a call, a job run, a backup, a download) | The same | Waits for it to finish, however long, then closes. The log says what it is waiting for |
+| Open, closing considered | Someone signs in | Open | The timer is dropped. Nothing was stopped |
+| Closed | A person does something at the sign-in screen that needs the data: a sign-in attempt, an invitation code, the Day and Night switch (§53.8) | Open | The opening steps of §53.7, then the call. A session afterwards starts the jobs; none starts the timer again |
+| Closed | The backup check finds a backup due (§53.9) | Open, then Closed | Opens, runs today's daily backup step, closes |
+| Closed | Any other call | Closed | Answered from the copy taken at closing, or refused with today's "Sign in to carry on." (§53.8) |
+| Closed | Opening fails | Closed | A plain message; nothing is created, set aside or migrated (§53.7) |
+| Either | Quit | — | Today's quit steps (`src/main/index.ts:281-287`); a close that was being considered is dropped |
+
+Rules for closing, all checked when the timer fires and again in the turn that closes:
+
+1. **A person exists.** While nobody can sign in (a new installation, the restore offer, a damaged database set aside) the app never closes, and the jobs start at step 9 as today.
+2. **No session is open**: `sessions WHERE ended_at IS NULL` is empty. This is right at once, where the window's binding can lag (`context.ts:88-94`).
+3. **Nothing holds the database** (§53.11). An HMRC look that is refreshing its single-use token is never cut off.
+4. **Not quitting**, and the way back (`keep-open`, §53.11) is not in force.
+
+Start-up is unchanged through step 8: the database is opened, checked and migrated as today (`index.ts:158-189`). With a person on record and nobody signed in, step 9 then starts the timer instead of the jobs, so the app is closed a few seconds after it starts and the jobs begin at the first sign-in.
+
+Sign-in never waits behind closing. Taking the copy changes nothing, and a sign-in that arrives meanwhile simply fails rule 2, so the close is dropped. What follows is one synchronous step that takes milliseconds (§53.18); there is nothing to cancel half way.
+
+### 53.6 What is cleared and released at closing, and what is kept
+
+In this order. Step 1 is taken first and thrown away if anyone signs in meanwhile. Steps 2 to 6 then run in one turn of the event loop. Steps 2 and 3 can still be abandoned (§53.11, *Standing down*); step 4 is the point of no return, and nothing after it can fail the close.
+
+| # | Step | Detail |
+|---|---|---|
+| 1 | Take the copy | The signed-out answers of `auth.status`, `appearance.get`, `licence.status` and (unpackaged builds) `dev.firstUser`, by running today's handlers once; the newest migration's id; and the time the next automatic backup is due |
+| 2 | Stop the jobs | `stopJobs`, keeping only `appearance.osTheme`. The stop functions write first, as at quit: HMRC notes the time open (`src/main/integrations/hmrc/sync/schedule.ts:533-541`), Companies House saves its place and closes its stream (`src/main/integrations/companies-house/service.ts:131-139`) |
+| 3 | Checkpoint | `wal_checkpoint(TRUNCATE)` on a local folder |
+| 4 | Close the connection | SQLCipher's copy of the key goes with it. `aeterna.db` is then the only database file on disk |
+| 5 | Remember the file | Its size and modified time, in memory, for the check at opening |
+| 6 | Forget | See the table below. Each line is tried by itself; a failure is logged and never reopens anything |
+
+| Cleared at closing | Where it lives (*current*) | How it comes back |
+|---|---|---|
+| The connection and SQLCipher's key | the native handle | The opening steps (§53.7) |
+| The field keys | `src/main/security/field-crypto.ts:86` | `initFieldCrypto` with the key that has just opened the file, so it can't disagree with it |
+| The backup key map | `src/main/backup/environment.ts:34`; `forgetBackupKeys()` exists and has no caller | Read again by the next backup |
+| The vault key and the passphrase sheet | `vault.ts:119` | Step 0 has already wiped them; the passphrase is typed again |
+| Password re-entry proofs | `src/main/auth/reauth.ts` | Already cleared with each session (`sessions.ts:59`) |
+| The window's session binding | `context.ts:41` | A sign-in binds a new one |
+| HMRC access tokens | `src/main/integrations/hmrc/oauth/refresh.ts:107` | The next call refreshes, under the per-connection lock. The holder itself is kept, so two refreshes can never run at once |
+| The Companies House key in its client | `service.ts:105` | Read again from its sealed setting at the next start |
+| The Microsoft 365 access token | `src/main/email/service.ts:302`; `resetEmailAccess()` exists | The next send refreshes |
+| Opened copies of documents in the temporary folder | `src/main/records/comms/documents.ts:162`; `removeOpenedCopies()` exists | Opening a document makes a new copy |
+
+| Kept, on purpose | Why |
+|---|---|
+| `database-key.json` | It is what opens the data again in stage 1. This is exactly why stage 1 is "closed" and not "locked" |
+| The audit log's key (`src/main/access/audit.ts:160`) | It opens no data. Loading it again at every opening would add a moment where a hiccup of the key store writes an unkeyed entry into a keyed chain (`audit.ts:200-206, 255`), which the check would read as tampering for good. Stage 2 decides it (§53.16) |
+| The data folder's lease and its heartbeat (`src/main/app/lease.ts:217-241`) | Released at closing only once the lease is made safe (§40.7). Today it has no compare-and-swap, and giving it up at every sign-out would widen the gap in which two PCs both think they hold a shared folder. No practice can choose a shared folder yet, so nobody loses anything (OD-96, *proposed*) |
+| The licence state, the log, crash reports | Not secrets; files only |
+
+### 53.7 Opening again
+
+Opening is synchronous and takes about a millisecond (§53.18). It does only this:
+
+1. reads the key file through the same key store as start-up (`readDatabaseKey`, `src/main/db/key-file.ts:95`);
+2. checks the file is the one that was closed: the same size and modified time, and no new `-wal` beside it;
+3. opens it with `fileMustExist`, applies the key and the connection settings, registers the SQL functions (`reopenDatabase`, *proposed*, beside `openReadWrite` at `src/main/db/connection.ts:218-229`);
+4. checks the newest migration is the one remembered at closing;
+5. loads the field keys from the same key.
+
+It never creates a database, never sets one aside, never migrates and never asks a question. Those belong to start-up, which has the windows for them.
+
+**No lock-out.** Every way opening can fail is a way the next start-up would have failed today, met earlier. The message always ends with the cure, and the cure is start-up's own recovery, unchanged:
+
+| Cause | What the person sees, in the sign-in form's own message line (`src/renderer/src/screens/auth/SignInScreen.tsx:108`) | What cures it |
+|---|---|---|
+| The key file can't be read just now (the key store hiccuped, a virus scanner has the file) | "The practice's data couldn't be opened: the database key file can't be read just now. Try again in a moment. If it keeps happening, close AETERNA CRM and start it again; if the key is missing, start-up asks for the recovery sheet." | Trying again; or a restart, which opens the unlock window when it is needed (`src/main/startup/database.ts:56-76`) |
+| Another program has the database file (a virus scanner, a backup or sync program) | "…another program is using the file. Try again in a moment. If it keeps happening, close AETERNA CRM and start it again." | Trying again |
+| The file was changed, replaced or moved while it was closed | "The practice's data file was changed or moved while it was closed, so it hasn't been opened. Close AETERNA CRM and start it again: start-up checks the file and says what it finds." | A restart: start-up runs the integrity check, the migrations and its own messages as today |
+
+A failed opening leaves the app closed and exactly as it was. The password box is cleared, as after any failed sign-in; nothing else is lost.
+
+### 53.8 Calls while closed
+
+`dispatch` asks for the database before every channel, public ones too (`src/main/ipc/registry.ts:121-127`). With the gate installed it asks the gate first. The contract has 22 public channels today; each has a rule, and a channel added later falls under the last, safe rule.
+
+| Rule while closed | Channels | Why |
+|---|---|---|
+| Answered from the copy taken at closing; the file stays closed | `auth.status`, `appearance.get`, `licence.status`, `dev.firstUser`; `auth.signOut` (nobody is signed in, so it answers as `auth.status` does) | The sign-in screen needs the firm's name and the appearance. The copy is in memory, taken by the app itself in the moment before it closed, so it can't be missing, stale or edited. Nothing changes the data while it is closed |
+| Run as today; the handler never reads the database | `system.ping`, `system.info`, `system.reportRendererError`, `unlock.status`, `unlock.submit`, `unlock.quit` | Checked in `src/main/ipc/system.ts:129-145, 166-170` and `src/main/ipc/backup.ts:443-449` |
+| The database is opened for the call | Every other public channel: `auth.signIn`, `auth.completePasswordChange`, `auth.checkInvite`, `auth.acceptInvite`, `appearance.set`, and `setup.*` and the restore offer's three, which only do anything while no person exists | A person at the keyboard did something that needs the data. A wrong password is still checked against the database and counted towards the wrong-password lock, exactly as today |
+| Refused with `unauthenticated`, "Sign in to carry on." | Every channel that isn't public | Today's answer for a window with no session, without touching the file |
+
+So with nobody signed in the file is opened only by something a person does at the sign-in screen, and by the backup check.
+
+### 53.9 Background jobs while closed, and how backups keep running
+
+Signed out now behaves like the app being shut, with one exception: the automatic backup.
+
+| Job (*current* first run / every) | While closed | When it runs again |
+|---|---|---|
+| `auth.idleSignOut` (30 s / 30 s) | Stopped; nobody is signed in | 30 s after sign-in |
+| `insights.notifications` (5 s / 5 min) | Stopped | 5 s after sign-in |
+| `licence.clock`, `licence.reminder` (20 s, 90 s) | Stopped, as when the app is shut | 20 s and 90 s after sign-in |
+| `system.health` (30 s / 60 s) | Stopped | 30 s after sign-in |
+| `backup.daily` (60 s / 5 min) | Stopped; **the backup check takes its place** | 60 s after sign-in |
+| `compliance.deadlines` (60 s / 6 h) | Stopped | 60 s after sign-in |
+| `comms.followUps`, `aml.reviews`, `references.reminders`, `work.creditNotes` | Stopped | 90 s to 3 min after sign-in |
+| `comms.startup` (once, at 5 s) | Stopped | 5 s after each sign-in that follows a close. Both its steps are safe to repeat (`src/main/ipc/comms.ts:74-97`) |
+| `integrations.companiesHouse` (2 min / 60 min, and the stream) | Stopped; the stream is closed and its place saved | 2 min after sign-in, from the saved place |
+| `integrations.hmrcSync` (2 to 12 min / 60 min) | Stopped; HMRC is not called | 2 to 12 min after sign-in; a catch-up look when the last one is over an hour old (`schedule.ts:164-169`) |
+| `appearance.osTheme` | **Keeps running**, from the copy, so the sign-in screen still follows Windows from light to dark | — |
+| The lease heartbeat, crash reports | Keep running; files only | — |
+
+**The backup check.** While closed, a check runs 60 seconds after closing and then every 5 minutes, the daily job's own rhythm (`src/main/ipc/backup.ts:208`). It compares the clock with the due time remembered at closing and touches nothing until a backup is due. When one is, it opens the database, runs today's daily step unchanged (`dailyTick`, `ipc/backup.ts:153-188`: the backup, the tidy-up, the desktop notice and the managers' notification on failure) and lets the app close again. It opens the file at most once an hour.
+
+- A PC left on and signed out over the backup time still makes its backup. So does one left signed out for a weekend.
+- A backup missed because the PC was off or asleep is made at the next check, as today's is at the next start.
+- If the database can't be opened for it, the same desktop notice appears ("The automatic backup didn't work", with the reason), the log records it, and it is tried again in an hour. The sign-in screen's line turns to a warning after a day (§53.10), so a failure is seen even with desktop notices off.
+- Someone signing in during the backup signs in normally; the daily job then finds the backup made or running and does not start a second one (`src/main/backup/service.ts:466-467`).
+
+**What changes for the practice, plainly.** A practice that leaves the app open and signed out overnight has today had its HMRC and Companies House checks, deadlines and notifications kept fresh through the night. After stage 1 they are brought up to date in the first minutes after the morning sign-in, as they are today for a practice that shuts the app at night (OD-95, *proposed*).
+
+### 53.10 What the sign-in screen shows
+
+Everything it shows today, from the copy: the firm's name, the two boxes, **Forgotten your password?**, **I have an invitation code**, and the notice that says why the last person was signed out. The Day and Night switch works.
+
+One quiet line is added under the form while the data is closed (*proposed* copy):
+
+| State | Line | Tone |
+|---|---|---|
+| Closed | "The practice's data is closed on this PC. It opens when someone signs in. Last automatic backup: 14/11/2026 at 12:30." | Information |
+| Closed, automatic backups off | "The practice's data is closed on this PC. It opens when someone signs in." | Information |
+| Closed, the automatic backup over a day late | "The automatic backup is overdue: the last one was made on 12/11/2026. Sign in and look at Settings → Backups." | Warning |
+| Open (the three seconds after a sign-out, or `keep-open`) | No line: the screen is today's | — |
+
+No padlock and no "locked" until stage 2. `AuthStatus` gains one optional field for the line (`practiceData`, *proposed*); without it the screen renders exactly as today.
+
+### 53.11 How nothing that works today breaks
+
+**One handle for the life of the app.** `getDb()` keeps returning one object. While a connection is attached the handle passes everything to it; a measured 0.11 microseconds a call. So the fifteen jobs' contexts (`src/main/jobs.ts:83`), the licence service (`src/main/licence/service.ts:225`), HMRC's `runtimes` map (`src/main/ipc/hmrc.ts:425`), Companies House's `handlerDb` (`src/main/ipc/integrations.ts:162-167`) and every handler that awaits with `ctx.db` in hand keep working across a close and an opening with no change. No statement or transaction is kept between calls anywhere in `src/main` (checked by search), which is what would not survive.
+
+**Every main-process test runs through the handle** (P9.22), from the task after the handle exists, so production never runs on something the tests don't use. Tried: all 143 test files under `tests/main` and the contract test, 2,787 tests, pass through it.
+
+**Holds.** Anything that reads or writes across an `await` holds the database until it has finished: every call in `dispatch`, every job run, every HMRC look and journey check, every Companies House check, the comms start-up step, and the assistant's model download, which writes its audit entry when it ends (`ipc/integrations.ts:127-135`). That covers the eleven interval jobs, the three other jobs that use the database (HMRC, Companies House and the comms start-up step) and the one piece of work a handler leaves running. The fifteenth job, the theme listener, is P9.27's. Closing waits for the count to reach zero. A hold that is never released means the app stays open, which is today's behaviour: the failure is on the safe side.
+
+**An unexpected use while closed opens the file, and is logged.** If anything this design has missed touches the handle while closed, the handle opens the database for it, logs a warning naming the caller, and the app closes again three seconds later. Reading a plain value (`open`, `name`, `inTransaction`, `then`) never opens anything. The alternative, refusing, would put Electron's "error in the main process" box in front of the owner for a mistake of ours, because only a monitor is installed for uncaught errors (`src/main/system/crash-reports.ts:65-74`). The tests and the smoke run assert that no such line is logged. Stage 2 cannot open without a password, so it refuses; stage 1's logs from real use are how the list is proved empty first.
+
+**The way back.** An empty file named `keep-open` (*proposed*) in the data folder, read once at start-up before the gate is built, puts the app on today's path exactly: the raw connection in `setDb`, no gate in `dispatch`, the jobs at step 9. `ADMIN-GUIDE.md` says how.
+
+**Standing down.** If a closing step fails before the connection is closed, the app stays open, the jobs are started again, the log says why, and closing is not tried again in that run. After the connection is closed nothing is undone: the state is closed, and §53.7 applies.
+
+**Until the last task, the app is exactly as it is.** Every earlier task adds something nothing calls, or something that only counts. `src/main/index.ts` is touched once, by the last task.
+
+### 53.12 Every place in today's code that changes
+
+| File (*current* lines) | Change | Task |
+|---|---|---|
+| `src/main/ipc/context.ts:97-99` | `endSession` tells keyed listeners when a session really ended | P2.50a |
+| `src/main/references/vault.ts:119, 159-169, 300-384, 431-500` | The session-end lock; the sheet forgotten, the pause kept; a passphrase checked across a session end doesn't unlock | P2.50a |
+| `src/main/db/connection.ts:218-229` | `reopenDatabase`, for an existing file only. `setDb`, `getDb` and `closeDb` (`:306-321`) are not changed | P9.21 |
+| `src/main/db/gate.ts` (new) | The handle and the holds | P9.21 |
+| `tests/helpers/db.ts:39-41` | Test databases are reached through the handle | P9.22 |
+| `src/main/jobs.ts:53-63, 93-102` | A run holds the database; `stopJobs` can keep a job | P9.23 |
+| `src/main/integrations/hmrc/sync/schedule.ts:565-583, 617-629` | A look and a journey check hold the database | P9.24 |
+| `src/main/integrations/companies-house/service.ts:131-139, 193-296` | A check holds the database; `stop()` drops the client and its key | P9.25 |
+| `src/main/ipc/integrations.ts:110-136` | A model download holds the database | P9.25 |
+| `src/main/ipc/comms.ts:74-97` | The start-up step holds the database | P9.25a |
+| `src/main/security/field-crypto.ts:86-96` | `clearFieldCrypto()` | P9.26 |
+| `src/main/ipc/hmrc.ts:409-446` | `forgetHmrcAccessTokens(db)`, keeping the holder | P9.26a |
+| `src/main/ipc/appearance.ts:37-48` | The theme job works from a remembered copy when the database can't be read | P9.27 |
+| `src/main/ipc/registry.ts:56-64, 117-152` | An optional gate is asked before each call | P9.28 |
+| `src/main/app/auto-close.ts` (new) | The controller: when to close and open, the channel rules, the backup check | P9.29, P9.29a |
+| `src/shared/contracts/auth.ts:20-30`, `src/renderer/src/screens/auth/SignInScreen.tsx` | The optional `practiceData` and the line | P9.30 |
+| `src/main/backup/service.ts:259-277` | `automaticBackupDue(db, now)`: the due time the overview already works out | P9.31 |
+| `src/main/startup/auto-close.ts` (new) | The controller built from the app's real parts; the `keep-open` file | P9.31 |
+| `src/main/index.ts:158-189, 203-208, 255-258, 281-287` | Step 3 ends by installing the handle; step 6 passes the gate; step 9 asks the controller; quit tells it first | P9.32 |
+| `e2e/smoke.mjs:99-116` | Proves the file closes and opens | P9.32 |
+
+Left alone on purpose: `src/main/app/lease.ts`, `src/main/access/audit-key.ts`, `src/main/startup/database.ts`, `src/main/db/key-file.ts`, `src/main/licence/**`, `src/main/auth/**`, the backup and restore code, every migration and `05_Schema.md`. No table, column, channel or dependency is added.
+
+### 53.13 Decisions this design needs
+
+Decided on the owner's instruction of 15 Nov 2026 ("use your best judgement"), each as recommended. OD-93 is the next free number: Part D takes OD-81 to OD-92.
+
+| Id | Decided | Why | Owner may well overturn |
+|---|---|---|---|
+| OD-93 | Staged: the vault now, closed as stage 1, locked as stage 2 with the several-PC key work | §53.3 | Yes: if "closed" is not worth having without "locked", stop after step 0 and wait for stage 2 |
+| OD-94 | The word on screen and in the guides is "closed" until stage 2 | Calling stage 1 "locked" would claim a protection it doesn't give (§53.2) | Yes |
+| OD-95 | While closed nothing runs but the backup check; HMRC, Companies House, deadlines and notifications wait for a sign-in | "Locked" with the app still calling HMRC under the practice's credentials would not be what was asked | **Yes.** If overnight checks matter more, the alternative is an hourly opening for them, which makes "closed" weaker |
+| OD-96 | The lease is kept while closed in stage 1 | §53.6 | Yes, once the lease is made safe (§40.7) |
+| OD-97 | On for everyone, with the `keep-open` file as the way back; no switch in Settings yet | The owner asked for the behaviour, not an option; a file works even when the app can't be used | Yes |
+| OD-98 | Stage 1 is built now, as a further exception in `CLAUDE.md` to the freeze on new features; the switch-on is followed by an Installer pass on a real Windows PC before any release | It is the owner's request; every task before the last leaves the app as it is | Yes |
+
+Step 0 needs no decision: it corrects today's behaviour and is a `fix`.
+
+### 53.14 Tasks for step 0 and stage 1
+
+Every task changes at most three code files, tests counted (plan rule 2). *Verify* always includes `npm run gate` (typecheck, lint and the related tests); the full `npm test` and `npx electron-vite build` run at each branch's Full check. Ids are *proposed*: P2.50a sits in 2F beside the vault behaviour P2.50 recorded; the rest are a new Phase 9B, after Part D’s P9.1 to P9.6.
+
+**Step 0, safe to build now**
+
+- [ ] **P2.50a Lock the vault when a session ends**
+  - Why: §53.4. Found on 15 Nov 2026; the first part of the owner's request, and a correction of today's behaviour.
+  - Files: `src/main/ipc/context.ts`, `src/main/references/vault.ts`, `tests/main/references/vault-session.test.ts` (new)
+  - Depends on: nothing
+  - Acceptance: a partner unlocks the vault and signs out, a manager signs in, and `vault.reveal` is refused `locked` and `vault.status` says locked; the same after the idle check ends the session, after a person's sessions are ended (access off, a reset, removal), after the window closes, and when someone else signs in on the same window; `vault.lock` is in the audit log once, as the system's, and not at all when the vault was already locked; the passphrase sheet waiting to be printed is gone for the next session; five wrong passphrases still pause unlocking across a sign-out; an unlock whose session ends while the passphrase is being checked is refused and leaves the vault locked with no `vault.unlock` entry; while the same session carries on the vault stays open; the wizard's vault step and every existing test pass unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/references tests/main/auth tests/main/access tests/main/import tests/main/registry.test.ts`. No screen changes, so no smoke.
+  - Branch: `fix/vault-locks-with-session`
+  - Commit: `fix(references): lock the vault when a session ends`
+  - Documents in the same commit: `04_TRD.md` §9.16 (the vault row), `01_PRD.md` §4.10, `ADMIN-GUIDE.md`.
+  - Risk: low. Tried in a scratch copy with the test above: all 215 test files pass, with type-check and lint (§53.18).
+
+**Record**
+
+- [ ] **P9.20 Record OD-93 to OD-98, this section and the exception**
+  - Files: `.cursorrules` (a code file under rule 2); documents: `CLAUDE.md`, `06_Plan.md`, `07_Onboarding_Corrections.md` (§53), `01_PRD.md` §8 and §9
+  - Depends on: the owner's instruction of 15 Nov 2026; P9.1 where Part D (§37 to §52) is recorded first, because both edit `CLAUDE.md` and `.cursorrules`
+  - Acceptance: the decisions are in the plan's table with their date and "may overturn" notes; `CLAUDE.md` names P9.21 to P9.32 as built now and `.cursorrules` repeats it; the tasks below are filed; `git diff --name-only` shows only documents and `.cursorrules`.
+  - Verify: a Full check at the merge (the rules files changed)
+  - Branch: `docs/database-close-decisions`
+  - Commit: `docs(plan): record the database closing after the last sign-out (OD-93 to OD-98)`
+
+**Groundwork: nothing here changes what the app does**
+
+- [ ] **P9.21 The gate: one handle, the holds, and reopening an existing file (unused)**
+  - Files: `src/main/db/gate.ts` (new), `src/main/db/connection.ts`, `tests/main/db/gate.test.ts` (new)
+  - Depends on: P9.20
+  - Acceptance, on a real encrypted file in a temporary folder: with a connection attached, `prepare`, `exec`, `pragma`, `transaction` (nested and immediate), `iterate`, the SQL function and a test's `vi.spyOn(handle, 'prepare')` behave as on the connection itself; after `wal_checkpoint(TRUNCATE)`, detach and close, the folder holds the `.db` file alone, `handle.open` is false, each method throws `DatabaseClosedError`, and `then`, symbols, `name`, `inTransaction` and `readonly` answer without throwing or opening; a closed touch calls the registered opener once and uses the connection it attaches, and throws when there is none; `reopenDatabase` reads rows written before, registers the SQL functions again, refuses a wrong key, and for a missing file throws and creates nothing; `heldWhile` releases after a resolve and after a reject, and the idle listener fires when the count reaches zero; `getDb()` still returns the very object `setDb` was given; `src/main/index.ts` is not in the diff.
+  - Verify: `npm run gate`; `npm test -- tests/main/db tests/main/connection.test.ts tests/main/connection-set-aside.test.ts tests/main/startup-database.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `feat(db): add the database gate, unused`
+  - Risk: low; nothing imports it.
+
+- [ ] **P9.22 Run every main-process test through the gate's handle**
+  - Files: `tests/helpers/db.ts`
+  - Depends on: P9.21
+  - Acceptance: `createTestDb()` hands out the handle over its in-memory database; the full `npm test` passes with no other test file changed; a test that fails is put right in the gate, never by handing that test the raw connection.
+  - Verify: `npm run gate`; the full `npm test`
+  - Branch: `refactor/database-gate`
+  - Commit: `test(db): run the main-process tests through the gate's handle`
+  - Risk: low; tests only. Tried: 144 test files, 2,787 tests, pass. Three tests that spy on `db.prepare` failed until the handle passed property definitions through to the connection, which P9.21's acceptance now names.
+
+- [ ] **P9.23 A job run holds the database; `stopJobs` can keep a job**
+  - Files: `src/main/jobs.ts`, `tests/main/jobs.test.ts` (new)
+  - Depends on: P9.21
+  - Acceptance: each run of an `intervalJob` is inside a hold named after the job, released when the run resolves or rejects, with today's "failed; it will run again" log line unchanged; a tick during a run still does nothing; `stopJobs()` with no argument behaves as today and a later `startJobs` starts every job again; `stopJobs(keep)` leaves the named jobs running and `startJobs` doesn't start them twice; `tests/contract.test.ts` and the HMRC handlers' start-and-stop test pass unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/jobs.test.ts tests/contract.test.ts tests/main/integrations/hmrc/handlers.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(jobs): hold the database for each run, and let a stop keep a job`
+  - Risk: low; the count has no listener yet.
+
+- [ ] **P9.24 An HMRC look holds the database**
+  - Files: `src/main/integrations/hmrc/sync/schedule.ts`, `tests/main/integrations/hmrc/schedule.test.ts`
+  - Depends on: P9.21
+  - Acceptance: `run()` (scheduled looks, after-filing checks, *Refresh from HMRC*, *Sync every client now*) and `lookAtJourneys()` are each inside a hold from before the first read until after the notices, a refused or failed look included; the count is zero again after each; no other line of the schedule changes and its existing tests pass unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/integrations/hmrc/schedule.test.ts tests/main/integrations/hmrc/sync.test.ts tests/main/integrations/hmrc/refresh.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(hmrc): hold the database for each look`
+  - Risk: low.
+
+- [ ] **P9.25 A Companies House check and a model download hold the database; stopping forgets the Companies House key**
+  - Files: `src/main/integrations/companies-house/service.ts`, `src/main/ipc/integrations.ts`, `tests/main/integrations/service.test.ts`
+  - Depends on: P9.21
+  - Acceptance: `runCheck()` is inside a hold until its last write; a model download holds from its start until its audit entry is written, or it fails or is cancelled; `stop()` saves the place as today and then drops the REST client, and the next `restClient()` or `start()` reads the saved key again; the integrations handlers' tests pass unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/integrations/service.test.ts tests/main/integrations/watch.test.ts tests/main/integrations/handlers.test.ts tests/main/integrations/assistant.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(integrations): hold the database for a check and a download`
+  - Risk: low to medium: `stop()` runs at every quit today; the client is rebuilt on demand (`service.ts:142-150`).
+
+- [ ] **P9.25a The comms start-up step holds the database**
+  - Files: `src/main/ipc/comms.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.21
+  - Acceptance: the step that adds the built-in templates and brings documents in from an earlier folder (`ipc/comms.ts:74-97`) runs inside one hold, from its first read to its last write or its failure; a stop before its 5 seconds still cancels it; what it does and logs is today's. It is one of the four jobs that are not interval jobs, so P9.23 does not cover it.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(comms): hold the database for the start-up step`
+  - Risk: low.
+
+- [ ] **P9.26 Forget the field keys on request**
+  - Files: `src/main/security/field-crypto.ts`, `tests/main/field-crypto.test.ts`
+  - Depends on: P9.20
+  - Acceptance: `clearFieldCrypto()` makes `fieldCrypto()` refuse with today's "Sealing isn't ready" until `initFieldCrypto` is called again; a value sealed before opens after; nothing calls it yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/field-crypto.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `feat(security): forget the field keys on request`
+  - Risk: low.
+
+- [ ] **P9.26a Forget HMRC access tokens on request**
+  - Files: `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: P9.20
+  - Acceptance: `forgetHmrcAccessTokens(db)` drops the user and application access tokens held for that database and keeps the token holder and its clients; the next call refreshes once, under the per-connection lock; with a refresh in flight the next call shares it; nothing calls it yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/main/integrations/hmrc/refresh.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `feat(hmrc): forget the access tokens on request`
+  - Risk: low.
+
+- [ ] **P9.27 The theme job follows the operating system without the database**
+  - Files: `src/main/ipc/appearance.ts`, `tests/main/design/appearance.test.ts`
+  - Depends on: P9.21
+  - Acceptance: `appearance.get`, `appearance.set` and each change of the system's theme remember the appearance last read; a change while the database can't be read still emits `appearance.osChanged` and recolours the window from the remembered copy, and logs no error; with the database readable the behaviour is today's.
+  - Verify: `npm run gate`; `npm test -- tests/main/design`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(design): follow the system's theme from a remembered copy`
+  - Risk: low.
+
+- [ ] **P9.28 The gate in `dispatch`**
+  - Files: `src/main/ipc/registry.ts`, `tests/main/registry.test.ts`
+  - Depends on: P9.21
+  - Acceptance: `RegistryDeps.gate` is optional; without one `dispatch` is today's and every existing test passes unchanged. With one: it is asked before the database is fetched; an answer from it is returned with no handler run and no database touched; otherwise the call runs as today and the gate's `leave` is called exactly once, after a result, a refusal, a `UserFacingError` and an unexpected throw alike; a gate that throws answers `internal`, as any failure does today.
+  - Verify: `npm run gate`; `npm test -- tests/main/registry.test.ts tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts`
+  - Branch: `refactor/database-gate` (its last task: merge with a Full check; the app is unchanged)
+  - Commit: `refactor(ipc): let a gate answer or hold each call`
+  - Risk: medium: every call passes this function. Guard: no gate is installed until P9.32.
+
+**The behaviour, built unused and then switched on**
+
+- [ ] **P9.29 The controller that closes and opens (unused)**
+  - Files: `src/main/app/auto-close.ts` (new), `tests/main/app/auto-close.test.ts` (new)
+  - Depends on: P9.22, P9.23, P9.28, P2.50a
+  - Acceptance, with a real encrypted file, pretend timers and stand-in jobs: after the last session ends and three seconds pass, the connection is closed, the `.db` file is alone on disk, the jobs are stopped except the kept one, and the forgetting of §53.6 was asked for only after the close; a hold delays the close until it is released; a sign-in inside the three seconds cancels it; with no person on record it never closes; while closed, the five copied channels answer without an opening, the six that need no database run, any channel that isn't public is refused `unauthenticated`, and a wrong password opens the file once and closes it again; a sign-in opens it, starts the jobs and reads a row written before; each failure of §53.7 answers `unavailable` with its message, creates no file and leaves the state closed, and the next attempt succeeds once the cause is gone; an unexpected touch opens, logs the caller and closes again, but a touch during the closing turn itself is refused, not opened; a closing step that fails before the close leaves the app open with its jobs running and stops further tries; quitting drops a pending close; a pretend day spent closed has no opening, no throw and no log line; the two short channel lists name only public channels that exist.
+  - Verify: `npm run gate`; `npm test -- tests/main/app/auto-close.test.ts`
+  - Branch: `feat/database-close`
+  - Commit: `feat(app): add the controller that closes and opens the database, unused`
+  - Risk: low; nothing imports it.
+
+- [ ] **P9.29a The backup check while closed (unused)**
+  - Files: `src/main/app/auto-close.ts`, `tests/main/app/auto-close.test.ts`
+  - Depends on: P9.29
+  - Acceptance: closed with a backup due at 12:30, the check opens the database once at the first check after 12:30, runs the daily step and the app closes again; not due, nothing opens in a pretend 24 hours; with automatic backups off nothing opens; an opening that fails shows the desktop notice once, is logged and is tried again an hour later; the file is never opened for backups more than once an hour; a sign-in during the backup signs in at once and no second backup starts.
+  - Verify: `npm run gate`; `npm test -- tests/main/app/auto-close.test.ts tests/main/backup`
+  - Branch: `feat/database-close`
+  - Commit: `feat(app): keep the automatic backup while the database is closed, unused`
+  - Risk: low; nothing imports it.
+
+- [ ] **P9.30 The sign-in screen says the data is closed, and when it was last backed up**
+  - Files: `src/shared/contracts/auth.ts`, `src/renderer/src/screens/auth/SignInScreen.tsx`, `tests/renderer/auth/sign-in.test.tsx`
+  - Depends on: P9.20
+  - Acceptance: `AuthStatus` gains the optional `practiceData`; without it the screen renders exactly as today and its existing tests and screenshot are unchanged; with it, the three lines of §53.10 in their tones; the component only shows what it is given.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/auth`; `npm run smoke`
+  - Branch: `feat/database-close`
+  - Commit: `feat(auth): say on the sign-in screen that the practice's data is closed`
+  - Risk: low; nothing sends the field yet.
+
+- [ ] **P9.31 The controller built from the app's real parts, and the `keep-open` file (unused)**
+  - Files: `src/main/startup/auto-close.ts` (new), `src/main/backup/service.ts`, `tests/main/startup-auto-close.test.ts` (new)
+  - Depends on: P9.24, P9.25, P9.25a, P9.26, P9.26a, P9.27, P9.29a, P9.30
+  - Acceptance: with `keep-open` in the data folder the builder returns nothing and logs one line; otherwise it returns the handle and the controller, wired to: the copy, taken through `dispatch` with a sender no window has; `startJobs` and `stopJobs` keeping `appearance.osTheme`; the forgetting of §53.6; the opening of §53.7 with the folder's journal choice; and `automaticBackupDue(db, now)` (new: the due time `backupOverview` already shows, and the last automatic backup's time) with `dailyTick`. On a real encrypted file with the real handlers registered: sign in through `auth.signIn`, sign out, and three seconds on the file is closed and `auth.status` still names the firm and carries `practiceData`; a wrong password opens and closes it and is counted; the right one reads a client made before; nothing imports the module yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/startup-auto-close.test.ts tests/main/backup tests/main/auth`
+  - Branch: `feat/database-close`
+  - Commit: `feat(app): wire the closing controller to the app's parts, unused`
+  - Risk: low; nothing imports it.
+
+- [ ] **P9.32 Switch it on**
+  - Files: `src/main/index.ts`, `e2e/smoke.mjs`
+  - Depends on: P9.31, and the Full check of `refactor/database-gate`
+  - Acceptance: step 3 ends by asking the builder. With `keep-open` present the path is today's exactly: the raw connection in `setDb`, no gate in `installIpc`, the jobs at step 9. Otherwise `setDb` is given the handle, `installIpc` the gate, step 9 asks the controller (jobs as today while no person exists, otherwise at the first sign-in), and `will-quit` tells the controller first and then runs today's four lines. `tests/main/integrations/hmrc/vat-return.test.ts` passes unchanged (it pins step 3's order, `:433-476`). Smoke: after **Sign out**, `aeterna.db-wal` is gone from the data folder within 15 seconds and the sign-in page still shows the firm's name; the invitation page, the wrong password and the sign-in that follow work as before; at the end `logs/app.log` has no "opened with nobody signed in" line; the run also passes with `keep-open` written first.
+  - Verify: `npm run gate`; the full `npm test`; `npx electron-vite build`; `npm run smoke` both ways; then an **Installer pass on a real Windows PC** (the owner's action) before any release: sign in and out ten times with the virus scanner on; leave the app signed out across the backup time and find the backup in Settings → Backups; read the log for unexpected openings; write `keep-open`, restart, and see the `-wal` file stay while signed out.
+  - Branch: `feat/database-close`
+  - Commit: `feat(app): close the database after the last sign-out`
+  - Documents in the same commit: `04_TRD.md` (start-up step 9, quit, §9), `02_AppFlow.md` and `03_UI_Spec.md` (the sign-in screen's line), `01_PRD.md` §9 (a known limitation: closed is not locked), `ADMIN-GUIDE.md` (what closed means, backups while signed out, `keep-open`), `ARCHITECTURE.md`.
+  - Risk: **high**: the one task that changes what the app does. Guards: everything before it is tested unused; the handle is under every main-process test; `keep-open`; standing down; the smoke both ways; the Installer pass.
+
+### 53.15 What was raised against the two designs, and what became of it
+
+| Raised | Outcome |
+|---|---|
+| A close could cut an HMRC token refresh in half and lose the connection (`refresh.ts:148-205`; the same owner may retake the refresh lease, `src/main/integrations/hmrc/connections.ts:176-187`) | **Fixed.** Looks hold the database (P9.24); closing waits; the token holder is kept and only access tokens are forgotten (P9.26a) |
+| The vault task fired on `bindSession` and broke the vault's own tests | **Fixed.** `endSession` only (P2.50a); tried against the whole suite |
+| Forgetting the audit key could write unkeyed entries into a keyed chain | **Fixed.** The audit key is not forgotten in stage 1; the file is closed before anything is forgotten; nothing stands down after the close |
+| Jobs restarted after a quick sign-out and sign-in could overlap their old runs | **Fixed.** Jobs stop only at the close, which waits for every run. One claim was wrong: a second automatic backup is not reported as a failure, because `runAutomaticIfDue` returns early while one runs (`backup/service.ts:466-467`) |
+| The file reopened by itself: for `auth.status`, for any probe of the handle | **Fixed.** The sign-in screen is answered from the copy; plain values never open. An unexpected method call still opens, deliberately, and is logged (§53.11) |
+| Production would run on a handle no unit test uses | **Fixed.** P9.22 |
+| A raw handle swapped at every opening would throw in timers | **Avoided.** One stable handle |
+| Deadlines, HMRC and Companies House wait for a sign-in | **A stated limit** (§53.9, OD-95). The person sees the figures brought up to date in the first minutes after signing in |
+| The claim: it closes, it does not lock | **Fixed in the words.** "Closed" everywhere (OD-94), and §53.2 |
+| An unattended PC taking the lease; a stale lease that can't ask its question | **Not in stage 1.** The lease is untouched (OD-96) |
+| The file can change while closed | **Fixed for stage 1.** Size, time and schema are checked at opening; a mismatch sends the person to start-up's checks (§53.7). A counter kept outside the file is stage 2's |
+| A failed reopening is a lock-out | **Fixed.** Every failure ends with a restart, which is today's start-up and its recovery; `keep-open` is read before the gate exists |
+| The sign-in card chooses between the wizard and sign-in, and could be missing, stale or edited | **Avoided.** No file in stage 1: the copy is in memory, and the app never closes while no person exists |
+| Sign-in waits behind closing; quit races the close | **Fixed.** After the copy, closing is one synchronous step; a sign-in or a quit before it simply drops it |
+| Weekend backups stop | **Fixed.** The backup check (§53.9) |
+| Key slots, old key files, slots per PC, the recovery sheet turning the lock off, a lost seal looking like a wrong password | **Stage 2.** Each is a decision in §53.16 |
+
+One correction to the first design: Companies House's `stop()` does not drop its client today (`service.ts:131-139`); P9.25 makes it.
+
+### 53.16 Stage 2 in outline: locked, when a person's password brings the key
+
+Not designed in full here and not to be started before its decisions. It belongs with the several-PC key work (§39.2 and §42.3: joining by a partner's approval and a short code; a new key after a lost laptop).
+
+**The shape.** The database key is kept in key slots, one per person, each wrapped by that person's password and then by the Windows or Mac key store. Typing the password opens the slot; today's password check, wrong-password lock, second factor and roles follow unchanged, as app checks. At the last sign-out the key is wiped and nothing on the PC can open the data. Start-up no longer opens the database; the sign-in screen is drawn from a small plain card.
+
+**What stage 1 has already built for it:** the one handle, the holds, the channel rules, the copy, closing at the last sign-out, and a log from real use showing that nothing touches the data while closed. Stage 2 makes the handle refuse where stage 1 opens.
+
+**Where the several-PC work plugs in.** The controller's "closed" moment is where Part D’s last sign-out publishes its final snapshot and frees the pen, and where a shared folder's lease is released once it is safe (§40.7). At opening, only a sign-in attempt takes the lease or the pen, the backup check skips when another PC holds it, and the take-over question is asked at sign-in.
+
+**Decisions it needs first.**
+
+1. **Old copies of the key.** The key never changes, because the field keys, document keys and backup keys are all made from it. An old `database-key.json` in File History or Time Machine, a set-aside `.damaged-*` copy, or a recovery sheet saved as a PDF still opens the data. Either the key is changed (large: everything is sealed again) or the promise is narrower and said so.
+2. **Slots and several PCs.** A slot sealed on PC A is useless on PC B, and a password changed on A leaves B's slot on the old one. No locked stage for a several-PC practice until slots travel safely.
+3. **Recovery.** A partner reset authorised by the recovery sheet; what happens when a sole partner forgets their password; a recovery sheet used on a PC must not silently turn the lock off.
+4. **Telling a lost seal from a wrong password** (a Windows password reset by an administrator, a moved profile), so the person is sent to the unlock window and not told their password is wrong.
+5. **Migrations at the first sign-in** after an upgrade, with their own screen state; today they run at start-up with the start-up window's messages.
+6. **Backups with nobody signed in.** With no key there can be none: the rule becomes a backup at the last sign-out when anything changed, and the sign-in screen's line.
+7. **Password strength.** The weakest password is then the whole key; the slot's cost and generated temporary passwords follow from that.
+8. **The audit key while locked**, and whether the app also locks when the PC sleeps or its screen locks.
+9. **Going back to an older build**, and the restore and backup code that reads the key file (`src/main/backup/restore.ts:505-529`).
+
+**Size, roughly:** about 30 tasks in five steps: slots written in shadow, nothing opening from them (6); recovery and seal detection (6); starting locked, with migrations at sign-in and the handle refusing (10); the switch in Settings → Security with its checks and its way back (6); locking on sleep and screen lock (3).
+
+### 53.17 What it will not do
+
+- Keep out someone using the unlocked Windows or Mac account, before stage 2. A screen lock and disk encryption do that.
+- Protect a stolen laptop any better than today, before stage 2.
+- Stop malware that runs as the person, at any stage.
+- Wipe what is already in the page file, a hibernation file or an earlier crash dump.
+- Run HMRC, Companies House, deadline or notification checks while nobody is signed in.
+- Close while anyone is signed in, while a backup, an import or an HMRC look is running, or before the first person exists.
+- Release the data folder's lease, publish a snapshot or free the pen at closing. Those arrive with Part D’s stages.
+- Add a table, a migration, a channel, a dependency or an Electron upgrade.
+
+### 53.18 What was checked, and how
+
+- **Code read at `1a8e865`:** every file and line cited above.
+- **The vault change (P2.50a), tried in a scratch copy:** the two source files changed as §53.4 says and the new test written. All 215 test files pass (about 4,240 tests); the main-process type-check and lint on the three files pass. Two release tests failed at first only because the scratch copy lacked three packaging files, and passed once those were copied.
+- **The handle (P9.21, P9.22), tried in the same copy:** `createTestDb()` handing out the handle; all 143 test files under `tests/main` and the contract test, 2,787 tests, pass. The first try failed three tests that spy on `db.prepare`; the handle now passes property definitions through to the connection. The sketch type-checks.
+- **The handle on a real encrypted file,** with the app's driver and settings: transactions, nested and immediate, the SQL function and `iterate` work through it; closing a small file took 1.7 ms and left the `.db` alone (an earlier measurement closed a 57 MB file in 37 ms); a closed touch throws the typed error; reopening took 0.3 ms; a replaced file is noticed by its time; a missing file creates nothing; the handle costs 0.11 microseconds a call.
+- **Not run:** `npm run smoke` and a packaged build, which need the built app and belong to P9.30 and P9.32; anything on real Windows or a Mac. On a Mac the key store's behaviour at each opening (a Keychain question after an update) is for the Installer pass to see.
+- The trial files are in the scratch folder beside this document: `vault-session-trial.patch`, `gate-trial.patch`, `gate-probe/gate-probe.cjs`. They are sketches for the tasks, not finished code.
