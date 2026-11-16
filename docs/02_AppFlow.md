@@ -226,7 +226,8 @@ stateDiagram-v2
 |---|---|---|
 | Loading | `FullScreen` + `Loading` "Opening AETERNA CRM…" | current |
 | Error | `FullScreen` + `LoadProblem` "AETERNA CRM couldn’t open" with Try again (`status.refetch()`) | current |
-| Setup | `s.setupNeeded \|\| (s.signedIn && !s.setupComplete && s.actor?.role === 'partner')` → `SetupWizard`. A signed-in manager or staff member while setup is unfinished goes to the shell. | current |
+| Setup | `s.setupNeeded \|\| (s.signedIn && !s.setupComplete && s.actor?.role === 'partner')` → `SetupWizard`. A signed-in manager or staff member while setup is unfinished goes to the shell. With the `firstRunChoice` switch on, the wizard first asks the first-run question (§5.1). | current |
+| First-run question | `SetupWizard` shows `FirstRunChoice` while `setupNeeded` and no firm is saved, before Firm details (§5.1). Behind `SEVERAL_PCS.firstRunChoice` (`src/shared/several-pcs.ts`), off until P9.10 | built, off |
 | Sign-in | `!s.signedIn \|\| !s.actor` → `SignInScreen` | current |
 | Shell | `AppShell` keyed by `actor.id` | current |
 
@@ -288,6 +289,24 @@ stateDiagram-v2
 | 5 | Trial or licence (`LicenceStep`) | `licence.status`, `licence.chooseTrial`, and `KeyEntry` (`licence.check`, `licence.activate`, `licence.clipboardKey`) | Choice cards (trial or key); **Start the free trial** (toast "The free trial is on") or **Continue**; **Skip for now**. Already licensed: "There’s nothing to do here. Renewals go in Settings → Licence." | `Loading` "Reading the licence…"; `LoadProblem` "The licence couldn’t be read" with **Skip for now** | Settings → Licence |
 | 6 | Import (`ImportStep`) | `import.status` and `ImportFlow` (§11, Import) | **Back**, **Continue** / **Skip for now** | `Loading` "Reading the import’s status…"; `LoadProblem` "The import’s status couldn’t be read" | Settings → Import |
 | 7 | Ready (`DoneStep`) | `setup.status`, `setup.finish` (invalidates `auth.status`, `setup.status`) | **Back**, **Open AETERNA CRM** → Gate shows the shell. Lists each step "Done." / "Left for later. You’ll find it in …" | Error as an alert line | — |
+
+### 5.1 The first-run question (07 §41)
+
+Source: `src/renderer/src/screens/setup/FirstRunChoice.tsx` (visual only), decided in `SetupWizard.tsx`. Behind the `firstRunChoice` switch (`src/shared/several-pcs.ts`), **off until P9.10**; with it off, the wizard opens on Firm details as above.
+
+Shown only while nobody can sign in (`setupNeeded`) and no firm has been saved. It is not a wizard step: the step list, "Step n of 7" and the resume rule are unchanged, and once the firm is saved, or after a restart part-way through the wizard, it does not return. A PC that already holds a practice never sees it.
+
+Heading: **"Does your practice already use AETERNA CRM?"**
+
+| Choice | What happens |
+|---|---|
+| **Yes: bring it onto this PC** → **From a backup file** | `RestoreDialog mode="setup"` (§13.3): choose the backup, type the recovery key if this PC's key does not open it, restore and restart, sign in |
+| **No: set up a new practice** → **Start a new practice** | The wizard from Firm details |
+| **No: set up a new practice** → **Start a new practice and bring in our workbook** | The same wizard; the Import step comes as soon as the first partner exists, since an import needs a partner's session |
+
+The line about a second PC, under the *Yes* choice, verbatim: "For replacing a PC, or for a second PC that only needs to look. Work done on this PC afterwards stays on this PC. It does not go back to the other one."
+
+*From the practice's shared folder* (stage 3) and *from a network share* (P6.10) are absent until built, never shown switched off. Start-up still makes an empty database and key in the standard folder before the question; a restore keeps them as its safety copy and never merges them.
 
 ---
 

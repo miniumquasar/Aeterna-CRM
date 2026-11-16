@@ -17,6 +17,8 @@ A new installation opens on the setup wizard. Six steps set the practice up on t
 | **Trial or licence** | Shows the 60-day free trial, or takes a licence key. | Yes — Settings → Licence |
 | **Import** | Imports the master client workbook. | Yes — Settings → Import |
 
+When the first-run question is switched on (from P9.10), a new installation first asks **"Does your practice already use AETERNA CRM?"**. *Yes* brings the practice onto this PC from a backup file and its recovery sheet. That suits replacing a PC, or a second PC that only needs to look: work done on this PC afterwards stays on this PC and does not go back to the other one. *No* sets up a new practice, with the workbook brought in straight after your partner account if you choose.
+
 Stopping part-way is fine: sign in as the partner and the wizard carries on from the first step not done. **Moving to a new computer?** The wizard's first screen has *Restore from a backup*: that brings the practice back from a backup and its recovery sheet instead of setting up afresh.
 
 ## 2. Signing in and out
