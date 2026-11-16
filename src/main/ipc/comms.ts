@@ -12,14 +12,17 @@
  * the practice must keep (a client with documents can't be deleted); starts
  * the reminder that raises a notification for each follow-up due; and, once
  * after start, adds any built-in template a newer version brought and brings
- * documents left by an earlier build into the documents folder.
+ * documents left by an earlier build into the documents folder. That start-up
+ * step holds the database (07 §53.11) from its first read to its last write,
+ * or its failure, so a close never cuts it in half.
  */
-import { dataPaths, findLegacyData } from '../app/paths'
+import { dataPaths, findLegacyData, type DataPaths } from '../app/paths'
 import { documentKeys } from '../backup/crypto'
 import { backupEnvironment } from '../backup/environment'
 import { registerPersonLinkCheck } from '../auth'
+import { heldWhile } from '../db/gate'
 import { emailSettings, emailStatus, microsoftSignIn, microsoftSignOut, saveEmailSettings, sendEmail, sendTestEmail, type EmailDeps } from '../email/service'
-import { intervalJob, registerJob } from '../jobs'
+import { intervalJob, registerJob, type JobContext } from '../jobs'
 import { registerClientDeleteCheck } from '../records/clients'
 import { clientTimeline, commsSummary, completeFollowUp, countByAuthor, countFollowUpsDoneBy, deleteCommunication, followUpNotices, getCommunication, listConversations, logCommunication, setFollowUp, updateCommunication } from '../records/comms/communications'
 import { bringDocumentsIn } from '../records/comms/documents-folder'
@@ -36,6 +39,37 @@ const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'c
 
 /** The reminder: follow-ups falling due are looked for 90 seconds after start, then every twelve hours. */
 export const FOLLOW_UP_CHECK = { name: 'comms.followUps', firstRunAfterMs: 90_000, everyMs: 12 * 60 * 60_000 } as const
+
+/** The start-up step runs once, 5 seconds after start, and holds the database under the job's name (07 §53.11). */
+export const STARTUP_STEP = { name: 'comms.startup', runAfterMs: 5_000 } as const
+
+/**
+ * The start-up step: adds any built-in template a newer version brought, then
+ * brings documents left by an earlier build into the documents folder. Both
+ * are safe to repeat (07 §53.9). A failure is logged and ends the step; it is
+ * tried again at the next start.
+ */
+async function startupStep(ctx: JobContext): Promise<void> {
+  let p: DataPaths
+  try {
+    const added = ensureDefaultTemplates(ctx.db, ctx.now())
+    if (added) ctx.log.info(`Built-in templates added: ${added}.`)
+    p = dataPaths()
+  } catch (err) {
+    ctx.log.error('The comms start-up check failed.', err)
+    return
+  }
+  try {
+    const { app } = await import('electron')
+    // Documents brought in are stored encrypted under the database key; without it none is copied in plain.
+    const env = backupEnvironment(ctx.db)
+    const r = await bringDocumentsIn(ctx.db, p.documents, findLegacyData(app.getPath('appData'), p.root), env.ok ? documentKeys(env.env.key) : null, ctx.now())
+    if (r.copied || r.missing || r.failed.length) ctx.log.info(`Documents: ${r.present} in place, ${r.copied} brought in from an earlier folder, ${r.missing} missing, ${r.failed.length} left out.`)
+    for (const f of r.failed) ctx.log.warn(`The document “${f.fileName}” (${f.id}) wasn’t brought in from an earlier folder: ${f.reason}. It is tried again at the next start.`)
+  } catch (err) {
+    ctx.log.warn('Documents from an earlier build couldn’t be looked for.', err)
+  }
+}
 
 const emailDeps = (): EmailDeps => ({ platform: commsPlatform() })
 const documentDeps = (): DocumentDeps => {
@@ -72,26 +106,10 @@ export function registerCommsHandlers(): void {
     })
   )
   registerJob({
-    name: 'comms.startup',
+    name: STARTUP_STEP.name,
     start(ctx) {
-      const timer = setTimeout(() => {
-        try {
-          const added = ensureDefaultTemplates(ctx.db, ctx.now())
-          if (added) ctx.log.info(`Built-in templates added: ${added}.`)
-          const p = dataPaths()
-          void import('electron')
-            .then(async ({ app }) => {
-              // Documents brought in are stored encrypted under the database key; without it none is copied in plain.
-              const env = backupEnvironment(ctx.db)
-              const r = await bringDocumentsIn(ctx.db, p.documents, findLegacyData(app.getPath('appData'), p.root), env.ok ? documentKeys(env.env.key) : null, ctx.now())
-              if (r.copied || r.missing || r.failed.length) ctx.log.info(`Documents: ${r.present} in place, ${r.copied} brought in from an earlier folder, ${r.missing} missing, ${r.failed.length} left out.`)
-              for (const f of r.failed) ctx.log.warn(`The document “${f.fileName}” (${f.id}) wasn’t brought in from an earlier folder: ${f.reason}. It is tried again at the next start.`)
-            })
-            .catch((err: unknown) => ctx.log.warn('Documents from an earlier build couldn’t be looked for.', err))
-        } catch (err) {
-          ctx.log.error('The comms start-up check failed.', err)
-        }
-      }, 5_000)
+      // One hold from the step's first read to its last write or its failure; a stop before it runs cancels it.
+      const timer = setTimeout(() => void heldWhile(STARTUP_STEP.name, () => startupStep(ctx)), STARTUP_STEP.runAfterMs)
       timer.unref?.()
       return () => clearTimeout(timer)
     }
