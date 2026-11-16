@@ -5,7 +5,9 @@
  *
  *   1. Single-instance lock and the Windows app ID.
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
- *      lease: one PC at a time on a shared folder (app/lease.ts).
+ *      lease: one PC at a time on a shared folder (app/lease.ts). First, before
+ *      anything is made, the sync-folder guard: a folder a sync program keeps
+ *      is never opened (startup/sync-guard.ts, 07 §40.3; off until P9.10).
  *   3. Database: a staged restore swapped in, key (or the recovery sheet),
  *      open, integrity check, migrations, sessions from the last run closed,
  *      and any VAT return left `sending` turned `unknown` (07 §28).
@@ -19,6 +21,7 @@
 import { dirname, join } from 'node:path'
 import { app, dialog, ipcMain, nativeTheme, protocol, session } from 'electron'
 import { APP_ID } from '@shared/product'
+import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createFileLogger, log, setAppLogger } from './app/logger'
 import { describeLease, holdLease, thisComputer, type HeldLease, type LeaseReading } from './app/lease'
 import { addStartupNotice } from './app/notices'
@@ -49,6 +52,7 @@ import { osKeyProtector } from './app/key-store'
 import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
+import { hostGuardHost, messageBoxQuestion, runSyncGuard } from './startup/sync-guard'
 
 const runner = new StartupRunner(9)
 
@@ -118,8 +122,26 @@ async function start(): Promise<void> {
   await app.whenReady()
 
   // 2 ─ The data folder.
-  const paths: DataPaths = await runner.run(2, 'Data folder', async () => {
+  const paths: DataPaths | null = await runner.run(2, 'Data folder', async () => {
     const appData = app.getPath('appData')
+    // Before any folder, log or lease is made: may start-up open this data folder at all?
+    const guarded = await runSyncGuard({
+      enabled: SEVERAL_PCS.syncFolderGuard,
+      appData,
+      env: process.env,
+      packaged: app.isPackaged,
+      host: () => hostGuardHost(osKeyProtector()),
+      ask: messageBoxQuestion((box) => dialog.showMessageBox(box)),
+      restart: () => {
+        app.relaunch()
+        app.quit()
+      },
+      quit: () => app.quit(),
+      notice: addStartupNotice,
+      attachLog: (file) => runner.attachLog(file),
+      line: (message) => runner.line(message)
+    })
+    if (guarded !== 'proceed') return null
     const ignored: string[] = []
     const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: app.isPackaged, warn: (m) => ignored.push(m) }))
     ensureDataFolders(p)
@@ -147,6 +169,8 @@ async function start(): Promise<void> {
     }
     return p
   })
+  // The guard stopped start-up: the app restarts with this PC's own folder, or closes.
+  if (!paths) return
 
   // 3 ─ The database: a staged restore, the key, open, integrity check,
   //     migrations, then the sweeps of what the last run left half done.

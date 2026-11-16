@@ -4,8 +4,8 @@
  * `guardDataRoot(input, deps)` looks at the folder start-up resolved and
  * answers `proceed`, `warn` or `stop`, with its reason, the facts it found and
  * the sentence the person is shown. It only decides: it writes nothing, asks
- * nothing and opens no database. P9.6 calls it first in start-up step 2 and
- * acts on the answer (the notice, the question, the restart).
+ * nothing and opens no database. `runSyncGuard(deps)`, the first call in
+ * start-up step 2, acts on the answer (below).
  *
  *   What it finds                                          Answer   Reason
  *   The switch off                                         proceed  off
@@ -39,12 +39,41 @@
  * A fault in the guard must never stop a healthy PC: whatever throws, the
  * answer is `proceed`, with the error in `problems` for the start-up log.
  * There is no waiver (OD-104).
+ *
+ * What start-up does with the answer (`runSyncGuard`, before any folder, log
+ * or lease is made): `proceed` carries on; `warn` adds a start-up notice and
+ * carries on; `stop` asks the person, in a plain message box, and never
+ * creates anything in the stopped folder. When that folder is not this PC's
+ * standard one, the start-up log goes to the standard folder.
+ *
+ *   The stop                                   The choices
+ *   A pointer names the folder (any reason)    Use this PC's own folder: the
+ *                                              pointer is renamed to
+ *                                              data-location.json.set-aside-
+ *                                              <stamp>, then a restart. Quit
+ *   The standard folder is itself a link       Use this PC's own folder: the
+ *                                              link is removed (a call that
+ *                                              fails on a folder), never what
+ *                                              it points at, then a restart. Quit
+ *   A link higher up (AppData, the profile)    Quit, with the steps by hand
+ *   The standard folder, reached without a     Quit, with the steps by hand:
+ *     link, with a sign of a second PC           there is no other folder of
+ *                                                this PC's own to use
+ *   The pointer's folder holds the standard    The same
+ *     folder too
+ *   AETERNA_DATA_DIR names the folder          Quit: the variable decides
+ *
+ * Quit changes nothing. A throw anywhere in `runSyncGuard` gives `proceed`
+ * and a line in the start-up log. In a copy run from source,
+ * AETERNA_SYNC_ROOTS names extra folders to treat as kept by OneDrive, for
+ * tests; an installed copy ignores it, as it does AETERNA_DATA_DIR.
  */
-import { readdirSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, renameSync, unlinkSync } from 'node:fs'
 import { posix, win32, type PlatformPath } from 'node:path'
-import { parseLease, LEASE_FILE, type LeaseHolder } from '../app/lease'
-import { DATABASE_FILE, KEY_FILE, isUncPath } from '../app/paths'
-import { hostSyncProbe, syncFolderOf, type SyncProbe, type SyncProgram } from '../app/sync-folders'
+import { DATA_FOLDER_NAME, PRODUCT_NAME } from '@shared/product'
+import { parseLease, thisComputer, LEASE_FILE, type LeaseHolder } from '../app/lease'
+import { DATA_LOCATION_FILE, DATABASE_FILE, KEY_FILE, isUncPath, readDataLocation } from '../app/paths'
+import { hostSyncProbe, syncFolderOf, type SyncFolderCheck, type SyncProbe, type SyncProgram } from '../app/sync-folders'
 import { isDatabaseKey, type KeyProtector } from '../db/key-file'
 
 export interface GuardInput {
@@ -70,6 +99,8 @@ export interface SyncGuardDeps {
    * the answer "can't open here", not a fault.
    */
   keyStore: KeyProtector | null
+  /** Folders to treat as kept by OneDrive as well as those recognised: AETERNA_SYNC_ROOTS's, in a copy run from source (tests). */
+  extraRoots?: readonly string[]
 }
 
 export type GuardAction = 'proceed' | 'warn' | 'stop'
@@ -162,19 +193,35 @@ function failed(err: unknown): GuardDecision {
   return { action: 'proceed', reason: 'guard-failed', message: null, facts: null, problems: [err instanceof Error ? err : new Error(String(err))] }
 }
 
-function decide(input: GuardInput, deps: SyncGuardDeps): GuardDecision {
-  const { probe } = deps
+/** How paths compare on the probe's platform. */
+interface PathRules {
+  p: PlatformPath
+  windows: boolean
+  fold: (s: string) => string
+  /** Normalised, without a trailing separator, and on Windows without the `\\?\` prefix of a long drive path. */
+  clean: (q: string) => string
+  same: (a: string, b: string) => boolean
+  /** True when `q` is `base` or inside it. */
+  within: (q: string, base: string) => boolean
+  /** The real path, resolved from the deepest part that exists, with the parts not there yet put back. */
+  realOf: (q: string) => string
+}
+
+function pathRules(probe: SyncProbe): PathRules {
   const windows = probe.platform === 'win32'
   const p = windows ? win32 : posix
   const fold = (s: string): string => (windows || probe.platform === 'darwin' ? s.toLowerCase() : s)
-  /** Normalised, without a trailing separator, and on Windows without the `\\?\` prefix of a long drive path. */
   const clean = (q: string): string => {
     const n = p.normalize(q)
     const bare = windows ? n.replace(/^\\\\\?\\([a-z]:)/i, '$1') : n
     return bare.length > p.parse(bare).root.length ? bare.replace(/[\\/]+$/, '') : bare
   }
   const same = (a: string, b: string): boolean => fold(clean(a)) === fold(clean(b))
-  /** The real path, resolved from the deepest part that exists, with the parts not there yet put back. */
+  const within = (q: string, base: string): boolean => {
+    const a = fold(clean(q))
+    const b = fold(clean(base))
+    return a === b || a.startsWith(b.endsWith(p.sep) ? b : b + p.sep)
+  }
   const realOf = (q: string): string => {
     const missing: string[] = []
     let current = q
@@ -187,6 +234,12 @@ function decide(input: GuardInput, deps: SyncGuardDeps): GuardDecision {
       current = parent
     }
   }
+  return { p, windows, fold, clean, same, within, realOf }
+}
+
+function decide(input: GuardInput, deps: SyncGuardDeps): GuardDecision {
+  const rules = pathRules(deps.probe)
+  const { p, windows, fold, clean, same, realOf } = rules
   const proceed = (): GuardDecision => ({ action: 'proceed', reason: 'not-synced', message: null, facts: null, problems: [] })
 
   // No sync program keeps a network path, and looking would wait on the network.
@@ -202,7 +255,8 @@ function decide(input: GuardInput, deps: SyncGuardDeps): GuardDecision {
     link = parent !== root && !same(realOf(parent), parent) ? 'higher-up' : 'data-folder'
   }
 
-  const check = syncFolderOf(root, probe, { deep: !standard || link !== null })
+  const found = syncFolderOf(root, deps.probe, { deep: !standard || link !== null })
+  const check = found.recognised || found.error ? found : (extraSyncRoot(root, deps.extraRoots ?? [], rules) ?? found)
   if (!check.recognised) return check.error ? failed(check.error) : proceed()
 
   const inside = lookInside(root, input.self, deps, p, fold)
@@ -226,6 +280,19 @@ function decide(input: GuardInput, deps: SyncGuardDeps): GuardDecision {
   const set = `The data folder is set to ${root}, which ${program} keeps. AETERNA CRM does not keep its working data in a synced folder.`
   if (!facts.holdsPractice) return stop('synced-folder', set)
   return stop('synced-practice', facts.lastUse ? `${set} It was last used on ${facts.lastUse.pc} at ${when(facts.lastUse.at)}.` : set)
+}
+
+/** The folder AETERNA_SYNC_ROOTS names that holds `root`, counted as one OneDrive reports; null when none does. */
+function extraSyncRoot(root: string, extra: readonly string[], rules: PathRules): SyncFolderCheck | null {
+  const { p, windows, clean, within, realOf } = rules
+  const real = realOf(root)
+  for (const given of extra) {
+    if (!p.isAbsolute(given) || (windows && isUncPath(given))) continue
+    const base = clean(given)
+    const bases = [base, realOf(base)]
+    if ([root, real].some((c) => bases.some((b) => within(c, b)))) return { recognised: true, program: 'OneDrive', root: base, realPath: real, by: 'reported' }
+  }
+  return null
 }
 
 /** What the folder holds: the practice, the last use a lease shows, and the signs of a second PC. Reads only. */
@@ -322,4 +389,265 @@ function listOrNull(path: string): string[] | null {
 /** This PC, as the guard sees it: the recogniser's probe, the folder listing and the OS key store. */
 export function hostSyncGuardDeps(keyStore: KeyProtector | null): SyncGuardDeps {
   return { probe: hostSyncProbe(), listDir: listOrNull, keyStore }
+}
+
+// ─── Start-up step 2: acting on the answer (07 §40.3) ──────────────────────
+
+/** What a stop offers. Quit is always there, and always last. */
+export type GuardChoice = 'own-folder' | 'quit'
+
+/** The buttons' words. */
+export const GUARD_CHOICES: Readonly<Record<GuardChoice, string>> = Object.freeze({ 'own-folder': 'Use this PC’s own folder', quit: 'Quit' })
+
+/** The warning logged when an installed copy finds AETERNA_SYNC_ROOTS set. */
+export const SYNC_ROOTS_IGNORED_WARNING = 'AETERNA_SYNC_ROOTS is set but ignored: an installed copy judges only the folders sync programs use.'
+
+/** What the person is asked at a stop. */
+export interface GuardQuestion {
+  /** The decision's sentence. */
+  message: string
+  /** What each choice does; with Quit alone, the steps to take by hand. */
+  detail: string
+  /** The choices offered, Quit last. */
+  choices: readonly GuardChoice[]
+}
+
+/** The only changes the guard makes, both outside the stopped folder's contents. */
+export interface GuardFiles {
+  exists: (path: string) => boolean
+  /** Renames a file in one step: the pointer, set aside. */
+  rename: (from: string, to: string) => void
+  /** Removes a link to a folder, never what it points at; throws for a folder, which a link is not. */
+  removeLink: (path: string) => void
+}
+
+/** This PC's side of the guard. Made only with the switch on; tests pass fakes. */
+export interface GuardHost {
+  /** This PC, as a lease names it. */
+  self: LeaseHolder
+  /** What the decision reads. */
+  checks: SyncGuardDeps
+  /** The folder the pointer names, or null when there is none (`readDataLocation`, which throws on a pointer it can't read). */
+  readPointer: (appData: string) => string | null
+  files: GuardFiles
+  now: () => Date
+}
+
+export interface RunSyncGuardDeps {
+  /** The switch (`SEVERAL_PCS.syncFolderGuard`). Off, nothing is called. */
+  enabled: boolean
+  /** `app.getPath('appData')`: the standard folder and its pointer are under it. */
+  appData: string
+  /** For AETERNA_DATA_DIR and AETERNA_SYNC_ROOTS. */
+  env: Readonly<Record<string, string | undefined>>
+  /** An installed copy, which ignores both variables. */
+  packaged: boolean
+  host: () => GuardHost
+  /** Asks the question and answers with the choice made. */
+  ask: (question: GuardQuestion) => Promise<GuardChoice>
+  /** Restarts the app: start-up then opens this PC's own folder. */
+  restart: () => void
+  quit: () => void
+  notice: (level: 'info' | 'warning', message: string) => void
+  /** Where the start-up log goes from now on (`StartupRunner.attachLog`). */
+  attachLog: (file: string) => void
+  /** A line in the start-up log. */
+  line: (message: string) => void
+}
+
+/** `proceed`: start-up carries on; `restart` and `quit`: start-up ends here, and the app restarts or closes. */
+export type SyncGuardOutcome = 'proceed' | 'restart' | 'quit'
+
+/**
+ * The first call in start-up step 2, before any folder, log or lease is made:
+ * may start-up open the data folder it is about to resolve? Off, it returns at
+ * once. A throw anywhere inside gives `proceed` and a line in the log, because
+ * a fault in the guard must never stop a healthy PC.
+ */
+export async function runSyncGuard(deps: RunSyncGuardDeps): Promise<SyncGuardOutcome> {
+  if (!deps.enabled) return 'proceed'
+  try {
+    return await guardStartUp(deps)
+  } catch (err) {
+    try {
+      deps.line(`sync-folder guard: ${err instanceof Error ? err.message : String(err)}; start-up carries on`)
+    } catch {
+      // The log is a record, never a reason to stop.
+    }
+    return 'proceed'
+  }
+}
+
+async function guardStartUp(deps: RunSyncGuardDeps): Promise<SyncGuardOutcome> {
+  const host = deps.host()
+  const rules = pathRules(host.checks.probe)
+  const { p } = rules
+  // The folder step 2 resolves next, read as resolveDataRoot reads it: AETERNA_DATA_DIR, then the pointer, then the standard folder.
+  const standardRoot = p.join(deps.appData, DATA_FOLDER_NAME)
+  const given = deps.env.AETERNA_DATA_DIR?.trim()
+  const override = given && !deps.packaged ? (p.isAbsolute(given) ? given : p.resolve(given)) : null
+  const pointed = override === null ? host.readPointer(deps.appData) : null
+  const root = override ?? pointed ?? standardRoot
+
+  const decision = guardDataRoot({ enabled: true, root, standardRoot, self: host.self }, { ...host.checks, extraRoots: syncRootsIn(deps, p) })
+  for (const problem of decision.problems) deps.line(`sync-folder guard couldn’t finish its check, so start-up carries on: ${problem.message}`)
+  if (decision.action === 'proceed') {
+    if (decision.reason === 'not-synced') deps.line('sync-folder guard: the data folder is in no folder a sync program keeps')
+    return 'proceed'
+  }
+  const { facts, message } = decision
+  if (!facts || message === null) throw new Error(`the guard answered ${decision.action} without saying why`)
+  if (decision.action === 'warn') {
+    deps.notice('warning', message)
+    deps.line(`sync-folder guard: ${message}`)
+    return 'proceed'
+  }
+
+  // A stop. Nothing is created in the stopped folder; the log goes to this PC's own folder when that is elsewhere.
+  if (!rules.within(standardRoot, facts.root)) deps.attachLog(p.join(standardRoot, 'logs', 'startup.log'))
+  const linked = facts.link === 'data-folder' ? ', the folder is a link' : facts.link === 'higher-up' ? ', a folder above it is a link' : ''
+  deps.line(`sync-folder guard stopped start-up (${decision.reason}${linked}): ${facts.root} is kept by ${facts.program} (${facts.syncRoot})`)
+  const plan = stopPlan(facts, { standardRoot, override: override !== null, pointerFile: p.join(standardRoot, DATA_LOCATION_FILE) }, host, rules)
+  const choice = await deps.ask({ message, detail: plan.detail, choices: plan.choices })
+  if (choice === 'own-folder' && plan.ownFolder) {
+    deps.line(`sync-folder guard: ${plan.ownFolder()}`)
+    deps.restart()
+    return 'restart'
+  }
+  deps.line('sync-folder guard: Quit chosen; nothing was changed')
+  deps.quit()
+  return 'quit'
+}
+
+/** AETERNA_SYNC_ROOTS's folders, split as PATH is; none in an installed copy, which says so. */
+function syncRootsIn(deps: RunSyncGuardDeps, p: PlatformPath): string[] {
+  const given = deps.env.AETERNA_SYNC_ROOTS?.trim()
+  if (!given) return []
+  if (deps.packaged) {
+    deps.line(SYNC_ROOTS_IGNORED_WARNING)
+    return []
+  }
+  return given
+    .split(p.delimiter)
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+}
+
+interface StopPlan {
+  choices: readonly GuardChoice[]
+  detail: string
+  /** What Use this PC's own folder does, saying what it did; absent when only Quit is offered. */
+  ownFolder?: () => string
+}
+
+const QUIT_CHANGES_NOTHING = 'Quit closes AETERNA CRM and changes nothing.'
+
+/** The choices a stop offers, and what Use this PC's own folder then does (07 §40.3). */
+function stopPlan(facts: GuardFacts, where: { standardRoot: string; override: boolean; pointerFile: string }, host: GuardHost, rules: PathRules): StopPlan {
+  const { program } = facts
+  const quitOnly = (steps: string): StopPlan => ({ choices: ['quit'], detail: `${steps} ${QUIT_CHANGES_NOTHING}` })
+  const byHand = 'the administrator’s guide says how'
+
+  if (facts.link === 'higher-up') {
+    const link = linkAbove(facts.root, host.checks.probe, rules)
+    return quitOnly(
+      `${link} is a link into ${program}, made on this PC, and it isn’t AETERNA CRM’s to remove. To use AETERNA CRM here, close it on every PC, put ${link} back as an ordinary folder on this PC (${byHand}), then start it again.`
+    )
+  }
+  if (where.override) return quitOnly('AETERNA_DATA_DIR names that folder. Clear it to use this PC’s own folder.')
+  if (rules.same(facts.root, where.standardRoot)) {
+    if (facts.link === 'data-folder') {
+      return {
+        choices: ['own-folder', 'quit'],
+        detail: `Use this PC’s own folder removes the link at ${facts.root}, never what it points at, and restarts AETERNA CRM with an ordinary folder there. Nothing in ${facts.realPath} is changed. ${QUIT_CHANGES_NOTHING}`,
+        ownFolder: () => {
+          host.files.removeLink(facts.root)
+          return `the link at ${facts.root} was removed; restarting with this PC’s own folder`
+        }
+      }
+    }
+    return quitOnly(
+      `That folder is this PC’s own data folder, so AETERNA CRM can’t start here until it is moved out of ${program}. Close AETERNA CRM on the other PC, move the folder out of ${program} (${byHand}), then start it again.`
+    )
+  }
+  if (rules.within(where.standardRoot, facts.root)) {
+    return quitOnly(`This PC’s own data folder, ${where.standardRoot}, is inside that folder too, so it can’t be used either until it is moved out of ${program} (${byHand}).`)
+  }
+  return {
+    choices: ['own-folder', 'quit'],
+    detail: `Use this PC’s own folder sets the data folder setting aside and restarts AETERNA CRM with this PC’s own folder, ${where.standardRoot}. Nothing in ${facts.root} is changed. ${QUIT_CHANGES_NOTHING}`,
+    ownFolder: () => {
+      const stamp = host
+        .now()
+        .toISOString()
+        .replace(/[-:]/g, '')
+        .replace('T', '-')
+        .slice(0, 15)
+      let aside = `${where.pointerFile}.set-aside-${stamp}`
+      for (let i = 2; host.files.exists(aside); i++) aside = `${where.pointerFile}.set-aside-${stamp}-${i}`
+      host.files.rename(where.pointerFile, aside)
+      return `the data folder setting was set aside as ${aside}; restarting with this PC’s own folder`
+    }
+  }
+}
+
+/** The highest folder above `root` that is a link: the one to undo by hand. */
+function linkAbove(root: string, probe: SyncProbe, rules: PathRules): string {
+  const { p, same } = rules
+  let link = p.dirname(root)
+  for (let at = p.dirname(root); ; ) {
+    const real = probe.realPath(at)
+    if (real !== null && same(real, at)) break
+    if (real !== null) link = at
+    const up = p.dirname(at)
+    if (up === at) break
+    at = up
+  }
+  return link
+}
+
+/** A message box as Electron's `dialog.showMessageBox` takes it, narrowed to what the guard asks. */
+export interface GuardMessageBox {
+  type: 'warning'
+  title: string
+  message: string
+  detail: string
+  buttons: string[]
+  defaultId: number
+  cancelId: number
+  noLink: boolean
+}
+
+/** The question as a plain message box, Quit last and the default; any other answer counts as Quit. */
+export function messageBoxQuestion(show: (box: GuardMessageBox) => Promise<{ response: number }>): (question: GuardQuestion) => Promise<GuardChoice> {
+  return async (question) => {
+    const quit = question.choices.length - 1
+    const { response } = await show({
+      type: 'warning',
+      title: PRODUCT_NAME,
+      message: question.message,
+      detail: question.detail,
+      buttons: question.choices.map((c) => GUARD_CHOICES[c]),
+      defaultId: quit,
+      cancelId: quit,
+      noLink: true
+    })
+    return question.choices[response] ?? 'quit'
+  }
+}
+
+/** The guard's changes on this PC's disk. */
+export const hostGuardFiles: GuardFiles = {
+  exists: existsSync,
+  rename: renameSync,
+  removeLink: (path) => {
+    // A junction or a symbolic link; unlink refuses a folder in any case, so what the link points at is never touched.
+    if (!lstatSync(path).isSymbolicLink()) throw new Error(`${path} is a folder, not a link, so it was left as it is`)
+    unlinkSync(path)
+  }
+}
+
+/** This PC, for `runSyncGuard`. */
+export function hostGuardHost(keyStore: KeyProtector | null): GuardHost {
+  return { self: thisComputer(), checks: hostSyncGuardDeps(keyStore), readPointer: readDataLocation, files: hostGuardFiles, now: () => new Date() }
 }
