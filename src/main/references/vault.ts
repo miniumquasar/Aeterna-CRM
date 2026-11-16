@@ -69,6 +69,7 @@ import { firmName } from '../auth'
 import type { BackupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { getSetting, setSetting } from '../db/settings'
+import { onSessionEnd } from '../ipc/context'
 import { UserFacingError, conflict, forbidden, invalid, notFound } from '../ipc/errors'
 import { oneOf, optionalBoolean, optionalText, record, requiredDate, requiredId, requiredText } from '../ipc/input'
 import { licensedFileName } from '../licence/gate'
@@ -156,16 +157,50 @@ const matches = (key: Buffer, row: KeyRow): boolean => {
 
 const idleMs = VAULT_IDLE_MINUTES * 60_000
 
-function lockNow(db: Db, actor: Actor | null, now: Date, reason: 'asked' | 'idle'): void {
+const LOCK_SUMMARY = {
+  asked: 'Locked the vault',
+  idle: `The vault locked itself after ${VAULT_IDLE_MINUTES} minutes without use`,
+  session: 'The vault locked itself because the person using AETERNA CRM signed out or was signed out'
+} as const
+
+function lockNow(db: Db, actor: Actor | null, now: Date, reason: keyof typeof LOCK_SUMMARY): void {
   if (!state.key) return
   state.key.fill(0)
   state.key = null
-  recordChange(
-    db,
-    reason === 'idle' ? SYSTEM_ACTOR : actor,
-    { action: 'vault.lock', entity: 'vault', entityId: state.version, summary: reason === 'idle' ? `The vault locked itself after ${VAULT_IDLE_MINUTES} minutes without use` : 'Locked the vault' },
-    now
-  )
+  recordChange(db, reason === 'asked' ? actor : SYSTEM_ACTOR, { action: 'vault.lock', entity: 'vault', entityId: state.version, summary: LOCK_SUMMARY[reason] }, now)
+}
+
+/** Counts the sessions that have ended: a passphrase still being checked when one ends must not unlock the vault afterwards. */
+let sessionsEnded = 0
+
+/**
+ * A session ended (sign-out, idle, access off, a closed window, a second
+ * sign-in on the window): the key is wiped at once and the passphrase sheet
+ * waiting to be printed is forgotten, so the next person starts with the
+ * vault locked. The pause after wrong passphrases is kept.
+ */
+export function lockVaultAtSessionEnd(db: Db, now: Date): void {
+  sessionsEnded += 1
+  state.sheet = null
+  if (!state.key) return
+  try {
+    lockNow(db, null, now, 'session')
+  } finally {
+    // Whatever the audit entry did, the key is gone.
+    if (state.key) {
+      state.key.fill(0)
+      state.key = null
+    }
+  }
+}
+
+onSessionEnd('references.vault', (db, _ended, now) => lockVaultAtSessionEnd(db, now))
+
+/** True when a session ended since `sinceCount` was read: the key just derived is wiped and must not be kept. */
+function sessionEndedSince(sinceCount: number, key: Buffer): boolean {
+  if (sessionsEnded === sinceCount) return false
+  key.fill(0)
+  return true
 }
 
 function expireIfIdle(db: Db, now: Date): void {
@@ -304,6 +339,7 @@ export async function setUpVault(db: Db, actor: Actor, req: unknown, now: Date):
   const passphrase = checkedPassphrase(body, 'passphrase', 'confirm')
   const kdf = kdfForNewKeys
   const salt = randomBytes(16)
+  const ended = sessionsEnded
   const key = await deriveKeyAsync(passphrase, salt, kdf)
   try {
     db.transaction(() => {
@@ -325,7 +361,8 @@ export async function setUpVault(db: Db, actor: Actor, req: unknown, now: Date):
     key.fill(0)
     throw err
   }
-  installKey(key, 1, passphrase, now)
+  // The passphrase is set either way; the key is kept only if nobody was signed out meanwhile.
+  if (!sessionEndedSince(ended, key)) installKey(key, 1, passphrase, now)
   return vaultStatus(db, actor, now)
 }
 
@@ -374,7 +411,10 @@ export async function unlockVault(db: Db, actor: Actor, req: unknown, now: Date)
   const body = record(req)
   const passphrase = typeof body.passphrase === 'string' ? body.passphrase : ''
   if (!passphrase) throw invalid('Enter the vault passphrase.', 'passphrase')
+  const ended = sessionsEnded
   const { key, row } = await keyForPassphrase(db, actor, passphrase, 'vault.unlockFailed', now)
+  // Signed out while the passphrase was being checked: the vault stays locked.
+  if (sessionEndedSince(ended, key)) throw new UserFacingError('unauthenticated', 'Sign in to carry on.')
   if (state.key) state.key.fill(0)
   state.key = key
   state.version = row.version
@@ -434,6 +474,7 @@ export async function changePassphrase(db: Db, actor: Actor, req: unknown, now: 
   const current = typeof body.current === 'string' ? body.current : ''
   if (!current) throw invalid('Enter the current passphrase.', 'current')
   const next = checkedPassphrase(body, 'passphrase', 'confirm', { current })
+  const ended = sessionsEnded
   const { key: oldKey, row } = await keyForPassphrase(db, actor, current, 'vault.changePassphraseFailed', now)
   const kdf = kdfForNewKeys
   const salt = randomBytes(16)
@@ -495,7 +536,7 @@ export async function changePassphrase(db: Db, actor: Actor, req: unknown, now: 
     throw err
   }
   oldKey.fill(0)
-  installKey(newKey, version, next, now)
+  if (!sessionEndedSince(ended, newKey)) installKey(newKey, version, next, now)
   return { status: vaultStatus(db, actor, now), resealed }
 }
 
