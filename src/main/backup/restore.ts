@@ -20,7 +20,11 @@
  *             written (never over a key file); the database must open with the
  *             key — or everything is put back — and only then do the staged
  *             documents move in. A document already there with different content
- *             is kept aside, never overwritten.
+ *             is kept aside, never overwritten. A restore that changed the key
+ *             brought in another installation's database, whose audit log this
+ *             PC's audit key never keyed: once it opens, audit-key.json is set
+ *             aside beside the safety copy and a marker left, so the next start
+ *             keys a new stretch of the log (07 §44.2; src/main/access/audit-key.ts).
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { open } from 'node:fs/promises'
@@ -29,6 +33,7 @@ import type { PendingRestore } from '@shared/contracts/backup'
 import { formatInstant } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../access/audit'
+import { AUDIT_KEY_FILE, setAuditKeyAsideAfterRestore } from '../access/audit-key'
 import { nullLogger } from '../app/logger'
 import { isDatabaseKey, readDatabaseKey, writeDatabaseKey } from '../db/key-file'
 import { migrate } from '../db/migrate'
@@ -208,6 +213,8 @@ interface RestoreMarker {
   /** Set while the swap is happening, so an interrupted start can finish it or put things back. */
   safety?: string
   keyAside?: string
+  /** Set with `safety` when the swap changes the key: once the database opens, the audit key is set aside (07 §44.2). */
+  auditKeyAfresh?: boolean
 }
 
 export interface StagedRestore {
@@ -500,8 +507,10 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
   }
 
   let safetyName: string | null = null
+  let auditKeyAfresh = false
   if (resumed && earlierSafety) {
     safetyName = basename(earlierSafety)
+    auditKeyAfresh = m.auditKeyAfresh === true
     const key = readKey(keyFile)
     if (!key || !opens(dbPath, key)) {
       try {
@@ -522,7 +531,7 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
     const keyAside = changingKey && existsSync(keyFile) ? unused(`${keyFile}.before-restore-${stamp}`, '') : null
     const hadDb = existsSync(dbPath) || existsSync(`${dbPath}-wal`)
     try {
-      writeMarker(root, { ...m, safety: relative(root, safety), keyAside: keyAside ? relative(root, keyAside) : undefined })
+      writeMarker(root, { ...m, safety: relative(root, safety), keyAside: keyAside ? relative(root, keyAside) : undefined, auditKeyAfresh: changingKey || undefined })
       if (hadDb) moveSet(dbPath, safety)
       if (changingKey) {
         if (keyAside) renameWithRetry(keyFile, keyAside)
@@ -540,9 +549,21 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
       return failed(err instanceof Error && err.message.startsWith('the restored') ? err.message : 'a file couldn’t be moved')
     }
     safetyName = hadDb ? basename(safety) : null
+    auditKeyAfresh = changingKey
   }
 
-  // The database is in and opens: now the documents. One that can't be put in place is kept, never lost.
+  // The database is in and opens. If it came under another key, this PC's audit key keyed none of its log (07 §44.2).
+  let auditKeyStuck = false
+  if (auditKeyAfresh) {
+    const auditKeyFile = join(root, AUDIT_KEY_FILE)
+    try {
+      setAuditKeyAsideAfterRestore(auditKeyFile, unused(`${auditKeyFile}.before-restore-${stamp}`, ''), now)
+    } catch {
+      auditKeyStuck = true
+    }
+  }
+
+  // Now the documents. One that can't be put in place is kept, never lost.
   let documents = 0
   let notPlaced = 0
   let keptAside: string | null = null
@@ -583,5 +604,6 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
   if (keptAside) parts.push(`Documents that had changed since were kept in ${basename(keptAside)}.`)
   if (notPlaced) parts.push(`${plural(notPlaced, 'document')} couldn’t be put in place and ${notPlaced === 1 ? 'is' : 'are'} kept in ${leftIn ? basename(leftIn) : STAGING} in the data folder.`)
   if (newKey) parts.push('The key file now holds the key typed from the recovery sheet; the earlier key file was kept beside it.')
-  return { restored: true, level: notPlaced ? 'warning' : 'info', notice: parts.join(' ') }
+  if (auditKeyStuck) parts.push('This PC’s audit-log key couldn’t be set aside for the restored log, so the audit log may report entries from the other PC as changed.')
+  return { restored: true, level: notPlaced || auditKeyStuck ? 'warning' : 'info', notice: parts.join(' ') }
 }

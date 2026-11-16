@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `6bad51a`; the app's code is as at `66dfa66` · **Last recorded pass:** 207, on `6bad51a` (the full check of `feat/sync-folder-guard`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/audit-after-restore`, from the integration branch at `bed717b`; the app's code is as at `0c4fa94` · **Last recorded pass:** 207, on `6bad51a` (the full check of `feat/sync-folder-guard`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 7 of 30 done |
-| **All** | | **578 of 1006 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 10 of 30 done |
+| **All** | | **581 of 1006 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -221,7 +221,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 39 (8 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
+| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 39 (11 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 110 (107 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -9959,7 +9959,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Commit: `feat(system): stop before opening a data folder kept by a sync program`
   - Note: runSyncGuard is the first call in start-up step 2: warn adds a notice; a stop asks (Use this PC's own folder sets the pointer aside or removes the standard folder's own link, then restarts; Quit changes nothing), creating nothing in the stopped folder; only Quit where there is no other folder of this PC's own (a link higher up, the standard folder with a sign of a second PC, AETERNA_DATA_DIR's folder), recorded in 07 §40.3; a throw gives proceed and a log line; AETERNA_SYNC_ROOTS for tests, behind syncFolderGuard (off). Gates on 66dfa66: npm run gate (typecheck, lint, related tests), the Verify tests (145 pass) and smoke on a fresh build pass.
 
-- [ ] P9.8 Check an audit log whose earlier part was keyed on another PC
+- [x] P9.8 Check an audit log whose earlier part was keyed on another PC — 922ea34
   - Why: 07 §40.5, §44.2; GAP-23; OD-86
   - Files: `src/main/access/audit.ts`, `tests/main/audit.test.ts`
   - Depends on: P9.1
@@ -9967,8 +9967,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm test -- tests/main/audit.test.ts tests/main/audit-key.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/audit-after-restore`
   - Commit: `fix(audit): check a log whose earlier part was keyed on another PC`
+  - Note: useAuditKey() takes the flag "the entries before my switch-over were keyed elsewhere": verifyAuditChain() then checks every link, the SHA-256 of entries written before any key and the MAC of this PC's stretch, and reports the entries from the first switch-over up to this PC's as keyedElsewhere on an ok result; startNewKeyedStretch() records a switch-over even when the chain holds one (refused inside another transaction). Gates on 922ea34: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/audit.test.ts tests/main/audit-key.test.ts (40 tests) pass; existing tests unedited. No screen changed, so no smoke; start-up's use of it is P9.8a.
 
-- [ ] P9.8a Key the audit log afresh after a restore from another PC
+- [x] P9.8a Key the audit log afresh after a restore from another PC — f6effac
   - Why: 07 §44.2; GAP-23. One unit with P9.8b
   - Files: `src/main/access/audit-key.ts`, `src/main/backup/restore.ts`, `tests/main/audit-key.test.ts`
   - Depends on: P9.8
@@ -9976,8 +9977,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm test -- tests/main/audit-key.test.ts tests/main/audit.test.ts tests/main/backup`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/audit-after-restore`
   - Commit: `fix(audit): start a new keyed stretch after a restore from another PC`
+  - Note: After a restore that changed the database key opens, applyPendingRestore() leaves audit-key.after-restore.json and renames audit-key.json to audit-key.json.before-restore-<stamp> (a failed or same-key restore leaves both alone); with the marker, startAuditKey() makes a new key, starts this PC's stretch, keeps its id with keyedElsewhereBefore, shows one notice and removes the marker, setting aside any key file still there rather than writing over it, and a database older than that stretch gets a new one again. Gates on f6effac: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/audit-key.test.ts tests/main/audit.test.ts tests/main/backup (98 tests) pass; existing tests unedited; no screen changed, so no smoke. P9.8b, its pair, follows on this branch.
 
-- [ ] P9.8b Test the audit log through a whole restore on a second PC
+- [x] P9.8b Test the audit log through a whole restore on a second PC — 0c4fa94
   - Why: 07 §44.2. One unit with P9.8a, ticked together
   - Files: `tests/main/backup/startup-and-system.test.ts`
   - Depends on: P9.8a
@@ -9985,6 +9987,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm test -- tests/main/backup/startup-and-system.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/audit-after-restore`
   - Commit: `test(audit): cover the audit log through a restore on a second PC`
+  - Note: Added an end-to-end test in tests/main/backup/startup-and-system.test.ts: PC A keys its audit log under one fake key store and backs up; PC B, a second data folder under another, restores it through backup.chooseFile and backup.restoreFile with the key from PC A's recovery sheet and starts as start-up step 3 does (openPracticeDatabase, migrations, startAuditKey); verifyAuditChain is ok there (entries 3 to 5 keyed elsewhere) before and after PC B writes an entry, and at its next start; the test fails on the code before P9.8. Gates on 0c4fa94: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/backup/startup-and-system.test.ts (17 tests) pass; no screen changed, so no smoke. With P9.8a, the pair is done.
 
 - [ ] P9.9 Leave stored documents alone in a backup folder a sync program keeps
   - Why: 07 §40.6

@@ -23,15 +23,37 @@
  *   - a database whose newest entry is older than the recorded switch-over
  *     (a backup restored from before it): the recorded id is cleared and a
  *     fresh switch-over is recorded, with a start-up notice saying so.
+ *
+ * After a restore from another PC (07 §44.2, OD-86): when a restore that
+ * changed the database key has been applied and its database opens, the
+ * restore (src/main/backup/restore.ts) sets this PC's audit-key.json aside
+ * and leaves the marker audit-key.after-restore.json beside it
+ * (setAuditKeyAsideAfterRestore()), since this PC's key keyed nothing in the
+ * restored log. With the marker, the next startAuditKey() makes a new key,
+ * starts this PC's own stretch of the chain (startNewKeyedStretch()), keeps
+ * its switch-over id in the file with `"keyedElsewhereBefore": true`, says
+ * so in one notice and removes the marker. Later starts pass the flag to
+ * useAuditKey(), so the entries keyed on the other PC are checked by their
+ * links only. A file without the flag is read and written as before.
  */
 import { randomBytes } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import type { Db } from '../db/connection'
 import type { KeyProtector } from '../db/key-file'
-import { startKeyedChain, useAuditKey } from './audit'
+import { removeWithRetry, renameWithRetry, writeFileAtomic } from '../system/atomic-write'
+import { AUDIT_KEYED_ACTION, startKeyedChain, startNewKeyedStretch, useAuditKey } from './audit'
 
 /** The file's name in the data folder. */
 export const AUDIT_KEY_FILE = 'audit-key.json'
+
+/** The marker a restore from another PC leaves beside the file: the next start keys a new stretch (07 §44.2). */
+export const AUDIT_KEY_AFTER_RESTORE = 'audit-key.after-restore.json'
+
+/** Where the marker is, beside the audit key file. */
+export function auditKeyAfterRestorePath(file: string): string {
+  return join(dirname(file), AUDIT_KEY_AFTER_RESTORE)
+}
 
 interface AuditKeyFileContents {
   version: 1
@@ -40,6 +62,8 @@ interface AuditKeyFileContents {
   createdAt: string
   /** The switch-over entry's id, once the chain is keyed. */
   keyedFromId: number | null
+  /** Written only when true: the keyed entries before `keyedFromId` were keyed on another PC (07 §44.2). */
+  keyedElsewhereBefore?: true
 }
 
 export interface AuditKeyStartup {
@@ -76,7 +100,7 @@ function readContents(file: string): AuditKeyFileContents | null {
     const v = JSON.parse(readFileSync(file, 'utf8')) as Partial<AuditKeyFileContents>
     if (v.version !== 1 || typeof v.wrappedKey !== 'string' || v.wrappedKey === '' || typeof v.createdAt !== 'string') return null
     const keyedFromId = typeof v.keyedFromId === 'number' && Number.isInteger(v.keyedFromId) && v.keyedFromId > 0 ? v.keyedFromId : null
-    return { version: 1, wrappedKey: v.wrappedKey, createdAt: v.createdAt, keyedFromId }
+    return { version: 1, wrappedKey: v.wrappedKey, createdAt: v.createdAt, keyedFromId, ...(v.keyedElsewhereBefore === true ? { keyedElsewhereBefore: true as const } : {}) }
   } catch {
     return null
   }
@@ -112,10 +136,91 @@ const LOCKED_NOTICE =
   'The audit log’s key couldn’t be opened on this PC (it was protected by another Windows account or another computer, or its file is damaged). ' +
   'The audit log still works, but its keyed entries can’t be checked here. The key file has not been changed.'
 
+const stampOf = (d: Date): string => d.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+
+function unusedName(base: string): string {
+  let p = base
+  for (let i = 2; existsSync(p); i++) p = `${base}-${i}`
+  return p
+}
+
+/**
+ * Called by a restore that changed the database key, once its database has
+ * opened (07 §44.2): leaves the marker for the next start, then renames this
+ * PC's audit-key.json (when there is one) to `aside`. The marker goes first:
+ * with it, startAuditKey() sets aside a key file still there itself, so a
+ * rename that fails, or a start cut off between the two, still ends in a new
+ * stretch. Throws only when the marker can't be written, and then nothing
+ * has changed.
+ */
+export function setAuditKeyAsideAfterRestore(file: string, aside: string, now: Date): void {
+  writeFileAtomic(auditKeyAfterRestorePath(file), `${JSON.stringify({ version: 1, restoredAt: now.toISOString() })}\n`, { mode: 0o600 })
+  if (!existsSync(file)) return
+  try {
+    renameWithRetry(file, aside)
+  } catch {
+    // The marker stays, and the next startAuditKey() sets the file aside.
+  }
+}
+
+const fmt = (n: number): string => n.toLocaleString('en-GB')
+
+/**
+ * With the marker (a restore from another PC): a new key, this PC's own
+ * stretch, its switch-over id kept with the flag, one notice, and the marker
+ * removed. A key file still there (a start cut off before the restore could
+ * rename it) is set aside first, never overwritten; one that can't be moved
+ * leaves everything as it is for the next start (null: carry on as before).
+ */
+function keyNewStretch(deps: AuditKeyStartup, store: KeyProtector | null, marker: string): AuditKeyOutcome | null {
+  if (existsSync(deps.file)) {
+    const aside = unusedName(`${deps.file}.set-aside-${stampOf(deps.now)}`)
+    try {
+      renameWithRetry(deps.file, aside)
+    } catch {
+      deps.line('audit key: a restore from another PC is waiting to be keyed, but the old key file couldn’t be set aside; tried again at the next start')
+      return null
+    }
+    deps.line(`audit key: the key file still there after the restore was set aside as ${basename(aside)}`)
+  }
+  if (!store) {
+    removeWithRetry(marker)
+    deps.line('audit key: restored from another PC, and there is no OS key store on this PC; audit chain stays as restored')
+    return { state: 'no_key_store' }
+  }
+  const key = randomBytes(32)
+  const contents: AuditKeyFileContents = {
+    version: 1,
+    wrappedKey: store.protect(key.toString('hex')).toString('base64'),
+    createdAt: deps.now.toISOString(),
+    keyedFromId: null,
+    keyedElsewhereBefore: true
+  }
+  writeContents(deps.file, contents)
+  useAuditKey(key)
+  const keyedBefore = deps.db.prepare("SELECT 1 FROM audit_log WHERE action = ? AND entity = 'audit_log' LIMIT 1").get(AUDIT_KEYED_ACTION) !== undefined
+  const switchOver = startNewKeyedStretch(deps.db, deps.now) as number
+  writeContents(deps.file, { ...contents, keyedFromId: switchOver })
+  deps.notice(
+    'info',
+    keyedBefore && switchOver > 1
+      ? `The audit log was keyed on another PC up to entry ${fmt(switchOver - 1)}. From entry ${fmt(switchOver)} it is keyed on this PC.`
+      : `The audit log is keyed on this PC from entry ${fmt(switchOver)}.`
+  )
+  removeWithRetry(marker)
+  deps.line(`audit key: restored from another PC; new key made and sealed, this PC’s stretch keyed from entry ${switchOver}`)
+  return { state: 'keyed', created: true, keyedFromId: switchOver }
+}
+
 /** Loads (or, on first run, makes) the audit MAC key, gives it to the audit log, and keys the chain. */
 export function startAuditKey(deps: AuditKeyStartup): AuditKeyOutcome {
   const store = keyStore(deps.protector)
   useAuditKey(null)
+  const marker = auditKeyAfterRestorePath(deps.file)
+  if (existsSync(marker)) {
+    const fresh = keyNewStretch(deps, store, marker)
+    if (fresh) return fresh
+  }
   let contents: AuditKeyFileContents | null
   let key: Buffer | null
   let created = false
@@ -149,8 +254,10 @@ export function startAuditKey(deps: AuditKeyStartup): AuditKeyOutcome {
       keyedFromId = null
     }
   }
-  useAuditKey(key, keyedFromId)
-  const switchOver = startKeyedChain(deps.db, deps.now)
+  const elsewhere = contents.keyedElsewhereBefore === true
+  useAuditKey(key, keyedFromId, elsewhere)
+  // Keyed elsewhere before this PC's stretch, and that stretch isn't in this database: any keyed entries in it are another PC's, so this PC starts its own again.
+  const switchOver = elsewhere && keyedFromId === null ? startNewKeyedStretch(deps.db, deps.now) : startKeyedChain(deps.db, deps.now)
   if (switchOver !== null && switchOver !== contents.keyedFromId) {
     writeContents(deps.file, { ...contents, keyedFromId: switchOver })
     deps.line(`audit key: chain keyed from entry ${switchOver}`)

@@ -1,7 +1,8 @@
 /**
- * Start-up's hooks (a staged restore swapped in and reported, unlocking with
- * the recovery sheet), the schedule, crash reports, the database's health
- * and Windows-style file-lock retries.
+ * Start-up's hooks (a staged restore swapped in and reported, the audit log
+ * through a whole restore on a second PC, unlocking with the recovery
+ * sheet), the schedule, crash reports, the database's health and
+ * Windows-style file-lock retries.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,24 +10,31 @@ import { afterEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { recoveryGroups } from '@shared/contracts/backup'
 import { RENDERER_ERRORS_A_MINUTE, RENDERER_ERROR_MAX_BYTES } from '@shared/contracts/system'
+import { recordChange, useAuditKey, verifyAuditChain } from '@main/access/audit'
+import { AUDIT_KEY_FILE, startAuditKey, type AuditKeyOutcome } from '@main/access/audit-key'
 import { createMemoryLogger } from '@main/app/logger'
-import { clearStartupNotices, startupNotices } from '@main/app/notices'
+import { addStartupNotice, clearStartupNotices, startupNotices } from '@main/app/notices'
+import type { DataPaths } from '@main/app/paths'
 import { makeBackup } from '@main/backup/create'
 import { stageRestore } from '@main/backup/restore'
 import { automaticToRemove, isDue, nextDue } from '@main/backup/schedule'
 import { namedFor } from '@main/backup/store'
 import { applyPendingRestore } from '@main/backup/startup'
 import { UnlockRefused, unlockWithSheet } from '@main/backup/unlock'
-import { applyKey } from '@main/db/connection'
-import { readDatabaseKey } from '@main/db/key-file'
+import { applyKey, type Db } from '@main/db/connection'
+import { readDatabaseKey, useKeyProtector, type KeyProtector } from '@main/db/key-file'
+import { migrate } from '@main/db/migrate'
+import { MIGRATIONS } from '@main/db/migrations'
 import { reportRendererError, rendererErrorText, resetRendererErrorLimit } from '@main/ipc/system'
+import { initFieldCrypto } from '@main/security/field-crypto'
 import { keyFingerprint } from '@main/security/recovery-sheet'
+import { openPracticeDatabase } from '@main/startup/database'
 import { removeWithRetry, renameWithRetry, withRetry, writeFileAtomic } from '@main/system/atomic-write'
 import { listCrashReports, watchMainProcess, writeCrashReport } from '@main/system/crash-reports'
 import { databaseHealth } from '@main/system/health'
 import { actorFor, createTestDb } from '../../helpers/db'
 import { createTestIpc } from '../../helpers/ipc'
-import { KEY, OTHER_KEY, cleanUp, practice, scratch } from './helpers'
+import { KEY, OTHER_KEY, TEST_PASSWORD, cleanUp, kit, practice, scratch } from './helpers'
 
 afterEach(() => {
   cleanUp()
@@ -50,6 +58,107 @@ describe('start-up: a staged restore', () => {
     clearStartupNotices()
     await applyPendingRestore({ paths: p.paths, log, now: new Date() })
     expect(startupNotices()).toEqual([])
+  })
+})
+
+describe('the audit log through a whole restore on a second PC (07 §44.2, OD-86)', () => {
+  afterEach(() => {
+    useAuditKey(null)
+    useKeyProtector(null)
+  })
+
+  /** One account's key store on one PC: it opens only what it sealed, as DPAPI does. */
+  function keyStoreOn(pc: string): KeyProtector {
+    const mark = `sealed-on-${pc}:`
+    return {
+      available: () => true,
+      protect: (plain) => Buffer.from(mark + [...plain].reverse().join(''), 'utf8'),
+      unprotect: (sealed) => {
+        const text = sealed.toString('utf8')
+        if (!text.startsWith(mark)) throw new Error('This key store did not seal it.')
+        return [...text.slice(mark.length)].reverse().join('')
+      }
+    }
+  }
+
+  /** The audit key at start-up step 3, under one PC's key store, notices to the start-up notices. */
+  const auditKeyOn = (db: Db, paths: DataPaths, store: KeyProtector, now: Date): AuditKeyOutcome =>
+    startAuditKey({ db, file: join(paths.root, AUDIT_KEY_FILE), protector: store, now, notice: addStartupNotice, line: () => {} })
+
+  /** Start-up step 3 as src/main/index.ts runs it: a staged restore swapped in, the key, the database, the migrations, the audit key. */
+  async function start(paths: DataPaths, store: KeyProtector, now: Date): Promise<{ db: Db; key: string; audit: AuditKeyOutcome }> {
+    const opened = await openPracticeDatabase(paths, {
+      applyPendingRestore,
+      recoverDatabaseKey: async () => null,
+      window: { preloadPath: '/p.js', rendererFile: '/index.html', devServerUrl: null },
+      keyProtector: store,
+      log: createMemoryLogger(),
+      now: () => now,
+      line: () => {}
+    })
+    initFieldCrypto(opened.key)
+    migrate(opened.db, MIGRATIONS)
+    return { db: opened.db, key: opened.key, audit: auditKeyOn(opened.db, paths, store, now) }
+  }
+
+  const actions = (db: Db): string[] => (db.prepare('SELECT action FROM audit_log ORDER BY id').all() as Array<{ action: string }>).map((r) => r.action)
+
+  it('is in order on the second PC once restored and started, before and after that PC writes an entry', async () => {
+    // PC A: two entries from before any key, then keyed under PC A's key store; a partner changes the firm's name and makes a backup.
+    const a = kit(KEY)
+    for (const entityId of [1, 2]) recordChange(a.p.db, actorFor('partner'), { action: 'clients.update', entity: 'client', entityId }, a.clock.now)
+    expect(auditKeyOn(a.p.db, a.p.paths, keyStoreOn('pc-a'), a.clock.now)).toEqual({ state: 'keyed', created: true, keyedFromId: 3 })
+    await a.signIn('partner')
+    await a.ipc.ok('firm.update', { name: 'Alder & Birch Partners LLP' })
+    const made = await a.ipc.ok('backup.create', undefined)
+    expect(verifyAuditChain(a.p.db)).toEqual({ ok: true, entries: 5 })
+    a.p.close()
+    useAuditKey(null)
+
+    // PC B: a second data folder with its own database key and audit key, under its own key store.
+    // A partner restores PC A's backup there with the key typed from PC A's recovery sheet, then quits.
+    const b = kit(OTHER_KEY)
+    const pcB = keyStoreOn('pc-b')
+    expect(auditKeyOn(b.p.db, b.p.paths, pcB, b.clock.now)).toMatchObject({ state: 'keyed', created: true })
+    b.platform.backupFile = join(made.backup.folder, made.backup.fileName)
+    await b.signIn('partner')
+    const chosen = await b.ipc.ok('backup.chooseFile', undefined)
+    expect(chosen?.summary).toMatchObject({ keyFingerprint: keyFingerprint(KEY), ownKey: false })
+    const prepared = await b.ipc.ok('backup.restoreFile', { token: chosen!.token, recoveryKey: recoveryGroups(KEY).join(' ') })
+    expect(prepared).toMatchObject({ restarting: false, pending: { changesKey: true } })
+    b.p.close()
+    useAuditKey(null)
+    clearStartupNotices()
+
+    // PC B starts: the restore is swapped in under PC A's database key, and PC B keys its own stretch of the log.
+    const at = new Date('2026-10-20T10:00:00.000Z')
+    const first = await start(b.p.paths, pcB, at)
+    expect(first.key).toBe(KEY)
+    expect(first.audit).toEqual({ state: 'keyed', created: true, keyedFromId: 6 })
+    expect(startupNotices().map((n) => n.message)).toEqual([
+      expect.stringMatching(/^Restored the backup made/),
+      'The audit log was keyed on another PC up to entry 5. From entry 6 it is keyed on this PC.'
+    ])
+    // The backup ends at PC A's change of name; the restore's own entry was written on PC B as it prepared the restore.
+    expect(actions(first.db)).toEqual(['clients.update', 'clients.update', 'audit.keyed', 'firm.update', 'backup.restore', 'audit.keyed'])
+    expect(verifyAuditChain(first.db)).toEqual({ ok: true, entries: 6, keyedElsewhere: { fromId: 3, toId: 5 } })
+
+    // PC B writes an entry of its own: a partner signs in and changes the firm's name back.
+    const ipc = createTestIpc(first.db, { now: () => at })
+    await ipc.ok('auth.signIn', { username: actorFor('partner').username, password: TEST_PASSWORD })
+    await ipc.ok('firm.update', { name: 'Alder & Birch LLP' })
+    expect(actions(first.db).slice(6)).toEqual(['firm.update'])
+    expect(verifyAuditChain(first.db)).toEqual({ ok: true, entries: 7, keyedElsewhere: { fromId: 3, toId: 5 } })
+
+    // And at PC B's next start: no notice, no further switch-over, still in order.
+    first.db.close()
+    useAuditKey(null)
+    clearStartupNotices()
+    const next = await start(b.p.paths, pcB, new Date('2026-10-21T09:00:00.000Z'))
+    expect(next.audit).toEqual({ state: 'keyed', created: false, keyedFromId: 6 })
+    expect(startupNotices()).toEqual([])
+    expect(verifyAuditChain(next.db)).toEqual({ ok: true, entries: 7, keyedElsewhere: { fromId: 3, toId: 5 } })
+    next.db.close()
   })
 })
 
