@@ -7,6 +7,10 @@
  * tidying); another asked for meanwhile is refused with a plain sentence.
  * Every change is in the audit log: backups made by a person or by the
  * daily job, tests, deletions, settings, restores prepared and cancelled.
+ *
+ * With the sync-folder guard on (`SEVERAL_PCS.syncFolderGuard`, off until
+ * P9.10), the tidy leaves every stored document in a backup folder a sync
+ * program keeps (07 §40.6): see tidyStoredDocuments.
  */
 import { existsSync, rmSync, statSync } from 'node:fs'
 import { basename, join, parse, resolve } from 'node:path'
@@ -25,18 +29,20 @@ import {
 } from '@shared/contracts/backup'
 import { formatInstant } from '@shared/domain/dates'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
+import { SEVERAL_PCS } from '@shared/several-pcs'
 import { recordChange, type SystemActor } from '../access/audit'
 import { firmName } from '../auth'
 import type { Logger } from '../app/logger'
+import { syncFolderOf, type SyncProbe } from '../app/sync-folders'
 import type { Db } from '../db/connection'
 import { getSetting, setSetting } from '../db/settings'
 import { UserFacingError } from '../ipc/errors'
 import { licensedFileName } from '../licence/gate'
 import { makeBackup, type BackupMadeFile, type BackupProgress } from './create'
-import { backupKeys } from './crypto'
+import { backupKeys, type BackupKeys } from './crypto'
 import type { BackupEnvironment } from './environment'
 import { headerIsGenuine, readBackupHeader } from './file'
-import { cleanUpStore } from './maintain'
+import { cleanUpStore, type CleanUp } from './maintain'
 import { isInside, readPendingRestore, testBackup, type RestoreProgress } from './restore'
 import { automaticToRemove, isDue, nextDue } from './schedule'
 import { backupFilesIn, documentsBytes, folderWritable, storeFolderIn } from './store'
@@ -441,8 +447,54 @@ async function tidyAutomatic(db: Db, env: BackupEnvironment, now: Date): Promise
     })()
   }
   const keys = backupKeys(env.key)
-  for (const folder of folders) await cleanUpStore(folder, keys, env.fingerprint, now.getTime())
+  for (const folder of folders) await tidyStoredDocuments(folder, keys, env.fingerprint, now.getTime(), syncGuardFor(env, folder))
   return gone.length
+}
+
+// ── Backup folders a sync program keeps ─────────────────────────────────────
+
+/** Whether the tidy first asks if a sync program keeps the backup folder (07 §40.6). */
+export interface SyncedFolderGuard {
+  /** The switch (`SEVERAL_PCS.syncFolderGuard`). Off, no folder is looked at and the tidy is as before. */
+  enabled: boolean
+  /** How a folder is judged: this PC's own when not given (tests pass a fake). */
+  probe?: SyncProbe
+  /**
+   * Also read the sync roots OneDrive registers, which is how a SharePoint or
+   * Teams library synced outside the OneDrive folder is found: for a folder
+   * the person chose, never the app's own (07 §40.1).
+   */
+  deep?: boolean
+}
+
+/**
+ * Removes the stored documents no backup in `store` lists (cleanUpStore),
+ * except, with the switch on, in a folder a sync program keeps. There another
+ * PC's backup may not have arrived yet, and the documents it lists would go
+ * before it does, so the tidy removes nothing and its result names the
+ * program; the folder grows a little. A folder that can't be judged keeps
+ * everything too, as one with a backup that can't be read does.
+ */
+export async function tidyStoredDocuments(store: string, keys: BackupKeys, fingerprint: string, now: number, guard: SyncedFolderGuard): Promise<CleanUp> {
+  if (guard.enabled) {
+    const found = syncFolderOf(store, guard.probe, { deep: guard.deep === true })
+    if (found.recognised) {
+      return {
+        removed: 0,
+        kept: 0,
+        skipped: `The backup folder is kept by ${found.program} (${found.root}), so no stored documents were removed: a backup another PC made there may not have arrived yet, and may need them.`
+      }
+    }
+    if (found.error) {
+      return { removed: 0, kept: 0, skipped: `Whether a sync program keeps the backup folder couldn’t be checked (${found.error.message}), so no stored documents were removed.` }
+    }
+  }
+  return cleanUpStore(store, keys, fingerprint, now)
+}
+
+/** The switch as it stands, for a folder of this PC's backups: the deep look only for one outside the data folder. */
+function syncGuardFor(env: BackupEnvironment, folder: string): SyncedFolderGuard {
+  return { enabled: SEVERAL_PCS.syncFolderGuard, deep: !isInside(env.dataDir, folder) }
 }
 
 /** Only a file this app wrote is ever deleted. */
@@ -549,7 +601,7 @@ export async function deleteBackup(db: Db, env: BackupEnvironment, id: number, a
     )
   })()
   if (row.key_fingerprint === env.fingerprint && existsSync(row.folder)) {
-    await exclusive('tidy', () => undefined, () => cleanUpStore(row.folder, backupKeys(env.key), env.fingerprint, now.getTime())).catch(() => undefined)
+    await exclusive('tidy', () => undefined, () => tidyStoredDocuments(row.folder, backupKeys(env.key), env.fingerprint, now.getTime(), syncGuardFor(env, row.folder))).catch(() => undefined)
   }
 }
 

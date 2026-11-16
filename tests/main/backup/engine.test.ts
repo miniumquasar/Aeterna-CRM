@@ -5,7 +5,7 @@
  * restoring on the same PC and on a new one, with the swap at start-up safe
  * against a restored database that won't open and a start cut off part-way.
  */
-import { appendFileSync, copyFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { recoveryGroups } from '@shared/contracts/backup'
@@ -19,7 +19,8 @@ import { openCopy, opensWithKey } from '@main/backup/database-copy'
 import { anchoredHeadProblem, auditHeadIn, extractDatabase, headerIsGenuine, MAGIC, readBackupHeader, readIndex, sealIndex, writeBackupFile, type AuditAnchor, type BackupHeader } from '@main/backup/file'
 import { cleanUpStore } from '@main/backup/maintain'
 import { applyPendingRestore, inspectBackup, readPendingRestore, restoreMarkerPath, stageRestore, testBackup } from '@main/backup/restore'
-import { AUTOMATIC_ACTOR } from '@main/backup/service'
+import { AUTOMATIC_ACTOR, tidyStoredDocuments } from '@main/backup/service'
+import type { SyncProbe } from '@main/app/sync-folders'
 import { keyFingerprint, keyFromSheet } from '@main/security/recovery-sheet'
 import { actorFor } from '../../helpers/db'
 import { KEY, OTHER_KEY, cleanUp, practice, scratch, type Practice } from './helpers'
@@ -506,6 +507,112 @@ describe('the backup folder', () => {
     // A file that can't be read at all still stops everything: it may be one of this key's backups.
     writeFileSync(join(store, 'Not really a backup.aeterna'), 'not a backup')
     expect((await cleanUpStore(store, keys, keyFingerprint(KEY), dayLater + 3 * 86_400_000)).skipped).toMatch(/no stored documents were removed/)
+  })
+})
+
+describe('the backup folder in a folder a sync program keeps (07 §40.6)', () => {
+  const keys = (): ReturnType<typeof backupKeys> => backupKeys(KEY)
+  const fingerprint = keyFingerprint(KEY)
+  const dayLater = (): number => Date.now() + 25 * 3_600_000
+
+  /** The PC as the sync-folder recogniser sees it, `home` its home folder; each call is counted. */
+  function fakeProbe(home: string, platform: NodeJS.Platform = 'linux'): SyncProbe & { calls: string[] } {
+    const calls: string[] = []
+    return {
+      calls,
+      platform,
+      home,
+      env: {},
+      realPath: (q) => {
+        calls.push('realPath')
+        return existsSync(q) ? realpathSync(q) : null
+      },
+      readText: () => {
+        calls.push('readText')
+        return null
+      },
+      registryRoots: () => {
+        calls.push('registryRoots')
+        return []
+      }
+    }
+  }
+
+  /** A backup folder in `chosen` whose older backup is gone, so one of its two stored documents no backup lists. */
+  async function folderWithAnUnlistedDocument(chosen: string): Promise<string> {
+    const p = practice()
+    const doc = p.addDocument('CL0001/a.pdf', 'version one')
+    const src = source(p)
+    const store = storeFolderIn(chosen, fingerprint)
+    const first = await makeBackup(src, store, { kind: 'manual', actor: partner, note: null })
+    writeFileSync(doc, 'version two')
+    src.setNow('2026-10-12T10:00:00Z')
+    await makeBackup(src, store, { kind: 'manual', actor: partner, note: null })
+    rmSync(first.path)
+    expect(blobsIn(store)).toHaveLength(2)
+    return store
+  }
+
+  it('with the guard on, removes no stored document there and names the program that keeps the folder', async () => {
+    const home = scratch('aeterna-home-')
+    const dropbox = await folderWithAnUnlistedDocument(join(home, 'Dropbox', 'Practice backups'))
+    expect(await tidyStoredDocuments(dropbox, keys(), fingerprint, dayLater(), { enabled: true, probe: fakeProbe(home) })).toEqual({
+      removed: 0,
+      kept: 0,
+      skipped: expect.stringMatching(/^The backup folder is kept by Dropbox \(.*Dropbox\), so no stored documents were removed: a backup another PC made there may not have arrived yet/)
+    })
+    expect(blobsIn(dropbox)).toHaveLength(2)
+
+    // OneDrive's own folder on a Mac.
+    const oneDrive = await folderWithAnUnlistedDocument(join(home, 'Library', 'CloudStorage', 'OneDrive-AlderBirch', 'Backups'))
+    expect(await tidyStoredDocuments(oneDrive, keys(), fingerprint, dayLater(), { enabled: true, probe: fakeProbe(home, 'darwin') })).toMatchObject({
+      removed: 0,
+      skipped: expect.stringContaining('kept by OneDrive')
+    })
+    expect(blobsIn(oneDrive)).toHaveLength(2)
+
+    // A SharePoint library OneDrive registers (judged here as Windows would) is found by the deep look only.
+    const library = await folderWithAnUnlistedDocument(join(home, 'Alder & Birch LLP - Backups'))
+    const windows = (): SyncProbe & { calls: string[] } => ({ ...fakeProbe('C:\\Users\\a', 'win32'), realPath: () => null, registryRoots: () => [join(home, 'Alder & Birch LLP - Backups')] })
+    expect(await tidyStoredDocuments(library, keys(), fingerprint, dayLater(), { enabled: true, probe: windows(), deep: true })).toMatchObject({
+      removed: 0,
+      skipped: expect.stringContaining('kept by OneDrive')
+    })
+    expect(blobsIn(library)).toHaveLength(2)
+    expect(await tidyStoredDocuments(library, keys(), fingerprint, dayLater(), { enabled: true, probe: windows() })).toEqual({ removed: 1, kept: 1, skipped: null })
+
+    // A folder the recogniser can't judge keeps everything too.
+    const faulty: SyncProbe = {
+      ...fakeProbe(home),
+      realPath: () => {
+        throw new Error('access denied')
+      }
+    }
+    expect(await tidyStoredDocuments(dropbox, keys(), fingerprint, dayLater(), { enabled: true, probe: faulty })).toEqual({
+      removed: 0,
+      kept: 0,
+      skipped: 'Whether a sync program keeps the backup folder couldn’t be checked (access denied), so no stored documents were removed.'
+    })
+    expect(blobsIn(dropbox)).toHaveLength(2)
+  })
+
+  it('with the guard off, looks at nothing and tidies as before', async () => {
+    const home = scratch('aeterna-home-')
+    const dropbox = await folderWithAnUnlistedDocument(join(home, 'Dropbox', 'Practice backups'))
+    const probe = fakeProbe(home)
+    expect(await tidyStoredDocuments(dropbox, keys(), fingerprint, dayLater(), { enabled: false, probe })).toEqual({ removed: 1, kept: 1, skipped: null })
+    expect(probe.calls).toEqual([])
+    expect(blobsIn(dropbox)).toHaveLength(1)
+  })
+
+  it('with the guard on, tidies as before in a folder no sync program keeps, reading no registry', async () => {
+    const home = scratch('aeterna-home-')
+    const plain = await folderWithAnUnlistedDocument(join(home, 'Backups'))
+    const probe = fakeProbe(home)
+    expect(await tidyStoredDocuments(plain, keys(), fingerprint, Date.now(), { enabled: true, probe })).toEqual({ removed: 0, kept: 1, skipped: null })
+    expect(await tidyStoredDocuments(plain, keys(), fingerprint, dayLater(), { enabled: true, probe })).toEqual({ removed: 1, kept: 1, skipped: null })
+    expect(probe.calls).not.toContain('registryRoots')
+    expect(blobsIn(plain)).toHaveLength(1)
   })
 })
 

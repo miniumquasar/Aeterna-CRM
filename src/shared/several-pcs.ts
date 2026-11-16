@@ -5,12 +5,15 @@
  * off, so today's behaviour is unchanged until the stage's own switch-on task
  * (with its Installer pass) turns it on. Code a switch guards takes the switch
  * as a parameter rather than reading this file, so a test covers both
- * settings; only the call at start-up passes the value here.
+ * settings; only the calls that start the guarded work pass the value here:
+ * start-up's (src/main/index.ts) and the backup tidy's
+ * (src/main/backup/service.ts, 07 §40.6).
  */
 export interface SeveralPcsSwitches {
   /**
    * Stop at start-up before opening a data folder that a sync program
-   * (OneDrive, iCloud Drive, Dropbox, Google Drive) keeps (07 §40.3). Off
+   * (OneDrive, iCloud Drive, Dropbox, Google Drive) keeps (07 §40.3), and
+   * leave the stored documents in a backup folder one keeps (07 §40.6). Off
    * until P9.10.
    */
   readonly syncFolderGuard: boolean
