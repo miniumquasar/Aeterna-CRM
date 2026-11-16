@@ -49,7 +49,8 @@ function writeToStdout(text: string): void {
   try {
     writeSync(1, text)
   } catch {
-    // A windowed program started without an output pipe has nowhere to write; Electron's own console does.
+    // A windowed program opened without an output pipe has nowhere to write. console.log copes with
+    // that where writeSync can't, and the app stops either way.
     console.log(text.trimEnd())
   }
 }

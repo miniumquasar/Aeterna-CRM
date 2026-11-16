@@ -400,6 +400,10 @@ the foundation settled while it was being built.
   proves the fuses, architecture and unpacked `.node`, writes `SHA256SUMS.txt`); `npm run dist:win`
   on a Windows runner; `npm run icons` regenerates `build/icon.*` from `build/icon.svg`;
   `release:checksums`, `release:tamper-check`. Fuses are electron-builder's `electronFuses`.
+  The tamper check asks a packaged copy its start-up probe (`src/main/app/startup-probe.ts`:
+  `--aeterna-startup-probe=<token>` is answered with one line before step 1, and the app stops), so
+  it opens no data folder. Check a packaged copy that way, never with `AETERNA_DATA_DIR`: an
+  installed copy ignores it and would use the PC's own data folder.
   The menu is `src/main/release/menu-template.ts`; the offline spelling checker is
   `src/main/release/spellcheck.ts` (called in start-up step 8). About lives in `screens/about/`
   with `guides.ts` (`GUIDES`, `WHATS_NEW`: add a release at the top when the version changes) and
