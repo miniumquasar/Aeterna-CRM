@@ -130,6 +130,18 @@ function kitFor(app, page) {
   return kit
 }
 
+/**
+ * With the firstRunChoice switch on (src/shared/several-pcs.ts) the wizard first asks whether the practice
+ * already uses the app (07 §41): answer "Start a new practice", which leads to Firm details and its restore
+ * offer. With it off, Firm details comes first.
+ */
+async function answerFirstRun(k) {
+  const newPractice = k.page.getByTestId('first-run-new')
+  await newPractice.or(k.page.getByTestId('setup-firm-name')).first().waitFor()
+  if (await newPractice.isVisible()) await newPractice.click()
+  await k.page.getByTestId('setup-firm-name').waitFor()
+}
+
 async function wizardToRecovery(k, firm, name, username) {
   await k.page.getByTestId('setup-firm-name').fill(firm)
   await k.page.getByRole('button', { name: 'Continue' }).click()
@@ -176,6 +188,7 @@ let k
 try {
   // ── 1. The wizard's recovery sheet step ─────────────────────────────────
   k = await launch(firstDir)
+  await answerFirstRun(k)
   await k.both('setup-firm', async () => {})
   await wizardToRecovery(k, 'Alder & Birch LLP', 'Pat Partner', 'pat.partner')
   await k.both('setup-recovery')
@@ -294,6 +307,7 @@ try {
   // ── 5. A new PC: restore from the first practice's backup during setup ──
   const pcDir = scratch('aeterna-new-pc-')
   k = await launch(pcDir)
+  await answerFirstRun(k)
   const closeDialog = async () => {
     await k.page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await k.page.getByRole('dialog').waitFor({ state: 'detached' })
