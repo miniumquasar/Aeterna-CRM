@@ -2,8 +2,10 @@
  * The smoke test: Playwright drives the built Electron app (out/) with a
  * fresh, empty data folder, the way a new practice meets it —
  *
- *   1. the first-run wizard: the firm's name and the first partner, then the
- *      remaining steps skipped and setup finished;
+ *   1. the first-run wizard: "Start a new practice" when it asks whether the
+ *      practice already uses the app (the firstRunChoice switch), the firm's
+ *      name and the first partner, then the remaining steps skipped and setup
+ *      finished;
  *   2. sign out, open the invitation-code page and come back, and sign in
  *      again through the sign-in screen;
  *   3. every route in src/renderer/src/navigation/routes.ts, in Day and in
@@ -76,6 +78,15 @@ try {
   step('first-run wizard')
   // The splash covers the window for under a second at each start.
   await page.getByTestId('splash').waitFor({ state: 'detached' }).catch(() => undefined)
+  // With the firstRunChoice switch on (src/shared/several-pcs.ts) the wizard first asks whether the
+  // practice already uses the app (07 §41): answer "Start a new practice". With it off, Firm details comes first.
+  const newPractice = page.getByTestId('first-run-new')
+  await newPractice.or(page.getByTestId('setup-firm-name')).first().waitFor()
+  if (await newPractice.isVisible()) {
+    await page.mouse.move(1, 1)
+    await page.screenshot({ path: join(shots, 'setup-first-run.png') })
+    await newPractice.click()
+  }
   await page.getByTestId('setup-firm-name').fill('Smoke Test Practice LLP')
   // The pointer off the form, so no field shows its hover border.
   await page.mouse.move(1, 1)
