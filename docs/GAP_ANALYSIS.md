@@ -163,6 +163,12 @@ From the known-issues list given for this analysis, these were not confirmed or 
 
 ---
 
+### Found later: several PCs (15 and 16 Nov 2026)
+
+The owner's requests for several PCs and for the data closing after the last sign-out raised six gaps that this analysis predates. They are GAP-22 to GAP-27 in `01_PRD.md` §10: a live database in a synced folder (GAP-22), the audit log after a restore on another PC (GAP-23), and four that matter only once a practice's data sits in a network folder (GAP-24 to GAP-27). Their fixes are Phase 9 of `06_Plan.md` (`07_Onboarding_Corrections.md` Parts D to F).
+
+---
+
 ## 4. What this means for the plan
 
 For `docs/06_Plan.md` (since written; it follows this order and records its own corrections to this analysis); the order follows risk, then the new rules.

@@ -656,8 +656,8 @@ None of these is built. Each is a deliberate non-goal for this release unless `0
 
 | Non-goal | Evidence it is absent |
 |---|---|
-| **Cloud storage or sync** of any kind | No cloud host in `src/main`; `docs/ARCHITECTURE.md` "Never add a cloud service" |
-| **Multi-office or multi-PC shared database / server mode** | One database per Windows account per PC (`app.getPath('appData')`, `src/main/app/paths.ts`); single-instance lock (`src/main/index.ts:62`); data moves between PCs only by backup and restore (`docs/ADMIN-GUIDE.md` §10). A licence covers many PCs, but each PC holds its own data |
+| **A cloud service of the app's own; a live database in a synced folder** | No cloud host in `src/main`; `docs/ARCHITECTURE.md` "Never add a cloud service". A OneDrive or iCloud Drive folder may hold encrypted backups and snapshots, never a live database (OD-81, OD-82, OD-100; GAP-22) |
+| **Two PCs writing one database file at once; a host run by the vendor** | Today: one database per Windows account per PC (`app.getPath('appData')`, `src/main/app/paths.ts`); single-instance lock (`src/main/index.ts:62`); data moves between PCs only by backup and restore (`docs/ADMIN-GUIDE.md` §10). A licence covers many PCs, but each PC holds its own data. Several PCs come by the four ways of OD-100 (below), each with its limit; the vendor never hosts (OD-110) |
 | **Corporation Tax, PAYE/RTI, P11D and CIS filing with HMRC** | HMRC offers no REST API for them: they use the XML Transaction Engine (`docs/07_Onboarding_Corrections.md` §25.2). Their deadlines stay rule-based, and the HMRC log records filings made elsewhere. HMRC's MTD VAT and Income Tax APIs are no longer a non-goal (below) |
 | **Companies House filing** | Companies House use is read-only REST and streaming (`companies-house/client.ts`, `stream.ts`) |
 | **Taking payments: card or bank details, moving money, a payment provider, the app's own payment links, bank feeds** | Receipts are recorded by hand (`receipts.ts`); no payment provider code. The app may start HMRC's own payment journey and read its status (OD-38, below) |
@@ -679,6 +679,14 @@ None of these is built. Each is a deliberate non-goal for this release unless `0
 - **OD-30 (with OD-31's tiers).** "HMRC filing or MTD submission through HMRC APIs" is no longer a non-goal. Release 1 connects the practice's agent services account and uses Agent Authorisation, VAT (MTD) including filing a VAT return, Check a UK VAT number and Initiate payment; release 2 reads MTD Income Tax; Income Tax filing comes later (§4.14). Until it is built, no HMRC API host is in `src/main`, and the HMRC log records filings made elsewhere.
 - **OD-38.** The payments row is reworded: the app may start HMRC's own payment journey in the browser (*Pay now*, Initiate payment) and read its status, but never takes card or bank details and never moves money.
 - **OD-33 (b).** "Single sign-on, second factor, passkeys" becomes "Single sign-on and passkeys": an optional TOTP sign-in is in scope (GAP-06, GAP-21; P8.95–P8.95e).
+
+**Reworded by the owner's decisions of 15 and 16 Nov 2026 (`06_Plan.md` OD-81 to OD-114; `docs/07_Onboarding_Corrections.md` Parts D to F):**
+- **OD-100.** "Multi-PC shared database", "server mode" and "cloud storage or sync" become four ways to keep the practice's data, chosen per practice, from one installer and one code base:
+  1. **This PC only.** Fully offline, as today; a second PC only by backup and restore.
+  2. **A shared network folder (a NAS).** Any office PC opens it, **one PC at a time**, behind a strict lease (OD-106). A connection lost in the middle of a save can damage the file, so the practice needs wired PCs, a UPS and nightly backups to another disk.
+  3. **OneDrive or iCloud Drive.** Each PC keeps its live database on its own disk and the cloud folder carries encrypted, signed snapshots written once. Everyone can look at once; one PC edits at a time, and the others see changes minutes later. A business cloud account with a data-processing agreement; iCloud Drive only once the firm's adviser approves the account (OD-112).
+  4. **Everyone at once, through the practice's host.** An always-on office PC holds the one live database; the other PCs hold no data and no key. Nothing works on a PC that can't reach the host; the host needs disk encryption and a person to sign in to Windows after a restart; HMRC actions a person starts are made at the host's screen until HMRC confirms the arrangement in writing (OD-110). The vendor never hosts.
+  Built in the order of 07 §61, each way switched off until its Installer pass: blocks 9A and 9B now (OD-113), the rest as the owner says yes to each. Until a way is switched on, the rows above describe the app.
 
 ---
 
@@ -762,6 +770,12 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-19 | Imported clients show historic deadlines but not the latest or next period: DC-1 to DC-8 (§4.6) | Phase 7A's corrections and 7B's year in progress and roll-forward (OD-29 (a), OD-46), then a re-import |
 | GAP-20 | No HMRC data: obligations, received dates, liabilities, payments, penalties, authorisation and Income Tax status (§4.14) | Phase 8 under OD-30 to OD-45 and OD-47 to OD-51; HMRC's approvals and the production pilot |
 | GAP-21 | No second factor for HMRC's `Gov-Client-Multi-Factor` header (§4.14; linked to GAP-06) | Closed: optional TOTP sign-in built, and the header sent with it (OD-33 (b); P8.95–P8.95e) |
+| GAP-22 | A live database in a folder a sync program keeps (OneDrive, iCloud Drive, Dropbox, Google Drive) is opened with no warning; two PCs' sync copies can then overwrite each other (§7) | Recognise the folder and stop before opening it (OD-82, OD-104; P9.3, P9.4, P9.6, P9.9, switched on by P9.10) |
+| GAP-23 | A restore on another PC reports the audit log as changed: that PC's audit key did not key the restored entries | Check a log whose earlier part was keyed elsewhere, and start a new keyed stretch after such a restore (OD-86; P9.8–P9.8b) |
+| GAP-24 | The data folder's lease is taken by reading then writing, so two PCs on a network share can both take it | An exclusive create and a counter, behind the network-folder switch (OD-106; P9.43, P9.44, block 9D) |
+| GAP-25 | A NAS's second PC forfeits its trial: it counts the shared folder's licence copies as tampered | Shared licence copies carry keys only (OD-109; P9.47, P9.47a, block 9D) |
+| GAP-26 | A second PC on a network root appends audit entries the first PC reports as changed | Each PC keys its own audit stretches with a key in its PC folder (OD-108; block 9D) |
+| GAP-27 | A share mounted on a Mac counts as a local folder, so none of the network folder's rules apply to it | Count a mounted share as a network folder (P9.45, block 9D) |
 
 GAP-16 to GAP-18 are kept for Part B of `docs/07_Onboarding_Corrections.md` (the data folder, the Companies House watch and the vault at first run), which P6.31 adds.
 

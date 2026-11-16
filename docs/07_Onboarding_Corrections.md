@@ -2466,7 +2466,7 @@ Every task runs `npm run typecheck`, `npm run lint` and the tests it names; the 
   - Branch: `feat/sync-folder-guard`
   - Commit: `feat(system): decide whether start-up may open the data folder`
 
-- [ ] **P9.5 Copy a practice out of a cloud folder onto this PC, checked**
+- ~~**P9.5 Copy a practice out of a cloud folder onto this PC, checked**~~ *Dropped (OD-104, 16 Nov 2026): no practice uses the app yet, so there is no data to copy out of a cloud folder (§60.1).*
   - Why: 07 §40.4
   - Files: `src/main/app/copy-practice.ts` (new), `tests/main/app/copy-practice.test.ts` (new)
   - Depends on: P9.3
@@ -2484,7 +2484,7 @@ Every task runs `npm run typecheck`, `npm run lint` and the tests it names; the 
   - Branch: `feat/sync-folder-guard`
   - Commit: `feat(system): stop before opening a data folder kept by a sync program`
 
-- [ ] **P9.7 Offer the checked copy from the stop**
+- ~~**P9.7 Offer the checked copy from the stop**~~ *Dropped (OD-104, 16 Nov 2026): no practice uses the app yet, so there is no data to copy out of a cloud folder (§60.1).*
   - Why: 07 §40.3, §40.4
   - Files: `src/main/startup/sync-guard.ts`, `src/main/startup/wait-window.ts` (new), `tests/main/startup-sync-guard.test.ts`
   - Depends on: P9.5, P9.6
@@ -2493,7 +2493,7 @@ Every task runs `npm run typecheck`, `npm run lint` and the tests it names; the 
   - Branch: `feat/sync-folder-guard`
   - Commit: `feat(system): offer a checked copy when the data folder is in a cloud folder`
 
-- [ ] **P9.7a Record the copy in the audit log at the next start**
+- ~~**P9.7a Record the copy in the audit log at the next start**~~ *Dropped (OD-104, 16 Nov 2026): no practice uses the app yet, so there is no data to copy out of a cloud folder (§60.1).*
   - Why: 07 §15.7 (moving the data folder is audited), §40.4
   - Files: `src/main/index.ts`, `src/main/startup/sync-guard.ts`, `tests/main/startup-sync-guard.test.ts`
   - Depends on: P9.7
