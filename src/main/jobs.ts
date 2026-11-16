@@ -8,8 +8,14 @@
  * Start-up step 9 starts them all, after the window exists. They never run in
  * tests unless a test starts them. A failing run is logged and the job
  * carries on.
+ *
+ * Each run of an interval job holds the database under the job's name
+ * (07 §53.11), so closing it waits until the run has finished. A stop can keep
+ * named jobs running (§53.6 keeps `appearance.osTheme`); the next start leaves
+ * them alone and starts the rest.
  */
 import type { Db } from './db/connection'
+import { heldWhile } from './db/gate'
 import type { Logger } from './app/logger'
 import type { Emit } from './events'
 
@@ -39,7 +45,10 @@ export function registeredJobs(): string[] {
   return [...jobs.keys()]
 }
 
-/** A job that runs `run` after `firstRunAfterMs`, then every `everyMs`. Runs never overlap. */
+/**
+ * A job that runs `run` after `firstRunAfterMs`, then every `everyMs`. Runs never
+ * overlap, and each one holds the database, under the job's name, until it ends.
+ */
 export function intervalJob(
   name: string,
   timing: { firstRunAfterMs: number; everyMs: number },
@@ -54,7 +63,7 @@ export function intervalJob(
         if (busy) return
         busy = true
         try {
-          await run(ctx)
+          await heldWhile(name, () => run(ctx))
         } catch (err) {
           ctx.log.error(`Background job ${name} failed; it will run again at its next time.`, err)
         } finally {
@@ -90,15 +99,22 @@ export function startJobs(ctx: JobContext): string[] {
   return started
 }
 
-export function stopJobs(): void {
-  for (const stop of running.values()) {
+/**
+ * Stops the running jobs, except those named in `keep`, which carry on; the
+ * next `startJobs` starts the stopped ones again and leaves the kept ones as
+ * they are. With nothing kept, every job stops (quit).
+ */
+export function stopJobs(keep: Iterable<string> = []): void {
+  const kept = new Set(keep)
+  for (const [name, stop] of [...running]) {
+    if (kept.has(name)) continue
+    running.delete(name)
     try {
       stop()
     } catch {
       // Stopping is best effort at quit.
     }
   }
-  running.clear()
 }
 
 /** Forgets every registered job (tests). */
