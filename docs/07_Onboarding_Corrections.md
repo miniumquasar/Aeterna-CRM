@@ -3392,7 +3392,7 @@ The architect's draft made the pointer version 2. *Current:* `parseDataLocation`
 - **The pointer stays version 1 and this part never rewrites it.** It names the root, as today.
 - **`data-mode.json`** in the PC folder, `{ version: 1, mode, … }`, names the way only where the root can't tell it: `cloud-folder` (with the shared folder's path), `client` (with the paired host) or `host`. Older builds don't read it.
 - **With no file, the way is derived:** a `network` root is way 2; any other root is way 1. A way-1 PC writes nothing.
-- **An unknown `mode` or `version` stops start-up** with "This PC was set up by a newer version of AETERNA CRM. Install version *x* or later." The file is left untouched. A `client` or `host` mode with a `network` root stops with the reason.
+- **An unknown `mode` or `version` stops start-up** with "This PC was set up by a newer version of AETERNA CRM. Install version *x* or later." The file is left untouched. A `client` or `host` mode with a `network` root stops with the reason. A build that writes the file records its own version in `appVersion`, which is *x*; a file without one gives "Install the newest version." (P9.41, `src/main/app/data-mode.ts`).
 - **The way back on one PC** is to rename `data-mode.json`; the PC is then way 1 (or 2) on its own data. `ADMIN-GUIDE.md` says how.
 - **Source-only overrides** for tests and smoke runs: `AETERNA_DATA_MODE`, `AETERNA_PC_DIR` and `AETERNA_ROOT_KIND`. An installed copy ignores each and logs a warning, as it does for `AETERNA_DATA_DIR`.
 
