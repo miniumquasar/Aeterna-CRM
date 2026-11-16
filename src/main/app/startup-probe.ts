@@ -6,9 +6,9 @@
  * Started with `--aeterna-startup-probe=<token>`, the app writes one line
  * holding the token to its standard output and stops, before start-up step 1:
  * no single-instance lock, no data folder, no database, no licence state and
- * no window. An installed copy answers it too, which is the point; it reads
- * and writes nothing while doing so. AETERNA_DATA_DIR is not involved: an
- * installed copy still ignores it (paths.ts).
+ * no window. An installed copy answers it too, which is the point; it opens
+ * no data folder and writes nothing while doing so. AETERNA_DATA_DIR is not
+ * involved: an installed copy still ignores it (paths.ts).
  *
  * The line never holds the product's name. The tamper check edits the first
  * copy of the name in the main bundle, and an edited copy that does run (on

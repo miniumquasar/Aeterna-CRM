@@ -9,15 +9,29 @@ import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
 import { resolveDataRoot } from '@main/app/paths'
-import { answerStartupProbe, STARTUP_PROBE_SWITCH, startupProbeLine, startupProbeToken } from '@main/app/startup-probe'
+import { answerStartupProbe, STARTUP_PROBE_ANSWERED, STARTUP_PROBE_REFUSED, STARTUP_PROBE_SWITCH, startupProbeLine, startupProbeToken } from '@main/app/startup-probe'
 import { StartupRunner } from '@main/startup/steps'
 import { APP_ID, DATA_FOLDER_NAME, PRODUCT_NAME } from '@shared/product'
-// @ts-expect-error — plain .mjs scripts, used here for their helpers
-import { asarEntry, controlProblem, editedVerdict, holdsProbe, launch, locateInAsar, PROBE_SWITCH, probeLine, STARTED_UP, tamper } from '../../../scripts/release/asar-tamper-check.mjs'
+import {
+  asarEntry,
+  check,
+  controlProblem,
+  editedVerdict,
+  holdsProbe,
+  INTEGRITY_MESSAGE,
+  launch,
+  locateInAsar,
+  PROBE_EXIT_CODES,
+  PROBE_SWITCH,
+  probeLine,
+  STARTED_UP,
+  tamper
+  // @ts-expect-error — plain .mjs scripts, used here for their helpers
+} from '../../../scripts/release/asar-tamper-check.mjs'
 // @ts-expect-error — a plain .mjs script
 import { writeChecksums } from '../../../scripts/release/checksums.mjs'
 // @ts-expect-error — a plain .mjs script
@@ -347,35 +361,35 @@ describe('reading the fuses from a binary', () => {
   })
 })
 
-describe('the tamper check', () => {
-  /** An archive in asar's layout: a size pickle, a header pickle holding the JSON index, then the files. */
-  function asar(files: Record<string, string | { unpacked: true; size: number }>): Buffer {
-    let offset = 0
-    const tree: { files: Record<string, unknown> } = { files: {} }
-    const data: Buffer[] = []
-    for (const [path, content] of Object.entries(files)) {
-      let node = tree
-      const parts = path.split('/')
-      for (const part of parts.slice(0, -1)) node = ((node.files[part] ??= { files: {} }) as typeof tree)
-      if (typeof content === 'string') {
-        const bytes = Buffer.from(content)
-        node.files[parts.at(-1) as string] = { size: bytes.length, offset: String(offset) }
-        offset += bytes.length
-        data.push(bytes)
-      } else node.files[parts.at(-1) as string] = content
-    }
-    const json = Buffer.from(JSON.stringify(tree))
-    const padded = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4)])
-    const headerPickle = Buffer.alloc(8 + padded.length)
-    headerPickle.writeUInt32LE(4 + padded.length, 0)
-    headerPickle.writeUInt32LE(json.length, 4)
-    padded.copy(headerPickle, 8)
-    const sizePickle = Buffer.alloc(8)
-    sizePickle.writeUInt32LE(4, 0)
-    sizePickle.writeUInt32LE(headerPickle.length, 4)
-    return Buffer.concat([sizePickle, headerPickle, ...data])
+/** An archive in asar's layout: a size pickle, a header pickle holding the JSON index, then the files. */
+function asar(files: Record<string, string | { unpacked: true; size: number }>): Buffer {
+  let offset = 0
+  const tree: { files: Record<string, unknown> } = { files: {} }
+  const data: Buffer[] = []
+  for (const [path, content] of Object.entries(files)) {
+    let node = tree
+    const parts = path.split('/')
+    for (const part of parts.slice(0, -1)) node = ((node.files[part] ??= { files: {} }) as typeof tree)
+    if (typeof content === 'string') {
+      const bytes = Buffer.from(content)
+      node.files[parts.at(-1) as string] = { size: bytes.length, offset: String(offset) }
+      offset += bytes.length
+      data.push(bytes)
+    } else node.files[parts.at(-1) as string] = content
   }
+  const json = Buffer.from(JSON.stringify(tree))
+  const padded = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4)])
+  const headerPickle = Buffer.alloc(8 + padded.length)
+  headerPickle.writeUInt32LE(4 + padded.length, 0)
+  headerPickle.writeUInt32LE(json.length, 4)
+  padded.copy(headerPickle, 8)
+  const sizePickle = Buffer.alloc(8)
+  sizePickle.writeUInt32LE(4, 0)
+  sizePickle.writeUInt32LE(headerPickle.length, 4)
+  return Buffer.concat([sizePickle, headerPickle, ...data])
+}
 
+describe('the tamper check', () => {
   it('changes one letter inside out/main/index.js, and nothing else', () => {
     const p = join(mkdtempSync(join(tmpdir(), 'asar-')), 'app.asar')
     const original = asar({ 'package.json': '{"main":"out/main/index.js"}', 'out/main/index.js': 'log(`AETERNA CRM ${v} starting`)' })
@@ -426,7 +440,7 @@ describe('the tamper check’s launches', () => {
     code: number | null
     signal: string | null
     error: Error | null
-    integrityMessage: boolean
+    integrityMessage: string | null
     log: string
   }
   /** A stand-in answers at once, so two seconds is long: a launch that goes wrong ends soon and the test says how. */
@@ -513,6 +527,15 @@ describe('the tamper check’s launches', () => {
     await new StartupRunner(9, (line) => lines.push(line)).run(1, 'Single-instance lock and app ID', () => true)
     expect((STARTED_UP as RegExp).test(lines[0])).toBe(true)
     expect((STARTED_UP as RegExp).test(startupProbeLine('0123456789abcdef'))).toBe(false)
+    expect(PROBE_EXIT_CODES).toEqual([STARTUP_PROBE_ANSWERED, STARTUP_PROBE_REFUSED])
+  })
+
+  it('knows both of Electron’s refusals: a file that doesn’t match the index, and an index that doesn’t match the app', () => {
+    const message = INTEGRITY_MESSAGE as RegExp
+    // lib/node/asar-fs-wrapper.ts and shell/common/asar/archive.cc in Electron 42.
+    expect(message.exec('ASAR Integrity Violation: got a hash mismatch (0a1b vs 2c3d)')?.[0]).toBe('ASAR Integrity Violation')
+    expect(message.exec('[4242:FATAL:archive.cc(164)] Integrity check failed for asar archive (0a1b vs 2c3d)')?.[0]).toBe('Integrity check failed for asar archive')
+    expect(message.test(startupProbeLine('0123456789abcdef'))).toBe(false)
   })
 
   it('a packaged copy started the way the check used to start it opens its own data folder, whatever AETERNA_DATA_DIR says', async () => {
@@ -591,37 +614,55 @@ describe('the tamper check’s launches', () => {
   })
 
   it('an edited copy that Electron refuses gives no answer, and passes on Windows and macOS', async () => {
-    const refused: Start = () => {
+    const refused = (text: string, code: number | null, signal: string | null): Start => () => {
       const child = new StandIn()
       setImmediate(() => {
-        child.stderr.write('[4242:FATAL:asar_util.cc(164)] Integrity check failed for asar archive (0a1b vs 2c3d)\n')
-        child.end(null, 'SIGTRAP')
+        child.stderr.write(text)
+        child.end(code, signal)
       })
       return child
     }
-    const edited = await run(exe, { start: refused })
-    expect(edited).toMatchObject({ answered: false, startedUp: false, ran: false, integrityMessage: true, signal: 'SIGTRAP' })
-    expect(verdict('win32', edited)).toMatchObject({ result: 'pass', message: 'PASS: the edited app refused to start ("Integrity check failed for asar archive").' })
-    expect(verdict('darwin', { ...edited, integrityMessage: false })).toMatchObject({ result: 'pass', message: 'PASS: the edited app refused to start (exit SIGTRAP); its code never ran.' })
+    // A file that doesn't match the index: Electron's own script says so and exits with code 1.
+    const file = await run(exe, { start: refused('ASAR Integrity Violation: got a hash mismatch (0a1b vs 2c3d)\n', 1, null) })
+    expect(file).toMatchObject({ answered: false, startedUp: false, ran: false, timedOut: false, integrityMessage: 'ASAR Integrity Violation', code: 1 })
+    expect(verdict('win32', file)).toEqual({ result: 'pass', message: 'PASS: the edited app refused to start ("ASAR Integrity Violation").' })
+    expect(verdict('darwin', file).result).toBe('pass')
+    // An index that doesn't match the app: Electron stops with a fatal error.
+    const index = await run(exe, { start: refused('[4242:FATAL:archive.cc(164)] Integrity check failed for asar archive (0a1b vs 2c3d)\n', null, 'SIGTRAP') })
+    expect(verdict('darwin', index)).toEqual({ result: 'pass', message: 'PASS: the edited app refused to start ("Integrity check failed for asar archive").' })
+    // Ended by itself without running its code, but without Electron's message: still a pass, and it says what was missing.
+    const wordless = await run(exe, { start: refused('', 1, null) })
+    expect(verdict('win32', wordless)).toMatchObject({ result: 'pass', showLog: true, message: expect.stringMatching(/^PASS: the edited app did not run its code \(exit 1\).*integrity message was not in its output/) })
   })
 
   it('an edited copy that answers fails on Windows and macOS, and is not applicable on Linux', async () => {
     const edited = await run(exe, { start: packagedCopy(folder()).start })
-    expect(edited.ran).toBe(true)
-    expect(verdict('win32', edited).result).toBe('fail')
+    expect(edited).toMatchObject({ answered: true, ran: true })
+    expect(verdict('win32', edited)).toMatchObject({ result: 'fail', message: expect.stringContaining('FAIL: the edited app ran its code') })
     expect(verdict('darwin', edited).result).toBe('fail')
     expect(verdict('linux', edited)).toMatchObject({ result: 'not applicable', message: expect.stringContaining('NOT APPLICABLE') })
-    // One that began start-up ran its code just the same.
-    expect(verdict('win32', { answered: false, startedUp: true, ran: true }).result).toBe('fail')
-    expect(verdict('linux', { ran: false }).result).toBe('unexpected')
+    expect(verdict('linux', { answered: false, startedUp: false, ran: false }).result).toBe('unexpected')
   })
 
-  it('stops a copy that says nothing, and a copy that could not be started proves nothing', async () => {
+  it('an edited copy that begins start-up fails on every platform', () => {
+    for (const platform of ['win32', 'darwin', 'linux']) {
+      expect([platform, verdict(platform, { answered: false, startedUp: true, ran: true })]).toEqual([platform, expect.objectContaining({ result: 'fail', message: expect.stringContaining('began start-up when it was probed') })])
+      expect([platform, verdict(platform, { answered: true, startedUp: true, ran: true }).result]).toEqual([platform, 'fail'])
+    }
+  })
+
+  it('a launch that proves nothing is not a pass: stopped for saying nothing, ended as a probed app does, or never started', async () => {
     const silent = new StandIn()
     const quiet = await run(exe, { seconds: 0.05, start: () => silent })
     expect(quiet).toMatchObject({ answered: false, ran: false, timedOut: true })
     expect(silent.signals).toEqual(['SIGKILL'])
-    expect(verdict('win32', quiet)).toMatchObject({ result: 'pass', message: 'PASS: the edited app refused to start (it had to be stopped); its code never ran.' })
+    expect(verdict('win32', quiet)).toMatchObject({ result: 'fail', message: expect.stringContaining('neither answered nor ended by itself') })
+    expect(verdict('darwin', { ...quiet, integrityMessage: 'ASAR Integrity Violation' }).result).toBe('fail')
+
+    // The probe's own exit codes with no answer read: its code may have run.
+    for (const code of [STARTUP_PROBE_ANSWERED, STARTUP_PROBE_REFUSED]) {
+      expect([code, verdict('win32', { answered: false, startedUp: false, ran: false, timedOut: false, code, signal: null, error: null, integrityMessage: null })]).toEqual([code, expect.objectContaining({ result: 'fail', message: expect.stringContaining(`(exit ${code})`) })])
+    }
 
     const missing = await run(exe, {
       start: () => {
@@ -629,8 +670,7 @@ describe('the tamper check’s launches', () => {
       }
     })
     expect(missing).toMatchObject({ answered: false, ran: false, error: expect.objectContaining({ message: 'spawn EACCES' }) })
-    expect(verdict('win32', missing).result).toBe('fail')
-    expect(verdict('linux', missing).result).toBe('fail')
+    for (const platform of ['win32', 'darwin', 'linux']) expect([platform, verdict(platform, missing).result]).toEqual([platform, 'fail'])
   })
 
   it('reads a real program’s answer through its output pipe', async () => {
@@ -646,7 +686,114 @@ describe('the tamper check’s launches', () => {
     )
     // The tests run under Electron's own Node, so the stand-in program does too.
     const start: Start = (_exe, args, options) => spawn(process.execPath, [program, ...args], { ...options, env: { ...options.env, ELECTRON_RUN_AS_NODE: '1' } })
-    expect(await run(exe, { start })).toMatchObject({ answered: true, startedUp: false, code: 0, signal: null, error: null })
+    expect(await run(exe, { seconds: 15, start })).toMatchObject({ answered: true, startedUp: false, code: 0, signal: null, error: null })
+  })
+
+  describe('the whole check on a build folder', () => {
+    const MAIN = `const PRODUCT = { name: "AETERNA CRM" }; const STARTUP_PROBE_SWITCH = "${STARTUP_PROBE_SWITCH}";`
+    const run = check as (dir: string, options: { start: Start; platform: string; seconds: number; say: (line: string) => void }) => Promise<number>
+
+    /** Where an unpacked build keeps its program and its archive on the system the tests run on (findApp in the script). */
+    const layout =
+      process.platform === 'darwin'
+        ? { name: 'mac', program: join('AETERNA CRM.app', 'Contents', 'MacOS', 'AETERNA CRM'), archive: join('AETERNA CRM.app', 'Contents', 'Resources', 'app.asar'), fromProgram: join('..', 'Resources', 'app.asar') }
+        : { name: process.platform === 'win32' ? 'win-unpacked' : 'linux-unpacked', program: process.platform === 'win32' ? 'AETERNA CRM.exe' : 'aeterna-crm', archive: join('resources', 'app.asar'), fromProgram: join('resources', 'app.asar') }
+
+    function buildFolder(main = MAIN): string {
+      const dir = join(folder(), layout.name)
+      mkdirSync(dirname(join(dir, layout.program)), { recursive: true })
+      mkdirSync(dirname(join(dir, layout.archive)), { recursive: true })
+      writeFileSync(join(dir, layout.program), '', { mode: 0o755 })
+      writeFileSync(join(dir, layout.archive), asar({ 'package.json': '{"main":"out/main/index.js"}', 'out/main/index.js': main }))
+      return dir
+    }
+
+    interface Machine extends Copy {
+      /** For each launch: the program started, and whether its archive had been edited by then. */
+      launches: Array<{ program: string; edited: boolean }>
+    }
+
+    /**
+     * A PC running the copy. Where Electron checks the archive (Windows and macOS), a copy whose
+     * main bundle has been edited is refused before any of the app's code runs, as Electron 42
+     * refuses it; otherwise the copy behaves as a packaged copy does.
+     */
+    function machine(appData: string, { integrity, answersProbe = true }: { integrity: boolean; answersProbe?: boolean }): Machine {
+      const copy = packagedCopy(appData, { answersProbe })
+      const pc: Machine = {
+        ...copy,
+        launches: [],
+        start: (program, args, options) => {
+          const edited = !readFileSync(join(dirname(program), layout.fromProgram)).includes(MAIN)
+          pc.launches.push({ program, edited })
+          if (!(integrity && edited)) return copy.start(program, args, options)
+          const child = new StandIn()
+          setImmediate(() => {
+            child.stderr.write('ASAR Integrity Violation: got a hash mismatch (0a1b vs 2c3d)\n')
+            child.end(1)
+          })
+          return child
+        }
+      }
+      return pc
+    }
+
+    it('controls and edits one temporary copy, passes when Electron refuses the edit, and opens no data folder', async () => {
+      const appData = folder()
+      const dir = buildFolder()
+      const before = readFileSync(join(dir, layout.archive))
+      const pc = machine(appData, { integrity: true })
+      const said: string[] = []
+      expect(await run(dir, { start: pc.start, platform: 'win32', seconds: 2, say: (line) => said.push(line) })).toBe(0)
+      expect(said).toEqual([
+        `App: ${join(dir, layout.program)}`,
+        'Control: a copy of the untouched app runs its code. It answered the start-up probe and stopped before start-up began.',
+        expect.stringMatching(/^Edited one byte of .*app\.asar at offset \d+\.$/),
+        'PASS: the edited app refused to start ("ASAR Integrity Violation").'
+      ])
+      // Both launches are of the same copy in the temporary folder: untouched first, then edited.
+      expect(pc.launches.map((l) => l.edited)).toEqual([false, true])
+      expect(pc.launches[0].program).toBe(pc.launches[1].program)
+      expect(pc.launches[0].program.startsWith(join(tmpdir(), 'aeterna-tamper-'))).toBe(true)
+      expect(pc.launches[0].program.startsWith(dir)).toBe(false)
+      // The build itself is untouched, the copy is gone, and nothing was opened or made where the app keeps its data.
+      expect(readFileSync(join(dir, layout.archive)).equals(before)).toBe(true)
+      expect(existsSync(pc.launches[0].program)).toBe(false)
+      expect(pc.opened).toEqual([])
+      expect(readdirSync(appData)).toEqual([])
+    })
+
+    it('fails when the edited copy runs where Electron should have refused it, and is not applicable on Linux', async () => {
+      const said: string[] = []
+      const say = (line: string): void => void said.push(line)
+      const unprotected = machine(folder(), { integrity: false })
+      expect(await run(buildFolder(), { start: unprotected.start, platform: 'win32', seconds: 2, say })).toBe(1)
+      expect(said.at(-1)).toContain('FAIL: the edited app ran its code')
+      expect(await run(buildFolder(), { start: machine(folder(), { integrity: false }).start, platform: 'darwin', seconds: 2, say })).toBe(1)
+      const linux = machine(folder(), { integrity: false })
+      expect(await run(buildFolder(), { start: linux.start, platform: 'linux', seconds: 2, say })).toBe(0)
+      expect(said.at(-1)).toContain('NOT APPLICABLE')
+      expect([...unprotected.opened, ...linux.opened]).toEqual([])
+    })
+
+    it('refuses a build with no probe before starting it', async () => {
+      const pc = machine(folder(), { integrity: true })
+      const dir = buildFolder('const PRODUCT = { name: "AETERNA CRM" };')
+      await expect(run(dir, { start: pc.start, platform: 'win32', seconds: 2, say: () => undefined })).rejects.toThrow(/has no start-up probe.*It was not started/)
+      expect(pc.launches).toEqual([])
+    })
+
+    it('has no control when the copy begins start-up, stops it, and never edits or launches again', async () => {
+      const appData = folder()
+      const pc = machine(appData, { integrity: true, answersProbe: false })
+      await expect(run(buildFolder(), { start: pc.start, platform: 'win32', seconds: 2, say: () => undefined })).rejects.toThrow(/Control failed: the untouched app began start-up when it was probed/)
+      expect(pc.launches.map((l) => l.edited)).toEqual([false])
+      expect(pc.started[0].child.signals).toEqual(['SIGKILL'])
+      await new Promise((done) => setTimeout(done, 80))
+      expect(pc.opened).toEqual([])
+      expect(readdirSync(appData)).toEqual([])
+      expect(existsSync(pc.launches[0].program)).toBe(false)
+    })
   })
 })
 

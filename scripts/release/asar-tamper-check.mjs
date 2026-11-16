@@ -14,12 +14,20 @@
  *
  * 1. The build must hold the probe. One that doesn't would start up in this
  *    PC's own data folder, so it is refused before it is started.
- * 2. Control: the untouched build is started with the probe, its Chromium
+ * 2. The build is copied to a temporary folder. Both launches use that copy,
+ *    so the edited byte is the only difference between them.
+ * 3. Control: the copy, untouched, is started with the probe, its Chromium
  *    profile in a temporary folder, and must answer.
- * 3. A copy is made, one letter inside out/main/index.js in the copy's app.asar
- *    is changed (a harmless one, in the product's name), and the copy is
- *    started the same way. The app's code must never run: no answer comes, and
- *    Electron reports the failed integrity check.
+ * 4. One letter inside out/main/index.js in the copy's app.asar is changed (a
+ *    harmless one, in the product's name), and the copy is started the same
+ *    way. The app's code must never run: no answer comes, and Electron says
+ *    why ("ASAR Integrity Violation", or "Integrity check failed for asar
+ *    archive" when the archive's index is what changed).
+ *
+ * A copy that begins start-up instead of answering is stopped as soon as its
+ * first start-up line is read. That is a last resort, not a guarantee: the
+ * probe, and the refusal of a build without one, are what keep the check away
+ * from a data folder.
  *
  * Windows and macOS only: Linux has no asar integrity check, so there the
  * edited copy answers and the result is reported as not applicable.
@@ -75,8 +83,14 @@ export function tamper(asarPath) {
 export const PROBE_SWITCH = '--aeterna-startup-probe'
 export const probeLine = (token) => `aeterna-startup-probe: ${token}`
 
+/** How a probed app ends: 0 when it answered, 2 when the switch's value was not a token. A refusal by Electron ends neither way. */
+export const PROBE_EXIT_CODES = [0, 2]
+
 /** A line the app writes when start-up begins (src/main/startup/steps.ts). A probed app stops before it. */
 export const STARTED_UP = /\bstep \d+\/\d+ [^\n]*: started/
+
+/** What Electron prints when it refuses an archive: a file doesn't match the archive's index, or the index doesn't match the one built into the app. */
+export const INTEGRITY_MESSAGE = /ASAR Integrity Violation|Integrity check failed for asar archive/i
 
 /** True when the archive's main bundle holds the code that answers the probe. */
 export function holdsProbe(asar) {
@@ -106,7 +120,8 @@ function findApp(dir) {
  * Starts the app with the start-up probe and reports whether its own code ran:
  * `answered` when the probe's line came back, `startedUp` when the app began
  * start-up instead. It sets no data folder and waits for no file. Chromium's
- * own profile goes to a temporary folder, removed afterwards.
+ * own profile goes to a temporary folder, removed afterwards. `integrityMessage`
+ * is Electron's refusal as it printed it, or null.
  */
 export function launch(exe, { seconds = 45, start = spawn } = {}) {
   return new Promise((done) => {
@@ -134,7 +149,7 @@ export function launch(exe, { seconds = 45, start = spawn } = {}) {
         // A file still held for a moment on Windows; the folder is in the temporary folder either way.
       }
       const answered = Object.values(streams).some((text) => text.split(/\r?\n/).includes(answer))
-      done({ answered, startedUp, ran: answered || startedUp, timedOut, code, signal, error: error ?? null, integrityMessage: /integrity check failed/i.test(log), log })
+      done({ answered, startedUp, ran: answered || startedUp, timedOut, code, signal, error: error ?? null, integrityMessage: INTEGRITY_MESSAGE.exec(log)?.[0] ?? null, log })
     }
     let child
     try {
@@ -178,58 +193,85 @@ export function controlProblem(control) {
 }
 
 /**
- * What an edited copy's launch means on this platform. On Windows and macOS only a copy whose code
- * never ran passes, and one that could not be started at all proves nothing.
+ * What an edited copy's launch means on this platform. On Windows and macOS it passes only when its
+ * code did not run and it ended by itself, as a refused app does. A launch that proves nothing fails.
  */
 export function editedVerdict(platform, edited) {
   if (edited.error) {
     return { result: 'fail', message: `FAIL: the edited copy could not be started (${edited.error.message}), so nothing was proved.` }
   }
+  if (edited.startedUp) {
+    return { result: 'fail', message: 'FAIL: the edited copy began start-up when it was probed. It was stopped at once.', showLog: true }
+  }
   if (platform === 'linux') {
-    return edited.ran
+    return edited.answered
       ? { result: 'not applicable', message: 'NOT APPLICABLE: Linux has no asar integrity check, so the edited copy ran. Run this on Windows or macOS.' }
       : { result: 'unexpected', message: 'The edited copy did not run on Linux — unexpected; see the log above.', showLog: true }
   }
-  if (edited.ran) {
+  if (edited.answered) {
     return { result: 'fail', message: 'FAIL: the edited app ran its code. Check that electron-builder.yml has enableEmbeddedAsarIntegrityValidation: true.', showLog: true }
   }
-  if (edited.integrityMessage) return { result: 'pass', message: 'PASS: the edited app refused to start ("Integrity check failed for asar archive").' }
-  const how = edited.timedOut ? 'it had to be stopped' : `exit ${edited.code ?? edited.signal}`
-  return { result: 'pass', message: `PASS: the edited app refused to start (${how}); its code never ran.` }
+  if (edited.timedOut) {
+    return { result: 'fail', message: 'FAIL: the edited copy neither answered nor ended by itself, so nothing was proved. It was stopped.', showLog: true }
+  }
+  if (PROBE_EXIT_CODES.includes(edited.code)) {
+    return { result: 'fail', message: `FAIL: the edited copy ended as a probed app does (exit ${edited.code}), though no answer was read. Its code may have run, so nothing was proved.`, showLog: true }
+  }
+  if (edited.integrityMessage) return { result: 'pass', message: `PASS: the edited app refused to start ("${edited.integrityMessage}").` }
+  return {
+    result: 'pass',
+    message: `PASS: the edited app did not run its code (exit ${edited.code ?? edited.signal}), though the same copy answered before the edit. Electron’s integrity message was not in its output, shown above.`,
+    showLog: true
+  }
 }
 
-async function main() {
-  const dir = resolve(process.argv[2] ?? (process.platform === 'win32' ? 'release/win-unpacked' : process.platform === 'darwin' ? 'release/mac' : 'release/linux-unpacked'))
-  if (!existsSync(dir)) throw new Error(`${dir} not found — run "npx electron-builder --dir" first`)
-  const { exe, asar } = findApp(dir)
-  console.log(`App: ${exe}`)
-  if (!holdsProbe(readFileSync(asar))) {
+/**
+ * The whole check on one unpacked build. Returns the exit code: 0 for a pass (on Linux, for
+ * "not applicable"), 1 when the edited copy ran or nothing was proved. Throws when the build has
+ * no probe or the control fails.
+ */
+export async function check(dir, { start = spawn, platform = process.platform, seconds, say = console.log } = {}) {
+  const built = findApp(dir)
+  say(`App: ${built.exe}`)
+  if (!holdsProbe(readFileSync(built.asar))) {
     throw new Error('This build has no start-up probe, so starting it would open this PC’s own data folder. It was not started. Build it again from this version (npm run dist:unpack), then run the check')
   }
-
-  const control = await launch(exe)
-  const problem = controlProblem(control)
-  if (problem) {
-    console.log(control.log.slice(-2000))
-    throw new Error(problem)
-  }
-  console.log('Control: the untouched app runs its code. It answered the start-up probe and stopped before start-up began.')
 
   const work = mkdtempSync(join(tmpdir(), 'aeterna-tamper-'))
   try {
     const copy = join(work, basename(dir))
     cpSync(dir, copy, { recursive: true, verbatimSymlinks: true })
     const copied = findApp(copy)
+
+    const control = await launch(copied.exe, { start, seconds })
+    const problem = controlProblem(control)
+    if (problem) {
+      say(control.log.slice(-2000))
+      throw new Error(problem)
+    }
+    say('Control: a copy of the untouched app runs its code. It answered the start-up probe and stopped before start-up began.')
+
     const offset = tamper(copied.asar)
-    console.log(`Edited one byte of ${relative(copy, copied.asar)} at offset ${offset}.`)
-    const edited = await launch(copied.exe)
-    const verdict = editedVerdict(process.platform, edited)
-    if (verdict.showLog) console.log(edited.log.slice(-2000))
-    console.log(verdict.message)
-    if (verdict.result === 'fail') process.exitCode = 1
+    say(`Edited one byte of ${relative(copy, copied.asar)} at offset ${offset}.`)
+    const edited = await launch(copied.exe, { start, seconds })
+    const verdict = editedVerdict(platform, edited)
+    if (verdict.showLog) say(edited.log.slice(-2000))
+    say(verdict.message)
+    return verdict.result === 'fail' ? 1 : 0
   } finally {
-    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    } catch (err) {
+      // The result stands: a file of the copy was still held. The copy is in the temporary folder.
+      say(`The temporary copy could not be removed (${err.message}): ${work}`)
+    }
   }
+}
+
+async function main() {
+  const dir = resolve(process.argv[2] ?? (process.platform === 'win32' ? 'release/win-unpacked' : process.platform === 'darwin' ? 'release/mac' : 'release/linux-unpacked'))
+  if (!existsSync(dir)) throw new Error(`${dir} not found — run "npx electron-builder --dir" first`)
+  process.exitCode = await check(dir)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
