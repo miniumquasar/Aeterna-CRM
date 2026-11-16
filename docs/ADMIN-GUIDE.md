@@ -90,6 +90,7 @@ What protects the data:
 - The database is encrypted (SQLCipher, AES-256). The key is in a file beside it, readable by anyone signed in to that Windows account, so a locked office, a locked computer and a Windows password for each person matter.
 - NI numbers, authentication codes and ID document numbers are sealed again inside the database with a key derived from the database key.
 - The installed app checks its own code at every start and refuses to run if it has been changed; it can't be used to run other code, and no debugger can be attached to it.
+- **Cloud folders.** Keep one backup folder for each PC; it may be in a cloud folder (OneDrive, Dropbox, Google Drive, iCloud Drive), which then holds the practice's encrypted backups. Use a business account with a data-processing agreement, not a personal or staff member's account, and set the provider's version-history and recycle-bin retention to match how long you keep backups. The working data (the app's data folder) never goes in a synced folder: a sync program can copy a half-written database and damage it.
 - Nothing leaves the computer except what you turn on: Companies House look-ups, the HMRC connection ([HMRC.md](HMRC.md)), email through a provider you set up, and the assistant's one-off download. The spelling checker's dictionary ships with the app, so even that never goes online.
 
 ## 9. Data issues and onboarding gaps
@@ -98,7 +99,7 @@ Data issues (a reference that fails its check, an import finding, an AML check o
 
 ## 10. Moving the practice to a new computer
 
-1. Make a backup on the old computer onto a drive you can carry, and have the recovery sheet to hand.
+1. Make a backup on the old computer onto a drive you can carry (or into the old PC's backup folder in a cloud folder), and have the recovery sheet to hand. Restore into the new computer's own data folder, never into a synced folder, and give the new computer its own backup folder: one backup folder per PC.
 2. Install AETERNA CRM on the new computer and choose *Restore from a backup* on the setup wizard's first screen. Point it at the backup and type the key from the sheet.
 3. Enter the licence key (and paste its HMRC block in Settings → HMRC), the Companies House key (if the backup is older than the key) and the email provider's details if any. HMRC's sign-in is kept on each PC, so a partner connects to HMRC again on the new one ([HMRC.md](HMRC.md) §2).
 4. Once the new computer is working, uninstall from the old one and tick *Also remove my data*.
