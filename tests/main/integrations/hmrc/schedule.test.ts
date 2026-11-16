@@ -9,6 +9,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setSetting } from '@main/db/settings'
 import type { Db } from '@main/db/connection'
+import { holdCount, holdNames } from '@main/db/gate'
+import type { PaymentsClient } from '@main/integrations/hmrc/apis/payments'
 import { INFORMATION_PATH, OBLIGATIONS_PATH, PENALTIES_PATH } from '@main/integrations/hmrc/apis/vat'
 import { markNeedsReconnect, saveConnection } from '@main/integrations/hmrc/connections'
 import { FACT_KEYS, HMRC_ACTOR, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
@@ -196,6 +198,99 @@ describe('the schedule', () => {
     expect(openMinutes(db)).toMatchObject({ '2026-07-01': 30, '2026-07-02': 30 })
     db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run('not json', OPEN_MINUTES_KEY)
     expect(openMinutes(db)).toEqual({})
+  })
+
+  // The holds (07 §53.11, P9.24): closing the database waits for every look to end.
+  it('holds the database under the look’s name while a look runs; a tick skipped meanwhile takes no hold', async () => {
+    release = () => undefined
+    const s = schedule()
+    const one = s.tick()
+    expect(holdNames()).toEqual(['integrations.hmrcSync.look'])
+    expect(await s.tick()).toBeNull()
+    expect(await s.syncNow()).toBeNull()
+    expect(holdCount()).toBe(1)
+    release!()
+    expect(await one).not.toBeNull()
+    expect(holdCount()).toBe(0)
+  })
+
+  it('takes the hold before the first read, for every kind of look, and lets go after each, a look with nothing to do included', async () => {
+    const held: Array<[string, number]> = []
+    const s = schedule({
+      db: () => {
+        held.push(['db', holdCount()])
+        return db
+      },
+      look: async (_db, _env, input) => {
+        looks.push(input)
+        held.push([input.trigger, holdCount()])
+        return result()
+      }
+    })
+    await s.tick()
+    expect(holdCount()).toBe(0)
+    // Nothing filed, so nothing is due after filing: no look, and the hold is let go all the same.
+    expect(await s.afterFiling()).toBeNull()
+    expect(holdCount()).toBe(0)
+    await s.syncNow()
+    expect(holdCount()).toBe(0)
+    const id = addClient(db)
+    await s.refreshClient(id)
+    expect(holdCount()).toBe(0)
+    expect(looks.map((l) => l.trigger)).toEqual(['startup', 'manual_all', 'manual_client'])
+    // Every read inside a look is held; the refresh's 5-minute check reads first, in the same turn as the hold.
+    expect(held).toEqual([
+      ['db', 1],
+      ['startup', 1],
+      ['db', 1],
+      ['db', 1],
+      ['manual_all', 1],
+      ['db', 0],
+      ['db', 1],
+      ['manual_client', 1]
+    ])
+  })
+
+  it('lets go after a look refused while read-only, and after a look that fails', async () => {
+    const errors: string[] = []
+    expect(await schedule({ readOnly: () => true }).tick()).toBeNull()
+    expect(holdCount()).toBe(0)
+    const log = { warn: () => undefined, error: (m: string) => void errors.push(m) }
+    const failing = schedule({ look: () => Promise.reject(new Error('HMRC is down')), log })
+    expect(await failing.syncNow()).toBeNull()
+    expect(holdCount()).toBe(0)
+    const unreadable = schedule({
+      environment: () => {
+        throw new Error('the settings can’t be read')
+      },
+      log
+    })
+    expect(await unreadable.tick()).toBeNull()
+    expect(holdCount()).toBe(0)
+    expect(looks).toEqual([])
+    expect(errors).toEqual(['The look at HMRC failed; it runs again at its next time.', 'The look at HMRC failed; it runs again at its next time.'])
+  })
+
+  it('holds the database for the Pay now journeys after a look, under their own name, and lets go after, a failure included', async () => {
+    const seen: string[][] = []
+    const warnings: string[] = []
+    let fail = false
+    const s = schedule({
+      payments: (d, environment) => {
+        seen.push(holdNames())
+        if (fail) throw new Error('the journeys can’t be read')
+        return { db: d, environment, hmrc: {} as PaymentsClient }
+      },
+      log: { warn: (m) => void warnings.push(m), error: () => undefined }
+    })
+    await s.tick()
+    expect(holdCount()).toBe(0)
+    fail = true
+    await s.tick()
+    expect(holdCount()).toBe(0)
+    // The look's hold is let go before the journeys take theirs.
+    expect(seen).toEqual([['integrations.hmrcSync.journeys'], ['integrations.hmrcSync.journeys']])
+    expect(warnings).toEqual(['The Pay now journeys in progress couldn’t be read from HMRC; they are read again at the next look.'])
   })
 })
 
@@ -605,5 +700,35 @@ describe('the notices after a look (P8.61a; §30.6)', () => {
     }).tick()
     expect(r).toMatchObject({ outcome: 'completed' })
     expect(warnings).toEqual(['The HMRC sync’s notifications couldn’t be sent; they are tried again after the next look.'])
+  })
+
+  it('sends a look’s notices inside its hold of the database, a refused look’s too, and lets go after (07 §53.11, P9.24)', async () => {
+    const held: number[] = []
+    const s = new HmrcSyncSchedule({
+      db: () => {
+        held.push(holdCount())
+        return db
+      },
+      environment: () => 'sandbox',
+      deviceId: () => 'device-1',
+      now,
+      // Asked before the look's first read, and again just before its notices.
+      readOnly: () => {
+        held.push(holdCount())
+        return false
+      },
+      look: (d, environment, input) => runLook({ db: d, environment, fetch, now, sleep: async (ms) => void (clock += ms), every: () => ({ stop: () => undefined }), pcName: 'PC-1', appVersion: '1.0.0' }, input),
+      after: fakeTimers().after,
+      every: fakeTimers().every
+    })
+    expect(await s.tick()).toMatchObject({ outcome: 'completed' })
+    expect(notices('hmrc.syncFinished')).toHaveLength(1)
+    expect(holdCount()).toBe(0)
+    markNeedsReconnect(db, connection, now())
+    clock += 3_600_000
+    expect(await s.syncNow()).toMatchObject({ outcome: 'refused', runId: null })
+    expect(notices('hmrc.reconnect')).toHaveLength(1)
+    expect(holdCount()).toBe(0)
+    expect(held).toEqual([1, 1, 1, 1, 1, 1])
   })
 })

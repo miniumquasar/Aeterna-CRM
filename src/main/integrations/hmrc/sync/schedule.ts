@@ -72,6 +72,7 @@ import { filingGraceEnds } from '@shared/domain/deadline-plan'
 import type { DeadlineKind } from '@shared/domain/deadlines'
 import { vrnForMtd } from '@shared/domain/hmrc/identifiers'
 import type { Db } from '../../../db/connection'
+import { hold } from '../../../db/gate'
 import type { HmrcEnvironment } from '../config'
 import { notifyLookEnded } from '../notices'
 import { checkInProgressJourneys, type PaymentsFlowDeps } from '../payments-flow'
@@ -561,10 +562,15 @@ export class HmrcSyncSchedule {
     }
   }
 
-  /** Runs one look unless one is running; never throws. */
+  /**
+   * Runs one look unless one is running; never throws. The look holds the
+   * database (07 §53.11) from before its first read until after its notices,
+   * a refused or failed look included, so a close never cuts a token refresh in half.
+   */
   private async run(input: (db: Db, environment: HmrcEnvironment) => LookInput | null): Promise<LookResult | null> {
     if (this.busy) return null
     this.busy = true
+    const release = hold(`${HMRC_SYNC_JOB}.look`)
     try {
       if (this.deps.readOnly?.()) return null
       const db = this.deps.db()
@@ -579,6 +585,7 @@ export class HmrcSyncSchedule {
       return null
     } finally {
       this.busy = false
+      release()
     }
   }
 
@@ -613,11 +620,12 @@ export class HmrcSyncSchedule {
     return r
   }
 
-  /** Pay now journeys left in progress (a tab closed before HMRC's ledger caught up): read once each, under the person who connected; never throws. */
+  /** Pay now journeys left in progress (a tab closed before HMRC's ledger caught up): read once each, under the person who connected, inside a hold of the database (07 §53.11); never throws. */
   private async lookAtJourneys(): Promise<void> {
     const payments = this.deps.payments
     if (!payments || this.busy || this.deps.readOnly?.()) return
     this.busy = true
+    const release = hold(`${HMRC_SYNC_JOB}.journeys`)
     try {
       const db = this.deps.db()
       await checkInProgressJourneys(payments(db, this.deps.environment(db)))
@@ -625,6 +633,7 @@ export class HmrcSyncSchedule {
       this.deps.log?.warn('The Pay now journeys in progress couldn’t be read from HMRC; they are read again at the next look.', err)
     } finally {
       this.busy = false
+      release()
     }
   }
 
