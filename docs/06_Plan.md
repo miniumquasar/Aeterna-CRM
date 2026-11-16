@@ -41,11 +41,12 @@
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
-| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 36 done |
+| 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 23 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| **All** | | **571 of 968 done** |
-| Build order | The owner's actions A1–A9 and the stage steps S2.1–S7.3 (*Build order*) | 0 of 33 done |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 0 of 30 done |
+| **All** | | **571 of 1006 done** |
+| Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
 
@@ -74,7 +75,7 @@ None open.
 
 ## Owner decisions needed
 
-A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-100 to OD-114 were taken the same way on 16 Nov 2026 (07 §63), when the owner said no practice uses the app yet and buyers will want four ways to keep the data; OD-113 needs his own yes (A10). OD-81 to OD-99 were taken on the owner's instruction of 15 Nov 2026 ("use your best judgement and take necessary actions without breaking the app"), each as recommended; OD-84, OD-90 and OD-98 still need his own answer, and he may overturn the others their rows mark. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-58 and OD-61 to OD-66 on 2 Nov 2026 (OD-18 deferred), and OD-59, OD-60 and OD-67 on 3 Nov 2026; OD-68 to OD-80 were raised by pass 142 (10 Nov 2026) and decided by the owner the same day, each as recommended ("I accept all recommendation"), with an addition to OD-78 that its row gives in the owner's words; where a decision needed only a document corrected, the document was amended with the ruling, and the others have their tasks filed; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
+A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-100 to OD-114 were taken the same way on 16 Nov 2026 (07 §63), when the owner said no practice uses the app yet and buyers will want four ways to keep the data; The owner gave his own yes to OD-113 for blocks 9A and 9B on 16 Nov 2026 (A10); each later block waits for his yes. OD-81 to OD-99 were taken on the owner's instruction of 15 Nov 2026 ("use your best judgement and take necessary actions without breaking the app"), each as recommended; his yes of 16 Nov 2026 confirmed OD-90 and OD-98 for 9A and 9B, his words that day answered OD-84 (OD-103), and he may overturn the others their rows mark. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-58 and OD-61 to OD-66 on 2 Nov 2026 (OD-18 deferred), and OD-59, OD-60 and OD-67 on 3 Nov 2026; OD-68 to OD-80 were raised by pass 142 (10 Nov 2026) and decided by the owner the same day, each as recommended ("I accept all recommendation"), with an addition to OD-78 that its row gives in the owner's words; where a decision needed only a document corrected, the document was amended with the ruling, and the others have their tasks filed; a row's *Blocks* lists the tasks whose *Depends on* names it, and "cited in" the tasks that apply it without waiting on it. Each row cites the gap that asks for the decision.
 
 | Id | Decision | Options | Record in | Gap | Blocks |
 |---|---|---|---|---|---|
@@ -159,23 +160,23 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-79 | Whether to keep P8.65q's rule for holding a whole look: more than 20% of the clients it staged and at least 5. P8.65q's build agent wrote it into 07 §27.1 as a proposed rule; OD-42 decided "Breaker thresholds as §27.1" before the clause existed | **Decided (owner, 10 Nov 2026): (a), as recommended.** The clients' share with its floor of 5 stays (more than 20% of the clients the look staged and at least 5); recorded in OD-42's row, 07 §27.1 and 07 §32 with this ruling. No code change. Options: (a) keep the clients' share with the floor of 5 and record it in OD-42's row and 07 §32; (b) drop the floor (any share above 20% holds the look); (c) count each emptied client's open rows as destructive instead. Recommended: (a): no code change | this file (OD-42); `07_Onboarding_Corrections.md` §27.1 | pass 142 | — (OD-42's row and 07 amended with the ruling; no task) |
 | OD-80 | What accepting a held client's withdrawn rows does. P8.65k makes each open HMRC row HMRC stopped listing a held retire step, kept as not needed when a partner accepts; 07 §27.4 keeps such a row open and flagged `hmrc_obligation_withdrawn` ("never deleted automatically"), and §27.1 says acceptance applies what the unheld plan would | **Decided (owner, 10 Nov 2026): (a), as recommended.** On acceptance the rows HMRC stopped listing are flagged `hmrc_obligation_withdrawn` and kept open, as 07 §27.4 says; P8.65k's retire-on-accept goes. Options: (a) on acceptance flag the rows `hmrc_obligation_withdrawn` and keep them open, as §27.4 says; (b) keep P8.65k's retire-on-accept and amend 07 §27.4 with the reason. Recommended: (a): an empty list is the usual outage symptom, and a person should still check each period (code: `deadline-plan.ts` and its tests, with the matrix's accept case) | `07_Onboarding_Corrections.md` §27.4 | pass 142 | P8.65x; applied by P8.65y |
 | OD-81 | The staged design for several PCs through a cloud folder (07 §39): protect, snapshots, the gate, then join and look, the pen, the Mac build | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Staged (recommended); a host PC now; a merge of change logs | `07_Onboarding_Corrections.md` §49 | the owner's request of 15 Nov 2026 | P9.1–P9.10 |
-| OD-82 | A live database in a folder a sync program keeps (OneDrive, iCloud Drive, Dropbox, Google Drive) is refused, with a checked copy out and never a move (07 §40) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Refuse (recommended); warn only | 07 §49 | the owner's request; SQLite's own guidance | P9.2–P9.5 |
+| OD-82 | A live database in a folder a sync program keeps (OneDrive, iCloud Drive, Dropbox, Google Drive) is refused, with a checked copy out and never a move (07 §40) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Refuse (recommended); warn only | 07 §49 | the owner's request; SQLite's own guidance | P9.3, P9.4, P9.6, P9.9 (P9.5 dropped, OD-104) |
 | OD-83 | Through a cloud folder everyone can open and look at once, but **one PC at a time changes things**; nothing is merged except what the outside world already holds (07 §39.5). **The owner may well overturn this**: he asked for simultaneous use | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: One editor at a time (recommended for a cloud folder); typing at the same moment needs OD-84 | 07 §49 | the owner's request | stage 3 of 07 §39 |
-| OD-84 | Typing at the same moment on several PCs needs a host PC (office network or VPN), later and optional, never a merge of files. **Awaits the owner's answer (A12)** | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Host PC later (recommended); never | 07 §49 | the owner's request | stage 7 of 07 §39 |
-| OD-85 | Each PC is given the database key once, from the recovery sheet, by a partner; no key file is ever in the cloud folder; from stage 3 a partner also approves each PC | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | OD-26 (a) | P9.6 |
-| OD-86 | The audit log is keyed per PC, in stretches; a restore from another PC starts a new stretch (fixes today's false alarm on a second PC) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | OD-12 | P9.7 |
+| OD-84 | Typing at the same moment on several PCs needs a host PC (office network or VPN), later and optional, never a merge of files. **Answered by the owner on 16 Nov 2026** ("some buyers want multi-user access at once"): a cloud folder and a host are both built (OD-103) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Host PC later (recommended); never | 07 §49 | the owner's request | Phase 10 (OD-103) |
+| OD-85 | Each PC is given the database key once, from the recovery sheet, by a partner; no key file is ever in the cloud folder; from stage 3 a partner also approves each PC | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | OD-26 (a) | 9E (stage 3 of 07 §39) |
+| OD-86 | The audit log is keyed per PC, in stretches; a restore from another PC starts a new stretch (fixes today's false alarm on a second PC) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | OD-12 | P9.8–P9.8b |
 | OD-87 | A shared practice needs a licence key not bound to one machine; licence state never travels; the trial's start does, earliest wins | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended); a limit on PCs per key is the vendor's call | 07 §49 | 07 §15.3 item 6 | stage 3 |
 | OD-88 | The cloud folder must be on a business account with a data-processing agreement; OneDrive where Windows and Mac are mixed; the Mac build needs an Apple Developer ID (A13) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | `01_PRD.md` §7 | stage 5 |
-| OD-89 | The first-run order: the first screen asks whether the practice already uses AETERNA CRM (open the existing data, from a backup or its folder), otherwise create a new practice or bring data in (07 §41) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §41, §49 | the owner's request of 15 Nov 2026 | P9.9 |
-| OD-90 | Stage 1 of 07 §39 is built now, as a third exception in `CLAUDE.md` to the freeze on new features. **Awaits the owner's own yes (A10)**: `CLAUDE.md` is his rule file | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Build now (recommended); wait for P2.53 | `CLAUDE.md`, 07 §49 | the owner's request | P9.1 |
+| OD-89 | The first-run order: the first screen asks whether the practice already uses AETERNA CRM (open the existing data, from a backup or its folder), otherwise create a new practice or bring data in (07 §41) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §41, §49 | the owner's request of 15 Nov 2026 | P6.9a–P6.9h |
+| OD-90 | Stage 1 of 07 §39 is built now, as a third exception in `CLAUDE.md` to the freeze on new features. **The owner said yes on 16 Nov 2026 (A10), for blocks 9A and 9B**; its ground is now OD-113's | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Build now (recommended); wait for P2.53 | `CLAUDE.md`, 07 §49 | the owner's request | P9.1 |
 | OD-91 | Stage 3 is not switched on without approving PCs, removing a PC, changing the practice's key, the 14-day rule and the outside key kept off PCs that only look | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | — | stage 3 |
-| OD-92 | The privacy notice and the guides stop saying that everything stays on the firm's own computer, and say what a cloud provider then holds; a retention rule for snapshots | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written; a solicitor confirms the wording | 07 §49 | `docs/legal/PRIVACY-NOTICE.md` §2 | P9.8 |
+| OD-92 | The privacy notice and the guides stop saying that everything stays on the firm's own computer, and say what a cloud provider then holds; a retention rule for snapshots | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written; a solicitor confirms the wording | 07 §49 | `docs/legal/PRIVACY-NOTICE.md` §2 | P9.2 |
 | OD-93 | "Database locked after all sign out" is staged: the vault at every session end now (P2.50a), the database **closed** after the last sign-out as stage 1, truly **locked** (only a password brings the key) as stage 2 with the several-PC key work (07 §53.3) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Staged (recommended); vault only; locked at once | 07 §53.13 | the owner's request of 15 Nov 2026 | P2.50a, P9.20–P9.32 |
 | OD-94 | The word on screen and in the guides is "closed" until stage 2, because the PC still holds the key | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §53.13 | — | P9.30 |
 | OD-95 | While closed, nothing runs but the backup check; HMRC, Companies House, deadlines and notifications wait for a sign-in | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended); an hourly opening for the checks | 07 §53.13 | — | P9.29 |
 | OD-96 | The data folder's lease is kept while closed in stage 1 | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §53.13 | — | P9.29 |
 | OD-97 | Closing is on for everyone, with a `keep-open` file as the way back; no switch in Settings yet | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §53.13 | — | P9.31 |
-| OD-98 | Stage 1 of 07 §53 is built now as a further exception in `CLAUDE.md`, with an Installer pass on a real Windows PC before any release. **Awaits the owner's own yes (A10)**, with OD-90 | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Build now (recommended); wait for P2.53 | `CLAUDE.md`, 07 §53.13 | the owner's request | P9.20 |
+| OD-98 | Stage 1 of 07 §53 is built now as a further exception in `CLAUDE.md`, with an Installer pass on a real Windows PC before any release. **The owner said yes on 16 Nov 2026 (A10), for blocks 9A and 9B**, with OD-90; its ground is now OD-113's | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Build now (recommended); wait for P2.53 | `CLAUDE.md`, 07 §53.13 | the owner's request | P9.20 |
 | OD-99 | Electron stays at 42.11.18. The trial of 15 Nov 2026 (pass 204) showed 45.3.2 breaks the database module and 44.11.3 has no ready-made Windows build of it. The upgrade waits for a move to better-sqlite3-multiple-ciphers 13 (N-API) on its own branch, proved by an Installer pass on a real Windows PC | **Decided (owner, 15 Nov 2026).** Options: Stay (the owner's own rule: "stay at the current version if upgrade comes with breakdown risk"); upgrade now | this row; `docs/04_TRD.md` | the security audit (pass 203) | the Electron upgrade, filed once the module move is designed |
 | OD-100 | The four ways of §55, chosen per practice; one installer and one code base | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: `01_PRD.md` §7: "multi-PC shared database", "server mode" and "cloud storage or sync" become the four ways, with their limits | 07 §63 | the owner's request of 16 Nov 2026 | P9.40 |
 | OD-101 | The way is kept per PC and account in `data-mode.json` in the PC folder. The pointer stays version 1 and is never rewritten. With no file, the way is derived from the root. Source-only overrides for tests | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: 07 §15.6; the architect's version 2 pointer | 07 §63 | the owner's request of 16 Nov 2026 | P9.41 |
@@ -190,7 +191,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-110 | The host: no automatic Windows sign-in; disk encryption; the listener in a utility process; switched on only once Electron is back inside its support window; pairing proved both ways; HMRC actions a person starts made at the host's screen until A4's answer; the NAS host gated; the vendor never hosts | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (he may accept automatic sign-in for convenience, against the advice). Replaces or changes: The host draft's §1 and §3 | 07 §63 | the owner's request of 16 Nov 2026 | Phase 10 |
 | OD-111 | Way 4: one open session per person across PCs; `sessions` records the PC; five kinds of record refuse a save from an out-of-date copy, and elsewhere the last save wins | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (every record checked (about 20 more tasks), or none). Replaces or changes: — | 07 §63 | the owner's request of 16 Nov 2026 | Phase 10 |
 | OD-112 | Data protection per way (§56.9): OneDrive for Business recommended; iCloud Drive after a partner's confirmation; every shared file encrypted; retention and erasure; a notice and a DPIA template per way; disk encryption checked or confirmed when a PC joins | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** A solicitor confirms the wording (A12). Replaces or changes: Refines OD-88 and OD-92 | 07 §63 | the owner's request of 16 Nov 2026 | P9.8, 9C, 9E |
-| OD-113 | Phases 9 and 10 are built ahead of Phases 1 and 2 on the owner's request of 16 Nov 2026, as a further exception in `CLAUDE.md`, no longer on the ground of data loss in an app already in use | **Awaits the owner's own yes (A10)**: `CLAUDE.md` is his rule file. Replaces or changes: OD-90, OD-98; `CLAUDE.md` | 07 §63 | the owner's request of 16 Nov 2026 | every code task of Parts D to F |
+| OD-113 | Phases 9 and 10 are built ahead of Phases 1 and 2 on the owner's request of 16 Nov 2026, as a further exception in `CLAUDE.md`, no longer on the ground of data loss in an app already in use | **Decided (owner, 16 Nov 2026: "Yes, 9A and 9B now"), for blocks 9A and 9B (A10); 9C onward and Phase 10 each wait for his yes.** Replaces or changes: OD-90, OD-98; `CLAUDE.md` | 07 §63 | the owner's request of 16 Nov 2026 | the code tasks of 9A and 9B now; each later block when he says yes |
 | OD-114 | P9.40 files a review of the plan's premise "the practice already uses the app" (OD-29 (a), OD-55 (a), S2 to S4, *Why this order*). It is not decided here | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: `06_Plan.md` | 07 §63 | the owner's request of 16 Nov 2026 | P9.40 |
 
 ## Build order
@@ -220,7 +221,8 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **3. Foundation** | Phases 1 and 2, then their own release | 111 (108 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 39 (1 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
+| **3. Foundation** | Phases 1 and 2, then their own release | 110 (107 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -235,8 +237,9 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 1.** No tasks; the owner's A9.
 - **Stage 2.** The import-report corrections (P3.94a, P1.2a, P3.94b, P3.94c, P3.94d, P3.94e, P3.94f, P3.94g, P3.94h, P3.94i, P3.94j, P3.94k, P3.94t, P3.94u, P3.94v, P3.94w, P3.94x and P3.94y are done): first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18. Then the fixes, each group under the pass that found it: pass 34's, the plan's rules after the merge (P3.94d) and the smoke script and the screens pass 33 looked at, on one branch (P3.94e to P3.94k, OD-58); then pass 43's six, which the owner asked for next, on a branch of their own (P3.94t to P3.94v, OD-62), with pass 46's after them on that branch (P3.94w to P3.94y); then HMRC and AML as two screens, which the owner also asked for next, on a branch of their own (P3.175 to P3.180a, OD-63): `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`. Then the shortest path to HMRC (OD-65, the next bullet), and after it the rest of this stage (*Stage 2, continued*): the rest of pass 34's fixes, the import's read (P3.94l) and two tests that depend on their order (P1.2b, P1.2c); then pass 40's, on a branch started once HMRC and AML's has merged (P3.94m's *Branch*): the plan's lists (P3.94m), four screen fixes (P3.94n to P3.94q, OD-58), the smoke run's description and the documents (P3.94r, P3.94s).
 - **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b, and P8.65c, which records from the sandbox the fixtures P8.65 builds from HMRC's published examples). The follow-ups batch 7's build agents reported (P1.40c and P1.40d, P8.1e to P8.1g, P8.16d, P8.17b, P8.18f, P8.29b to P8.29e) are the first of the path still to do: the two date-check fixes first, as data-integrity fixes, then the HMRC ones in their places. Batch 8's (P8.1h and P8.1i, which re-cut P8.1f; P8.41a, P8.42b, P8.46b and P8.47a) sit in their places too, and so do batch 9's (P8.47c, P8.56c, P8.56d, P8.58a, P8.58b and P8.59b), on one branch before the sync's notifications, previews and shadow mode. Batch 10's (P8.61b to P8.61d, P8.62d, P8.62e, P8.64c and P8.66b, on one branch before the verification suites; P6.16a and P6.16b before the Companies House schedule) sit in their places too; P8.65 was re-cut to HMRC's published examples, with P8.65c off the path. Batch 11's (P8.61e; P8.62f to P8.62h; P8.65e to P8.65k; P8.80a and P8.81a) sit in their places too, on `fix/hmrc-batch11-followups`. Batch 12's and 13's (P8.65m to P8.65s, after P8.65k; P8.95i and P8.95j, after P8.95d) sit in their places too, on `fix/hmrc-batch12-followups`. Pass 142's deviations (the clean-slate review since pass 46) sit in their places too: P7.18e, P1.28a to P1.28e, P1.51b and P1.16g (whose entry sits in 1C) on `fix/review-142-foundation`; P8.11b, P8.16e, P8.18g, P8.28c, P8.29g, P8.29h, P8.38a, P8.42c and P8.45d on `fix/review-142-hmrc`; P8.55a, P8.58c, P8.59c to P8.59h, P8.60c, P8.60d, P8.61f, P8.63f to P8.63m, P8.64d, P8.65t to P8.65w and P8.80b on `fix/review-142-hmrc-sync` (P8.80b comes after the Income Tax planner it needs, so that branch is met again there); P6.17c and P6.17d on `fix/review-142-screens`; and the documents, P8.105a to P8.105i, last, on `fix/review-142-docs`. The tasks the owner's ruling on OD-68 to OD-80 needs (10 Nov 2026) sit in their places too, each decision on its own branch: P8.45e to P8.45i on `feat/od-68-vat-drafts`; P8.59i to P8.59k on `fix/od-72-identity-column`; P8.62i to P8.62p, which let a VAT client be confirmed and fed in production, on `fix/od-78-vat-identity`; P8.63n to P8.63q on `fix/od-71-rejected-held`; P8.65x and P8.65y on `fix/od-80-withdrawn-accept`; P8.83b to P8.83d on `feat/od-74-itsa-identity`; P8.83e to P8.83i on `feat/od-73-biss`; P8.95k and P8.95l on `fix/od-75-wrong-code-label`; and P8.105j on `docs/od-76-migration-pairs`. Pass 142 also found Stage 0's P8.102 to P8.104 still open behind the code they describe, so the next batch takes them first, as its prelude. One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P7.18e, P1.25, P1.26, P1.28, P1.28a, P1.28b, P1.28c, P1.28d, P1.28e, P1.33–P1.39, P1.40a, P1.40, P1.40b, P1.40c, P1.40d, P1.40e, P1.42–P1.47a, P1.51–P1.55, P1.16g, P1.16h, P1.16ha, P2.6–P2.8b, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.25d, P7.28, P7.28a, P7.20, P7.29, P7.29c, P6.1, P6.2, P6.2a, P8.20, P8.1, P8.1a, P8.1c, P8.1d, P8.2–P8.14b, P8.1e, P8.1h, P8.1i, P8.1f, P8.1g, P8.15–P8.19, P8.21–P8.41a, P8.46–P8.47, P8.47b, P8.47a, P8.47c, P8.48, P8.42–P8.45i, P8.51–P8.59g, P8.59ha, P8.59hc, P8.59h, P8.59hb, P8.59i, P8.59j, P8.59k, P8.60a, P8.60, P8.60b, P8.60c, P8.60ca, P8.60d, P8.61–P8.62p, P8.64, P8.63–P8.63q, P8.64a, P8.64b, P8.64c, P8.64d, P8.66, P8.66a, P8.66b, P8.65–P8.65b, P6.11–P6.12a, P6.14–P6.16b, P6.13, P6.17, P6.17a, P6.17b, P6.17c, P6.17d, P8.71–P8.83i, P8.95–P8.95l, P8.105, P8.105a, P8.105b, P8.105c, P8.105d, P8.105e, P8.105f, P8.105g, P8.105h, P8.105i, P8.105j`.
+- **Stage 9. Phase 9's blocks 9A and 9B (OD-113), taken now.** The owner's yes of 16 Nov 2026 (A10) lifts the freeze for them, so they come straight after the HMRC path. First the records, then 9A's guard, audit fix and first-run question, the PC's mode file and identity, and 9A's switch: `P9.1, P9.20, P9.40, P9.40a, P9.2, P9.3, P9.4, P9.6, P9.8–P9.8b, P9.9, P6.9a–P6.9h, P9.41, P9.42, P9.10`. Then 9B, P2.50a (done) before the controller that relies on it: `P9.21–P9.28, P2.50a, P9.29–P9.32`. The Installer passes of P9.10 and P9.32 are A11.
 - **Stage 2, continued.** The import's read, the two tests and pass 40's fixes, as above: `P3.94l, P1.2b, P1.2c, P3.94m–P3.94s, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.23a–P7.24, P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.3, P7.4–P7.5, P7.8–P7.11, P7.14–P7.14b, P7.17, P7.18d, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.27, P7.33`. Then S2.1 to S2.4.
-- **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.41a, P1.41b, P1.41c, P1.41d, P1.41e, P1.41f, P1.41g, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12a, P2.20–P2.40b, P3.171, P2.41–P2.53`. Then S3.1.
+- **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.41a, P1.41b, P1.41c, P1.41d, P1.41e, P1.41f, P1.41g, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12a, P2.20–P2.40b, P3.171, P2.41–P2.50, P2.51–P2.53` (P2.50a is in Stage 9). Then S3.1.
 - **Stage 4.**
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.5, P5.10–P5.15b, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
   - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42, P3.50, P3.51, P3.52, P3.60, P3.61, P3.65, P3.72, P3.73, P3.92, P3.94, P3.109, P3.113, P3.116, P3.123, P3.126, P3.129, P3.141, P3.153, P3.155`.
@@ -259,7 +262,7 @@ Only the code spans are the order; the words around them say what each group is.
 - [ ] **A7** Name the responsible individual and have the registration evidence ready.
 - [ ] **A8** Keep the research bundle outside the repository. The fresh secret is S5.1.
 - [ ] **A9** Count the deadline problems on a copy of the database, as 07 §23.4 sets out, delete the copy, and send the counts without names. The developer records them as the Stage 1 pass.
-- [ ] **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F. (07 §64)
+- [x] **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F. (07 §64) (16 Nov 2026: 9A and 9B)
 - [ ] **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. (07 §64)
 - [ ] **A12** Have a solicitor confirm the privacy notice's wording for each way, the position on iCloud Drive, and that the guide should ask for a business cloud account with a data-processing agreement. (07 §64)
 - [ ] **A13** An Apple Developer ID, before 9G. (07 §64)
@@ -9893,6 +9896,381 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `docs(domains): record the HMRC and compliance paths`
 
 ---
+
+## Phase 9 — The four ways to keep the practice's data, and the closed database (owner requests of 15 and 16 Nov 2026)
+
+`07_Onboarding_Corrections.md` Parts D (§37 to §52), E (§53) and F (§54 to §68). One installer serves four kinds of buyer: this PC only, a shared network folder on a NAS (one PC at a time), OneDrive or iCloud Drive (encrypted snapshots, one PC editing at a time) and everyone at once through the practice's host (07 §55). Blocks 9A and 9B are built now, ahead of Phases 1 and 2, under the third exception in `CLAUDE.md` (OD-113, the owner's yes of 16 Nov 2026, A10). The later blocks, in 07 §61's order (9C snapshots, the cloud gate, 9D the network folder, H0, 9E to 9H, then Phase 10's host), are filed here when the owner says yes to each; 07 §65 already gives 9D's first tasks (P9.43 to P9.47a).
+
+Every code task changes at most three code files, tests counted (plan rule 2), and runs `npm run gate` (typecheck, lint and the related tests); the full `npm test` and `npx electron-vite build` run in the *Full check* at each branch's merge. Each stage stays switched off until its switch-on task, whose Installer pass is the owner's (A11).
+
+### 9A. Foundations
+
+The guard against a live database in a folder a sync program keeps, the audit log's fix after a restore on another PC, the first run in the owner's order, and the PC's own mode file and identity, unused. Two switches, `syncFolderGuard` and `firstRunChoice`, live in `src/shared/several-pcs.ts` (made by P9.3); both are off until P9.10. 9A has no migration, no new channel, no new dependency and no Electron change.
+
+**Dropped (OD-104, 16 Nov 2026):** P9.5 (copy a practice out of a cloud folder, checked), P9.7 (offer that copy from the stop) and P9.7a (audit the copy), with Part D's 30-day waiver. No practice uses the app yet, so there is no practice's data in a cloud folder to rescue; the stop itself stays. Their text is kept in 07 §50.1, marked dropped.
+
+- [ ] P9.1 Record the owner's request, OD-81 to OD-92 and Phase 9
+  - Why: the owner's request of 15 Nov 2026; 07 §37–§52
+  - Files: `.cursorrules` (the one code file). Documents: `CLAUDE.md` (the third exception, naming P9.1 to P9.10 and P6.9a to P6.9h), `docs/06_Plan.md` (the OD table, Phase 9, the progress table, owner actions A10 to A13), `docs/01_PRD.md` (§7 reworded; GAP-22 "a live database in a sync folder is opened"; GAP-23 "a restore on another PC reports the audit log as changed"), `docs/GAP_ANALYSIS.md`, `docs/07_Onboarding_Corrections.md` (this part)
+  - Depends on: A10, the owner's own confirmation of OD-90's wording
+  - Acceptance: `git diff --name-only` shows only `docs/**`, `*.md` and `.cursorrules`; `CLAUDE.md` and `.cursorrules` name the same tasks; `grep -c "OD-9[0-2]\|OD-8[1-9]" docs/06_Plan.md` is at least 12
+  - Verify: `git diff --name-only`; `npm run typecheck`; `npm run lint`; a *Full check* at the merge, because `.cursorrules` changes
+  - Branch: `docs/several-pcs`
+  - Commit: `docs(plan): record the several-PC decisions and Phase 9`
+
+- [ ] P9.2 Say what a cloud folder holds, in the privacy notice and the guide
+  - Why: 07 §43.3; OD-92. A backup folder in OneDrive is possible today, so the notice is already wrong
+  - Files: `docs/legal/PRIVACY-NOTICE.md`, `docs/ADMIN-GUIDE.md` (§8, §10) — documents only
+  - Depends on: P9.1
+  - Acceptance: `grep -c "Everything stays on the firm's own computer" docs/legal/PRIVACY-NOTICE.md` is 0; the notice says that backups the firm puts in a cloud folder are held there encrypted, and that the provider is then the firm's processor; the guide says one backup folder per PC and that the working data never goes in a synced folder; `git diff --name-only` shows only `docs/**`
+  - Verify: `git diff --name-only`
+  - Branch: `docs/several-pcs`
+  - Commit: `docs(legal): say what a cloud backup folder holds`
+
+- [ ] P9.3 Recognise a folder kept by a sync program
+  - Why: 07 §40.1; GAP-22
+  - Files: `src/main/app/sync-folders.ts` (new), `src/shared/several-pcs.ts` (new), `tests/main/app/sync-folders.test.ts` (new)
+  - Depends on: P9.1
+  - Acceptance: `syncFolderOf(path, probe)` names the program for `C:\Users\a\OneDrive - Firm\x`; a path under each OneDrive environment root; a SharePoint library the probe's registry reader returns; `C:\Users\a\iCloudDrive\x`; a root from Dropbox's `info.json`; `G:\My Drive\x` when the probe finds `G:\My Drive`; `~/Library/Mobile Documents/x`, `~/Library/CloudStorage/OneDrive-Firm/x`, `~/Desktop/x` and `~/Documents/x` on a Mac; a link into any of them; and a path whose last two parts do not exist yet. It returns nothing for `C:\Users\a\AppData\Roaming\AETERNA CRM`, `/Users/a/Library/Application Support/AETERNA CRM`, `C:\Users\OneDriveFan\AppData\Roaming\AETERNA CRM`, `D:\Data\x` and a UNC path. Case is ignored on Windows and macOS. The registry reader is called only when asked for the deep check. With each probe function made to throw in turn, the result is "not recognised" with the error returned, never thrown. `grep -rn "sync-folders" src` shows only the file itself
+  - Verify: `npm test -- tests/main/app/sync-folders.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): recognise folders kept by a sync program`
+
+- [ ] P9.4 Decide what start-up may do with the data folder
+  - Why: 07 §40.3
+  - Files: `src/main/startup/sync-guard.ts` (new), `tests/main/startup-sync-guard.test.ts` (new)
+  - Depends on: P9.3
+  - Acceptance: `guardDataRoot(input, deps)` returns `proceed`, `warn` or `stop` with its reason and facts, one test per row of §40.3's table. With the switch off it returns `proceed` and calls no dependency. For the standard folder reached without a link it calls no registry reader. A sign of a second PC (a lease naming another PC, a key file the fake key store cannot open, a conflict copy's name, another PC's note) turns the warning into a stop. There is no waiver (OD-104). With each dependency made to throw in turn the result is `proceed` and the error is in `problems`. The fake file system records no write
+  - Verify: `npm test -- tests/main/startup-sync-guard.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): decide whether start-up may open the data folder`
+
+- [ ] P9.6 Stop at start-up before opening a data folder a sync program keeps
+  - Why: 07 §40.3, §60.1; GAP-22
+  - Files: `src/main/index.ts`, `src/main/startup/sync-guard.ts`, `tests/main/startup-sync-guard.test.ts`
+  - Depends on: P9.4
+  - Acceptance: `runSyncGuard(deps)` is the first call in step 2, before `ensureDataFolders`, with the question, the restart and the pointer functions passed in. With the switch off it returns at once and the smoke run passes unchanged. Every stop offers **Use this PC's own folder** and **Quit**, whether or not the stopped folder holds a practice (OD-104: no checked copy); the first renames `data-location.json` to `data-location.json.set-aside-<stamp>` and asks for a restart; **Quit** changes nothing. For a link that is the data folder itself, **Use this PC's own folder** removes the link with a call that fails on a folder holding files. For a link higher up, only **Quit**. In every stop the fake file system shows nothing created in the stopped folder, and the start-up log is attached to the standard folder when that is not the stopped one. `warn` adds a start-up notice and proceeds. A throw anywhere inside `runSyncGuard` gives `proceed` and a log line. `AETERNA_SYNC_ROOTS`, ignored in an installed copy as `AETERNA_DATA_DIR` is, names extra sync roots for tests
+  - Verify: `npm test -- tests/main/startup-sync-guard.test.ts tests/main/app.test.ts`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `feat(system): stop before opening a data folder kept by a sync program`
+
+- [ ] P9.8 Check an audit log whose earlier part was keyed on another PC
+  - Why: 07 §40.5, §44.2; GAP-23; OD-86
+  - Files: `src/main/access/audit.ts`, `tests/main/audit.test.ts`
+  - Depends on: P9.1
+  - Acceptance: `useAuditKey` takes a flag "the entries before my switch-over were keyed elsewhere". With the flag unset, every existing test in `tests/main/audit.test.ts` passes unedited. With it set, on a chain keyed by key A to entry 5 and by key B from a switch-over at entry 6: `verifyAuditChain` is `ok` and reports entries 3 to 5 as keyed elsewhere; changing entry 7 gives `changed` at 7; removing entry 4 gives `missing_before`; breaking the link between 5 and 6 gives `reordered`; changing entry 2, written before any key, gives `changed` at 2. `startNewKeyedStretch` appends one switch-over entry even when the chain already holds one
+  - Verify: `npm test -- tests/main/audit.test.ts tests/main/audit-key.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-after-restore`
+  - Commit: `fix(audit): check a log whose earlier part was keyed on another PC`
+
+- [ ] P9.8a Key the audit log afresh after a restore from another PC
+  - Why: 07 §44.2; GAP-23. One unit with P9.8b
+  - Files: `src/main/access/audit-key.ts`, `src/main/backup/restore.ts`, `tests/main/audit-key.test.ts`
+  - Depends on: P9.8
+  - Acceptance: when a restore that changed the database key has been applied and its database has opened, `audit-key.json` is renamed to `audit-key.json.before-restore-<stamp>` and a marker is left; a restore that fails and is put back leaves `audit-key.json` untouched. With the marker, `startAuditKey` makes a new key, records a new switch-over, writes its id with the flag of P9.8, shows one notice and removes the marker. A restore that keeps the key leaves no marker and changes nothing. With no marker, every existing test in `tests/main/audit-key.test.ts` passes unedited. The reproduced case (PC A's database, PC B's key file, after a restore) verifies `ok`
+  - Verify: `npm test -- tests/main/audit-key.test.ts tests/main/audit.test.ts tests/main/backup`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-after-restore`
+  - Commit: `fix(audit): start a new keyed stretch after a restore from another PC`
+
+- [ ] P9.8b Test the audit log through a whole restore on a second PC
+  - Why: 07 §44.2. One unit with P9.8a, ticked together
+  - Files: `tests/main/backup/startup-and-system.test.ts`
+  - Depends on: P9.8a
+  - Acceptance: a practice with a keyed audit log is backed up under one fake key store; restored into a second data folder under another, with the key from the sheet; started; and `verifyAuditChain` is `ok` there, both before and after the second PC writes an entry
+  - Verify: `npm test -- tests/main/backup/startup-and-system.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/audit-after-restore`
+  - Commit: `test(audit): cover the audit log through a restore on a second PC`
+
+- [ ] P9.9 Leave stored documents alone in a backup folder a sync program keeps
+  - Why: 07 §40.6
+  - Files: `src/main/backup/service.ts`, `tests/main/backup/engine.test.ts`
+  - Depends on: P9.3
+  - Acceptance: with the switch on and the backup folder inside a recognised sync folder, the tidy removes nothing and its result says the folder is kept by that program; in any other folder, and with the switch off, the existing tidy tests pass unedited
+  - Verify: `npm test -- tests/main/backup`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/sync-folder-guard`
+  - Commit: `fix(backup): leave stored documents alone in a synced backup folder`
+
+- [ ] P6.9a Ask first whether the practice already uses the app
+  - Why: the owner's request of 15 Nov 2026; 07 §41, §56.1; OD-89
+  - Files: `src/renderer/src/screens/setup/FirstRunChoice.tsx` (new, visual only), `src/renderer/src/screens/setup/SetupWizard.tsx`, `e2e/smoke.mjs`
+  - Depends on: P9.3 (the switch file)
+  - Acceptance: with `firstRunChoice` on, `setupNeeded` true and no firm saved, the wizard's frame shows the question in §41's words as §56.1 changes them: *No* offers **Start a new practice** (`data-testid="first-run-new"`), which shows Firm details, and **Start a new practice and bring in our workbook** (`data-testid="first-run-new-import"`), the same wizard, which opens the Import step as soon as the first partner exists (if that needs a fourth code file, it is split off as P6.9i); *Yes* opens the existing restore dialog; the choices for a shared folder and a network share are absent from the page; `RestoreOffer` and its `restore-offer` id stay. With the switch off the wizard renders exactly as today. `FirstRunChoice.tsx` calls no API. The smoke run waits for whichever of `first-run-new` and `setup-firm-name` appears first, so it passes with the switch either way
+  - Verify: `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `feat/first-run-order`
+  - Commit: `feat(setup): ask first whether the practice already uses the app`
+
+- [ ] P6.9b Test the first-run question
+  - Why: 07 §41. One unit with P6.9a
+  - Files: `tests/renderer/auth/first-run.test.tsx` (new)
+  - Depends on: P6.9a
+  - Acceptance: with a fake bridge: the question renders with the switch on and not with it off; *No* shows Firm details; *Yes* opens the restore dialog; *Start a new practice and bring in our workbook* shows Firm details and leads to the Import step once the first partner exists; no question when a firm is saved or when `setupNeeded` is false; no element for a shared folder or a network share
+  - Verify: `npm test -- tests/renderer/auth/first-run.test.tsx tests/renderer/slots.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/first-run-order`
+  - Commit: `test(setup): cover the first-run question`
+
+- [ ] P6.9c Choose "set up a new practice" in the `aml`, `analytics` and `auth` screenshot scripts
+  - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
+  - Files: `tests/renderer/aml/screenshots.mjs`, `tests/renderer/analytics/screenshots.mjs`, `tests/renderer/auth/screenshots.mjs`
+  - Depends on: P6.9a
+  - Acceptance: each script waits for whichever of `first-run-new` and `setup-firm-name` appears first and clicks the first when it is there
+  - Verify: `npm run lint`; one script of each task run by hand
+  - Branch: `feat/first-run-order`
+  - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+
+- [ ] P6.9d Choose "set up a new practice" in the `backup`, `clients` and `comms` screenshot scripts
+  - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
+  - Files: `tests/renderer/backup/screenshots.mjs`, `tests/renderer/clients/screenshots.mjs`, `tests/renderer/comms/screenshots.mjs`
+  - Depends on: P6.9a
+  - Acceptance: each script waits for whichever of `first-run-new` and `setup-firm-name` appears first and clicks the first when it is there
+  - Verify: `npm run lint`; one script of each task run by hand
+  - Branch: `feat/first-run-order`
+  - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+
+- [ ] P6.9e Choose "set up a new practice" in the `compliance`, `import` and `insights` screenshot scripts
+  - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
+  - Files: `tests/renderer/compliance/screenshots.mjs`, `tests/renderer/import/screenshots.mjs`, `tests/renderer/insights/screenshots.mjs`
+  - Depends on: P6.9a
+  - Acceptance: each script waits for whichever of `first-run-new` and `setup-firm-name` appears first and clicks the first when it is there
+  - Verify: `npm run lint`; one script of each task run by hand
+  - Branch: `feat/first-run-order`
+  - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+
+- [ ] P6.9f Choose "set up a new practice" in the `integrations`, `licence` and `references` screenshot scripts
+  - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
+  - Files: `tests/renderer/integrations/screenshots.mjs`, `tests/renderer/licence/screenshots.mjs`, `tests/renderer/references/screenshots.mjs`
+  - Depends on: P6.9a
+  - Acceptance: each script waits for whichever of `first-run-new` and `setup-firm-name` appears first and clicks the first when it is there
+  - Verify: `npm run lint`; one script of each task run by hand
+  - Branch: `feat/first-run-order`
+  - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+
+- [ ] P6.9g Choose "set up a new practice" in the `release` and `work` screenshot scripts
+  - Why: 14 `tests/renderer/*/screenshots.mjs` fill `setup-firm-name` at a first start. They are run by hand and are not gates, but they would stop at the question
+  - Files: `tests/renderer/release/screenshots.mjs`, `tests/renderer/work/screenshots.mjs`
+  - Depends on: P6.9a
+  - Acceptance: each script waits for whichever of `first-run-new` and `setup-firm-name` appears first and clicks the first when it is there; `grep -L "first-run-new" tests/renderer/*/screenshots.mjs` prints nothing
+  - Verify: `npm run lint`; one script of each task run by hand
+  - Branch: `feat/first-run-order`
+  - Commit: `test(setup): choose "set up a new practice" in the screenshot scripts`
+
+- [ ] P6.9h Describe the first-run question
+  - Why: 07 §41
+  - Files: `docs/02_AppFlow.md` (§4, §5), `docs/07_Onboarding_Corrections.md` (§15.5), `docs/USER-GUIDE.md` — documents only
+  - Depends on: P6.9b
+  - Acceptance: the question, its choices and the line about a second PC are in `02_AppFlow.md`; `git diff --name-only` shows only `docs/**`
+  - Verify: `git diff --name-only`
+  - Branch: `feat/first-run-order`
+  - Commit: `docs(setup): describe the first-run question`
+
+- [ ] P9.10 Switch stage 1 on
+  - Why: 07 §40, §41
+  - Files: `src/shared/several-pcs.ts`. Documents: `docs/ADMIN-GUIDE.md` (where backups may go, where the data may not, and how to undo a hand-made link), `docs/PASSES.md`
+  - Depends on: P9.2, P9.3, P9.4, P9.6, P9.8b, P9.9, P6.9b, P6.9g and P6.9h, merged; A11
+  - Acceptance: both switches are true; the full `npm test`, `npx electron-vite build` and `npm run smoke` pass; an *Installer* pass on a real Windows PC with OneDrive (A11) is recorded with these results: a standard installation starts as before; a pointer into OneDrive with no database gives the question, and **Use this PC's own folder** works; a pointer into a OneDrive folder that holds a test practice is stopped with the same two choices, and the cloud folder's listing and hashes are unchanged (the checked copy is dropped, OD-104); a link from the data folder into OneDrive is stopped; a SharePoint library synced by OneDrive is recognised
+  - Verify: `npm run build`, `npm run smoke`, `npm run dist:win:linux`; *Installer pass*
+  - Branch: `feat/several-pcs-stage-1-on`
+  - Commit: `feat(system): switch on the sync-folder guard and the first-run question`
+
+**Part F's additions to 9A (07 §65)**
+
+- [ ] P9.40 Record Part F, OD-100 to OD-114 and the re-cut of Phase 9
+  - Why: the owner's request of 16 Nov 2026; 07 §54 to §68
+  - Files: `.cursorrules` (the one code file). Documents: `CLAUDE.md` (the exception for the blocks the owner confirmed under A10 on 16 Nov 2026: 9A and 9B), `docs/06_Plan.md` (rows OD-100 to OD-114; owner actions A10 to A16 after A9; Phase 9's blocks 9A and 9B; P9.5, P9.7 and P9.7a marked *dropped* with their reason; the corrected task ids of the OD-81 to OD-92 rows; the review of OD-114 filed as P9.40a). The later blocks (9C to 9H, H0), Phase 10 in outline, P6.4 to P6.7's re-cut and the cloud gate's test practice size are filed with each block when the owner says yes to it (OD-113), `docs/01_PRD.md` (§7 reworded by OD-100), `docs/GAP_ANALYSIS.md` (GAP-24 the lease is taken by reading then writing; GAP-25 a NAS's second PC forfeits its trial; GAP-26 a second PC on a network root appends audit entries the first reports as changed; GAP-27 a share mounted on a Mac counts as local), `docs/07_Onboarding_Corrections.md` (this part)
+  - Depends on: P9.1 and P9.20, which depend on A10
+  - Acceptance: `git diff --name-only` shows only `docs/**`, `*.md` and `.cursorrules`; `CLAUDE.md` and `.cursorrules` name the same tasks; `grep -c "^| OD-1[01][0-9] |" docs/06_Plan.md` is 15; A10 to A16 follow A9; every dropped task is marked *dropped* with its reason, never deleted; the OD-82, OD-85, OD-86, OD-89 and OD-92 rows cite the ids of §50; no task id is used twice in `06_Plan.md` (a sorted list of task headings' ids has no repeats)
+  - Verify: `git diff --name-only`; `npm run typecheck`; `npm run lint`; a *Full check* at the merge, because `.cursorrules` changes
+  - Branch: `docs/several-pcs`
+  - Commit: `docs(plan): record the four ways to keep the practice's data`
+
+- [ ] P9.40a Review the plan's premise that the practice already uses the app
+  - Why: OD-114; 07 §54.2. On 16 Nov 2026 the owner said no practice uses AETERNA CRM yet. OD-29 (a), OD-55 (a), OD-90, OD-98, the stage steps S2 to S4 (re-imports and health checks on the practice's data) and *Why this order* rest on the opposite
+  - Files: `docs/06_Plan.md` — documents only
+  - Depends on: P9.40
+  - Acceptance: every decision, stage step and rule that cites "the practice already uses the app" (or a practice's data at risk today) is listed with what changes now that nobody uses the app; each that should be decided again is raised as an owner decision with options and a recommendation, never decided here; `git diff --name-only` shows only `docs/**`
+  - Verify: `git diff --name-only`
+  - Branch: `docs/premise-review`
+  - Commit: `docs(plan): review the premise that the practice already uses the app`
+
+- [ ] P9.41 Read the PC folder and the PC's data-mode file (unused)
+  - Why: §57.2, §56.2; OD-101. A version 2 pointer would stop older builds starting (`src/main/app/paths.ts:64`), and tests could not reach ways 2 to 4 (`AETERNA_DATA_DIR` overrides the pointer, `paths.ts:116-117`)
+  - Files: `src/main/app/pc-folder.ts` (new), `src/main/app/data-mode.ts` (new), `tests/main/app/data-mode.test.ts` (new)
+  - Depends on: P9.1
+  - Acceptance:
+    - `pcFolderFor(appData, env, packaged)` is `<appData>/AETERNA CRM` in an installed copy, whatever the environment says, and returns a warning line when `AETERNA_PC_DIR` is set there and ignored. In a run from source it is `AETERNA_PC_DIR` if set, else `<AETERNA_DATA_DIR>/.this-pc` when that is set, else `<appData>/AETERNA CRM`.
+    - `readDataMode(pcFolder, rootKind, env, packaged)` returns the way and where it came from (`derived`, `file` or `override`). With no `data-mode.json`: way 2 for a `network` root, way 1 for any other, and nothing is written.
+    - A file `{ version: 1, mode: 'cloud-folder' | 'client' | 'host', … }` gives that mode; extra fields are ignored. An unknown `mode` or `version` gives a stop with the words of §57.2, and the file's bytes are unchanged afterwards. Text that isn't JSON gives a stop that names the file. `client` or `host` with a `network` root gives a stop with the reason.
+    - `AETERNA_DATA_MODE` is honoured only in a run from source; an installed copy ignores it and returns a warning line.
+    - Neither module writes, renames or reads `data-location.json`: a test compares the pointer's bytes before and after every case.
+    - A test walks `src/` and fails if any file other than `src/main/index.ts` and those under `src/main/startup/` imports `data-mode.ts`. Nothing imports either module yet.
+  - Verify: `npm test -- tests/main/app/data-mode.test.ts tests/main/app/paths.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/data-modes`
+  - Commit: `feat(system): read the PC folder and the PC's data-mode file`
+
+- [ ] P9.42 Give each PC its own identity (unused)
+  - Why: §56.2; OD-107. The lease (P9.43), the audit stretches (P9.52), snapshots (9C, 9E) and pairing (H1) each need an id that a computer's name can't give
+  - Files: `src/main/app/pc-identity.ts` (new), `tests/main/app/pc-identity.test.ts` (new)
+  - Depends on: P9.41
+  - Acceptance:
+    - `loadPcIdentity(pcFolder, protector, now)` makes `pc-identity.json` on the first call: `{ version: 1, id, publicKey, wrappedPrivateKey, createdAt }`, where `id` is 26 base32 characters from 16 random bytes and the key pair is Ed25519, its private half sealed by the key protector passed in (`osKeyProtector()` in production, as the audit key uses; a fake in tests). It is written through a temporary name and a rename.
+    - Later calls return the same id. A file whose private half can't be unsealed (another account, a copied folder) is renamed `pc-identity.json.set-aside-<stamp>` and a new identity is made; the result says `replaced: 'unsealable'`. With no key store the result is `{ state: 'no_key_store' }` and nothing is written.
+    - `sign` and `verify` round-trip; a signature by another identity fails to verify.
+    - A PC folder that `dataRootKind` calls `network` is refused, with nothing written.
+    - Nothing imports the module yet.
+  - Verify: `npm test -- tests/main/app/pc-identity.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/data-modes`
+  - Commit: `feat(system): give each PC its own identity`
+
+### 9B. The database closes after the last sign-out
+
+07 §53, stage 1: after the last person signs out the database is closed (its file alone on disk, its keys forgotten), and a sign-in opens it again. It is on for everyone once P9.32 is in, with a `keep-open` file in the data folder as the way back (OD-97). Truly *locked*, where only a person's password brings the key, is block 9H, later. P2.50a, the vault at every session end, is done (2F).
+
+- [ ] P9.20 Record OD-93 to OD-98, this section and the exception
+  - Files: `.cursorrules` (a code file under rule 2); documents: `CLAUDE.md`, `06_Plan.md`, `07_Onboarding_Corrections.md` (§53), `01_PRD.md` §8 and §9
+  - Depends on: the owner's instruction of 15 Nov 2026; P9.1 where Part D (§37 to §52) is recorded first, because both edit `CLAUDE.md` and `.cursorrules`
+  - Acceptance: the decisions are in the plan's table with their date and "may overturn" notes; `CLAUDE.md` names P9.21 to P9.32 as built now and `.cursorrules` repeats it; the tasks below are filed; `git diff --name-only` shows only documents and `.cursorrules`.
+  - Verify: a Full check at the merge (the rules files changed)
+  - Branch: `docs/several-pcs`, recorded with P9.1 and P9.40
+  - Commit: `docs(plan): record the database closing after the last sign-out (OD-93 to OD-98)`
+
+**Groundwork: nothing here changes what the app does**
+
+- [ ] P9.21 The gate: one handle, the holds, and reopening an existing file (unused)
+  - Files: `src/main/db/gate.ts` (new), `src/main/db/connection.ts`, `tests/main/db/gate.test.ts` (new)
+  - Depends on: P9.20
+  - Acceptance, on a real encrypted file in a temporary folder: with a connection attached, `prepare`, `exec`, `pragma`, `transaction` (nested and immediate), `iterate`, the SQL function and a test's `vi.spyOn(handle, 'prepare')` behave as on the connection itself; after `wal_checkpoint(TRUNCATE)`, detach and close, the folder holds the `.db` file alone, `handle.open` is false, each method throws `DatabaseClosedError`, and `then`, symbols, `name`, `inTransaction` and `readonly` answer without throwing or opening; a closed touch calls the registered opener once and uses the connection it attaches, and throws when there is none; `reopenDatabase` reads rows written before, registers the SQL functions again, refuses a wrong key, and for a missing file throws and creates nothing; `heldWhile` releases after a resolve and after a reject, and the idle listener fires when the count reaches zero; `getDb()` still returns the very object `setDb` was given; `src/main/index.ts` is not in the diff.
+  - Verify: `npm run gate`; `npm test -- tests/main/db tests/main/connection.test.ts tests/main/connection-set-aside.test.ts tests/main/startup-database.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `feat(db): add the database gate, unused`
+  - Risk: low; nothing imports it.
+
+- [ ] P9.22 Run every main-process test through the gate's handle
+  - Files: `tests/helpers/db.ts`
+  - Depends on: P9.21
+  - Acceptance: `createTestDb()` hands out the handle over its in-memory database; the full `npm test` passes with no other test file changed; a test that fails is put right in the gate, never by handing that test the raw connection.
+  - Verify: `npm run gate`; the full `npm test`
+  - Branch: `refactor/database-gate`
+  - Commit: `test(db): run the main-process tests through the gate's handle`
+  - Risk: low; tests only. Tried: 144 test files, 2,787 tests, pass. Three tests that spy on `db.prepare` failed until the handle passed property definitions through to the connection, which P9.21's acceptance now names.
+
+- [ ] P9.23 A job run holds the database; `stopJobs` can keep a job
+  - Files: `src/main/jobs.ts`, `tests/main/jobs.test.ts` (new)
+  - Depends on: P9.21
+  - Acceptance: each run of an `intervalJob` is inside a hold named after the job, released when the run resolves or rejects, with today's "failed; it will run again" log line unchanged; a tick during a run still does nothing; `stopJobs()` with no argument behaves as today and a later `startJobs` starts every job again; `stopJobs(keep)` leaves the named jobs running and `startJobs` doesn't start them twice; `tests/contract.test.ts` and the HMRC handlers' start-and-stop test pass unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/jobs.test.ts tests/contract.test.ts tests/main/integrations/hmrc/handlers.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(jobs): hold the database for each run, and let a stop keep a job`
+  - Risk: low; the count has no listener yet.
+
+- [ ] P9.24 An HMRC look holds the database
+  - Files: `src/main/integrations/hmrc/sync/schedule.ts`, `tests/main/integrations/hmrc/schedule.test.ts`
+  - Depends on: P9.21
+  - Acceptance: `run()` (scheduled looks, after-filing checks, *Refresh from HMRC*, *Sync every client now*) and `lookAtJourneys()` are each inside a hold from before the first read until after the notices, a refused or failed look included; the count is zero again after each; no other line of the schedule changes and its existing tests pass unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/integrations/hmrc/schedule.test.ts tests/main/integrations/hmrc/sync.test.ts tests/main/integrations/hmrc/refresh.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(hmrc): hold the database for each look`
+  - Risk: low.
+
+- [ ] P9.25 A Companies House check and a model download hold the database; stopping forgets the Companies House key
+  - Files: `src/main/integrations/companies-house/service.ts`, `src/main/ipc/integrations.ts`, `tests/main/integrations/service.test.ts`
+  - Depends on: P9.21
+  - Acceptance: `runCheck()` is inside a hold until its last write; a model download holds from its start until its audit entry is written, or it fails or is cancelled; `stop()` saves the place as today and then drops the REST client, and the next `restClient()` or `start()` reads the saved key again; the integrations handlers' tests pass unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/integrations/service.test.ts tests/main/integrations/watch.test.ts tests/main/integrations/handlers.test.ts tests/main/integrations/assistant.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(integrations): hold the database for a check and a download`
+  - Risk: low to medium: `stop()` runs at every quit today; the client is rebuilt on demand (`service.ts:142-150`).
+
+- [ ] P9.25a The comms start-up step holds the database
+  - Files: `src/main/ipc/comms.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.21
+  - Acceptance: the step that adds the built-in templates and brings documents in from an earlier folder (`ipc/comms.ts:74-97`) runs inside one hold, from its first read to its last write or its failure; a stop before its 5 seconds still cancels it; what it does and logs is today's. It is one of the four jobs that are not interval jobs, so P9.23 does not cover it.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(comms): hold the database for the start-up step`
+  - Risk: low.
+
+- [ ] P9.26 Forget the field keys on request
+  - Files: `src/main/security/field-crypto.ts`, `tests/main/field-crypto.test.ts`
+  - Depends on: P9.20
+  - Acceptance: `clearFieldCrypto()` makes `fieldCrypto()` refuse with today's "Sealing isn't ready" until `initFieldCrypto` is called again; a value sealed before opens after; nothing calls it yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/field-crypto.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `feat(security): forget the field keys on request`
+  - Risk: low.
+
+- [ ] P9.26a Forget HMRC access tokens on request
+  - Files: `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/handlers.test.ts`
+  - Depends on: P9.20
+  - Acceptance: `forgetHmrcAccessTokens(db)` drops the user and application access tokens held for that database and keeps the token holder and its clients; the next call refreshes once, under the per-connection lock; with a refresh in flight the next call shares it; nothing calls it yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/integrations/hmrc/handlers.test.ts tests/main/integrations/hmrc/refresh.test.ts`
+  - Branch: `refactor/database-gate`
+  - Commit: `feat(hmrc): forget the access tokens on request`
+  - Risk: low.
+
+- [ ] P9.27 The theme job follows the operating system without the database
+  - Files: `src/main/ipc/appearance.ts`, `tests/main/design/appearance.test.ts`
+  - Depends on: P9.21
+  - Acceptance: `appearance.get`, `appearance.set` and each change of the system's theme remember the appearance last read; a change while the database can't be read still emits `appearance.osChanged` and recolours the window from the remembered copy, and logs no error; with the database readable the behaviour is today's.
+  - Verify: `npm run gate`; `npm test -- tests/main/design`
+  - Branch: `refactor/database-gate`
+  - Commit: `refactor(design): follow the system's theme from a remembered copy`
+  - Risk: low.
+
+- [ ] P9.28 The gate in `dispatch`
+  - Files: `src/main/ipc/registry.ts`, `tests/main/registry.test.ts`
+  - Depends on: P9.21
+  - Acceptance: `RegistryDeps.gate` is optional; without one `dispatch` is today's and every existing test passes unchanged. With one: it is asked before the database is fetched; an answer from it is returned with no handler run and no database touched; otherwise the call runs as today and the gate's `leave` is called exactly once, after a result, a refusal, a `UserFacingError` and an unexpected throw alike; a gate that throws answers `internal`, as any failure does today.
+  - Verify: `npm run gate`; `npm test -- tests/main/registry.test.ts tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts`
+  - Branch: `refactor/database-gate` (its last task: merge with a Full check; the app is unchanged)
+  - Commit: `refactor(ipc): let a gate answer or hold each call`
+  - Risk: medium: every call passes this function. Guard: no gate is installed until P9.32.
+
+**The behaviour, built unused and then switched on**
+
+- [ ] P9.29 The controller that closes and opens (unused)
+  - Files: `src/main/app/auto-close.ts` (new), `tests/main/app/auto-close.test.ts` (new)
+  - Depends on: P9.22, P9.23, P9.28, P2.50a
+  - Acceptance, with a real encrypted file, pretend timers and stand-in jobs: after the last session ends and three seconds pass, the connection is closed, the `.db` file is alone on disk, the jobs are stopped except the kept one, and the forgetting of §53.6 was asked for only after the close; a hold delays the close until it is released; a sign-in inside the three seconds cancels it; with no person on record it never closes; while closed, the five copied channels answer without an opening, the six that need no database run, any channel that isn't public is refused `unauthenticated`, and a wrong password opens the file once and closes it again; a sign-in opens it, starts the jobs and reads a row written before; each failure of §53.7 answers `unavailable` with its message, creates no file and leaves the state closed, and the next attempt succeeds once the cause is gone; an unexpected touch opens, logs the caller and closes again, but a touch during the closing turn itself is refused, not opened; a closing step that fails before the close leaves the app open with its jobs running and stops further tries; quitting drops a pending close; a pretend day spent closed has no opening, no throw and no log line; the two short channel lists name only public channels that exist.
+  - Verify: `npm run gate`; `npm test -- tests/main/app/auto-close.test.ts`
+  - Branch: `feat/database-close`
+  - Commit: `feat(app): add the controller that closes and opens the database, unused`
+  - Risk: low; nothing imports it.
+
+- [ ] P9.29a The backup check while closed (unused)
+  - Files: `src/main/app/auto-close.ts`, `tests/main/app/auto-close.test.ts`
+  - Depends on: P9.29
+  - Acceptance: closed with a backup due at 12:30, the check opens the database once at the first check after 12:30, runs the daily step and the app closes again; not due, nothing opens in a pretend 24 hours; with automatic backups off nothing opens; an opening that fails shows the desktop notice once, is logged and is tried again an hour later; the file is never opened for backups more than once an hour; a sign-in during the backup signs in at once and no second backup starts.
+  - Verify: `npm run gate`; `npm test -- tests/main/app/auto-close.test.ts tests/main/backup`
+  - Branch: `feat/database-close`
+  - Commit: `feat(app): keep the automatic backup while the database is closed, unused`
+  - Risk: low; nothing imports it.
+
+- [ ] P9.30 The sign-in screen says the data is closed, and when it was last backed up
+  - Files: `src/shared/contracts/auth.ts`, `src/renderer/src/screens/auth/SignInScreen.tsx`, `tests/renderer/auth/sign-in.test.tsx`
+  - Depends on: P9.20
+  - Acceptance: `AuthStatus` gains the optional `practiceData`; without it the screen renders exactly as today and its existing tests and screenshot are unchanged; with it, the three lines of §53.10 in their tones; the component only shows what it is given.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/auth`; `npm run smoke`
+  - Branch: `feat/database-close`
+  - Commit: `feat(auth): say on the sign-in screen that the practice's data is closed`
+  - Risk: low; nothing sends the field yet.
+
+- [ ] P9.31 The controller built from the app's real parts, and the `keep-open` file (unused)
+  - Files: `src/main/startup/auto-close.ts` (new), `src/main/backup/service.ts`, `tests/main/startup-auto-close.test.ts` (new)
+  - Depends on: P9.24, P9.25, P9.25a, P9.26, P9.26a, P9.27, P9.29a, P9.30
+  - Acceptance: with `keep-open` in the data folder the builder returns nothing and logs one line; otherwise it returns the handle and the controller, wired to: the copy, taken through `dispatch` with a sender no window has; `startJobs` and `stopJobs` keeping `appearance.osTheme`; the forgetting of §53.6; the opening of §53.7 with the folder's journal choice; and `automaticBackupDue(db, now)` (new: the due time `backupOverview` already shows, and the last automatic backup's time) with `dailyTick`. On a real encrypted file with the real handlers registered: sign in through `auth.signIn`, sign out, and three seconds on the file is closed and `auth.status` still names the firm and carries `practiceData`; a wrong password opens and closes it and is counted; the right one reads a client made before; nothing imports the module yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/startup-auto-close.test.ts tests/main/backup tests/main/auth`
+  - Branch: `feat/database-close`
+  - Commit: `feat(app): wire the closing controller to the app's parts, unused`
+  - Risk: low; nothing imports it.
+
+- [ ] P9.32 Switch it on
+  - Files: `src/main/index.ts`, `e2e/smoke.mjs`
+  - Depends on: P9.31, and the Full check of `refactor/database-gate`
+  - Acceptance: step 3 ends by asking the builder. With `keep-open` present the path is today's exactly: the raw connection in `setDb`, no gate in `installIpc`, the jobs at step 9. Otherwise `setDb` is given the handle, `installIpc` the gate, step 9 asks the controller (jobs as today while no person exists, otherwise at the first sign-in), and `will-quit` tells the controller first and then runs today's four lines. `tests/main/integrations/hmrc/vat-return.test.ts` passes unchanged (it pins step 3's order, `:433-476`). Smoke: after **Sign out**, `aeterna.db-wal` is gone from the data folder within 15 seconds and the sign-in page still shows the firm's name; the invitation page, the wrong password and the sign-in that follow work as before; at the end `logs/app.log` has no "opened with nobody signed in" line; the run also passes with `keep-open` written first.
+  - Verify: `npm run gate`; the full `npm test`; `npx electron-vite build`; `npm run smoke` both ways; then an **Installer pass on a real Windows PC** (the owner's action) before any release: sign in and out ten times with the virus scanner on; leave the app signed out across the backup time and find the backup in Settings → Backups; read the log for unexpected openings; write `keep-open`, restart, and see the `-wal` file stay while signed out.
+  - Branch: `feat/database-close`
+  - Commit: `feat(app): close the database after the last sign-out`
+  - Documents in the same commit: `04_TRD.md` (start-up step 9, quit, §9), `02_AppFlow.md` and `03_UI_Spec.md` (the sign-in screen's line), `01_PRD.md` §9 (a known limitation: closed is not locked), `ADMIN-GUIDE.md` (what closed means, backups while signed out, `keep-open`), `ARCHITECTURE.md`.
+  - Risk: **high**: the one task that changes what the app does. Guards: everything before it is tested unused; the handle is under every main-process test; `keep-open`; standing down; the smoke both ways; the Installer pass.
 
 ## Parked until Phases 1 and 2 are complete
 
