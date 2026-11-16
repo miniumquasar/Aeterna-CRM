@@ -21,6 +21,16 @@
  * removing the switch-over and recomputing what follows as unkeyed, fails
  * verifyAuditChain().
  *
+ * The keyed part can come in stretches, each keyed on the PC that wrote it
+ * (07 §44.2, OD-86). After a restore from another PC, whose audit key isn't
+ * here, start-up starts this PC's own stretch (startNewKeyedStretch()) and
+ * passes the flag "the entries before my switch-over were keyed elsewhere"
+ * to useAuditKey(). The check then verifies every link, the content of every
+ * entry written before any key and of every entry in this PC's stretch, and
+ * reports the entries between as keyed elsewhere instead of calling them
+ * changed: their content was checked against the backup's audit head when
+ * the backup was restored, and can't be checked again here.
+ *
  * Values in fields named like secrets (password, passphrase, secret, token,
  * NI number, authentication code, recovery words, backup codes) are never
  * written; sealed `*_enc` values are recorded only as a short fingerprint,
@@ -155,6 +165,8 @@ interface AuditKeyState {
   key: Buffer
   /** The switch-over entry's id as recorded outside the database, when known: a chain without it there was rewritten. */
   keyedFromId: number | null
+  /** The keyed entries before this PC's switch-over were keyed on another PC (07 §44.2): only their links can be checked here. */
+  keyedElsewhereBefore: boolean
 }
 
 let auditKey: AuditKeyState | null = null
@@ -164,14 +176,26 @@ let auditKey: AuditKeyState | null = null
  * checked with (null: none on this PC). `keyedFromId` is the switch-over
  * entry's id when it was recorded outside the database (beside the sealed
  * key); with it, the switch-over is never recorded again elsewhere.
+ *
+ * `keyedElsewhereBefore` says the entries before this PC's switch-over were
+ * keyed elsewhere: from the chain's first switch-over up to this PC's (the
+ * one at `keyedFromId`, or without it the newest in the chain), entries are
+ * checked by their links only. Unset, the chain is checked as one stretch.
  */
-export function useAuditKey(key: Buffer | null, keyedFromId: number | null = null): void {
+export function useAuditKey(key: Buffer | null, keyedFromId: number | null = null, keyedElsewhereBefore = false): void {
   if (key !== null && key.length < 32) throw new Error('The audit key must be at least 32 bytes.')
-  auditKey = key === null ? null : { key: Buffer.from(key), keyedFromId }
+  auditKey = key === null ? null : { key: Buffer.from(key), keyedFromId, keyedElsewhereBefore }
 }
 
 function isSwitchOver(r: Pick<AuditRow, 'action' | 'entity'>): boolean {
   return r.action === AUDIT_KEYED_ACTION && r.entity === 'audit_log'
+}
+
+/** In a log keyed elsewhere before this PC's stretch: where this PC's stretch starts, as recorded beside the key, or else the newest switch-over (null: none). */
+function ownSwitchOver(db: Db, state: AuditKeyState): number | null {
+  if (state.keyedFromId !== null) return state.keyedFromId
+  const row = db.prepare("SELECT id FROM audit_log WHERE action = ? AND entity = 'audit_log' ORDER BY id DESC LIMIT 1").get(AUDIT_KEYED_ACTION) as { id: number } | undefined
+  return row?.id ?? null
 }
 
 function findSwitchOver(db: Db): { id: number; cached: boolean } | null {
@@ -207,6 +231,7 @@ export function recordChange(db: Db, actor: Actor | SystemActor | null, change: 
 
 /** Records the switch-over entry when the chain isn't keyed yet, and returns its id (null: none, and it mustn't be recorded here). */
 function ensureSwitchOver(db: Db, state: AuditKeyState, now: Date): number | null {
+  if (state.keyedElsewhereBefore) return ensureOwnSwitchOver(db, state, now)
   const found = findSwitchOver(db)
   if (found !== null) {
     if (!found.cached) writeMeta(db, AUDIT_KEYED_FROM_KEY, String(found.id), now.toISOString())
@@ -214,7 +239,23 @@ function ensureSwitchOver(db: Db, state: AuditKeyState, now: Date): number | nul
   }
   // Recorded outside the database but missing from it: the chain was rewritten, and a fresh switch-over would hide that.
   if (state.keyedFromId !== null) return null
-  const id = appendEntry(db, SYSTEM_ACTOR, { action: AUDIT_KEYED_ACTION, entity: 'audit_log', summary: 'The audit log is keyed from this entry on' }, now)
+  return recordSwitchOver(db, 'The audit log is keyed from this entry on', now)
+}
+
+/** As ensureSwitchOver(), for a log keyed elsewhere before this PC's stretch: this PC's switch-over is the one it starts at. */
+function ensureOwnSwitchOver(db: Db, state: AuditKeyState, now: Date): number | null {
+  const own = ownSwitchOver(db, state)
+  if (own === null) return recordSwitchOver(db, 'The audit log is keyed from this entry on', now)
+  const row = db.prepare('SELECT action, entity FROM audit_log WHERE id = ?').get(own) as Pick<AuditRow, 'action' | 'entity'> | undefined
+  // Recorded outside the database but missing from it: the chain was rewritten, and a fresh switch-over would hide that.
+  if (!row || !isSwitchOver(row)) return null
+  const cached = db.prepare('SELECT value FROM app_meta WHERE key = ?').get(AUDIT_KEYED_FROM_KEY) as { value: string } | undefined
+  if (cached?.value !== String(own)) writeMeta(db, AUDIT_KEYED_FROM_KEY, String(own), now.toISOString())
+  return own
+}
+
+function recordSwitchOver(db: Db, summary: string, now: Date): number {
+  const id = appendEntry(db, SYSTEM_ACTOR, { action: AUDIT_KEYED_ACTION, entity: 'audit_log', summary }, now)
   writeMeta(db, AUDIT_KEYED_FROM_KEY, String(id), now.toISOString())
   return id
 }
@@ -230,6 +271,25 @@ export function startKeyedChain(db: Db, now: Date = new Date()): number | null {
   if (!state) return null
   const run = (): number | null => ensureSwitchOver(db, state, now)
   return db.inTransaction ? run() : db.transaction(run)()
+}
+
+/**
+ * Starts this PC's own stretch of the chain (07 §44.2), for a log whose keyed
+ * entries so far were keyed with another key (a restore from another PC):
+ * records a switch-over entry even when the chain already holds one, and
+ * from then on checks the entries before it by their links only, as
+ * useAuditKey() with the flag does. Returns its id, which start-up keeps
+ * beside the key with the flag (null: no audit key). It runs in a transaction
+ * of its own and refuses to run inside another, which could undo the entry
+ * after the next write and check were set to start from it.
+ */
+export function startNewKeyedStretch(db: Db, now: Date = new Date()): number | null {
+  const state = auditKey
+  if (!state) return null
+  if (db.inTransaction) throw new Error('A new keyed stretch of the audit log is started in a transaction of its own.')
+  const id = db.transaction(() => recordSwitchOver(db, 'The audit log is keyed on this PC from this entry on', now))()
+  auditKey = { ...state, keyedFromId: id, keyedElsewhereBefore: true }
+  return id
 }
 
 function appendEntry(db: Db, actor: Actor | SystemActor | null, change: ChangeRecord, now: Date): number {
@@ -276,7 +336,16 @@ export function changedFields(before: Record<string, unknown> | null | undefined
 }
 
 export type ChainCheck =
-  | { ok: true; entries: number }
+  | {
+      ok: true
+      entries: number
+      /**
+       * Present only when the entries before this PC's stretch were keyed
+       * elsewhere (useAuditKey()'s flag) and some were: the first and last of
+       * them. Their links were checked here, not their content.
+       */
+      keyedElsewhere?: { fromId: number; toId: number }
+    }
   | {
       ok: false
       entries: number
@@ -299,7 +368,9 @@ export type ChainCheck =
  * Runs the chain from the first entry and names the first that was changed,
  * removed or inserted outside the app. Entries before the switch-over are
  * checked by their SHA-256 as before; the switch-over and every entry after
- * it by their MAC under the audit key.
+ * it by their MAC under the audit key. In a log keyed elsewhere before this
+ * PC's stretch (useAuditKey()'s flag), the entries from the first switch-over
+ * up to this PC's are checked by their links only, and reported.
  */
 export function verifyAuditChain(db: Db): ChainCheck {
   let expectedPrev = GENESIS_HASH
@@ -308,6 +379,9 @@ export function verifyAuditChain(db: Db): ChainCheck {
   let keyedFrom: number | null = null
   const state = auditKey
   const head = readHead(db)
+  // Where this PC's stretch starts, when the entries before it were keyed elsewhere, and the first of those (null: none so far).
+  const own = state?.keyedElsewhereBefore ? ownSwitchOver(db, state) : null
+  let elsewhereFrom: number | null = null
   for (const r of db.prepare('SELECT * FROM audit_log ORDER BY id').iterate() as IterableIterator<AuditRow>) {
     if (head && r.id > head.id) {
       return { ok: false, entries: entries + 1, firstBadId: r.id, reason: 'added_outside', message: `Audit entry ${r.id} was added outside the app, after the newest entry the app wrote.` }
@@ -319,9 +393,20 @@ export function verifyAuditChain(db: Db): ChainCheck {
     if (r.prev_hash !== expectedPrev) {
       return { ok: false, entries, firstBadId: r.id, reason: 'reordered', message: `Audit entry ${r.id} doesn’t follow the entry before it.` }
     }
+    if (own !== null && r.id < own) {
+      // Before this PC's stretch: entries written before any key by their SHA-256; from the first switch-over on, keyed on another PC, by their links only.
+      if (elsewhereFrom === null && isSwitchOver(r)) elsewhereFrom = r.id
+      if (elsewhereFrom === null) {
+        const { hash, ...rest } = r
+        if (entryHash(rest) !== hash) return { ok: false, entries, firstBadId: r.id, reason: 'changed', message: `Audit entry ${r.id} was changed outside the app.` }
+      }
+      expectedPrev = r.hash
+      expectedId += 1
+      continue
+    }
     if (keyedFrom === null) {
       // The switch-over must be where it was recorded outside the database, when that is known.
-      const expectedSwitchOver = state?.keyedFromId ?? null
+      const expectedSwitchOver = own ?? state?.keyedFromId ?? null
       if (expectedSwitchOver !== null && r.id >= expectedSwitchOver && !(r.id === expectedSwitchOver && isSwitchOver(r))) return unkeyed(entries, expectedSwitchOver)
       if (isSwitchOver(r)) keyedFrom = r.id
     }
@@ -358,6 +443,7 @@ export function verifyAuditChain(db: Db): ChainCheck {
   }
   // The app holds the key, so it recorded a switch-over; a chain without one had its keyed part replaced.
   if (state && keyedFrom === null && (entries > 0 || state.keyedFromId !== null)) return unkeyed(entries, state.keyedFromId ?? expectedId)
+  if (own !== null && elsewhereFrom !== null) return { ok: true, entries, keyedElsewhere: { fromId: elsewhereFrom, toId: own - 1 } }
   return { ok: true, entries }
 }
 

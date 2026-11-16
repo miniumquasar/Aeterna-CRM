@@ -10,6 +10,7 @@ import {
   entryMac,
   recordChange,
   startKeyedChain,
+  startNewKeyedStretch,
   useAuditKey,
   verifyAuditChain
 } from '@main/access/audit'
@@ -306,5 +307,162 @@ describe('the keyed audit chain (OD-12)', () => {
 
   it('refuses a key shorter than 32 bytes', () => {
     expect(() => useAuditKey(randomBytes(16))).toThrow()
+  })
+})
+
+describe('a log keyed on another PC before this PC’s stretch (07 §44.2, OD-86)', () => {
+  afterEach(() => useAuditKey(null))
+
+  type Db = ReturnType<typeof createTestDb>['db']
+
+  function write(db: Db, n: number, from = 0): void {
+    for (let i = 0; i < n; i++) recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task', entityId: from + i })
+  }
+
+  /**
+   * Entries 1–2 written before any key; 3 (the switch-over) to 5 keyed by key A
+   * on the other PC; 6 (this PC's switch-over) to 8 keyed by key B. Then the
+   * audit key is set as the next start on this PC sets it: key B, its
+   * switch-over at 6, and the flag.
+   */
+  function restoredFromAnotherPc(db: Db): { own: number; b: Buffer } {
+    write(db, 2)
+    useAuditKey(randomBytes(32))
+    startKeyedChain(db)
+    write(db, 2, 10)
+    const b = randomBytes(32)
+    useAuditKey(b)
+    const own = startNewKeyedStretch(db) as number
+    write(db, 2, 20)
+    useAuditKey(b, own, true)
+    return { own, b }
+  }
+
+  it('checks the other PC’s stretch by its links and reports it as keyed elsewhere', () => {
+    const { db } = createTestDb()
+    expect(restoredFromAnotherPc(db).own).toBe(6)
+    expect(entries(db).filter((e) => e.action === AUDIT_KEYED_ACTION).map((e) => e.id)).toEqual([3, 6])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 8, keyedElsewhere: { fromId: 3, toId: 5 } })
+  })
+
+  it('reads the other PC’s stretch as changed without the flag, as before', () => {
+    const { db } = createTestDb()
+    const { own, b } = restoredFromAnotherPc(db)
+    // The same key and switch-over without the flag: the chain is one stretch, checked by key B from entry 3.
+    useAuditKey(b, own)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 3, reason: 'changed' })
+  })
+
+  it('names an entry of this PC’s stretch changed', () => {
+    const { db } = createTestDb()
+    restoredFromAnotherPc(db)
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 7").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 7, reason: 'changed' })
+  })
+
+  it('notices an entry of the other PC’s stretch removed', () => {
+    const { db } = createTestDb()
+    restoredFromAnotherPc(db)
+    db.exec('DROP TRIGGER audit_log_append_only_delete')
+    db.prepare('DELETE FROM audit_log WHERE id = 4').run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 5, reason: 'missing_before' })
+  })
+
+  it('notices the link between the two stretches broken, from either side', () => {
+    const { db } = createTestDb()
+    restoredFromAnotherPc(db)
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare('UPDATE audit_log SET hash = ? WHERE id = 5').run('e'.repeat(64))
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 6, reason: 'reordered' })
+
+    useAuditKey(null)
+    const other = createTestDb().db
+    restoredFromAnotherPc(other)
+    other.exec('DROP TRIGGER audit_log_append_only_update')
+    other.prepare('UPDATE audit_log SET prev_hash = ? WHERE id = 6').run('e'.repeat(64))
+    expect(verifyAuditChain(other)).toMatchObject({ ok: false, firstBadId: 6, reason: 'reordered' })
+  })
+
+  it('names an entry written before any key changed', () => {
+    const { db } = createTestDb()
+    restoredFromAnotherPc(db)
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 2").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 2, reason: 'changed' })
+  })
+
+  it('refuses the chain when this PC’s switch-over was replaced', () => {
+    const { db } = createTestDb()
+    restoredFromAnotherPc(db)
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET action = 'tasks.update', entity = 'task' WHERE id = 6").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 6, reason: 'unkeyed' })
+    // And no fresh switch-over is recorded to cover it.
+    write(db, 1, 30)
+    expect(entries(db).filter((e) => e.action === AUDIT_KEYED_ACTION).map((e) => e.id)).toEqual([3])
+  })
+
+  it('without the switch-over’s id, starts this PC’s stretch at the newest switch-over', () => {
+    const { db } = createTestDb()
+    restoredFromAnotherPc(db)
+    const key = randomBytes(32)
+    // A different key reads entry 6 as changed: the newest switch-over is taken as this PC's, and checked.
+    useAuditKey(key, null, true)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 6, reason: 'changed' })
+  })
+
+  it('checks every entry before this PC’s stretch by content when none was keyed before it', () => {
+    const { db } = createTestDb()
+    write(db, 2)
+    const key = randomBytes(32)
+    useAuditKey(key)
+    expect(startNewKeyedStretch(db)).toBe(3)
+    write(db, 1, 10)
+    useAuditKey(key, 3, true)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 4 })
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 1").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 1, reason: 'changed' })
+  })
+})
+
+describe('startNewKeyedStretch', () => {
+  afterEach(() => useAuditKey(null))
+
+  it('records one switch-over even when the chain already holds one, and keys the chain from it', () => {
+    const { db } = createTestDb()
+    recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task' })
+    useAuditKey(randomBytes(32))
+    expect(startKeyedChain(db)).toBe(2)
+    useAuditKey(randomBytes(32))
+    expect(startNewKeyedStretch(db)).toBe(3)
+    const rows = entries(db)
+    expect(rows).toHaveLength(3)
+    expect(rows[2]).toMatchObject({ actor_kind: 'system', action: AUDIT_KEYED_ACTION, entity: 'audit_log', summary: 'The audit log is keyed on this PC from this entry on' })
+    expect((db.prepare("SELECT value FROM app_meta WHERE key = 'audit_keyed_from'").get() as { value: string }).value).toBe('3')
+    // From it on, as with the flag: no further switch-over, and the earlier stretch reported, not called changed.
+    expect(startKeyedChain(db)).toBe(3)
+    recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task' })
+    expect(entries(db).filter((e) => e.action === AUDIT_KEYED_ACTION).map((e) => e.id)).toEqual([2, 3])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 4, keyedElsewhere: { fromId: 2, toId: 2 } })
+    // Each call records another.
+    expect(startNewKeyedStretch(db)).toBe(5)
+    expect(entries(db)).toHaveLength(5)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 5, keyedElsewhere: { fromId: 2, toId: 4 } })
+  })
+
+  it('records nothing without an audit key', () => {
+    const { db } = createTestDb()
+    useAuditKey(null)
+    expect(startNewKeyedStretch(db)).toBeNull()
+    expect(entries(db)).toHaveLength(0)
+  })
+
+  it('refuses to run inside another transaction', () => {
+    const { db } = createTestDb()
+    useAuditKey(randomBytes(32))
+    expect(() => db.transaction(() => startNewKeyedStretch(db))()).toThrow()
+    expect(entries(db)).toHaveLength(0)
   })
 })
