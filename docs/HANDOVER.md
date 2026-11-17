@@ -2,7 +2,25 @@
 
 This file says where the build stands, which repository to use, how to run the next batch and what the owner has to do. The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's header line gives the current code baseline and last pass.
 
-## Where the build stands (11 November 2026)
+## Where the build stands (17 November 2026)
+
+- **Branch:** feature branches cut from `claude/aeterna-crm-build`, each merged with a *Full check*. No branch is in progress.
+- **Last check of the app's code:** pass 239 on `8bdddc2`, the full check of `fix/home-chart-caption`'s merge (`docs/PASSES.md`): typecheck, lint, the full `npm test` (4703 passed) and the app build, and the smoke run.
+- **Progress:** 654 of 1027 plan tasks. Phase 1: 109 of 110; Phase 2: 81 of 82; Phase 3: 26 of 221; Phase 4: 0 of 32; Phase 5: 2 of 59; Phase 6: 31 of 44; Phase 7: 54 of 112; Phase 8: 322 of 336; Phase 9: 29 of 31.
+- **Done on 17 November 2026:** P9.40a (the premise review, which raised OD-116 to OD-119), and every open deadline correction of OD-29's and OD-55's set except P7.27, with the lettered tasks split off them (passes 223 to 239).
+- **What is buildable now:** nothing more under the freeze. Everything left waits on one of the items below.
+
+### What waits, and on whom
+
+| Waits on | Tasks | What unblocks it |
+|---|---|---|
+| GitHub billing (OD-18) | P1.5, then P2.53, then all of Phases 3 to 5 and the rest of 6 and 7 (the feature freeze) | GitHub Actions starting a job. On 17 Nov 2026 at 12:25 UTC a run (44082990020) was still refused: "recent account payments have failed or your spending limit needs to be increased". Check Settings → Billing and licensing: the payment history and the Actions budget. |
+| A Windows PC (A11) | P9.10 and P9.32 (switching 9A and 9B on), and the hand checks of every release | The owner has no Windows PC at present (17 Nov 2026). The test installer from pass 222 (`AETERNA CRM Setup 5.1.0.exe`, SHA-256 `4491a4bb…7a61d`) is ready; when a PC is available, the session builds the switched-on installer from P9.10 and P9.32 for the A11 test. |
+| OD-54 | P7.27 (first accounts over 12 months) | A qualified person signs off the statutory readings. |
+| OD-116 to OD-119 | Nothing today; they decide whether the order of Stages 2 to 6 changes now that no practice uses the app | The owner's answers (`docs/06_Plan.md`, the decision table). OD-119 first. |
+| HMRC credentials and approval | P8.91 to P8.94, P8.96 to P8.100, P8.1b | S5.2 and Stage 6. |
+
+## Where the build stood (11 November 2026)
 
 - **Branch:** work happens on feature branches cut from `claude/aeterna-crm-build` in `miniumquasar/Aeterna-CRM`; each merges with a *Full check*. No branch is in progress at this writing: pass 142's corrections are all merged, and the tasks from the owner's rulings on OD-68 to OD-80 come next.
 - **Last check of the app's code:** pass 150 on `f61d1d2`, the full check of `fix/review-142-docs`'s merge (`docs/PASSES.md`).
