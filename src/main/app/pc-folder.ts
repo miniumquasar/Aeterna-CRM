@@ -42,8 +42,8 @@ export interface PcFolder {
 }
 
 /**
- * This PC's folder. `packaged` is `app.isPackaged`: true in an installed copy,
- * which ignores AETERNA_PC_DIR and AETERNA_DATA_DIR.
+ * This PC's folder. `packaged` is true in an installed copy (installedCopy),
+ * which ignores AETERNA_PC_DIR and AETERNA_DATA_DIR, and false when run from source.
  */
 export function pcFolderFor(appData: string, env: Readonly<Record<string, string | undefined>>, packaged: boolean): PcFolder {
   const standard = join(appData, DATA_FOLDER_NAME)

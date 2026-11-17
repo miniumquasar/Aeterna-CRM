@@ -90,20 +90,6 @@ describe('the licence at start-up', () => {
 
 /** The one file that reads Electron's flag: installedCopy, which every other place asks. */
 const RUNTIME = 'src/main/app/runtime.ts'
-/**
- * Files whose comments still say `app.isPackaged` where they mean an installed
- * copy (installedCopy); each names it in comments only. P2.50da, P2.50db and
- * P2.50dc correct them, taking each off this list in the commit that corrects
- * it, and P2.50dc removes the list (plan rule 8). Nothing may be added.
- */
-const COMMENTS_STILL_TO_CORRECT = [
-  'src/main/app/data-mode.ts',
-  'src/main/app/paths.ts',
-  'src/main/app/pc-folder.ts',
-  'src/main/licence/boot.ts',
-  'src/main/licence/dev-key.ts',
-  'src/renderer/src/screens/settings/HmrcSection.tsx'
-]
 
 /** Every .ts and .tsx file under src/, relative to the repository root with forward slashes. */
 function sourceFiles(dir: string): string[] {
@@ -120,14 +106,7 @@ describe('reading app.isPackaged', () => {
     const naming = [...texts].filter(([, text]) => text.includes('app.isPackaged')).map(([file]) => file)
     expect(naming, 'the scan should find the one read, in runtime.ts').toContain(RUNTIME)
 
-    const others = naming.filter((file) => file !== RUNTIME && !COMMENTS_STILL_TO_CORRECT.includes(file))
+    const others = naming.filter((file) => file !== RUNTIME)
     expect(others, `only ${RUNTIME} may read app.isPackaged (comments included); use installedCopy(app) and say "an installed copy (installedCopy)"`).toEqual([])
-
-    for (const file of COMMENTS_STILL_TO_CORRECT) {
-      const lines = (texts.get(file) ?? '').split('\n').filter((line) => line.includes('app.isPackaged'))
-      expect(lines.length, `${file} no longer names app.isPackaged: take it off COMMENTS_STILL_TO_CORRECT in this commit`).toBeGreaterThan(0)
-      const code = lines.filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line))
-      expect(code, `${file} reads app.isPackaged outside a comment; use installedCopy(app)`).toEqual([])
-    }
   })
 })
