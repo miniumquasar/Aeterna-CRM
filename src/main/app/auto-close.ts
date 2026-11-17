@@ -32,6 +32,16 @@
  *    ends with its cure and leaves the state closed.
  *  - Anything else that touches the closed handle opens the file, is logged as
  *    a warning naming its caller, and the data closes again 3 seconds later.
+ *  - The backup check (§53.9, P9.29a): while closed, a look 60 seconds after
+ *    closing and then every 5 minutes compares the clock with the automatic
+ *    backup's due time, read on the open connection in the closing turn, and
+ *    touches nothing until it is due. Then the file is opened, today's daily
+ *    step runs under a hold, and the data closes again 3 seconds after it
+ *    ends (or stays open for someone who signed in meanwhile; the daily job
+ *    then finds the backup made or running). The file is opened for backups
+ *    at most once an hour; an opening that fails shows the desktop notice,
+ *    is logged, and is tried again an hour later. Without `backups` there is
+ *    no check.
  *  - With nobody on record the data never closes, and the jobs start at
  *    start-up as today.
  */
@@ -110,6 +120,29 @@ export class OpeningError extends PlainError {
   }
 }
 
+/** The backup check's first look after closing, then its rhythm: the daily job's own (`ipc/backup.ts`, §53.9). */
+export const BACKUP_CHECK_FIRST_MS = 60_000
+export const BACKUP_CHECK_EVERY_MS = 5 * 60_000
+
+/** The file is opened for the automatic backup at most once in this long; an opening that failed is tried again after it (§53.9). */
+export const BACKUP_OPENING_GAP_MS = 60 * 60_000
+
+/** The hold the daily step runs under while the data is open for it: closing waits until it ends. */
+export const BACKUP_CHECK_HOLD = 'backup.closedCheck'
+
+/** The desktop notice's title when the data can't be opened for the backup: today's, from the daily step. */
+export const BACKUP_FAILED_TITLE = 'The automatic backup didn’t work'
+
+/** The automatic backup while closed (§53.9), as the controller sees it. */
+export interface ClosedBackups {
+  /** When the automatic backup is next due (possibly already), or null while automatic backups are off. Read on the open connection in the closing turn. */
+  due(db: Db, now: Date): Date | null
+  /** Today's daily step on the opened data (`dailyTick`): the backup, the tidy-up, the desktop notice and the managers' notification on failure. */
+  run(db: Db): Promise<void>
+  /** Shows a desktop notice (the backup platform's): the data couldn't be opened for the backup. */
+  notify(title: string, body: string): void
+}
+
 /** The background jobs, as the controller starts and stops them. */
 export interface ControllerJobs {
   /** Starts every job that isn't running: start-up while nobody can sign in, the first sign-in after a close, and standing down. */
@@ -135,6 +168,10 @@ export interface AutoCloseDeps {
   jobs: ControllerJobs
   /** The forgetting of §53.6 step 6, in order, each tried by itself after the connection has closed. */
   forget: ReadonlyArray<{ name: string; run(): void }>
+  /** The automatic backup while closed (§53.9). Without it nothing looks for a backup while closed. */
+  backups?: ClosedBackups
+  /** The clock the backup check reads (tests: pretend time). */
+  now?: () => Date
   /** Replaces reopenDatabase (tests). */
   reopen?: (o: ReopenOptions) => Db
   /** Replaces initFieldCrypto: loads the field keys from the key that has just opened the file. */
@@ -201,10 +238,11 @@ function problemOf(cause: unknown): OpeningProblem {
 }
 
 export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
-  const { database, file, log } = deps
+  const { database, file, log, backups } = deps
   const reopen = deps.reopen ?? reopenDatabase
   const loadFieldKeys = deps.loadFieldKeys ?? initFieldCrypto
   const listen = deps.onSessionEnd ?? listenForSessionEnds
+  const now = deps.now ?? (() => new Date())
 
   let state: AutoCloseState = 'open'
   let started = false
@@ -224,6 +262,11 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
   let closed: { file: ClosedFile | null; migration: string | null } = { file: null, migration: null }
   /** The holds taken by calls that `enter` let run, released by their `leave`. */
   const callHolds = new Map<string, Array<() => void>>()
+  /** The automatic backup's due time (ms) read in the last closing turn; null while automatic backups are off. */
+  let backupDue: number | null = null
+  let checkTimer: ReturnType<typeof setTimeout> | null = null
+  /** When the file was last opened, or tried, for the automatic backup (ms). */
+  let lastBackupOpening = Number.NEGATIVE_INFINITY
 
   const considering = (): boolean => timer !== null || stopWaiting !== null || takingCopy
 
@@ -326,6 +369,7 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
       } catch (err) {
         return standDown('reading the newest migration', err)
       }
+      const due = backupDueAtClosing()
       // Some may have stopped before a failure: standing down starts whatever isn't running.
       jobsRunning = false
       try {
@@ -353,6 +397,7 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
       openedWithNobody = false
       copy = taken
       closed = { file: stampOf(file), migration }
+      backupDue = due
       for (const step of deps.forget) {
         try {
           step.run()
@@ -361,6 +406,7 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
         }
       }
       log.info('The practice’s data is closed: nobody is signed in.')
+      startBackupCheck(BACKUP_CHECK_FIRST_MS)
     } finally {
       closingTurn = false
     }
@@ -407,6 +453,7 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
     database.attach(db)
     state = 'open'
     openedWithNobody = true
+    stopBackupCheck()
     log.info(`The practice’s data is open again, for ${why}.`)
   }
 
@@ -419,7 +466,7 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
     schedule(CLOSE_AFTER_MS)
   })
 
-  /** After a call that `enter` let run: a session starts the jobs; none, after an opening, starts the timer again. */
+  /** After a call that `enter` let run, or the backup check's daily step: a session starts the jobs; none, after an opening, starts the timer again. */
   const afterCall = (): void => {
     if (state !== 'open' || quitting || stoodDown) return
     if (!openedWithNobody && !considering() && jobsRunning) return
@@ -436,6 +483,71 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
     } else if (openedWithNobody && !considering()) {
       schedule(CLOSE_AFTER_MS)
     }
+  }
+
+  /** The due time to remember at closing, read on the open connection. One that can't be read is taken as due: the daily step itself then decides, at most once an hour. */
+  function backupDueAtClosing(): number | null {
+    if (!backups) return null
+    const at = now()
+    try {
+      return backups.due(database.handle, at)?.getTime() ?? null
+    } catch (err) {
+      log.warn('The automatic backup’s due time couldn’t be read at closing, so the backup check takes it as due.', err)
+      return at.getTime()
+    }
+  }
+
+  function stopBackupCheck(): void {
+    if (checkTimer) clearTimeout(checkTimer)
+    checkTimer = null
+  }
+
+  /** The next look of the backup check, `ms` from now; only while closed, and only with `backups`. */
+  function startBackupCheck(ms: number): void {
+    stopBackupCheck()
+    if (!backups) return
+    checkTimer = setTimeout(() => {
+      checkTimer = null
+      try {
+        backupCheck()
+      } catch (err) {
+        log.error('The backup check met a failure nobody foresaw; it looks again in 5 minutes.', err)
+      }
+      if (state === 'closed' && !quitting) startBackupCheck(BACKUP_CHECK_EVERY_MS)
+    }, ms)
+    checkTimer.unref?.()
+  }
+
+  /** One look while closed: nothing until a backup is due; then, at most once an hour, the opening and today's daily step under a hold. */
+  function backupCheck(): void {
+    if (!backups || state !== 'closed' || quitting || backupDue === null) return
+    const at = now().getTime()
+    if (backupDue > at || at - lastBackupOpening < BACKUP_OPENING_GAP_MS) return
+    lastBackupOpening = at
+    try {
+      // A failure is logged by openNow, with its cause.
+      openNow('the automatic backup')
+    } catch (err) {
+      const reason = err instanceof OpeningError ? err.message : OPENING_MESSAGES.other
+      try {
+        backups.notify(BACKUP_FAILED_TITLE, `${reason} It is tried again in an hour.`)
+      } catch (notifyErr) {
+        log.warn('The desktop notice that the automatic backup didn’t work couldn’t be shown.', notifyErr)
+      }
+      return
+    }
+    const release = hold(BACKUP_CHECK_HOLD)
+    void (async () => {
+      try {
+        await backups.run(database.handle)
+      } catch (err) {
+        log.error('The automatic backup’s daily step, run while nobody was signed in, failed.', err)
+      } finally {
+        release()
+        // Closes again 3 seconds on, unless someone signed in meanwhile.
+        afterCall()
+      }
+    })()
   }
 
   const sessionEnded = (): void => {
@@ -508,6 +620,7 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
     quit() {
       quitting = true
       dropClosing()
+      stopBackupCheck()
     }
   }
 }

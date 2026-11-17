@@ -1,9 +1,10 @@
 /**
  * The controller that closes the practice's data after the last sign-out and
- * opens it again (07 §53.5 to §53.8, P9.29), on a real encrypted file in a
- * temporary folder, with every migration, the real handlers behind the real
- * `dispatch`, pretend timers and stand-in jobs. Nothing in the app uses the
- * controller yet.
+ * opens it again (07 §53.5 to §53.8, P9.29), and the backup check while it is
+ * closed (§53.9, P9.29a), on a real encrypted file in a temporary folder, with
+ * every migration, the real handlers behind the real `dispatch`, pretend
+ * timers, stand-in jobs and a stand-in daily backup step. Nothing in the app
+ * uses the controller yet.
  */
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,6 +13,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { CHANNELS, isChannel, type Channel } from '@shared/ipc/contract'
 import type { Result } from '@shared/ipc/result'
 import {
+  BACKUP_CHECK_EVERY_MS,
+  BACKUP_OPENING_GAP_MS,
   CLOSE_AFTER_MS,
   COPIED_CHANNELS,
   NO_DATABASE_CHANNELS,
@@ -113,6 +116,61 @@ function standInJobs() {
   return jobs
 }
 
+/**
+ * Today's daily backup step as the controller sees it: nothing while a backup
+ * runs or none is due (`runAutomaticIfDue`); otherwise a backup that reads the
+ * practice's data and, made, moves the due time on a day.
+ */
+function standInBackups() {
+  let finish: (() => void) | null = null
+  const backups = {
+    /** What `due` answers: when the next automatic backup is due, or null (automatic backups off). */
+    dueAt: null as Date | null,
+    /** Each backup fails: nothing is made and the due time stays. */
+    fails: false,
+    /** A backup waits for `finishRun()`. */
+    slow: false,
+    running: false,
+    /** When each backup started. */
+    runs: [] as Date[],
+    made: 0,
+    /** Whether the connection was open each time the due time was read. */
+    dueReads: [] as boolean[],
+    notices: [] as Array<{ title: string; body: string }>,
+    finishRun() {
+      finish?.()
+    },
+    due(db: Db, _now: Date): Date | null {
+      backups.dueReads.push(db.open)
+      return backups.dueAt
+    },
+    async run(db: Db): Promise<void> {
+      const at = new Date()
+      const due = backups.dueAt
+      if (backups.running || !due || due > at) return
+      backups.running = true
+      backups.runs.push(at)
+      try {
+        if (backups.slow) {
+          await new Promise<void>((resolve) => {
+            finish = resolve
+          })
+        }
+        expect(db.prepare('SELECT count(*) AS n FROM clients').get()).toEqual({ n: 1 })
+        if (backups.fails) return
+        backups.made += 1
+        backups.dueAt = new Date(due.getTime() + DAY_MS)
+      } finally {
+        backups.running = false
+      }
+    },
+    notify(title: string, body: string) {
+      backups.notices.push({ title, body })
+    }
+  }
+  return backups
+}
+
 interface Harness {
   dir: string
   file: string
@@ -120,6 +178,8 @@ interface Harness {
   controller: AutoCloseController
   log: ReturnType<typeof createMemoryLogger>
   jobs: ReturnType<typeof standInJobs>
+  /** The stand-in daily backup step; the controller is given it only with `backups: true`. */
+  backups: ReturnType<typeof standInBackups>
   /** What the forgetting step saw when it ran. */
   forgotten: Array<{ attached: boolean; connectionOpen: boolean; files: string[] }>
   /** Each copy taken at closing. */
@@ -132,7 +192,7 @@ interface Harness {
   call(channel: Channel, req?: unknown): Promise<Result<unknown>>
 }
 
-function harness(options: { copy?: () => Promise<ClosingCopy>; forget?: Array<{ name: string; run(): void }>; nobody?: boolean } = {}): Harness {
+function harness(options: { copy?: () => Promise<ClosingCopy>; forget?: Array<{ name: string; run(): void }>; nobody?: boolean; backups?: boolean } = {}): Harness {
   const dir = tempDir()
   const file = join(dir, 'aeterna.db')
   copyFileSync(template, file)
@@ -143,6 +203,7 @@ function harness(options: { copy?: () => Promise<ClosingCopy>; forget?: Array<{ 
   database.attach(first)
   const log = createMemoryLogger()
   const jobs = standInJobs()
+  const backups = standInBackups()
   const forgotten: Harness['forgotten'] = []
   const copies: ClosingCopy[] = []
   let opens = 0
@@ -187,6 +248,7 @@ function harness(options: { copy?: () => Promise<ClosingCopy>; forget?: Array<{ 
       },
       { name: 'the windows’ sessions', run: () => clearSessionBindings() }
     ],
+    ...(options.backups ? { backups } : {}),
     reopen: (o: ReopenOptions) => {
       opens += 1
       if (openFailure) {
@@ -207,6 +269,7 @@ function harness(options: { copy?: () => Promise<ClosingCopy>; forget?: Array<{ 
     controller,
     log,
     jobs,
+    backups,
     forgotten,
     copies,
     opens: () => opens,
@@ -568,6 +631,175 @@ describe('a day spent closed', () => {
     expect(h.controller.state).toBe('closed')
     expect(h.log.lines.length).toBe(logged)
     expect(readdirSync(h.dir)).toEqual(['aeterna.db'])
+  })
+})
+
+/** A local time on Monday 16 November 2026, `days` later, in milliseconds. */
+const clock = (hour: number, minute: number, second = 0, days = 0): number => new Date(2026, 10, 16 + days, hour, minute, second).getTime()
+
+async function advanceTo(time: number): Promise<void> {
+  await advance(time - Date.now())
+}
+
+describe('the backup check while closed', () => {
+  // Closed at 12:00:03; the check looks 60 seconds later, then every 5 minutes: 12:01:03, 12:06:03 … 12:26:03, 12:31:03.
+  async function closedAtNoon(options: { dueAt: Date | null; fails?: boolean; slow?: boolean }): Promise<Harness> {
+    vi.setSystemTime(clock(12, 0))
+    const h = harness({ backups: true })
+    Object.assign(h.backups, options)
+    await closedAtStart(h)
+    return h
+  }
+
+  it('opens once at the first check after a backup due at 12:30, runs the daily step and closes again', async () => {
+    const h = await closedAtNoon({ dueAt: new Date(clock(12, 30)) })
+    expect(h.backups.dueReads).toEqual([true])
+    await advanceTo(clock(12, 31, 3) - 1)
+    expect(h.opens()).toBe(0)
+    expect(h.backups.runs).toEqual([])
+
+    await advance(1)
+    expect(h.opens()).toBe(1)
+    expect(h.backups.runs).toEqual([new Date(clock(12, 31, 3))])
+    expect(h.backups.made).toBe(1)
+    expect(h.controller.state).toBe('open')
+    expect(h.jobs.starts).toBe(0)
+    expect(lines(h, 'open again, for the automatic backup')).toHaveLength(1)
+
+    await advance(CLOSE_AFTER_MS)
+    expect(h.controller.state).toBe('closed')
+    expect(readdirSync(h.dir)).toEqual(['aeterna.db'])
+    // The due time is read again, on the open connection, in each closing turn: tomorrow at 12:30 now.
+    expect(h.backups.dueReads).toEqual([true, true])
+    await advanceTo(clock(12, 30, 0, 1))
+    expect(h.opens()).toBe(1)
+    expect(h.backups.notices).toEqual([])
+    expect(lines(h, 'opened with nobody signed in')).toEqual([])
+  })
+
+  it('touches nothing while no backup is due: a pretend day passes with no opening and no log line', async () => {
+    const h = await closedAtNoon({ dueAt: new Date(clock(13, 0, 0, 1)) })
+    const logged = h.log.lines.length
+    await advance(DAY_MS)
+    expect(h.opens()).toBe(0)
+    expect(h.backups.runs).toEqual([])
+    expect(h.backups.dueReads).toEqual([true])
+    expect(h.log.lines.length).toBe(logged)
+    expect(h.controller.state).toBe('closed')
+
+    // Due an hour later, it is made at the next check.
+    await advance(60 * 60_000 + BACKUP_CHECK_EVERY_MS)
+    expect(h.backups.made).toBe(1)
+  })
+
+  it('opens nothing with automatic backups off', async () => {
+    const h = await closedAtNoon({ dueAt: null })
+    await advance(3 * DAY_MS)
+    expect(h.opens()).toBe(0)
+    expect(h.backups.runs).toEqual([])
+    expect(h.backups.notices).toEqual([])
+    expect(h.controller.state).toBe('closed')
+  })
+
+  it('an opening that fails shows the desktop notice once, is logged, and is tried again an hour later', async () => {
+    const h = await closedAtNoon({ dueAt: new Date(clock(12, 30)) })
+    h.failKeyReads(1)
+    await advanceTo(clock(12, 31, 3))
+    expect(h.backups.notices).toEqual([{ title: 'The automatic backup didn’t work', body: `${OPENING_MESSAGES.key} It is tried again in an hour.` }])
+    const [warning] = lines(h, 'couldn’t be opened for the automatic backup')
+    expect(warning).toContain(' WARN ')
+    expect(h.controller.state).toBe('closed')
+    expect(h.database.isOpen).toBe(false)
+    expect(readdirSync(h.dir)).toEqual(['aeterna.db'])
+
+    // Nothing more within the hour: the checks every 5 minutes leave it alone.
+    await advanceTo(clock(13, 31, 3) - 1)
+    expect(h.backups.notices).toHaveLength(1)
+    expect(lines(h, 'couldn’t be opened for the automatic backup')).toHaveLength(1)
+    expect(h.opens()).toBe(0)
+    expect(h.backups.runs).toEqual([])
+
+    // An hour on, the key reads again: the backup is made and the data closes.
+    await advance(1)
+    expect(h.opens()).toBe(1)
+    expect(h.backups.runs).toEqual([new Date(clock(13, 31, 3))])
+    expect(h.backups.made).toBe(1)
+    await advance(CLOSE_AFTER_MS)
+    expect(h.controller.state).toBe('closed')
+    expect(h.backups.notices).toHaveLength(1)
+  })
+
+  it('never opens the file for backups more than once an hour, even while each backup fails', async () => {
+    const h = await closedAtNoon({ dueAt: new Date(clock(12, 30)), fails: true })
+    await advanceTo(clock(16, 30))
+    const runs = h.backups.runs.map((run) => run.getTime())
+    expect(runs).toHaveLength(4)
+    expect(runs[0]).toBe(clock(12, 31, 3))
+    for (let i = 1; i < runs.length; i++) {
+      expect(runs[i] - runs[i - 1]).toBeGreaterThanOrEqual(BACKUP_OPENING_GAP_MS)
+      expect(runs[i] - runs[i - 1]).toBeLessThan(BACKUP_OPENING_GAP_MS + BACKUP_CHECK_EVERY_MS)
+    }
+    // Every opening was for a backup, and the data closed again after each.
+    expect(h.opens()).toBe(4)
+    expect(h.backups.made).toBe(0)
+    expect(h.controller.state).toBe('closed')
+    expect(h.backups.dueReads).toEqual([true, true, true, true, true])
+  })
+
+  it('a sign-in during the backup signs in at once, and no second backup starts', async () => {
+    const h = await closedAtNoon({ dueAt: new Date(clock(12, 30)), slow: true })
+    await advanceTo(clock(12, 31, 3))
+    expect(h.backups.running).toBe(true)
+    expect(h.opens()).toBe(1)
+
+    expect(await signIn(h)).toMatchObject({ ok: true, data: { signedIn: true } })
+    expect(h.backups.running).toBe(true)
+    expect(h.opens()).toBe(1)
+    expect(h.jobs.running).toEqual(new Set([KEPT, ...STOPPED]))
+    // The daily job, started by the sign-in, finds the backup running; the check no longer looks while the data is open.
+    await h.backups.run(h.database.handle)
+    await advance(30 * 60_000)
+    expect(h.backups.runs).toHaveLength(1)
+
+    h.backups.finishRun()
+    await advance(0)
+    expect(h.backups.made).toBe(1)
+    expect(h.backups.running).toBe(false)
+    expect(h.controller.state).toBe('open')
+    // Its next run finds the backup made.
+    await h.backups.run(h.database.handle)
+    expect(h.backups.runs).toHaveLength(1)
+
+    await h.call('auth.signOut')
+    await advance(CLOSE_AFTER_MS)
+    expect(h.controller.state).toBe('closed')
+    await advance(12 * 60 * 60_000)
+    expect(h.backups.runs).toHaveLength(1)
+    expect(h.opens()).toBe(1)
+  })
+
+  it('a sign-out during the backup closes only once the daily step has ended', async () => {
+    const h = await closedAtNoon({ dueAt: new Date(clock(12, 30)), slow: true })
+    await advanceTo(clock(12, 31, 3))
+    await signIn(h)
+    await h.call('auth.signOut')
+    await advance(CLOSE_AFTER_MS)
+    expect(h.controller.state).toBe('open')
+    expect(lines(h, 'waits for: backup.closedCheck')).toHaveLength(1)
+
+    h.backups.finishRun()
+    await advance(0)
+    expect(h.controller.state).toBe('closed')
+    expect(h.backups.made).toBe(1)
+    expect(readdirSync(h.dir)).toEqual(['aeterna.db'])
+  })
+
+  it('quitting stops the check', async () => {
+    const h = await closedAtNoon({ dueAt: new Date(clock(12, 30)) })
+    h.controller.quit()
+    await advance(DAY_MS)
+    expect(h.opens()).toBe(0)
+    expect(h.backups.runs).toEqual([])
   })
 })
 
