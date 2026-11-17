@@ -19,6 +19,12 @@
  * up to (confirmationMadeUpTo(), C15.5c), so a statement filed early moves
  * the next one at once, not when Companies House's data catches up.
  *
+ * The accounts on file (`accountsOnFile`) are the period ends of the
+ * client's accounts rows that have ended (before the day) and are filed,
+ * from any origin, or were made by the rules and not retired: the anchors a
+ * period of account ends on (periodsOfAccount(), 07 §36.7, C15.6), so a
+ * year-end edit never moves or removes a period that has really ended.
+ *
  * The client's VAT number and whether a VAT return is on file
  * (`vatNumber`, `hasVatHistory`) are given only when present: evidence the
  * rules weigh against the running services, so VAT work with no VAT service
@@ -27,6 +33,7 @@
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '@shared/contracts/clients'
 import type { ClientStatus } from '@shared/domain/client-status'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { RETIRED_RULE_PREFIX } from '@shared/domain/deadline-plan'
 import { DEADLINE_RULES_VERSION, confirmationMadeUpTo, type DeadlineFacts, type HmrcDeadlineFacts } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 import { getSetting, setSetting } from '../../db/settings'
@@ -103,6 +110,8 @@ export interface ClientFacts {
    * the day; null for neither.
    */
   csMadeUpTo: CivilDate | null
+  /** The period ends of its ended accounts rows that are filed, or generated and not retired, earliest first: the periods' anchors. */
+  accountsOnFile: CivilDate[]
   /** A VAT return is on file, open or filed, whoever made it (one marked not needed is not history). */
   hasVatHistory: boolean
 }
@@ -110,7 +119,7 @@ export interface ClientFacts {
 // ── Facts from other domains ────────────────────────────────────────────────
 
 /** The facts the client's own records give (deadlineFacts below), which no source may replace. */
-const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa', 'vatNumber', 'hasVatHistory'] as const satisfies ReadonlyArray<
+const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa', 'vatNumber', 'hasVatHistory', 'accountsOnFile'] as const satisfies ReadonlyArray<
   keyof DeadlineFacts
 >
 
@@ -332,6 +341,17 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
         .all(today, JSON.stringify(ids)) as Array<{ client_id: number; made_up_to: string }>
     ).map((r) => [r.client_id, r.made_up_to])
   )
+  // Each client's accounts on file: ended, and filed, or generated and not retired (07 §36.7, C15.6).
+  const accountsOnFile = group(
+    db
+      .prepare(
+        `SELECT DISTINCT client_id, period_end FROM deadlines
+         WHERE kind = 'accounts' AND period_end < ? AND client_id IN (${IDS})
+           AND (status = 'filed' OR (origin = 'generated' AND NOT (status = 'not_needed' AND substr(rule, 1, ${RETIRED_RULE_PREFIX.length}) = '${RETIRED_RULE_PREFIX}')))
+         ORDER BY client_id, period_end`
+      )
+      .all(today, JSON.stringify(ids)) as Array<{ client_id: number; period_end: string }>
+  )
   // Each client with a VAT return on file, open or filed, from any origin: evidence of VAT work (07 §24 item 4).
   const vatHistory = new Set(
     forIds<{ client_id: number }>(db, `SELECT DISTINCT client_id FROM deadlines WHERE kind = 'vat_return' AND status <> 'not_needed' AND client_id IN (${IDS})`, ids).map((r) => r.client_id)
@@ -365,6 +385,7 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
         { companiesHouse: theirs.csMadeUpTo ? { madeUpTo: theirs.csMadeUpTo, checkedOn: today } : null, filed: filedStatements.get(client.id) ?? null },
         today
       ),
+      accountsOnFile: (accountsOnFile.get(client.id) ?? []).map((r) => r.period_end),
       hasVatHistory: vatHistory.has(client.id)
     })
   }
@@ -380,7 +401,8 @@ export function clientFactsRow(db: Db, clientId: number): ClientFactsRow | null 
  * What deadlines are worked out from (the shared rules' shape): the
  * client's own records, then what the fact sources supply, with the last
  * made-up-to date in confirmationMadeUpTo()'s order (left out for none),
- * and the VAT number and VAT history (each left out for none).
+ * the VAT number, the VAT history and the accounts on file (each left out
+ * for none).
  */
 export function deadlineFacts(f: ClientFacts): DeadlineFacts {
   const c = f.client
@@ -391,6 +413,7 @@ export function deadlineFacts(f: ClientFacts): DeadlineFacts {
     ...(f.csMadeUpTo ? { csMadeUpTo: f.csMadeUpTo } : {}),
     ...(vatNumber ? { vatNumber } : {}),
     ...(f.hasVatHistory ? { hasVatHistory: true } : {}),
+    ...(f.accountsOnFile.length ? { accountsOnFile: f.accountsOnFile } : {}),
     type: c.type,
     yearEnd: c.year_end_month !== null && c.year_end_day !== null ? { month: c.year_end_month, day: c.year_end_day } : null,
     incorporationDate: c.incorporation_date,

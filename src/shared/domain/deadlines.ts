@@ -10,6 +10,8 @@
  * that made it, so a change in the law is a change here and a recheck,
  * never a hunt through the data.
  *
+ *   periodsOfAccount(inputs, range)            (accounting-periods.ts) the periods of account, from the accounts on file
+ *                                               (accountsOnFile), the year end and incorporation
  *   accountsDue(periodEnd, { incorporated })   9 months (corresponding date); first accounts longer than 12 months: 21 / 3 months
  *   ct600Due(periodEnd)                         12 months
  *   ctPaymentDue(periodEnd)                     9 months and 1 day
@@ -42,6 +44,7 @@
  *   earlyFiling(kind, periodEnd, filedOn, today) why it can't be filed on that day yet, or null (the filing guard)
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
+import { periodsOfAccount, type PeriodOfAccount } from './accounting-periods'
 import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, MONTHS_LONG, parseCivilDate, startOfMonth, type CivilDate } from './dates'
 
 /**
@@ -55,8 +58,13 @@ import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, 
  * House's accounting reference date as the year end of a client on the
  * register with none on its record (C6.8a) changes no row a recorded year
  * end made, so it needs no bump.
+ * 2026.13: periods of account from anchors, not the year end alone
+ * (07 §36.7, C15.6, DC-17): a period ends on each accounts row on file
+ * (`accountsOnFile`); after the last, the period runs to the next year end,
+ * taken as shortened (`period_change_assumed`) when the year end changed;
+ * Corporation Tax splits any period of account over 12 months.
  */
-export const DEADLINE_RULES_VERSION = '2026.12'
+export const DEADLINE_RULES_VERSION = '2026.13'
 
 // ── Kinds of deadline ───────────────────────────────────────────────────────
 
@@ -405,6 +413,13 @@ export interface DeadlineFacts {
    */
   csMadeUpTo?: CivilDate | null
   /**
+   * The period ends of the client's accounts rows that have ended and are
+   * filed, or were made by the rules and not retired: the anchors a period
+   * of account ends on (periodsOfAccount(), 07 §36.7). Left out or empty,
+   * the periods follow the year end alone.
+   */
+  accountsOnFile?: readonly CivilDate[]
+  /**
    * Companies House's next accounts due date (`accounts_next_due`), given
    * only while its data is fresh (`companiesHouseFresh()`). A cross-check:
    * the accounts deadline it is about says so when the rules give another
@@ -637,10 +652,21 @@ function dayAfterPreviousYearEnd(end: CivilDate, yearEnd: { month: number; day: 
   return addDays(dayInYear(yearOf(end) - 1, yearEnd.month, yearEnd.day), 1)
 }
 
-/** The start of the period of account ending on `end`: incorporation for a first period, otherwise the day after the year end before. */
-function periodOfAccountStart(end: CivilDate, yearEnd: { month: number; day: number }, incorporated: CivilDate | null): CivilDate {
-  return incorporated && isFirstPeriod(end, incorporated) ? incorporated : dayAfterPreviousYearEnd(end, yearEnd)
+/**
+ * The periods of account ending in the range (periodsOfAccount()): from the
+ * accounts on file (`accountsOnFile`) and the year end in use, which the
+ * caller has checked is there.
+ */
+function periodsOf(f: DeadlineFacts, r: DateRange): PeriodOfAccount[] {
+  return periodsOfAccount({ yearEnd: f.yearEnd!, incorporated: f.incorporationDate, anchors: f.accountsOnFile ?? [] }, r)
 }
+
+/** What an accounts deadline for a period taken as shortened (`period_change_assumed`) says, after its basis. */
+const assumedNote = (p: PeriodOfAccount): string =>
+  `; the period after the accounts to ${d(addDays(p.start, -1))} runs to the year end on the record, so it is taken as shortened: check the accounting period with Companies House`
+
+/** What a Corporation Tax deadline for such a period says about it. */
+const CT_ASSUMED = ' (a period of account taken as shortened, as the year end changed)'
 
 /**
  * The accounts Companies House's next due date is about, when the rules give
@@ -1031,38 +1057,39 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
   if (accounts && f.yearEnd && (AT_COMPANIES_HOUSE(f) || f.type === 'charity')) {
     const check = accountsCrossCheck(f)
     const checked = (end: CivilDate, basis: string): string => (check && check.periodEnd === end ? `${basis}; Companies House has them due on ${d(check.companiesHouse)}: check the year end on the record` : basis)
-    for (const end of yearEndsIn(f.yearEnd, range)) {
-      const inc = f.incorporationDate
-      if (beforeFirstPeriod(end, inc)) continue
-      const opensOn = periodOfAccountStart(end, f.yearEnd, inc)
+    const inc = f.incorporationDate
+    for (const p of periodsOf(f, range)) {
+      const end = p.end
+      const opensOn = p.start
+      const assumed = p.problem ? assumedNote(p) : ''
       if (f.type === 'charity' && !f.companyNumber) {
         push(
           {
             kind: 'accounts',
             periodEnd: end,
-            periodStart: null,
+            periodStart: p.problem ? p.start : null,
             taxYear: null,
             source: '',
             dueDate: charityAccountsDue(end),
             opensOn,
-            basis: `Annual return and accounts for the year ending ${d(end)}: 10 months after the year end (Charity Commission)`,
+            basis: `Annual return and accounts for the ${p.problem ? `period ${d(p.start)} to ${d(end)}` : `year ending ${d(end)}`}: 10 months after the year end (Charity Commission)${assumed}`,
             rule: rule('accounts.charity.10m')
           },
           accounts
         )
         continue
       }
-      const first = !!inc && isFirstPeriod(end, inc)
-      const long = !!inc && isLongFirstPeriod(end, inc)
+      const first = p.first && !!inc
+      const long = first && isLongFirstPeriod(end, inc!)
       const who = f.type === 'llp' ? 'LLP' : 'private company'
       push(
         {
           kind: 'accounts',
           periodEnd: end,
-          periodStart: first ? inc : null,
+          periodStart: first ? inc : p.problem ? p.start : null,
           taxYear: null,
           source: '',
-          dueDate: accountsDue(end, { incorporated: inc }),
+          dueDate: accountsDue(end, { incorporated: first ? inc : null }),
           opensOn,
           basis: checked(
             end,
@@ -1070,7 +1097,9 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
               ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 21 months after incorporation and 3 months after the period end (Companies House)`
               : first
                 ? `First accounts, for ${d(inc!)} to ${d(end)}: 9 months after the period end (${who}, Companies House)`
-                : `Accounts for the year ending ${d(end)}: 9 months after the year end (${who}, Companies House)`
+                : p.problem
+                  ? `Accounts for the period ${d(p.start)} to ${d(end)}: 9 months after the period end (${who}, Companies House)${assumed}`
+                  : `Accounts for the year ending ${d(end)}: 9 months after the year end (${who}, Companies House)`
           ),
           rule: rule(long ? 'accounts.first.21m3m' : 'accounts.private.9m')
         },
@@ -1084,18 +1113,23 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
   // twelve months, and the rest.
   const ct = serviceOf(f, 'ct600')
   if (ct && f.yearEnd && PAYS_CORPORATION_TAX(f)) {
-    const inc = f.incorporationDate
-    // Each Corporation Tax period opens with the period of account it is part of.
+    // Each Corporation Tax period opens with the period of account it is part
+    // of; one longer than twelve months is split into twelve-month periods
+    // from its start, the last taking the rest (CTA 2009 s10(1)(a)).
     const periods: Array<{ end: CivilDate; start: CivilDate | null; opensOn: CivilDate; note: string }> = []
-    for (const end of yearEndsIn(f.yearEnd, { from: range.from, to: addMonths(range.to, 12) })) {
-      if (beforeFirstPeriod(end, inc)) continue
-      const opensOn = periodOfAccountStart(end, f.yearEnd, inc)
-      if (inc && isLongFirstPeriod(end, inc)) {
-        const split = addDays(addMonths(inc, 12), -1)
-        periods.push({ end: split, start: inc, opensOn, note: ' (the first twelve months of the first, longer period of accounts)' })
-        periods.push({ end, start: addDays(split, 1), opensOn, note: ' (the rest of the first period of accounts)' })
+    for (const a of periodsOf(f, { from: range.from, to: addMonths(range.to, 12) })) {
+      const opensOn = a.start
+      if (compareDates(a.end, addMonths(a.start, 12)) >= 0) {
+        let start = a.start
+        for (let n = 0; n < 100 && compareDates(a.end, addMonths(start, 12)) >= 0; n += 1) {
+          const split = addDays(addMonths(start, 12), -1)
+          const note = n > 0 ? ' (the next twelve months of a longer period of accounts)' : a.first ? ' (the first twelve months of the first, longer period of accounts)' : ' (the first twelve months of a longer period of accounts)'
+          periods.push({ end: split, start, opensOn, note })
+          start = addDays(split, 1)
+        }
+        periods.push({ end: a.end, start, opensOn, note: a.first ? ' (the rest of the first period of accounts)' : ' (the rest of a longer period of accounts)' })
       } else {
-        periods.push({ end, start: null, opensOn, note: '' })
+        periods.push({ end: a.end, start: a.problem ? a.start : null, opensOn, note: a.problem ? CT_ASSUMED : '' })
       }
     }
     for (const p of periods) {
