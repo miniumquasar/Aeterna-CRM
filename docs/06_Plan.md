@@ -270,7 +270,7 @@ Only the code spans are the order; the words around them say what each group is.
 - [ ] **A8** Keep the research bundle outside the repository. The fresh secret is S5.1.
 - [ ] **A9** Count the deadline problems on a copy of the database, as 07 §23.4 sets out, delete the copy, and send the counts without names. The developer records them as the Stage 1 pass.
 - [x] **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F. (07 §64) (16 Nov 2026: 9A and 9B)
-- [ ] **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. (07 §64)
+- [ ] **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. (07 §64) *Pending (owner, 17 Nov 2026): no Windows PC for now; the test installer of pass 222 is ready, and P9.10 and P9.32 wait for this.*
 - [ ] **A12** Have a solicitor confirm the privacy notice's wording for each way, the position on iCloud Drive, and that the guide should ask for a business cloud account with a data-processing agreement. (07 §64)
 - [ ] **A13** An Apple Developer ID, before 9G. (07 §64)
 - [ ] **A14** A NAS to test on, before 9D is switched on: an x86-64 Synology "Plus" (DS224+ class), which can later run H6. (07 §64)
