@@ -14,6 +14,7 @@ import {
 } from '@main/records/compliance'
 import { notify } from '@main/access/notify'
 import { afterDeadlineClosed } from '@main/records/compliance/deadlines'
+import { deadlineHealth } from '@main/records/compliance/health'
 import { searchWords } from '@main/db/sql'
 import { DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import { addDays, daysBetween } from '@shared/domain/dates'
@@ -282,6 +283,83 @@ describe('deadlines worked out from a client’s facts', () => {
     expect(after.find((r) => r.id === rows[0].id)?.assignee_id).toBe(manager.id)
     expect(after.filter((r) => r.id !== rows[0].id).every((r) => r.assignee_id === partner.id)).toBe(true)
     expect(p.audit('deadlines.followAssignment').at(-1)!.summary).toBe('10 open deadlines went with the client to Pat Partner')
+  })
+})
+
+describe('one row per obligation when the rules key it to a register (P7.6)', () => {
+  let p: Practice
+  beforeEach(() => {
+    p = practice()
+  })
+
+  /** The workbook's row for a client, as the import stores it: no register (source ''), given to Sam; filed when `doneOn` is given. */
+  const imported = (clientId: number, kind: DeadlineKind, periodEnd: string, dueDate: string, extra: { taxYear?: string; doneOn?: string } = {}): number =>
+    Number(
+      p.db
+        .prepare(
+          `INSERT INTO deadlines (client_id, kind, period_end, tax_year, due_date, basis, rule, origin, status, assignee_id, done_on, done_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'From the workbook', 'workbook', 'imported', ?, ?, ?, ?, ?, ?)`
+        )
+        .run(clientId, kind, periodEnd, extra.taxYear ?? null, dueDate, extra.doneOn ? 'filed' : 'open', staff.id, extra.doneOn ?? null, extra.doneOn ? NOW.toISOString() : null, NOW.toISOString(), NOW.toISOString())
+        .lastInsertRowid
+    )
+  const rowsOf = (clientId: number, kind: DeadlineKind): Array<{ id: number; period_end: string; source: string; origin: string; status: string }> =>
+    p.db.prepare('SELECT id, period_end, source, origin, status FROM deadlines WHERE client_id = ? AND kind = ? ORDER BY period_end, id').all(clientId, kind) as Array<{
+      id: number
+      period_end: string
+      source: string
+      origin: string
+      status: string
+    }>
+  const NO_CHANGE = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0 }
+
+  it('takes the workbook’s payroll year end as the one PAYE scheme’s instead of adding a second row, says so, and a second run changes nothing', async () => {
+    const birch = await p.client('Birch Builders Ltd', { assignedToId: staff.id })
+    const row = imported(birch, 'payroll_year_end', '2027-04-05', '2027-04-19', { taxYear: '2026-27' })
+    // The scheme runs, so the rules give its payroll year end for 2026-27, due within the year, on the same tax year as the workbook's row.
+    const scheme = await p.ok('partner', 'clients.savePayrollScheme', { clientId: birch, values: { payeReference: '123/AB45678', status: 'running' } })
+    expect(rowsOf(birch, 'payroll_year_end')).toEqual([{ id: row, period_end: '2027-04-05', source: `payroll:${scheme.id}`, origin: 'imported', status: 'open' }])
+    const last = p.audit('deadlines.regenerate').at(-1)!
+    expect([last.client_id, last.summary]).toEqual([birch, 'Worked out Birch Builders Ltd’s deadlines again: linked 1 imported deadline to its PAYE scheme'])
+    expect((last.after as { linked: string[] }).linked).toEqual(['Payroll year end · Tax year 2026-27 · due 19 Apr 2027'])
+    // No two open rows for one obligation (H8, DC-12).
+    expect(deadlineHealth(p.db, NOW).checks.find((c) => c.id === 'H8')!.count).toBe(0)
+    const before = p.ipc.auditCount()
+    expect(regenerateDeadlines(p.db, birch, { actor: partner, now: NOW })).toEqual(NO_CHANGE)
+    expect(regenerateAllDeadlines(p.db, { actor: partner, now: NOW })).toEqual({ clients: 1, added: 0, removed: 0, updated: 0 })
+    expect(p.ipc.auditCount()).toBe(before)
+    expect(rowsOf(birch, 'payroll_year_end').map((r) => [r.id, r.source])).toEqual([[row, `payroll:${scheme.id}`]])
+  })
+
+  it('leaves the workbook’s row as it is with two PAYE schemes, since it could be either’s, and adds each scheme’s own', async () => {
+    const cedar = await p.client('Cedar Joinery Ltd', { assignedToId: staff.id })
+    // Saved dormant, so neither gives a deadline until both run.
+    const a = await p.ok('partner', 'clients.savePayrollScheme', { clientId: cedar, values: { payeReference: '123/AB45678', status: 'dormant' } })
+    const b = await p.ok('partner', 'clients.savePayrollScheme', { clientId: cedar, values: { payeReference: '475/ZZ12345', status: 'dormant' } })
+    const row = imported(cedar, 'payroll_year_end', '2027-04-05', '2027-04-19', { taxYear: '2026-27' })
+    expect(rowsOf(cedar, 'payroll_year_end')).toHaveLength(1)
+    p.db.prepare("UPDATE payroll_schemes SET status = 'running' WHERE client_id = ?").run(cedar)
+    expect(regenerateDeadlines(p.db, cedar, { actor: partner, now: NOW })).toMatchObject({ added: 2, updated: 0 })
+    expect(rowsOf(cedar, 'payroll_year_end')).toEqual([
+      { id: row, period_end: '2027-04-05', source: '', origin: 'imported', status: 'open' },
+      { id: expect.any(Number), period_end: '2027-04-05', source: `payroll:${a.id}`, origin: 'generated', status: 'open' },
+      { id: expect.any(Number), period_end: '2027-04-05', source: `payroll:${b.id}`, origin: 'generated', status: 'open' }
+    ])
+    expect((p.audit('deadlines.regenerate').at(-1)!.after as { linked?: string[] }).linked).toBeUndefined()
+    expect(regenerateDeadlines(p.db, cedar, { actor: partner, now: NOW })).toEqual(NO_CHANGE)
+  })
+
+  it('takes a filed imported re-declaration as the one pension’s, with no open row beside it, and puts the next one on the list', async () => {
+    const elm = await p.client('Elm Bakers Ltd', { assignedToId: staff.id })
+    const row = imported(elm, 'pension_redeclaration', '2026-10-01', '2027-02-28', { doneOn: '2026-10-15' })
+    const pension = await p.ok('partner', 'clients.savePension', { clientId: elm, values: { provider: 'NEST', dutiesStartDate: '2017-10-01' } })
+    // The re-enrolment of 1 Oct 2026 is the workbook's filed row; the next, three years on, follows it (rule (c)).
+    expect(rowsOf(elm, 'pension_redeclaration')).toEqual([
+      { id: row, period_end: '2026-10-01', source: `pension:${pension.id}`, origin: 'imported', status: 'filed' },
+      { id: expect.any(Number), period_end: '2029-10-01', source: `pension:${pension.id}`, origin: 'generated', status: 'open' }
+    ])
+    expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Elm Bakers Ltd’s deadlines again: linked 1 imported deadline to its pension, added 1')
+    expect(regenerateDeadlines(p.db, elm, { actor: partner, now: NOW })).toEqual(NO_CHANGE)
   })
 })
 
