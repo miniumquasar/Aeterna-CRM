@@ -251,6 +251,87 @@ describe('the VAT stagger, settled by the client’s own VAT period ends', () =>
 })
 
 /**
+ * P7.9 (C6.9; 07 §24 item 9; DC-14): a period end worked back from a due date
+ * snaps to the client's stagger (VAT) or year end (accounts), so a due date
+ * after the 7th no longer gives a period a month late; with no stagger, or
+ * none of its period ends fitting, the row is raised and nothing is guessed.
+ */
+describe('period ends worked back from a due date', () => {
+  const day = (iso: string | null): Date | null => (iso ? new Date(`${iso}T00:00:00.000Z`) : null)
+  let files = 0
+  interface Setup {
+    /** Rowan Fields' (C0006) VAT rows, replacing the fixture's: STAGGER, PERIOD_END and DUE_DATE. */
+    rowanVat?: Array<[stagger: string | null, periodEnd: string | null, dueDate: string]>
+    /** Rowan Fields' YEAR_END on the Clients sheet. */
+    rowanYearEnd?: string
+    /** Hazel & Sons' (C0007) YEAR_END on the Clients sheet. */
+    hazelYearEnd?: string
+    /** Calendar rows with no PERIOD: client, obligation and due date. */
+    calendar?: Array<[clientKey: string, obligation: string, due: string]>
+  }
+  async function extract(e: Setup) {
+    const sheets = fixtureSheets().map((s) => {
+      if (s.name === 'Clients') return { ...s, rows: s.rows.map((r) => (r[0] === 'C0006' && e.rowanYearEnd ? r.map((c, i) => (i === 6 ? (e.rowanYearEnd ?? c) : c)) : r[0] === 'C0007' && e.hazelYearEnd ? r.map((c, i) => (i === 6 ? (e.hazelYearEnd ?? c) : c)) : r)) }
+      if (s.name === 'VAT' && e.rowanVat) return { ...s, rows: [...s.rows.filter((r) => r[1] !== 'C0006'), ...e.rowanVat.map(([stagger, end, due], i) => [`VAT-R${i}`, 'C0006', null, 'Standard', stagger, 'N', day(end), day(due), null, 'HMRC', null])] }
+      if (s.name === 'Deadline_Calendar') return { ...s, rows: [...s.rows, ...(e.calendar ?? []).map(([client, obligation, due], i) => [`DL-W${i}`, client, obligation, null, day(due), null, null, 'HMRC', null])] }
+      return s
+    })
+    files += 1
+    const bundle = await masterWorkbook.extract(await fixtureFile(`worked-back-${files}.xlsx`, sheets), { today: TODAY })
+    return { bundle, period: (key: string) => bundle.periods.find((p) => p.key === key), finding: (id: string) => bundle.findings.find((f) => f.source.id === id && f.kind === 'missing_input') }
+  }
+
+  it('snaps a VAT period end to the stagger: stagger 1, due 10 Nov, gives 30 Sep, not 31 Oct', async () => {
+    const { period, finding } = await extract({ rowanVat: [['Stagger 1', null, '2026-11-10']] })
+    expect(period('VAT-R0')).toMatchObject({ kind: 'vat_return', clientKey: 'C0006', periodEnd: '2026-09-30', sourceDueDate: '2026-11-10', notes: 'Period end worked back from the due date 2026-11-10 (stagger 1 (Mar, Jun, Sep, Dec))' })
+    expect(finding('VAT-R0')).toBeUndefined()
+    // A due date on or before the 7th still gives the quarter before it.
+    expect((await extract({ rowanVat: [['Stagger 1', null, '2026-11-03']] })).period('VAT-R0')?.periodEnd).toBe('2026-09-30')
+    // Stagger 2's quarter ending 31 Oct is the nearest that fits a due date of 10 Nov.
+    expect((await extract({ rowanVat: [['Stagger 2', null, '2026-11-10']] })).period('VAT-R0')?.periodEnd).toBe('2026-10-31')
+  })
+
+  it('snaps a monthly period end to the month whose return the due date is for', async () => {
+    expect((await extract({ rowanVat: [['Monthly', null, '2026-11-10']] })).period('VAT-R0')?.periodEnd).toBe('2026-09-30')
+    expect((await extract({ rowanVat: [['Monthly', null, '2026-12-07']] })).period('VAT-R0')?.periodEnd).toBe('2026-10-31')
+  })
+
+  it('snaps an annual period end to the year end’s month', async () => {
+    const { period } = await extract({ rowanVat: [['Annual', null, '2026-06-03']], rowanYearEnd: '31/03/2026' })
+    expect(period('VAT-R0')?.periodEnd).toBe('2026-03-31')
+  })
+
+  it('with no stagger, or none of its period ends fitting, raises a finding and imports nothing', async () => {
+    const none = await extract({ rowanVat: [['TBC', null, '2026-11-10']] })
+    expect(none.period('VAT-R0')).toBeUndefined()
+    expect(none.finding('VAT-R0')).toMatchObject({ severity: 'warning', clientKey: 'C0006', field: 'PERIOD_END', title: 'VAT row with a due date (10 Nov 2026) but no period end, and no VAT stagger to work it out from, so it was not imported' })
+    const misfit = await extract({ rowanVat: [['Stagger 3', null, '2026-11-10']] })
+    expect(misfit.period('VAT-R0')).toBeUndefined()
+    expect(misfit.finding('VAT-R0')?.title).toBe('VAT row with a due date (10 Nov 2026) but no period end, and no stagger 3 (May, Aug, Nov, Feb) period end fits it, so it was not imported')
+    const annual = await extract({ rowanVat: [['Annual', null, '2026-06-03']] })
+    expect(annual.period('VAT-R0')).toBeUndefined()
+    expect(annual.finding('VAT-R0')?.title).toContain('and no year end for its annual VAT period')
+  })
+
+  it('snaps a calendar VAT return with no period to the stagger, and raises one with no stagger', async () => {
+    // Alder (C0001) is on stagger 1; Rowan's (C0006) "TBC" gives none.
+    const { period, finding } = await extract({ rowanVat: [['TBC', null, '2026-11-10']], calendar: [['C0001', 'VAT return', '2027-02-10'], ['C0006', 'VAT return', '2027-02-10']] })
+    expect(period('DL-W0')).toMatchObject({ kind: 'vat_return', clientKey: 'C0001', periodEnd: '2026-12-31', sourceDueDate: '2027-02-10' })
+    expect(period('DL-W1')).toBeUndefined()
+    expect(finding('DL-W1')).toMatchObject({ field: 'PERIOD', title: 'Calendar VAT return due 10 Feb 2027 with no period, and no VAT stagger to work it out from, so it was not imported' })
+  })
+
+  it('works an accounts period end back keeping the month end, and snaps it to the year end', async () => {
+    // Hazel & Sons (C0007) has no year end: due 30 Sep gives 31 Dec, not 30 Dec.
+    expect((await extract({ calendar: [['C0007', 'Annual accounts', '2026-09-30']] })).period('DL-W0')).toMatchObject({ kind: 'accounts', periodEnd: '2025-12-31' })
+    // With a year end of 31 Dec, a due date a day out still gives the year end.
+    expect((await extract({ hazelYearEnd: '31/12/2025', calendar: [['C0007', 'Annual accounts', '2026-10-01']] })).period('DL-W0')?.periodEnd).toBe('2025-12-31')
+    // A 28 Feb year end lands on 29 Feb in a leap year.
+    expect((await extract({ hazelYearEnd: '28/02/2025', calendar: [['C0007', 'Annual accounts', '2028-11-28']] })).period('DL-W0')?.periodEnd).toBe('2028-02-29')
+  })
+})
+
+/**
  * P7.3 (C6.3; 07 §24 item 3, §23.2 DC-3, §23.4 H2 and H2b): the VAT service is
  * switched on from the workbook's evidence (a VAT number, a VAT period ending
  * in the last 15 months, an open VAT return on the calendar) unless SVC_VAT
