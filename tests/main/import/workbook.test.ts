@@ -116,6 +116,42 @@ describe('the adapter', () => {
 })
 
 /**
+ * P7.11 (C6.11; 07 §24 item 3, DC-16): a PAYE scheme with employees in its
+ * latest year counts as running whatever its RTI status; one with none and a
+ * blank status stays unknown.
+ */
+describe('a PAYE scheme with employees counts as running', () => {
+  const payRow = (id: string, client: string, year: string, ref: string, employees: number | null, rti: string | null): Array<string | number | null> => [id, client, year, ref, null, employees, 0, null, null, 'Monthly', rti, 'HMRC', null]
+  const schemesOf = async (rows: Array<Array<string | number | null>>) => {
+    const sheets = withRows('Payroll_PAYE', (all) => [...all, ...rows])
+    const bundle = await masterWorkbook.extract(await fixtureFile('master.xlsx', sheets), { today: TODAY })
+    return bundle
+  }
+
+  it('a blank RTI status with employees in the latest year gives running, with an info finding', async () => {
+    const bundle = await schemesOf([payRow('PAY-0100', 'C0005', '2025-26', '120/BL00001', null, null), payRow('PAY-0101', 'C0005', '2026-27', '120/BL00001', 3, null)])
+    expect(bundle.payrollSchemes.find((s) => s.payeRef === '120/BL00001')?.status).toBe('running')
+    expect(bundle.findings).toContainEqual(expect.objectContaining({ kind: 'scheme_running_from_employees', severity: 'info', clientKey: 'C0005' }))
+  })
+
+  it('a stated non-running status gives way to employees in the latest year', async () => {
+    const bundle = await schemesOf([payRow('PAY-0100', 'C0005', '2026-27', '120/BL00002', 4, 'Dormant')])
+    expect(bundle.payrollSchemes.find((s) => s.payeRef === '120/BL00002')?.status).toBe('running')
+  })
+
+  it('only the latest year counts: employees in an earlier year alone leave a blank status unknown', async () => {
+    const bundle = await schemesOf([payRow('PAY-0100', 'C0005', '2025-26', '120/BL00003', 5, null), payRow('PAY-0101', 'C0005', '2026-27', '120/BL00003', 0, null)])
+    expect(bundle.payrollSchemes.find((s) => s.payeRef === '120/BL00003')?.status).toBe('unknown')
+  })
+
+  it('a scheme with no employees and a blank status stays unknown, with no finding', async () => {
+    const bundle = await schemesOf([payRow('PAY-0100', 'C0005', '2026-27', '120/BL00004', null, null)])
+    expect(bundle.payrollSchemes.find((s) => s.payeRef === '120/BL00004')?.status).toBe('unknown')
+    expect(bundle.findings.some((f) => f.kind === 'scheme_running_from_employees')).toBe(false)
+  })
+})
+
+/**
  * P7.5 (C6.5; 07 §24 item 5, DC-11): an open Corporation Tax payment or
  * re-declaration row on the calendar is left to the app's rules only when
  * they make the same key (the service running, the year end or duties start
