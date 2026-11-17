@@ -268,7 +268,10 @@ the foundation settled while it was being built.
   reads the other domain's tables; the last made-up-to date the rules take is the later of the
   supplied `csMadeUpTo` and the period end of the client's latest confirmation statement marked
   filed (`deadlines.markFiled`'s `madeUpTo`, C15.5c), then the workbook's, by
-  `confirmationMadeUpTo()`, while `supplied` keeps Companies House's own for the health check;
+  `confirmationMadeUpTo()`, while `supplied` keeps Companies House's own for the health check; the
+  client's VAT number and whether a VAT return is on file, open or filed (`vatNumber`, `hasVatHistory`,
+  each given only when present), are record facts no source may supply, and with no running VAT service
+  they give the plan problem `VAT_EVIDENCE_WITHOUT_SERVICE` (C6.4, DC-3);
   `registerDeadlineLinkSource({ id, count(db, deadlineIds), describe(n) })` lets another domain say
   which deadlines its records link to (work registers `tasks.deadline_id` from `ipc/work.ts`), so a
   linked row counts as touched and is retired, never deleted, when the rules stop giving it, its
