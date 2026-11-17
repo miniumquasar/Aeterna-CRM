@@ -12,8 +12,8 @@
  *                                    (cs_last_made_up_to), when it isn't after `today`
  *         chAccountsNextDue          the next accounts due date (accounts_next_due), the accounts' cross-check
  *         chAccountingReferenceDate  the accounting reference date, from the profile kept: the year end
- *                                    Companies House holds, which the rules fall back to for a company
- *                                    with none on its record (C6.8a)
+ *                                    Companies House holds, which the rules use for a company with none
+ *                                    on its record (yearEndInUse(), C6.8a)
  *       Each only while the data is fresh on `today` (companiesHouseFresh(): checked, as a London
  *       day, fewer than 30 days before it), as the rules ask; a client with nothing fresh is left out.
  *
@@ -36,11 +36,13 @@ import type { Db } from '../../db/connection'
 import type { DeadlineFactSource, SuppliedDeadlineFacts } from '../../records/compliance'
 import { parseProfile } from './client'
 
-/** What Companies House supplies for a client: the facts the rules take, and the accounting reference date. */
-export interface CompaniesHouseDeadlineFacts extends SuppliedDeadlineFacts {
-  /** The accounting reference date, a day and month as a year end is held (31 March: `{ month: 3, day: 31 }`). */
-  chAccountingReferenceDate?: { month: number; day: number }
-}
+/**
+ * What Companies House supplies for a client: `csMadeUpTo`,
+ * `chAccountsNextDue` and `chAccountingReferenceDate` (a day and month as a
+ * year end is held, 31 March: `{ month: 3, day: 31 }`), all facts the rules
+ * take (DeadlineFacts).
+ */
+export type CompaniesHouseDeadlineFacts = Pick<SuppliedDeadlineFacts, 'csMadeUpTo' | 'chAccountsNextDue' | 'chAccountingReferenceDate'>
 
 /** The parts of a ch_company_state row the facts come from. */
 interface StateRow {

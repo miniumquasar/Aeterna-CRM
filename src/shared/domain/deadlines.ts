@@ -33,6 +33,8 @@
  *   hmrcOutsideService(facts)                   HMRC's VAT periods the VAT service's dates refuse, each marked before or after it
  *   inferVatCadence(obligations)                the VAT periods HMRC's obligations show: a stagger, monthly, annual,
  *                                               irregular, or null when they can't tell
+ *   yearEndInUse(facts)                         the year end the rules use: the record's, or for a client on the Companies House
+ *                                               register with none, the accounting reference date; with the services it unblocks
  *   deadlinePlanProblems(facts)                 what's missing before a service's deadlines can be worked out, and VAT
  *                                               evidence (a VAT number or VAT history) with no VAT service
  *   filingOpensOn(kind, periodEnd)              the first day it can be filed: the day after the period ends for accounts,
@@ -40,7 +42,7 @@
  *   earlyFiling(kind, periodEnd, filedOn, today) why it can't be filed on that day yet, or null (the filing guard)
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
-import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, parseCivilDate, startOfMonth, type CivilDate } from './dates'
+import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, MONTHS_LONG, parseCivilDate, startOfMonth, type CivilDate } from './dates'
 
 /**
  * Bumped whenever a rule changes, and stored with each deadline it made.
@@ -49,7 +51,10 @@ import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, 
  * 2026.12: HMRC's VAT periods (`vat.hmrc`) up to HMRC's horizon, and the
  * rules' projection beyond it (07 §27.1, P8.54). Income Tax's quarter slots
  * (`mtd.hmrc`) and MTD tax return (`sa.hmrc`) joined it (P8.80); they change
- * no rule-made row of a client HMRC doesn't feed for Income Tax.
+ * no rule-made row of a client HMRC doesn't feed for Income Tax. Companies
+ * House's accounting reference date as the year end of a client on the
+ * register with none on its record (C6.8a) changes no row a recorded year
+ * end made, so it needs no bump.
  */
 export const DEADLINE_RULES_VERSION = '2026.12'
 
@@ -407,6 +412,13 @@ export interface DeadlineFacts {
    */
   chAccountsNextDue?: CivilDate | null
   /**
+   * Companies House's accounting reference date (a day and month, as a year
+   * end is held), given only while its data is fresh. The year end for a
+   * client on the register whose record has none (`yearEndInUse()`, 07 §24
+   * item 8, C6.8a); a recorded year end always wins.
+   */
+  chAccountingReferenceDate?: { month: number; day: number } | null
+  /**
    * What HMRC returned for the client, per service (07 §27.1, "What the
    * engine is given"): facts only, with no timestamps and no period keys, so
    * the same answer from HMRC always gives the same deadlines. Left out or
@@ -559,6 +571,51 @@ const yearOf = (date: CivilDate): number => Number(date.slice(0, 4))
 const AT_COMPANIES_HOUSE = (f: DeadlineFacts): boolean => f.type === 'company' || f.type === 'llp' || (f.type === 'charity' && !!f.companyNumber)
 
 const PAYS_CORPORATION_TAX = (f: DeadlineFacts): boolean => f.type === 'company' || f.type === 'charity'
+
+/** The year end the rules use, where it came from, and the running services it lets them work out. */
+export interface YearEndInUse {
+  yearEnd: { month: number; day: number }
+  from: 'record' | 'companies_house'
+  /** The running services that need a year end: accounts, Corporation Tax, and VAT on the annual stagger. */
+  unblocks: string[]
+}
+
+/** A day and month a year end can be (29 February allowed). */
+const isYearEnd = (v: { month: number; day: number } | null | undefined): v is { month: number; day: number } =>
+  !!v && Number.isInteger(v.month) && Number.isInteger(v.day) && v.month >= 1 && v.month <= 12 && v.day >= 1 && v.day <= (v.month === 2 ? 29 : daysInMonth(2001, v.month))
+
+/**
+ * The year end the rules use (07 §24 item 8, DC-13): the one on the client's
+ * record, which always wins; otherwise, for a client on the Companies House
+ * register (a company, an LLP or a charitable company), the accounting
+ * reference date Companies House holds (C6.8a). Null when there is neither,
+ * and the "cannot work out" notes stand. `unblocks` names the running
+ * services that need it.
+ */
+export function yearEndInUse(f: DeadlineFacts): YearEndInUse | null {
+  const ard = f.chAccountingReferenceDate
+  const yearEnd = f.yearEnd ?? (AT_COMPANIES_HOUSE(f) && isYearEnd(ard) ? { month: ard.month, day: ard.day } : null)
+  if (!yearEnd) return null
+  const unblocks: string[] = []
+  if (serviceOf(f, 'accounts') && (AT_COMPANIES_HOUSE(f) || f.type === 'charity')) unblocks.push('accounts')
+  if (serviceOf(f, 'ct600') && PAYS_CORPORATION_TAX(f)) unblocks.push('ct600')
+  if (serviceOf(f, 'vat') && f.vatStagger === 'annual') unblocks.push('vat')
+  return { yearEnd, from: f.yearEnd ? 'record' : 'companies_house', unblocks }
+}
+
+/** The facts with the year end the rules use in place (yearEndInUse()). */
+function withYearEndInUse(f: DeadlineFacts): DeadlineFacts {
+  if (f.yearEnd) return f
+  const inUse = yearEndInUse(f)
+  return inUse ? { ...f, yearEnd: inUse.yearEnd } : f
+}
+
+/** What a deadline worked out from Companies House's accounting reference date says, after its basis. */
+const fromReferenceDate = (y: { month: number; day: number }): string =>
+  `; the year end is Companies House’s accounting reference date (${y.day} ${MONTHS_LONG[y.month - 1]}), as the client’s record has none: add the year end to the record`
+
+/** The rules whose deadlines follow the year end. */
+const FOLLOWS_YEAR_END = (o: DeadlineOccurrence): boolean => o.kind === 'accounts' || o.kind === 'ct600' || o.kind === 'ct_payment' || o.rule.startsWith('vat.annual.')
 
 type Service = DeadlineFacts['services'][number]
 
@@ -962,7 +1019,8 @@ export function itsaFeedObligations(feed: HmrcItsaFeed, kind: 'mtd_update' | 'se
  * sentence that explains it. Pure: the same facts always give the same
  * deadlines.
  */
-export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): DeadlineOccurrence[] {
+export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): DeadlineOccurrence[] {
+  const f = withYearEndInUse(given)
   const out: DeadlineOccurrence[] = []
   const push = (o: DeadlineOccurrence, service: Service | null): void => {
     if (withinService(service, o.periodEnd, o.dueDate)) out.push(o)
@@ -1356,6 +1414,10 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
     }
   }
 
+  if (!given.yearEnd && f.yearEnd) {
+    const note = fromReferenceDate(f.yearEnd)
+    for (const o of out) if (FOLLOWS_YEAR_END(o)) o.basis += note
+  }
   return out.sort((a, b) => compareDates(a.dueDate, b.dueDate) || a.kind.localeCompare(b.kind) || a.source.localeCompare(b.source))
 }
 
@@ -1375,7 +1437,8 @@ const HAS_VAT_EVIDENCE = (f: DeadlineFacts): boolean => !!f.vatNumber?.trim() ||
  * start date, or a service that doesn't fit the type of client; and VAT
  * evidence with no VAT service, which gives no VAT return at all.
  */
-export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
+export function deadlinePlanProblems(given: DeadlineFacts): PlanProblem[] {
+  const f = withYearEndInUse(given)
   const out: PlanProblem[] = []
   const has = (key: string): boolean => serviceOf(f, key) !== null
   if (has('accounts')) {
