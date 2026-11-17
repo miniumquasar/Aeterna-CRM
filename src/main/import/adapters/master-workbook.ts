@@ -20,7 +20,7 @@ import { parseVatStagger, type VatStaggerReading } from '@shared/domain/vat-stag
 import { compactReference } from '@shared/domain/references'
 import { nameKey } from '../../records/clients'
 import type { AdapterContext, CanonicalBundle, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
-import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yesNo, type CellValue, type Checked } from '../core/normalise'
+import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yearEnd, yesNo, type CellValue, type Checked } from '../core/normalise'
 import { rulesWontMake } from '../core/project'
 import { readSheet, readWorkbook, type SheetData, type SheetRecord } from '../core/xlsx'
 import * as V from './master-workbook.vocab'
@@ -239,6 +239,12 @@ export const masterWorkbook: ImportAdapter = {
       if (d.problem) finding('invalid_date', 'warning', source, clientKey, `${field}: ${d.problem}`, 'Correct the date in the workbook and import again.', field)
       return d.value
     }
+    /** A year end, which may be written without a year ("31 March", "31/03"; DC-13). */
+    const yearEndOf = (raw: CellValue, source: SourceRef, clientKey: string | null, field: string): CivilDate | null => {
+      const d = yearEnd(raw, ctx.today)
+      if (d.problem) finding('invalid_date', 'warning', source, clientKey, `${field}: ${d.problem}`, 'Correct the year end in the workbook and import again.', field)
+      return d.value
+    }
     /** A failing reference is kept as entered and flagged by the projection; here only the note is counted. */
     const checkedRef = (c: Checked, source: SourceRef, clientKey: string | null, field: string, what: string): string | null => {
       if (c && c.verdict === 'invalid') finding('invalid_identifier', 'error', source, clientKey, `${what} doesn’t pass its check`, c.note, field)
@@ -317,7 +323,7 @@ export const masterWorkbook: ImportAdapter = {
         code: text(v.REF_CODE),
         companyNumber: checkedRef(crn, source, key, 'CRN', 'The company number'),
         incorporated: date(v.INCORPORATION_DATE, source, key, 'INCORPORATION_DATE'),
-        yearEnd: date(v.YEAR_END, source, key, 'YEAR_END'),
+        yearEnd: yearEndOf(v.YEAR_END, source, key, 'YEAR_END'),
         companyStatus,
         status: status ?? 'review_required',
         utr: null,
@@ -489,14 +495,19 @@ export const masterWorkbook: ImportAdapter = {
       const clientKey = clientOf(rec, source)
       if (!clientKey) continue
       const client = clients.get(clientKey)!
-      const ye = date(v.YEAR_END, source, clientKey, 'YEAR_END')
+      // A year end without a year still tells the client's year end, but an accounts period needs its year.
+      const ye = isoDate(v.YEAR_END).problem ? null : date(v.YEAR_END, source, clientKey, 'YEAR_END')
+      const dayAndMonth = ye ? null : yearEndOf(v.YEAR_END, source, clientKey, 'YEAR_END')
       const due = date(v.NEXT_ACCOUNTS_DUE, source, clientKey, 'NEXT_ACCOUNTS_DUE')
       const last = date(v.LAST_ACCOUNTS_MADE_UP_TO, source, clientKey, 'LAST_ACCOUNTS_MADE_UP_TO')
       const filed = date(v.FILED_DATE, source, clientKey, 'FILED_DATE')
       const statusRaw = lc(v.STATUS)
       const notes = cleanNote(v.NOTES)
       if (!ye) {
-        if (due) finding('missing_input', 'warning', source, clientKey, 'Accounts row with a due date but no year end, so it was not imported', 'Add the year end the accounts are for.', 'YEAR_END')
+        if (dayAndMonth) {
+          if (!client.yearEnd) client.yearEnd = dayAndMonth
+          if (due) finding('missing_input', 'warning', source, clientKey, 'Accounts row with a year end but no year, so the period was not imported', 'Add the year to the year end the accounts are for.', 'YEAR_END')
+        } else if (due) finding('missing_input', 'warning', source, clientKey, 'Accounts row with a due date but no year end, so it was not imported', 'Add the year end the accounts are for.', 'YEAR_END')
         continue
       }
       if (!client.yearEnd || ye > client.yearEnd) client.yearEnd = ye

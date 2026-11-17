@@ -79,6 +79,36 @@ export function isoDate(raw: CellValue): Normalised<CivilDate> {
   return bad(`not a date: ${s}`)
 }
 
+/**
+ * A year end (DC-13, C6.8). A full date is read as `isoDate` reads it. A day
+ * and month alone ("31 March", "31 Mar", "31/03") is a year end too: only its
+ * day and month are kept by the projection, so it is given the latest year in
+ * which that day falls on or before `today` (a leap year for 29 February), the
+ * client's current accounting reference date. An impossible day ("31/04",
+ * "30 February") is a problem, not a guess.
+ */
+export function yearEnd(raw: CellValue, today: CivilDate): Normalised<CivilDate> {
+  if (typeof raw !== 'string') return isoDate(raw)
+  const s = raw.trim()
+  let day: number | null = null
+  let month: number | null = null
+  let m = /^(\d{1,2})[/.-](\d{1,2})$/.exec(s)
+  if (m) {
+    day = Number(m[1])
+    month = Number(m[2])
+  } else if ((m = /^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?$/.exec(s))) {
+    day = Number(m[1])
+    month = MONTHS[m[2].slice(0, 3).toLowerCase()] ?? null
+    if (month === null) return bad(`not a year end: ${s}`)
+  }
+  if (day === null || month === null) return isoDate(raw)
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(2000, month)) return bad(`impossible year end: ${s}`)
+  const [ty, tm, td] = today.split('-').map(Number)
+  let year = month > tm || (month === tm && day > td) ? ty - 1 : ty
+  while (day > daysInMonth(year, month)) year -= 1
+  return ok(civilDate(year, month, day))
+}
+
 export function int(raw: CellValue): number | null {
   if (raw === null || raw === '' || raw instanceof Date || typeof raw === 'boolean') return null
   const n = typeof raw === 'number' ? raw : Number(String(raw).replace(/[,\s]/g, ''))

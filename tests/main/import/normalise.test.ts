@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yesNo } from '@main/import/core/normalise'
+import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yearEnd, yesNo } from '@main/import/core/normalise'
 import { makeUtr, makeVat } from '../../fixtures/workbook'
 
 describe('references, through the shared checks', () => {
@@ -49,6 +49,22 @@ describe('cells', () => {
     expect(isoDate('31/02/2026').problem).toMatch(/impossible/)
     expect(isoDate('soon').problem).toMatch(/not a date/)
     expect(isoDate(null)).toEqual({ value: null, problem: null })
+  })
+  it('reads a year end written without a year as the latest one on or before today (DC-13)', () => {
+    expect(yearEnd('31 March', '2026-11-17')).toEqual({ value: '2026-03-31', problem: null })
+    expect(yearEnd('31/03', '2026-11-17')).toEqual({ value: '2026-03-31', problem: null })
+    expect(yearEnd('31 Dec', '2026-11-17').value).toBe('2025-12-31')
+    expect(yearEnd('17/11', '2026-11-17').value).toBe('2026-11-17')
+    expect(yearEnd('29 February', '2026-11-17').value).toBe('2024-02-29')
+  })
+  it('reads a year end written in full as before, and refuses an impossible day', () => {
+    expect(yearEnd('31/03/2025', '2026-11-17').value).toBe('2025-03-31')
+    expect(yearEnd('30 Sep 2026', '2026-11-17').value).toBe('2026-09-30')
+    expect(yearEnd(new Date(Date.UTC(2026, 2, 31)), '2026-11-17').value).toBe('2026-03-31')
+    expect(yearEnd('31/04', '2026-11-17').problem).toMatch(/impossible year end/)
+    expect(yearEnd('30 February', '2026-11-17').problem).toMatch(/impossible year end/)
+    expect(yearEnd('31 Smarch', '2026-11-17').problem).toMatch(/not a year end/)
+    expect(yearEnd(null, '2026-11-17')).toEqual({ value: null, problem: null })
   })
   it('restores the leading zero a spreadsheet strips from a phone number, and keeps a second number', () => {
     const p = phoneUk(7700900123)
