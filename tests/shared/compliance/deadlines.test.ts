@@ -32,6 +32,7 @@ import {
   taxYearStart,
   vatAnnualReturnDue,
   vatReturnDue,
+  yearEndInUse,
   HMRC_FEED_STATES,
   VAT_EVIDENCE_WITHOUT_SERVICE,
   inferVatCadence,
@@ -334,6 +335,46 @@ describe('deadlines from a client’s facts', () => {
     // Corporation Tax is not checked against it.
     const ct = deadlineOccurrences(facts({ yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', chAccountsNextDue: '2027-01-31', services: [service('ct600')] }), RANGE)
     expect(ct.every((o) => !o.basis.includes('Companies House has them'))).toBe(true)
+  })
+
+  it('uses Companies House’s accounting reference date when a company has no year end, and a recorded year end always wins (C6.8a)', () => {
+    const ard = { month: 3, day: 31 }
+    const services = [service('accounts'), service('ct600'), service('vat')]
+    const fallback = facts({ incorporationDate: '2014-06-02', vatStagger: 'annual', chAccountingReferenceDate: ard, services })
+    const list = deadlineOccurrences(fallback, RANGE)
+    // Accounts and Corporation Tax as if the record said 31 March, each saying where the year end came from.
+    const recorded = deadlineOccurrences({ ...fallback, yearEnd: ard }, RANGE)
+    expect(list.map((o) => [o.kind, o.periodEnd, o.dueDate, o.rule])).toEqual(recorded.map((o) => [o.kind, o.periodEnd, o.dueDate, o.rule]))
+    expect(pick(list, 'accounts').map((o) => [o.periodEnd, o.dueDate])).toEqual([
+      ['2026-03-31', '2026-12-31'],
+      ['2027-03-31', '2027-12-31']
+    ])
+    expect(pick(list, 'ct600').map((o) => o.dueDate)).toEqual(['2027-03-31', '2028-03-31'])
+    expect(pick(list, 'ct_payment').map((o) => o.dueDate)).toEqual(['2027-01-01', '2028-01-01'])
+    const note = '; the year end is Companies House’s accounting reference date (31 March), as the client’s record has none: add the year end to the record'
+    expect(pick(list, 'accounts')[0].basis).toBe(`Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)${note}`)
+    expect(list.every((o) => o.basis.endsWith(note))).toBe(true)
+    expect(recorded.every((o) => !o.basis.includes('accounting reference date'))).toBe(true)
+    // No "cannot work out" note, and the finding names the services it unblocks.
+    expect(deadlinePlanProblems(fallback)).toEqual([])
+    expect(yearEndInUse(fallback)).toEqual({ yearEnd: ard, from: 'companies_house', unblocks: ['accounts', 'ct600', 'vat'] })
+    // A recorded year end always wins over the accounting reference date.
+    const both = facts({ yearEnd: { month: 12, day: 31 }, chAccountingReferenceDate: ard, services: [service('accounts')] })
+    expect(pick(deadlineOccurrences(both, RANGE), 'accounts').map((o) => o.periodEnd)).toEqual(['2026-12-31', '2027-12-31'])
+    expect(yearEndInUse(both)).toEqual({ yearEnd: { month: 12, day: 31 }, from: 'record', unblocks: ['accounts'] })
+    // Neither: nothing is made, and the "cannot work out" notes stand.
+    const neither = facts({ incorporationDate: '2014-06-02', services: [service('accounts'), service('ct600')] })
+    expect(deadlineOccurrences(neither, RANGE)).toEqual([])
+    expect(yearEndInUse(neither)).toBeNull()
+    expect(deadlinePlanProblems(neither).map((p) => [p.service, p.need])).toEqual([
+      ['accounts', 'Add the year end to the client’s record to work out the accounts deadline.'],
+      ['ct600', 'Add the year end to the client’s record to work out the Corporation Tax deadlines.']
+    ])
+    // Only a client on the register takes it, and only a day the month has.
+    const person = facts({ type: 'sole_trader', chAccountingReferenceDate: ard, services: [service('accounts')] })
+    expect(yearEndInUse(person)).toBeNull()
+    expect(yearEndInUse(facts({ chAccountingReferenceDate: { month: 4, day: 31 }, services: [service('accounts')] }))).toBeNull()
+    expect(deadlinePlanProblems(facts({ chAccountingReferenceDate: { month: 4, day: 31 }, services: [service('accounts')] })).map((p) => p.service)).toEqual(['accounts'])
   })
 
   it('gives VAT returns by stagger, monthly and annual', () => {
