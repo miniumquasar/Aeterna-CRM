@@ -794,6 +794,24 @@ export const masterWorkbook: ImportAdapter = {
       c.payeRef ??= payeValue
       if (aoValue) c.accountsOfficeRef ??= aoValue
     }
+    // A scheme with employees in its latest year is running, whatever its RTI
+    // status says (C6.11, DC-16): a blank status would otherwise leave it
+    // unknown, which gives no payroll year end or CIS.
+    for (const scheme of schemes.values()) {
+      const latest = scheme.years.reduce<CanonicalPayrollScheme['years'][number] | null>((a, y) => (!a || y.taxYear > a.taxYear ? y : a), null)
+      if (!latest || !latest.employees || latest.employees <= 0 || scheme.status === 'running') continue
+      const was = scheme.status
+      scheme.status = 'running'
+      finding(
+        'scheme_running_from_employees',
+        'info',
+        scheme.source,
+        scheme.clientKey,
+        `PAYE scheme ${scheme.payeRef} counted as running: ${latest.employees} employees in ${latest.taxYear}`,
+        was === 'unknown' ? 'The RTI status was blank or not recognised.' : `The RTI status said ${was.replace(/_/g, ' ')}; check it with the client.`,
+        'EMPLOYEES'
+      )
+    }
     bundle.payrollSchemes = [...schemes.values()]
 
     // ── Auto-enrolment ──────────────────────────────────────────────────────
