@@ -27,6 +27,28 @@ export interface AuthStatus {
   actor: Actor | null
   /** The practice's name from Settings → Firm, or null before setup. */
   firmName: string | null
+  /**
+   * Set only while the practice's data is closed on this PC after the last
+   * sign-out (07 §53.10): the sign-in screen then shows one quiet line under
+   * the form. Absent while the data is open (the few seconds after a sign-out,
+   * or with `keep-open`), and the screen is today's.
+   */
+  practiceData?: PracticeDataStatus
+}
+
+/**
+ * The practice's data while it is closed (07 §53.5, §53.10). "Closed", never
+ * "locked": the PC still holds the key until stage 2 (OD-94). The main process
+ * judges the backup when it answers; the screen only words what it is given.
+ */
+export interface PracticeDataStatus {
+  /**
+   * 'off' while automatic backups are turned off; 'overdue' when the
+   * automatic backup is over a day late; otherwise 'on'.
+   */
+  automaticBackup: 'on' | 'off' | 'overdue'
+  /** When the last automatic backup was made (ISO 8601 UTC), or null before the first. */
+  lastAutomaticBackupAt: string | null
 }
 
 export interface SignInInput {
