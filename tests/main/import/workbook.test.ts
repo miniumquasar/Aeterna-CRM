@@ -226,8 +226,8 @@ describe('the pipeline', () => {
     const preview = await previewImport(db, file, { today: TODAY }, NOW)
     expect(preview.report.issues.byKind).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: 'vat_stagger_conflict', severity: 'warning', count: 1, examples: [expect.stringMatching(/^C0006: The VAT periods “Stagger 2” read as stagger 2/)] }),
-        expect.objectContaining({ kind: 'vat_stagger_unreadable', severity: 'warning', count: 1, examples: ['C0004: The VAT periods “TBC” can’t be read as a stagger, so no stagger was set'] })
+        expect.objectContaining({ kind: 'vat_stagger_conflict', label: 'A VAT periods text the VAT period ends contradict', severity: 'warning', count: 1, examples: [expect.stringMatching(/^C0006: The VAT periods “Stagger 2” read as stagger 2/)] }),
+        expect.objectContaining({ kind: 'vat_stagger_unreadable', label: 'A VAT periods text that gives no stagger', severity: 'warning', count: 1, examples: ['C0004: The VAT periods “TBC” can’t be read as a stagger, so no stagger was set'] })
       ])
     )
     await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)

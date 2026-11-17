@@ -34,7 +34,9 @@ const KIND_LABELS: Record<string, string> = {
   code_without_director: 'A personal code with no director named',
   status_in_code_column: 'A status written where a code belongs',
   scheme_without_employees: 'A PAYE scheme open with no employees',
-  due_date_differs_from_rule: 'A due date that differs from the statutory rule'
+  due_date_differs_from_rule: 'A due date that differs from the statutory rule',
+  vat_stagger_unreadable: 'A VAT periods text that gives no stagger',
+  vat_stagger_conflict: 'A VAT periods text the VAT period ends contradict'
 }
 
 export function issueKindLabel(kind: string): string {
