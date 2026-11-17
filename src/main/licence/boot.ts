@@ -38,7 +38,7 @@ export interface LicenceEnvironment {
   appData: string
   /** The data folder in use. */
   dataRoot: string
-  /** An installed copy (app.isPackaged). */
+  /** An installed copy (installedCopy); false when run from source. */
   packaged: boolean
   /** AETERNA_DATA_DIR is set: a test or smoke run. */
   dataDirOverridden: boolean
