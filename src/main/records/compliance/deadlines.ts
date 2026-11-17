@@ -80,6 +80,7 @@ import type { HmrcAgentService } from '@shared/contracts/hmrc'
 import {
   DEFAULT_DEADLINE_LIMIT,
   DUE_WINDOWS,
+  DEFAULT_DUE_WINDOW,
   DUE_WINDOW_DAYS,
   MAX_DEADLINE_LIMIT,
   SUBMISSION_OUTCOMES,
@@ -420,17 +421,18 @@ const SEARCHED = ['c.name', 'c.trading_name', 'c.code', KIND_LABEL_SQL, KIND_SHO
 
 /**
  * A due window as a WHERE condition on `d`, worked out with date()
- * arithmetic against today in the UK (todayInLondon(now), passed in): due on
- * or before today plus the window's days (DUE_WINDOW_DAYS), so every window
- * but 'overdue' takes in the overdue ones too, 'overdue' (-1) is due before
- * today, and 'all' is every one. Due dates are checked YYYY-MM-DD dates
- * (0501_compliance.ts), so this is daysBetween(today, due) <= days, as the
- * rows' `daysLeft` counts.
+ * arithmetic against today in the UK (todayInLondon(now), passed in):
+ * 'overdue' (-1) is due before today; 'week', 'month' and 'quarter' are due
+ * from today to today plus the window's days (DUE_WINDOW_DAYS), so the
+ * overdue ones are in their own window and no other (C6.14); 'all' is every
+ * one. Due dates are checked YYYY-MM-DD dates (0501_compliance.ts), so this is
+ * 0 <= daysBetween(today, due) <= days, as the rows' `daysLeft` counts.
  */
 function dueWindowSql(window: DueWindow, today: CivilDate): Where {
   const days = DUE_WINDOW_DAYS[window]
   if (days === null) return { sql: '1', params: [] }
-  return { sql: 'd.due_date <= date(?, ?)', params: [today, `${days < 0 ? '' : '+'}${days} days`] }
+  if (days < 0) return { sql: 'd.due_date <= date(?, ?)', params: [today, `${days} days`] }
+  return { sql: 'd.due_date >= ? AND d.due_date <= date(?, ?)', params: [today, today, `+${days} days`] }
 }
 
 /** The kind chosen, as a WHERE condition on `d`. */
@@ -544,7 +546,7 @@ function dueCounts(db: Db, open: Where, today: CivilDate): Record<DueWindow, num
 export function listDeadlines(db: Db, actor: Actor, req: DeadlineListQuery | undefined, now: Date): DeadlineList {
   const body = req ? record(req) : {}
   const view = body.view === 'done' ? 'done' : 'open'
-  const due: DueWindow = body.due === undefined || body.due === null ? 'month' : oneOf(body.due, DUE_WINDOWS, 'due', 'The due window')
+  const due: DueWindow = body.due === undefined || body.due === null ? DEFAULT_DUE_WINDOW : oneOf(body.due, DUE_WINDOWS, 'due', 'The due window')
   const kind = optionalOneOf(body.kind, DEADLINE_KINDS, 'kind', 'The kind of deadline')
   const assignee = assigneeFilter(body.assignee)
   const search = wordsMatchSql(SEARCHED, optionalText(body.search, 'search', 'The search', { max: 200 }) ?? '')

@@ -17,7 +17,7 @@ import { notify } from '@main/access/notify'
 import { afterDeadlineClosed } from '@main/records/compliance/deadlines'
 import { deadlineHealth } from '@main/records/compliance/health'
 import { searchWords } from '@main/db/sql'
-import { DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
+import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import { addDays, daysBetween } from '@shared/domain/dates'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, type DeadlineKind } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
@@ -470,9 +470,47 @@ describe('the one open-deadline list', () => {
     const viaChannel = await p.ok('partner', 'deadlines.summary', undefined)
     expect(viaChannel).toEqual(summary)
     const list = await p.ok('partner', 'deadlines.list', { due: 'month' })
-    expect(list.facets.due.month).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: true, withinDays: 30, now: NOW }))
+    expect(list.facets.due.month).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: false, withinDays: 30, now: NOW }))
+    expect(list.facets.due.month).toBe(summary.dueIn30Days)
     expect(list.facets.due.overdue).toBe(summary.overdue)
+    expect(list.facets.due.quarter).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: false, withinDays: 90, now: NOW }))
+    expect(list.facets.due.all).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW }))
     expect(list.total).toBe(list.facets.due.month)
+  })
+
+  it('keeps an overdue deadline in the Overdue window and out of every other but All open (C6.14)', async () => {
+    const overdue = openDeadlines(p.db, partner, { includeOverdue: true, now: NOW }).filter((r) => r.daysLeft < 0)
+    expect(overdue.map((r) => [r.client.id, r.kind, r.dueDate])).toEqual([
+      [theirs, 'accounts', '2026-09-30'],
+      [mine, 'vat_return', '2026-10-01']
+    ])
+    const ids = async (due: DueWindow): Promise<number[]> => (await p.ok('partner', 'deadlines.list', { due })).rows.map((r) => r.id)
+    for (const r of overdue) {
+      expect(await ids('overdue')).toContain(r.id)
+      for (const due of ['week', 'month', 'quarter'] as const) expect(await ids(due), due).not.toContain(r.id)
+      expect(await ids('all')).toContain(r.id)
+    }
+    // The windows ahead start today: none of their rows is overdue, and each holds the one before it.
+    for (const due of ['week', 'month', 'quarter'] as const) {
+      const rows = (await p.ok('partner', 'deadlines.list', { due })).rows
+      expect(rows.every((r) => r.daysLeft >= 0 && r.daysLeft <= DUE_WINDOW_DAYS[due]!), due).toBe(true)
+    }
+    // The due facet's counts agree with each window's list, and overdue plus everything due from today make All open.
+    const list = await p.ok('partner', 'deadlines.list', { due: 'all' })
+    for (const due of DUE_WINDOWS) expect((await p.ok('partner', 'deadlines.list', { due })).total, due).toBe(list.facets.due[due])
+    expect(list.facets.due.overdue + countOpenDeadlines(p.db, partner, { includeOverdue: false, now: NOW })).toBe(list.facets.due.all)
+  })
+
+  it('opens on the next 90 days, where a stagger-2 client’s next VAT return, due 41 days ahead, shows (C6.14)', async () => {
+    expect(DEFAULT_DUE_WINDOW).toBe('quarter')
+    const byDefault = await p.ok('partner', 'deadlines.list', {})
+    const quarter = await p.ok('partner', 'deadlines.list', { due: 'quarter' })
+    expect(byDefault.rows.map((r) => r.id)).toEqual(quarter.rows.map((r) => r.id))
+    expect(byDefault.total).toBe(byDefault.facets.due.quarter)
+    // Cedar is on stagger 2: its quarter to 31 October is due on 7 December, past the 30-day window but inside the default one.
+    const next = byDefault.rows.find((r) => r.client.id === theirs && r.kind === 'vat_return')
+    expect(next).toMatchObject({ periodEnd: '2026-10-31', dueDate: '2026-12-07', daysLeft: 41 })
+    expect((await p.ok('partner', 'deadlines.list', { due: 'month' })).rows.some((r) => r.id === next!.id)).toBe(false)
   })
 
   it('gives the Deadlines screen chips with counts, search, and the done view', async () => {
@@ -562,12 +600,12 @@ function doneInJs(all: DeadlineRow[], tradingNames: Map<number, string | null>, 
   )
 }
 
-/** The old due window in JavaScript, from a row's daysLeft: overdue is below 0, and every other window takes the overdue ones in. */
+/** The due window in JavaScript, from a row's daysLeft: overdue is below 0, 'all' is every row, and the windows ahead run from today (0) to their days, the overdue ones left out (C6.14). */
 function inWindowInJs(daysLeft: number, window: DueWindow): boolean {
   if (window === 'overdue') return daysLeft < 0
-  if (daysLeft < 0) return true
   const days = DUE_WINDOW_DAYS[window]
-  return days === null || daysLeft <= days
+  if (days === null) return true
+  return daysLeft >= 0 && daysLeft <= days
 }
 
 /**
@@ -581,7 +619,7 @@ function openInJs(all: DeadlineRow[], tradingNames: Map<number, string | null>, 
   const searched = all.filter((r) => searchedInJs(r, tradingNames, o.search ?? ''))
   const filtered = searched.filter((r) => (!o.kind || r.kind === o.kind) && assignedInJs(r, actor, o.assignee ?? null))
   const due = Object.fromEntries(DUE_WINDOWS.map((w) => [w, filtered.filter((r) => inWindowInJs(r.daysLeft, w)).length])) as Record<DueWindow, number>
-  return { due, ...chipsInJs(searched.filter((r) => inWindowInJs(r.daysLeft, o.due ?? 'month')), actor, o) }
+  return { due, ...chipsInJs(searched.filter((r) => inWindowInJs(r.daysLeft, o.due ?? DEFAULT_DUE_WINDOW)), actor, o) }
 }
 
 interface DoneOptions {
@@ -951,9 +989,9 @@ describe('the open view, searched, counted and paged in SQL', () => {
       }
     }
 
-    // Not vacuous: each window takes in the edges on its side, overdue ones included, and leaves out the former client's.
-    expect((await p.ok('partner', 'deadlines.list', { due: 'all', search: 'window edge' })).facets.due).toEqual({ overdue: 3, week: 6, month: 8, quarter: 10, all: 12 })
-    expect((await p.ok('partner', 'deadlines.list', { due: 'month', search: 'window edge' })).rows.map((r) => r.daysLeft)).toEqual([-400, -31, -1, 0, 1, 7, 8, 30])
+    // Not vacuous: each window takes in the edges on its side, the overdue ones only in Overdue and All open, and leaves out the former client's.
+    expect((await p.ok('partner', 'deadlines.list', { due: 'all', search: 'window edge' })).facets.due).toEqual({ overdue: 3, week: 3, month: 5, quarter: 7, all: 12 })
+    expect((await p.ok('partner', 'deadlines.list', { due: 'month', search: 'window edge' })).rows.map((r) => r.daysLeft)).toEqual([0, 1, 7, 8, 30])
     expect(await p.ok('partner', 'deadlines.list', { due: 'all', search: 'former friends' })).toMatchObject({ rows: [], total: 0, facets: { due: { all: 0 } } })
   })
 
@@ -963,9 +1001,9 @@ describe('the open view, searched, counted and paged in SQL', () => {
     const names = tradingNames()
     // 23:30 UTC on Saturday 24 October 2026 is already Sunday the 25th in London (BST); 23:30 UTC on the 25th is still the 25th (GMT again); midnight UTC on the 26th is the 26th.
     const at = [
-      { now: '2026-10-24T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 3, month: 5, quarter: 7, all: 8 } },
-      { now: '2026-10-25T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 3, month: 5, quarter: 7, all: 8 } },
-      { now: '2026-10-26T00:00:00Z', today: '2026-10-26', due: { overdue: 2, week: 4, month: 6, quarter: 8, all: 8 } }
+      { now: '2026-10-24T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 2, month: 4, quarter: 6, all: 8 } },
+      { now: '2026-10-25T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 2, month: 4, quarter: 6, all: 8 } },
+      { now: '2026-10-26T00:00:00Z', today: '2026-10-26', due: { overdue: 2, week: 2, month: 4, quarter: 6, all: 8 } }
     ]
     for (const t of at) {
       const now = new Date(t.now)
@@ -982,7 +1020,6 @@ describe('the open view, searched, counted and paged in SQL', () => {
     }
     p.setNow(new Date(at[0].now))
     expect((await p.ok('partner', 'deadlines.list', { due: 'week', search: 'london day' })).rows.map((r) => [r.id, r.daysLeft])).toEqual([
-      [ids[0], -1],
       [ids[1], 0],
       [ids[2], 7]
     ])

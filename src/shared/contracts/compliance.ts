@@ -46,9 +46,16 @@ export {
 export const DEADLINE_STATUSES = ['open', 'filed', 'not_needed'] as const
 export type DeadlineStatus = (typeof DEADLINE_STATUSES)[number]
 
-/** Which open deadlines to show by due date. Every window includes the overdue ones. */
+/**
+ * Which open deadlines to show by due date. 'overdue' is those past their due
+ * date; 'week', 'month' and 'quarter' are those due from today to that many
+ * days ahead, never the overdue ones (C6.14); 'all' is every open deadline.
+ */
 export const DUE_WINDOWS = ['overdue', 'week', 'month', 'quarter', 'all'] as const
 export type DueWindow = (typeof DUE_WINDOWS)[number]
+
+/** The window the Deadlines worklist opens on: the next 90 days (C6.14). */
+export const DEFAULT_DUE_WINDOW: DueWindow = 'quarter'
 
 /** How many days ahead each window reaches (null: no limit; overdue: none ahead). */
 export const DUE_WINDOW_DAYS: Record<DueWindow, number | null> = { overdue: -1, week: 7, month: 30, quarter: 90, all: null }
@@ -122,7 +129,7 @@ export interface DeadlineRow {
 export interface DeadlineListQuery {
   /** 'open' (default), or 'done' (filed and not needed, newest first). */
   view?: 'open' | 'done'
-  /** For open deadlines: which by due date (default 'month': overdue and the next 30 days). */
+  /** For open deadlines: which by due date (default DEFAULT_DUE_WINDOW, 'quarter': due today to 90 days ahead). */
   due?: DueWindow
   kind?: DeadlineKind | null
   assignee?: DeadlineAssigneeFilter | null
