@@ -439,6 +439,80 @@ describe('the VAT service, switched on from the workbook’s evidence', () => {
   })
 })
 
+describe('Self Assessment: the practice’s own name and recent returns (C6.10a)', () => {
+  const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`)
+  interface Sa {
+    /** Rowan Fields' (C0006) SVC_SELF_ASSESSMENT cell: 'Y' in the fixture, blank unless given. */
+    svcSa?: string | null
+    historic?: string
+    /** Rowan Fields' FILING_ROUTE on the Self_Assessment sheet. */
+    route?: string
+    /** Extra SA_Returns rows for Rowan Fields: TAX_YEAR. */
+    years?: string[]
+    firmName?: string | null
+  }
+  let files = 0
+  /** The fixture with Rowan Fields (C0006, a sole trader) given these cells, read by the adapter. */
+  async function rowan(e: Sa) {
+    const sheets = fixtureSheets().map((s) => {
+      if (s.name === 'Clients') return { ...s, rows: s.rows.map((r) => (r[0] === 'C0006' ? r.map((cell, i) => (i === 15 ? (e.svcSa ?? null) : i === 19 ? (e.historic ?? '') : cell)) : r)) }
+      if (s.name === 'Self_Assessment' && e.route !== undefined) return { ...s, rows: s.rows.map((r) => (r[1] === 'C0006' ? r.map((cell, i) => (i === 6 ? e.route! : cell)) : r)) }
+      if (s.name === 'SA_Returns') return { ...s, rows: [...s.rows, ...(e.years ?? []).map((y, i) => [`RET-R${i}`, 'C0006', y, day('2027-01-31'), 'Y', 'Not submitted', null, null, null, null, null, null])] }
+      return s
+    })
+    files += 1
+    const bundle = await masterWorkbook.extract(await fixtureFile(`sa-evidence-${files}.xlsx`, sheets), { today: TODAY, firmName: e.firmName ?? null })
+    const client = bundle.clients.find((c) => c.key === 'C0006')!
+    return {
+      sa: client.services.find((s) => s.service === 'self_assessment') ?? null,
+      routes: bundle.saRegistrations.find((r) => r.clientKey === 'C0006')!.filingRoutes,
+      findings: bundle.findings.filter((f) => f.clientKey === 'C0006' && f.kind === 'service_from_evidence')
+    }
+  }
+
+  it('an agent field matching the firm’s name by name key is "own agent"; another name is "other agent"', async () => {
+    const firmName = 'Smith and Company Limited'
+    expect((await rowan({ firmName, route: 'Smith & Co Ltd' })).routes).toEqual(['own_agent'])
+    expect((await rowan({ firmName, route: 'SMITH AND COMPANY LIMITED; Software filing' })).routes).toEqual(['own_agent', 'software'])
+    expect((await rowan({ firmName, route: 'Jones & Co Ltd' })).routes).toEqual(['other_agent'])
+    // With no firm name on record, a name is someone else's, as before; the practice's own words still say "own agent".
+    expect((await rowan({ route: 'Smith & Co Ltd' })).routes).toEqual(['other_agent'])
+    expect((await rowan({ route: 'Own agent' })).routes).toEqual(['own_agent'])
+  })
+
+  it('an SA_Returns row in the last two tax years switches the Self Assessment service on, with an info finding on SVC_SELF_ASSESSMENT', async () => {
+    // 20 Oct 2026 is in 2026-27, so 2024-25 and 2025-26 are the last two tax years.
+    for (const year of ['2024-25', '2025-26', '2026-27']) {
+      const { sa, findings } = await rowan({ years: [year] })
+      expect(sa, year).toEqual({ service: 'self_assessment', active: true })
+      expect(findings, year).toEqual([
+        expect.objectContaining({ severity: 'info', entity: 'client', field: 'SVC_SELF_ASSESSMENT', source: expect.objectContaining({ sheet: 'Clients', id: 'C0006' }), title: `The Self Assessment service was switched on from a Self Assessment return for ${year} on the SA_Returns sheet` })
+      ])
+    }
+  })
+
+  it('an SA row older than two tax years is not evidence', async () => {
+    // The fixture already has a 2023-24 return for Rowan Fields.
+    for (const years of [[], ['2023-24'], ['2019-20']]) {
+      const { sa, findings } = await rowan({ years })
+      expect(sa, years.join()).toBeNull()
+      expect(findings, years.join()).toEqual([])
+    }
+  })
+
+  it('SVC_SELF_ASSESSMENT N and SA in HISTORIC_MODULES keep it off; a Y needs no finding', async () => {
+    const no = await rowan({ svcSa: 'N', years: ['2025-26'] })
+    expect(no.sa).toBeNull()
+    expect(no.findings).toEqual([])
+    const historic = await rowan({ historic: 'SA', years: ['2025-26'] })
+    expect(historic.sa).toEqual({ service: 'self_assessment', active: false })
+    expect(historic.findings).toEqual([])
+    const ticked = await rowan({ svcSa: 'Y', years: ['2025-26'] })
+    expect(ticked.sa).toEqual({ service: 'self_assessment', active: true })
+    expect(ticked.findings).toEqual([])
+  })
+})
+
 describe('the pipeline', () => {
   it('shows the stagger findings in the preview and the data-issues register, and stores the settled stagger', async () => {
     const { db } = freshDb()
