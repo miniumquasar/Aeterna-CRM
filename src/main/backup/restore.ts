@@ -25,6 +25,12 @@
  *             PC's audit key never keyed: once it opens, audit-key.json is set
  *             aside beside the safety copy and a marker left, so the next start
  *             keys a new stretch of the log (07 §44.2; src/main/access/audit-key.ts).
+ *             With no request waiting, a database left in restore-staging/ by
+ *             a restore cut off before its request was written (at quit, or by
+ *             a crash) is removed; documents kept there are left.
+ *
+ * A test cut off part-way leaves its database copy in the working folder; the
+ * next test or backup clears it first (create.ts, removeWorkLeftovers).
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { open } from 'node:fs/promises'
@@ -40,6 +46,7 @@ import { migrate } from '../db/migrate'
 import { MIGRATIONS } from '../db/migrations'
 import { keyFingerprint } from '../security/recovery-sheet'
 import { removeWithRetry, renameWithRetry, writeFileAtomic } from '../system/atomic-write'
+import { removeWorkLeftovers } from './create'
 import { backupKeys, decryptFile, hashFile, type BackupKeys } from './crypto'
 import { countsIn, migrationsIn, openCopy, opensWithKey, schemaProblem } from './database-copy'
 import { anchoredHeadProblem, auditHeadIn, BackupFileError, extractDatabase, headerIsGenuine, readBackupHeader, readIndex, safeParts, type BackupHeader, type BackupIndex } from './file'
@@ -124,6 +131,7 @@ export async function testBackup(
   const problems: string[] = []
   let counts: BackupHeader['counts'] | null = null
   mkdirSync(opts.workDir, { recursive: true, mode: 0o700 })
+  removeWorkLeftovers(opts.workDir)
   const temp = join(opts.workDir, `test-${process.pid}-${Date.now()}.db`)
   const done = (summary: string): BackupTest => ({ ok: problems.length === 0, testedAt, summary, problems, counts, documents: docs })
   try {
@@ -443,6 +451,24 @@ function unused(base: string, ext: string): string {
   return p
 }
 
+/**
+ * A restore cut off before its request was written (the request is written
+ * last) leaves a whole database copy in the staging folder, which nothing
+ * else would ever remove. Only that database and the files beside it go:
+ * documents a restore couldn't place are kept there, as its notice said.
+ * Never throws; a file that can't be removed now is left for next time.
+ */
+function removeUnrequestedStaging(root: string): void {
+  const staged = join(root, STAGING, 'aeterna.db')
+  for (const s of ['', '-wal', '-shm', '-journal']) {
+    try {
+      rmSync(staged + s, { force: true })
+    } catch {
+      // Still locked: left for next time.
+    }
+  }
+}
+
 function readKey(keyFile: string): string | null {
   try {
     return readDatabaseKey(keyFile)
@@ -458,7 +484,10 @@ function readKey(keyFile: string): string | null {
 export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(), opens: (path: string, key: string) => boolean = opensWithKey): RestoreOutcome {
   const root = paths.root
   const markerPath = restoreMarkerPath(root)
-  if (!existsSync(markerPath)) return { restored: false, notice: null, level: 'info' }
+  if (!existsSync(markerPath)) {
+    removeUnrequestedStaging(root)
+    return { restored: false, notice: null, level: 'info' }
+  }
   let m: RestoreMarker
   try {
     m = JSON.parse(readFileSync(markerPath, 'utf8')) as RestoreMarker

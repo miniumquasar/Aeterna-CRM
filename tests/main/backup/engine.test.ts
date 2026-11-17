@@ -5,7 +5,7 @@
  * restoring on the same PC and on a new one, with the swap at start-up safe
  * against a restored database that won't open and a start cut off part-way.
  */
-import { appendFileSync, copyFileSync, cpSync, existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { recoveryGroups } from '@shared/contracts/backup'
@@ -14,7 +14,7 @@ import { MIGRATIONS } from '@main/db/migrations'
 import { recordChange } from '@main/access/audit'
 import { namedFor, blobPath, blobsIn, storeFolderIn } from '@main/backup/store'
 import { backupKeys, CHUNK, decryptFile, encryptFile, openBuffer, sealBuffer } from '@main/backup/crypto'
-import { checkWrittenBackup, makeBackup, type BackupSource } from '@main/backup/create'
+import { checkWrittenBackup, makeBackup, removeWorkLeftovers, type BackupSource } from '@main/backup/create'
 import { openCopy, opensWithKey } from '@main/backup/database-copy'
 import { anchoredHeadProblem, auditHeadIn, extractDatabase, headerIsGenuine, MAGIC, readBackupHeader, readIndex, sealIndex, writeBackupFile, type AuditAnchor, type BackupHeader } from '@main/backup/file'
 import { cleanUpStore } from '@main/backup/maintain'
@@ -462,6 +462,57 @@ describe('restoring', () => {
     expect(test.ok).toBe(false)
     expect(test.problems.join(' ')).toMatch(/newer version/)
     await expect(stageRestore(made.path, OTHER_KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: true, actor: partner, now: new Date() })).rejects.toThrow(keyFingerprint(KEY))
+  })
+})
+
+describe('what a backup, a test or a restore cut off part-way leaves in the data folder (P2.47b)', () => {
+  it('clears the working copies, leaves a document’s working file out of the list, and removes a staged database no request names', async () => {
+    const p = practice()
+    const src = source(p)
+    const work = src.workDir
+    mkdirSync(work, { recursive: true })
+    // Left by a backup and a test cut off at quit, beside a file of someone else's.
+    for (const name of ['snapshot-1-2.db', 'test-1-2.db-wal', 'notes.txt']) writeFileSync(join(work, name), 'LEFT BEHIND')
+    p.addDocument('CL0001/letter.pdf', 'THE REAL LETTER')
+    p.addDocument('CL0001/.letter.pdf.0123456789ab.partial', 'HALF WRITTEN')
+    // A restore cut off before its request was written: its database, and a document it staged.
+    const staging = join(p.paths.root, 'restore-staging')
+    mkdirSync(join(staging, 'documents'), { recursive: true })
+    writeFileSync(join(staging, 'aeterna.db'), 'A STAGED DATABASE')
+    writeFileSync(join(staging, 'aeterna.db-wal'), 'ITS LOG')
+    writeFileSync(join(staging, 'documents', 'x'), 'A STAGED DOCUMENT')
+
+    const made = await makeBackup(src, join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null })
+    expect(readdirSync(work)).toEqual(['notes.txt'])
+    expect(made.header.documents).toMatchObject({ listed: 1, stored: 1, missing: 0 })
+    const { header, dataStart } = await readBackupHeader(made.path)
+    const index = await readIndex(made.path, backupKeys(KEY), header, dataStart)
+    expect(index.entries.map((e) => e.rel)).toEqual(['CL0001/letter.pdf'])
+
+    // Another test cut off before this one.
+    writeFileSync(join(work, 'test-3-4.db'), 'LEFT BEHIND')
+    writeFileSync(join(work, 'snapshot-3-4.db-journal'), 'LEFT BEHIND')
+    const tested = await testBackup(made.path, KEY, { workDir: work, now: new Date() })
+    expect(tested.ok).toBe(true)
+    expect(readdirSync(work)).toEqual(['notes.txt'])
+
+    p.close()
+    expect(applyPendingRestore(restorePaths(p))).toEqual({ restored: false, notice: null, level: 'info' })
+    expect(existsSync(join(staging, 'aeterna.db'))).toBe(false)
+    expect(existsSync(join(staging, 'aeterna.db-wal'))).toBe(false)
+    expect(readFileSync(join(staging, 'documents', 'x'), 'utf8')).toBe('A STAGED DOCUMENT')
+  })
+
+  it('removes only the copies a backup or a test names, says how many, and never throws', () => {
+    const work = join(scratch(), 'backup-work')
+    expect(removeWorkLeftovers(work)).toBe(0)
+    mkdirSync(join(work, 'snapshot-5-6.db'), { recursive: true })
+    const kept = ['snapshot-1-2.db.bak', 'snapshot-a-2.db', 'test-1.db', 'test-1-2.dbx', 'aeterna.db', 'snapshot-5-6.db']
+    const gone = ['snapshot-1-2.db', 'snapshot-1-2.db-wal', 'snapshot-1-2.db-shm', 'test-10-20.db', 'test-10-20.db-journal']
+    for (const name of [...kept, ...gone]) if (name !== 'snapshot-5-6.db') writeFileSync(join(work, name), 'x')
+    expect(removeWorkLeftovers(work)).toBe(gone.length)
+    expect(readdirSync(work).sort()).toEqual([...kept].sort())
+    expect(removeWorkLeftovers(work)).toBe(0)
   })
 })
 
