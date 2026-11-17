@@ -11,14 +11,15 @@
  */
 import { SERVICE_KINDS, VAT_SCHEMES, type VatScheme, type VatStagger } from '@shared/contracts/clients'
 import type { ImportDueDateStat } from '@shared/contracts/import'
-import { addDays, addMonths, formatCivilDate, type CivilDate } from '@shared/domain/dates'
-import { DEADLINE_KIND_INFO, accountsDue, cisReturnDue, confirmationStatementDue, ct600Due, ctPaymentDue, p11dDue, payrollYearEndDue, selfAssessmentDue, vatReturnDue, type DeadlineKind } from '@shared/domain/deadlines'
+import { addDays, addMonths, compareDates, formatCivilDate, type CivilDate } from '@shared/domain/dates'
+import { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'
+import { DEADLINE_KIND_INFO, accountsDue, cisReturnDue, confirmationStatementDue, ct600Due, ctPaymentDue, deadlineOccurrences, p11dDue, payrollYearEndDue, selfAssessmentDue, vatReturnDue, type DeadlineFacts, type DeadlineKind } from '@shared/domain/deadlines'
 import type { ReferenceResult } from '@shared/domain/references'
 import { checkAccountsOfficeReference, checkAuthenticationCode, checkCompanyNumber, checkLetterCode, checkNino, checkPayeReference, checkUtr, checkVatNumber } from '@shared/domain/references'
 import { parseVatStagger } from '@shared/domain/vat-stagger'
 import { SEALED, nameKey } from '../../records/clients'
 import type { ReferenceEntity } from '../../records/clients/reference-issues'
-import type { CanonicalBundle, CanonicalIssue, CanonicalPeriod, SourceRef } from './canonical'
+import type { CanonicalBundle, CanonicalClient, CanonicalIssue, CanonicalPensionScheme, CanonicalPeriod, SourceRef } from './canonical'
 
 export type Scalar = string | number | null
 export interface ClientToken {
@@ -119,6 +120,46 @@ export function ruleDueDate(p: Pick<CanonicalPeriod, 'kind' | 'periodEnd' | 'tax
     default:
       return null
   }
+}
+
+/**
+ * Whether the app's rules will make an open calendar row's deadline
+ * themselves, under the same key (kind and period end), so the import can
+ * leave the row to them (07 §24 item 5, C6.5; DC-11). They do when the
+ * client's facts as imported give that period (a Corporation Tax payment:
+ * a company or charity with a running Corporation Tax service and a year
+ * end that falls on the period end; a re-declaration: a pension whose
+ * duties start date has a re-enrolment date on it), and they add it now:
+ * due no more than CREATE_LOOKBACK_DAYS ago, and within CREATE_HORIZON_DAYS
+ * or in a period already started. Returns null when they will; otherwise
+ * what to add or check before they can, and the row is imported.
+ */
+export function rulesWontMake(kind: 'ct_payment' | 'pension_redeclaration', periodEnd: CivilDate, c: CanonicalClient, pensions: readonly CanonicalPensionScheme[], today: CivilDate): string | null {
+  const facts: DeadlineFacts = {
+    type: c.type,
+    yearEnd: c.yearEnd ? { month: Number(c.yearEnd.slice(5, 7)), day: Number(c.yearEnd.slice(8, 10)) } : null,
+    incorporationDate: c.incorporated,
+    companyNumber: c.companyNumber,
+    vatStagger: null,
+    services: c.services.filter((s) => s.active).map((s) => ({ service: s.service, startsOn: null, endsOn: null })),
+    payrollSchemes: [],
+    pensions: pensions.map((p, i) => ({ id: i + 1, provider: p.provider, letterCode: p.letterCode, dutiesStartDate: p.dutiesStart, declarationDate: p.declarationDate })),
+    sa: null
+  }
+  const made = deadlineOccurrences(facts, { from: periodEnd, to: periodEnd }).find((o) => o.kind === kind && o.periodEnd === periodEnd)
+  if (!made) {
+    if (kind === 'pension_redeclaration') {
+      if (!pensions.some((p) => p.dutiesStart)) return 'Add the workplace pension, with its duties start date, under Registers, so the app works out the re-declaration deadlines.'
+      return `${formatCivilDate(periodEnd)} isn’t a re-enrolment date the duties start date gives. Check the duties start date under Registers.`
+    }
+    if (c.type !== 'company' && c.type !== 'charity') return 'Corporation Tax deadlines are worked out for companies and charities only. Check the type of client.'
+    if (!c.services.some((s) => s.service === 'ct600' && s.active)) return 'Turn on the Corporation Tax service for the client, so the app works out the payment deadlines.'
+    if (!c.yearEnd) return 'Add the year end to the client record, so the app works out the payment deadlines.'
+    return `${formatCivilDate(periodEnd)} isn’t a period end the year end gives. Check the year end on the client record.`
+  }
+  const recent = compareDates(made.dueDate, addDays(today, -CREATE_LOOKBACK_DAYS)) >= 0
+  if (recent && (compareDates(made.dueDate, addDays(today, CREATE_HORIZON_DAYS)) <= 0 || compareDates(made.opensOn, today) <= 0)) return null
+  return recent ? 'The period hasn’t started, so the app doesn’t add its deadline yet; this one is kept as the workbook has it.' : `It was due ${formatCivilDate(made.dueDate)}, longer ago than the app adds deadlines for. Mark it done once it is.`
 }
 
 /** Obligations where the statute, not a register, defines the date. */

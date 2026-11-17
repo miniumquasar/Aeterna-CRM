@@ -15,12 +15,13 @@ import type ExcelJS from 'exceljs'
 import { isCurrentClient } from '@shared/domain/client-status'
 import type { VatStagger } from '@shared/domain/clients'
 import { addDays, addMonths, daysBetween, endOfMonth, civilDate, formatCivilDate, type CivilDate } from '@shared/domain/dates'
-import { taxYearEnd, type DeadlineKind } from '@shared/domain/deadlines'
+import { DEADLINE_KIND_INFO, taxYearEnd, type DeadlineKind } from '@shared/domain/deadlines'
 import { parseVatStagger, type VatStaggerReading } from '@shared/domain/vat-stagger'
 import { compactReference } from '@shared/domain/references'
 import { nameKey } from '../../records/clients'
 import type { AdapterContext, CanonicalBundle, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
 import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yesNo, type CellValue, type Checked } from '../core/normalise'
+import { rulesWontMake } from '../core/project'
 import { readSheet, readWorkbook, type SheetData, type SheetRecord } from '../core/xlsx'
 import * as V from './master-workbook.vocab'
 
@@ -110,6 +111,10 @@ function periodEndFromDue(kind: DeadlineKind, due: CivilDate): CivilDate | null 
       return addMonths(due, -9)
     case 'ct600':
       return addMonths(due, -12)
+    case 'ct_payment':
+      return addMonths(addDays(due, -1), -9) // 9 months and a day after the period end
+    case 'pension_redeclaration':
+      return addMonths(addDays(due, 1), -5) // the last day of the five months starting with the re-enrolment date
     default:
       return null
   }
@@ -806,12 +811,17 @@ export const masterWorkbook: ImportAdapter = {
         if (note && !(match.notes ?? '').includes(note)) match.notes = joinNotes(match.notes, note)
         continue
       }
-      // The payment and re-declaration deadlines are worked out by the app from the registers; the calendar's open ones are left to it.
-      if ((kind === 'ct_payment' || kind === 'pension_redeclaration') && !completed) {
-        calendarLeftToRules += 1
-        continue
-      }
       const periodEnd = per ?? (due ? periodEndFromDue(kind, due) : null)
+      // The payment and re-declaration deadlines are worked out by the app from the registers. An open one is left
+      // to its rules only when they make the same key; otherwise it is imported, saying what to add (07 §24 item 5, C6.5).
+      if ((kind === 'ct_payment' || kind === 'pension_redeclaration') && !completed && periodEnd) {
+        const missing = rulesWontMake(kind, periodEnd, clients.get(clientKey)!, bundle.pensionSchemes.filter((p) => p.clientKey === clientKey), ctx.today)
+        if (!missing) {
+          calendarLeftToRules += 1
+          continue
+        }
+        finding('missing_input', 'warning', source, clientKey, `${DEADLINE_KIND_INFO[kind].label} for the period ending ${formatCivilDate(periodEnd)} was imported from the calendar, as the app’s rules can’t work it out yet`, missing, 'OBLIGATION')
+      }
       if (!periodEnd) {
         finding('missing_input', 'warning', source, clientKey, 'Calendar row with no period, so it was not imported', 'Add the period the deadline is for.', 'PERIOD')
         continue
@@ -988,7 +998,7 @@ export const masterWorkbook: ImportAdapter = {
     bundle.clients = [...clients.values()]
     bundle.findings = [...findings.values()]
     if (repairedPhones) bundle.warnings.push(`Restored the leading 0 on ${repairedPhones} UK phone number${repairedPhones === 1 ? '' : 's'} that the spreadsheet stored as a number`)
-    if (calendarLeftToRules) bundle.warnings.push(`${calendarLeftToRules} open Corporation Tax payment and re-declaration deadlines on the calendar are left to the app’s own rules, which work them out from the registers`)
+    if (calendarLeftToRules) bundle.warnings.push(`${calendarLeftToRules} open Corporation Tax payment and re-declaration deadline${calendarLeftToRules === 1 ? '' : 's'} on the calendar ${calendarLeftToRules === 1 ? 'is' : 'are'} left to the app’s own rules, which make the same deadline${calendarLeftToRules === 1 ? '' : 's'} from the registers`)
     if (bundle.unmappedColumns.length) bundle.warnings.push(`${bundle.unmappedColumns.length} source column${bundle.unmappedColumns.length === 1 ? ' is' : 's are'} not mapped and will not be imported: ${bundle.unmappedColumns.map((u) => `${u.sheet}.${u.column}`).join(', ')}`)
     return bundle
   }
