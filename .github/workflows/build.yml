@@ -5,8 +5,12 @@
 # whole process.
 #
 # Runs:
-#   - every push to any branch, and every pull request: the audit of shipped
-#     dependencies (high or critical fails), the secret scan, typecheck, lint, tests, the app build and the smoke test on Linux;
+#   - every push to any branch, and every pull request: two dependency audits
+#     that fail on a high or critical advisory, one of the shipped dependencies
+#     (npm audit --omit=dev) and one of the whole tree (npm audit), which adds
+#     the devDependencies: Electron, the screen libraries Vite bundles and the
+#     build tools; then the secret scan, typecheck, lint, tests, the app build
+#     and the smoke test on Linux;
 #   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
 #     Run workflow): the same, then the installer, its checks and its
 #     checksums, kept as the run's download ("artifact") for 30 days.
@@ -55,6 +59,11 @@ jobs:
       - run: npm ci
       - name: Fail on a high or critical advisory in a shipped dependency
         run: npm audit --omit=dev --audit-level=high
+      # --omit=dev never reaches Electron, the screen libraries or the build
+      # tools. An assessed exception (docs/04_TRD.md section 2.7) lowers only
+      # this step to critical, until it is cleared.
+      - name: Fail on a high or critical advisory in the whole tree (Electron, the screen libraries Vite bundles and the build tools)
+        run: npm audit --audit-level=high
       - name: Scan every tracked file for secrets
         run: node scripts/secret-scan.mjs --all
       - run: npm run typecheck

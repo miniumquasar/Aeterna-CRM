@@ -175,6 +175,17 @@ describe('the release workflow', () => {
     expect(wf).toMatch(/^permissions:\n {2}contents: read$/m)
   })
 
+  it('audits the shipped dependencies and the whole tree after npm ci, so Electron and the bundled screen libraries (devDependencies) are audited too', () => {
+    const c = job('checks')
+    const ci = c.indexOf('- run: npm ci')
+    const shipped = c.search(/^\s+run: npm audit --omit=dev --audit-level=high$/m)
+    const whole = c.search(/^\s+run: npm audit --audit-level=high$/m)
+    expect(ci).toBeGreaterThanOrEqual(0)
+    expect(shipped).toBeGreaterThan(ci)
+    expect(whole).toBeGreaterThan(ci)
+    expect(c).toMatch(/- name: .*Electron, the screen libraries Vite bundles and the build tools.*\n\s+run: npm audit --audit-level=high$/m)
+  })
+
   it('builds the installer on a Windows machine for a tag or by hand, checks it, and keeps it as the run’s artifact', () => {
     const w = job('windows')
     expect(w).toContain('runs-on: windows-latest')
