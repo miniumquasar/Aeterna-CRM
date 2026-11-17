@@ -8,6 +8,7 @@
 import { homedir } from 'node:os'
 import type { Logger } from '../app/logger'
 import type { DataPaths } from '../app/paths'
+import { installedCopy } from '../app/runtime'
 import type { Db } from '../db/connection'
 import { bootLicence } from './boot'
 import { setAppFocuser, setClipboardReader, setDesktopNotifier } from './runtime'
@@ -31,7 +32,7 @@ export async function startLicence(ctx: LicenceStartup): Promise<void> {
       home: homedir(),
       appData: app.getPath('appData'),
       dataRoot: ctx.paths.root,
-      packaged: app.isPackaged,
+      packaged: installedCopy(app),
       dataDirOverridden: !!process.env.AETERNA_DATA_DIR?.trim()
     },
     log: ctx.log

@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `3108f3e`; the app's code is as at `de5c010` · **Last recorded pass:** 214, a review at `ccf1c2b` (the re-check of pass 203's findings); the last full check is 213, on `3108f3e` (the full check of `feat/database-close`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/installed-copy`, from the integration branch at `6ab4369`; the app's code is as at `9387b68` · **Last recorded pass:** 214, a review at `ccf1c2b` (the re-check of pass 203's findings); the last full check is 213, on `3108f3e` (the full check of `feat/database-close`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,7 +37,7 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 108 of 110 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 69 of 79 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 72 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 28 of 31 done |
-| **All** | | **607 of 1017 done** |
+| **All** | | **610 of 1020 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -223,7 +223,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (37 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 120 (107 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 123 (110 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -2202,7 +2202,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Commit: `fix(references): lock the vault when a session ends`
   - Note: The vault now locks, zeroes its key and forgets its waiting passphrase sheet whenever a session ends by any route, through a session-end listener in endSession; the lock is audited once as the system's, and an unlock overtaken by a sign-out is refused. Gates on a7c8feb: npm run gate (typecheck, lint, the tests related to the three changed files) passes; the full npm test and electron-vite build run at the merge's Full check.
 
-- [ ] P2.50b Decide an installed copy by where the app loads from, not the program's file name
+- [x] P2.50b Decide an installed copy by where the app loads from, not the program's file name — a2077f8
   - Why: Security audit of 15 Nov 2026 (pass 203), F1; re-checked in pass 214. In Electron 42, app.isPackaged checks only whether the program file is named electron(.exe). Reproduced on 16 Nov 2026 with a scratch copy of 42.11.18: the same binary and app.asar give isPackaged false as 'electron' and true as 'aeterna-crm', while app.getAppPath() stays …/resources/app.asar. In a per-user install, renaming 'AETERNA CRM.exe' to electron.exe needs no admin. The copy then trusts the development signing key, whose private half is committed (src/main/licence/startup.ts:34 → boot.ts:76), and keeps its licence copies inside an AETERNA_DATA_DIR folder (boot.ts:54-68). The onlyLoadAppFromAsar fuse (electron-builder.yml:63) still forces resources/app.asar, so an app path ending in app.asar is a signal a rename can't change. A run from source, smoke included (e2e/smoke.mjs:60 runs `electron .`), has the project folder as its app path. Split under plan rule 2: P2.50c and P2.50d follow on the same branch. P2.50c moves src/main/index.ts's reads (:98 and :124 data folder, :128 log echo, :129 runtime info read by ipc/auth.ts:68, ipc/hmrc.ts:414 and ipc/integrations.ts:151, :156 ELECTRON_RENDERER_URL, :226, :230 menu, :239 devTools) and src/main/backup/unlock-window.ts:55 to installedCopy(app). P2.50d moves src/main/import/platform.ts:19 and adds a source scan to tests/main/app/installed-copy.test.ts so that only src/main/app/runtime.ts reads app.isPackaged.
   - Files: `src/main/app/runtime.ts`, `src/main/licence/startup.ts`, `tests/main/app/installed-copy.test.ts` (new), `docs/04_TRD.md` §9.9, §9.13 and GAP-TRD-23, `tools/licence-generator/dev/README.md`
   - Depends on: nothing
@@ -2210,8 +2210,9 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: npm run gate; npm test -- tests/main/app/installed-copy.test.ts tests/main/licence/boot.test.ts; npm run smoke (a run from source still accepts development keys)
   - Branch: `fix/installed-copy`
   - Commit: `fix(licence): decide an installed copy by where it loads from, not its file name`
+  - Note: installedCopy(app) in src/main/app/runtime.ts counts a copy as installed when app.isPackaged is true or its app path ends in app.asar, and the licence start-up passes it as packaged, so a copy renamed electron.exe trusts no development key and keeps its licence copies in the real places; 04_TRD §9.9, §9.13, GAP-TRD-23 and the dev key README describe it. Gates on a2077f8: npm run gate (typecheck, lint, related tests), the two named test files and npm run smoke pass, and a run from source still logs 'development keys accepted'.
 
-- [ ] P2.50c Use the installed-copy rule for the main process's other reads
+- [x] P2.50c Use the installed-copy rule for the main process's other reads — d87882b
   - Why: Split off P2.50b under plan rule 2 (pass 203, F1). `src/main/index.ts` still reads `app.isPackaged` for the data folder (:98, :124), the log echo (:128), the runtime info that `ipc/auth.ts:68`, `ipc/hmrc.ts:414` and `ipc/integrations.ts:151` read (:129), `ELECTRON_RENDERER_URL` (:156), the packaging facts (:226), the menu (:230) and the windows' developer tools (:239, read at `src/main/app/window.ts:351`); `src/main/backup/unlock-window.ts:55` reads it for its developer tools. A renamed installed copy would still take the development branch at each.
   - Files: `src/main/index.ts`, `src/main/backup/unlock-window.ts`
   - Depends on: P2.50b
@@ -2219,15 +2220,44 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: `npm run gate`; `npm test -- tests/main/app tests/main/licence`; `npm run smoke`
   - Branch: `fix/installed-copy`
   - Commit: `fix(app): use the installed-copy rule for the main process's other reads`
+  - Note: src/main/index.ts computes installedCopy(app) once and passes it to the data folder, sync-folder guard, log echo, runtime info, ELECTRON_RENDERER_URL guard, spelling dictionary, menu and main window, and the unlock window asks installedCopy(app) for its developer tools, so a renamed installed copy takes the installed branch at each; 04_TRD §9.13 and §11 describe it. Gates on d87882b: npm run gate (typecheck, lint, related tests), npm test -- tests/main/app tests/main/licence and npm run smoke pass, and a run from source still honours AETERNA_DATA_DIR and logs 'development keys accepted'.
 
-- [ ] P2.50d Read `app.isPackaged` only in runtime.ts, and check it with a source scan
-  - Why: Split off P2.50b under plan rule 2 (pass 203, F1). `src/main/import/platform.ts:19` lets a scripted workbook path through when `!app.isPackaged`, so a renamed installed copy would honour it. A scan keeps any new read from coming back.
+- [x] P2.50d Read `app.isPackaged` only in runtime.ts, and check it with a source scan — 9387b68
+  - Why: Split off P2.50b under plan rule 2 (pass 203, F1). `src/main/import/platform.ts:19` lets a scripted workbook path through when `!app.isPackaged`, so a renamed installed copy would honour it. A scan keeps any new read from coming back. Split again under plan rule 2: six files name the flag in comments (the four below, plus `src/main/app/pc-folder.ts:45` and `src/main/app/data-mode.ts:117`), so correcting them all here would make eight code files; P2.50da, P2.50db and P2.50dc correct two each, and until they land the scan holds them in a list that may only shrink (plan rule 8).
   - Files: `src/main/import/platform.ts`, `tests/main/app/installed-copy.test.ts`
   - Depends on: P2.50c
-  - Acceptance: `src/main/import/platform.ts` uses `installedCopy(app)`. A new `it` in `tests/main/app/installed-copy.test.ts` walks `src/` and fails naming the file if any file other than `src/main/app/runtime.ts` contains `app.isPackaged` (comments included, so stale comments are corrected too: `src/main/licence/boot.ts:41`, `src/main/licence/dev-key.ts:3`, `src/main/app/paths.ts:91`, `src/renderer/src/screens/settings/HmrcSection.tsx:17` say "an installed copy (installedCopy)"). The window option `isPackaged` (`src/main/app/window.ts:43`, read as `o.isPackaged` at `:351`) and `installAppMenu(isPackaged)` are parameters fed from `installedCopy(app)` since P2.50c, not reads of Electron's flag, and the scan matches only `app.isPackaged`. The import tests pass unedited.
+  - Acceptance: `src/main/import/platform.ts` uses `installedCopy(app)`. A new `it` in `tests/main/app/installed-copy.test.ts` walks `src/` and fails naming the file if any file other than `src/main/app/runtime.ts` contains `app.isPackaged` (comments included, so stale comments are corrected too: `src/main/licence/boot.ts:41`, `src/main/licence/dev-key.ts:3`, `src/main/app/paths.ts:91`, `src/renderer/src/screens/settings/HmrcSection.tsx:17` say "an installed copy (installedCopy)"). The window option `isPackaged` (`src/main/app/window.ts:43`, read as `o.isPackaged` at `:351`) and `installAppMenu(isPackaged)` are parameters fed from `installedCopy(app)` since P2.50c, not reads of Electron's flag, and the scan matches only `app.isPackaged`. The import tests pass unedited. Split (see Why): here the scan's `COMMENTS_STILL_TO_CORRECT` lists the six files whose comments still name the flag; it allows `app.isPackaged` in them only on comment lines, and fails naming a listed file that no longer contains it, so each correction takes its file off the list in the same commit; P2.50dc removes the list.
   - Verify: `npm run gate`; `npm test -- tests/main/app/installed-copy.test.ts tests/main/import`
   - Branch: `fix/installed-copy`
   - Commit: `test(app): read app.isPackaged only in runtime.ts`
+  - Note: src/main/import/platform.ts honours AETERNA_IMPORT_WORKBOOK only when installedCopy(app) is false, and a source scan in tests/main/app/installed-copy.test.ts fails naming any src/ file other than runtime.ts that contains app.isPackaged; split under plan rule 2, the six files whose comments still name the flag stay on the scan's shrink-only list (comment lines only) until P2.50da-P2.50dc correct them. Gates on 9387b68: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/app/installed-copy.test.ts tests/main/import pass; no screen changed, so no smoke run.
+
+- [ ] P2.50da Say an installed copy (installedCopy), not `app.isPackaged`, in the licence's comments
+  - Why: Split off P2.50d under plan rule 2 (pass 203, F1). `src/main/licence/boot.ts:41` (`LicenceEnvironment.packaged`) and `src/main/licence/dev-key.ts:3` still say `app.isPackaged`, but `packaged` has come from `installedCopy(app)` since P2.50b (`src/main/licence/startup.ts`); dev-key.ts:11 also says startup.ts adds the development key "when the app isn't packaged", which `trustedKeysFor` in boot.ts does when the copy is not installed. P2.50d's scan lists both files until they are corrected.
+  - Files: `src/main/licence/boot.ts`, `src/main/licence/dev-key.ts`, `tests/main/app/installed-copy.test.ts`
+  - Depends on: P2.50d
+  - Acceptance: Neither file contains `app.isPackaged`; their comments say "an installed copy (installedCopy)" or "run from source" instead, and only comment lines change in them. Both are taken off `COMMENTS_STILL_TO_CORRECT` in the same commit, and the scan passes. `tests/main/licence` passes unedited.
+  - Verify: `npm run gate`; `npm test -- tests/main/app/installed-copy.test.ts tests/main/licence`
+  - Branch: `fix/installed-copy`
+  - Commit: `fix(licence): say installedCopy, not app.isPackaged, in the licence's comments`
+
+- [ ] P2.50db Say an installed copy (installedCopy), not `app.isPackaged`, in the data folder's comments
+  - Why: Split off P2.50d under plan rule 2 (pass 203, F1). `src/main/app/paths.ts:91` (`ResolveDataRootOptions.packaged`) and `src/main/app/pc-folder.ts:45` (`pcFolderFor`'s `packaged`) still say `app.isPackaged`, but `src/main/index.ts` has passed `installedCopy(app)` to both since P2.50c. P2.50d's scan lists both files until they are corrected.
+  - Files: `src/main/app/paths.ts`, `src/main/app/pc-folder.ts`, `tests/main/app/installed-copy.test.ts`
+  - Depends on: P2.50da
+  - Acceptance: Neither file contains `app.isPackaged`; their comments say "an installed copy (installedCopy)" instead, and only comment lines change in them. Both are taken off `COMMENTS_STILL_TO_CORRECT` in the same commit, and the scan passes. The tests of the data folder and this PC's folder pass unedited.
+  - Verify: `npm run gate`; `npm test -- tests/main/app`
+  - Branch: `fix/installed-copy`
+  - Commit: `fix(app): say installedCopy, not app.isPackaged, in the data folder's comments`
+
+- [ ] P2.50dc Correct the last two `app.isPackaged` comments and drop the scan's list
+  - Why: Split off P2.50d under plan rule 2 (pass 203, F1). `src/main/app/data-mode.ts:117` (`readDataMode`'s `packaged`, passed `installedCopy(app)` by `src/main/index.ts` since P2.50c) and `src/renderer/src/screens/settings/HmrcSection.tsx:17` (the settings' `development`, from `runtimeInfo().packaged`) still say `app.isPackaged`. They are the last two files on P2.50d's list.
+  - Files: `src/main/app/data-mode.ts`, `src/renderer/src/screens/settings/HmrcSection.tsx`, `tests/main/app/installed-copy.test.ts`
+  - Depends on: P2.50db
+  - Acceptance: Neither file contains `app.isPackaged`; their comments say "an installed copy (installedCopy)" instead, and only comment lines change in them. `COMMENTS_STILL_TO_CORRECT` and its comment-line check are removed, so the scan is P2.50d's as first written: it fails naming any file under `src/` other than `src/main/app/runtime.ts` that contains `app.isPackaged`, comments included. `04_TRD.md` §9.13 drops its *Target (P2.50da–P2.50dc)* sentence. Nothing a person sees changes (a comment only), so no smoke run.
+  - Verify: `npm run gate`; `npm test -- tests/main/app tests/renderer/integrations/hmrc`
+  - Branch: `fix/installed-copy`
+  - Commit: `fix(app): correct the last app.isPackaged comments and drop the scan's list`
 
 - [ ] P2.50e Record the licence's residual risks: re-sealing, a new machine identity, MachineGuid binding
   - Why: Security audit of 15 Nov 2026 (pass 203), F12; re-checked in pass 214. The weaknesses are accepted by design (04_TRD.md §9.13: the seal is 'a deterrent, not a secret'; 07 §46: each PC has its own trial). The seal key derives from the readable machine id (src/main/licence/store.ts stateKey; machine.ts). merge() ignores any copy that fails its seal while another copy is valid, and forfeits the trial only when a copy failed and no valid copy holds a start (store.ts merge(); with trustUnsealed when the identity fell back to host and user names). So a restore onto a fresh install on a new PC or VM keeps the data and starts a new per-PC trial. So does re-sealing the copies after a MachineGuid change. The same Windows account can also re-seal the database row, since the OS key store gives it the database key (src/main/app/key-store.ts, OD-11). But 01_PRD.md §6.4 :618 says 'tampered copies forfeit the trial', and the residual-risk row (:620) names none of this. No code change: tightening merge() would end a restored PC's trial and clash with way 2's shared copies (P9.47). Documents only, so CLAUDE.md's docs(scope) commit applies.

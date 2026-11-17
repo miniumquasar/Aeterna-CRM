@@ -27,7 +27,7 @@ import { describeLease, holdLease, thisComputer, type HeldLease, type LeaseReadi
 import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
-import { setRuntimeInfo } from './app/runtime'
+import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { installAppMenu } from './app/menu'
 import { installOfflineSpellCheck } from './release/spellcheck'
 import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
@@ -95,11 +95,18 @@ function serveAppScheme(rendererDir: string): void {
   )
 }
 
+// An installed copy or a run from source (npm run dev, the smoke run), decided
+// once by where the app loads from as well as by Electron's own flag, so a copy
+// whose program file is renamed electron.exe still counts as installed at every
+// read below: no AETERNA_DATA_DIR, dev server, developer tools or Reload
+// (04_TRD.md §9.13; pass 203, F1).
+const installed = installedCopy(app)
+
 // Tests and smoke runs (AETERNA_DATA_DIR) keep Chromium's own profile (page
 // storage, caches and the single-instance lock) inside their data folder, so
 // each run starts clean and runs from several checkouts don't collide.
 // An installed copy ignores the variable (resolveDataRoot warns at step 2).
-if (!app.isPackaged && process.env.AETERNA_DATA_DIR?.trim()) app.setPath('userData', join(resolveDataRoot(app.getPath('appData')), 'chromium-profile'))
+if (!installed && process.env.AETERNA_DATA_DIR?.trim()) app.setPath('userData', join(resolveDataRoot(app.getPath('appData')), 'chromium-profile'))
 
 async function start(): Promise<void> {
   // 1 ─ One copy at a time, with the right identity on Windows.
@@ -129,7 +136,7 @@ async function start(): Promise<void> {
       enabled: SEVERAL_PCS.syncFolderGuard,
       appData,
       env: process.env,
-      packaged: app.isPackaged,
+      packaged: installed,
       host: () => hostGuardHost(osKeyProtector()),
       ask: messageBoxQuestion((box) => dialog.showMessageBox(box)),
       restart: () => {
@@ -143,12 +150,12 @@ async function start(): Promise<void> {
     })
     if (guarded !== 'proceed') return null
     const ignored: string[] = []
-    const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: app.isPackaged, warn: (m) => ignored.push(m) }))
+    const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: installed, warn: (m) => ignored.push(m) }))
     ensureDataFolders(p)
     setDataPaths(p)
     runner.attachLog(p.startupLog)
-    setAppLogger(createFileLogger(p.appLog, { echo: !app.isPackaged }))
-    setRuntimeInfo({ version: app.getVersion(), packaged: app.isPackaged, dataFolder: p.root })
+    setAppLogger(createFileLogger(p.appLog, { echo: !installed }))
+    setRuntimeInfo({ version: app.getVersion(), packaged: installed, dataFolder: p.root })
     runner.line(`data folder: ${p.root} (${p.kind})`)
     for (const message of ignored) {
       runner.line(message)
@@ -177,7 +184,7 @@ async function start(): Promise<void> {
   const windowFiles = {
     preloadPath: join(__dirname, '../preload/index.js'),
     rendererFile: join(__dirname, '../renderer/index.html'),
-    devServerUrl: !app.isPackaged && process.env.ELECTRON_RENDERER_URL ? process.env.ELECTRON_RENDERER_URL : null
+    devServerUrl: !installed && process.env.ELECTRON_RENDERER_URL ? process.env.ELECTRON_RENDERER_URL : null
   }
   await runner.run(3, 'Database', async () => {
     const opened = await openPracticeDatabase(paths, {
@@ -247,11 +254,11 @@ async function start(): Promise<void> {
     // The spelling checker works offline: the bundled en-GB dictionary goes into the profile
     // and Chromium's dictionary downloads point at this computer, so the app never goes online.
     installOfflineSpellCheck(
-      { platform: process.platform, packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath(), userData: app.getPath('userData') },
+      { platform: process.platform, packaged: installed, resourcesPath: process.resourcesPath, appPath: app.getAppPath(), userData: app.getPath('userData') },
       session.defaultSession,
       (message) => log().warn(message)
     )
-    installAppMenu(app.isPackaged)
+    installAppMenu(installed)
     const deny = (_wc: unknown, permission: string): boolean => permission === 'clipboard-sanitized-write'
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback(deny(wc, permission)))
     session.defaultSession.setPermissionCheckHandler((wc, permission) => deny(wc, permission))
@@ -260,7 +267,7 @@ async function start(): Promise<void> {
     const win = createMainWindow({
       ...windowFiles,
       colours: windowColours(readAppearance(getDb()), nativeTheme.shouldUseDarkColors),
-      isPackaged: app.isPackaged,
+      isPackaged: installed,
       log: log().child('window'),
       onPageCrashed: (reason) => recordCrash('page', reason, log().child('crash')),
       onPageHung: () => void writeCrashReport('page', 'The window’s page stopped responding.'),

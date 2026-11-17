@@ -5,6 +5,7 @@
  * setImportPlatform().
  */
 import { PRODUCT_NAME } from '@shared/product'
+import { installedCopy } from '../app/runtime'
 
 export interface ImportPlatform {
   /** The workbook to import, or null when the person cancelled. */
@@ -14,9 +15,10 @@ export interface ImportPlatform {
 export const electronImportPlatform: ImportPlatform = {
   async chooseWorkbook() {
     const { app, dialog } = await import('electron')
-    // Unpackaged builds only: the screenshot script points the dialog at a fabricated workbook.
+    // Runs from source only: the screenshot script points the dialog at a fabricated workbook.
+    // Never in an installed copy, even one whose program file was renamed (04_TRD.md §9.13).
     const scripted = process.env.AETERNA_IMPORT_WORKBOOK
-    if (scripted && !app.isPackaged) return scripted
+    if (scripted && !installedCopy(app)) return scripted
     const { getMainWindow } = await import('../app/window')
     const parent = getMainWindow()
     const options: Electron.OpenDialogOptions = {
