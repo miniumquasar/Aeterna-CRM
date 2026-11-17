@@ -9,12 +9,13 @@
  * who sign in, vocabularies are mapped to this schema's, and sealed values
  * are marked for sealing.
  */
-import { SERVICE_KINDS, VAT_SCHEMES, VAT_STAGGERS, type VatScheme, type VatStagger } from '@shared/contracts/clients'
+import { SERVICE_KINDS, VAT_SCHEMES, type VatScheme, type VatStagger } from '@shared/contracts/clients'
 import type { ImportDueDateStat } from '@shared/contracts/import'
 import { addDays, addMonths, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KIND_INFO, accountsDue, cisReturnDue, confirmationStatementDue, ct600Due, ctPaymentDue, p11dDue, payrollYearEndDue, selfAssessmentDue, vatReturnDue, type DeadlineKind } from '@shared/domain/deadlines'
 import type { ReferenceResult } from '@shared/domain/references'
 import { checkAccountsOfficeReference, checkAuthenticationCode, checkCompanyNumber, checkLetterCode, checkNino, checkPayeReference, checkUtr, checkVatNumber } from '@shared/domain/references'
+import { parseVatStagger } from '@shared/domain/vat-stagger'
 import { SEALED, nameKey } from '../../records/clients'
 import type { ReferenceEntity } from '../../records/clients/reference-issues'
 import type { CanonicalBundle, CanonicalIssue, CanonicalPeriod, SourceRef } from './canonical'
@@ -123,19 +124,15 @@ export function ruleDueDate(p: Pick<CanonicalPeriod, 'kind' | 'periodEnd' | 'tax
 /** Obligations where the statute, not a register, defines the date. */
 const RULE_AUTHORITATIVE = new Set<DeadlineKind>(['ct600', 'ct_payment', 'vat_return', 'self_assessment', 'p11d', 'payroll_year_end', 'pension_redeclaration'])
 
-const VAT_STAGGER_WORDS: ReadonlyArray<[RegExp, VatStagger]> = [
-  [/monthly/i, 'monthly'],
-  [/annual/i, 'annual'],
-  [/\b1\b|mar.*jun.*sep.*dec|march/i, '1'],
-  [/\b2\b|apr.*jul.*oct.*jan|april/i, '2'],
-  [/\b3\b|may.*aug.*nov.*feb/i, '3']
-]
+/**
+ * The workbook's VAT periods text as a stagger, read by the one stagger
+ * parser (C6.1). Only a text that names one stagger sets it: an ambiguous
+ * one ("Mar", "Q2") waits for the client's VAT period ends to settle it
+ * (P7.2), and an unreadable one is kept in the client's notes.
+ */
 function vatStagger(raw: string | null): VatStagger | null {
-  if (!raw) return null
-  const t = raw.trim().toLowerCase()
-  if ((VAT_STAGGERS as readonly string[]).includes(t)) return t as VatStagger
-  for (const [re, value] of VAT_STAGGER_WORDS) if (re.test(t)) return value
-  return null
+  const reading = parseVatStagger(raw)
+  return reading?.kind === 'stagger' ? reading.stagger : null
 }
 
 function vatScheme(raw: string | null): VatScheme | null {
