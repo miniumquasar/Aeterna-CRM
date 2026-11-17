@@ -8,7 +8,11 @@
  *   names      only the file's own name is used, cleaned the same way
  *   records    a path relative to the documents folder ('CL0042/Accounts.pdf'),
  *              so a backup restored on another PC still finds the files
- *   adding     the file the person chose is copied in, never moved or changed
+ *   adding     only files the person chooses in the file dialog the main
+ *              process shows (deps.platform.chooseDocuments), never a path a
+ *              screen sends (04_TRD §5.8): a request carrying `paths` is
+ *              refused before the dialog is asked or any file is looked at.
+ *              The chosen file is copied in, never moved or changed
  *   at rest    each file is written encrypted (AES-256-GCM in 1 MiB chunks,
  *              src/main/backup/crypto.ts) under a key derived from the
  *              database key (GAP-SC-15, OD-13), written under a working name
@@ -313,21 +317,16 @@ export function listDocuments(db: Db, actor: Actor, clientId: number, deps: Docu
 
 const categoryOf = (value: unknown, field = 'category'): DocumentCategory => optionalOneOf(value, DOCUMENT_CATEGORIES, field, 'The category') ?? 'general'
 
-/** Copies files into the client's folder (asking with the file dialog when no paths are given). */
+/** Copies the files the person chooses in the file dialog into the client's folder. */
 export async function addDocuments(db: Db, actor: Actor, req: unknown, deps: DocumentDeps, now: Date): Promise<AddDocumentsResult> {
   const body = record(req)
+  // A path sent from a screen is never read, stat'ed or stored: the files come only from the main-process dialog.
+  if (Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid('Documents are added only through the file dialog: choose the files there.', 'paths')
   const clientId = requiredId(body.clientId, 'clientId', 'The client')
   const client = clientFor(db, actor, clientId)
   const category = categoryOf(body.category)
-  let paths: string[]
-  if (Array.isArray(body.paths)) {
-    paths = body.paths.map(String).filter(Boolean)
-    if (paths.length === 0) throw invalid('Choose a file to store.', 'paths')
-  } else {
-    const chosen = await deps.platform.chooseDocuments(`Add documents for ${client.client_name}`)
-    if (!chosen) return { added: [], skipped: [], cancelled: true }
-    paths = chosen
-  }
+  const paths = await deps.platform.chooseDocuments(`Add documents for ${client.client_name}`)
+  if (!paths) return { added: [], skipped: [], cancelled: true }
   const keys = atRestKeys(db)
   const folder = folderFor(client.client_code)
   const added: ClientDocument[] = []

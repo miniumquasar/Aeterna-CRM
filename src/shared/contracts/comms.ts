@@ -344,11 +344,14 @@ export interface ClientDocuments {
   canDelete: boolean
 }
 
+/**
+ * The files themselves always come from the file dialog the main process
+ * shows, never from a path sent with the request (04_TRD §5.8): a request
+ * carrying `paths` is refused as invalid before anything is read.
+ */
 export interface AddDocumentsInput {
   clientId: number
   category?: DocumentCategory
-  /** Files to copy in; left out, the file dialog asks. */
-  paths?: string[]
 }
 
 export interface AddDocumentsResult {
@@ -414,7 +417,7 @@ export interface CommsContract {
   'templates.suggest': ChannelSpec<{ clientId: number }, SuggestResult>
 
   'documents.list': ChannelSpec<{ clientId: number }, ClientDocuments>
-  /** Copies files into the client's folder (asking with the file dialog when no paths are given). */
+  /** Copies the files chosen in the main process's file dialog into the client's folder; never takes paths from a screen. */
   'documents.add': ChannelSpec<AddDocumentsInput, AddDocumentsResult>
   /** Opens the file with its own app; a file that isn't a document type is shown in its folder instead. */
   'documents.open': ChannelSpec<{ id: number }, OpenDocumentResult>
