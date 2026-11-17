@@ -22,10 +22,17 @@
  *                tidies the marks of the clients the person may see (staff:
  *                their own) and, run by a manager or a partner, notes when
  *                every client was checked.
+ *   VAT evidence a VAT number or a VAT return on file with no VAT service
+ *                running is a gap of its own, in the words of the deadline
+ *                rules' "cannot work out" note (VAT_EVIDENCE_WITHOUT_SERVICE,
+ *                07 §24 item 4, DC-3): the rules make no VAT return for it,
+ *                so the client must not look complete. Adding the service
+ *                closes it; a person may waive it with a reason.
  */
 import { CLIENT_TYPE_LABELS, type ClientType, type PersonRef } from '@shared/contracts/clients'
 import type { ClientGapItem, ClientGaps, GapClientRow, GapsWorklist, MarkGapInput, RecheckGapsResult, Requirement } from '@shared/contracts/compliance'
 import { isNoLongerClient, liveClientsSql } from '@shared/domain/client-status'
+import { VAT_EVIDENCE_WITHOUT_SERVICE } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'
 import { assertClientAccess, clientScopeSql, seesAllClients } from '../../access/policy'
@@ -151,6 +158,14 @@ export const REQUIREMENTS: readonly RequirementRule[] = [
     reason: 'HMRC asks for it, with the VAT number, to authorise the practice as agent for VAT.',
     applies: (f) => uses(f, 'vat'),
     onRecord: (f) => has(f.client.vat_registered_on)
+  },
+  {
+    // VAT work on file (a VAT number, or a VAT return open or filed) with no VAT service: no VAT return is worked out,
+    // so the gap repeats the deadline note word for word (C6.4a, DC-3). Met only by adding the service, or a mark.
+    key: 'vat_service',
+    label: 'VAT service',
+    reason: VAT_EVIDENCE_WITHOUT_SERVICE,
+    applies: (f) => !uses(f, 'vat') && (has(f.client.vat_number) || f.hasVatHistory)
   },
   { key: 'paye_ref', label: 'PAYE reference', reason: 'Needed for payroll submissions.', applies: (f) => uses(f, 'payroll'), onRecord: (f) => has(f.client.paye_ref) || f.payrollSchemes.length > 0 },
   {
