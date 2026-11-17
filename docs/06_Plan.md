@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/year-end-no-year`, from the integration branch at `c761c72`; the app's code is as at `c678dc4` · **Last recorded pass:** 229, on `6eb5698` (the full check of `fix/import-calendar-rows`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `629dc47`; the app's code is as at `c678dc4` · **Last recorded pass:** 230, on `629dc47` (the full check of `fix/year-end-no-year`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
