@@ -9,7 +9,9 @@
  *
  * It launches the built app on a fresh, temporary data folder, goes through
  * the wizard, then seeds people, clients and communications through the
- * app's own handlers. Screenshots go to test-results/comms/. No real client
+ * app's own handlers; documents are added the way the app adds them, with
+ * the main process's file dialog made to answer with made-up files.
+ * Screenshots go to test-results/comms/. No real client
  * data is used, and the data folder is deleted afterwards.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -150,9 +152,17 @@ try {
     writeFileSync(p, text)
     return p
   }
-  await invoke('documents.add', { clientId: alder, category: 'accounts', paths: [file('Accounts 2025 - signed.pdf', 'pdf'), file('Trial balance Dec 2025.xlsx', 'xlsx')] })
-  await invoke('documents.add', { clientId: alder, category: 'identity', paths: [file('Passport - Jo Alder.jpg', 'jpg')] })
-  await invoke('documents.add', { clientId: alder, category: 'engagement', paths: [file('Engagement letter 2026.docx', 'docx')] })
+  /** Makes the main process's file dialog answer with these made-up files, as if they had been chosen in it. */
+  const choose = (files) =>
+    app.evaluate(({ dialog }, f) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: f })
+    }, files)
+  await choose([file('Accounts 2025 - signed.pdf', 'pdf'), file('Trial balance Dec 2025.xlsx', 'xlsx')])
+  await invoke('documents.add', { clientId: alder, category: 'accounts' })
+  await choose([file('Passport - Jo Alder.jpg', 'jpg')])
+  await invoke('documents.add', { clientId: alder, category: 'identity' })
+  await choose([file('Engagement letter 2026.docx', 'docx')])
+  await invoke('documents.add', { clientId: alder, category: 'engagement' })
 
   // ── The Communications screen ────────────────────────────────────────────
   await page.reload()
