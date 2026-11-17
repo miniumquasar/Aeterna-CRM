@@ -15,7 +15,7 @@ import type ExcelJS from 'exceljs'
 import { isCurrentClient } from '@shared/domain/client-status'
 import type { VatStagger } from '@shared/domain/clients'
 import { addDays, addMonths, daysBetween, daysInMonth, endOfMonth, civilDate, formatCivilDate, isLastDayOfMonth, startOfMonth, type CivilDate } from '@shared/domain/dates'
-import { DEADLINE_KIND_INFO, taxYearEnd, vatAnnualReturnDue, vatReturnDue, type DeadlineKind } from '@shared/domain/deadlines'
+import { DEADLINE_KIND_INFO, taxYearEnd, taxYearEndingIn, taxYearOf, vatAnnualReturnDue, vatReturnDue, type DeadlineKind } from '@shared/domain/deadlines'
 import { parseVatStagger, type VatStaggerReading } from '@shared/domain/vat-stagger'
 import { compactReference } from '@shared/domain/references'
 import { nameKey } from '../../records/clients'
@@ -296,6 +296,8 @@ export const masterWorkbook: ImportAdapter = {
     }
 
     // ── Helpers bound to this extraction ────────────────────────────────────
+    /** Reads an agent field: the practice's own name (Settings → Firm details) says "own agent" (C6.10a). */
+    const ownAgent = V.filingRouteFor(ctx.firmName)
     const findings = new Map<string, CanonicalIssue>()
     const finding = (kind: string, severity: CanonicalIssue['severity'], source: SourceRef, clientKey: string | null, title: string, detail: string | null = null, field: string | null = null, entity = SHEET_ENTITY[source.sheet] ?? 'import'): void => {
       const key = `${kind}:${source.sheet}:${source.id}${field ? `:${field}` : ''}`
@@ -871,7 +873,7 @@ export const masterWorkbook: ImportAdapter = {
         utr: u,
         status: regStatus ?? 'registered',
         businessDescription: text(v.BUSINESS_DESCRIPTION),
-        filingRoutes: [...new Set(splitList(v.FILING_ROUTE).map(V.filingRoute))],
+        filingRoutes: [...new Set(splitList(v.FILING_ROUTE).map(ownAgent))],
         firstYearOnFile: taxYear(v.FIRST_YEAR_ON_FILE).value,
         lastYearOnFile: taxYear(v.LAST_YEAR_ON_FILE).value,
         notes: joinNotes(cleanNote(v.NOTES), raw ? `Income in the workbook: ${raw}` : null, regRaw && !regStatus ? `Register status in the workbook: ${regRaw}` : null),
@@ -879,6 +881,8 @@ export const masterWorkbook: ImportAdapter = {
       })
     }
 
+    /** Each client's latest tax year on the SA_Returns sheet: evidence for the Self Assessment service (C6.10a). */
+    const latestSaReturn = new Map<string, string>()
     const sarSheet = sheet('SA_Returns', 'RETURN_ID')
     for (const rec of sarSheet?.records ?? []) {
       const v = rec.values
@@ -891,6 +895,7 @@ export const masterWorkbook: ImportAdapter = {
         finding('invalid_value', 'warning', source, clientKey, `Unrecognised tax year “${text(v.TAX_YEAR) ?? ''}”`, null, 'TAX_YEAR')
         continue
       }
+      if ((latestSaReturn.get(clientKey) ?? '') < ty.value) latestSaReturn.set(clientKey, ty.value)
       const deadline = date(v.FILING_DEADLINE, source, clientKey, 'FILING_DEADLINE')
       const statusRaw = lc(v.SUBMISSION_STATUS)
       const mapped = V.SA_RETURN_STATUS[statusRaw]
@@ -1020,6 +1025,22 @@ export const masterWorkbook: ImportAdapter = {
       if (!evidence.length) continue
       c.services.push({ service: 'vat', active: true })
       finding('service_from_evidence', 'info', c.source, c.key, `The VAT service was switched on from ${allOf(evidence)}`, 'SVC_VAT doesn’t say Y. Check the client’s services, and turn VAT off on the client record if the client is no longer VAT registered.', 'SVC_VAT')
+    }
+
+    // The Self Assessment service runs when SA_Returns has a return for one of
+    // the last two tax years (or the current one), for an individual or a sole
+    // trader still acted for, unless SVC_SELF_ASSESSMENT says N or
+    // HISTORIC_MODULES lists SA (07 §24 item 10, C6.10a; DC-15). An older
+    // return is history, not evidence.
+    const saFrom = taxYearEndingIn(Number(taxYearOf(ctx.today).slice(0, 4)) - 1)
+    for (const c of clients.values()) {
+      if (!isCurrentClient(c) || (c.type !== 'individual' && c.type !== 'sole_trader')) continue
+      if (c.services.some((s) => s.service === 'self_assessment')) continue
+      if (serviceTicks.get(c.key)?.get('self_assessment') === false) continue
+      const latest = latestSaReturn.get(c.key)
+      if (!latest || latest < saFrom) continue
+      c.services.push({ service: 'self_assessment', active: true })
+      finding('service_from_evidence', 'info', c.source, c.key, `The Self Assessment service was switched on from a Self Assessment return for ${latest} on the SA_Returns sheet`, 'SVC_SELF_ASSESSMENT doesn’t say Y. Check the client’s services, and turn Self Assessment off on the client record if the practice no longer files the client’s return.', 'SVC_SELF_ASSESSMENT')
     }
 
     // ── Credentials: auth codes to the client record; logins (with passwords) only to the vault's loader ──

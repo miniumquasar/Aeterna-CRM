@@ -15,7 +15,7 @@ import type { ImportCommitResult, ImportReport, ImportUndoResult } from '@shared
 import type { WorkbookLoginRow } from '@shared/contracts/references'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
-import { activePeople } from '../auth'
+import { activePeople, firmName } from '../auth'
 import type { Db } from '../db/connection'
 import { UserFacingError } from '../ipc/errors'
 import { CLIENT_REFERENCE_COLUMNS, referenceInSentence, storedCheck, clientRow } from '../records/clients/rows'
@@ -53,7 +53,7 @@ async function resolveAdapter(file: SourceFile): Promise<ImportAdapter> {
 async function extractAndProject(db: Db, file: SourceFile, opts: ImportRunOptions, now: Date) {
   const adapter = await resolveAdapter(file)
   const today = opts.today ?? todayInLondon(now)
-  const bundle = await adapter.extract(file, { today })
+  const bundle = await adapter.extract(file, { today, firmName: firmName(db) })
   const people = activePeople(db).map((p) => ({ id: p.id, name: p.name }))
   const projection = project(bundle, { today, people })
   return { adapter, bundle, projection, today }
@@ -105,7 +105,7 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date = ne
  */
 export async function workbookLogins(db: Db, file: SourceFile, opts: ImportRunOptions = {}, now: Date = new Date()): Promise<{ rows: WorkbookLoginRow[]; unmatched: string[] }> {
   const adapter = await resolveAdapter(file)
-  const bundle = await adapter.extract(file, { today: opts.today ?? todayInLondon(now) })
+  const bundle = await adapter.extract(file, { today: opts.today ?? todayInLondon(now), firmName: firmName(db) })
   const linked = new Map<string, number>()
   for (const r of db.prepare("SELECT external_key, entity_id FROM import_links WHERE source_system = ? AND entity_table = 'clients'").all(bundle.sourceSystem) as Array<{ external_key: string; entity_id: number }>) linked.set(r.external_key, r.entity_id)
   for (const r of db.prepare('SELECT id, legacy_ref FROM clients WHERE legacy_ref IS NOT NULL').all() as Array<{ id: number; legacy_ref: string }>) if (!linked.has(r.legacy_ref)) linked.set(r.legacy_ref, r.id)
