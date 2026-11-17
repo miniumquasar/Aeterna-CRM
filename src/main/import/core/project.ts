@@ -125,10 +125,12 @@ export function ruleDueDate(p: Pick<CanonicalPeriod, 'kind' | 'periodEnd' | 'tax
 const RULE_AUTHORITATIVE = new Set<DeadlineKind>(['ct600', 'ct_payment', 'vat_return', 'self_assessment', 'p11d', 'payroll_year_end', 'pension_redeclaration'])
 
 /**
- * The workbook's VAT periods text as a stagger, read by the one stagger
- * parser (C6.1). Only a text that names one stagger sets it: an ambiguous
- * one ("Mar", "Q2") waits for the client's VAT period ends to settle it
- * (P7.2), and an unreadable one is kept in the client's notes.
+ * The source's VAT stagger, read by the one stagger parser (C6.1). Only a
+ * value that names one stagger sets it; anything else is kept in the
+ * client's notes. The master workbook's adapter has already settled it from
+ * the client's own VAT period ends and the STAGGER text (C6.2), raising
+ * vat_stagger_unreadable or vat_stagger_conflict where they don't give one,
+ * so it arrives as a stagger or null.
  */
 function vatStagger(raw: string | null): VatStagger | null {
   const reading = parseVatStagger(raw)
