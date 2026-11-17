@@ -221,6 +221,49 @@ export function fixtureSheets(): Sheet[] {
   ]
 }
 
+/**
+ * The practice's calendar day the stale workbook is imported on: well after
+ * it was last kept up (June 2025), so none of its VAT period ends falls in
+ * the last 15 months and every current period is one the workbook never had.
+ */
+export const STALE_TODAY = '2026-12-10'
+
+export const VAT_SPRUCE = makeVat('3456789')
+export const VAT_LARCH = makeVat('4567890')
+
+/**
+ * A FABRICATED workbook last kept up in June 2025 (C6.19; 07 §23.2, §24):
+ * the same sheets as the master workbook, with three made-up VAT clients
+ * whose VAT evidence is the kind a workbook left alone for a year carries.
+ *
+ * - S0001 Spruce Joinery Ltd: SVC_VAT Y, a blank STAGGER, and period ends
+ *   31 Mar and 30 Jun 2025 (stagger 1 from the period ends, P7.2).
+ * - S0002 Larch Lettings Ltd: SVC_VAT blank, a VAT number (the service from
+ *   evidence, P7.3), and "Jan/Apr/Jul/Oct" in calendar order (stagger 2, P7.1).
+ * - S0003 Willow Cafe: a sole trader with SVC_VAT blank, no VAT number, "TBC"
+ *   for the stagger, a filed period to 28 Feb 2025 and an open calendar VAT
+ *   return to 31 May 2025 (the service from the open return however old,
+ *   P7.3; stagger 3 from the two period ends, P7.2).
+ */
+export function staleFixtureSheets(): Sheet[] {
+  const clients: Cell[][] = [
+    ['S0001', 'SPR01', 'Spruce Joinery Ltd', 'Limited company', '07654321', d('2016-05-03'), d('2025-03-31'), 'Active', 'Active', 'N', 'N', 'N', 'Y', 'N', 'N', 'N', null, null, 'Excel', '', null, d('2025-06-30'), 60],
+    ['S0002', 'LAR01', 'Larch Lettings Ltd', 'Limited company', '08765432', d('2018-09-14'), d('2025-04-30'), 'Active', 'Active', 'N', 'N', 'N', null, 'N', 'N', 'N', null, null, 'Excel', '', null, d('2025-06-30'), 55],
+    ['S0003', 'WIL01', 'Willow Cafe', 'Sole trader / other', null, null, null, 'Not applicable', 'Active', 'N', 'N', 'N', null, 'N', 'N', 'N', null, null, 'Excel', '', null, d('2025-06-30'), 45]
+  ]
+  const vat: Cell[][] = [
+    ['VAT-S001', 'S0001', VAT_SPRUCE, 'Standard', null, 'Y', d('2025-03-31'), d('2025-05-07'), d('2025-05-02'), 'HMRC', null],
+    ['VAT-S002', 'S0001', VAT_SPRUCE, 'Standard', null, 'Y', d('2025-06-30'), d('2025-08-07'), d('2025-08-04'), 'HMRC', null],
+    ['VAT-S003', 'S0002', `GB ${VAT_LARCH}`, 'Standard', 'Jan/Apr/Jul/Oct', 'Y', null, null, null, 'HMRC', null],
+    ['VAT-S004', 'S0003', null, 'Flat rate', 'TBC', 'N', d('2025-02-28'), d('2025-04-07'), d('2025-04-01'), 'HMRC', null]
+  ]
+  const calendar: Cell[][] = [['DL-S001', 'S0003', 'VAT return', d('2025-05-31'), d('2025-07-07'), 'Sam Staff', null, 'HMRC', 'Not yet filed when the workbook was last kept up']]
+  const keep = new Set(['Data_Dictionary', 'Lists'])
+  return fixtureSheets().map((s) =>
+    s.name === 'Clients' ? { ...s, rows: clients } : s.name === 'VAT' ? { ...s, rows: vat } : s.name === 'Deadline_Calendar' ? { ...s, rows: calendar } : keep.has(s.name) ? s : { ...s, rows: [] }
+  )
+}
+
 /** Writes the fixture workbook to `path` and returns the path. */
 export async function writeFixtureWorkbook(path: string, options: { sheets?: Sheet[] } = {}): Promise<string> {
   const wb = new ExcelJS.Workbook()

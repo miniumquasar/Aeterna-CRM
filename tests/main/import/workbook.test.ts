@@ -17,7 +17,7 @@ import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines } from 
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
-import { UTR_ALDER, UTR_ANN, VAT_ALDER, fixtureSheets, makeVat, withRows } from '../../fixtures/workbook'
+import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeVat, staleFixtureSheets, withRows } from '../../fixtures/workbook'
 import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
 import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
 import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
@@ -832,5 +832,60 @@ describe('a plan held after an import', () => {
     expect(runs[0]).toMatchObject({ trigger_kind: 'import', outcome: 'held' })
     expect(runs[0]!.held).toBeGreaterThan(0)
     expect(db.prepare('SELECT client_id, outcome FROM hmrc_sync_client_results').all()).toEqual([{ client_id: alder, outcome: 'held' }])
+  }, 60_000)
+})
+
+/**
+ * P7.19 (C6.19; 07 §23.2, §24, §34 Stage 2; DC-1 to DC-5; GAP-19): a workbook
+ * last kept up in June 2025, imported on 10 Dec 2026. None of its VAT period
+ * ends is within the last 15 months, so only the corrections of P7.1–P7.5
+ * give each VAT client its stagger and the service, and the rules then make
+ * the current and next VAT periods the workbook never had.
+ */
+describe('a stale workbook imported at a later today', () => {
+  const STALE_NOW = new Date(`${STALE_TODAY}T10:00:00.000Z`)
+
+  it('gives each VAT client a stagger and the service, and the rules its current and next periods', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile('stale.xlsx', staleFixtureSheets())
+    const preview = await previewImport(db, file, { today: STALE_TODAY }, STALE_NOW)
+    expect(preview.report.issues.byKind).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'service_from_evidence', count: 2, examples: ['S0002: The VAT service was switched on from a VAT number on the VAT sheet', 'S0003: The VAT service was switched on from an open VAT return on the calendar'] }),
+        expect.objectContaining({ kind: 'vat_stagger_unreadable', count: 1, examples: [expect.stringMatching(/^S0003: The VAT periods “TBC” can’t be read as a stagger; the VAT period ends \(28 Feb 2025, 31 May 2025\) show stagger 3/)] })
+      ])
+    )
+    expect(preview.report.issues.byKind.some((k) => k.kind === 'vat_stagger_conflict')).toBe(false)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: STALE_TODAY }, STALE_NOW)
+
+    // Spruce from its period ends (P7.2), Larch from its calendar-order text (P7.1), Willow from a filed and an open period (P7.2).
+    const expected: Array<[legacy: string, stagger: string, current: [end: string, due: string], next: [end: string, due: string]]> = [
+      ['S0001', '1', ['2026-12-31', '2027-02-07'], ['2027-03-31', '2027-05-07']],
+      ['S0002', '2', ['2027-01-31', '2027-03-07'], ['2027-04-30', '2027-06-07']],
+      ['S0003', '3', ['2027-02-28', '2027-04-07'], ['2027-05-31', '2027-07-07']]
+    ]
+    for (const [legacy, stagger, current, next] of expected) {
+      const client = clientByLegacy(db, legacy)
+      expect(client.vat_stagger, legacy).toBe(stagger)
+      // The service: ticked for Spruce, from a VAT number for Larch, from an open calendar return for Willow (P7.3).
+      expect(db.prepare("SELECT active FROM client_services WHERE client_id = ? AND service = 'vat'").get(client.id), legacy).toEqual({ active: 1 })
+      const vat = db.prepare("SELECT period_end, due_date, status, origin FROM deadlines WHERE client_id = ? AND kind = 'vat_return' ORDER BY period_end").all(client.id) as Array<{ period_end: string; due_date: string; status: string; origin: string }>
+      for (const [end, due] of [current, next]) {
+        expect(vat.filter((row) => row.period_end === end), `${legacy} ${end}`).toEqual([{ period_end: end, due_date: due, status: 'open', origin: 'generated' }])
+      }
+      // Nothing the rules made duplicates a period the workbook had.
+      expect(new Set(vat.map((row) => row.period_end)).size, legacy).toBe(vat.length)
+    }
+    expect(clientByLegacy(db, 'S0002').vat_number).toBe(`GB${VAT_LARCH}`)
+    // The workbook's own periods are kept as they were: Willow's open return from May 2025 stays open, now long overdue.
+    expect(db.prepare("SELECT period_end, status, origin FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end < '2026-01-01' ORDER BY period_end").all(clientByLegacy(db, 'S0003').id)).toEqual([
+      { period_end: '2025-02-28', status: 'filed', origin: 'imported' },
+      { period_end: '2025-05-31', status: 'open', origin: 'imported' }
+    ])
+    // Each VAT client's current period shows in the practice's open deadlines.
+    const open = openDeadlines(db, partner, { includeOverdue: true, now: STALE_NOW })
+    for (const [legacy, , current] of expected) {
+      expect(open.some((row) => row.client.id === clientByLegacy(db, legacy).id && row.kind === 'vat_return' && row.periodEnd === current[0]), legacy).toBe(true)
+    }
   }, 60_000)
 })
