@@ -4,7 +4,7 @@
  * file finds it as it was. Owned by the compliance domain.
  */
 import { create } from 'zustand'
-import { DUE_WINDOWS, isDeadlineKind, type DeadlineAssigneeFilter, type DeadlineKind, type DueWindow } from '@shared/contracts/compliance'
+import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, isDeadlineKind, type DeadlineAssigneeFilter, type DeadlineKind, type DueWindow } from '@shared/contracts/compliance'
 import type { RouteParams } from '@renderer/navigation/routes'
 
 export interface DeadlinesState {
@@ -17,7 +17,7 @@ export interface DeadlinesState {
   reset(): void
 }
 
-const START = { view: 'open' as const, due: 'month' as DueWindow, kind: null, assignee: null, search: '' }
+const START = { view: 'open' as const, due: DEFAULT_DUE_WINDOW, kind: null, assignee: null, search: '' }
 
 export const useDeadlinesState = create<DeadlinesState>((set) => ({
   ...START,
