@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `8941973`; the app's code is as at `9387b68` · **Last recorded pass:** 215, on `8941973` (the full check of `fix/installed-copy`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/audit-key-missing`, from the integration branch at `f289578`; the app's code is as at `7600b19` · **Last recorded pass:** 215, on `8941973` (the full check of `fix/installed-copy`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,7 +37,7 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 108 of 110 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 72 of 82 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 73 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 28 of 31 done |
-| **All** | | **610 of 1020 done** |
+| **All** | | **611 of 1020 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -223,7 +223,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (37 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 123 (110 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 123 (111 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -2087,7 +2087,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Commit: `fix(access): load the audit MAC key at start-up`
   - Note: src/main/access/audit-key.ts loads or makes audit-key.json (sealed by the OS key store), calls useAuditKey() and startAuditKey() keys the chain in start-up step 3 after the migrations, keeping the switch-over id in the sealed file; no key store leaves the chain unkeyed, an unsealable file is never replaced and raises a notice, a restored older database is keyed afresh with a notice. Gates on d0cf36e: npm run gate (typecheck, lint, related tests) passes; audit-key and audit tests pass. The full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P2.46b Make no new audit key over a log that is already keyed, and say its key file is missing
+- [x] P2.46b Make no new audit key over a log that is already keyed, and say its key file is missing — 7600b19
   - Why: The security audit of 15 Nov 2026 (pass 203, F8; re-checked in pass 214); GAP-SC-10, OD-12. When `audit-key.json` is missing and the OS key store is available, start-up step 3 makes a fresh key and writes only a log line (`src/main/access/audit-key.ts:130-140`). If the log already holds a switch-over entry, the fresh key adopts it (`src/main/access/audit.ts:209-214`; `audit-key.ts:152-157`), and from then on the audit check reports `changed` at that entry on every start (`audit.ts:338-339`). That is a false tamper alarm, and it also hides any real change after that entry. It happens, for example, when a copied database is opened with the recovery sheet without its `audit-key.json` (07 §292; P6.6). P9.8a's marker covers only a restore that changed the database key. A chain rewritten as unkeyed with the file deleted stays a stated limit (07 §44.2: OD-12 never protected against full control of the PC's files).
   - Files: `src/main/access/audit-key.ts`, `tests/main/audit-key.test.ts`, `docs/05_Schema.md` (§9.4, the keyed chain at start-up: the missing-file case and its limit)
   - Depends on: P2.46a
@@ -2095,6 +2095,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: `npm run gate`; `npm test -- tests/main/audit-key.test.ts tests/main/audit.test.ts`
   - Branch: `fix/audit-key-missing`
   - Commit: `fix(access): never make a new audit key over a log that is already keyed`
+  - Note: With no audit-key.json, an available key store and a log already holding a switch-over (found by action and entity), startAuditKey() now makes no key and writes no file, returns { state: 'missing', keyedFromId } with one warning notice and one log line, so the check reports key_unavailable at the switch-over instead of changed; putting the original file back keys it again, and 05_Schema.md §9.4 states the case and its limit. Gates on 7600b19: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/audit-key.test.ts tests/main/audit.test.ts (53 tests) pass, existing tests unedited; no screen changed, so no smoke.
 
 - [x] P2.47 Anchor the audit chain head in each backup — 0db0b37
   - Why: GAP-SC-10 (head lives in the same file, `app_meta.audit_head`)

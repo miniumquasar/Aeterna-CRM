@@ -332,3 +332,104 @@ describe('the audit key after a restore from another PC (07 §44.2, OD-86)', () 
     expect(verifyAuditChain(older)).toEqual({ ok: true, entries: 5, keyedElsewhere: { fromId: 3, toId: 4 } })
   })
 })
+
+describe('a keyed log whose key file is missing (P2.46b)', () => {
+  const NOTICE =
+    'The audit log is keyed from entry 2 on, but its key file isn’t in this data folder (it was made on another PC, or the file was removed). ' +
+    'The audit log still works, but entries 2 on can’t be checked here. No new key was made.'
+
+  /** Start-up step 3 with its notices and log lines kept. */
+  function startKept(db: Db, file: string, protector: KeyProtector | null): { outcome: ReturnType<typeof startAuditKey>; notices: Array<[string, string]>; lines: string[] } {
+    const notices: Array<[string, string]> = []
+    const lines: string[] = []
+    const outcome = startAuditKey({ db, file, protector, now: new Date('2026-11-15T10:00:00Z'), notice: (level, message) => notices.push([level, message]), line: (message) => lines.push(message) })
+    return { outcome, notices, lines }
+  }
+
+  /** One entry before any key, the switch-over at 2, two keyed entries after it; then the key file is taken out of the data folder (kept, to put back). */
+  function keyedThenMissing(): { db: Db; dir: string; file: string; saved: string } {
+    const { db } = createTestDb()
+    const dir = tempDir()
+    const file = join(dir, AUDIT_KEY_FILE)
+    write(db, 1)
+    expect(start(db, file, fakeKeyStore('pat')).outcome).toEqual({ state: 'keyed', created: true, keyedFromId: 2 })
+    write(db, 2)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 4 })
+    useAuditKey(null)
+    const saved = readFileSync(file, 'utf8')
+    rmSync(file)
+    // Something else in the data folder, so "nothing written" is checked against a listing that isn't empty.
+    writeFileSync(join(dir, 'aeterna.db'), 'the practice database')
+    return { db, dir, file, saved }
+  }
+
+  const switchOvers = (db: Db): unknown[] => rows(db).filter((r) => r.action === AUDIT_KEYED_ACTION).map((r) => r.id)
+
+  it('makes no key and writes nothing, says so once a start, checks the keyed part as unavailable, and is keyed again once the file is back', () => {
+    const { db, dir, file, saved } = keyedThenMissing()
+    const listing = readdirSync(dir).sort()
+    for (let i = 0; i < 2; i++) {
+      const { outcome, notices, lines } = startKept(db, file, fakeKeyStore('pat'))
+      expect(outcome).toEqual({ state: 'missing', keyedFromId: 2 })
+      expect(notices).toEqual([['warning', NOTICE]])
+      expect(lines).toHaveLength(1)
+      expect(existsSync(file)).toBe(false)
+      expect(readdirSync(dir).sort()).toEqual(listing)
+      expect(switchOvers(db)).toEqual([2])
+      expect(rows(db)).toHaveLength(4)
+      expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 2, reason: 'key_unavailable' })
+    }
+
+    // The original file put back before anything else is written.
+    writeFileSync(file, saved)
+    expect(startKept(db, file, fakeKeyStore('pat'))).toMatchObject({ outcome: { state: 'keyed', created: false, keyedFromId: 2 }, notices: [] })
+    expect(readFileSync(file, 'utf8')).toBe(saved)
+    expect(switchOvers(db)).toEqual([2])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 4 })
+  })
+
+  it('finds the switch-over by its action and entity, the earliest one, whatever app_meta says', () => {
+    const { db, file } = keyedThenMissing()
+    db.prepare("DELETE FROM app_meta WHERE key = 'audit_keyed_from'").run()
+    expect(startKept(db, file, fakeKeyStore('pat')).outcome).toEqual({ state: 'missing', keyedFromId: 2 })
+    db.prepare("INSERT INTO app_meta (key, value, created_at, updated_at) VALUES ('audit_keyed_from', '4', '2026-11-15T10:00:00.000Z', '2026-11-15T10:00:00.000Z')").run()
+    expect(startKept(db, file, fakeKeyStore('pat')).outcome).toEqual({ state: 'missing', keyedFromId: 2 })
+  })
+
+  it('hashes entries written while the file is missing with SHA-256, and records no switch-over over them', () => {
+    const { db, file } = keyedThenMissing()
+    startKept(db, file, fakeKeyStore('pat'))
+    write(db, 1)
+    const { hash, ...rest } = rows(db)[4]
+    expect(entryHash(rest as unknown as Parameters<typeof entryHash>[0])).toBe(hash)
+    expect(switchOvers(db)).toEqual([2])
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 2, reason: 'key_unavailable' })
+  })
+
+  it('never reports the keyed entries as changed, as a fresh key adopting the switch-over did (a copy opened on another PC)', () => {
+    const { db, dir, file } = keyedThenMissing()
+    const checks: Array<ReturnType<typeof verifyAuditChain>> = []
+    for (let i = 0; i < 3; i++) {
+      // Another PC's key store: the copied database came without its audit-key.json.
+      startKept(db, file, fakeKeyStore('sam'))
+      checks.push(verifyAuditChain(db))
+      write(db, 1)
+      checks.push(verifyAuditChain(db))
+      useAuditKey(null)
+    }
+    expect(checks.map((c) => (c.ok ? 'ok' : c.reason))).toEqual(Array(6).fill('key_unavailable'))
+    expect(checks.every((c) => !c.ok && c.firstBadId === 2)).toBe(true)
+    expect(readdirSync(dir)).toEqual(['aeterna.db'])
+  })
+
+  it('keys a log with no switch-over as before, empty or not, with no notice', () => {
+    for (const entries of [0, 2]) {
+      const { db } = createTestDb()
+      write(db, entries)
+      const file = join(tempDir(), AUDIT_KEY_FILE)
+      expect(startKept(db, file, fakeKeyStore('pat'))).toMatchObject({ outcome: { state: 'keyed', created: true, keyedFromId: entries + 1 }, notices: [] })
+      expect(existsSync(file)).toBe(true)
+      useAuditKey(null)
+    }
+  })
+})

@@ -16,6 +16,12 @@
  * Start-up calls startAuditKey() in step 3, after the migrations:
  *   - no file, and a key store: a new key is made and sealed, and the chain
  *     is keyed from now on;
+ *   - no file, a key store, and a log that already holds a switch-over entry
+ *     (its key file was made on another PC, or was removed): no key is made
+ *     and no file written, since a new key would adopt that switch-over and
+ *     call every keyed entry changed; the chain stays as it is, its keyed
+ *     part reads "can't be checked here", and a start-up notice says the key
+ *     file is missing. Putting the original file back keys it again;
  *   - no key store (Linux `basic_text`): the chain stays as it is;
  *   - a file this account can't unseal, or a damaged one: the chain stays as
  *     it is, the file is left alone (never replaced by a new key), and a
@@ -84,6 +90,8 @@ export type AuditKeyOutcome =
   | { state: 'no_key_store' }
   /** The file can't be unsealed or read here: the keyed part can't be checked. */
   | { state: 'locked' }
+  /** No file, but the log is already keyed from `keyedFromId` (the earliest switch-over): no new key is made, and the keyed part can't be checked. */
+  | { state: 'missing'; keyedFromId: number }
 
 const HEX_KEY = /^[0-9a-f]{64}$/
 
@@ -136,6 +144,18 @@ const LOCKED_NOTICE =
   'The audit log’s key couldn’t be opened on this PC (it was protected by another Windows account or another computer, or its file is damaged). ' +
   'The audit log still works, but its keyed entries can’t be checked here. The key file has not been changed.'
 
+const fmt = (n: number): string => n.toLocaleString('en-GB')
+
+const missingNotice = (keyedFromId: number): string =>
+  `The audit log is keyed from entry ${fmt(keyedFromId)} on, but its key file isn’t in this data folder (it was made on another PC, or the file was removed). ` +
+  `The audit log still works, but entries ${fmt(keyedFromId)} on can’t be checked here. No new key was made.`
+
+/** The log's earliest switch-over entry, found by its action and entity (never through the app_meta cache); null: the log isn't keyed. */
+function earliestSwitchOver(db: Db): number | null {
+  const row = db.prepare("SELECT id FROM audit_log WHERE action = ? AND entity = 'audit_log' ORDER BY id LIMIT 1").get(AUDIT_KEYED_ACTION) as { id: number } | undefined
+  return row?.id ?? null
+}
+
 const stampOf = (d: Date): string => d.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 
 function unusedName(base: string): string {
@@ -162,8 +182,6 @@ export function setAuditKeyAsideAfterRestore(file: string, aside: string, now: D
     // The marker stays, and the next startAuditKey() sets the file aside.
   }
 }
-
-const fmt = (n: number): string => n.toLocaleString('en-GB')
 
 /**
  * With the marker (a restore from another PC): a new key, this PC's own
@@ -236,6 +254,13 @@ export function startAuditKey(deps: AuditKeyStartup): AuditKeyOutcome {
     if (!store) {
       deps.line('audit key: no OS key store on this PC; audit chain stays unkeyed')
       return { state: 'no_key_store' }
+    }
+    // Already keyed, and its key isn't here: a new key would adopt the switch-over and read every keyed entry as changed.
+    const keyedFrom = earliestSwitchOver(deps.db)
+    if (keyedFrom !== null) {
+      deps.notice('warning', missingNotice(keyedFrom))
+      deps.line(`audit key: no key file, but the chain is keyed from entry ${keyedFrom}; no new key made, chain left as it is`)
+      return { state: 'missing', keyedFromId: keyedFrom }
     }
     key = randomBytes(32)
     contents = { version: 1, wrappedKey: store.protect(key.toString('hex')).toString('base64'), createdAt: deps.now.toISOString(), keyedFromId: null }
