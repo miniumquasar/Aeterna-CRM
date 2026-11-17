@@ -12,8 +12,11 @@
  * for the references domain's vault loader; the report only counts them.
  */
 import type ExcelJS from 'exceljs'
-import { addDays, addMonths, daysBetween, endOfMonth, civilDate, type CivilDate } from '@shared/domain/dates'
+import { isCurrentClient } from '@shared/domain/client-status'
+import type { VatStagger } from '@shared/domain/clients'
+import { addDays, addMonths, daysBetween, endOfMonth, civilDate, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { taxYearEnd, type DeadlineKind } from '@shared/domain/deadlines'
+import { parseVatStagger, type VatStaggerReading } from '@shared/domain/vat-stagger'
 import { nameKey } from '../../records/clients'
 import type { AdapterContext, CanonicalBundle, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
 import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yesNo, type CellValue, type Checked } from '../core/normalise'
@@ -111,6 +114,61 @@ function periodEndFromDue(kind: DeadlineKind, due: CivilDate): CivilDate | null 
   }
 }
 
+/** A stagger in a finding's words. */
+const STAGGER_WORDS: Record<VatStagger, string> = {
+  '1': 'stagger 1 (Mar, Jun, Sep, Dec)',
+  '2': 'stagger 2 (Apr, Jul, Oct, Jan)',
+  '3': 'stagger 3 (May, Aug, Nov, Feb)',
+  monthly: 'monthly',
+  annual: 'annual'
+}
+const eitherOf = (list: readonly VatStagger[]): string => {
+  const words = list.map((s) => STAGGER_WORDS[s])
+  return words.length < 3 ? words.join(' or ') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`
+}
+
+/** The stagger whose quarters end in this calendar month (1 to 12). */
+const staggerOfMonth = (month: number): VatStagger => (['1', '2', '3'] as const)[month % 3]!
+
+/** What a client's own VAT period ends say: the one stagger they give, or the staggers they leave open. */
+type StaggerEvidence = { settles: VatStagger } | { narrows: readonly VatStagger[] }
+
+/**
+ * The stagger a client's VAT period ends show (07 §24 item 2, C6.2; DC-4),
+ * read from the latest period back, as HMRC's periods are (§27.3), so an
+ * older stagger the client has since left doesn't cloud it:
+ *   - the latest two one month apart: monthly;
+ *   - the latest with those before it that end in a month of the same
+ *     quarter cycle (month mod 3), two or more of them: that stagger, unless
+ *     they all fall in one month of the year; then, each 12 months after the
+ *     one before, annual, and further apart (a year missing), the stagger or
+ *     annual;
+ *   - the latest alone (a single period end, or the one before it in another
+ *     cycle): its stagger, monthly or annual, left for the text to choose.
+ * Null when there are none.
+ */
+function staggerFromPeriodEnds(ends: Iterable<CivilDate>): StaggerEvidence | null {
+  const months = [...new Set([...ends].map((e) => Number(e.slice(0, 4)) * 12 + Number(e.slice(5, 7)) - 1))].sort((a, b) => a - b)
+  const latest = months[months.length - 1]
+  if (latest === undefined) return null
+  const before = months[months.length - 2]
+  if (before !== undefined && latest - before === 1) return { settles: 'monthly' }
+  const own = staggerOfMonth((latest % 12) + 1)
+  const run = [latest]
+  for (let i = months.length - 2; i >= 0 && (latest - months[i]!) % 3 === 0; i -= 1) run.push(months[i]!)
+  if (run.length === 1) return { narrows: [own, 'monthly', 'annual'] }
+  if (run.some((m) => (latest - m) % 12 !== 0)) return { settles: own }
+  return run.every((m, i) => i === 0 || run[i - 1]! - m === 12) ? { settles: 'annual' } : { narrows: [own, 'annual'] }
+}
+
+/** A VAT row's STAGGER cell, read. */
+interface StaggerText {
+  text: string
+  source: SourceRef
+  reading: VatStaggerReading | null
+}
+const staggerRank = (t: StaggerText): number => (t.reading?.kind === 'stagger' ? 2 : t.reading?.kind === 'ambiguous' ? 1 : 0)
+
 export const masterWorkbook: ImportAdapter = {
   id: 'master-workbook-v2',
   label: 'Master client workbook (v2)',
@@ -160,10 +218,10 @@ export const masterWorkbook: ImportAdapter = {
 
     // ── Helpers bound to this extraction ────────────────────────────────────
     const findings = new Map<string, CanonicalIssue>()
-    const finding = (kind: string, severity: CanonicalIssue['severity'], source: SourceRef, clientKey: string | null, title: string, detail: string | null = null, field: string | null = null): void => {
+    const finding = (kind: string, severity: CanonicalIssue['severity'], source: SourceRef, clientKey: string | null, title: string, detail: string | null = null, field: string | null = null, entity = SHEET_ENTITY[source.sheet] ?? 'import'): void => {
       const key = `${kind}:${source.sheet}:${source.id}${field ? `:${field}` : ''}`
       if (findings.has(key)) return
-      findings.set(key, { key, source, clientKey, severity, kind, entity: SHEET_ENTITY[source.sheet] ?? 'import', field, title, detail, status: 'open', resolvedAt: null, waivedReason: null })
+      findings.set(key, { key, source, clientKey, severity, kind, entity, field, title, detail, status: 'open', resolvedAt: null, waivedReason: null })
     }
     const ref = (s: SheetData, r: SheetRecord, idCol: string): SourceRef => ({ sheet: s.name, row: r.row, id: text(r.values[idCol]) ?? `row-${r.row}` })
     const date = (raw: CellValue, source: SourceRef, clientKey: string | null, field: string): CivilDate | null => {
@@ -464,6 +522,12 @@ export const masterWorkbook: ImportAdapter = {
       )
     }
 
+    // The STAGGER cells and the period ends the workbook states (not those worked back from a due date), per client, for the stagger (C6.2).
+    const staggerTexts = new Map<string, StaggerText[]>()
+    const vatEnds = new Map<string, Set<CivilDate>>()
+    const statedVatEnd = (clientKey: string, end: CivilDate): void => {
+      vatEnds.set(clientKey, (vatEnds.get(clientKey) ?? new Set()).add(end))
+    }
     const vatSheet = sheet('VAT', 'VAT_ID')
     for (const rec of vatSheet?.records ?? []) {
       const v = rec.values
@@ -476,8 +540,10 @@ export const masterWorkbook: ImportAdapter = {
       const mtd = yesNo(v.MTD_SIGNED_UP)
       if (mtd !== null) client.mtdVat = (client.mtdVat ?? false) || mtd
       client.vatScheme ??= text(v.SCHEME)
-      client.vatStagger ??= text(v.STAGGER)
+      const staggerText = text(v.STAGGER)
+      if (staggerText) staggerTexts.set(clientKey, [...(staggerTexts.get(clientKey) ?? []), { text: staggerText, source, reading: parseVatStagger(staggerText) }])
       let pe = date(v.PERIOD_END, source, clientKey, 'PERIOD_END')
+      if (pe) statedVatEnd(clientKey, pe)
       const due = date(v.DUE_DATE, source, clientKey, 'DUE_DATE')
       const submitted = date(v.SUBMITTED_DATE, source, clientKey, 'SUBMITTED_DATE')
       let note = cleanNote(v.NOTES)
@@ -690,6 +756,7 @@ export const masterWorkbook: ImportAdapter = {
         continue
       }
       const per = date(v.PERIOD, source, clientKey, 'PERIOD')
+      if (kind === 'vat_return' && per) statedVatEnd(clientKey, per)
       const due = date(v.DUE_DATE, source, clientKey, 'DUE_DATE')
       const completed = date(v.COMPLETED_DATE, source, clientKey, 'COMPLETED_DATE')
       const assigned = text(v.ASSIGNED_TO)
@@ -744,6 +811,48 @@ export const masterWorkbook: ImportAdapter = {
     const CALENDAR_DRIVEN = new Set(['confirmation_statement', 'accounts', 'ct600', 'vat_return'])
     for (const p of periods.values()) if (CALENDAR_DRIVEN.has(p.kind) && !onWorklist.has(p)) p.archived = true
     bundle.periods = [...periods.values()]
+
+    // ── VAT stagger: the client's own period ends, then the STAGGER text (07 §24 item 2, C6.2) ──
+    // HMRC's obligations rank above both once the client is connected; that is
+    // compliance's to apply (§27.3), not the import's. The stagger is emitted
+    // settled, or null with the text kept in the notes. A text the parser can't
+    // read, or that its period ends don't settle, raises vat_stagger_unreadable;
+    // one the period ends contradict raises vat_stagger_conflict. Both concern
+    // the client's record, and are raised only for a current client.
+    for (const c of clients.values()) {
+      // The first cell that names a stagger, else the first that narrows it down, else the first: a "TBC" on the first row no longer wins.
+      const said = (staggerTexts.get(c.key) ?? []).reduce<StaggerText | null>((best, t) => (!best || staggerRank(t) > staggerRank(best) ? t : best), null)
+      const ends = [...(vatEnds.get(c.key) ?? [])].sort()
+      const evidence = staggerFromPeriodEnds(ends)
+      const reading = said?.reading
+      // The staggers the text names; then those of them the period ends leave open.
+      const named: readonly VatStagger[] | null = reading?.kind === 'stagger' ? [reading.stagger] : reading?.kind === 'ambiguous' ? reading.candidates : null
+      let left: readonly VatStagger[] = named ?? []
+      let stagger: VatStagger | null = null
+      if (evidence && 'settles' in evidence) stagger = evidence.settles
+      else {
+        if (evidence) left = left.filter((s) => evidence.narrows.includes(s))
+        if (left.length === 1) stagger = left[0]!
+      }
+      c.vatStagger = stagger
+      if (!said) continue
+      if (!stagger) c.notes = joinNotes(c.notes, `VAT periods in the workbook: ${said.text}`)
+      if (!isCurrentClient(c)) continue
+      const quoted = `The VAT periods “${said.text}”`
+      const one = ends.length === 1
+      const shown = `the ${ends.length > 4 ? 'latest ' : ''}VAT period end${one ? '' : 's'} (${ends.slice(-4).map((e) => formatCivilDate(e)).join(', ')})`
+      const detail = stagger ? 'Check the VAT stagger on the client record.' : 'Set the VAT stagger on the client record.'
+      if (named && (stagger ? !named.includes(stagger) : !left.length)) {
+        const title = stagger ? `${quoted} read as ${eitherOf(named)}, but ${shown} show ${STAGGER_WORDS[stagger]}; the period ends were used` : `${quoted} read as ${eitherOf(named)}, but ${shown} ${one ? 'doesn’t' : 'don’t'} fit it, so no stagger was set`
+        finding('vat_stagger_conflict', 'warning', said.source, c.key, title, detail, 'STAGGER', 'client')
+      } else if (named && !stagger) {
+        const title = `${quoted} could mean ${eitherOf(left)}, and ${ends.length ? `${shown} ${one ? 'doesn’t' : 'don’t'} settle it` : 'no VAT period end settles it'}, so no stagger was set`
+        finding('vat_stagger_unreadable', 'warning', said.source, c.key, title, detail, 'STAGGER', 'client')
+      } else if (!named) {
+        const title = stagger ? `${quoted} can’t be read as a stagger; ${shown} show ${STAGGER_WORDS[stagger]}, which was used` : `${quoted} can’t be read as a stagger, so no stagger was set`
+        finding('vat_stagger_unreadable', 'warning', said.source, c.key, title, detail, 'STAGGER', 'client')
+      }
+    }
 
     // ── Credentials: auth codes to the client record; logins (with passwords) only to the vault's loader ──
     let passwords = 0

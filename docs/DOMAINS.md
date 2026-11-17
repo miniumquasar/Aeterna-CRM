@@ -190,6 +190,7 @@ schema and these contracts.
 
 ### compliance — deadlines, HMRC, onboarding gaps
 - **Owns:** `src/shared/contracts/compliance.ts`, `src/shared/domain/deadlines.ts`,
+  `src/shared/domain/vat-stagger.ts`,
   `src/main/records/compliance/**`, `src/main/ipc/compliance.ts`, migrations `0500`–`0599`,
   `src/renderer/src/screens/compliance/**` (Deadlines, the HMRC screen `HmrcScreen.tsx` with its
   submissions log `HmrcTab.tsx`, Onboarding gaps, the client file's `ClientDeadlinesTab.tsx`, the Go to…

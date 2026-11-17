@@ -281,7 +281,9 @@ Pure functions, used by main (truth) and renderer (instant feedback), fully unit
 `references.ts` (UTR, NINO, VAT, company number with every prefix, PAYE, Accounts Office,
 CIS, EORI…: format and check-digit checks returning a note, never refusing), `client-status.ts`
 (current versus "no longer clients": Former client, Ceased, Dissolved, or dissolved at
-Companies House), `deadlines.ts` (statutory due-date rules), `clients.ts` (client types,
+Companies House), `deadlines.ts` (statutory due-date rules), `vat-stagger.ts` (a VAT periods
+text read as a stagger: months in any order, "stagger N" or a bare N; an ambiguous or unreadable
+text is named as such, never guessed), `clients.ts` (client types,
 services and fees, register choices, tax years and year ends, field checks; re-exported by
 `contracts/clients.ts`), `aml.ts` (AML check kinds, risk levels and review dates, outcomes,
 retention, a client's AML standing, data issue statuses and sources, the audit log's words;

@@ -115,7 +115,132 @@ describe('the adapter', () => {
   })
 })
 
+/**
+ * P7.2 (C6.2; 07 §24 item 2; DC-1, DC-4): the stagger is settled by the
+ * client's own VAT period ends, then by the STAGGER text; a text that can't
+ * be read raises vat_stagger_unreadable, and one the period ends contradict
+ * raises vat_stagger_conflict, with the period ends taken.
+ */
+describe('the VAT stagger, settled by the client’s own VAT period ends', () => {
+  type VatRow = [stagger: string | null, periodEnd: string | null, dueDate: string | null]
+  const day = (iso: string | null): Date | null => (iso ? new Date(`${iso}T00:00:00.000Z`) : null)
+  const vatRow = (clientKey: string, i: number, [stagger, end, due]: VatRow) => [`VAT-${clientKey}-${i}`, clientKey, null, 'Standard', stagger, 'N', day(end), day(due), null, 'HMRC', null]
+  /** The fixture with Rowan Fields' (C0006) VAT rows replaced by these, read by the adapter. */
+  async function rowan(rows: VatRow[]) {
+    const sheets = withRows('VAT', (all) => [...all.filter((r) => r[1] !== 'C0006'), ...rows.map((row, i) => vatRow('C0006', i, row))])
+    const bundle = await masterWorkbook.extract(await fixtureFile(`stagger-${rows.flat().join('-').replace(/[^A-Za-z0-9-]/g, '')}.xlsx`, sheets), { today: TODAY })
+    return { client: bundle.clients.find((c) => c.key === 'C0006')!, findings: bundle.findings.filter((f) => f.kind.startsWith('vat_stagger_')) }
+  }
+
+  it('a blank stagger with period ends 31 Mar and 30 Jun gives stagger 1', async () => {
+    const { client, findings } = await rowan([
+      [null, '2026-03-31', '2026-05-07'],
+      [null, '2026-06-30', '2026-08-07']
+    ])
+    expect(client.vatStagger).toBe('1')
+    expect(findings).toEqual([])
+  })
+
+  it('an unreadable text with no period ends raises vat_stagger_unreadable on STAGGER, and sets no stagger', async () => {
+    // The due date's period end is worked back, not stated, so it is no evidence.
+    const { client, findings } = await rowan([['TBC', null, '2026-11-07']])
+    expect(client.vatStagger).toBeNull()
+    expect(client.notes).toContain('VAT periods in the workbook: TBC')
+    expect(findings).toEqual([
+      expect.objectContaining({ kind: 'vat_stagger_unreadable', severity: 'warning', clientKey: 'C0006', entity: 'client', field: 'STAGGER', source: expect.objectContaining({ sheet: 'VAT', id: 'VAT-C0006-0' }), title: 'The VAT periods “TBC” can’t be read as a stagger, so no stagger was set' })
+    ])
+  })
+
+  it('a text the period ends contradict raises vat_stagger_conflict, and the period ends win', async () => {
+    const { client, findings } = await rowan([
+      ['Jan/Apr/Jul/Oct', '2026-06-30', null],
+      ['Jan/Apr/Jul/Oct', '2026-09-30', null]
+    ])
+    expect(client.vatStagger).toBe('1')
+    expect(findings).toEqual([
+      expect.objectContaining({
+        kind: 'vat_stagger_conflict',
+        severity: 'warning',
+        entity: 'client',
+        field: 'STAGGER',
+        title: 'The VAT periods “Jan/Apr/Jul/Oct” read as stagger 2 (Apr, Jul, Oct, Jan), but the VAT period ends (30 Jun 2026, 30 Sep 2026) show stagger 1 (Mar, Jun, Sep, Dec); the period ends were used'
+      })
+    ])
+  })
+
+  it('consecutive months give monthly, period ends 12 months apart give annual, and the latest periods decide', async () => {
+    expect((await rowan([[null, '2026-08-31', null], [null, '2026-09-30', null]])).client.vatStagger).toBe('monthly')
+    expect((await rowan([[null, '2024-12-31', null], [null, '2025-12-31', null]])).client.vatStagger).toBe('annual')
+    // Stagger 2 until 2025, stagger 1 since: the latest run gives it.
+    expect((await rowan([[null, '2025-01-31', null], [null, '2025-04-30', null], [null, '2025-12-31', null], [null, '2026-03-31', null]])).client.vatStagger).toBe('1')
+  })
+
+  it('an ambiguous text is settled by the period ends that agree with it, and named when they don’t', async () => {
+    const q3 = await rowan([['Q3', '2026-09-30', null]])
+    expect(q3.client.vatStagger).toBe('1')
+    expect(q3.findings).toEqual([])
+    // "Mar" with one period end in March: stagger 1 or an annual return ending in March.
+    const mar = await rowan([['Mar', '2026-03-31', null]])
+    expect(mar.client.vatStagger).toBeNull()
+    expect(mar.findings).toEqual([expect.objectContaining({ kind: 'vat_stagger_unreadable', title: 'The VAT periods “Mar” could mean stagger 1 (Mar, Jun, Sep, Dec) or annual, and the VAT period end (31 Mar 2026) doesn’t settle it, so no stagger was set' })])
+    // A stagger the one period end can't be: no stagger, and the conflict named.
+    const two = await rowan([['Stagger 2', '2026-03-31', null]])
+    expect(two.client.vatStagger).toBeNull()
+    expect(two.findings).toEqual([expect.objectContaining({ kind: 'vat_stagger_conflict', title: 'The VAT periods “Stagger 2” read as stagger 2 (Apr, Jul, Oct, Jan), but the VAT period end (31 Mar 2026) doesn’t fit it, so no stagger was set' })])
+  })
+
+  it('a "TBC" on the first row no longer wins over a readable text below it', async () => {
+    const { client, findings } = await rowan([
+      ['TBC', null, null],
+      ['Monthly', null, null]
+    ])
+    expect(client.vatStagger).toBe('monthly')
+    expect(findings).toEqual([])
+  })
+
+  it('takes the calendar’s VAT periods as evidence too, and raises nothing for a client no longer acted for', async () => {
+    const sheets = withRows('Deadline_Calendar', (rows) => [...rows, ['DL-0100', 'C0006', 'VAT return', day('2026-05-31'), day('2026-07-07'), null, null, 'HMRC', null], ['DL-0101', 'C0006', 'VAT return', day('2026-08-31'), day('2026-10-07'), null, null, 'HMRC', null]]).map((s) =>
+      s.name === 'VAT' ? { ...s, rows: [...s.rows, vatRow('C0005', 0, ['TBC', null, null])] } : s
+    )
+    const bundle = await masterWorkbook.extract(await fixtureFile('stagger-calendar.xlsx', sheets), { today: TODAY })
+    // Rowan's "Monthly" text is contradicted by the calendar's May and August period ends (stagger 3).
+    expect(bundle.clients.find((c) => c.key === 'C0006')?.vatStagger).toBe('3')
+    expect(bundle.findings.filter((f) => f.kind.startsWith('vat_stagger_')).map((f) => [f.kind, f.clientKey])).toEqual([['vat_stagger_conflict', 'C0006']])
+    // Old Oak (C0005) is a former client: its unreadable text is noted, not raised.
+    expect(bundle.clients.find((c) => c.key === 'C0005')?.notes).toContain('VAT periods in the workbook: TBC')
+  })
+})
+
 describe('the pipeline', () => {
+  it('shows the stagger findings in the preview and the data-issues register, and stores the settled stagger', async () => {
+    const { db } = freshDb()
+    const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`)
+    // Rowan Fields (C0006): "Stagger 2" against period ends in June and September; Birch & Willow (C0004): "TBC" and no period ends.
+    const sheets = withRows('VAT', (rows) => [
+      ...rows.filter((r) => r[1] !== 'C0006'),
+      ['VAT-0101', 'C0006', null, 'Flat rate', 'Stagger 2', 'N', day('2026-06-30'), day('2026-08-07'), day('2026-08-01'), 'HMRC', null],
+      ['VAT-0102', 'C0006', null, 'Flat rate', 'Stagger 2', 'N', day('2026-09-30'), day('2026-11-07'), null, 'HMRC', null],
+      ['VAT-0103', 'C0004', null, 'Standard', 'TBC', 'N', null, null, null, 'HMRC', null]
+    ])
+    const file = await fixtureFile('stagger-pipeline.xlsx', sheets)
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    expect(preview.report.issues.byKind).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'vat_stagger_conflict', label: 'A VAT periods text the VAT period ends contradict', severity: 'warning', count: 1, examples: [expect.stringMatching(/^C0006: The VAT periods “Stagger 2” read as stagger 2/)] }),
+        expect.objectContaining({ kind: 'vat_stagger_unreadable', label: 'A VAT periods text that gives no stagger', severity: 'warning', count: 1, examples: ['C0004: The VAT periods “TBC” can’t be read as a stagger, so no stagger was set'] })
+      ])
+    )
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const rowanFields = clientByLegacy(db, 'C0006')
+    expect(rowanFields.vat_stagger).toBe('1')
+    expect(clientByLegacy(db, 'C0004')).toMatchObject({ vat_stagger: null, notes: expect.stringContaining('VAT periods in the workbook: TBC') })
+    const issues = db.prepare("SELECT kind, severity, status, entity, field, client_id FROM data_issues WHERE kind LIKE 'vat_stagger_%' ORDER BY kind").all()
+    expect(issues).toEqual([
+      { kind: 'vat_stagger_conflict', severity: 'warning', status: 'open', entity: 'client', field: 'STAGGER', client_id: rowanFields.id },
+      { kind: 'vat_stagger_unreadable', severity: 'warning', status: 'open', entity: 'client', field: 'STAGGER', client_id: clientByLegacy(db, 'C0004').id }
+    ])
+  }, 60_000)
+
   it('previews read-only, commits exactly the preview, works out deadlines, re-imports idempotently and undoes cleanly', async () => {
     const { db } = freshDb()
     const file = await fixtureFile()
