@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/installed-copy`, from the integration branch at `6ab4369`; the app's code is as at `d87882b` · **Last recorded pass:** 214, a review at `ccf1c2b` (the re-check of pass 203's findings); the last full check is 213, on `3108f3e` (the full check of `feat/database-close`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/installed-copy`, from the integration branch at `6ab4369`; the app's code is as at `9387b68` · **Last recorded pass:** 214, a review at `ccf1c2b` (the re-check of pass 203's findings); the last full check is 213, on `3108f3e` (the full check of `feat/database-close`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,7 +37,7 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 108 of 110 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 71 of 79 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 72 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 28 of 31 done |
-| **All** | | **609 of 1017 done** |
+| **All** | | **610 of 1020 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -223,7 +223,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (37 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 120 (109 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 123 (110 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -2222,7 +2222,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Commit: `fix(app): use the installed-copy rule for the main process's other reads`
   - Note: src/main/index.ts computes installedCopy(app) once and passes it to the data folder, sync-folder guard, log echo, runtime info, ELECTRON_RENDERER_URL guard, spelling dictionary, menu and main window, and the unlock window asks installedCopy(app) for its developer tools, so a renamed installed copy takes the installed branch at each; 04_TRD §9.13 and §11 describe it. Gates on d87882b: npm run gate (typecheck, lint, related tests), npm test -- tests/main/app tests/main/licence and npm run smoke pass, and a run from source still honours AETERNA_DATA_DIR and logs 'development keys accepted'.
 
-- [ ] P2.50d Read `app.isPackaged` only in runtime.ts, and check it with a source scan
+- [x] P2.50d Read `app.isPackaged` only in runtime.ts, and check it with a source scan — 9387b68
   - Why: Split off P2.50b under plan rule 2 (pass 203, F1). `src/main/import/platform.ts:19` lets a scripted workbook path through when `!app.isPackaged`, so a renamed installed copy would honour it. A scan keeps any new read from coming back. Split again under plan rule 2: six files name the flag in comments (the four below, plus `src/main/app/pc-folder.ts:45` and `src/main/app/data-mode.ts:117`), so correcting them all here would make eight code files; P2.50da, P2.50db and P2.50dc correct two each, and until they land the scan holds them in a list that may only shrink (plan rule 8).
   - Files: `src/main/import/platform.ts`, `tests/main/app/installed-copy.test.ts`
   - Depends on: P2.50c
@@ -2230,6 +2230,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: `npm run gate`; `npm test -- tests/main/app/installed-copy.test.ts tests/main/import`
   - Branch: `fix/installed-copy`
   - Commit: `test(app): read app.isPackaged only in runtime.ts`
+  - Note: src/main/import/platform.ts honours AETERNA_IMPORT_WORKBOOK only when installedCopy(app) is false, and a source scan in tests/main/app/installed-copy.test.ts fails naming any src/ file other than runtime.ts that contains app.isPackaged; split under plan rule 2, the six files whose comments still name the flag stay on the scan's shrink-only list (comment lines only) until P2.50da-P2.50dc correct them. Gates on 9387b68: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/app/installed-copy.test.ts tests/main/import pass; no screen changed, so no smoke run.
 
 - [ ] P2.50da Say an installed copy (installedCopy), not `app.isPackaged`, in the licence's comments
   - Why: Split off P2.50d under plan rule 2 (pass 203, F1). `src/main/licence/boot.ts:41` (`LicenceEnvironment.packaged`) and `src/main/licence/dev-key.ts:3` still say `app.isPackaged`, but `packaged` has come from `installedCopy(app)` since P2.50b (`src/main/licence/startup.ts`); dev-key.ts:11 also says startup.ts adds the development key "when the app isn't packaged", which `trustedKeysFor` in boot.ts does when the copy is not installed. P2.50d's scan lists both files until they are corrected.
