@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `325ddd2`; the app's code is as at `a1c5769` · **Last recorded pass:** 218, on `325ddd2` (the full check of `fix/documents-zone-mark`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/interrupted-backup-work`, from the integration branch at `933c49c`; the app's code is as at `866335c` · **Last recorded pass:** 218, on `325ddd2` (the full check of `fix/documents-zone-mark`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,7 +37,7 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 108 of 110 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 76 of 82 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 77 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 28 of 31 done |
-| **All** | | **614 of 1020 done** |
+| **All** | | **615 of 1020 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -223,7 +223,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (37 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 123 (114 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 123 (115 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -2117,7 +2117,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Commit: `fix(backup): refuse a restore whose audit head doesn't match its anchor`
   - Note: stageRestore() refuses, and testBackup() reports, a backup whose database's audit chain head differs from the header's anchor, checked before migrating or recording anything; backups without an anchor restore as before. Gates on 5d0403b: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/backup tests/main/audit.test.ts pass; no screen changed.
 
-- [ ] P2.47b Clear what a backup, a test or a restore cut off at quit or by a crash leaves in the data folder
+- [x] P2.47b Clear what a backup, a test or a restore cut off at quit or by a crash leaves in the data folder — 866335c
   - Why: The security audit of 15 Nov 2026 (pass 203, F20; re-checked in pass 214). Quit closes the database without waiting for a job that is still running (`src/main/index.ts:281-287`), and a crash does the same. The database is safe, but three kinds of leftover stay in the data folder for good: - a full encrypted database copy in `backup-work` (`src/main/backup/create.ts:217`; `src/main/backup/restore.ts:121`), removed only in its own `finally`; - a staged database in `restore-staging` with no marker (the marker is written last, `restore.ts:381`; `applyPendingRestore()` returns at once without one, `:454`); - `.partial` document working files (`src/main/records/comms/documents.ts:153`, `:357-369`), which every later backup lists as documents (`create.ts:243`). Phase 9B's holds count work in flight for closing, not for quit (07 §53.5).
   - Files: `src/main/backup/create.ts`, `src/main/backup/restore.ts`, `tests/main/backup/engine.test.ts`, `docs/04_TRD.md` (§9.6 backups: what start-up and each backup clear)
   - Depends on: nothing
@@ -2125,6 +2125,7 @@ Rule (target, recorded in `04_TRD.md` §4.5 by P2.40): contract files hold chann
   - Verify: `npm run gate`; `npm test -- tests/main/backup`
   - Branch: `fix/interrupted-backup-work`
   - Commit: `fix(backup): clear the copies a backup, test or restore cut off part-way leaves behind`
+  - Note: removeWorkLeftovers() in create.ts clears the snapshot-/test- database copies a backup or test cut off at quit or by a crash left in backup-work (called before each backup's snapshot and each test's extraction, inside exclusive()), a backup leaves documents' .partial working files out of its list, and applyPendingRestore() with no request removes restore-staging/aeterna.db and its -wal/-shm/-journal, keeping documents there; 04_TRD §9.6 says what is cleared. Gates on 866335c: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/backup pass; no screen changed, so no smoke.
 
 - [x] P2.48 Encrypt stored documents at rest — e050184
   - Why: GAP-SC-15 (`copyFileSync` into the data folder, `src/main/records/comms/documents.ts:218`)

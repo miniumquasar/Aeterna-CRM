@@ -17,11 +17,15 @@
  *      then given its real name and recorded, with an audit entry.
  *
  * A backup that stops part-way leaves only ".partial" files, removed next
- * time. Only the database and the documents folder are read: never the key
- * file, never Electron's own data.
+ * time. A backup or a test cut off at quit or by a crash can also leave its
+ * database copy in the working folder (quit doesn't wait for it): the next
+ * backup and the next test clear those first (removeWorkLeftovers). A document
+ * still being written into the documents folder (its ".partial" working file)
+ * is left out of the list. Only the database and the documents folder are
+ * read: never the key file, never Electron's own data.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, type Dirent } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { BackupKind } from '@shared/contracts/backup'
@@ -82,6 +86,43 @@ interface CachedHash {
   ctime_ms: number
   sha256: string
 }
+
+/** The database copies a backup (snapshot-…) and a test (test-…) make in the working folder, with the files SQLite keeps beside one. */
+const WORK_COPY = /^(?:snapshot|test)-\d+-\d+\.db(?:-wal|-shm|-journal)?$/
+
+/** A document's working file while it is written into the documents folder: `.<name>.<12 lowercase hex>.partial` (records/comms/documents.ts, workingName). */
+const DOCUMENT_WORKING_FILE = /^\..+\.[0-9a-f]{12}\.partial$/
+
+/**
+ * Removes the database copies a backup or a test cut off part-way (at quit, or
+ * by a crash) left in the working folder, and says how many. Only files with
+ * the names those two give; everything else is left. Never throws: a missing
+ * folder, or a file that can't be removed (still locked on Windows), is left
+ * for next time. Called only inside the backup domain's one-job-at-a-time
+ * lock (service.ts, exclusive()), so no running job's copy is touched.
+ */
+export function removeWorkLeftovers(workDir: string): number {
+  let entries: Dirent[]
+  try {
+    entries = readdirSync(workDir, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  let removed = 0
+  for (const e of entries) {
+    if (!e.isFile() || !WORK_COPY.test(e.name)) continue
+    try {
+      rmSync(join(workDir, e.name))
+      removed++
+    } catch {
+      // Still locked, or gone already: left for next time.
+    }
+  }
+  return removed
+}
+
+/** True for a document's working file, which no backup lists. */
+const isDocumentWorkingFile = (rel: string): boolean => DOCUMENT_WORKING_FILE.test(rel.slice(rel.lastIndexOf('/') + 1))
 
 /** The fingerprints of documents already read, so an unchanged document isn't read again. */
 function hashCache(db: Db): Map<string, CachedHash> {
@@ -220,6 +261,7 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
     ensureStore(store, fingerprint)
     removeLeftovers(store)
     mkdirSync(src.workDir, { recursive: true, mode: 0o700 })
+    removeWorkLeftovers(src.workDir)
     progress('database', 0, 1)
     snapshotDatabase(src.db, src.dbPath, snapshot)
     let counts: BackupHeader['counts']
@@ -240,7 +282,7 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
     for (const s of ['-wal', '-shm', '-journal']) rmSync(snapshot + s, { force: true })
     progress('database', 1, 1)
 
-    const files = filesUnder(src.docsDir)
+    const files = filesUnder(src.docsDir).filter((rel) => !isDocumentWorkingFile(rel))
     const cache = hashCache(src.db)
     const fresh = new Map<string, CachedHash>()
     const entries: IndexEntry[] = []
