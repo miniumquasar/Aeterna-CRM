@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The compliance screens with a fake main process: the Deadlines worklist
- * (overdue first, chips with counts, Mark filed with the HMRC log, Not
+ * (the overdue section above the list, chips with counts, Mark filed with the HMRC log, Not
  * needed with a reason, the done view), the HMRC log, Onboarding gaps
  * (chips, Provided and Waived) and the client file's Deadlines tab. Made-up
  * data only.
@@ -76,6 +76,17 @@ function list(rows: DeadlineRow[], over: Partial<DeadlineList> = {}): DeadlineLi
   }
 }
 
+/**
+ * deadlines.list as main answers it: the overdue rows for the Overdue window,
+ * and the others for any window but All open, which has both (C6.14).
+ */
+function byWindow(overdue: DeadlineRow[], ahead: DeadlineRow[]): (req: unknown) => ReturnType<typeof ok> {
+  return (req) => {
+    const due = (req as { due?: string }).due
+    return ok(list(due === 'overdue' ? overdue : due === 'all' ? [...overdue, ...ahead] : ahead))
+  }
+}
+
 const summary: DeadlineSummary = { overdue: 1, dueToday: 0, dueThisWeek: 0, dueIn30Days: 1, mine: { overdue: 0, dueThisWeek: 0, dueIn30Days: 0 }, next: vat, today: TODAY }
 
 beforeEach(() => {
@@ -90,15 +101,32 @@ afterEach(() => {
 })
 
 describe('the Deadlines screen', () => {
-  it('lists open deadlines overdue first, with chips and their counts, and the subtitle from the summary', async () => {
-    installBridge({ 'deadlines.list': () => ok(list([accounts, vat])), 'deadlines.summary': () => ok(summary) })
+  it('opens on the next 90 days, with the overdue ones in their own section above the list, chips with their counts and the subtitle', async () => {
+    const bridge = installBridge({ 'deadlines.list': byWindow([accounts], [vat]), 'deadlines.summary': () => ok(summary) })
     renderWithApp(<DeadlinesScreen params={{}} />)
-    expect(await screen.findByText('1 overdue · 1 due in the next 30 days')).toBeTruthy()
-    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
-    expect(rows[0].textContent).toContain('Annual accounts')
-    expect(rows[0].textContent).toContain('7 days overdue')
-    expect(rows[0].textContent).toContain('Overdue')
-    expect(rows[1].textContent).toContain('In 11 days')
+    expect(await screen.findByText('1 overdue · 2 due in the next 90 days')).toBeTruthy()
+    expect(useDeadlinesState.getState().due).toBe('quarter')
+    expect(screen.getByRole('radio', { name: 'Next 90 days · 2' }).getAttribute('aria-checked')).toBe('true')
+    const asked = callsTo(bridge, 'deadlines.list') as Array<{ due: string }>
+    expect(asked.map((r) => r.due).sort()).toEqual(['overdue', 'quarter'])
+
+    const section = (await screen.findByRole('heading', { name: 'Overdue', level: 2 })).closest('section') as HTMLElement
+    expect(section).toBeTruthy()
+    expect(within(section).getByText('1 deadline past the due date, most overdue first')).toBeTruthy()
+    const overdueRows = within(within(section).getByRole('table')).getAllByRole('row').slice(1)
+    expect(overdueRows).toHaveLength(1)
+    expect(overdueRows[0].textContent).toContain('Annual accounts')
+    expect(overdueRows[0].textContent).toContain('7 days overdue')
+    expect(overdueRows[0].textContent).toContain('Overdue')
+
+    const [overdueTable, mainTable] = screen.getAllByRole('table')
+    expect(section.contains(overdueTable)).toBe(true)
+    expect(section.contains(mainTable)).toBe(false)
+    expect(overdueTable.compareDocumentPosition(mainTable) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const rows = within(mainTable).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].textContent).toContain('In 11 days')
+    expect(rows[0].textContent).not.toContain('Annual accounts')
     expect(screen.getByRole('radio', { name: 'Overdue · 1' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'VAT return 1' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Unassigned 1' })).toBeTruthy()
@@ -109,7 +137,7 @@ describe('the Deadlines screen', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`))
     const bridge = installBridge({
-      'deadlines.list': () => ok(list([vat])),
+      'deadlines.list': byWindow([], [vat]),
       'deadlines.summary': () => ok(summary),
       'deadlines.get': () => ok(vat),
       'deadlines.markFiled': () => ok({ deadline: { ...vat, status: 'filed', doneOn: TODAY, urgency: null }, note: 'It’s in the HMRC submissions log too.' }),
@@ -138,7 +166,7 @@ describe('the Deadlines screen', () => {
 
   it('needs a reason for Not needed and shows the basis in the details', async () => {
     const bridge = installBridge({
-      'deadlines.list': () => ok(list([accounts])),
+      'deadlines.list': byWindow([accounts], []),
       'deadlines.summary': () => ok(summary),
       'deadlines.get': () => ok(accounts),
       'deadlines.markNotNeeded': (req) => ok({ deadline: { ...accounts, status: 'not_needed', notNeededReason: (req as { reason: string }).reason, urgency: null }, note: null }),
@@ -166,6 +194,36 @@ describe('the Deadlines screen', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
     expect(useDeadlinesState.getState()).toMatchObject({ assignee: 'me', due: 'overdue' })
     expect(useRouter.getState().location).toEqual({ id: 'deadlines', params: {} })
+  })
+
+  it('shows no Overdue section on the Overdue window or All open, where the list holds them', async () => {
+    const bridge = installBridge({ 'deadlines.list': byWindow([accounts], [vat]), 'deadlines.summary': () => ok(summary) })
+    const user = userEvent.setup()
+    renderWithApp(<DeadlinesScreen params={{}} />)
+    expect(await screen.findByRole('heading', { name: 'Overdue', level: 2 })).toBeTruthy()
+    await user.click(screen.getByRole('radio', { name: /^All open/ }))
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(2))
+    expect(screen.queryByRole('heading', { name: 'Overdue', level: 2 })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: /^Overdue/ }))
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(1))
+    expect(screen.queryByRole('heading', { name: 'Overdue', level: 2 })).toBeNull()
+    expect((callsTo(bridge, 'deadlines.list') as Array<{ due: string }>).every((r) => ['overdue', 'quarter', 'all'].includes(r.due))).toBe(true)
+  })
+
+  it('offers the next 90 days from an empty Overdue window, and says the overdue ones are above an empty window', async () => {
+    installBridge({ 'deadlines.list': byWindow([], []), 'deadlines.summary': () => ok(summary) })
+    const user = userEvent.setup()
+    renderWithApp(<DeadlinesScreen params={{ due: 'overdue' }} />)
+    expect(await screen.findByRole('heading', { name: 'Nothing overdue' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Show next 90 days' }))
+    expect(useDeadlinesState.getState().due).toBe('quarter')
+    cleanup()
+
+    installBridge({ 'deadlines.list': byWindow([accounts], []), 'deadlines.summary': () => ok(summary) })
+    renderWithApp(<DeadlinesScreen params={{ due: 'week' }} />)
+    expect(await screen.findByRole('heading', { name: 'Nothing due in the next 7 days' })).toBeTruthy()
+    expect(await screen.findByText('Nothing falls due in this window. The overdue ones are above.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Overdue', level: 2 })).toBeTruthy()
   })
 
   it('says when there is nothing open', async () => {

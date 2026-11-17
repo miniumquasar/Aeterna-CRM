@@ -1,7 +1,9 @@
 /**
- * Deadlines: every open statutory deadline the person may see, overdue
- * first, then due soon; chips for the due window, the kind of work and
- * whose (Mine, Unassigned, a person); a search; sortable columns; Mark
+ * Deadlines: every open statutory deadline the person may see, the overdue
+ * ones in their own section above the list (C6.14b), then those due in the
+ * chosen window, which opens on the next 90 days; chips for the due window,
+ * the kind of work and whose (Mine, Unassigned, a person); a search;
+ * sortable columns; Mark
  * filed (date, reference, optionally logging the HMRC submission) and Not
  * needed (reason) with Undo; and the filed and not-needed ones, which can
  * be reopened. / searches, ↑ ↓ move, Enter opens. Owned by the compliance
@@ -12,9 +14,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import { CalendarCheck2, CalendarClock, Landmark, SearchX, Users, X } from 'lucide-react'
-import { DUE_WINDOWS, DUE_WINDOW_LABELS, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
+import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, DUE_WINDOW_LABELS, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import { roleAtLeast } from '@shared/domain/roles'
-import { EmptyState, GlassButton, Kbd, LoadProblem, PageHeader, SearchInput, Segmented, Select, dialogOpen } from '@renderer/components/ui'
+import { EmptyState, GlassButton, GlassCard, Kbd, LoadProblem, PageHeader, SearchInput, Segmented, Select, dialogOpen } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
 import { formatCount, plural } from '@renderer/lib/format'
 import { useDebounced, useHotkey } from '@renderer/lib/hooks'
@@ -26,7 +28,11 @@ import { DeadlineTable } from './DeadlineTable'
 import { stateFromParams, useDeadlinesState } from './deadlinesState'
 import { Chip } from './kit'
 
-const NEXT_WINDOW: Record<DueWindow, DueWindow> = { overdue: 'month', week: 'month', month: 'quarter', quarter: 'all', all: 'all' }
+/** Where an empty window's button goes: a wider window, and from Overdue the default one, the next 90 days. */
+const NEXT_WINDOW: Record<DueWindow, DueWindow> = { overdue: DEFAULT_DUE_WINDOW, week: 'month', month: 'quarter', quarter: 'all', all: 'all' }
+
+/** The windows that leave the overdue rows out, so the screen shows them in their own section above the list (C6.14). */
+const OVERDUE_ABOVE: ReadonlySet<DueWindow> = new Set(['week', 'month', 'quarter'])
 
 export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
   const actor = useActor()
@@ -53,6 +59,9 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
   })
 
   const list = useApiQuery('deadlines.list', { view, due, kind, assignee, search: query }, { placeholderData: keepPreviousData })
+  const overdueAbove = view === 'open' && OVERDUE_ABOVE.has(due)
+  const overdue = useApiQuery('deadlines.list', { view: 'open', due: 'overdue', kind, assignee, search: query }, { enabled: overdueAbove, placeholderData: keepPreviousData })
+  const overdueRows = overdueAbove ? (overdue.data?.rows ?? []) : []
   const summary = useApiQuery('deadlines.summary', undefined)
   const data = list.data
   const facets = data?.facets
@@ -66,7 +75,9 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
       ? manager
         ? 'Worked out from each client’s services, dates and registers'
         : 'Your clients’ deadlines, worked out from their services and dates'
-      : [s.overdue ? `${formatCount(s.overdue)} overdue` : 'Nothing overdue', `${formatCount(s.dueIn30Days)} due in the next 30 days`].join(' · ')
+      : facets
+        ? [facets.due.overdue ? `${formatCount(facets.due.overdue)} overdue` : 'Nothing overdue', `${formatCount(facets.due[DEFAULT_DUE_WINDOW])} due in the ${DUE_WINDOW_LABELS[DEFAULT_DUE_WINDOW].toLowerCase()}`].join(' · ')
+        : 'Every open statutory deadline, overdue first'
     : 'Every open statutory deadline, overdue first'
 
   const header = (
@@ -200,7 +211,7 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
         tone="success"
         icon={CalendarCheck2}
         title={due === 'overdue' ? 'Nothing overdue' : `Nothing due in the ${DUE_WINDOW_LABELS[due].toLowerCase()}`}
-        body={due === 'overdue' ? 'Every deadline is on time.' : 'Nothing is overdue, and nothing falls due in this window.'}
+        body={due === 'overdue' ? 'Every deadline is on time.' : overdueRows.length > 0 ? 'Nothing falls due in this window. The overdue ones are above.' : 'Nothing is overdue, and nothing falls due in this window.'}
         action={<GlassButton onClick={() => state.set({ due: NEXT_WINDOW[due] })}>Show {DUE_WINDOW_LABELS[NEXT_WINDOW[due]].toLowerCase()}</GlassButton>}
       />
     )
@@ -208,8 +219,29 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
   return (
     <>
       {header}
+      {overdueRows.length > 0 && (
+        <GlassCard
+          title="Overdue"
+          headingLevel={2}
+          subtitle={`${plural(overdue.data?.total ?? overdueRows.length, 'deadline')} past the due date, most overdue first`}
+          padding="sm"
+          className="mb-4"
+        >
+          <DeadlineTable caption="Overdue deadlines" rows={overdueRows} today={overdue.data?.today ?? data?.today ?? s?.today ?? ''} onOpen={(deadline, mode) => setOpen({ deadline, mode })} />
+          {overdue.data && overdue.data.total > overdueRows.length && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
+              <span>
+                Showing the first {formatCount(overdueRows.length)} of {plural(overdue.data.total, 'overdue deadline')}.
+              </span>
+              <GlassButton size="sm" variant="ghost" onClick={() => state.set({ due: 'overdue' })}>
+                Show them all
+              </GlassButton>
+            </div>
+          )}
+        </GlassCard>
+      )}
       <DeadlineTable
-        caption={view === 'open' ? 'Open deadlines' : 'Filed and not needed'}
+        caption={view === 'open' ? (overdueRows.length > 0 ? `Due in the ${DUE_WINDOW_LABELS[due].toLowerCase()}` : 'Open deadlines') : 'Filed and not needed'}
         rows={data?.rows ?? []}
         today={data?.today ?? s?.today ?? ''}
         onOpen={(deadline, mode) => setOpen({ deadline, mode })}
