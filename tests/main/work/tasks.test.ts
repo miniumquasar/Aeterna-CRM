@@ -95,6 +95,53 @@ describe('tasks', () => {
     expect((await p.ok('staff', 'tasks.get', { id: t.id })).deadline?.status).toBe('not_needed')
   })
 
+  it('keeps its deadline when the rules stop giving it: the row is retired, not deleted, and comes back on the same id with the task still linked (C15.3c)', async () => {
+    type AccountsRow = { id: number; period_end: string; status: string; rule: string; not_needed_reason: string | null }
+    const accountsRows = (): AccountsRow[] =>
+      p.db.prepare("SELECT id, period_end, status, rule, not_needed_reason FROM deadlines WHERE client_id = ? AND kind = 'accounts' ORDER BY period_end").all(alder) as AccountsRow[]
+    const setAccounts = async (on: boolean): Promise<void> => {
+      if (on) {
+        await p.ok('partner', 'clients.saveService', { clientId: alder, values: { service: 'accounts', frequency: 'annual' } })
+        return
+      }
+      const services = await p.ok('partner', 'clients.services', { clientId: alder })
+      await p.ok('partner', 'clients.removeService', { id: services.find((s) => s.service === 'accounts')!.id })
+    }
+    const linkOf = (taskId: number): number | null => (p.db.prepare('SELECT deadline_id FROM tasks WHERE id = ?').get(taskId) as { deadline_id: number | null }).deadline_id
+    const [linked, ...others] = accountsRows()
+    expect(others.length).toBeGreaterThan(0)
+    const t = await p.ok('staff', 'tasks.save', { values: { title: 'Prepare the accounts', deadlineId: linked.id } })
+
+    await setAccounts(false)
+    // Kept as not needed, on the same id, with the old rule kept; the rows no task links to are deleted.
+    expect(accountsRows()).toEqual([
+      {
+        id: linked.id,
+        period_end: linked.period_end,
+        status: 'not_needed',
+        rule: `retired:${linked.rule}`,
+        not_needed_reason: 'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has a task linked to it.'
+      }
+    ])
+    expect(linkOf(t.id)).toBe(linked.id)
+    // The task still shows its deadline, as not needed, and is still found by it.
+    const kept = await p.ok('staff', 'tasks.get', { id: t.id })
+    expect(kept).toMatchObject({ status: 'open', client: { id: alder }, deadline: { id: linked.id, kindLabel: 'Annual accounts', status: 'not_needed' } })
+    expect((await p.ok('staff', 'tasks.list', { search: 'annual accounts' })).rows.map((r) => r.id)).toEqual([t.id])
+
+    await setAccounts(true)
+    const back = accountsRows()
+    expect(back.find((r) => r.period_end === linked.period_end)).toEqual({ ...linked, not_needed_reason: null })
+    expect(back.map((r) => r.period_end)).toEqual([linked, ...others].map((r) => r.period_end))
+    expect(linkOf(t.id)).toBe(linked.id)
+    expect((await p.ok('staff', 'tasks.get', { id: t.id })).deadline).toMatchObject({ id: linked.id, status: 'open' })
+
+    // Once the task is deleted nothing holds the row, so it goes with the service like the others.
+    await p.ok('staff', 'tasks.delete', { id: t.id })
+    await setAccounts(false)
+    expect(accountsRows()).toEqual([])
+  })
+
   it('closes and reopens tasks, recording who and when; cancelled is never open', async () => {
     const t = await p.ok('staff', 'tasks.save', { values: { title: 'File the return', clientId: alder } })
     const done = await p.ok('staff', 'tasks.setStatus', { id: t.id, status: 'done' })

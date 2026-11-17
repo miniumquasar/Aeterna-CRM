@@ -3,6 +3,7 @@ import { personLinks } from '@main/auth/person-links'
 import { registeredJobs } from '@main/jobs'
 import {
   clearDeadlineFiledListeners,
+  clearDeadlineLinkSources,
   countOpenDeadlines,
   deadlineSummary,
   openDeadlines,
@@ -20,6 +21,7 @@ import { DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type Deadlin
 import { addDays, daysBetween } from '@shared/domain/dates'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, type DeadlineKind } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
+import { registerAllForTest } from '../../helpers/ipc'
 import { NOW, TODAY, manager, partner, practice, staff, type Practice } from './helpers'
 
 const ALDER = {
@@ -146,6 +148,61 @@ describe('deadlines worked out from a client’s facts', () => {
     expect(back[2].assignee_id).toBe(manager.id)
     expect(p.deadlines(alder).find((r) => r.id === overdue.id)?.due_date).toBe('2026-11-07')
     expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: brought back 4 that apply again')
+  })
+
+  it('retires a deadline a task links to when its service goes, never deleting it, and brings it back on the same row with the task still linked (C15.3c)', async () => {
+    type VatRow = { id: number; period_end: string; status: string; rule: string; not_needed_reason: string | null }
+    const vatRows = (): VatRow[] => p.db.prepare("SELECT id, period_end, status, rule, not_needed_reason FROM deadlines WHERE client_id = ? AND kind = 'vat_return' ORDER BY period_end").all(alder) as VatRow[]
+    const linkOf = (taskId: number): number | null => (p.db.prepare('SELECT deadline_id FROM tasks WHERE id = ?').get(taskId) as { deadline_id: number | null }).deadline_id
+    const removeVat = async (): Promise<void> => {
+      const services = await p.ok('partner', 'clients.services', { clientId: alder })
+      await p.ok('partner', 'clients.removeService', { id: services.find((s) => s.service === 'vat')!.id })
+    }
+    const addVat = (): Promise<unknown> => p.ok('partner', 'clients.saveService', { clientId: alder, values: { service: 'vat', frequency: 'quarterly' } })
+    const [open, done, two, none] = vatRows()
+    expect([open, done, two, none].map((r) => r.period_end)).toEqual(['2026-09-30', '2026-12-31', '2027-03-31', '2027-06-30'])
+    // Nothing else touches them: none is overdue, noted or given away by hand.
+    expect(p.db.prepare("SELECT count(*) AS n FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND (note IS NOT NULL OR assignee_id IS NOT ? OR due_date < ?)").get(alder, staff.id, TODAY)).toEqual({ n: 0 })
+    // An open task, a task already done, two tasks, and no task at all.
+    const task = (title: string, deadlineId: number): Promise<{ id: number }> => p.ok('staff', 'tasks.save', { values: { title, deadlineId } })
+    const openTask = await task('Gather the VAT records', open.id)
+    const doneTask = await task('Reconcile the VAT account', done.id)
+    await p.ok('staff', 'tasks.setStatus', { id: doneTask.id, status: 'done' })
+    const twoTasks = [await task('Chase the purchase invoices', two.id), await task('Check the fuel scale charge', two.id)]
+
+    await removeVat()
+    const kept = vatRows()
+    expect(kept.map((r) => r.id)).toEqual([open.id, done.id, two.id])
+    expect(kept.map((r) => [r.status, r.rule])).toEqual([open, done, two].map(() => ['not_needed', `retired:vat.1m7d@${DEADLINE_RULES_VERSION}`]))
+    expect(kept.map((r) => r.not_needed_reason)).toEqual([
+      'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has a task linked to it.',
+      'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has a task linked to it.',
+      'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has 2 tasks linked to it.'
+    ])
+    // The row no task links to went; every task still points at its own row.
+    expect(p.db.prepare('SELECT count(*) AS n FROM deadlines WHERE id = ?').get(none.id)).toEqual({ n: 0 })
+    expect([openTask, doneTask, ...twoTasks].map((t) => linkOf(t.id))).toEqual([open.id, done.id, two.id, two.id])
+    expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: removed 1 that no longer applied, kept 3 that no longer applied as not needed')
+
+    await addVat()
+    const back = vatRows()
+    expect(back.slice(0, 3).map((r) => [r.id, r.status, r.rule, r.not_needed_reason])).toEqual([open, done, two].map((r) => [r.id, 'open', `vat.1m7d@${DEADLINE_RULES_VERSION}`, null]))
+    // The quarter no task held is added again as a fresh row.
+    expect(back.map((r) => [r.period_end, r.status])).toEqual(['2026-09-30', '2026-12-31', '2027-03-31', '2027-06-30'].map((d) => [d, 'open']))
+    expect([openTask, doneTask, ...twoTasks].map((t) => linkOf(t.id))).toEqual([open.id, done.id, two.id, two.id])
+    expect((await p.ok('staff', 'tasks.get', { id: openTask.id })).deadline).toMatchObject({ id: open.id, status: 'open' })
+    expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: added 1, brought back 3 that apply again')
+
+    // Not vacuous: it is work's registered link source that keeps them. Without it the rows are deleted, and
+    // tasks.deadline_id (ON DELETE SET NULL) is cut without a word (07 §36.1, DC-18).
+    clearDeadlineLinkSources()
+    try {
+      await removeVat()
+      expect(vatRows()).toEqual([])
+      expect([openTask, doneTask, ...twoTasks].map((t) => linkOf(t.id))).toEqual([null, null, null, null])
+    } finally {
+      registerAllForTest()
+    }
   })
 
   it('takes a kept deadline with the client to its new person, so it comes back with them', async () => {
