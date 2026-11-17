@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/database-close`, from the integration branch at `968c1df`; the app's code is as at `59f9747` · **Last recorded pass:** 212, on `f694a1d` (the full check of `refactor/database-gate`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/database-close`, from the integration branch at `968c1df`; the app's code is as at `dbbd21a` · **Last recorded pass:** 212, on `f694a1d` (the full check of `refactor/database-gate`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 27 of 31 done |
-| **All** | | **606 of 1007 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 28 of 31 done |
+| **All** | | **607 of 1007 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -221,7 +221,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (36 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
+| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (37 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 110 (107 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -10297,7 +10297,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Risk: low; nothing imports it.
   - Note: Built src/main/startup/auto-close.ts: buildAutoClose returns null with one log line when keep-open is in the data folder, otherwise the gate's handle over start-up's connection and the controller, wired to the copy (today's handlers through dispatch with a sender no window has, -1), startJobs and stopJobs keeping appearance.osTheme, the forgetting of 07 §53.6 (the field keys, the backup keys, the windows' sessions, HMRC's access tokens, the Microsoft 365 token, the opened copies), the opening of §53.7 with the folder's journal (WAL local, DELETE on a network root) and the backup check (the new automaticBackupDue in backup/service.ts, which backupOverview now uses for its due time, with dailyTick and the backup platform's notice); its gate adds practiceData to the copied auth.status and auth.signOut, judged when it answers (off, on, overdue over a day past the due time). 12 tests on a real encrypted practice with the real handlers, a real automatic backup made while closed included. startKept is P9.31a's (jobs.ts can't start only named jobs; a fourth file). Gates on 59f9747: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/startup-auto-close.test.ts tests/main/backup tests/main/auth (12 files, 143 tests) pass; no screen changed, so no smoke; nothing imports the module yet.
 
-- [ ] P9.31a Keep the theme job running when the data closes at start-up (unused)
+- [x] P9.31a Keep the theme job running when the data closes at start-up (unused) — dbbd21a
   - Why: 07 §53.9: the theme listener keeps running while the data is closed, so the sign-in screen follows the system from light to dark. After a sign-out `stopJobs` keeps it (P9.31), but at a start-up close (a person on record, nobody signed in) no job has started, and the controller's `startKept` (P9.29) needs `jobs.ts` to start one named job, which it can't. Without it, once P9.32 is in, the sign-in screen after start-up would follow the system only from the first sign-in, where today it always does. Split from P9.31 under plan rule 2 (a fourth file).
   - Files: `src/main/jobs.ts`, `src/main/startup/auto-close.ts`, `tests/main/startup-auto-close.test.ts`
   - Depends on: P9.31
@@ -10306,6 +10306,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `feat/database-close`
   - Commit: `feat(app): keep the theme job running when the data closes at start-up, unused`
   - Risk: low; nothing calls the builder yet, and `startJobs` without names is unchanged.
+  - Note: startJobs(ctx, only) in src/main/jobs.ts starts just the named jobs that aren't running and returns their names, and startJobs(ctx) is today's, starting the rest once each; the builder gives the controller startKept (startJobs with appearance.osTheme), so a start-up that closes before anyone signs in runs the theme job alone, the close keeps it and the first sign-in starts the others once, while with nobody on record start() starts every job as today; 3 new tests and two updated in tests/main/startup-auto-close.test.ts (15 tests). Gates on dbbd21a: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/startup-auto-close.test.ts tests/main/jobs.test.ts tests/contract.test.ts (3 files, 27 tests) pass, jobs.test.ts and contract.test.ts unchanged; no screen changed, so no smoke; nothing calls the builder yet.
 
 - [ ] P9.32 Switch it on
   - Files: `src/main/index.ts`, `e2e/smoke.mjs`
