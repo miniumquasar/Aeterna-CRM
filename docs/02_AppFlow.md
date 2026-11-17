@@ -716,7 +716,7 @@ The submissions log (`HmrcTab.tsx`) under the page header *HMRC*. Until OD-63 it
 |---|---|---|
 | Channels | `hmrc.list`; `SubmissionDialog`: `hmrc.save`, `hmrc.delete`, `deadlines.forClient` | current |
 | Actions | **Log a submission**; search and filters (kind of return, what HMRC said, submitted by, submitted from and to), **Clear**, **Clear the search and filters** | current |
-| Filing guard (DC-19, P7.25) | `hmrc.save` refuses to link a deadline whose period is still running, under the deadline field ("This period ends on {date}; it can’t be filed yet."), and a submitted date on or before an ended period's last day, under that field; the dialog showing running periods as disabled options is P7.25b | current |
+| Filing guard (DC-19, P7.25) | `hmrc.save` refuses to link a deadline whose period is still running, under the deadline field ("This period ends on {date}; it can’t be filed yet."), and a submitted date on or before an ended period's last day, under that field. The dialog's *The deadline it files* lists a deadline whose period is still running as a disabled option, "{period} · Period ends {date}"; one that has ended, or a kind that may be filed early, stays a choice. Both sides use the shared `filingOpensOn()` (P7.25b) | current |
 | Transitions | Opens `SubmissionDialog` in place | current |
 | Loading | Table `loading` | current |
 | Empty | "No HMRC submissions logged yet" with **Log a submission**; "Nothing matches" | current |
