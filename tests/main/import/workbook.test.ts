@@ -116,6 +116,45 @@ describe('the adapter', () => {
 })
 
 /**
+ * P7.5 (C6.5; 07 §24 item 5, DC-11): an open Corporation Tax payment or
+ * re-declaration row on the calendar is left to the app's rules only when
+ * they make the same key (the service running, the year end or duties start
+ * date there, the same period end, and added now); otherwise it is imported
+ * with a finding naming what to add.
+ */
+describe('calendar payment and re-declaration rows the rules can’t make', () => {
+  const day = (iso: string | null): Date | null => (iso ? new Date(`${iso}T00:00:00.000Z`) : null)
+  it('imports the rows the rules can’t make, with a finding, and still leaves to them the one they make', async () => {
+    const sheets = withRows('Deadline_Calendar', (rows) => [
+      ...rows,
+      // Birch & Willow (a charity) has no Corporation Tax service.
+      ['DL-0200', 'C0004', 'Corporation tax payment', day('2026-03-31'), day('2027-01-01'), 'Sam Staff', null, 'HMRC', null],
+      // Rowan Fields is a sole trader, with no year end.
+      ['DL-0201', 'C0006', 'Corporation tax payment', null, day('2027-01-01'), null, null, 'HMRC', null],
+      // Cedar's pension has no duties start date; the period is worked back from the due date.
+      ['DL-0202', 'C0003', 'AE re-declaration', null, day('2026-12-31'), null, null, 'TPR', null],
+      // Alder's re-declaration for the re-enrolment date 1 Apr 2026 was due on 31 Aug 2026, before the rules add deadlines.
+      ['DL-0203', 'C0001', 'AE re-declaration', day('2026-04-01'), day('2026-08-31'), null, null, 'TPR', null]
+    ])
+    const bundle = await masterWorkbook.extract(await fixtureFile('calendar-rows.xlsx', sheets), { today: TODAY })
+    const kept = (key: string) => bundle.periods.find((p) => p.key === key)
+    expect(kept('DL-0200')).toMatchObject({ kind: 'ct_payment', clientKey: 'C0004', periodEnd: '2026-03-31', sourceDueDate: '2027-01-01', status: 'open', assignedTo: 'Sam Staff' })
+    expect(kept('DL-0201')).toMatchObject({ kind: 'ct_payment', clientKey: 'C0006', periodEnd: '2026-03-31' })
+    expect(kept('DL-0202')).toMatchObject({ kind: 'pension_redeclaration', clientKey: 'C0003', periodEnd: '2026-08-01' })
+    expect(kept('DL-0203')).toMatchObject({ kind: 'pension_redeclaration', clientKey: 'C0001', periodEnd: '2026-04-01' })
+    // Alder's CT payment (DL-0008) is one the rules make: still left to them, and the report says so of it alone.
+    expect(kept('DL-0008')).toBeUndefined()
+    expect(bundle.warnings).toContain('1 open Corporation Tax payment and re-declaration deadline on the calendar is left to the app’s own rules, which make the same deadline from the registers')
+    const found = (id: string) => bundle.findings.find((f) => f.source.id === id && f.kind === 'missing_input' && f.field === 'OBLIGATION')
+    expect(found('DL-0200')).toMatchObject({ severity: 'warning', clientKey: 'C0004', title: expect.stringContaining('Corporation Tax payment for the period ending'), detail: expect.stringContaining('Turn on the Corporation Tax service') })
+    expect(found('DL-0201')?.detail).toContain('Check the type of client')
+    expect(found('DL-0202')?.detail).toContain('Add the workplace pension, with its duties start date')
+    expect(found('DL-0203')?.detail).toContain('longer ago than the app adds deadlines for')
+    expect(found('DL-0008')).toBeUndefined()
+  })
+})
+
+/**
  * P7.2 (C6.2; 07 §24 item 2; DC-1, DC-4): the stagger is settled by the
  * client's own VAT period ends, then by the STAGGER text; a text that can't
  * be read raises vat_stagger_unreadable, and one the period ends contradict
