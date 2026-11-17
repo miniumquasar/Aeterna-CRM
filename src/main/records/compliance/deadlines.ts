@@ -67,6 +67,10 @@
  *                afterDeadlineClosed() in its transaction: the rules again,
  *                with the row just closed, so the next one of its kind is on
  *                the list at once, and the result says which (or why none).
+ *                Reopening keeps that successor; a generated row whose key
+ *                the rules no longer give reopens as origin `manual`
+ *                ("Reopened by {name}; the rules no longer give this
+ *                period"), so their next run leaves it in place (DC-18).
  *   who          a deadline's assignee starts as the client's, and follows
  *                the client when it is given to someone else (a retired one
  *                too, so it comes back with the right person).
@@ -101,6 +105,7 @@ import { MONTHS_SHORT, addDays, addMonths, compareDates, daysBetween, formatCivi
 import {
   RETIRED_RULE_PREFIX,
   WITHDRAWN_SUFFIX,
+  deadlineKey,
   planDeadlineChanges,
   type DeadlinePlanCounts,
   type DeadlineStep,
@@ -1675,6 +1680,36 @@ export function markNotNeeded(db: Db, actor: Actor, req: MarkNotNeededInput | un
   })()
 }
 
+/** The rule of a row a person keeps outside the rules: the rules never insert beside, update or remove a row of origin `manual` (07 §36.6). */
+const MANUAL_RULE = 'manual'
+
+/** The basis of a row reopened when the rules no longer give its period (07 §36.4, DC-18). */
+const reopenedBasis = (name: string): string => `Reopened by ${name}; the rules no longer give this period`
+
+/**
+ * Whether the rules give a stored deadline's key (kind, period end and
+ * source) from the client's facts as they stand now: what their next run
+ * matches an open generated row on, and takes it away when they don't.
+ * Asked for that one day, as the rules place every kind by its period end.
+ */
+function rulesGiveKey(db: Db, r: DeadlineDbRow, now: Date): boolean {
+  const row = clientFactsRow(db, r.client_id)
+  if (!row) return false
+  const facts = deadlineFacts(loadFacts(db, [row], now).get(r.client_id)!)
+  const key = deadlineKey({ kind: r.kind, periodEnd: r.period_end, source: r.source })
+  return deadlineOccurrences(facts, { from: r.period_end, to: r.period_end }).some((o) => deadlineKey(o) === key)
+}
+
+/**
+ * Reopens a filed or not-needed deadline (Reopen, and Undo after a close).
+ * The successor its close put on the list stays. A generated row whose key
+ * the rules no longer give (its service went, its dates changed) would be
+ * taken away again by their next run, so it reopens as origin `manual`,
+ * rule `manual`, with the basis "Reopened by {name}; the rules no longer
+ * give this period", and the rules leave it in place from then on (07
+ * §36.4, DC-18). Imported and manual rows, which the rules never change,
+ * and generated rows the rules still give reopen as they were.
+ */
 export function reopenDeadline(db: Db, actor: Actor, req: { id: number } | undefined, now: Date): DeadlineChangeResult {
   const id = requiredId(record(req).id, 'id', 'The deadline')
   return db.transaction((): DeadlineChangeResult => {
@@ -1686,7 +1721,10 @@ export function reopenDeadline(db: Db, actor: Actor, req: { id: number } | undef
       actor.id,
       id
     )
-    let note: string | null = null
+    // Asked once the row is open, as the rules' next run would see it (a filed confirmation statement is one of their facts).
+    const offRules = before.origin === 'generated' && !rulesGiveKey(db, before, now)
+    if (offRules) db.prepare("UPDATE deadlines SET origin = 'manual', rule = ?, basis = ? WHERE id = ?").run(MANUAL_RULE, reopenedBasis(actor.name), id)
+    const notes: string[] = offRules ? ['The rules no longer give this period, so it stays on the list as a deadline kept by hand; they won’t take it off again.'] : []
     if (before.submission_id !== null) {
       db.prepare('UPDATE hmrc_submission_log SET deadline_id = NULL, updated_at = ?, updated_by = ? WHERE id = ?').run(at, actor.id, before.submission_id)
       recordChange(
@@ -1703,16 +1741,25 @@ export function reopenDeadline(db: Db, actor: Actor, req: { id: number } | undef
         },
         now
       )
-      note = 'The HMRC submission logged with it stays in the HMRC log; a partner can delete it there if it was a mistake.'
+      notes.push('The HMRC submission logged with it stays in the HMRC log; a partner can delete it there if it was a mistake.')
     }
     const after = deadlineDbRow(db, id)!
+    const kept = (r: DeadlineDbRow): Record<string, unknown> => ({ ...auditable(r), ...(offRules ? { origin: r.origin, rule: r.rule, basis: r.basis } : {}) })
     recordChange(
       db,
       actor,
-      { action: 'deadlines.reopen', entity: 'deadline', entityId: id, clientId: before.client_id, summary: `Reopened the ${what(before)} for ${before.client_name}`, before: auditable(before), after: auditable(after) },
+      {
+        action: 'deadlines.reopen',
+        entity: 'deadline',
+        entityId: id,
+        clientId: before.client_id,
+        summary: `Reopened the ${what(before)} for ${before.client_name}${offRules ? ' as a deadline kept by hand: the rules no longer give this period' : ''}`,
+        before: kept(before),
+        after: kept(after)
+      },
       now
     )
-    return { deadline: toRow(after, actor, todayInLondon(now)), note }
+    return { deadline: toRow(after, actor, todayInLondon(now)), note: notes.join(' ') || null }
   })()
 }
 
