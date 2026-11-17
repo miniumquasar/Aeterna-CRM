@@ -1,7 +1,8 @@
 /**
  * One HMRC submission: logging a return filed (optionally the open
  * deadline it files, which is then marked filed), or editing one; partners
- * can delete. Owned by the compliance domain.
+ * can delete. An open deadline whose period is still running is listed but
+ * can't be chosen (the filing guard). Owned by the compliance domain.
  */
 import { useId, useState, type FormEvent } from 'react'
 import { Trash2, TriangleAlert } from 'lucide-react'
@@ -17,7 +18,9 @@ import {
   type SubmissionOutcome
 } from '@shared/contracts/compliance'
 import { normaliseTaxYear } from '@shared/contracts/clients'
-import { DateInput, Field, GlassButton, GlassModal, MoneyInput, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
+import { compareDates, type CivilDate } from '@shared/domain/dates'
+import { filingOpensOn } from '@shared/domain/deadlines'
+import { DateInput, Field, GlassButton, GlassModal, MoneyInput, Select, TextArea, TextInput, toast, useConfirm, type SelectOption } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
@@ -39,6 +42,20 @@ const KIND_OPTIONS = HMRC_SUBMISSION_KINDS.map((k) => ({ value: k, label: HMRC_S
 const OUTCOME_OPTIONS = SUBMISSION_OUTCOMES.map((o) => ({ value: o, label: SUBMISSION_OUTCOME_LABELS[o] }))
 
 type Picked = { id: number; name: string; code: string } | null
+
+/**
+ * An open deadline as a choice for "The deadline it files". The shared
+ * `filingOpensOn()` says when its period can first be filed (the filing
+ * guard, 07 §36.4, which `hmrc.save` applies too): before that day the
+ * period is still running, so the choice is listed disabled with the day it
+ * ends; a period that has ended, or a kind that may be filed early, can be
+ * chosen.
+ */
+function deadlineChoice(d: DeadlineRow, today: CivilDate): SelectOption<string> {
+  const opens = filingOpensOn(d.kind, d.periodEnd)
+  if (opens && compareDates(today, opens) < 0) return { value: String(d.id), label: `${d.period} · Period ends ${formatDate(d.periodEnd)}`, disabled: true }
+  return { value: String(d.id), label: `${d.period} · due ${formatDate(d.dueDate)}` }
+}
 
 export function SubmissionDialog({ submission: s, clientId, clientName, clientCode, onClose }: SubmissionDialogProps): JSX.Element {
   const today = useToday()
@@ -187,7 +204,7 @@ export function SubmissionDialog({ submission: s, clientId, clientName, clientCo
             <Select
               value={deadlineId === null ? '' : String(deadlineId)}
               placeholder="None: just log it"
-              options={openForKind.map((d) => ({ value: String(d.id), label: `${d.period} · due ${formatDate(d.dueDate)}` }))}
+              options={openForKind.map((d) => deadlineChoice(d, forClient.data?.today ?? today))}
               onChange={(v) => {
                 const chosen = openForKind.find((d) => String(d.id) === v)
                 setDeadlineId(v ? Number(v) : null)
