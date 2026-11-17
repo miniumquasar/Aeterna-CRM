@@ -137,6 +137,36 @@ export const SERVICE_COLUMNS: ReadonlyArray<[string, string]> = [
   ['SVC_SELF_ASSESSMENT', 'self_assessment']
 ]
 
+/**
+ * SVC_* cells beyond the Y/N words every yes/no column takes (`yesNo`): a tick,
+ * or the words a practice writes for a service that runs or has stopped
+ * (07 §23.2 DC-3: "Yes - MTD", a tick and "Active" used to be dropped). Read
+ * with punctuation folded to spaces, so "Yes (MTD)" and "Yes – MTD" are one.
+ */
+export const SERVICE_TICK: Record<string, boolean> = {
+  '✓': true,
+  '✔': true,
+  '☑': true,
+  tick: true,
+  ticked: true,
+  active: true,
+  running: true,
+  'yes mtd': true,
+  '✗': false,
+  '✘': false,
+  'n/a': false,
+  'not applicable': false,
+  none: false,
+  inactive: false,
+  ceased: false,
+  stopped: false
+}
+
+/** An SVC_* cell the Y/N words don't cover: running, stopped, or undefined when the vocabulary doesn't know it (an unknown_value finding). */
+export function serviceTick(raw: string): boolean | undefined {
+  return SERVICE_TICK[raw.toLowerCase().replace(/[\s\-–—(),.:;]+/g, ' ').trim()]
+}
+
 /** HISTORIC_MODULES tokens: services evidenced only in old sheets (recorded as no longer running). */
 export const HISTORIC_MODULE: Record<string, string> = {
   ACCOUNTS: 'accounts',
