@@ -271,7 +271,12 @@ the foundation settled while it was being built.
   `confirmationMadeUpTo()`, while `supplied` keeps Companies House's own for the health check; the
   client's VAT number and whether a VAT return is on file, open or filed (`vatNumber`, `hasVatHistory`,
   each given only when present), are record facts no source may supply, and with no running VAT service
-  they give the plan problem `VAT_EVIDENCE_WITHOUT_SERVICE` (C6.4, DC-3);
+  they give the plan problem `VAT_EVIDENCE_WITHOUT_SERVICE` (C6.4, DC-3); the accounts on file
+  (`accountsOnFile`: the period ends of ended accounts rows that are filed, from any origin, or were made
+  by the rules and not retired) are a record fact too, the anchors `periodsOfAccount()`
+  (`src/shared/domain/accounting-periods.ts`) ends a period of account on, so a bare year-end edit keeps
+  the ended period and its CT rows and takes the period after it as shortened (`period_change_assumed`,
+  in the basis only until C15.30; C15.6, DC-17);
   `registerDeadlineLinkSource({ id, count(db, deadlineIds), describe(n) })` lets another domain say
   which deadlines its records link to (work registers `tasks.deadline_id` from `ipc/work.ts`), so a
   linked row counts as touched and is retired, never deleted, when the rules stop giving it, its
