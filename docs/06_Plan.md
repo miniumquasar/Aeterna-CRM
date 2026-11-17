@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/year-end-no-year`, from the integration branch at `c761c72`; the app's code is as at `b69bcf0` · **Last recorded pass:** 229, on `6eb5698` (the full check of `fix/import-calendar-rows`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/year-end-no-year`, from the integration branch at `c761c72`; the app's code is as at `c678dc4` · **Last recorded pass:** 229, on `6eb5698` (the full check of `fix/import-calendar-rows`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 37 of 109 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 38 of 109 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **637 of 1024 done** |
+| **All** | | **638 of 1024 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -224,7 +224,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (13 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 71 (46 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 71 (47 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 123 (120 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -5855,7 +5855,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `fix(import): accept a year end without a year`
   - Note: YEAR_END accepts a day and month alone ("31 March", "31/03") through a new yearEnd normaliser, dated to the latest such day on or before today; full dates read as before; an impossible day is a finding; on the Accounts sheet a year-less year end sets the client's year end but makes no period. Gates on b69bcf0: npm run gate (typecheck, lint, related tests incl. workbook.test.ts) pass; no screen changed, so no smoke; electron-vite build runs at the branch's Full check.
 
-- [ ] P7.8a Use the Companies House accounting reference date when a company has no year end
+- [x] P7.8a Use the Companies House accounting reference date when a company has no year end — c678dc4
   - Why: C6.8a; 07 §24 item 8, §23.2; DC-13; GAP-19. The import adapter sees only `{ today }` (`src/main/import/pipeline.ts:52-58`), so the fallback lives in compliance's facts
   - Files: `src/shared/domain/deadlines.ts`, `src/main/integrations/companies-house/facts.ts`, `tests/shared/compliance/deadlines.test.ts`
   - Depends on: P7.7b, P7.8; P2.53, or OD-29 (a) with P8.107
@@ -5863,6 +5863,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts tests/main/integrations/ch-facts.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/year-end-no-year`
   - Commit: `fix(compliance): fall back to the Companies House accounting reference date`
+  - Note: Deadline facts gain chAccountingReferenceDate (supplied by the Companies House fact source); yearEndInUse() gives a company, LLP or charitable company with no recorded year end Companies House's accounting reference date as its year end, a recorded one always wins, each deadline it makes says so in its basis, and it names the services it unblocks (accounts, CT, annual VAT); with neither the cannot-work-out notes stand. Gates on c678dc4: npm run gate (typecheck, lint, related tests incl. deadlines.test.ts and ch-facts.test.ts) pass; no screen changed, so no smoke; DEADLINE_RULES_VERSION not bumped as no row made from a recorded year end changes; electron-vite build runs at the branch's Full check.
 
 - [ ] P7.9 Snap period ends worked back from a due date to the stagger or the year end
   - Why: C6.9; 07 §24 item 9, §23.2, §27.4; DC-14; GAP-19 (`master-workbook.ts:88`, `:91-112`, `:484-487`, `:719`)
