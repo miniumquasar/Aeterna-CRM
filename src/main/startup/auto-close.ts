@@ -16,8 +16,10 @@
  *    signed-out answer; with it, the automatic backup's due time and the last
  *    automatic backup's time (`automaticBackupDue`);
  *  - the jobs: `startJobs`, and `stopJobs` keeping `appearance.osTheme`, so
- *    the sign-in screen still follows the system's theme. Stopping writes
- *    first, as at quit, and Companies House's stop forgets its key (P9.25);
+ *    the sign-in screen still follows the system's theme; a start-up that
+ *    closes before anyone signs in starts that job alone (`startKept`), and
+ *    the first sign-in the rest. Stopping writes first, as at quit, and
+ *    Companies House's stop forgets its key (P9.25);
  *  - the forgetting of §53.6 step 6, each step tried by itself: the field
  *    keys, the backup key map, the windows' session bindings, HMRC's access
  *    tokens (their holders are kept), the Microsoft 365 access token and the
@@ -167,10 +169,12 @@ export function buildAutoClose(deps: BuildAutoCloseDeps): AutoCloseBuild | null 
     takeCopy,
     jobs: {
       start() {
-        const started = startJobs(jobContext)
-        deps.onJobsStarted?.(started)
+        deps.onJobsStarted?.(startJobs(jobContext))
       },
-      stop: () => stopJobs(KEPT_JOBS)
+      stop: () => stopJobs(KEPT_JOBS),
+      startKept() {
+        deps.onJobsStarted?.(startJobs(jobContext, KEPT_JOBS))
+      }
     },
     forget: [
       { name: 'the field keys', run: clearFieldCrypto },

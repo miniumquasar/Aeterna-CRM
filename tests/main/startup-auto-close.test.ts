@@ -1,5 +1,5 @@
 /**
- * The closing controller built from the app's real parts (07 §53, P9.31):
+ * The closing controller built from the app's real parts (07 §53, P9.31 and P9.31a):
  * `buildAutoClose` on a real encrypted practice in a data folder on disk (the
  * backup domain's kit: the key file, a partner, the firm, two made-up
  * clients), with every handler registered behind the real `dispatch`, the
@@ -20,7 +20,7 @@ import { AUTOMATIC_ACTOR, automaticBackupDue, backUp, backupOverview } from '@ma
 import { setSetting } from '@main/db/settings'
 import { clearSessionBindings } from '@main/ipc/context'
 import { dispatch, type RegistryDeps } from '@main/ipc/registry'
-import { clearJobs, registerJob } from '@main/jobs'
+import { clearJobs, registerJob, startJobs } from '@main/jobs'
 import { decryptField, encryptField, fieldCrypto } from '@main/security/field-crypto'
 import { BACKUP_OVERDUE_AFTER_MS, KEEP_OPEN_FILE, buildAutoClose, practiceDataAt, type AutoCloseBuild } from '@main/startup/auto-close'
 import { TEST_PASSWORD, actorFor } from '../helpers/db'
@@ -108,8 +108,8 @@ interface Harness {
   call(channel: Channel, req?: unknown): Promise<Result<unknown>>
 }
 
-function harness(options: { network?: boolean } = {}): Harness {
-  const p = practice()
+function harness(options: { network?: boolean; nobody?: boolean } = {}): Harness {
+  const p = practice(undefined, { users: !options.nobody })
   practices.push(p)
   const platform = fakePlatform()
   clearJobs()
@@ -187,9 +187,10 @@ describe('closing after the last sign-out, and opening again', () => {
   it('signs in and out, and three seconds on the file is closed and the sign-in screen still has the firm’s name and the line', async () => {
     const h = harness()
     h.build.controller.start()
+    expect(h.running).toEqual(new Set([KEPT]))
     expect(await signIn(h)).toMatchObject({ ok: true, data: { signedIn: true, firmName: FIRM } })
     expect(h.running).toEqual(new Set([KEPT, ...OTHERS]))
-    expect(h.started).toEqual([[KEPT, ...OTHERS]])
+    expect(h.started).toEqual([[KEPT], OTHERS])
     const out = await h.call('auth.signOut')
     expect(out).toMatchObject({ ok: true, data: { signedIn: false, firmName: FIRM } })
     expect(out.ok && (out.data as { practiceData?: unknown }).practiceData).toBeUndefined()
@@ -219,11 +220,11 @@ describe('closing after the last sign-out, and opening again', () => {
     const h = harness()
     const sealed = encryptField('Made-up reference 0001', 'tests.autoClose')
     await closedAtStart(h)
-    expect(h.started).toEqual([])
+    expect(h.started).toEqual([[KEPT]])
 
     expect(await signIn(h, 'not the password')).toMatchObject({ ok: false, error: { code: 'invalid' } })
     expect(h.build.controller.state).toBe('open')
-    expect(h.running).toEqual(new Set())
+    expect(h.running).toEqual(new Set([KEPT]))
     await advance(CLOSE_AFTER_MS)
     expect(h.build.controller.state).toBe('closed')
     expect(databaseFiles(h)).toEqual(['aeterna.db'])
@@ -257,6 +258,46 @@ describe('closing after the last sign-out, and opening again', () => {
     expect(await signIn(h)).toEqual({ ok: false, error: { code: 'unavailable', message: OPENING_MESSAGES.quitting } })
     expect(h.build.controller.state).toBe('closed')
     expect(databaseFiles(h)).toEqual(['aeterna.db'])
+  })
+})
+
+describe('the jobs at start-up', () => {
+  it('closing at start-up runs the theme job alone, through the close; the first sign-in starts the others once', async () => {
+    const h = harness()
+    h.build.controller.start()
+    expect(h.running).toEqual(new Set([KEPT]))
+    await advance(CLOSE_AFTER_MS)
+    expect(h.build.controller.state).toBe('closed')
+    expect(h.running).toEqual(new Set([KEPT]))
+    expect(h.started).toEqual([[KEPT]])
+    expect(await signIn(h)).toMatchObject({ ok: true, data: { signedIn: true } })
+    expect(h.running).toEqual(new Set([KEPT, ...OTHERS]))
+    expect(h.started).toEqual([[KEPT], OTHERS])
+  })
+
+  it('with nobody on record starts every job, as today, and never closes', async () => {
+    const h = harness({ nobody: true })
+    h.build.controller.start()
+    expect(h.running).toEqual(new Set([KEPT, ...OTHERS]))
+    expect(h.started).toEqual([[KEPT, ...OTHERS]])
+    await advance(DAY_MS)
+    expect(h.build.controller.state).toBe('open')
+    expect(h.build.handle.open).toBe(true)
+  })
+
+  it('startJobs with names starts just those that aren’t running; without names, the rest once each', () => {
+    clearJobs()
+    const running = standInJobs()
+    const p = practice()
+    practices.push(p)
+    const ctx = { db: p.db, log: createMemoryLogger(), now: () => new Date(), emit: () => undefined }
+    expect(startJobs(ctx, [KEPT, 'not.a.job'])).toEqual([KEPT])
+    expect(running).toEqual(new Set([KEPT]))
+    expect(startJobs(ctx, [KEPT])).toEqual([])
+    expect(startJobs(ctx, [])).toEqual([])
+    expect(startJobs(ctx)).toEqual(OTHERS)
+    expect(startJobs(ctx)).toEqual([])
+    expect(running).toEqual(new Set([KEPT, ...OTHERS]))
   })
 })
 
