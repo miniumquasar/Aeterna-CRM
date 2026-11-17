@@ -95,7 +95,7 @@ Each client's due-diligence standing is on Compliance → AML and on the client 
 
 ## 8. Communications and documents
 
-Communications keeps emails, calls and meetings with each client. Email opens in your mail app by default; a partner or manager can set up sending through the practice's own provider in Settings → Email. Templates merge the client's details and invoice figures. Documents are stored with the client and included in every backup.
+Communications keeps emails, calls and meetings with each client. Email opens in your mail app by default; a partner or manager can set up sending through the practice's own provider in Settings → Email. Templates merge the client's details and invoice figures. Documents are stored with the client and included in every backup. A document opens as a read-only copy marked as from the internet, so Office shows it in Protected View with its macros blocked; changes to that copy aren't kept, so save it elsewhere and add it again.
 
 ## 9. Reports and the forecast
 

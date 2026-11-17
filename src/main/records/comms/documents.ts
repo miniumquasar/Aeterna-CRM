@@ -25,10 +25,14 @@
  *              decrypted to a read-only copy in a private temporary folder,
  *              which is removed half an hour later, at the next opening after
  *              that, or when the app closes; changes made to that copy aren't
- *              kept (save it elsewhere and add it again). Only document
- *              types — PDFs, Office files, text, pictures, emails, zip files —
- *              open in their app; anything else is shown in its folder, so
- *              opening a document can never start software
+ *              kept (save it elsewhere and add it again). Every copy is marked
+ *              as from the internet (markFromInternet), so Office opens it in
+ *              Protected View with its macros blocked and Windows checks
+ *              anything run from it; a copy that can't be marked isn't
+ *              opened. Only document types — PDFs, Office files, text,
+ *              pictures, emails, zip files — open in their app; anything else
+ *              is shown in its folder, so opening a document can never start
+ *              software
  *   deleting   documents are records the practice must keep: only a partner
  *              deletes one, and the file goes with the record
  *
@@ -88,8 +92,9 @@ export function isInside(root: string, candidate: string): boolean {
 /**
  * The kinds of file that open in their own app from here. Anything else — a
  * program, a script, a shortcut, an add-in, or a type not listed — is shown in
- * its folder instead. (Macro-enabled Office files open: Office's own macro
- * settings decide whether their macros may run.)
+ * its folder instead. (Macro-enabled Office files open: their copies are
+ * marked as from the internet, so Office blocks their macros and opens them in
+ * Protected View.)
  */
 const OPENS = new Set([
   '.pdf',
@@ -213,10 +218,28 @@ export function removeOpenedCopies(olderThanMs = 0, nowMs = Date.now()): number 
   return removed
 }
 
+/** What Windows keeps in a file's Zone.Identifier stream for a file from the internet (zone 3). */
+const INTERNET_ZONE = '[ZoneTransfer]\r\nZoneId=3\r\n'
+
+/**
+ * Marks a file as from the internet, as a browser marks a download: on
+ * Windows its `Zone.Identifier` stream says zone 3, so Office opens it in
+ * Protected View with its macros blocked, SmartScreen checks it if it is run,
+ * and files taken out of it (a zip's) are marked too. The store doesn't
+ * record where a document came from, so every opened copy is marked. Nothing
+ * on any other platform (the Mac's quarantine flag waits for the Mac build,
+ * OD-88). Throws if the mark can't be written.
+ */
+export function markFromInternet(path: string, platform: NodeJS.Platform = process.platform): void {
+  if (platform !== 'win32') return
+  withRetry(() => writeFileSync(`${path}:Zone.Identifier`, INTERNET_ZONE))
+}
+
 /**
  * The file to hand to its app: a stored document decrypted into a private
- * temporary folder, read-only, under its own name (so it opens in the right
- * app); a plain file from an earlier version is used where it is.
+ * temporary folder, marked as from the internet, read-only, under its own
+ * name (so it opens in the right app); a plain file from an earlier version
+ * is used where it is.
  */
 async function readableCopy(db: Db, row: DocRow, path: string): Promise<string> {
   const keys = atRestKeys(db)
@@ -225,6 +248,7 @@ async function readableCopy(db: Db, row: DocRow, path: string): Promise<string> 
   removeOpenedCopies(OPENED_COPY_LIFETIME_MS)
   const dir = mkdtempSync(join(tmpdir(), OPENED_PREFIX))
   const target = join(dir, safeFileName(row.file_name))
+  let marking = false
   try {
     const out = await open(target, 'wx', 0o600)
     try {
@@ -234,9 +258,14 @@ async function readableCopy(db: Db, row: DocRow, path: string): Promise<string> 
     } finally {
       await out.close()
     }
+    // Marked while the copy can still be written: Windows won't write a stream of a read-only file.
+    marking = true
+    markFromInternet(target)
+    marking = false
     chmodSync(target, 0o400)
   } catch {
     removeCopyFolder(dir)
+    if (marking) throw new UserFacingError('unavailable', `“${row.file_name}” wasn’t opened: Windows couldn’t mark its copy as from the internet, which is what makes Office open it in Protected View. Try again in a moment.`)
     throw new UserFacingError('conflict', `“${row.file_name}” couldn’t be opened: the stored file has been changed or damaged outside the app.`)
   }
   openedCopies.set(dir, Date.now())

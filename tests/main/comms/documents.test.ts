@@ -14,7 +14,7 @@ import { STARTUP_STEP, registerCommsHandlers } from '@main/ipc/comms'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, startJobs, stopJobs } from '@main/jobs'
 import { bringDocumentsIn } from '@main/records/comms/documents-folder'
-import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument } from '@main/records/comms/documents'
+import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument } from '@main/records/comms/documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { TEST_DB_KEY, actorFor } from '../../helpers/db'
 import { KEY, cleanUp, practice as installation } from '../backup/helpers'
@@ -28,6 +28,53 @@ async function storedText(path: string, key = TEST_DB_KEY): Promise<string> {
   })
   return Buffer.concat(parts).toString('utf8')
 }
+
+/** What Windows reads from a file's Zone.Identifier stream for a file from the internet. */
+const INTERNET_ZONE = '[ZoneTransfer]\r\nZoneId=3\r\n'
+
+/**
+ * Runs `fn` as if on Windows, so the copies are marked here too: on Windows in
+ * the file's stream, elsewhere in a file beside it whose name holds the colon.
+ */
+async function asOnWindows<T>(fn: () => Promise<T>): Promise<T> {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+  Object.defineProperty(process, 'platform', { ...real, value: 'win32' })
+  try {
+    return await fn()
+  } finally {
+    Object.defineProperty(process, 'platform', real)
+  }
+}
+
+describe('the internet zone mark', () => {
+  let dir: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'aeterna-zone-'))
+  })
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('is written on Windows as zone 3 in the file’s Zone.Identifier stream, and nowhere else', () => {
+    const path = join(dir, 'Budget.xlsm')
+    writeFileSync(path, 'cells')
+    markFromInternet(path, 'linux')
+    markFromInternet(path, 'darwin')
+    expect(readdirSync(dir)).toEqual(['Budget.xlsm'])
+    expect(existsSync(`${path}:Zone.Identifier`)).toBe(false)
+    markFromInternet(path, 'win32')
+    expect(readFileSync(`${path}:Zone.Identifier`, 'utf8')).toBe(INTERNET_ZONE)
+    // Off Windows, a name may hold a colon: the "stream" is a file beside it.
+    if (process.platform !== 'win32') expect(readdirSync(dir).sort()).toEqual(['Budget.xlsm', 'Budget.xlsm:Zone.Identifier'])
+    expect(readFileSync(path, 'utf8')).toBe('cells')
+  })
+
+  it('throws when the mark can’t be written', () => {
+    const missing = join(dir, 'gone', 'Budget.xlsm')
+    expect(() => markFromInternet(missing, 'win32')).toThrow()
+    expect(() => markFromInternet(missing, 'linux')).not.toThrow()
+  })
+})
 
 describe('document paths', () => {
   it('keep folder and file names safe and inside the documents folder', () => {
@@ -162,6 +209,54 @@ describe('documents', () => {
     rmSync(join(p.paths.documents, 'CL0001', 'a.pdf'))
     expect((await p.refused('staff', 'documents.open', { id: pdf.id })).message).toMatch(/missing from the documents folder/)
     expect((await p.ok('staff', 'documents.list', { clientId: alder })).documents.find((d) => d.id === pdf.id)?.present).toBe(false)
+  })
+
+  it.runIf(process.platform === 'win32')('gives Office a copy marked as from the internet, so it opens in Protected View', async () => {
+    p.platform.chosen = [file('Budget.xlsm', 'cells')]
+    const [xlsm] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
+    expect(await p.ok('staff', 'documents.open', { id: xlsm.id })).toEqual({ shownInFolder: false })
+    const [copy] = p.platform.openedPaths
+    expect(readFileSync(`${copy}:Zone.Identifier`, 'utf8')).toBe(INTERNET_ZONE)
+    expect(readFileSync(copy, 'utf8')).toBe('cells')
+  })
+
+  it('marks every copy it opens or shows in its folder as from the internet, on Windows', async () => {
+    p.platform.chosen = [file('Budget.xlsm', 'cells'), file('setup.exe')]
+    const [xlsm, exe] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
+    await asOnWindows(async () => {
+      expect(await p.ok('staff', 'documents.open', { id: xlsm.id })).toEqual({ shownInFolder: false })
+      expect(await p.ok('staff', 'documents.open', { id: exe.id })).toEqual({ shownInFolder: true })
+      await p.ok('staff', 'documents.showInFolder', { id: xlsm.id })
+    })
+    const copies = [...p.platform.openedPaths, ...p.platform.shown]
+    expect(copies.map((c) => basename(c))).toEqual(['Budget.xlsm', 'setup.exe', 'Budget.xlsm'])
+    for (const copy of copies) expect(readFileSync(`${copy}:Zone.Identifier`, 'utf8')).toBe(INTERNET_ZONE)
+    // Marked before it was made read-only, and holding what was stored.
+    expect(readFileSync(copies[0], 'utf8')).toBe('cells')
+    if (process.platform !== 'win32') expect(statSync(copies[0]).mode & 0o222).toBe(0)
+    // The mark goes with its copy.
+    removeOpenedCopies()
+    for (const copy of copies) expect(existsSync(dirname(copy))).toBe(false)
+  })
+
+  it.runIf(process.platform === 'linux')('refuses to open a copy that can’t be marked, leaving no copy behind and handing nothing on', async () => {
+    const doc = storeGeneratedDocument(p.db, partner, { clientId: alder, fileName: 'Budget.xlsm', content: 'cells', category: 'accounts' }, p.paths.documents, new Date())
+    // 245 bytes: within Linux's 255-byte limit for the copy's own name, but not for its mark's name beside it (261), so writing the mark fails.
+    const long = `${'é'.repeat(120)}.xlsm`
+    p.db.prepare('UPDATE documents SET file_name = ? WHERE id = ?').run(long, doc.id)
+    const refused = await asOnWindows(() => p.refused('staff', 'documents.open', { id: doc.id }))
+    expect(refused.code).toBe('unavailable')
+    expect(refused.message).toBe(`“${long}” wasn’t opened: Windows couldn’t mark its copy as from the internet, which is what makes Office open it in Protected View. Try again in a moment.`)
+    expect((await asOnWindows(() => p.refused('staff', 'documents.showInFolder', { id: doc.id }))).code).toBe('unavailable')
+    expect(p.platform.openedPaths).toEqual([])
+    expect(p.platform.shown).toEqual([])
+    // Each copy's folder was removed with it.
+    const left = readdirSync(tmpdir()).filter((n) => n.startsWith('aeterna-opened-') && existsSync(join(tmpdir(), n, long)))
+    expect(left).toEqual([])
+    // The stored file is untouched: as itself, it still opens.
+    p.db.prepare("UPDATE documents SET file_name = 'Budget.xlsm' WHERE id = ?").run(doc.id)
+    expect(await asOnWindows(() => p.ok('staff', 'documents.open', { id: doc.id }))).toEqual({ shownInFolder: false })
+    expect(readFileSync(`${p.platform.openedPaths[0]}:Zone.Identifier`, 'utf8')).toBe(INTERNET_ZONE)
   })
 
   it('renames (moving the file), recategorises and notes a document, and only a partner deletes one', async () => {
