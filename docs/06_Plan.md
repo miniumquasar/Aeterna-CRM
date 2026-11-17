@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/deadline-windows`, from the integration branch at `53439eb`; the app's code is as at `889a085` · **Last recorded pass:** 233, on `4918db5` (the full check of `fix/paye-running`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/deadline-windows`, from the integration branch at `53439eb`; the app's code is as at `62f3206` · **Last recorded pass:** 233, on `4918db5` (the full check of `fix/paye-running`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 45 of 110 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 46 of 110 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **645 of 1025 done** |
+| **All** | | **646 of 1025 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -224,7 +224,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (13 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 72 (54 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 72 (55 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 123 (120 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -5972,7 +5972,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `test(compliance): cover the deadline windows`
   - Note: The JavaScript window model and the window-edge and London-day counts follow the new rule; new tests: an overdue row is in Overdue and All open and in no other window, the due facet agrees with each window's list, the default window is quarter, and Cedar (stagger 2) has its next VAT return (quarter to 31 Oct, due 7 Dec, 41 days ahead from the fixture's 27 Oct; the plan's 37 days assumed another today) in the default view but not in Next 30 days. One unit with P7.14. Gates on 889a085: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P7.14b Show overdue deadlines in their own section above the list
+- [x] P7.14b Show overdue deadlines in their own section above the list — 62f3206
   - Why: C6.14b; 07 §24 item 13; DC-7; GAP-19
   - Files: `src/renderer/src/screens/compliance/DeadlinesScreen.tsx`, `tests/renderer/compliance/screens.test.tsx`
   - Depends on: P7.14; P2.53, or OD-29 (a) with P8.107
@@ -5981,6 +5981,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Branch: `fix/deadline-windows`
   - Commit: `fix(compliance): show overdue deadlines above the list`
   - Note: if P3.113 lands first, `NEXT_WINDOW` and the list move to `DeadlinesScreenView.tsx` or `useDeadlinesScreen.ts` (07 C15.10b names "the file that holds `NEXT_WINDOW` after P3.113"); the file list then changes.
+  - Note: The Deadlines screen shows overdue rows in their own Overdue section (a card with its count) above the list on the Next 7, 30 and 90 days windows, from a second deadlines.list call for the Overdue window with the same filters; Overdue and All open show no section. NEXT_WINDOW sends an empty Overdue window to the default (Next 90 days), and the subtitle reads 'N overdue · M due in the next 90 days' from the list's due facets, which follow the search and chips (DeadlineSummary has no 90-day count; Home still uses its 30-day one). Gates on 62f3206: npm run gate (typecheck, lint, related tests) and smoke pass; full npm test and the build run at the branch's merge.
 
 - [ ] P7.16 Keep Home's priority slots for the next 7 days
   - Why: C6.16; 07 §24 item 13, §23.2; DC-7. Home's priorities (top 12, due within 7 days, overdue first) fill with history (`src/main/records/insights/home.ts:23-24`, `:75-114`)
