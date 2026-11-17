@@ -8,6 +8,7 @@ import type { ClientStatus } from '@shared/domain/client-status'
 import type { DeadlineKind } from '@shared/domain/deadlines'
 import type { ImportIssueSeverity } from '@shared/contracts/import'
 import type { IssueStatus } from '@shared/contracts/aml'
+import { nameKey } from '../../records/clients'
 import type { PeriodStatus } from '../core/canonical'
 
 export const SOURCE_SYSTEM = 'master-workbook'
@@ -182,13 +183,28 @@ export const HISTORIC_MODULE: Record<string, string> = {
   SA: 'self_assessment'
 }
 
+/** The filing route an agent field names, for a practice with no firm name on record. */
 export function filingRoute(token: string): FilingRoute {
-  const t = token.trim().toLowerCase()
-  if (OWN_PRACTICE_WORDS.includes(t)) return 'own_agent'
-  if (t === 'client own gateway' || t === 'client' || t === 'client account') return 'client_account'
-  if (t === 'software filing' || t === 'software') return 'software'
-  if (t === 'unknown' || t === '') return 'unknown'
-  return 'other_agent'
+  return filingRouteFor(null)(token)
+}
+
+/**
+ * Reads agent fields for a practice called `firmName` (Settings → Firm
+ * details): a field that matches it by name key ("Smith & Co Ltd" for "Smith
+ * and Company Limited") is the practice itself, so "own agent". With no firm
+ * name only `OWN_PRACTICE_WORDS` say "own agent", as before (C6.10).
+ */
+export function filingRouteFor(firmName: string | null | undefined): (token: string) => FilingRoute {
+  const firmKey = nameKey(firmName)
+  return (token) => {
+    const t = token.trim().toLowerCase()
+    if (OWN_PRACTICE_WORDS.includes(t)) return 'own_agent'
+    if (firmKey !== '' && nameKey(token) === firmKey) return 'own_agent'
+    if (t === 'client own gateway' || t === 'client' || t === 'client account') return 'client_account'
+    if (t === 'software filing' || t === 'software') return 'software'
+    if (t === 'unknown' || t === '') return 'unknown'
+    return 'other_agent'
+  }
 }
 
 export const PAY_FREQUENCY: Record<string, PayrollFrequency> = {

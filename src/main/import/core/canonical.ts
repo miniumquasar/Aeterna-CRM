@@ -197,6 +197,12 @@ export interface SourceFile {
 export interface AdapterContext {
   /** The practice's calendar day; injected so plans are reproducible. */
   today: CivilDate
+  /**
+   * The practice's own name from Settings → Firm details, or null/absent when
+   * none is recorded. An agent field that names it (by name key) means the
+   * practice files for the client itself (07 §24 item 10, C6.10).
+   */
+  firmName?: string | null
 }
 
 export interface ImportAdapter {
