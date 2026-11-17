@@ -603,9 +603,57 @@ describe('deadlines from a client’s facts', () => {
       expect(o.opensOn <= o.periodEnd).toBe(true)
     }
     // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c);
-    // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54).
-    expect(DEADLINE_RULES_VERSION).toBe('2026.12')
-    expect(everything.every((o) => o.rule.endsWith('@2026.12'))).toBe(true)
+    // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54); 2026.13 for periods of account from anchors (P7.26).
+    expect(DEADLINE_RULES_VERSION).toBe('2026.13')
+    expect(everything.every((o) => o.rule.endsWith('@2026.13'))).toBe(true)
+  })
+
+  it('gives the same deadlines, field by field, when the accounts on file follow the year end (P7.26, the metamorphic check)', () => {
+    const cases: Array<Partial<DeadlineFacts>> = [
+      { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02' },
+      { yearEnd: { month: 3, day: 31 }, incorporationDate: '2025-06-02' },
+      { yearEnd: { month: 12, day: 31 }, incorporationDate: '2024-07-01' },
+      { yearEnd: { month: 2, day: 29 }, incorporationDate: '2019-09-30' },
+      { type: 'charity', yearEnd: { month: 8, day: 31 }, incorporationDate: null }
+    ]
+    const range = { from: '2024-10-27', to: '2030-04-27' }
+    for (const c of cases) {
+      const plain = facts({ ...c, vatStagger: 'annual', services: ['accounts', 'ct600', 'vat'].map((k) => service(k)) })
+      const before = deadlineOccurrences(plain, range)
+      const onFile = pick(before, 'accounts')
+        .map((o) => o.periodEnd)
+        .filter((end) => end < '2026-10-27')
+      expect(onFile.length).toBeGreaterThan(0)
+      expect(deadlineOccurrences({ ...plain, accountsOnFile: ['2015-03-31', ...onFile] }, range)).toEqual(before)
+    }
+  })
+
+  it('keeps the ended period after a bare year-end edit, and takes the new one as shortened (DC-17)', () => {
+    // The accounts to 31 Mar 2026 are on file; the year end is then changed to 30 June.
+    const list = deadlineOccurrences(
+      facts({ yearEnd: { month: 6, day: 30 }, incorporationDate: '2014-06-02', accountsOnFile: ['2025-03-31', '2026-03-31'], services: [service('accounts'), service('ct600')] }),
+      RANGE
+    )
+    expect(pick(list, 'accounts').map((o) => [o.periodStart, o.periodEnd, o.dueDate, o.opensOn])).toEqual([
+      [null, '2026-03-31', '2026-12-31', '2025-04-01'],
+      ['2026-04-01', '2026-06-30', '2027-03-31', '2026-04-01'],
+      [null, '2027-06-30', '2028-03-31', '2026-07-01']
+    ])
+    expect(pick(list, 'accounts')[1].basis).toBe(
+      'Accounts for the period 1 Apr 2026 to 30 Jun 2026: 9 months after the period end (private company, Companies House); the period after the accounts to 31 Mar 2026 runs to the year end on the record, so it is taken as shortened: check the accounting period with Companies House'
+    )
+    // No phantom year to 30 Jun 2026 overlapping the accounts on file, and the ended period's Corporation Tax stays.
+    expect(pick(list, 'ct600').map((o) => [o.periodStart, o.periodEnd, o.dueDate])).toEqual([
+      [null, '2026-03-31', '2027-03-31'],
+      ['2026-04-01', '2026-06-30', '2027-06-30'],
+      [null, '2027-06-30', '2028-06-30']
+    ])
+    expect(pick(list, 'ct_payment').map((o) => [o.periodEnd, o.dueDate])).toEqual([
+      ['2026-03-31', '2027-01-01'],
+      ['2026-06-30', '2027-04-01'],
+      ['2027-06-30', '2028-04-01']
+    ])
+    expect(pick(list, 'ct600')[1].basis).toBe('Corporation Tax return for 1 Apr 2026 to 30 Jun 2026 (a period of account taken as shortened, as the year end changed): 12 months after the period end')
   })
 
   it('says what’s missing before deadlines can be worked out', () => {

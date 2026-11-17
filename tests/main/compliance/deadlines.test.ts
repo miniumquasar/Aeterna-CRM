@@ -72,7 +72,7 @@ describe('deadlines worked out from a client’s facts', () => {
     expect(p.db.prepare('SELECT count(*) AS n FROM notification_seen').get()).toEqual({ n: 0 })
   })
 
-  it('moves to a new year end: the open CT rows move to it in place, closed ones stay, new ones come', async () => {
+  it('moves to a new year end: the ended period and its CT rows stay, the year in progress moves, and the period between is taken as shortened (DC-17)', async () => {
     const before = p.deadlines(alder)
     const [accounts, yearInProgress] = before.filter((r) => r.kind === 'accounts')
     const ct600 = before.filter((r) => r.kind === 'ct600')
@@ -81,29 +81,38 @@ describe('deadlines worked out from a client’s facts', () => {
     await p.ok('partner', 'deadlines.markFiled', { id: accounts.id, doneOn: '2026-10-20', reference: 'CH barcode X1Y2Z3' })
     await p.ok('partner', 'clients.update', { id: alder, values: { yearEnd: { month: 6, day: 30 } } })
     const rows = p.deadlines(alder)
-    // The year in progress moves too, onto the year to 30 Jun 2027, which it shares most with.
-    expect(rows.filter((r) => r.kind === 'accounts').map((r) => [r.period_end, r.status])).toEqual([
-      ['2026-03-31', 'filed'],
-      ['2026-06-30', 'open'],
-      ['2027-06-30', 'open']
+    // The accounts to 31 Mar 2026 are on file, so no year to 30 Jun 2026 overlapping them: the period after them runs to the new year end, taken as shortened.
+    const starts = p.db.prepare("SELECT period_start, period_end, due_date, status FROM deadlines WHERE client_id = ? AND kind = 'accounts' ORDER BY period_end").all(alder)
+    expect(starts.map((r) => Object.values(r as object))).toEqual([
+      [null, '2026-03-31', '2026-12-31', 'filed'],
+      ['2026-04-01', '2026-06-30', '2027-03-31', 'open'],
+      [null, '2027-06-30', '2028-03-31', 'open']
     ])
+    const transitional = rows.find((r) => r.kind === 'accounts' && r.period_end === '2026-06-30')!
+    expect(transitional.basis).toContain('so it is taken as shortened: check the accounting period with Companies House')
+    // The year in progress moves onto the year to 30 Jun 2027, which it shares most with.
     expect(rows.find((r) => r.kind === 'accounts' && r.period_end === '2027-06-30')?.id).toBe(yearInProgress.id)
-    // The same rows, on the new periods, still with the client's person.
-    expect(rows.filter((r) => r.kind === 'ct600').map((r) => [r.id, r.period_end, r.due_date, r.assignee_id])).toEqual([
-      [ct600[0].id, '2026-06-30', '2027-06-30', staff.id],
-      [ct600[1].id, '2027-06-30', '2028-06-30', staff.id]
+    // The ended period's Corporation Tax rows stay, with the same ids; the year in progress's move; the shortened period's are new. All with the client's person.
+    const ct600After = rows.filter((r) => r.kind === 'ct600')
+    expect(ct600After.map((r) => [r.period_end, r.due_date, r.assignee_id])).toEqual([
+      ['2026-03-31', '2027-03-31', staff.id],
+      ['2026-06-30', '2027-06-30', staff.id],
+      ['2027-06-30', '2028-06-30', staff.id]
     ])
-    expect(rows.filter((r) => r.kind === 'ct_payment').map((r) => [r.id, r.period_end, r.due_date, r.assignee_id])).toEqual([
-      [payment[0].id, '2026-06-30', '2027-04-01', staff.id],
-      [payment[1].id, '2027-06-30', '2028-04-01', staff.id]
+    expect([ct600After[0].id, ct600After[2].id]).toEqual([ct600[0].id, ct600[1].id])
+    expect(ct600.map((r) => r.id)).not.toContain(ct600After[1].id)
+    const paymentAfter = rows.filter((r) => r.kind === 'ct_payment')
+    expect(paymentAfter.map((r) => [r.period_end, r.due_date, r.assignee_id])).toEqual([
+      ['2026-03-31', '2027-01-01', staff.id],
+      ['2026-06-30', '2027-04-01', staff.id],
+      ['2027-06-30', '2028-04-01', staff.id]
     ])
+    expect([paymentAfter[0].id, paymentAfter[2].id]).toEqual([payment[0].id, payment[1].id])
     const last = p.audit('deadlines.regenerate').at(-1)!
-    expect(last.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: added 1, moved 5')
+    expect(last.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: added 3, moved 3')
     const after = last.after as { removed: string[]; moved: Array<{ before: { period_end: string }; after: { period_end: string } }> }
     expect(after.removed).toEqual([])
-    expect(after.moved.map((m) => [m.before.period_end, m.after.period_end]).sort()).toEqual([
-      ['2026-03-31', '2026-06-30'],
-      ['2026-03-31', '2026-06-30'],
+    expect(after.moved.map((m) => [m.before.period_end, m.after.period_end])).toEqual([
       ['2027-03-31', '2027-06-30'],
       ['2027-03-31', '2027-06-30'],
       ['2027-03-31', '2027-06-30']
