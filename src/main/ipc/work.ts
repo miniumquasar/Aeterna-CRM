@@ -9,14 +9,18 @@
  * closed by them, work they did, invoices they issued, receipts they
  * recorded), so that person can't be removed while they do; and tells
  * clients that invoices, receipts and work in progress are records the
- * practice must keep; and starts the daily check that raises a data issue
- * for each credit note whose invoice an older version deleted (R-16).
+ * practice must keep; tells compliance which deadlines a task links to
+ * (`tasks.deadline_id`), so a linked deadline the rules stop giving is
+ * retired, never deleted, and its task keeps the link (07 §36.1 DC-18,
+ * C15.3b); and starts the daily check that raises a data issue for each
+ * credit note whose invoice an older version deleted (R-16).
  */
 import { registerPersonLinkCheck } from '../auth'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { intervalJob, registerJob } from '../jobs'
 import { registerClientDeleteCheck } from '../records/clients'
+import { registerDeadlineLinkSource } from '../records/compliance'
 import { clientWork } from '../records/work/client-work'
 import { checkCreditNotes } from '../records/work/credit-note-check'
 import { billWip, cancelInvoice, deleteInvoice, getInvoice, issueInvoice, listInvoices, markInvoicePaid, printInvoice, reopenInvoice, saveInvoice, saveInvoicePdf } from '../records/work/invoices'
@@ -33,6 +37,14 @@ const count = (db: Db, sql: string, id: number): number => (db.prepare(sql).get(
 const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
 const idOf = (req: unknown, label: string): number => requiredId(record(req).id, 'id', label)
 const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
+
+/** How many tasks, open or done, link to each of these deadlines (by deadline id; one no task links to is left out). */
+function tasksLinkedTo(db: Db, deadlineIds: readonly number[]): Map<number, number> {
+  const rows = db
+    .prepare('SELECT deadline_id AS id, count(*) AS n FROM tasks WHERE deadline_id IN (SELECT value FROM json_each(?)) GROUP BY deadline_id')
+    .all(JSON.stringify(deadlineIds)) as Array<{ id: number; n: number }>
+  return new Map(rows.map((r) => [r.id, r.n]))
+}
 
 /** The daily look for credit notes against nothing (R-16): soon after start, then once a day. */
 export const CREDIT_NOTE_CHECK = { name: 'work.creditNotes', firstRunAfterMs: 150_000, everyMs: 24 * 60 * 60_000 } as const
@@ -71,6 +83,7 @@ export function registerWorkHandlers(): void {
     count: (db, userId) => count(db, 'SELECT count(*) AS n FROM receipts WHERE recorded_by = ?', userId),
     describe: (n) => many(n, 'receipt they recorded', 'receipts they recorded')
   })
+  registerDeadlineLinkSource({ id: 'work.tasks', count: tasksLinkedTo, describe: (n) => (n === 1 ? 'a task' : many(n, 'task', 'tasks')) })
   registerClientDeleteCheck({
     id: 'work.invoices',
     count: (db, clientId) => count(db, 'SELECT count(*) AS n FROM invoices WHERE client_id = ?', clientId),

@@ -3,6 +3,7 @@ import { personLinks } from '@main/auth/person-links'
 import { registeredJobs } from '@main/jobs'
 import {
   clearDeadlineFiledListeners,
+  clearDeadlineLinkSources,
   countOpenDeadlines,
   deadlineSummary,
   openDeadlines,
@@ -20,6 +21,7 @@ import { DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type Deadlin
 import { addDays, daysBetween } from '@shared/domain/dates'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, type DeadlineKind } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
+import { registerAllForTest } from '../../helpers/ipc'
 import { NOW, TODAY, manager, partner, practice, staff, type Practice } from './helpers'
 
 const ALDER = {
@@ -146,6 +148,61 @@ describe('deadlines worked out from a client’s facts', () => {
     expect(back[2].assignee_id).toBe(manager.id)
     expect(p.deadlines(alder).find((r) => r.id === overdue.id)?.due_date).toBe('2026-11-07')
     expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: brought back 4 that apply again')
+  })
+
+  it('retires a deadline a task links to when its service goes, never deleting it, and brings it back on the same row with the task still linked (C15.3c)', async () => {
+    type VatRow = { id: number; period_end: string; status: string; rule: string; not_needed_reason: string | null }
+    const vatRows = (): VatRow[] => p.db.prepare("SELECT id, period_end, status, rule, not_needed_reason FROM deadlines WHERE client_id = ? AND kind = 'vat_return' ORDER BY period_end").all(alder) as VatRow[]
+    const linkOf = (taskId: number): number | null => (p.db.prepare('SELECT deadline_id FROM tasks WHERE id = ?').get(taskId) as { deadline_id: number | null }).deadline_id
+    const removeVat = async (): Promise<void> => {
+      const services = await p.ok('partner', 'clients.services', { clientId: alder })
+      await p.ok('partner', 'clients.removeService', { id: services.find((s) => s.service === 'vat')!.id })
+    }
+    const addVat = (): Promise<unknown> => p.ok('partner', 'clients.saveService', { clientId: alder, values: { service: 'vat', frequency: 'quarterly' } })
+    const [open, done, two, none] = vatRows()
+    expect([open, done, two, none].map((r) => r.period_end)).toEqual(['2026-09-30', '2026-12-31', '2027-03-31', '2027-06-30'])
+    // Nothing else touches them: none is overdue, noted or given away by hand.
+    expect(p.db.prepare("SELECT count(*) AS n FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND (note IS NOT NULL OR assignee_id IS NOT ? OR due_date < ?)").get(alder, staff.id, TODAY)).toEqual({ n: 0 })
+    // An open task, a task already done, two tasks, and no task at all.
+    const task = (title: string, deadlineId: number): Promise<{ id: number }> => p.ok('staff', 'tasks.save', { values: { title, deadlineId } })
+    const openTask = await task('Gather the VAT records', open.id)
+    const doneTask = await task('Reconcile the VAT account', done.id)
+    await p.ok('staff', 'tasks.setStatus', { id: doneTask.id, status: 'done' })
+    const twoTasks = [await task('Chase the purchase invoices', two.id), await task('Check the fuel scale charge', two.id)]
+
+    await removeVat()
+    const kept = vatRows()
+    expect(kept.map((r) => r.id)).toEqual([open.id, done.id, two.id])
+    expect(kept.map((r) => [r.status, r.rule])).toEqual([open, done, two].map(() => ['not_needed', `retired:vat.1m7d@${DEADLINE_RULES_VERSION}`]))
+    expect(kept.map((r) => r.not_needed_reason)).toEqual([
+      'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has a task linked to it.',
+      'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has a task linked to it.',
+      'No longer applies: the client’s services, dates or registers no longer give it. Kept, not deleted, because it has 2 tasks linked to it.'
+    ])
+    // The row no task links to went; every task still points at its own row.
+    expect(p.db.prepare('SELECT count(*) AS n FROM deadlines WHERE id = ?').get(none.id)).toEqual({ n: 0 })
+    expect([openTask, doneTask, ...twoTasks].map((t) => linkOf(t.id))).toEqual([open.id, done.id, two.id, two.id])
+    expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: removed 1 that no longer applied, kept 3 that no longer applied as not needed')
+
+    await addVat()
+    const back = vatRows()
+    expect(back.slice(0, 3).map((r) => [r.id, r.status, r.rule, r.not_needed_reason])).toEqual([open, done, two].map((r) => [r.id, 'open', `vat.1m7d@${DEADLINE_RULES_VERSION}`, null]))
+    // The quarter no task held is added again as a fresh row.
+    expect(back.map((r) => [r.period_end, r.status])).toEqual(['2026-09-30', '2026-12-31', '2027-03-31', '2027-06-30'].map((d) => [d, 'open']))
+    expect([openTask, doneTask, ...twoTasks].map((t) => linkOf(t.id))).toEqual([open.id, done.id, two.id, two.id])
+    expect((await p.ok('staff', 'tasks.get', { id: openTask.id })).deadline).toMatchObject({ id: open.id, status: 'open' })
+    expect(p.audit('deadlines.regenerate').at(-1)!.summary).toBe('Worked out Alder Bakeries Ltd’s deadlines again: added 1, brought back 3 that apply again')
+
+    // Not vacuous: it is work's registered link source that keeps them. Without it the rows are deleted, and
+    // tasks.deadline_id (ON DELETE SET NULL) is cut without a word (07 §36.1, DC-18).
+    clearDeadlineLinkSources()
+    try {
+      await removeVat()
+      expect(vatRows()).toEqual([])
+      expect([openTask, doneTask, ...twoTasks].map((t) => linkOf(t.id))).toEqual([null, null, null, null])
+    } finally {
+      registerAllForTest()
+    }
   })
 
   it('takes a kept deadline with the client to its new person, so it comes back with them', async () => {
@@ -1160,6 +1217,39 @@ describe('closing deadlines', () => {
     expect((await p.refused('staff', 'deadlines.reopen', { id: p.deadlines(alder).find((x) => x.status === 'open')!.id })).message).toBe('This deadline is already open.')
   })
 
+  it('reopens a deadline the rules no longer give as one kept by hand, which the next check leaves in place (DC-18)', async () => {
+    const row = (): Record<string, unknown> => p.db.prepare('SELECT id, period_end, due_date, status, origin, rule, basis, assignee_id FROM deadlines WHERE id = ?').get(vatId) as never
+    await p.ok('staff', 'deadlines.markFiled', { id: vatId, doneOn: TODAY, reference: 'ABC' })
+    const filed = row()
+    expect(filed).toMatchObject({ origin: 'generated', rule: `vat.1m7d@${DEADLINE_RULES_VERSION}` })
+    // The VAT service goes: its open returns go with it, the filed one stays.
+    const services = await p.ok('partner', 'clients.services', { clientId: alder })
+    await p.ok('partner', 'clients.removeService', { id: services.find((s) => s.service === 'vat')!.id })
+    expect(p.deadlines(alder).filter((r) => r.kind === 'vat_return').map((r) => [r.id, r.status])).toEqual([[vatId, 'filed']])
+
+    const basis = `Reopened by ${staff.name}; the rules no longer give this period`
+    const r = await p.ok('staff', 'deadlines.reopen', { id: vatId })
+    expect(r.deadline).toMatchObject({ id: vatId, status: 'open', origin: 'manual', basis, doneOn: null, reference: null })
+    expect(r.note).toBe('The rules no longer give this period, so it stays on the list as a deadline kept by hand; they won’t take it off again.')
+    // The same row, its period, due date and person kept.
+    expect(row()).toEqual({ ...filed, status: 'open', origin: 'manual', rule: 'manual', basis })
+    const audit = p.audit('deadlines.reopen').at(-1)!
+    expect(audit.summary).toBe('Reopened the VAT return (period ending 30 Sep 2026) for Alder Bakeries Ltd as a deadline kept by hand: the rules no longer give this period')
+    expect(audit.after).toMatchObject({ status: 'open', origin: 'manual', rule: 'manual', basis })
+    const before = p.db.prepare("SELECT before_json FROM audit_log WHERE action = 'deadlines.reopen' ORDER BY id DESC LIMIT 1").get() as { before_json: string }
+    expect(JSON.parse(before.before_json)).toMatchObject({ status: 'filed', origin: 'generated', rule: filed.rule, basis: filed.basis })
+
+    // The next check, and every one after it, leaves it in place: an open generated row the rules don't give would have been deleted.
+    regenerateDeadlines(p.db, alder, { actor: partner, now: NOW })
+    regenerateAllDeadlines(p.db, { actor: partner, now: NOW })
+    expect(row()).toEqual({ ...filed, status: 'open', origin: 'manual', rule: 'manual', basis })
+    expect(openDeadlines(p.db, staff, { includeOverdue: true, clientId: alder, now: NOW }).map((d) => d.id)).toContain(vatId)
+    // With the service back, the rules give its key again but never change a row kept by hand, nor add one beside it.
+    await p.ok('partner', 'clients.saveService', { clientId: alder, values: { service: 'vat', frequency: 'quarterly' } })
+    expect(row()).toEqual({ ...filed, status: 'open', origin: 'manual', rule: 'manual', basis })
+    expect(p.deadlines(alder).filter((d) => d.kind === 'vat_return' && d.period_end === '2026-09-30').map((d) => d.id)).toEqual([vatId])
+  })
+
   it('marks not needed with a reason, and reopens', async () => {
     const r = await p.ok('staff', 'deadlines.markNotNeeded', { id: vatId, reason: 'Deregistered for VAT in September' })
     expect(r.deadline.status).toBe('not_needed')
@@ -1298,6 +1388,31 @@ describe('the next deadline on the list when one is closed (afterDeadlineClosed)
     const rows = p.deadlines(gone).length
     expect((await p.ok('partner', 'deadlines.markFiled', { id: old, doneOn: TODAY })).note).toBeNull()
     expect(p.deadlines(gone)).toHaveLength(rows)
+  })
+
+  it('reopens a row the rules still give as it was, keeping the successor its close put on the list', async () => {
+    const { client, old } = await lateFiler('Oak Bakers Ltd', '07888888')
+    // Made by the rules rather than the workbook: the rules give the year to 31 Mar 2024 too.
+    p.db.prepare("UPDATE deadlines SET origin = 'generated', rule = ? WHERE id = ?").run(`accounts.private.9m@${DEADLINE_RULES_VERSION}`, old)
+    const row = (id: number): Record<string, unknown> => p.db.prepare('SELECT id, period_end, due_date, status, origin, rule, basis FROM deadlines WHERE id = ?').get(id) as never
+    const closed = await p.ok('partner', 'deadlines.markFiled', { id: old, doneOn: TODAY })
+    expect(closed.note).toBe('Next: Annual accounts for year ending 31 Mar 2025 was due on 31 Dec 2025; it is now on the list as overdue.')
+    const successor = p.deadlines(client).find((r) => r.kind === 'accounts' && r.period_end === '2025-03-31')!
+    const kept = row(successor.id)
+    const before = row(old)
+
+    const r = await p.ok('partner', 'deadlines.reopen', { id: old })
+    expect(r.deadline).toMatchObject({ id: old, status: 'open', origin: 'generated', basis: 'From the workbook' })
+    expect(r.note).toBeNull()
+    expect(row(old)).toEqual({ ...before, status: 'open' })
+    expect(p.audit('deadlines.reopen').at(-1)!.summary).toBe('Reopened the Annual accounts (year ending 31 Mar 2024) for Oak Bakers Ltd')
+    // Reopening keeps the successor; so does the next check, which keeps the reopened row on its key too.
+    expect(row(successor.id)).toEqual(kept)
+    expect(open(client)).toEqual(['2024-03-31', '2025-03-31', '2026-03-31', '2027-03-31'])
+    regenerateDeadlines(p.db, client, { actor: partner, now: NOW })
+    expect(row(successor.id)).toEqual(kept)
+    expect(row(old)).toMatchObject({ id: old, period_end: '2024-03-31', status: 'open', origin: 'generated' })
+    expect(open(client)).toEqual(['2024-03-31', '2025-03-31', '2026-03-31', '2027-03-31'])
   })
 
   it('runs inside the transaction of the close: a refused close adds nothing', async () => {
