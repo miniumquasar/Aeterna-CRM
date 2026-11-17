@@ -22,8 +22,10 @@
  * came under in the audit entry. The cases' stored rows are still those
  * read before the planner, so a database from before P7.28 gains the year
  * in progress on its first run, and only then (`nothing has changed` now
- * starts from the rows P7.28 stores). Each task's own decisions are tested
- * after the golden cases.
+ * starts from the rows P7.28 stores). P7.6 (an imported row with no
+ * register taken as its PAYE scheme's or pension's) changed none: no case
+ * has such a row. Each task's own decisions are tested after the golden
+ * cases.
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -947,6 +949,8 @@ const brief = (step: DeadlineStep): Array<string | number | null> => {
     case 'file':
     case 'refile':
       return [step.action, step.id, step.doneOn]
+    case 'claim':
+      return [step.action, step.id, step.source]
   }
 }
 
@@ -1249,6 +1253,72 @@ describe('planDeadlineChanges: the year in progress (P7.28)', () => {
       const first = planDeadlineChanges(input)
       expect(planDeadlineChanges({ ...input, stored: storedAfter(input.stored, first), closed: null }).steps).toEqual([])
     }
+  })
+})
+
+// ── What P7.6 changed ───────────────────────────────────────────────────────
+
+/** Birch with its payroll on its first PAYE scheme alone. */
+const ONE_SCHEME: DeadlineFacts = { ...BIRCH_FACTS, services: [service('payroll')], payrollSchemes: [BIRCH_FACTS.payrollSchemes[0]] }
+/** Birch with its payroll on both PAYE schemes. */
+const TWO_SCHEMES: DeadlineFacts = { ...BIRCH_FACTS, services: [service('payroll')] }
+/** Birch with one pension, its duties starting on 1 Oct 2017 (re-enrolment every three years from it). */
+const ONE_PENSION: DeadlineFacts = { ...BIRCH_FACTS, services: [], payrollSchemes: [], pensions: [{ id: 4, provider: 'NEST', letterCode: null, dutiesStartDate: '2017-10-01', declarationDate: null }] }
+
+/** The workbook's payroll year end for 2026-27, as the import stores it: no register, open, given to Sam. */
+const importedYearEnd = (extra: RowExtra = {}): StoredDeadline =>
+  row(1, 'payroll_year_end', '2027-04-05', '2027-04-19', 'workbook', 'From the workbook', { origin: 'imported', taxYear: '2026-27', assigneeId: SAM, ...extra })
+
+describe('planDeadlineChanges: one row per obligation when the rules key it to a register (P7.6)', () => {
+  it('takes the imported payroll year end as the one PAYE scheme’s instead of adding a second row, and a second run changes nothing', () => {
+    const input: DeadlinePlanInput = { client: ALDER_CLIENT, facts: ONE_SCHEME, stored: [importedYearEnd()], today: '2026-10-27' }
+    // Without it, the rules would add the scheme's own row on the same tax year (DC-12).
+    expect(additionsOf(planDeadlineChanges({ ...input, stored: [] }))).toEqual([['payroll_year_end|2027-04-05', '2027-04-19', 'due_within_year']])
+    const plan = planDeadlineChanges(input)
+    expect(plan.steps).toEqual([{ action: 'claim', id: 1, source: 'payroll:1' }])
+    expect(plan.counts).toEqual(counts({}))
+    expect(plan.audit).toEqual({ summary: 'linked 1 imported deadline to its PAYE scheme', added: [], removed: [], changed: [], linked: ['Payroll year end · Tax year 2026-27 · due 19 Apr 2027'] })
+    const after = storedAfter(input.stored, plan)
+    // The same row, still imported and as the workbook gave it, now on the scheme's key.
+    expect(after).toEqual([{ ...importedYearEnd(), source: 'payroll:1' }])
+    expect(planDeadlineChanges({ ...input, stored: after }).steps).toEqual([])
+  })
+
+  it('leaves the imported row as it is with two PAYE schemes, since it could be either’s, and adds each scheme’s own', () => {
+    const plan = planDeadlineChanges({ client: ALDER_CLIENT, facts: TWO_SCHEMES, stored: [importedYearEnd()], today: '2026-10-27' })
+    expect(plan.steps.map(brief)).toEqual([
+      ['insert', 'payroll_year_end|2027-04-05|payroll:1', '2027-04-19'],
+      ['insert', 'payroll_year_end|2027-04-05|payroll:2', '2027-04-19']
+    ])
+    expect(plan.audit?.linked).toBeUndefined()
+  })
+
+  it('claims nothing when the scheme’s own row is already stored beside the imported one, and nothing from a row with a register or one the rules made', () => {
+    const own = row(2, 'payroll_year_end', '2027-04-05', '2027-04-19', `payroll_year_end.19apr@${DEADLINE_RULES_VERSION}`, 'Generated', { taxYear: '2026-27', source: 'payroll:1', assigneeId: SAM })
+    const rules = deadlineOccurrences(ONE_SCHEME, { from: '2027-04-05', to: '2027-04-05' })[0]
+    const theirs = { ...own, basis: rules.basis, rule: rules.rule }
+    expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: ONE_SCHEME, stored: [importedYearEnd(), theirs], today: '2026-10-27' }).steps).toEqual([])
+    // A generated row with no register is the rules' own (payroll with no scheme): it goes as any row the rules no longer give, and the scheme's is added.
+    const generated = { ...importedYearEnd({ origin: 'generated', rule: rules.rule }), basis: rules.basis }
+    expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: ONE_SCHEME, stored: [generated], today: '2026-10-27' }).steps.map(brief)).toEqual([
+      ['remove', 1],
+      ['insert', 'payroll_year_end|2027-04-05|payroll:1', '2027-04-19']
+    ])
+  })
+
+  it('takes a filed imported re-declaration as the one pension’s, so no open row stands beside it, and the next one follows it (rule (c))', () => {
+    const filed = row(1, 'pension_redeclaration', '2026-10-01', '2027-02-28', 'workbook', 'From the workbook', { origin: 'imported', status: 'filed', doneOn: '2026-10-15', assigneeId: SAM })
+    const input: DeadlinePlanInput = { client: ALDER_CLIENT, facts: ONE_PENSION, stored: [filed], today: '2026-10-27' }
+    const plan = planDeadlineChanges(input)
+    expect(plan.steps.map(brief)).toEqual([
+      ['claim', 1, 'pension:4'],
+      ['insert', 'pension_redeclaration|2029-10-01|pension:4', '2030-02-28']
+    ])
+    expect(additionsOf(plan)).toEqual([['pension_redeclaration|2029-10-01', '2030-02-28', 'next_after_closed']])
+    expect(plan.audit?.summary).toBe('linked 1 imported deadline to its pension, added 1')
+    const after = storedAfter(input.stored, plan)
+    expect(after.find((r) => r.id === 1)).toEqual({ ...filed, source: 'pension:4' })
+    expect(planDeadlineChanges({ ...input, stored: after }).steps).toEqual([])
   })
 })
 

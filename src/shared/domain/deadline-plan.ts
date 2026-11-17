@@ -13,6 +13,15 @@
  * not deleted, and period rows moved in place, P7.23; the year in progress,
  * P7.28):
  *   - a client the practice no longer acts for: nothing changes;
+ *   - one row per obligation (C6.6, DC-12): an imported row with no register
+ *     (source '') on the kind and period end of a deadline the rules key to
+ *     a register (`payroll:<scheme>`, `pension:<pension>`) is taken as that
+ *     deadline when the rules key its kind to that one register alone and
+ *     nothing is stored on the register's key: its source becomes the
+ *     register's ('claim'), in any status, so the rules add no second row
+ *     beside it and every decision below reads it as the register's; with
+ *     two registers giving the kind, it could be either's and stays as it
+ *     is;
  *   - the rules are asked for every period ending from two years ago (or
  *     the oldest open or retired generated row's period end, or the period
  *     end of a row just closed, if that is earlier) to 42 months ahead (or
@@ -264,6 +273,8 @@ export type DeadlineStep =
   | { action: 'file'; id: number; doneOn: CivilDate; note: string; clearHistoric: boolean }
   /** A row Part A's sweep marked filed on its due date, in the slot of a return HMRC received on another day: its filing date becomes HMRC's, with this note; status, who filed it, assignee and reminders are kept. */
   | { action: 'refile'; id: number; doneOn: CivilDate; note: string }
+  /** An imported row with no register, on the key of the one register the rules key its kind to (C6.6, DC-12): its source becomes the register's, so it is that deadline, not one beside it. Nothing else changes. */
+  | { action: 'claim'; id: number; source: string }
 
 export interface DeadlinePlanCounts {
   /** Deadlines put on the open list: added, or brought back. */
@@ -313,6 +324,8 @@ export interface DeadlinePlanAudit {
   filed?: string[]
   /** Rows the sweep marked filed on their due date, given HMRC's received date instead; left out when there are none. */
   refiled?: string[]
+  /** Imported rows taken as the deadline of their PAYE scheme or pension (C6.6); left out when there are none. */
+  linked?: string[]
 }
 
 /** A data issue the plan asks applyFacts to raise (prefix `hmrc:<clientId>:`), from 07 §27.4. */
@@ -458,6 +471,37 @@ function matchMoves(rows: readonly StoredDeadline[], candidates: readonly Deadli
     taken.add(p.occurrence)
   }
   return moves
+}
+
+/** A source the rules key a register's deadlines on: a PAYE scheme's payroll year end ('payroll:2'), a pension's re-declaration ('pension:3'). */
+const REGISTER_SOURCE = /^(payroll|pension):/
+
+/** What a register-keyed deadline belongs to, in words. */
+const registerNoun = (kind: DeadlineKind): string => (kind === 'pension_redeclaration' ? 'pension' : 'PAYE scheme')
+
+/**
+ * One row per obligation (C6.6, DC-12): which imported rows with no register
+ * (source '', as the workbook brings them) are the deadline the rules key
+ * to a register, by the row's id. A row is claimed for a deadline the rules
+ * give of its kind and period end on a register's key nothing is stored on,
+ * when the rules key that kind to one register alone; with two (two PAYE
+ * schemes, two pensions), the row could be either's and none is claimed.
+ * The unique key (client, kind, period end, source) allows one such row a
+ * period, so each is claimed once.
+ */
+function registerClaims(stored: readonly StoredDeadline[], occurrences: readonly DeadlineOccurrence[]): Map<number, DeadlineOccurrence> {
+  const registers = new Map<DeadlineKind, Set<string>>()
+  for (const o of occurrences) if (REGISTER_SOURCE.test(o.source)) registers.set(o.kind, (registers.get(o.kind) ?? new Set<string>()).add(o.source))
+  const claims = new Map<number, DeadlineOccurrence>()
+  if (registers.size === 0) return claims
+  const storedKeys = new Set(stored.map(deadlineKey))
+  const loose = new Map(stored.filter((s) => s.origin === 'imported' && s.source === '').map((s) => [`${s.kind}|${s.periodEnd}`, s]))
+  for (const o of occurrences) {
+    if (!REGISTER_SOURCE.test(o.source) || registers.get(o.kind)!.size !== 1 || storedKeys.has(deadlineKey(o))) continue
+    const s = loose.get(`${o.kind}|${o.periodEnd}`)
+    if (s && !claims.has(s.id)) claims.set(s.id, o)
+  }
+  return claims
 }
 
 /** A chain of deadlines: one kind from one source ('ct_payment|', 'pension_redeclaration|pension:3'). */
@@ -1077,6 +1121,7 @@ function countBreaker(
         destructive = true
         break
       case 'refile':
+      case 'claim':
         destructive = false
         break
       default:
@@ -1111,18 +1156,19 @@ function countBreaker(
 const closedWords = (row: StoredDeadline, on: CivilDate): string => `${row.status === 'filed' ? doneWord(row.kind) : 'marked not needed'} on ${formatCivilDate(on)}`
 
 /** The plan that brings one client's stored deadlines in line with its facts (see the top of this file). */
-export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
+export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
   const steps: DeadlineStep[] = []
   const tally: Tally = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0, filed: 0, superseded: 0, refiled: 0 }
   const { filed: _filed, superseded: _superseded, refiled: _refiled, ...noCounts } = tally
-  if (isNoLongerClient(input.client)) return { steps, counts: noCounts, audit: null, hmrc: null }
-  const { today, stored } = input
+  if (isNoLongerClient(given.client)) return { steps, counts: noCounts, audit: null, hmrc: null }
+  const { today } = given
   const counts = tally
-  const views = hmrcFeedViews(input.facts)
+  const views = hmrcFeedViews(given.facts)
 
-  const allOpenGenerated = stored.filter((s) => s.origin === 'generated' && s.status === 'open')
-  const allRetired = stored.filter(isRetired)
-  const justClosed = input.closed ? stored.find((s) => s.id === input.closed!.id && isClosed(s)) : undefined
+  // A claim changes only an imported row's source, so the generated rows and the row just closed set the range as stored.
+  const allOpenGenerated = given.stored.filter((s) => s.origin === 'generated' && s.status === 'open')
+  const allRetired = given.stored.filter(isRetired)
+  const justClosed = given.closed ? given.stored.find((s) => s.id === given.closed!.id && isClosed(s)) : undefined
   let from = addYears(today, -RANGE_LOOKBACK_YEARS)
   let to = addMonths(today, RANGE_AHEAD_MONTHS)
   for (const s of [...allOpenGenerated, ...allRetired]) {
@@ -1132,7 +1178,12 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   if (justClosed && compareDates(justClosed.periodEnd, from) < 0) from = justClosed.periodEnd
   // An open HMRC obligation is planned however long ago it was due (07 §27.4).
   for (const { feed } of views) for (const o of feed.obligations) if (o.status === 'open' && isCivilDate(o.end) && compareDates(o.end, from) < 0) from = o.end
-  const everything = deadlineOccurrences(input.facts, { from, to })
+  const everything = deadlineOccurrences(given.facts, { from, to })
+
+  // One row per obligation (C6.6): an imported row claimed for its register is planned as the register's from here on.
+  const claims = registerClaims(given.stored, everything)
+  const input: DeadlinePlanInput = claims.size ? { ...given, stored: given.stored.map((s) => (claims.has(s.id) ? { ...s, source: claims.get(s.id)!.source } : s)) } : given
+  const { stored } = input
 
   // HMRC's feed decides its periods and the rows up to its horizon first; the rules plan the rest as before.
   const ruleKeys = new Set(everything.filter((o) => !isHmrcRule(o.rule)).map(deadlineKey))
@@ -1163,6 +1214,15 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
   const filedByHmrc: string[] = []
   const refiledByHmrc: string[] = []
   const lists: AuditLists = { added, removed, changed, moved, retired: retiredNow, reinstated, revived, superseded, filed: filedByHmrc, refiled: refiledByHmrc }
+  const linked: string[] = []
+  const linkedTo = new Set<string>()
+  for (const s of given.stored) {
+    const o = claims.get(s.id)
+    if (!o) continue
+    steps.push({ action: 'claim', id: s.id, source: o.source })
+    linked.push(describe(s))
+    linkedTo.add(registerNoun(s.kind))
+  }
   for (const { step, record } of hmrc?.steps ?? []) {
     steps.push(step)
     record(lists, tally)
@@ -1302,9 +1362,11 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
           refiled
         }
       : null
-  if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister || filed || replaced || refiled)) return { steps, counts: planCounts, audit: null, hmrc: hmrcPlan }
+  if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister || filed || replaced || refiled || linked.length)) return { steps, counts: planCounts, audit: null, hmrc: hmrcPlan }
   const newlyAdded = counts.added - counts.revived - counts.reinstated
   const summary = [
+    linked.length === 1 ? `linked 1 imported deadline to its ${[...linkedTo][0]}` : null,
+    linked.length > 1 ? `linked ${linked.length} imported deadlines to their ${listWords([...linkedTo])}` : null,
     newlyAdded ? `added ${newlyAdded}` : null,
     counts.revived ? `brought back ${counts.revived} that apply again` : null,
     counts.reinstated && justClosed ? `brought ${counts.reinstated} back to the worklist: the previous period was ${closedWords(justClosed, input.closed!.on)}` : null,
@@ -1334,7 +1396,8 @@ export function planDeadlineChanges(input: DeadlinePlanInput): DeadlinePlan {
       ...(reinstated.length ? { reinstated } : {}),
       ...(superseded.length ? { superseded } : {}),
       ...(filedByHmrc.length ? { filed: filedByHmrc } : {}),
-      ...(refiledByHmrc.length ? { refiled: refiledByHmrc } : {})
+      ...(refiledByHmrc.length ? { refiled: refiledByHmrc } : {}),
+      ...(linked.length ? { linked } : {})
     },
     hmrc: hmrcPlan
   }
