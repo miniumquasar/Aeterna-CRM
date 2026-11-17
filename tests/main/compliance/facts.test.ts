@@ -3,7 +3,7 @@ import { createSession } from '@main/auth/service'
 import { bindSession } from '@main/ipc/context'
 import { clearDeadlineFactSources, regenerateAllDeadlines, regenerateDeadlines, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
 import { clientFactsRow, deadlineFacts, loadFacts, type ClientFactsRow } from '@main/records/compliance/facts'
-import { confirmationMadeUpTo } from '@shared/domain/deadlines'
+import { VAT_EVIDENCE_WITHOUT_SERVICE, confirmationMadeUpTo, type DeadlineFacts } from '@shared/domain/deadlines'
 import { NOW, TODAY, partner, practice, type Practice } from './helpers'
 
 const ALDER = { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', companyNumber: '01234567' }
@@ -241,5 +241,99 @@ describe('the last made-up-to date: the later of Companies House’s and the lat
     regenerateAllDeadlines(p.db, { actor: partner, now: NOW })
     expect(p.audit('deadlines.regenerate')).toHaveLength(regenerated)
     expect(statements(cedar)).toHaveLength(2)
+  })
+})
+
+describe('the client’s VAT evidence: its VAT number and the VAT returns on file (C6.4, DC-3)', () => {
+  let p: Practice
+  afterEach(() => clearDeadlineFactSources())
+  beforeEach(() => {
+    p = practice()
+  })
+
+  const factsOf = (clientId: number): DeadlineFacts => deadlineFacts(loadFacts(p.db, [clientFactsRow(p.db, clientId)!], NOW).get(clientId)!)
+  /** A VAT return stored for the client as the import or a person would store it: open, or closed as `status` says. */
+  const vatReturn = (clientId: number, origin: 'imported' | 'manual', periodEnd: string, status: 'open' | 'filed' | 'not_needed' = 'open'): number =>
+    Number(
+      p.db
+        .prepare(
+          `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, status, done_on, not_needed_reason, done_at, created_at, updated_at)
+           VALUES (?, 'vat_return', ?, ?, 'From the workbook', ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          clientId,
+          periodEnd,
+          periodEnd.replace(/-\d\d$/, '-28'),
+          origin,
+          status,
+          status === 'filed' ? periodEnd : null,
+          status === 'not_needed' ? 'Not VAT registered then' : null,
+          status === 'open' ? null : NOW.toISOString(),
+          NOW.toISOString(),
+          NOW.toISOString()
+        ).lastInsertRowid
+    )
+  const cannotWorkOut = async (clientId: number): Promise<string[]> => (await p.ok('partner', 'deadlines.forClient', { clientId })).cannotWorkOut.map((n) => n.need)
+
+  it('gives the rules the VAT number on the record, and neither fact for a client with none', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', ALDER, ['accounts'])
+    expect(Object.keys(factsOf(alder)).sort()).toEqual(RECORD_KEYS)
+    await p.ok('partner', 'clients.update', { id: alder, values: { vatNumber: 'GB 999 9999 73' } })
+    expect(factsOf(alder)).toMatchObject({ vatNumber: 'GB999999973' })
+    expect(factsOf(alder).hasVatHistory).toBeUndefined()
+    // Taken off the record again: gone from the facts too.
+    await p.ok('partner', 'clients.update', { id: alder, values: { vatNumber: null } })
+    expect(Object.keys(factsOf(alder)).sort()).toEqual(RECORD_KEYS)
+  })
+
+  it('counts a VAT return on file as history, open or filed, imported or by hand, but not one marked not needed', async () => {
+    const birch = await p.client('Birch Joinery Ltd', ALDER, ['accounts'])
+    const notNeeded = vatReturn(birch, 'imported', '2025-03-31', 'not_needed')
+    expect(factsOf(birch).hasVatHistory).toBeUndefined()
+    const open = vatReturn(birch, 'imported', '2025-06-30')
+    expect(factsOf(birch)).toMatchObject({ hasVatHistory: true })
+    expect(factsOf(birch).vatNumber).toBeUndefined()
+    p.db.prepare('DELETE FROM deadlines WHERE id IN (?, ?)').run(notNeeded, open)
+    expect(factsOf(birch).hasVatHistory).toBeUndefined()
+    vatReturn(birch, 'manual', '2025-09-30', 'filed')
+    expect(factsOf(birch)).toMatchObject({ hasVatHistory: true })
+    // Read for many clients at once, each its own.
+    const cedar = await p.client('Cedar Joinery Ltd', { ...ALDER, companyNumber: '07111111' }, ['accounts'])
+    const both = loadFacts(p.db, [clientFactsRow(p.db, birch)!, clientFactsRow(p.db, cedar)!], NOW)
+    expect([both.get(birch)!.hasVatHistory, both.get(cedar)!.hasVatHistory]).toEqual([true, false])
+  })
+
+  it('counts the rules’ own VAT returns too, once the service has gone', async () => {
+    const elm = await p.client('Elm Bakers Ltd', { ...ALDER, companyNumber: '07222222', vatStagger: '1' }, ['vat'])
+    const [quarter] = p.deadlines(elm).filter((r) => r.kind === 'vat_return' && r.period_end === '2026-09-30')
+    await p.ok('partner', 'deadlines.markFiled', { id: quarter.id, doneOn: '2026-10-20' })
+    const { id } = p.db.prepare("SELECT id FROM client_services WHERE client_id = ? AND service = 'vat'").get(elm) as { id: number }
+    await p.ok('partner', 'clients.removeService', { id })
+    expect(p.deadlines(elm).filter((r) => r.kind === 'vat_return').map((r) => [r.period_end, r.status])).toContainEqual(['2026-09-30', 'filed'])
+    expect(factsOf(elm)).toMatchObject({ hasVatHistory: true })
+    expect(await cannotWorkOut(elm)).toEqual([VAT_EVIDENCE_WITHOUT_SERVICE])
+  })
+
+  it('never takes either fact from a source', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', ALDER, ['accounts'])
+    source('integrations.test', { [alder]: { vatNumber: 'GB999999973', hasVatHistory: true, csMadeUpTo: '2026-08-01' } as SuppliedDeadlineFacts })
+    expect(factsOf(alder)).toMatchObject({ csMadeUpTo: '2026-08-01' })
+    expect([factsOf(alder).vatNumber, factsOf(alder).hasVatHistory]).toEqual([undefined, undefined])
+    expect(await cannotWorkOut(alder)).toEqual([])
+  })
+
+  it('lists the note on the client file while no VAT service runs, and not once it is added', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', { ...ALDER, vatNumber: 'GB999999973', vatStagger: '1' }, ['accounts'])
+    expect(await cannotWorkOut(alder)).toEqual([VAT_EVIDENCE_WITHOUT_SERVICE])
+    const forClient = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(forClient.cannotWorkOut).toEqual([{ service: 'vat', serviceLabel: expect.any(String), kind: 'vat_return', need: VAT_EVIDENCE_WITHOUT_SERVICE, fix: 'services' }])
+    // Evidence alone makes no VAT return.
+    expect(p.deadlines(alder).filter((r) => r.kind === 'vat_return')).toEqual([])
+    await p.ok('partner', 'clients.saveService', { clientId: alder, values: { service: 'vat', frequency: 'quarterly' } })
+    expect(await cannotWorkOut(alder)).toEqual([])
+    expect(p.deadlines(alder).filter((r) => r.kind === 'vat_return').length).toBeGreaterThan(0)
+    // A client with neither fact and no service has nothing to say about VAT.
+    const birch = await p.client('Birch Joinery Ltd', { ...ALDER, companyNumber: '07654321', vatStagger: '1' }, ['accounts'])
+    expect(await cannotWorkOut(birch)).toEqual([])
   })
 })
