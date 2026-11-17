@@ -88,7 +88,7 @@ export function readDataLocation(appDataDir: string): string | null {
 export const DATA_DIR_IGNORED_WARNING = 'AETERNA_DATA_DIR is set but ignored: an installed copy always uses its own data folder.'
 
 export interface ResolveDataRootOptions {
-  /** True in an installed copy (`app.isPackaged`), which ignores AETERNA_DATA_DIR. */
+  /** True in an installed copy (installedCopy), which ignores AETERNA_DATA_DIR; false when run from source. */
   packaged?: boolean
   /** Told when AETERNA_DATA_DIR is set but ignored. */
   warn?: (message: string) => void

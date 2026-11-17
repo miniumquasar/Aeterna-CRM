@@ -98,8 +98,6 @@ const RUNTIME = 'src/main/app/runtime.ts'
  */
 const COMMENTS_STILL_TO_CORRECT = [
   'src/main/app/data-mode.ts',
-  'src/main/app/paths.ts',
-  'src/main/app/pc-folder.ts',
   'src/renderer/src/screens/settings/HmrcSection.tsx'
 ]
 
