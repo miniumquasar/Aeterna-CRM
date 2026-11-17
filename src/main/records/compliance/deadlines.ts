@@ -14,10 +14,13 @@
  *                VAT, CIS and MTD come only under (a). Each is added open,
  *                with the client's person and nothing else (no task,
  *                reminder or notification), and the audit entry names the
- *                rule. Run straight after a person or HMRC closed a row
- *                (`closed`), the next one is added however long ago it was
- *                due, and put back on the worklist if it was kept as
- *                history. The rules are asked for periods ending from two
+ *                rule. An imported row on the kind and period of a
+ *                deadline the rules key to the client's one PAYE scheme or
+ *                pension is taken as it (its source set to the register's),
+ *                not added beside it (C6.6). Run straight after a person or
+ *                HMRC closed a row (`closed`), the next one is added
+ *                however long ago it was due, and put back on the worklist
+ *                if it was kept as history. The rules are asked for periods ending from two
  *                years back to 42 months ahead, or wider to take in every
  *                open row, so none goes only because time passes. Open
  *                accounts, CT and confirmation statement rows move in place
@@ -718,6 +721,8 @@ function stepWords(step: DeadlineStep): string {
       return `move its due date to ${formatCivilDate(step.dueDate)}`
     case 'reinstate':
       return 'put it back on the worklist'
+    case 'claim':
+      return step.source.startsWith('pension:') ? 'link it to its pension' : 'link it to its PAYE scheme'
     case 'insert':
       return 'add it'
   }
@@ -761,6 +766,7 @@ function uncount(counts: RegenerateResult, step: DeadlineStep, before: StoredDea
     case 'file':
     case 'refile':
     case 'supersede':
+    case 'claim':
     case 'insert':
       break
   }
@@ -949,6 +955,8 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
     `UPDATE deadlines SET done_on = ?, note = CASE WHEN note IS NULL OR trim(note) = '' THEN ? ELSE note || char(10) || ? END, updated_at = ?, updated_by = ?
      WHERE id = ? AND status = 'filed'`
   )
+  // C6.6: only an imported row with no register is taken as its register's deadline; nothing else on it changes.
+  const claim = db.prepare("UPDATE deadlines SET source = ?, updated_at = ?, updated_by = ? WHERE id = ? AND origin = 'imported' AND source = ''")
   const insert = db.prepare(
     `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, due_date, basis, rule, origin, status, assignee_id,
        done_on, done_at, note, created_at, updated_at, created_by, updated_by)
@@ -990,6 +998,9 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
         break
       case 'rekey':
         rekey.run(step.periodEnd, step.dueDate, step.basis, step.rule, step.periodStart, step.taxYear, step.clearHistoric ? 1 : 0, at, by, step.id)
+        break
+      case 'claim':
+        claim.run(step.source, at, by, step.id)
         break
       case 'supersede':
         supersede.run(step.reason, at, at, by, step.id)
