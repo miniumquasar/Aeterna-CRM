@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `0a814fc`; the app's code is as at `034c8cb` · **Last recorded pass:** 227, on `0a814fc` (the full check of `fix/import-service-evidence`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/vat-evidence-note`, from the integration branch at `4d39722`; the app's code is as at `84761d4` · **Last recorded pass:** 227, on `0a814fc` (the full check of `fix/import-service-evidence`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 32 of 108 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 35 of 109 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **632 of 1023 done** |
+| **All** | | **635 of 1024 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -224,7 +224,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (13 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 70 (41 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 71 (44 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 123 (120 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -5734,7 +5734,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Branch: `feat/import-service-evidence-recurring`
   - Commit: `feat(import): derive P11D, partnership, trust and CIS services from evidence`
 
-- [ ] P7.4 Say when a client has VAT evidence but no VAT service
+- [x] P7.4 Say when a client has VAT evidence but no VAT service — 02d894e
   - Why: C6.4; 07 §24 item 4, §23.2; DC-3; GAP-19. The "cannot work out" note checks only clients that already have the service (`src/shared/domain/deadlines.ts:743-746`); `src/main/records/compliance/facts.ts:184-197` maps only today's fields
   - Files: `src/shared/domain/deadlines.ts`, `src/main/records/compliance/facts.ts`, `tests/shared/compliance/deadlines.test.ts`
   - Depends on: P2.53, or OD-29 (a) with P8.107
@@ -5742,8 +5742,19 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts tests/main/compliance`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `fix/vat-evidence-note`
   - Commit: `fix(compliance): say when VAT evidence has no VAT service`
+  - Note: DeadlineFacts gains vatNumber and hasVatHistory (record facts no source may supply; a VAT return on file, open or filed, not one marked not needed), filled by deadlineFacts() when present; with either and no running VAT service the plan problems give VAT_EVIDENCE_WITHOUT_SERVICE (fix: services), exported for P7.4a; tests for each case. Gates on 02d894e: npm run gate (typecheck, lint, related tests) passes, and Verify's tests (tests/shared/compliance/deadlines.test.ts and tests/main/compliance, 261) pass; the app build runs at the branch's Full check. The main-process test of the fill is split off as P7.4b (a fourth code file).
 
-- [ ] P7.4a Add the same onboarding gap
+- [x] P7.4b Check that a client's deadline facts carry its VAT evidence — edd97b4
+  - Why: C6.4; 07 §24 item 4; DC-3; GAP-19. Split off P7.4 under plan rule 2: P7.4 fills `vatNumber` and `hasVatHistory` in `deadlineFacts()` (`src/main/records/compliance/facts.ts`, each given only when present), and the main-process test of what `deadlineFacts()` gives (`tests/main/compliance/facts.test.ts`) would have been its fourth code file, so the fill had only the shared rule's tests
+  - Files: `tests/main/compliance/facts.test.ts`
+  - Depends on: P7.4; P2.53, or OD-29 (a) with P8.107
+  - Acceptance: a client with a VAT number on its record, or a VAT return on file (open or filed, imported, made by the rules or added by hand), has `vatNumber` or `hasVatHistory` in `deadlineFacts()`; a VAT return marked not needed is not history; a client with neither has neither key (the record facts as before); a registered fact source cannot supply either; the client's deadlines (`deadlines.forClient`) list `VAT_EVIDENCE_WITHOUT_SERVICE` under *cannot work out* while no VAT service runs, and not once the service is added; tests for each.
+  - Verify: `npm test -- tests/main/compliance/facts.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/vat-evidence-note`
+  - Commit: `test(compliance): check a client's deadline facts carry its VAT evidence`
+  - Note: Five tests in tests/main/compliance/facts.test.ts: deadlineFacts() gives the record's VAT number and hasVatHistory for a VAT return on file (imported or by hand, open or filed, and the rules' own once the service has gone), not one marked not needed, neither key for a client with neither, never from a fact source; the client file lists VAT_EVIDENCE_WITHOUT_SERVICE while no VAT service runs and not once it is added. Gates on edd97b4: npm run gate (typecheck, lint, related tests) passes, and Verify's test file (17 tests) passes.
+
+- [x] P7.4a Add the same onboarding gap — 84761d4
   - Why: C6.4a; 07 §24 item 4; DC-3; GAP-19. The onboarding gaps check only clients that already have the service (`src/main/records/compliance/onboarding.ts:46`, `:144-145`)
   - Files: `src/main/records/compliance/onboarding.ts`, `tests/main/compliance/onboarding.test.ts`
   - Depends on: P7.4; P2.53, or OD-29 (a) with P8.107
@@ -5751,6 +5762,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/onboarding.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/vat-evidence-note`
   - Commit: `fix(compliance): list VAT evidence with no VAT service as an onboarding gap`
+  - Note: A new onboarding requirement, vat_service ("VAT service"), applies to a live client with a VAT number on its record or a VAT return on file (open or filed, not one marked not needed) and no running VAT service, its reason P7.4's note word for word (VAT_EVIDENCE_WITHOUT_SERVICE); adding the service closes it, a person may waive it with a reason; tests/main/compliance/onboarding.test.ts covers a VAT number, history from a service since taken off, a client with the service and one with neither, the worklist chip, the service added, a waiver and a former client. Gates on 84761d4: npm run gate (typecheck, lint, related tests) passes, and Verify's test file (12 tests) passes; no screen's code changed, so no smoke.
 
 - [ ] P7.5 Keep calendar CT-payment and re-declaration rows unless the rules make the same key
   - Why: C6.5; 07 §24 item 5, §23.2; DC-11; GAP-19. Open rows are dropped "for the rules" even when the rules cannot make them (`master-workbook.ts:714-718`, `:829`)

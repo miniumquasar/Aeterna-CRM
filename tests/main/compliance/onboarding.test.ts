@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearOnboardingEvidence, registerOnboardingEvidence } from '@main/records/compliance'
+import { VAT_EVIDENCE_WITHOUT_SERVICE } from '@shared/domain/deadlines'
 import { NOW, manager, practice, staff, type Practice } from './helpers'
 
 const keys = (items: Array<{ key: string }>): string[] => items.map((i) => i.key).sort()
@@ -59,6 +60,47 @@ describe('onboarding gaps by type of client and service', () => {
     expect(await status(noVat)).toBeUndefined()
     p.db.prepare('UPDATE clients SET vat_registered_on = ? WHERE id = ?').run('2019-04-01', noVat)
     expect(await status(noVat)).toBeUndefined()
+  })
+
+  it('names VAT work on file with no VAT service in the deadline note’s words, until the service is added (C6.4a)', async () => {
+    const ALDER = { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02' }
+    const gap = async (clientId: number): Promise<{ label: string; reason: string; status: string } | undefined> =>
+      (await p.ok('partner', 'onboarding.forClient', { clientId })).items.find((i) => i.key === 'vat_service')
+    const listed = async (): Promise<Record<string, string[]>> =>
+      Object.fromEntries((await p.ok('partner', 'onboarding.gaps', undefined)).rows.map((r) => [r.client.name, r.gaps.map((g) => g.key)]))
+    // A VAT number on the record and no VAT service.
+    const hazel = await p.client('Hazel Wines Ltd', { ...ALDER, companyNumber: '01234567', vatNumber: 'GB999999973', vatStagger: '1' }, ['accounts'])
+    expect(await gap(hazel)).toMatchObject({ label: 'VAT service', reason: VAT_EVIDENCE_WITHOUT_SERVICE, status: 'missing' })
+    // A VAT return filed while the service ran, the service since taken off: history, with no number.
+    const elm = await p.client('Elm Bakers Ltd', { ...ALDER, companyNumber: '07222222', vatStagger: '1' }, ['vat'])
+    expect(await gap(elm)).toBeUndefined()
+    const [quarter] = p.deadlines(elm).filter((r) => r.kind === 'vat_return' && r.period_end === '2026-09-30')
+    await p.ok('partner', 'deadlines.markFiled', { id: quarter.id, doneOn: '2026-10-20' })
+    const { id: elmVat } = p.db.prepare("SELECT id FROM client_services WHERE client_id = ? AND service = 'vat'").get(elm) as { id: number }
+    await p.ok('partner', 'clients.removeService', { id: elmVat })
+    expect(await gap(elm)).toMatchObject({ reason: VAT_EVIDENCE_WITHOUT_SERVICE, status: 'missing' })
+    // A client with the service, and one with neither fact, are not asked.
+    const birch = await p.client('Birch Wines Ltd', { ...ALDER, companyNumber: '07654321', vatNumber: 'GB999999973', vatStagger: '1' }, ['accounts', 'vat'])
+    const cedar = await p.client('Cedar Joinery Ltd', { ...ALDER, companyNumber: '07111111' }, ['accounts'])
+    expect([await gap(birch), await gap(cedar)]).toEqual([undefined, undefined])
+    // The worklist lists it among the client's gaps, with its own chip.
+    const before = await listed()
+    expect(before['Hazel Wines Ltd']).toContain('vat_service')
+    expect(before['Elm Bakers Ltd']).toContain('vat_service')
+    expect(before['Birch Wines Ltd'] ?? []).not.toContain('vat_service')
+    expect(before['Cedar Joinery Ltd'] ?? []).not.toContain('vat_service')
+    expect((await p.ok('partner', 'onboarding.gaps', undefined)).requirements.find((r) => r.key === 'vat_service')).toMatchObject({ label: 'VAT service', reason: VAT_EVIDENCE_WITHOUT_SERVICE, clients: 2 })
+    // Adding the service closes it; what the VAT service itself needs is asked instead.
+    await p.ok('partner', 'clients.saveService', { clientId: hazel, values: { service: 'vat', frequency: 'quarterly' } })
+    expect(await gap(hazel)).toBeUndefined()
+    expect((await listed())['Hazel Wines Ltd']).not.toContain('vat_service')
+    expect(keys((await p.ok('partner', 'onboarding.forClient', { clientId: hazel })).items)).toContain('vat_registered_on')
+    // A person may waive it with a reason; a client the practice no longer acts for is not asked.
+    const waived = await p.ok('partner', 'onboarding.mark', { clientId: elm, requirement: 'vat_service', status: 'waived', reason: 'Deregistered for VAT in October 2026' })
+    expect(waived.items.find((i) => i.key === 'vat_service')).toMatchObject({ status: 'waived', markReason: 'Deregistered for VAT in October 2026' })
+    await p.ok('partner', 'clients.setStatus', { ids: [elm], status: 'former_client' })
+    expect(await gap(elm)).toBeUndefined()
+    expect(Object.keys(await listed())).not.toContain('Elm Bakers Ltd')
   })
 
   it('counts what is held on contact records and registers', async () => {

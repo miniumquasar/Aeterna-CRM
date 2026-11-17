@@ -18,6 +18,11 @@
  * client's latest confirmation statement marked filed, the date it was made
  * up to (confirmationMadeUpTo(), C15.5c), so a statement filed early moves
  * the next one at once, not when Companies House's data catches up.
+ *
+ * The client's VAT number and whether a VAT return is on file
+ * (`vatNumber`, `hasVatHistory`) are given only when present: evidence the
+ * rules weigh against the running services, so VAT work with no VAT service
+ * is named, not silent (07 §24 item 4, DC-3).
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '@shared/contracts/clients'
 import type { ClientStatus } from '@shared/domain/client-status'
@@ -98,12 +103,16 @@ export interface ClientFacts {
    * the day; null for neither.
    */
   csMadeUpTo: CivilDate | null
+  /** A VAT return is on file, open or filed, whoever made it (one marked not needed is not history). */
+  hasVatHistory: boolean
 }
 
 // ── Facts from other domains ────────────────────────────────────────────────
 
 /** The facts the client's own records give (deadlineFacts below), which no source may replace. */
-const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa'] as const satisfies ReadonlyArray<keyof DeadlineFacts>
+const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa', 'vatNumber', 'hasVatHistory'] as const satisfies ReadonlyArray<
+  keyof DeadlineFacts
+>
 
 const IS_RECORD_FACT: ReadonlySet<string> = new Set(RECORD_FACTS)
 
@@ -323,6 +332,10 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
         .all(today, JSON.stringify(ids)) as Array<{ client_id: number; made_up_to: string }>
     ).map((r) => [r.client_id, r.made_up_to])
   )
+  // Each client with a VAT return on file, open or filed, from any origin: evidence of VAT work (07 §24 item 4).
+  const vatHistory = new Set(
+    forIds<{ client_id: number }>(db, `SELECT DISTINCT client_id FROM deadlines WHERE kind = 'vat_return' AND status <> 'not_needed' AND client_id IN (${IDS})`, ids).map((r) => r.client_id)
+  )
 
   for (const client of clients) {
     const all = services.get(client.id) ?? []
@@ -351,7 +364,8 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
       csMadeUpTo: confirmationMadeUpTo(
         { companiesHouse: theirs.csMadeUpTo ? { madeUpTo: theirs.csMadeUpTo, checkedOn: today } : null, filed: filedStatements.get(client.id) ?? null },
         today
-      )
+      ),
+      hasVatHistory: vatHistory.has(client.id)
     })
   }
   return out
@@ -365,14 +379,18 @@ export function clientFactsRow(db: Db, clientId: number): ClientFactsRow | null 
 /**
  * What deadlines are worked out from (the shared rules' shape): the
  * client's own records, then what the fact sources supply, with the last
- * made-up-to date in confirmationMadeUpTo()'s order (left out for none).
+ * made-up-to date in confirmationMadeUpTo()'s order (left out for none),
+ * and the VAT number and VAT history (each left out for none).
  */
 export function deadlineFacts(f: ClientFacts): DeadlineFacts {
   const c = f.client
   const { csMadeUpTo: _supplied, ...supplied } = f.supplied
+  const vatNumber = c.vat_number?.trim() ? c.vat_number : null
   return {
     ...supplied,
     ...(f.csMadeUpTo ? { csMadeUpTo: f.csMadeUpTo } : {}),
+    ...(vatNumber ? { vatNumber } : {}),
+    ...(f.hasVatHistory ? { hasVatHistory: true } : {}),
     type: c.type,
     yearEnd: c.year_end_month !== null && c.year_end_day !== null ? { month: c.year_end_month, day: c.year_end_day } : null,
     incorporationDate: c.incorporation_date,

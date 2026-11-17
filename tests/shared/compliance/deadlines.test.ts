@@ -33,6 +33,7 @@ import {
   vatAnnualReturnDue,
   vatReturnDue,
   HMRC_FEED_STATES,
+  VAT_EVIDENCE_WITHOUT_SERVICE,
   inferVatCadence,
   itsaQuarterSlots,
   type DeadlineFacts,
@@ -577,6 +578,31 @@ describe('deadlines from a client’s facts', () => {
     ])
     expect(deadlinePlanProblems(facts({ type: 'individual', services: [service('ct600')] }))[0].need).toContain('Corporation Tax returns are for companies')
     expect(deadlinePlanProblems(facts({ yearEnd: { month: 3, day: 31 }, services: [service('accounts')] }))).toEqual([])
+  })
+
+  it('says when a VAT number or VAT history is on file but no VAT service is running (C6.4, DC-3)', () => {
+    const note = { service: 'vat', kind: 'vat_return', need: VAT_EVIDENCE_WITHOUT_SERVICE, fix: 'services' }
+    expect(VAT_EVIDENCE_WITHOUT_SERVICE.startsWith('VAT number or VAT history on file but no VAT service')).toBe(true)
+    // Either fact, or both, with no VAT service: the note, once, whatever the type of client.
+    expect(deadlinePlanProblems(facts({ vatNumber: 'GB123456789' }))).toEqual([note])
+    expect(deadlinePlanProblems(facts({ hasVatHistory: true }))).toEqual([note])
+    expect(deadlinePlanProblems(facts({ type: 'sole_trader', vatNumber: 'GB123456789', hasVatHistory: true, vatStagger: '2' }))).toEqual([note])
+    // Beside the other services' problems, not instead of them; and never a deadline of its own.
+    expect(deadlinePlanProblems(facts({ vatNumber: 'GB123456789', services: [service('accounts')] }))).toEqual([expect.objectContaining({ service: 'accounts' }), note])
+    expect(deadlineOccurrences(facts({ vatNumber: 'GB123456789', hasVatHistory: true, vatStagger: '1' }), RANGE)).toEqual([])
+
+    // With the VAT service running, no such note: a stagger leaves nothing to say, and a missing one gets its own note only.
+    const running = { vatNumber: 'GB123456789', hasVatHistory: true, services: [service('vat')] }
+    expect(deadlinePlanProblems(facts({ ...running, vatStagger: '1' }))).toEqual([])
+    expect(deadlinePlanProblems(facts(running)).map((p) => p.need)).toEqual(['Add the VAT periods (the stagger) to the client’s record to work out the VAT return deadlines.'])
+    // A service with an end date is still the client's VAT service.
+    expect(deadlinePlanProblems(facts({ ...running, vatStagger: '1', services: [service('vat', '2020-04-01', '2025-12-31')] }))).toEqual([])
+
+    // Neither fact: no note, whether left out, empty or blank; a stagger alone is neither.
+    expect(deadlinePlanProblems(facts({}))).toEqual([])
+    expect(deadlinePlanProblems(facts({ vatNumber: null, hasVatHistory: false }))).toEqual([])
+    expect(deadlinePlanProblems(facts({ vatNumber: '   ' }))).toEqual([])
+    expect(deadlinePlanProblems(facts({ vatStagger: '1' }))).toEqual([])
   })
 
   it('says what a deadline is for', () => {

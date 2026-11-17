@@ -33,7 +33,8 @@
  *   hmrcOutsideService(facts)                   HMRC's VAT periods the VAT service's dates refuse, each marked before or after it
  *   inferVatCadence(obligations)                the VAT periods HMRC's obligations show: a stagger, monthly, annual,
  *                                               irregular, or null when they can't tell
- *   deadlinePlanProblems(facts)                 what's missing before a service's deadlines can be worked out
+ *   deadlinePlanProblems(facts)                 what's missing before a service's deadlines can be worked out, and VAT
+ *                                               evidence (a VAT number or VAT history) with no VAT service
  *   filingOpensOn(kind, periodEnd)              the first day it can be filed: the day after the period ends for accounts,
  *                                               CT600, VAT, SA100, SA800, SA900 and P11D; null for kinds that can be done early
  *   earlyFiling(kind, periodEnd, filedOn, today) why it can't be filed on that day yet, or null (the filing guard)
@@ -380,6 +381,16 @@ export interface DeadlineFacts {
   payrollSchemes: ReadonlyArray<{ id: number; payeReference: string; status: PayrollStatus; cisContractor: boolean }>
   pensions: ReadonlyArray<{ id: number; provider: string | null; letterCode: string | null; dutiesStartDate: CivilDate | null; declarationDate: CivilDate | null }>
   sa: { status: SaStatus; filingRoutes: readonly FilingRoute[] } | null
+  /**
+   * The VAT number on the client's record, and whether a VAT return is on
+   * file for it (open or filed, whoever made it; one marked not needed is
+   * not history). Evidence of VAT work only, never a deadline: with no
+   * running `vat` service they give the plan problem
+   * VAT_EVIDENCE_WITHOUT_SERVICE (07 §24 item 4, DC-3). Left out, neither is
+   * known.
+   */
+  vatNumber?: string | null
+  hasVatHistory?: boolean
   /**
    * The date the last confirmation statement was made up to, filled in the
    * order of `confirmationMadeUpTo()`. When set, each statement is made up
@@ -1349,9 +1360,20 @@ export function deadlineOccurrences(f: DeadlineFacts, range: DateRange): Deadlin
 }
 
 /**
+ * A VAT number or VAT history on file with no running VAT service (07 §24
+ * item 4, DC-3): the plan problem's sentence, which the onboarding gaps
+ * repeat word for word (C6.4a).
+ */
+export const VAT_EVIDENCE_WITHOUT_SERVICE = 'VAT number or VAT history on file but no VAT service: add the VAT service to work out the VAT return deadlines, or check the client’s VAT registration.'
+
+/** A VAT number or a VAT return on file: evidence of VAT work, whether or not the service is running. */
+const HAS_VAT_EVIDENCE = (f: DeadlineFacts): boolean => !!f.vatNumber?.trim() || f.hasVatHistory === true
+
+/**
  * Services whose deadlines can't be worked out yet, and what's missing:
  * a year end, the VAT periods, an incorporation date, a pension's duties
- * start date, or a service that doesn't fit the type of client.
+ * start date, or a service that doesn't fit the type of client; and VAT
+ * evidence with no VAT service, which gives no VAT return at all.
  */
 export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
   const out: PlanProblem[] = []
@@ -1384,6 +1406,8 @@ export function deadlinePlanProblems(f: DeadlineFacts): PlanProblem[] {
     if (finalEnd && !(vat?.endsOn && compareDates(vat.endsOn, finalEnd) <= 0)) {
       out.push({ service: 'vat', kind: 'vat_return', need: `HMRC shows a final VAT return for the period ending ${d(finalEnd)}: end the VAT service there, or check the client’s VAT registration.`, fix: 'services' })
     }
+  } else if (HAS_VAT_EVIDENCE(f)) {
+    out.push({ service: 'vat', kind: 'vat_return', need: VAT_EVIDENCE_WITHOUT_SERVICE, fix: 'services' })
   }
   if (has('self_assessment') && !(f.type === 'individual' || f.type === 'sole_trader')) {
     out.push({
