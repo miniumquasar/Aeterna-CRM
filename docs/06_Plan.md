@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/deadline-one-row`, from the integration branch at `5e1ee07`; the app's code is as at `0c2bf67` · **Last recorded pass:** 222, on `d4a0c46` (the Windows installer for the owner's test; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/deadline-one-row`, from the integration branch at `5e1ee07`; the app's code is as at `6806857` · **Last recorded pass:** 222, on `d4a0c46` (the Windows installer for the owner's test; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 22 of 106 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 23 of 106 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **622 of 1021 done** |
+| **All** | | **623 of 1021 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -224,7 +224,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (13 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 68 (31 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 68 (32 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 123 (120 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -5748,7 +5748,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `fix(compliance): adopt the imported row instead of adding a second one`
   - Note: The planner (deadline-plan.ts) now claims an imported row with no register, in any status, for the deadline the rules give on its kind and period end when they key that kind to one PAYE scheme or pension alone and nothing is stored on its key: a claim step sets its source, applyFacts carries it out on imported rows with no register only, the audit entry says what was linked, and additions and rule (c) read it as the register's; with two schemes nothing is claimed; tests/shared/compliance/deadline-plan.test.ts covers one scheme, two schemes, a register row already stored, a filed re-declaration and a second run, and its golden cases are unchanged. Gates on 0c2bf67: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke. The decision is the planner's since P7.22, so the tests through the database are P7.6a (a fourth code file); a pair already stored before this fix (H8) is left as it is.
 
-- [ ] P7.6a Show one row per obligation through the database
+- [x] P7.6a Show one row per obligation through the database — 6806857
   - Why: C6.6; 07 §24 item 6, §23.4 H8; DC-12; GAP-19. P7.6 made the decision the planner's (`src/shared/domain/deadline-plan.ts`, a `claim` step `applyFacts` carries out) and tested it there; its acceptance's tests through `regenerateDeadlines` and the registers' channels would have been a fourth code file (plan rule 2)
   - Files: `tests/main/compliance/deadlines.test.ts`
   - Depends on: P7.6; OD-29 (a), P8.107 (OD-64 lifts the Phase 2 gate)
@@ -5756,6 +5756,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/deadline-one-row`
   - Commit: `test(compliance): show one row per obligation through the database`
+  - Note: tests/main/compliance/deadlines.test.ts now shows P7.6's claim through the registers' channels and regenerateDeadlines: one running PAYE scheme keeps the workbook's 2026-27 payroll year end as its only row, still imported, with source payroll:<scheme> and an audit entry saying it was linked; two schemes leave it with source '' and add each scheme's own; a filed imported re-declaration takes pension:<id> with no open row beside it and the next, 2029, follows under rule (c); a second run (regenerateDeadlines, regenerateAllDeadlines) changes nothing and writes nothing; H8 counts no pair. Without P7.6's planner change two of the three fail (checked by swapping the planner back for a run). Gates on 6806857: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
 
 - [x] P7.7 Work confirmation statements out from the last made-up-to date — cc9be41
   - Why: C6.7; 07 §24 item 7, §23.2, §36.4; DC-9; GAP-19. Confirmation statements follow the incorporation anniversary (`src/shared/domain/deadlines.ts:509-530`)
