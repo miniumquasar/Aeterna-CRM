@@ -36,7 +36,9 @@ const KIND_LABELS: Record<string, string> = {
   scheme_without_employees: 'A PAYE scheme open with no employees',
   due_date_differs_from_rule: 'A due date that differs from the statutory rule',
   vat_stagger_unreadable: 'A VAT periods text that gives no stagger',
-  vat_stagger_conflict: 'A VAT periods text the VAT period ends contradict'
+  vat_stagger_conflict: 'A VAT periods text the VAT period ends contradict',
+  service_from_evidence: 'A service switched on from the workbook’s evidence',
+  vat_number_historic: 'A VAT number for a VAT service recorded as no longer running'
 }
 
 export function issueKindLabel(kind: string): string {

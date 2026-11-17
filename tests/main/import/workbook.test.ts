@@ -363,8 +363,8 @@ describe('the pipeline', () => {
     const preview = await previewImport(db, file, { today: TODAY }, NOW)
     expect(preview.report.issues.byKind).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: 'service_from_evidence', severity: 'info', count: 1, examples: ['C0007: The VAT service was switched on from a VAT number on the VAT sheet'] }),
-        expect.objectContaining({ kind: 'vat_number_historic', severity: 'warning', count: 1, examples: ['C0002: The VAT sheet has a VAT number, but HISTORIC_MODULES lists VAT as no longer running, so the VAT service was left off'] })
+        expect.objectContaining({ kind: 'service_from_evidence', label: 'A service switched on from the workbook’s evidence', severity: 'info', count: 1, examples: ['C0007: The VAT service was switched on from a VAT number on the VAT sheet'] }),
+        expect.objectContaining({ kind: 'vat_number_historic', label: 'A VAT number for a VAT service recorded as no longer running', severity: 'warning', count: 1, examples: ['C0002: The VAT sheet has a VAT number, but HISTORIC_MODULES lists VAT as no longer running, so the VAT service was left off'] })
       ])
     )
     await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
