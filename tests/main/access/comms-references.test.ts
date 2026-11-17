@@ -103,9 +103,10 @@ function desk(): Desk {
 const item = async (k: ScopeKit): Promise<number> =>
   (await seed(k, 'comms.log', { clientId: k.clientId, channel: 'call', body: 'Made-up: talked through the year-end timetable', withWhom: 'Ann Alder', followUpOn: '2026-11-09' }, 'staff')).id
 
-/** The client's year-end accounts, stored as a PDF in a fresh data folder. */
+/** The client's year-end accounts, chosen in the file dialog's stand-in and stored as a PDF in a fresh data folder. */
 async function stored(k: ScopeKit, d: Desk = desk()): Promise<number> {
-  const { added } = await seed(k, 'documents.add', { clientId: k.clientId, category: 'accounts', paths: [d.file('Made-up accounts 2026.pdf')] })
+  d.platform.chosen = [d.file('Made-up accounts 2026.pdf')]
+  const { added } = await seed(k, 'documents.add', { clientId: k.clientId, category: 'accounts' })
   if (added.length !== 1) throw new Error('The document wasn’t stored.')
   return added[0].id
 }
@@ -201,7 +202,14 @@ proveClientScoping({
     },
     shows: 'refused'
   },
-  'documents.add': { arrange: (k) => ({ clientId: k.clientId, category: 'engagement', paths: [desk().file('Made-up engagement letter.pdf')] }), shows: 'refused' },
+  'documents.add': {
+    arrange: (k) => {
+      const d = desk()
+      d.platform.chosen = [d.file('Made-up engagement letter.pdf')]
+      return { clientId: k.clientId, category: 'engagement' }
+    },
+    shows: 'refused'
+  },
   'documents.open': { arrange: async (k) => ({ id: await stored(k) }), shows: 'refused' },
   'documents.showInFolder': { arrange: async (k) => ({ id: await stored(k) }), shows: 'refused' },
   'documents.openFolder': {
@@ -381,7 +389,8 @@ describe('a member of staff turned away', () => {
     }
     expect(await refusal('email.send', { clientId: k.clientId, to: 'office@alder-scoping.example', subject: 'Made-up: hello', body: 'Made-up: hello.' })).toBe('forbidden')
     expect(await refusal('whatsapp.open', { clientId: k.clientId, phone: '07700 900123', message: 'Made-up: hello.' })).toBe('forbidden')
-    expect(await refusal('documents.add', { clientId: k.clientId, paths: [d.file('Made-up letter.pdf')] })).toBe('forbidden')
+    d.platform.chosen = [d.file('Made-up letter.pdf')]
+    expect(await refusal('documents.add', { clientId: k.clientId })).toBe('forbidden')
     expect(await refusal('documents.open', { id })).toBe('forbidden')
     expect(await refusal('documents.showInFolder', { id })).toBe('forbidden')
     expect(await refusal('documents.openFolder', { clientId: k.clientId })).toBe('forbidden')

@@ -78,7 +78,8 @@ describe('documents', () => {
     const a = file('Accounts 2026.pdf', 'the accounts')
     const b = file('Accounts 2026.pdf.bak')
     writeFileSync(join(p.paths.root, 'aeterna.db'), 'db')
-    const r = await p.ok('staff', 'documents.add', { clientId: alder, category: 'accounts', paths: [a, b, join(inbox, 'missing.pdf'), inbox, join(p.paths.root, 'aeterna.db')] })
+    p.platform.chosen = [a, b, join(inbox, 'missing.pdf'), inbox, join(p.paths.root, 'aeterna.db')]
+    const r = await p.ok('staff', 'documents.add', { clientId: alder, category: 'accounts' })
     expect(r.cancelled).toBe(false)
     expect(r.added.map((d) => [d.fileName, d.category, d.opensDirectly, d.present])).toEqual([
       ['Accounts 2026.pdf', 'accounts', true, true],
@@ -93,7 +94,8 @@ describe('documents', () => {
     expect(existsSync(a)).toBe(true) // copied, never moved
     expect((p.db.prepare('SELECT rel_path FROM documents ORDER BY id').all() as Array<{ rel_path: string }>).map((x) => x.rel_path)).toEqual(['CL0001/Accounts 2026.pdf', 'CL0001/Accounts 2026.pdf.bak'])
     // The same name again gets a number, never overwriting.
-    await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('Accounts 2026.pdf', 'a newer version')] })
+    p.platform.chosen = [file('Accounts 2026.pdf', 'a newer version')]
+    await p.ok('staff', 'documents.add', { clientId: alder })
     expect(await storedText(stored)).toBe('the accounts')
     const list = await p.ok('staff', 'documents.list', { clientId: alder })
     expect(list.documents.map((d) => d.fileName)).toEqual(['Accounts 2026 (2).pdf', 'Accounts 2026.pdf.bak', 'Accounts 2026.pdf'])
@@ -101,15 +103,33 @@ describe('documents', () => {
     expect(list.documents[0]).toMatchObject({ addedBy: { id: staff.id }, category: 'general', categoryLabel: 'General', extension: 'pdf', can: { change: true, delete: false } })
     expect(p.audit('documents.add')[0].summary).toBe('Stored the document “Accounts 2026.pdf” for Alder Bakeries Ltd')
     // The dialog, cancelled, adds nothing; chosen files are copied in.
+    p.platform.chosen = null
     expect(await p.ok('staff', 'documents.add', { clientId: alder })).toEqual({ added: [], skipped: [], cancelled: true })
     p.platform.chosen = [file('letter.docx')]
     expect((await p.ok('staff', 'documents.add', { clientId: alder, category: 'engagement' })).added[0]).toMatchObject({ fileName: 'letter.docx', category: 'engagement' })
-    expect((await p.refused('staff', 'documents.add', { clientId: cedar, paths: [a] })).code).toBe('forbidden')
-    expect((await p.refused('staff', 'documents.add', { clientId: alder, paths: [] })).field).toBe('paths')
+    expect((await p.refused('staff', 'documents.add', { clientId: cedar })).code).toBe('forbidden')
+    expect(p.db.prepare('SELECT COUNT(*) AS n FROM documents WHERE client_id = ?').get(cedar)).toEqual({ n: 0 })
+  })
+
+  it('refuses files named in the request itself, before the dialog is asked or any file is looked at', async () => {
+    const outside = file('Made-up payroll.csv', 'never to be stored')
+    // Were the dialog asked, it would answer with this file: it must not be stored either.
+    p.platform.chosen = [file('Made-up letter.pdf')]
+    const asked = vi.spyOn(p.platform, 'chooseDocuments')
+    const audited = (): unknown => p.db.prepare('SELECT COUNT(*) AS n FROM audit_log').get()
+    const before = audited()
+    // Cast: the contract no longer has `paths`, but a compromised screen could still send it.
+    const sent = { clientId: alder, paths: [outside] } as unknown as { clientId: number }
+    expect(await p.refused('staff', 'documents.add', sent)).toMatchObject({ code: 'invalid', field: 'paths' })
+    expect(asked).not.toHaveBeenCalled()
+    expect(p.db.prepare('SELECT COUNT(*) AS n FROM documents').get()).toEqual({ n: 0 })
+    expect(existsSync(join(p.paths.documents, 'CL0001'))).toBe(false)
+    expect(audited()).toEqual(before)
   })
 
   it('opens documents with their own app, shows other types in their folder, and never a file outside the folder', async () => {
-    const [pdf, exe] = (await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('a.pdf'), file('setup.exe')] })).added
+    p.platform.chosen = [file('a.pdf'), file('setup.exe')]
+    const [pdf, exe] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
     expect(await p.ok('staff', 'documents.open', { id: pdf.id })).toEqual({ shownInFolder: false })
     // Opened as a decrypted, read-only copy under its own name in a private temporary folder, never the stored file.
     const [copy] = p.platform.openedPaths
@@ -145,7 +165,8 @@ describe('documents', () => {
   })
 
   it('renames (moving the file), recategorises and notes a document, and only a partner deletes one', async () => {
-    const [doc] = (await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('scan.jpg', 'pixels'), file('other.jpg')] })).added
+    p.platform.chosen = [file('scan.jpg', 'pixels'), file('other.jpg')]
+    const [doc] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
     const renamed = await p.ok('staff', 'documents.update', { id: doc.id, values: { fileName: 'Passport - Jo Alder.jpg', category: 'identity', note: 'Expires 2031' } })
     expect(renamed).toMatchObject({ fileName: 'Passport - Jo Alder.jpg', category: 'identity', categoryLabel: 'Identity (AML)', note: 'Expires 2031', present: true })
     expect(await storedText(join(p.paths.documents, 'CL0001', 'Passport - Jo Alder.jpg'))).toBe('pixels')
@@ -173,7 +194,8 @@ describe('documents', () => {
     mkdirSync(join(earlier, 'documents', 'CL0001'), { recursive: true })
     writeFileSync(join(earlier, 'documents', 'CL0001', 'return.pdf'), 'the return')
     writeFileSync(join(earlier, 'documents', 'CL0001', 'letter.pdf'), 'the old letter')
-    const [kept] = (await p.ok('staff', 'documents.add', { clientId: alder, paths: [file('letter.pdf', 'a newer, different letter')] })).added
+    p.platform.chosen = [file('letter.pdf', 'a newer, different letter')]
+    const [kept] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
     const add = p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, ?, ?, 'general', ?)")
     add.run(alder, 'return.pdf', 'CL0001/return.pdf', 10)
     add.run(alder, 'gone.pdf', 'CL0001/gone.pdf', 5)
