@@ -213,6 +213,22 @@ describe('commit and undo', () => {
     expect(actions).toEqual(['import.clientAdded', 'import.commit'])
   })
 
+  it('lists a client as touched when a re-import changes only its services, so its deadlines are worked out again', () => {
+    const { db } = freshDb()
+    const first = commit(db, intents())
+    const id = first.clientIds[0]
+    commit(db, intents()) // settles the client's link, so nothing below relinks it
+    const plan = planImport(db, SYS, intents({ vatActive: 0 }))
+    expect(plan.ops.map((o) => [o.table, o.action])).toEqual([
+      ['clients', 'unchanged'],
+      ['client_services', 'update'],
+      ['client_contacts', 'unchanged']
+    ])
+    const again = commitImport(db, partner, SYS, intents({ vatActive: 0 }), plan.fingerprint, META, NOW)
+    expect(again.totals.update).toBe(1)
+    expect(again.clientIds).toEqual([id])
+  })
+
   it('undoes in stack order and restores changed values', () => {
     const { db } = freshDb()
     const first = commit(db, intents({ status: 'active' }))

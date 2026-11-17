@@ -3,9 +3,9 @@
  * announces (hooks.ts there) arrives here inside the change's own
  * transaction. Deadlines are worked out again when what they come from
  * changes (services, the year end, VAT periods, the incorporation date, the
- * type or status, the VAT number and the NI number, which HMRC's
- * obligations are fetched by, PAYE schemes, pensions, the Self Assessment
- * registration); open deadlines follow a client given to someone else; and
+ * type or status, the company's status at Companies House, the VAT number
+ * and the NI number, which HMRC's obligations are fetched by, PAYE schemes,
+ * pensions, the Self Assessment registration); open deadlines follow a client given to someone else; and
  * onboarding marks the record now covers are dropped. Owned by the
  * compliance domain.
  */
@@ -20,7 +20,7 @@ import { settleClientMarks } from './onboarding'
  * from. A corrected VAT number or NI number reworks them at once rather than
  * at the next six-hourly check (C10.6b).
  */
-export const DEADLINE_FIELDS: ReadonlySet<string> = new Set(['yearEnd', 'type', 'incorporationDate', 'vatStagger', 'companyNumber', 'status', 'vatNumber', 'nino'])
+export const DEADLINE_FIELDS: ReadonlySet<string> = new Set(['yearEnd', 'type', 'incorporationDate', 'vatStagger', 'companyNumber', 'status', 'companyStatus', 'vatNumber', 'nino'])
 
 /** The registers that deadlines come from. */
 const DEADLINE_REGISTERS: ReadonlySet<string> = new Set(['payroll', 'pensions', 'selfAssessment'])
