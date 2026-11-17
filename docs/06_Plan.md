@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/vat-stagger`, from the integration branch at `3980aa0`; the app's code is as at `10ca92a` · **Last recorded pass:** 225, on `3e1c50e` (the full check of `fix/filing-guard`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/vat-stagger`, from the integration branch at `3980aa0`; the app's code is as at `c027534` · **Last recorded pass:** 225, on `3e1c50e` (the full check of `fix/filing-guard`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 29 of 107 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 30 of 107 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **629 of 1022 done** |
+| **All** | | **630 of 1022 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -224,7 +224,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (13 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 69 (38 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 69 (39 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 123 (120 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -5695,7 +5695,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `fix(import): settle the VAT stagger from the workbook's period ends`
   - Note: After the VAT sheet and the calendar are read, the master workbook's adapter settles each client's stagger from the VAT period ends the workbook states (PERIOD_END and the calendar's PERIOD; ends worked back from a due date are no evidence), read from the latest back: two a month apart give monthly, two or more in one quarter cycle that stagger, ends 12 months apart annual (further apart, the stagger or annual), and a single end only narrows an ambiguous text ("Q3" with 30 Sep is stagger 1); the period ends rank above the STAGGER text, and the cell that names a stagger is taken over a "TBC" on an earlier row. A text the parser can't read, or that the period ends don't settle, raises a warning vat_stagger_unreadable on STAGGER; one they contradict raises vat_stagger_conflict and the period ends are used; both concern the client record, point to the VAT row, show in the preview and the data-issues register, and are raised for current clients only; the stagger reaches the projection settled, or null with the text in the client's notes. Gates on 10ca92a: npm run gate (typecheck, lint, related tests) and npx electron-vite build pass; no screen changed, so no smoke. The preview names the two kinds by the report's fallback label until P7.2a.
 
-- [ ] P7.2a Name the stagger findings in the import preview
+- [x] P7.2a Name the stagger findings in the import preview — c027534
   - Why: C6.2; 07 §24 items 1–2; DC-1, DC-4; GAP-19. P7.2's findings show in the preview grouped under the report's fallback label, the kind's own words capitalised ("Vat stagger unreadable", "Vat stagger conflict"), because the report names its kinds in `KIND_LABELS` (`src/main/import/core/report.ts:19-38`), which would have been P7.2's fourth code file (plan rule 2)
   - Files: `src/main/import/core/report.ts`, `tests/main/import/workbook.test.ts`
   - Depends on: P7.2; P2.53, or OD-29 (a) with P8.107 (a task split off P7.2 under plan rule 2 is covered with it)
@@ -5703,6 +5703,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/vat-stagger`
   - Commit: `fix(import): name the VAT stagger findings in the import preview`
+  - Note: The import report's KIND_LABELS name vat_stagger_unreadable ("A VAT periods text that gives no stagger") and vat_stagger_conflict ("A VAT periods text the VAT period ends contradict"), so the preview groups P7.2's findings under those words instead of the fallback "Vat stagger ..."; the workbook test's stagger preview checks both labels. Gates on c027534: npm run gate (typecheck, lint, related tests) passes; the import tests (60) pass; no screen's code changed, so no smoke.
 
 - [ ] P7.3 Switch on the VAT service from the workbook's evidence
   - Why: C6.3; 07 §24 item 3, §23.2, §23.4 H2 and H2b; DC-3; GAP-19. Services come only from `SVC_*` ticks (`master-workbook.ts:220-229`, `src/main/import/adapters/master-workbook.vocab.ts:130-153`)
