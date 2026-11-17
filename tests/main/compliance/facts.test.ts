@@ -11,6 +11,9 @@ const ALDER = { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02',
 /** The facts the client's own records give, and nothing else. */
 const RECORD_KEYS = ['companyNumber', 'incorporationDate', 'payrollSchemes', 'pensions', 'sa', 'services', 'type', 'vatStagger', 'yearEnd']
 
+/** The same, for a client with accounts on file: an ended accounts row the rules made (P7.26). */
+const WITH_ACCOUNTS_ON_FILE = [...RECORD_KEYS, 'accountsOnFile'].sort()
+
 interface Call {
   clientIds: readonly number[]
   today: string
@@ -45,7 +48,8 @@ describe('facts other domains supply to the deadline rules', () => {
   it('gives the facts as before while no source is registered', () => {
     const facts = loadFacts(p.db, rows(alder), NOW).get(alder)!
     expect(facts.supplied).toEqual({})
-    expect(Object.keys(deadlineFacts(facts)).sort()).toEqual(RECORD_KEYS)
+    expect(Object.keys(deadlineFacts(facts)).sort()).toEqual(WITH_ACCOUNTS_ON_FILE)
+    expect(deadlineFacts(facts).accountsOnFile).toEqual(['2026-03-31'])
   })
 
   it('passes what a registered source supplies on to deadlineFacts(), for its own client only', () => {
@@ -277,13 +281,13 @@ describe('the client’s VAT evidence: its VAT number and the VAT returns on fil
 
   it('gives the rules the VAT number on the record, and neither fact for a client with none', async () => {
     const alder = await p.client('Alder Bakeries Ltd', ALDER, ['accounts'])
-    expect(Object.keys(factsOf(alder)).sort()).toEqual(RECORD_KEYS)
+    expect(Object.keys(factsOf(alder)).sort()).toEqual(WITH_ACCOUNTS_ON_FILE)
     await p.ok('partner', 'clients.update', { id: alder, values: { vatNumber: 'GB 999 9999 73' } })
     expect(factsOf(alder)).toMatchObject({ vatNumber: 'GB999999973' })
     expect(factsOf(alder).hasVatHistory).toBeUndefined()
     // Taken off the record again: gone from the facts too.
     await p.ok('partner', 'clients.update', { id: alder, values: { vatNumber: null } })
-    expect(Object.keys(factsOf(alder)).sort()).toEqual(RECORD_KEYS)
+    expect(Object.keys(factsOf(alder)).sort()).toEqual(WITH_ACCOUNTS_ON_FILE)
   })
 
   it('counts a VAT return on file as history, open or filed, imported or by hand, but not one marked not needed', async () => {
@@ -335,5 +339,57 @@ describe('the client’s VAT evidence: its VAT number and the VAT returns on fil
     // A client with neither fact and no service has nothing to say about VAT.
     const birch = await p.client('Birch Joinery Ltd', { ...ALDER, companyNumber: '07654321', vatStagger: '1' }, ['accounts'])
     expect(await cannotWorkOut(birch)).toEqual([])
+  })
+})
+
+describe('the accounts on file: the anchors periods of account end on (P7.26, 07 §36.7)', () => {
+  let p: Practice
+  beforeEach(() => {
+    p = practice()
+  })
+  afterEach(() => clearDeadlineFactSources())
+  const factsOf = (id: number) => deadlineFacts(loadFacts(p.db, [clientFactsRow(p.db, id)!], NOW).get(id)!)
+
+  /** An accounts row stored for the client with the origin, status and rule given. */
+  const accountsRow = (clientId: number, origin: 'imported' | 'manual' | 'generated', periodEnd: string, status: 'open' | 'filed' | 'not_needed', rule = ''): void => {
+    p.db
+      .prepare(
+        `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, rule, status, done_on, not_needed_reason, done_at, created_at, updated_at)
+         VALUES (?, 'accounts', ?, ?, 'Accounts', ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        clientId,
+        periodEnd,
+        periodEnd.replace(/^(\d{4})/, (y) => String(Number(y) + 1)),
+        origin,
+        rule,
+        status,
+        status === 'filed' ? periodEnd : null,
+        status === 'not_needed' ? 'Kept: a person worked on it' : null,
+        status === 'open' ? null : NOW.toISOString(),
+        NOW.toISOString(),
+        NOW.toISOString()
+      )
+  }
+
+  it('takes ended accounts rows that are filed, from any origin, or made by the rules and not retired; never one not yet ended, retired, or imported and open', async () => {
+    // No accounts service, so the rules store none of their own here.
+    const elm = await p.client('Elm Florists Ltd', ALDER, ['confirmation_statement'])
+    expect(factsOf(elm).accountsOnFile).toBeUndefined()
+    accountsRow(elm, 'imported', '2021-03-31', 'filed')
+    accountsRow(elm, 'manual', '2022-03-31', 'filed')
+    accountsRow(elm, 'generated', '2023-03-31', 'not_needed')
+    accountsRow(elm, 'generated', '2024-03-31', 'open', 'accounts.private.9m@2026.13')
+    accountsRow(elm, 'imported', '2025-03-31', 'open')
+    accountsRow(elm, 'generated', '2025-06-30', 'not_needed', 'retired:accounts.private.9m@2026.13')
+    accountsRow(elm, 'generated', '2026-10-27', 'open')
+    accountsRow(elm, 'manual', '2027-03-31', 'filed')
+    expect(factsOf(elm).accountsOnFile).toEqual(['2021-03-31', '2022-03-31', '2023-03-31', '2024-03-31'])
+  })
+
+  it('is never taken from a source', async () => {
+    const elm = await p.client('Elm Florists Ltd', ALDER, ['confirmation_statement'])
+    source('integrations.test', { [elm]: { accountsOnFile: ['2026-03-31'] } as SuppliedDeadlineFacts })
+    expect(factsOf(elm).accountsOnFile).toBeUndefined()
   })
 })
