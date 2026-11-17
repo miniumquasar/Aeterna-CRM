@@ -17,7 +17,7 @@ import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines } from 
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
-import { UTR_ALDER, UTR_ANN, VAT_ALDER, withRows } from '../../fixtures/workbook'
+import { UTR_ALDER, UTR_ANN, VAT_ALDER, fixtureSheets, makeVat, withRows } from '../../fixtures/workbook'
 import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
 import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
 import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
@@ -211,6 +211,114 @@ describe('the VAT stagger, settled by the client’s own VAT period ends', () =>
   })
 })
 
+/**
+ * P7.3 (C6.3; 07 §24 item 3, §23.2 DC-3, §23.4 H2 and H2b): the VAT service is
+ * switched on from the workbook's evidence (a VAT number, a VAT period ending
+ * in the last 15 months, an open VAT return on the calendar) unless SVC_VAT
+ * says N, HISTORIC_MODULES lists VAT or the client is no longer a client; a
+ * VAT number with VAT listed as historic is raised instead; an SVC_* value the
+ * vocabulary doesn't know is an unknown_value finding.
+ */
+describe('the VAT service, switched on from the workbook’s evidence', () => {
+  const day = (iso: string | null): Date | null => (iso ? new Date(`${iso}T00:00:00.000Z`) : null)
+  const HAZEL_VAT = makeVat('7654321')
+  interface Evidence {
+    /** Hazel & Sons' (C0007) SVC_VAT cell: blank unless given ('N' in the fixture). */
+    svcVat?: string
+    historic?: string
+    status?: string
+    /** VAT sheet rows: VAT_REG_NO and PERIOD_END. */
+    vat?: Array<[vatRegNo: string | null, periodEnd: string | null]>
+    /** VAT returns on the calendar: PERIOD and COMPLETED_DATE. */
+    calendar?: Array<[period: string, completed: string | null]>
+  }
+  const KINDS = ['service_from_evidence', 'vat_number_historic', 'unknown_value']
+  let files = 0
+  /** The fixture with Hazel & Sons (C0007) given this evidence, read by the adapter. */
+  async function hazel(e: Evidence) {
+    const sheets = fixtureSheets().map((s) => {
+      if (s.name === 'Clients') return { ...s, rows: s.rows.map((r) => (r[0] === 'C0007' ? r.map((cell, i) => (i === 12 ? (e.svcVat ?? null) : i === 19 ? (e.historic ?? '') : i === 8 && e.status ? e.status : cell)) : r)) }
+      if (s.name === 'VAT') return { ...s, rows: [...s.rows, ...(e.vat ?? []).map(([no, end], i) => [`VAT-H${i}`, 'C0007', no, 'Standard', null, 'N', day(end), null, null, 'HMRC', null])] }
+      if (s.name === 'Deadline_Calendar') return { ...s, rows: [...s.rows, ...(e.calendar ?? []).map(([per, done], i) => [`DL-H${i}`, 'C0007', 'VAT return', day(per), null, null, day(done), 'HMRC', null])] }
+      return s
+    })
+    files += 1
+    const bundle = await masterWorkbook.extract(await fixtureFile(`evidence-${files}.xlsx`, sheets), { today: TODAY })
+    const client = bundle.clients.find((c) => c.key === 'C0007')!
+    return { bundle, vat: client.services.find((s) => s.service === 'vat') ?? null, findings: bundle.findings.filter((f) => f.clientKey === 'C0007' && KINDS.includes(f.kind)) }
+  }
+  const all: Evidence = { vat: [[HAZEL_VAT, '2026-06-30']], calendar: [['2026-09-30', null]] }
+
+  it('a VAT number on the VAT sheet switches the VAT service on, with an info finding on SVC_VAT; a word in its place doesn’t', async () => {
+    const { vat, findings } = await hazel({ vat: [[HAZEL_VAT, null]] })
+    expect(vat).toEqual({ service: 'vat', active: true })
+    expect(findings).toEqual([
+      expect.objectContaining({ kind: 'service_from_evidence', severity: 'info', entity: 'client', field: 'SVC_VAT', source: expect.objectContaining({ sheet: 'Clients', id: 'C0007' }), title: 'The VAT service was switched on from a VAT number on the VAT sheet' })
+    ])
+    expect((await hazel({ vat: [['Not registered', null]] })).vat).toBeNull()
+    expect((await hazel(all)).findings.map((f) => f.title)).toEqual(['The VAT service was switched on from a VAT number on the VAT sheet, a VAT period ending 30 Jun 2026 and an open VAT return on the calendar'])
+  })
+
+  it('a VAT period ending in the last 15 months switches it on; an older one doesn’t', async () => {
+    const recent = await hazel({ vat: [[null, '2025-09-30']] })
+    expect(recent.vat).toEqual({ service: 'vat', active: true })
+    expect(recent.findings.map((f) => f.title)).toEqual(['The VAT service was switched on from a VAT period ending 30 Sep 2025'])
+    // 15 months before 20 Oct 2026 is 20 Jul 2025.
+    const old = await hazel({ vat: [[null, '2025-06-30']] })
+    expect(old.vat).toBeNull()
+    expect(old.findings).toEqual([])
+  })
+
+  it('an open VAT return on the calendar switches it on, however old; a completed one doesn’t', async () => {
+    const open = await hazel({ calendar: [['2024-03-31', null]] })
+    expect(open.vat).toEqual({ service: 'vat', active: true })
+    expect(open.findings.map((f) => f.title)).toEqual(['The VAT service was switched on from an open VAT return on the calendar'])
+    const done = await hazel({ calendar: [['2024-03-31', '2024-05-01']] })
+    expect(done.vat).toBeNull()
+    expect(done.findings).toEqual([])
+  })
+
+  it('SVC_VAT N, a client no longer acted for and VAT in HISTORIC_MODULES keep it off', async () => {
+    for (const e of [{ ...all, svcVat: 'N' }, { ...all, svcVat: 'n/a' }, { ...all, status: 'Former client' }]) {
+      const { vat, findings } = await hazel(e)
+      expect(vat, JSON.stringify(e)).toBeNull()
+      expect(findings, JSON.stringify(e)).toEqual([])
+    }
+    // VAT listed as historic, with a period end but no VAT number: left off, and nothing to raise.
+    const historic = await hazel({ historic: 'VAT', vat: [[null, '2026-06-30']], calendar: [['2026-09-30', null]] })
+    expect(historic.vat).toEqual({ service: 'vat', active: false })
+    expect(historic.findings).toEqual([])
+  })
+
+  it('a VAT number with VAT in HISTORIC_MODULES is raised as a warning instead (H2b), and the service stays off', async () => {
+    const { vat, findings } = await hazel({ historic: 'VAT', vat: [[HAZEL_VAT, '2026-06-30']] })
+    expect(vat).toEqual({ service: 'vat', active: false })
+    expect(findings).toEqual([
+      expect.objectContaining({ kind: 'vat_number_historic', severity: 'warning', entity: 'client', field: 'HISTORIC_MODULES', title: 'The VAT sheet has a VAT number, but HISTORIC_MODULES lists VAT as no longer running, so the VAT service was left off' })
+    ])
+  })
+
+  it('an SVC_* value the vocabulary doesn’t know becomes an unknown_value finding; the words it knows are read', async () => {
+    const maybe = await hazel({ svcVat: 'Maybe' })
+    expect(maybe.vat).toBeNull()
+    expect(maybe.findings).toEqual([expect.objectContaining({ kind: 'unknown_value', severity: 'warning', entity: 'client', field: 'SVC_VAT', title: 'Unrecognised SVC_VAT value “Maybe”, so the service wasn’t set from it' })])
+    // Not an N, so the evidence still switches the service on.
+    const withNumber = await hazel({ svcVat: 'Maybe', vat: [[HAZEL_VAT, null]] })
+    expect(withNumber.vat).toEqual({ service: 'vat', active: true })
+    expect(withNumber.findings.map((f) => f.kind)).toEqual(['unknown_value', 'service_from_evidence'])
+    for (const word of ['Yes - MTD', 'Yes (MTD)', '✓', 'Active']) {
+      const { vat, findings } = await hazel({ svcVat: word })
+      expect(vat, word).toEqual({ service: 'vat', active: true })
+      expect(findings, word).toEqual([])
+    }
+  })
+
+  it('never derives MTD for Income Tax', async () => {
+    const { bundle } = await hazel(all)
+    expect(bundle.clients.flatMap((c) => c.services.map((s) => s.service))).not.toContain('mtd_income_tax')
+  })
+})
+
 describe('the pipeline', () => {
   it('shows the stagger findings in the preview and the data-issues register, and stores the settled stagger', async () => {
     const { db } = freshDb()
@@ -238,6 +346,34 @@ describe('the pipeline', () => {
     expect(issues).toEqual([
       { kind: 'vat_stagger_conflict', severity: 'warning', status: 'open', entity: 'client', field: 'STAGGER', client_id: rowanFields.id },
       { kind: 'vat_stagger_unreadable', severity: 'warning', status: 'open', entity: 'client', field: 'STAGGER', client_id: clientByLegacy(db, 'C0004').id }
+    ])
+  }, 60_000)
+
+  it('shows a service switched on from evidence, and a VAT number for a historic VAT service, in the preview, and stores them', async () => {
+    const { db } = freshDb()
+    // Hazel & Sons (C0007): SVC_VAT blank and a VAT number on the VAT sheet. Ann Alder (C0002): VAT historic, and a VAT number.
+    const sheets = fixtureSheets().map((s) =>
+      s.name === 'Clients'
+        ? { ...s, rows: s.rows.map((r) => (r[0] === 'C0007' ? r.map((cell, i) => (i === 12 ? null : cell)) : r)) }
+        : s.name === 'VAT'
+          ? { ...s, rows: [...s.rows, ['VAT-0201', 'C0007', makeVat('7654321'), 'Standard', null, 'N', null, null, null, 'HMRC', null], ['VAT-0202', 'C0002', makeVat('2345678'), 'Standard', null, 'N', null, null, null, 'HMRC', null]] }
+          : s
+    )
+    const file = await fixtureFile('evidence-pipeline.xlsx', sheets)
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    expect(preview.report.issues.byKind).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'service_from_evidence', label: 'A service switched on from the workbook’s evidence', severity: 'info', count: 1, examples: ['C0007: The VAT service was switched on from a VAT number on the VAT sheet'] }),
+        expect.objectContaining({ kind: 'vat_number_historic', label: 'A VAT number for a VAT service recorded as no longer running', severity: 'warning', count: 1, examples: ['C0002: The VAT sheet has a VAT number, but HISTORIC_MODULES lists VAT as no longer running, so the VAT service was left off'] })
+      ])
+    )
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const vatService = (legacy: string): unknown => db.prepare("SELECT active FROM client_services WHERE client_id = ? AND service = 'vat'").get(clientByLegacy(db, legacy).id)
+    expect(vatService('C0007')).toEqual({ active: 1 })
+    expect(vatService('C0002')).toEqual({ active: 0 })
+    expect(db.prepare("SELECT kind, severity, status, entity, field FROM data_issues WHERE kind IN ('service_from_evidence', 'vat_number_historic') ORDER BY kind").all()).toEqual([
+      { kind: 'service_from_evidence', severity: 'info', status: 'open', entity: 'client', field: 'SVC_VAT' },
+      { kind: 'vat_number_historic', severity: 'warning', status: 'open', entity: 'client', field: 'HISTORIC_MODULES' }
     ])
   }, 60_000)
 

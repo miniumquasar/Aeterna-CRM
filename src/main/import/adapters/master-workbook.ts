@@ -17,6 +17,7 @@ import type { VatStagger } from '@shared/domain/clients'
 import { addDays, addMonths, daysBetween, endOfMonth, civilDate, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { taxYearEnd, type DeadlineKind } from '@shared/domain/deadlines'
 import { parseVatStagger, type VatStaggerReading } from '@shared/domain/vat-stagger'
+import { compactReference } from '@shared/domain/references'
 import { nameKey } from '../../records/clients'
 import type { AdapterContext, CanonicalBundle, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
 import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yesNo, type CellValue, type Checked } from '../core/normalise'
@@ -126,6 +127,10 @@ const eitherOf = (list: readonly VatStagger[]): string => {
   const words = list.map((s) => STAGGER_WORDS[s])
   return words.length < 3 ? words.join(' or ') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`
 }
+const allOf = (words: readonly string[]): string => (words.length < 3 ? words.join(' and ') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
+
+/** A VAT_REG_NO cell that is a VAT number, its check digits right or not, rather than a word in its place ("Not registered", "Applied"). */
+const looksLikeVatNumber = (c: NonNullable<Checked>): boolean => c.verdict === 'valid' || /^(GB|XI)?\d{9}(\d{3})?$/.test(compactReference(c.value))
 
 /** The stagger whose quarters end in this calendar month (1 to 12). */
 const staggerOfMonth = (month: number): VatStagger => (['1', '2', '3'] as const)[month % 3]!
@@ -255,6 +260,8 @@ export const masterWorkbook: ImportAdapter = {
     const clientsSheet = sheet('Clients', 'CLIENT_ID')
     if (!clientsSheet) throw new Error('Not a master client workbook: the Clients sheet is missing')
     const clients = new Map<string, CanonicalClient>()
+    /** What each client's SVC_* cells say, per service: Y (true), N (false), or nothing (blank or not understood). */
+    const serviceTicks = new Map<string, Map<string, boolean>>()
     for (const rec of clientsSheet.records) {
       const v = rec.values
       const source = ref(clientsSheet, rec, 'CLIENT_ID')
@@ -276,7 +283,18 @@ export const masterWorkbook: ImportAdapter = {
       const companyStatus = companyStatusRaw in V.COMPANY_STATUS ? V.COMPANY_STATUS[companyStatusRaw] : companyStatusRaw || null
 
       const services = new Map<string, boolean>()
-      for (const [col, service] of V.SERVICE_COLUMNS) if (yesNo(v[col]) === true) services.set(service, true)
+      const said = new Map<string, boolean>()
+      for (const [col, service] of V.SERVICE_COLUMNS) {
+        const raw = text(v[col])
+        const tick = yesNo(v[col]) ?? (raw ? V.serviceTick(raw) : undefined)
+        if (tick === undefined) {
+          if (raw) finding('unknown_value', 'warning', source, key, `Unrecognised ${col} value “${raw}”, so the service wasn’t set from it`, 'Write Y or N in the workbook and import again.', col)
+          continue
+        }
+        said.set(service, tick)
+        if (tick) services.set(service, true)
+      }
+      serviceTicks.set(key, said)
       for (const token of (text(v.HISTORIC_MODULES) ?? '')
         .split(/[;,]/)
         .map((t) => t.trim().toUpperCase())
@@ -528,6 +546,9 @@ export const masterWorkbook: ImportAdapter = {
     const statedVatEnd = (clientKey: string, end: CivilDate): void => {
       vatEnds.set(clientKey, (vatEnds.get(clientKey) ?? new Set()).add(end))
     }
+    // The VAT service's evidence (C6.3): a VAT number, and the latest period end, on the VAT sheet.
+    const vatNumberOnSheet = new Set<string>()
+    const latestVatSheetEnd = new Map<string, CivilDate>()
     const vatSheet = sheet('VAT', 'VAT_ID')
     for (const rec of vatSheet?.records ?? []) {
       const v = rec.values
@@ -535,8 +556,10 @@ export const masterWorkbook: ImportAdapter = {
       const clientKey = clientOf(rec, source)
       if (!clientKey) continue
       const client = clients.get(clientKey)!
-      const vn = checkedRef(vatNumber(v.VAT_REG_NO), source, clientKey, 'VAT_REG_NO', 'The VAT number')
+      const vnChecked = vatNumber(v.VAT_REG_NO)
+      const vn = checkedRef(vnChecked, source, clientKey, 'VAT_REG_NO', 'The VAT number')
       if (vn) setOnClient(clientKey, 'vatNumber', vn, source, 'VAT_REG_NO')
+      if (vnChecked && looksLikeVatNumber(vnChecked)) vatNumberOnSheet.add(clientKey)
       const mtd = yesNo(v.MTD_SIGNED_UP)
       if (mtd !== null) client.mtdVat = (client.mtdVat ?? false) || mtd
       client.vatScheme ??= text(v.SCHEME)
@@ -552,6 +575,8 @@ export const masterWorkbook: ImportAdapter = {
         note = joinNotes(note, `Period end worked back from the due date ${due}`)
       }
       if (!pe) continue
+      const latest = latestVatSheetEnd.get(clientKey)
+      if (!latest || pe > latest) latestVatSheetEnd.set(clientKey, pe)
       addPeriod(period({ key: source.id, source, clientKey, kind: 'vat_return', periodEnd: pe, sourceDueDate: due, filedDate: submitted, status: submitted ? 'filed' : 'open', notes: note }))
     }
 
@@ -744,6 +769,8 @@ export const masterWorkbook: ImportAdapter = {
     // ── Deadline calendar: merge assignees and completion into the registers ─
     const onWorklist = new Set<CanonicalPeriod>()
     let calendarLeftToRules = 0
+    /** Clients with an open VAT return on the calendar: the workbook's own judgement that VAT is live (C6.3). */
+    const openVatOnCalendar = new Set<string>()
     const dlSheet = sheet('Deadline_Calendar', 'DEADLINE_ID')
     for (const rec of dlSheet?.records ?? []) {
       const v = rec.values
@@ -759,6 +786,7 @@ export const masterWorkbook: ImportAdapter = {
       if (kind === 'vat_return' && per) statedVatEnd(clientKey, per)
       const due = date(v.DUE_DATE, source, clientKey, 'DUE_DATE')
       const completed = date(v.COMPLETED_DATE, source, clientKey, 'COMPLETED_DATE')
+      if (kind === 'vat_return' && !completed) openVatOnCalendar.add(clientKey)
       const assigned = text(v.ASSIGNED_TO)
       const assignedTo = assigned && assigned.toLowerCase() !== 'unassigned' ? assigned : null
       const note = cleanNote(v.NOTES)
@@ -852,6 +880,31 @@ export const masterWorkbook: ImportAdapter = {
         const title = stagger ? `${quoted} can’t be read as a stagger; ${shown} show ${STAGGER_WORDS[stagger]}, which was used` : `${quoted} can’t be read as a stagger, so no stagger was set`
         finding('vat_stagger_unreadable', 'warning', said.source, c.key, title, detail, 'STAGGER', 'client')
       }
+    }
+
+    // ── Services from the workbook's evidence, not only from ticks (07 §24 item 3, C6.3; DC-3) ──
+    // The VAT service runs when the VAT sheet has a VAT number or a period ending
+    // in the last 15 months, or the calendar an open VAT return, unless SVC_VAT
+    // says N, HISTORIC_MODULES lists VAT (recorded as no longer running), or the
+    // client is no longer a client. A VAT number with VAT listed as historic is
+    // raised instead (H2b), to check by hand. Each service switched on is an info
+    // finding, so the partner sees it in the preview. MTD for Income Tax is never
+    // derived: only HMRC knows who has signed up (§25.2).
+    const recentFrom = addMonths(ctx.today, -15)
+    for (const c of clients.values()) {
+      if (!isCurrentClient(c)) continue
+      const vat = c.services.find((s) => s.service === 'vat')
+      if (vat?.active) continue
+      if (vat) {
+        if (vatNumberOnSheet.has(c.key)) finding('vat_number_historic', 'warning', c.source, c.key, 'The VAT sheet has a VAT number, but HISTORIC_MODULES lists VAT as no longer running, so the VAT service was left off', 'If the client is still VAT registered, turn the VAT service on for the client.', 'HISTORIC_MODULES')
+        continue
+      }
+      if (serviceTicks.get(c.key)?.get('vat') === false) continue
+      const latest = latestVatSheetEnd.get(c.key)
+      const evidence = [vatNumberOnSheet.has(c.key) ? 'a VAT number on the VAT sheet' : null, latest && latest >= recentFrom ? `a VAT period ending ${formatCivilDate(latest)}` : null, openVatOnCalendar.has(c.key) ? 'an open VAT return on the calendar' : null].filter((e): e is string => e !== null)
+      if (!evidence.length) continue
+      c.services.push({ service: 'vat', active: true })
+      finding('service_from_evidence', 'info', c.source, c.key, `The VAT service was switched on from ${allOf(evidence)}`, 'SVC_VAT doesn’t say Y. Check the client’s services, and turn VAT off on the client record if the client is no longer VAT registered.', 'SVC_VAT')
     }
 
     // ── Credentials: auth codes to the client record; logins (with passwords) only to the vault's loader ──
