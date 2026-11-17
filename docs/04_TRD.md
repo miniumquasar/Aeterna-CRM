@@ -438,6 +438,7 @@ Every call goes through `installIpc()` and then `dispatch()`, which never throws
 |---|---|---|---|
 | 0 | Sender is trusted: `event.senderFrame` exists, is the top frame (`!parent`), and its URL is the app page (`isAppUrl`). Installed by `src/main/index.ts:133-135`. | `forbidden`, logged | `registry.ts:144-147` |
 | 1 | Channel exists in `CHANNELS` | `not_found` | `:89` |
+| 1a | Only with `RegistryDeps.gate` (P9.28; none is installed until P9.32): `gate.enter(channel, senderId)` is asked before the database is fetched. A `Result` it returns is the call's answer, with no handler run and the database untouched; otherwise steps 2 to 7 run as below and `gate.leave(channel, senderId, result)` is called exactly once after them, whatever they gave. A throw from `enter` answers `internal`, logged; a throw from `leave` is logged and the call's answer stands (07 §53.8) | The gate's answer | `dispatch` |
 | 2 | Resolve the session bound to the sender's `webContents.id` (`resolveActor`) | — | `:95` |
 | 3 | No actor and channel not `public` | `unauthenticated` | `:97` |
 | 4 | `kind === 'write'`, not `allowWhenReadOnly`, and the licence gate is read-only | `read_only` | `:99` |
@@ -520,7 +521,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `work.creditNotes` | 150 s | 24 h (raises a data issue, source `work`, for each issued credit note whose invoice is gone; R-16, P2.30) | `src/main/ipc/work.ts` (`CREDIT_NOTE_CHECK`); `src/main/records/work/credit-note-check.ts` |
 | `comms.startup` | one-off timer | — | `src/main/ipc/comms.ts:72` |
 | `integrations.companiesHouse` | daily check 2 min after start; then looks every 60 min; at start whatever was last read over an hour ago is re-read, then every four hours while the app is open, with *Refresh now* (OD-66); stream if switched on | continuous | `src/main/ipc/integrations.ts:154`; `integrations/companies-house/service.ts` |
-| `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:37` |
+| `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:61` |
 
 Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
 

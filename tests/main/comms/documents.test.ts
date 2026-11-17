@@ -1,12 +1,18 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryLogger } from '@main/app/logger'
+import { LEGACY_DATA_FOLDERS } from '@main/app/paths'
 import { personLinks } from '@main/auth'
 import { decryptFile, documentKeys, encryptFile } from '@main/backup/crypto'
 import { makeBackup } from '@main/backup/create'
 import { applyPendingRestore, stageRestore } from '@main/backup/restore'
 import { namedFor } from '@main/backup/store'
+import { holdCount, holdNames, onIdle } from '@main/db/gate'
+import { STARTUP_STEP, registerCommsHandlers } from '@main/ipc/comms'
+import { clearHandlers } from '@main/ipc/registry'
+import { clearJobs, startJobs, stopJobs } from '@main/jobs'
 import { bringDocumentsIn } from '@main/records/comms/documents-folder'
 import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument } from '@main/records/comms/documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
@@ -286,5 +292,127 @@ describe('documents at rest in a real installation', () => {
     expect(applyPendingRestore({ root: p.paths.root, database: p.paths.database, keyFile: p.paths.keyFile, documents: p.paths.documents }, new Date('2026-10-13T08:00:00Z'))).toMatchObject({ restored: true })
     expect(readFileSync(path).includes(Buffer.from('ENGAGEMENT'))).toBe(false)
     expect(await storedText(path, KEY)).toBe('THE ENGAGEMENT LETTER')
+  })
+})
+
+describe('the start-up step holds the database (P9.25a; 07 §53.9, §53.11)', () => {
+  /** Where Electron's app says appData is; null makes getPath fail. */
+  const electron: { appData: string | null } = { appData: null }
+  let log: ReturnType<typeof createMemoryLogger>
+  let idle: Array<{ templates: number; broughtIn: number; lines: number }>
+  let stopIdle: () => void
+
+  /** A real installation with one built-in template missing and one document left in an earlier build's folder. */
+  const installed = (): ReturnType<typeof installation> => {
+    const p = installation()
+    p.db.prepare("DELETE FROM email_templates WHERE key = 'general_update'").run()
+    const clientId = (p.db.prepare("SELECT id FROM clients WHERE code = 'CL0001'").get() as { id: number }).id
+    p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, 'letter.pdf', 'CL0001/letter.pdf', 'general', 14)").run(clientId)
+    const appData = mkdtempSync(join(tmpdir(), 'aeterna-appdata-'))
+    const dir = join(appData, LEGACY_DATA_FOLDERS[0], 'documents', 'CL0001')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'letter.pdf'), 'the old letter')
+    electron.appData = appData
+    // Only the comms domain's jobs, so nothing else runs on the pretend clock.
+    clearHandlers()
+    clearJobs()
+    registerCommsHandlers()
+    // Prepared now, so counting at the release isn't one of the step's own reads.
+    const audited = p.db.prepare('SELECT COUNT(*) AS n FROM audit_log WHERE action = ?')
+    const count = (action: string): number => (audited.get(action) as { n: number }).n
+    stopIdle = onIdle(() => idle.push({ templates: count('templates.seed'), broughtIn: count('documents.broughtIn'), lines: log.lines.length }))
+    startJobs({ db: p.db, log, now: () => new Date('2026-10-27T10:00:00Z'), emit: () => undefined })
+    return p
+  }
+  const said = (level: string, text: string): boolean => log.lines.some((line) => line.includes(` ${level} [${STARTUP_STEP.name}] ${text}`))
+  const stepLines = (): string[] => log.lines.filter((line) => line.includes(`[${STARTUP_STEP.name}]`))
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.doMock('electron', () => ({
+      app: {
+        getPath: (name: string): string => {
+          if (name !== 'appData' || electron.appData === null) throw new Error('appData isn’t known')
+          return electron.appData
+        }
+      }
+    }))
+    log = createMemoryLogger()
+    idle = []
+    stopIdle = () => undefined
+  })
+  afterEach(() => {
+    stopIdle()
+    clearJobs()
+    clearHandlers()
+    vi.doUnmock('electron')
+    vi.useRealTimers()
+    if (electron.appData) rmSync(electron.appData, { recursive: true, force: true })
+    electron.appData = null
+    cleanUp()
+  })
+
+  it('holds it from its first read to its last write, and does and logs what it did before', async () => {
+    const p = installed()
+    const during: string[][] = []
+    const prepare = p.db.prepare.bind(p.db)
+    vi.spyOn(p.db, 'prepare').mockImplementation((sql: string) => {
+      during.push(holdNames())
+      return prepare(sql)
+    })
+    vi.advanceTimersByTime(STARTUP_STEP.runAfterMs - 1)
+    expect(during).toEqual([])
+    vi.advanceTimersByTime(1)
+    // The templates were added at once; the documents are still being brought in, under the same hold.
+    expect(holdNames()).toEqual([STARTUP_STEP.name])
+    expect(said('INFO', 'Built-in templates added: 1.')).toBe(true)
+    await vi.waitFor(() => expect(holdCount()).toBe(0))
+    expect(during.length).toBeGreaterThan(0)
+    expect(during.every((names) => names.length === 1 && names[0] === STARTUP_STEP.name)).toBe(true)
+    // Released once, after the last write and the last line.
+    expect(idle).toEqual([{ templates: 1, broughtIn: 1, lines: log.lines.length }])
+    expect(stepLines().map((line) => line.replace(/^\S+ /, ''))).toEqual([
+      `INFO [${STARTUP_STEP.name}] Built-in templates added: 1.`,
+      `INFO [${STARTUP_STEP.name}] Documents: 0 in place, 1 brought in from an earlier folder, 0 missing, 0 left out.`
+    ])
+    expect(await storedText(join(p.paths.documents, 'CL0001', 'letter.pdf'), KEY)).toBe('the old letter')
+    expect(log.lines.filter((line) => line.includes(' ERROR ') || line.includes(' WARN '))).toEqual([])
+  })
+
+  it('lets go when adding the templates fails, logging it as before and leaving the documents alone', async () => {
+    const p = installed()
+    const prepare = p.db.prepare.bind(p.db)
+    vi.spyOn(p.db, 'prepare').mockImplementation((sql: string) => {
+      if (sql.includes('email_templates')) throw new Error('disk I/O error')
+      return prepare(sql)
+    })
+    vi.advanceTimersByTime(STARTUP_STEP.runAfterMs)
+    await vi.waitFor(() => expect(holdCount()).toBe(0))
+    expect(idle).toEqual([{ templates: 0, broughtIn: 0, lines: log.lines.length }])
+    expect(stepLines()).toHaveLength(1)
+    expect(said('ERROR', 'The comms start-up check failed. Error: disk I/O error')).toBe(true)
+    expect(existsSync(join(p.paths.documents, 'CL0001', 'letter.pdf'))).toBe(false)
+  })
+
+  it('lets go when the documents can’t be looked for, logging it as before', async () => {
+    installed()
+    electron.appData = null
+    vi.advanceTimersByTime(STARTUP_STEP.runAfterMs)
+    await vi.waitFor(() => expect(holdCount()).toBe(0))
+    expect(idle).toEqual([{ templates: 1, broughtIn: 0, lines: log.lines.length }])
+    expect(stepLines()).toHaveLength(2)
+    expect(said('INFO', 'Built-in templates added: 1.')).toBe(true)
+    expect(said('WARN', 'Documents from an earlier build couldn’t be looked for. Error: appData isn’t known')).toBe(true)
+  })
+
+  it('is cancelled by a stop before its 5 seconds, and takes no hold', () => {
+    const p = installed()
+    vi.advanceTimersByTime(STARTUP_STEP.runAfterMs - 1)
+    stopJobs()
+    vi.advanceTimersByTime(60_000)
+    expect(holdCount()).toBe(0)
+    expect(idle).toEqual([])
+    expect(stepLines()).toEqual([])
+    expect(p.db.prepare("SELECT COUNT(*) AS n FROM email_templates WHERE key = 'general_update'").get()).toEqual({ n: 0 })
   })
 })

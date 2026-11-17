@@ -465,6 +465,21 @@ function clientFor(db: Db, environment: HmrcEnvironment): HmrcClient {
   return c
 }
 
+/**
+ * Forgets the access tokens held for `db`: every connection's user token and
+ * the application tokens, as the database closes (07 §53.6, step 6). The token
+ * holders and the clients are kept, so the per-connection lock still stands:
+ * the next call refreshes once, and a refresh already in flight is shared by
+ * the next caller, never run a second time. A database with nothing held is
+ * left as it is. Nothing calls it yet; the closing controller will (P9.31).
+ */
+export function forgetHmrcAccessTokens(db: Db): void {
+  const r = runtimes.get(db)
+  if (!r) return
+  r.userTokens.forget()
+  r.applicationTokens.forget()
+}
+
 // ── Views ────────────────────────────────────────────────────────────────────
 
 const VIEW = 'see the HMRC settings'

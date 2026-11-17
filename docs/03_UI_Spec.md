@@ -596,7 +596,7 @@ Changed in Settings → Appearance (`screens/settings/AppearanceSection.tsx`) an
 
 `resolveMode(mode, osPrefersDark)` (`appearance.ts`): `auto` resolves to `night` when the OS prefers dark, otherwise `day`; `day` and `night` resolve to themselves.
 
-The OS signal is, in order of precedence: the last `appearance.osChanged` event (main emits it from `nativeTheme.on('updated')`, job `appearance.osTheme`, `src/main/ipc/appearance.ts`), else the renderer's `(prefers-color-scheme: dark)` media query (`ThemeProvider.tsx`). The same OS change also recolours the window background and the native window controls (`applyWindowTheme(windowColours(...))`). When the database cannot answer (unlock page, a refused read) the renderer uses the cached copy or the defaults with `mode: 'auto'` (`theme/storage.ts` `fallbackAppearance()`).
+The OS signal is, in order of precedence: the last `appearance.osChanged` event (main emits it from `nativeTheme.on('updated')`, job `appearance.osTheme`, `src/main/ipc/appearance.ts`), else the renderer's `(prefers-color-scheme: dark)` media query (`ThemeProvider.tsx`). The same OS change also recolours the window background and the native window controls (`applyWindowTheme(windowColours(...))`), from the saved appearance, or, while the database can't be read (closed after the last sign-out, 07 §53.6), from the copy that `appearance.get`, `appearance.set` or the last change read; the job never touches a closed database and logs nothing for a read that fails. When the database cannot answer (unlock page, a refused read) the renderer uses the cached copy or the defaults with `mode: 'auto'` (`theme/storage.ts` `fallbackAppearance()`).
 
 ### 3.3 Effects levels
 

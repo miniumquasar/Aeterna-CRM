@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `7aa97ab`; the app's code is as at `c1b4d1b` · **Last recorded pass:** 211, on `7aa97ab` (the full check of `feat/data-modes`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/database-gate`, from the integration branch at `e019776`; the app's code is as at `6245c50` · **Last recorded pass:** 211, on `7aa97ab` (the full check of `feat/data-modes`'s merge; `docs/PASSES.md`) · **App version:** `1.0.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 21 of 105 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 13 of 30 done |
-| **All** | | **592 of 1006 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 23 of 30 done |
+| **All** | | **602 of 1006 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -221,7 +221,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 67 (30 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 39 (22 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
+| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 39 (32 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 110 (107 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -10155,7 +10155,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
 
 **Groundwork: nothing here changes what the app does**
 
-- [ ] P9.21 The gate: one handle, the holds, and reopening an existing file (unused)
+- [x] P9.21 The gate: one handle, the holds, and reopening an existing file (unused) — bccb1d2
   - Files: `src/main/db/gate.ts` (new), `src/main/db/connection.ts`, `tests/main/db/gate.test.ts` (new)
   - Depends on: P9.20
   - Acceptance, on a real encrypted file in a temporary folder: with a connection attached, `prepare`, `exec`, `pragma`, `transaction` (nested and immediate), `iterate`, the SQL function and a test's `vi.spyOn(handle, 'prepare')` behave as on the connection itself; after `wal_checkpoint(TRUNCATE)`, detach and close, the folder holds the `.db` file alone, `handle.open` is false, each method throws `DatabaseClosedError`, and `then`, symbols, `name`, `inTransaction` and `readonly` answer without throwing or opening; a closed touch calls the registered opener once and uses the connection it attaches, and throws when there is none; `reopenDatabase` reads rows written before, registers the SQL functions again, refuses a wrong key, and for a missing file throws and creates nothing; `heldWhile` releases after a resolve and after a reject, and the idle listener fires when the count reaches zero; `getDb()` still returns the very object `setDb` was given; `src/main/index.ts` is not in the diff.
@@ -10163,8 +10163,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `feat(db): add the database gate, unused`
   - Risk: low; nothing imports it.
+  - Note: Built src/main/db/gate.ts (one handle that forwards everything, spies included, to an attached connection, answers its plain values while closed without opening, calls a registered opener once at a closed touch or throws DatabaseClosedError; and the holds: hold, heldWhile, holdCount, holdNames, onIdle) and reopenDatabase in connection.ts (an existing, non-empty file only, never created, set aside, checked or migrated; reason 'missing'), with 15 tests on a real encrypted file. Gates on bccb1d2: npm run gate (typecheck, lint, related tests) and the Verify tests (4 files, 51 tests) pass; no screen changed, so no smoke; nothing imports the gate and src/main/index.ts is unchanged.
 
-- [ ] P9.22 Run every main-process test through the gate's handle
+- [x] P9.22 Run every main-process test through the gate's handle — f9b0770
   - Files: `tests/helpers/db.ts`
   - Depends on: P9.21
   - Acceptance: `createTestDb()` hands out the handle over its in-memory database; the full `npm test` passes with no other test file changed; a test that fails is put right in the gate, never by handing that test the raw connection.
@@ -10172,8 +10173,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `test(db): run the main-process tests through the gate's handle`
   - Risk: low; tests only. Tried: 144 test files, 2,787 tests, pass. Three tests that spy on `db.prepare` failed until the handle passed property definitions through to the connection, which P9.21's acceptance now names.
+  - Note: createTestDb() now attaches its migrated in-memory connection to a gate of its own and hands out the gate's handle, so every main-process test runs through it; no other test file and no gate change was needed. Gates on f9b0770: npm run gate (typecheck, lint, related tests) and the full npm test (221 files, 4,431 tests) pass; no screen changed, so no smoke.
 
-- [ ] P9.23 A job run holds the database; `stopJobs` can keep a job
+- [x] P9.23 A job run holds the database; `stopJobs` can keep a job — d9d18ce
   - Files: `src/main/jobs.ts`, `tests/main/jobs.test.ts` (new)
   - Depends on: P9.21
   - Acceptance: each run of an `intervalJob` is inside a hold named after the job, released when the run resolves or rejects, with today's "failed; it will run again" log line unchanged; a tick during a run still does nothing; `stopJobs()` with no argument behaves as today and a later `startJobs` starts every job again; `stopJobs(keep)` leaves the named jobs running and `startJobs` doesn't start them twice; `tests/contract.test.ts` and the HMRC handlers' start-and-stop test pass unchanged.
@@ -10181,8 +10183,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `refactor(jobs): hold the database for each run, and let a stop keep a job`
   - Risk: low; the count has no listener yet.
+  - Note: intervalJob now runs each tick inside a hold named after the job (heldWhile), released on resolve, reject or throw, with the failure line and the no-overlap rule unchanged; stopJobs(keep) stops all but the named jobs and the next startJobs starts only the stopped ones, stopJobs() is today's stop; 7 tests in the new tests/main/jobs.test.ts on pretend timers. Gates on d9d18ce: npm run gate (typecheck, lint, related tests) and the Verify tests (3 files, 176 tests) pass; no screen changed, so no smoke.
 
-- [ ] P9.24 An HMRC look holds the database
+- [x] P9.24 An HMRC look holds the database — de4b9e8
   - Files: `src/main/integrations/hmrc/sync/schedule.ts`, `tests/main/integrations/hmrc/schedule.test.ts`
   - Depends on: P9.21
   - Acceptance: `run()` (scheduled looks, after-filing checks, *Refresh from HMRC*, *Sync every client now*) and `lookAtJourneys()` are each inside a hold from before the first read until after the notices, a refused or failed look included; the count is zero again after each; no other line of the schedule changes and its existing tests pass unchanged.
@@ -10190,8 +10193,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `refactor(hmrc): hold the database for each look`
   - Risk: low.
+  - Note: run() (the scheduled looks, the after-filing checks, Refresh from HMRC and Sync every client now) now holds the database as integrations.hmrcSync.look from before its first read until after its notices, a refused or failed look included, and lookAtJourneys() holds it as integrations.hmrcSync.journeys; a skipped tick takes no hold, and 4 new tests check the names, the count back at zero and that the notices and every read are held. Gates on de4b9e8: npm run gate (typecheck, lint, related tests) and the Verify tests (3 files, 102 tests) pass; no screen changed, so no smoke.
 
-- [ ] P9.25 A Companies House check and a model download hold the database; stopping forgets the Companies House key
+- [x] P9.25 A Companies House check and a model download hold the database; stopping forgets the Companies House key — b041145
   - Files: `src/main/integrations/companies-house/service.ts`, `src/main/ipc/integrations.ts`, `tests/main/integrations/service.test.ts`
   - Depends on: P9.21
   - Acceptance: `runCheck()` is inside a hold until its last write; a model download holds from its start until its audit entry is written, or it fails or is cancelled; `stop()` saves the place as today and then drops the REST client, and the next `restClient()` or `start()` reads the saved key again; the integrations handlers' tests pass unchanged.
@@ -10199,8 +10203,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `refactor(integrations): hold the database for a check and a download`
   - Risk: low to medium: `stop()` runs at every quit today; the client is rebuilt on demand (`service.ts:142-150`).
+  - Note: A Companies House check now holds the database as integrations.companiesHouse.check (heldWhile) from before its first read until after its last write, a run with nothing to do, stopped part-way or throwing included; a model download holds it as integrations.assistant.download from its start until its audit entry is written, or it fails or is cancelled; stop() saves the stream's place as today and then drops the REST client, so the next restClient() or start() reads the saved key again; 5 new tests in tests/main/integrations/service.test.ts (the download played by a mocked pullModel). Gates on b041145: npm run gate (typecheck, lint, related tests) and the Verify tests (4 files, 68 tests) pass; no screen changed, so no smoke.
 
-- [ ] P9.25a The comms start-up step holds the database
+- [x] P9.25a The comms start-up step holds the database — 5353625
   - Files: `src/main/ipc/comms.ts`, `tests/main/comms/documents.test.ts`
   - Depends on: P9.21
   - Acceptance: the step that adds the built-in templates and brings documents in from an earlier folder (`ipc/comms.ts:74-97`) runs inside one hold, from its first read to its last write or its failure; a stop before its 5 seconds still cancels it; what it does and logs is today's. It is one of the four jobs that are not interval jobs, so P9.23 does not cover it.
@@ -10208,8 +10213,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `refactor(comms): hold the database for the start-up step`
   - Risk: low.
+  - Note: The comms start-up step (templates, then documents from an earlier folder) runs inside one hold under comms.startup from its first read to its last write or its failure; a stop before 5 s still cancels it, and its work and log lines are today's. Gates on 5353625: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/comms pass; no screen changed, so no smoke.
 
-- [ ] P9.26 Forget the field keys on request
+- [x] P9.26 Forget the field keys on request — 8a34980
   - Files: `src/main/security/field-crypto.ts`, `tests/main/field-crypto.test.ts`
   - Depends on: P9.20
   - Acceptance: `clearFieldCrypto()` makes `fieldCrypto()` refuse with today's "Sealing isn't ready" until `initFieldCrypto` is called again; a value sealed before opens after; nothing calls it yet.
@@ -10217,8 +10223,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `feat(security): forget the field keys on request`
   - Risk: low.
+  - Note: clearFieldCrypto() forgets the field keys initFieldCrypto loaded and overwrites their bytes, so fieldCrypto() and the seal, open and fingerprint helpers refuse with today's "Sealing isn’t ready" until initFieldCrypto is called again, and a value sealed before opens after; an object taken before the clear refuses too, rather than sealing with a wiped key; nothing calls it yet (P9.31 will), and 3 new tests. Gates on 8a34980: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/field-crypto.test.ts (9 tests) pass; no screen changed, so no smoke.
 
-- [ ] P9.26a Forget HMRC access tokens on request
+- [x] P9.26a Forget HMRC access tokens on request — 9e7077e
   - Files: `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/handlers.test.ts`
   - Depends on: P9.20
   - Acceptance: `forgetHmrcAccessTokens(db)` drops the user and application access tokens held for that database and keeps the token holder and its clients; the next call refreshes once, under the per-connection lock; with a refresh in flight the next call shares it; nothing calls it yet.
@@ -10226,8 +10233,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `feat(hmrc): forget the access tokens on request`
   - Risk: low.
+  - Note: forgetHmrcAccessTokens(db) in src/main/ipc/hmrc.ts drops the user and application access tokens held for that database and keeps the holders, the clients and the sandbox scenario; four handler tests cover the next Test connection asking once for each, an in-flight refresh shared, another database's tokens kept and a database holding none. Gates on 9e7077e: npm run gate (typecheck, lint, related tests) passes, and handlers.test.ts with refresh.test.ts pass (184 tests); no screen changed, so no smoke.
 
-- [ ] P9.27 The theme job follows the operating system without the database
+- [x] P9.27 The theme job follows the operating system without the database — b217a0a
   - Files: `src/main/ipc/appearance.ts`, `tests/main/design/appearance.test.ts`
   - Depends on: P9.21
   - Acceptance: `appearance.get`, `appearance.set` and each change of the system's theme remember the appearance last read; a change while the database can't be read still emits `appearance.osChanged` and recolours the window from the remembered copy, and logs no error; with the database readable the behaviour is today's.
@@ -10235,8 +10243,9 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate`
   - Commit: `refactor(design): follow the system's theme from a remembered copy`
   - Risk: low.
+  - Note: appearance.get, appearance.set and each change of the system's theme now remember the appearance last read or saved; while the database can't be read (a closed gate handle, never touched, or a failing read) the theme job still emits appearance.osChanged and recolours the window from that copy, logging nothing, and with it readable it reads afresh as today; 7 new tests with a fake nativeTheme and window. Gates on b217a0a: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/design (18 tests) pass; no screen changed, so no smoke.
 
-- [ ] P9.28 The gate in `dispatch`
+- [x] P9.28 The gate in `dispatch` — 6245c50
   - Files: `src/main/ipc/registry.ts`, `tests/main/registry.test.ts`
   - Depends on: P9.21
   - Acceptance: `RegistryDeps.gate` is optional; without one `dispatch` is today's and every existing test passes unchanged. With one: it is asked before the database is fetched; an answer from it is returned with no handler run and no database touched; otherwise the call runs as today and the gate's `leave` is called exactly once, after a result, a refusal, a `UserFacingError` and an unexpected throw alike; a gate that throws answers `internal`, as any failure does today.
@@ -10244,6 +10253,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Branch: `refactor/database-gate` (its last task: merge with a Full check; the app is unchanged)
   - Commit: `refactor(ipc): let a gate answer or hold each call`
   - Risk: medium: every call passes this function. Guard: no gate is installed until P9.32.
+  - Note: Built the optional RegistryDeps.gate in src/main/ipc/registry.ts: dispatch asks gate.enter(channel, senderId) after the channel check and before the database is fetched, returns its Result with no handler run and no database touched, and otherwise runs today's steps and calls gate.leave(channel, senderId, result) exactly once after a result, a refusal, a UserFacingError and an unexpected throw alike; a throw from enter answers internal (logged, leave not called), a throw from leave is logged and the call's answer stands, as its work is done; without a gate dispatch is today's and every existing test passes unchanged; 04_TRD §5.3 gains the step. Gates on 6245c50: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/registry.test.ts tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts (3 files, 53 tests) pass; no screen changed, so no smoke; nothing installs a gate until P9.32.
 
 **The behaviour, built unused and then switched on**
 

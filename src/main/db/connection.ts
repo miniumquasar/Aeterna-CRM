@@ -17,6 +17,9 @@
  *    database (SQLite would replay it into the new file): start-up stops.
  *  - Every app connection (this one and the tests' in-memory one) has the
  *    lists' word search as a SQL function, `aeterna_words(…)` (sql.ts).
+ *  - A database the app closed while running (07 §53) is opened again with
+ *    `reopenDatabase`: an existing file only, never created, set aside,
+ *    checked or migrated; start-up does those.
  *
  * Services never import the handle: they take `db` as a parameter (handlers
  * get it from their context), so tests can pass an in-memory database.
@@ -38,8 +41,9 @@ export type Db = Database.Database
  *   set_aside_failed  it failed its integrity check but couldn't be moved aside
  *   invalid_key     the key given isn't 64 hexadecimal characters
  *   create_failed   a new database couldn't be made
+ *   missing         the database to open again isn't there, or is empty (reopenDatabase)
  */
-export type DatabaseOpenProblem = 'wrong_key' | 'busy' | 'orphaned_log' | 'set_aside_failed' | 'invalid_key' | 'create_failed'
+export type DatabaseOpenProblem = 'wrong_key' | 'busy' | 'orphaned_log' | 'set_aside_failed' | 'invalid_key' | 'create_failed' | 'missing'
 
 export class DatabaseOpenError extends PlainError {
   readonly reason: DatabaseOpenProblem
@@ -226,6 +230,67 @@ function openReadWrite(file: string, key: string): Db {
     db.close()
     throw err
   }
+}
+
+function missing(file: string, cause?: unknown): DatabaseOpenError {
+  return new DatabaseOpenError(
+    'missing',
+    `The practice database (${file}) is missing or empty, so it hasn’t been opened and nothing has been created. ` +
+      'Close AETERNA CRM and start it again: start-up checks the data folder and says what it finds.',
+    cause === undefined ? undefined : { cause }
+  )
+}
+
+function inUse(file: string, cause: unknown): DatabaseOpenError {
+  return new DatabaseOpenError(
+    'busy',
+    `The practice database (${file}) couldn’t be opened just now (another program may be using it). The file has not been changed. ` +
+      'Try again in a moment. If it keeps happening, close AETERNA CRM and start it again.',
+    { cause }
+  )
+}
+
+export interface ReopenOptions {
+  file: string
+  key: string
+  /** The data folder's journal choice, as at start-up: `wal` (the default) on a local folder, `delete` on a network root. */
+  journal?: JournalChoice
+}
+
+/**
+ * Opens again a database this app closed while it was running (07 §53.7):
+ * an existing, non-empty file only, with the key, the connection settings and
+ * the SQL functions, as start-up's opening ends. It never creates a database,
+ * sets one aside, checks or migrates it, or asks anything: those belong to
+ * start-up. A missing or empty file, a wrong key and a busy file each throw a
+ * DatabaseOpenError (`missing`, `wrong_key`, `busy`) and leave the folder as
+ * it was.
+ */
+export function reopenDatabase(o: ReopenOptions): Db {
+  if (!nonEmptyFile(o.file)) throw missing(o.file)
+  let db: Db
+  try {
+    db = new Database(o.file, { fileMustExist: true })
+  } catch (cause) {
+    throw nonEmptyFile(o.file) ? inUse(o.file, cause) : missing(o.file, cause)
+  }
+  try {
+    applyKey(db, o.key)
+    db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`)
+    readable(db)
+  } catch (cause) {
+    db.close()
+    if (cause instanceof DatabaseOpenError) throw cause
+    throw isBusyError(cause) ? inUse(o.file, cause) : cannotOpen(o.file, cause)
+  }
+  try {
+    applyConnectionPragmas(db, { journal: o.journal ?? 'wal' })
+    registerSqlFunctions(db)
+  } catch (cause) {
+    db.close()
+    throw isBusyError(cause) ? inUse(o.file, cause) : cause
+  }
+  return db
 }
 
 export function openDatabase(o: OpenOptions): OpenedDatabase {

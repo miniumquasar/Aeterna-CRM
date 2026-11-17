@@ -184,7 +184,7 @@ Registered by each domain with `registerJob()` (`src/main/jobs.ts`); never run i
 | `comms.startup` | once, 5 s after start | Built-in templates added; documents from an earlier build's folder brought in | `src/main/ipc/comms.ts:72-90` |
 | `references.reminders` (`REFERENCES_REMINDERS`) | 180 s / 12 h | Renewal and authorisation notices | `src/main/ipc/references.ts:55` |
 | `integrations.companiesHouse` | watch start/stop | `companiesHouse.changed`, `companiesHouse.checkProgressed` | `src/main/ipc/integrations.ts` |
-| `appearance.osTheme` | OS event | `appearance.osChanged`; recolours the window | `src/main/ipc/appearance.ts` |
+| `appearance.osTheme` | OS event | `appearance.osChanged`; recolours the window, from the appearance last read or saved while the database can't be read (07 §53.6) | `src/main/ipc/appearance.ts` |
 
 Not a job, but HMRC's at start: before any job starts, a VAT return still `sending` (cut off by a crash, or brought back by a restore) is marked `unknown` and never re-posted; the start-up log says how many (`markSendingReturnsUnknown`, `src/main/index.ts:153`; 07 §28). *Refresh from HMRC* on a client file is the sync's one-client look, at most every 5 minutes per client, read from the ledger so a second PC or a restart keeps the limit (`refreshClient`, `schedule.ts`; channel `hmrcSync.refreshClient`).
 

@@ -16,6 +16,10 @@
  * HKDF info), over the context and the value, as 64 lower-case hex digits.
  * It is keyed, so a short identifier (a 9-digit VRN) cannot be found by
  * trying every value without the database key.
+ *
+ * `clearFieldCrypto()` forgets the keys loaded by `initFieldCrypto` while the
+ * database is closed (07 §53.6, step 6): their bytes are overwritten, and
+ * sealing refuses as before start-up until `initFieldCrypto` loads them again.
  */
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto'
 import { isDatabaseKey } from '../db/key-file'
@@ -27,6 +31,7 @@ const INFO = Buffer.from('v1 aes-256-gcm', 'utf8')
 const FINGERPRINT_INFO = Buffer.from('v1 hmac-sha256 fingerprint', 'utf8')
 const NONCE_BYTES = 12
 const TAG_BYTES = 16
+const NOT_READY = 'Sealing isn’t ready: the database key hasn’t been loaded.'
 
 export interface FieldCrypto {
   encrypt(plain: string, context?: string): string
@@ -47,12 +52,23 @@ export function isEncryptedValue(value: unknown): value is string {
 }
 
 export function createFieldCrypto(databaseKeyHex: string): FieldCrypto {
+  return makeFieldCrypto(databaseKeyHex).crypto
+}
+
+/** A field crypto and the means to wipe its keys; once wiped, it refuses like `fieldCrypto()` before start-up. */
+function makeFieldCrypto(databaseKeyHex: string): { crypto: FieldCrypto; wipe(): void } {
   if (!isDatabaseKey(databaseKeyHex)) throw new FieldCryptoError('The field key can only be made from a 64-character database key.')
   const key = Buffer.from(hkdfSync('sha256', Buffer.from(databaseKeyHex, 'hex'), SALT, INFO, 32))
   const macKey = Buffer.from(hkdfSync('sha256', Buffer.from(databaseKeyHex, 'hex'), SALT, FINGERPRINT_INFO, 32))
+  let wiped = false
+  // Someone still holding this object after the keys are forgotten is refused, never served by a zeroed key.
+  const ready = (): void => {
+    if (wiped) throw new FieldCryptoError(NOT_READY)
+  }
 
-  return {
+  const crypto: FieldCrypto = {
     encrypt(plain, context) {
+      ready()
       if (typeof plain !== 'string') throw new FieldCryptoError('Only text can be sealed.')
       const nonce = randomBytes(NONCE_BYTES)
       const cipher = createCipheriv('aes-256-gcm', key, nonce)
@@ -61,6 +77,7 @@ export function createFieldCrypto(databaseKeyHex: string): FieldCrypto {
       return PREFIX + Buffer.concat([nonce, cipher.getAuthTag(), body]).toString('base64')
     },
     decrypt(stored, context) {
+      ready()
       if (typeof stored !== 'string' || !stored.startsWith(PREFIX)) {
         throw new FieldCryptoError('A stored value isn’t in a sealed form this version can read.')
       }
@@ -76,23 +93,46 @@ export function createFieldCrypto(databaseKeyHex: string): FieldCrypto {
       }
     },
     fingerprint(value, context) {
+      ready()
       if (typeof value !== 'string' || value === '') throw new FieldCryptoError('Only non-empty text can be fingerprinted.')
       if (!context) throw new FieldCryptoError('A fingerprint needs a context.')
       return createHmac('sha256', macKey).update(context, 'utf8').update('\0', 'utf8').update(value, 'utf8').digest('hex')
     }
   }
+
+  return {
+    crypto,
+    wipe() {
+      wiped = true
+      key.fill(0)
+      macKey.fill(0)
+    }
+  }
 }
 
-let active: FieldCrypto | null = null
+let active: { crypto: FieldCrypto; wipe(): void } | null = null
 
 /** Start-up (step 3) and test helpers call this with the database key. */
 export function initFieldCrypto(databaseKeyHex: string): void {
-  active = createFieldCrypto(databaseKeyHex)
+  active = makeFieldCrypto(databaseKeyHex)
+}
+
+/**
+ * Forgets the field keys (07 §53.6, step 6, P9.26): `fieldCrypto()` and the
+ * helpers below refuse with "Sealing isn’t ready" until `initFieldCrypto` is
+ * called again, and the same database key then opens what was sealed before.
+ * Safe to call when nothing is loaded. Nothing calls it yet; the closing
+ * controller's forgetting step will, once it is wired (P9.31).
+ */
+export function clearFieldCrypto(): void {
+  const held = active
+  active = null
+  held?.wipe()
 }
 
 export function fieldCrypto(): FieldCrypto {
-  if (!active) throw new FieldCryptoError('Sealing isn’t ready: the database key hasn’t been loaded.')
-  return active
+  if (!active) throw new FieldCryptoError(NOT_READY)
+  return active.crypto
 }
 
 /** Seals a value for an `*_enc` column; empty input stays null. */

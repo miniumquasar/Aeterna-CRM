@@ -22,6 +22,11 @@
  * saved place then stays put, so what was published meanwhile comes in once
  * the app can save again; the daily check catches up regardless.
  *
+ * A check holds the database (07 §53.11) from before its first read until
+ * after its last write, so a close never cuts a run in half. Stopping the
+ * watch saves the stream's place and forgets the API key it was given; the
+ * next use reads the saved key again.
+ *
  * Everything the watch needs from outside (the database, the clock, the
  * licence, the network, the window) comes through `WatchDeps`, so tests play
  * Companies House and run a check in milliseconds.
@@ -29,6 +34,7 @@
 import type { ChCheckStart, ChLastRun, ChStreamEndpoint, ChWatchStatus } from '@shared/contracts/integrations'
 import type { ApiEvents } from '@shared/ipc/events'
 import type { Db } from '../../db/connection'
+import { heldWhile } from '../../db/gate'
 import { notify, type NotificationInput, type NotificationSeverity } from '../../access/notify'
 import { CompaniesHouseClient, CompaniesHouseError, parseProfile, type ClientOptions } from './client'
 import { apiKey, chosenStreams, dailyCheckOn, readLastRun, readTimepoints, streamKey, streamingOn, writeLastRun, writeTimepoints, type Timepoints } from './settings'
@@ -58,6 +64,8 @@ export const LOOK_EVERY_MS = 60 * 60_000
 export const PACE_MS = 1_100
 /** Stop a run after this many failures in a row when Companies House can't be reached. */
 export const GIVE_UP_AFTER = 5
+/** The name a check holds the database under (07 §53.11). */
+export const CHECK_HOLD = 'integrations.companiesHouse.check'
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -128,6 +136,11 @@ export class CompaniesHouseWatch {
     this.everyTimer.unref?.()
   }
 
+  /**
+   * Stops the timers and the stream, saving the stream's place first, then
+   * forgets the REST client and the key in it (07 §53.6): the next
+   * `restClient()` or `start()` reads the saved key again.
+   */
   stop(): void {
     this.stopping = true
     if (this.firstTimer) clearTimeout(this.firstTimer)
@@ -136,6 +149,7 @@ export class CompaniesHouseWatch {
     this.everyTimer = null
     this.saveTimepoints()
     this.streamer.stop()
+    this.client = null
   }
 
   /** The API key was saved or changed: use it from now on. */
@@ -190,8 +204,17 @@ export class CompaniesHouseWatch {
     }
   }
 
+  /**
+   * Runs one check unless one is running or the watch has stopped, inside a
+   * hold of the database (07 §53.11) from before its first read until after
+   * its last write; a check with nothing to do, or one that throws, lets go too.
+   */
   private async runCheck(asked: boolean): Promise<void> {
     if (this.running || this.stopping) return
+    await heldWhile(CHECK_HOLD, () => this.check(asked))
+  }
+
+  private async check(asked: boolean): Promise<void> {
     const client = this.restClient()
     if (!client) return
     if (!asked && !dailyCheckOn(this.deps.db())) return
