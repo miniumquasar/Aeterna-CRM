@@ -16,6 +16,7 @@ import { fail, ok, type Result } from '@shared/ipc/result'
 import { INVOKE_CHANNEL } from '@shared/ipc/transport'
 import { PRODUCT_NAME } from '@shared/product'
 import type { UnlockStatus } from '@shared/contracts/backup'
+import { installedCopy } from '../app/runtime'
 import { answerAppScheme, APP_PAGE_URL, APP_SCHEME, fetchPageFile } from '../app/window'
 import type { KeyRecovery } from './startup'
 import { UnlockRefused, unlockWithSheet } from './unlock'
@@ -52,7 +53,8 @@ export async function openUnlockWindow(ctx: KeyRecovery): Promise<string | null>
         webSecurity: true,
         webviewTag: false,
         spellcheck: false,
-        devTools: !app.isPackaged
+        // Not in an installed copy, even one whose program file was renamed (04_TRD.md §9.13).
+        devTools: !installedCopy(app)
       }
     })
     const wc = win.webContents
