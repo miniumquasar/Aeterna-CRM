@@ -269,6 +269,10 @@ the foundation settled while it was being built.
   supplied `csMadeUpTo` and the period end of the client's latest confirmation statement marked
   filed (`deadlines.markFiled`'s `madeUpTo`, C15.5c), then the workbook's, by
   `confirmationMadeUpTo()`, while `supplied` keeps Companies House's own for the health check;
+  `registerDeadlineLinkSource({ id, count(db, deadlineIds), describe(n) })` lets another domain say
+  which deadlines its records link to (work registers `tasks.deadline_id` from `ipc/work.ts`), so a
+  linked row counts as touched and is retired, never deleted, when the rules stop giving it, its
+  reason naming the link ("has a task linked to it", C15.3b);
   `registerOnboardingEvidence({ id,
   requirement, provided(db, clientIds) })` lets aml register `aml_check` and references
   `signed_64_8`, with `REQUIREMENTS` and `requirementLabel(key)`. The `deadlines.summary` channel

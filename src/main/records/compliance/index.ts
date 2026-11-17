@@ -37,6 +37,15 @@
  *       undo or accounting-period change, or a held change a partner
  *       accepted, without the breaker splitting it.
  *
+ *   registerDeadlineLinkSource({ id, count(db, deadlineIds), describe(n) })
+ *       Says which deadlines another domain's records link to, how many to
+ *       each (by deadline id, read in one go for one client's rows), and
+ *       that many in words ('a task'). A linked row counts as touched: when
+ *       the rules stop giving it, it is retired (not needed, rule
+ *       'retired:{old rule}', the reason naming the link), never deleted,
+ *       so the link survives (07 §36.1 DC-18, §36.5). Work registers its
+ *       tasks (`tasks.deadline_id`).
+ *
  *   registerHeldPlanRecorder(id, (db, { clientId, trigger, held, why, steps }, now) => …)
  *       Records a plan the breaker held for a trigger other than the sync
  *       in integrations' ledger, inside the same transaction. A held step
@@ -94,11 +103,14 @@ export {
   clearHeldPlanRecorders,
   registerDeadlineFiledListener,
   clearDeadlineFiledListeners,
+  registerDeadlineLinkSource,
+  clearDeadlineLinkSources,
   CREATE_HORIZON_DAYS,
   CREATE_LOOKBACK_DAYS,
   type ChangeContext,
   type ClosedDeadline,
   type DeadlineFiledListener,
+  type DeadlineLinkSource,
   type DeadlineTrigger,
   type HeldDeadlinePlan,
   type HeldPlanRecorder,
