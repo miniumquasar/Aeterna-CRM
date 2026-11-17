@@ -12,7 +12,7 @@
  */
 import { useRef, useState } from 'react'
 import { ArrowLeft, CircleAlert, Clock3, Info, KeyRound, LockKeyhole, LogIn, MailOpen, ShieldOff, Smartphone, TriangleAlert, UserX } from 'lucide-react'
-import { idleLabel, TOTP_DIGITS, type AuthStatus, type PasswordChangeNeeded, type PracticeDataStatus, type SecondFactorNeeded } from '@shared/contracts/auth'
+import { idleLabel, PRACTICE_DATA_CLOSED, TOTP_DIGITS, type AuthStatus, type PasswordChangeNeeded, type PracticeDataStatus, type SecondFactorNeeded } from '@shared/contracts/auth'
 import { formatInstant } from '@shared/domain/dates'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassButton, TextInput } from '@renderer/components/ui'
@@ -78,8 +78,11 @@ function practiceDataLine(data: PracticeDataStatus): { icon: typeof Clock3; tone
       text: `The automatic backup is overdue: ${last ? `the last one was made on ${formatInstant(last, { time: false })}` : 'none has been made yet'}. Sign in and look at Settings → Backups.`
     }
   }
-  const closed = 'The practice’s data is closed on this PC. It opens when someone signs in.'
-  return { icon: Info, tone: 'info', text: data.automaticBackup === 'on' && last ? `${closed} Last automatic backup: ${formatDateTime(last)}.` : closed }
+  return {
+    icon: Info,
+    tone: 'info',
+    text: data.automaticBackup === 'on' && last ? `${PRACTICE_DATA_CLOSED} Last automatic backup: ${formatDateTime(last)}.` : PRACTICE_DATA_CLOSED
+  }
 }
 
 interface Problem {
