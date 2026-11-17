@@ -5,11 +5,16 @@
  * name; and nothing written. Coverage (07 §29.7, C6.20): each live client's
  * latest and next period of every kind it gives, labelled, with the plan
  * problems' reason when one is missing, and its counts in the health check.
+ * The background check's last run (C6.18d): returned, and late when more
+ * than 7 hours old while the check runs; a fresh and a stale value.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '@main/db/connection'
 import { clearDeadlineFactSources, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
+import { setSetting } from '@main/db/settings'
 import {
+  DEADLINE_CHECK_LAST_RUN,
+  DEADLINE_CHECK_LATE_AFTER_MS,
   DEADLINE_HEALTH_CHECKS,
   DEADLINE_HEALTH_SECTION_LABELS,
   deadlineCoverage,
@@ -612,5 +617,68 @@ describe('coverage: each live client’s latest and next period of every kind it
     const lateEvening = new Date('2026-07-31T23:30:00Z')
     expect(deadlineCoverage(db, lateEvening)).toMatchObject({ today: '2026-08-01', lines: [{ kind: 'confirmation_statement', latest: { deadlineId: id }, next: null }] })
     expect(deadlineCoverage(db, new Date('2026-07-31T22:30:00Z'))).toMatchObject({ today: '2026-07-31', lines: [{ kind: 'confirmation_statement', latest: null, next: { deadlineId: id } }] })
+  })
+})
+
+describe('the background deadline check is alive (07 §29.2, C6.18d)', () => {
+  const HOUR = 60 * 60_000
+  const ago = (hours: number): Date => new Date(NOW.getTime() - hours * HOUR)
+  const finished = (at: Date | string): void => setSetting(db, DEADLINE_CHECK_LAST_RUN.group, DEADLINE_CHECK_LAST_RUN.key, at instanceof Date ? at.toISOString() : at)
+  const late = (options: Parameters<typeof deadlineHealth>[2]): DeadlineHealthCheck => deadlineHealth(db, NOW, options).checks.find((c) => c.id === 'deadline_check_late')!
+
+  it('is the last check of the deadlines section, counted in hours, and reads the settings value compliance.deadlineCheck.lastRunAt', () => {
+    expect(DEADLINE_CHECK_LAST_RUN).toEqual({ group: 'compliance', key: 'deadlineCheck.lastRunAt' })
+    const deadlines = deadlineHealth(db, NOW).checks.filter((c) => c.section === 'deadlines')
+    expect(deadlines.at(-1)).toMatchObject({ id: 'deadline_check_late', unit: 'hours', count: 0, parts: [] })
+    expect(deadlineHealth(db, NOW).backgroundCheck).toEqual({ lastRunAt: null, late: false })
+  })
+
+  it('a fresh value: finished an hour ago, while running for a day, passes and is returned', () => {
+    finished(ago(1))
+    const health = deadlineHealth(db, NOW, { checkRunningSince: ago(24) })
+    expect(health.backgroundCheck).toEqual({ lastRunAt: ago(1).toISOString(), late: false })
+    expect(late({ checkRunningSince: ago(24) }).count).toBe(0)
+    // Six hours and fifty-nine minutes is still within the seven.
+    finished(new Date(NOW.getTime() - 7 * HOUR + 60_000))
+    expect(late({ checkRunningSince: ago(24) }).count).toBe(0)
+  })
+
+  it('a stale value: last finished more than 7 hours ago while the app has been open fails, with the whole hours', () => {
+    finished(ago(9.5))
+    const health = deadlineHealth(db, NOW, { checkRunningSince: ago(24) })
+    expect(health.backgroundCheck).toEqual({ lastRunAt: ago(9.5).toISOString(), late: true })
+    expect(late({ checkRunningSince: ago(24) }).count).toBe(9)
+    // Just over seven hours is late.
+    finished(new Date(NOW.getTime() - DEADLINE_CHECK_LATE_AFTER_MS - 1))
+    expect(late({ checkRunningSince: ago(24) }).count).toBe(7)
+  })
+
+  it('never finished while running for more than 7 hours fails; counted from when it started running', () => {
+    expect(late({ checkRunningSince: ago(8) }).count).toBe(8)
+    expect(deadlineHealth(db, NOW, { checkRunningSince: ago(8) }).backgroundCheck).toEqual({ lastRunAt: null, late: true })
+    expect(late({ checkRunningSince: ago(2) }).count).toBe(0)
+  })
+
+  it('an old value is not late when the app opened less than 7 hours ago, nor while the check is not running (the app closed)', () => {
+    finished(ago(72))
+    expect(late({ checkRunningSince: ago(3) }).count).toBe(0)
+    expect(deadlineHealth(db, NOW, { checkRunningSince: ago(3) }).backgroundCheck).toEqual({ lastRunAt: ago(72).toISOString(), late: false })
+    expect(late({}).count).toBe(0)
+    expect(late({ checkRunningSince: null }).count).toBe(0)
+    expect(deadlineHealth(db, NOW).backgroundCheck).toEqual({ lastRunAt: ago(72).toISOString(), late: false })
+  })
+
+  it('a value that is not a time is taken as never finished', () => {
+    finished('not a time')
+    expect(deadlineHealth(db, NOW, { checkRunningSince: ago(8) }).backgroundCheck).toEqual({ lastRunAt: null, late: true })
+    setSetting(db, DEADLINE_CHECK_LAST_RUN.group, DEADLINE_CHECK_LAST_RUN.key, 42)
+    expect(deadlineHealth(db, NOW, { checkRunningSince: ago(2) }).backgroundCheck).toEqual({ lastRunAt: null, late: false })
+  })
+
+  it('reads the value and writes nothing', () => {
+    finished(ago(9))
+    const changes = (db.prepare('SELECT total_changes() AS n').get() as { n: number }).n
+    deadlineHealth(db, NOW, { checkRunningSince: ago(24) })
+    expect((db.prepare('SELECT total_changes() AS n').get() as { n: number }).n).toBe(changes)
   })
 })

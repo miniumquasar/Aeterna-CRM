@@ -11,13 +11,17 @@
  * them or closed by them, HMRC submissions they made), so that person can't
  * be removed while they do; tells clients that HMRC submissions are records
  * the practice must keep; and starts the background check that adds each
- * client's next deadlines as they come within a year.
+ * client's next deadlines as they come within a year. Each run of that
+ * check writes when it finished (`compliance.deadlineCheck.lastRunAt`,
+ * C6.18d), whether or not anything changed, and the health check is told
+ * when the job started running, so it can say the check is late (07 §29.2).
  */
 import { registerPersonLinkCheck } from '../auth'
 import type { Db } from '../db/connection'
+import { setSetting } from '../db/settings'
 import { SYSTEM_ACTOR } from '../access/audit'
 import { requireRole } from '../access/policy'
-import { intervalJob, registerJob } from '../jobs'
+import { intervalJob, registerJob, type Job } from '../jobs'
 import { registerClientDeleteCheck } from '../records/clients'
 import {
   assignDeadlines,
@@ -31,7 +35,7 @@ import {
   regenerateAllDeadlines,
   reopenDeadline
 } from '../records/compliance/deadlines'
-import { deadlineHealth } from '../records/compliance/health'
+import { DEADLINE_CHECK_LAST_RUN, deadlineHealth } from '../records/compliance/health'
 import { deleteSubmission, getSubmission, listSubmissions, saveSubmission } from '../records/compliance/hmrc'
 import { listenToClients } from '../records/compliance/listeners'
 import { clientGaps, gapsWorklist, markGap, recheckGaps, unmarkGap } from '../records/compliance/onboarding'
@@ -45,6 +49,30 @@ const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'c
 
 /** The background check: each client's deadlines worked out again a minute after start, then every six hours. */
 export const DEADLINE_CHECK = { name: 'compliance.deadlines', firstRunAfterMs: 60_000, everyMs: 6 * 60 * 60_000 } as const
+
+/** When the background check started running (the database open), or null while it isn't: the health check judges lateness only while it runs. */
+let checkRunningSince: Date | null = null
+
+/** The background check, remembering when it started and forgetting when it stops; each run writes when it finished. */
+function deadlineCheckJob(): Job {
+  const job = intervalJob(DEADLINE_CHECK.name, DEADLINE_CHECK, (ctx) => {
+    const r = regenerateAllDeadlines(ctx.db, { actor: { ...SYSTEM_ACTOR, name: 'Deadline check' }, now: ctx.now() })
+    if (r.added || r.removed || r.updated) ctx.log.info(`Deadlines for ${r.clients} clients: ${r.added} added, ${r.removed} removed, ${r.updated} changed.`)
+    setSetting(ctx.db, DEADLINE_CHECK_LAST_RUN.group, DEADLINE_CHECK_LAST_RUN.key, ctx.now().toISOString())
+  })
+  return {
+    name: job.name,
+    start(ctx) {
+      const started = ctx.now()
+      checkRunningSince = started
+      const stop = job.start(ctx)
+      return () => {
+        stop?.()
+        if (checkRunningSince === started) checkRunningSince = null
+      }
+    }
+  }
+}
 
 export function registerComplianceHandlers(): void {
   listenToClients()
@@ -71,12 +99,8 @@ export function registerComplianceHandlers(): void {
     tables: ['hmrc_submission_log']
   })
 
-  registerJob(
-    intervalJob(DEADLINE_CHECK.name, DEADLINE_CHECK, (ctx) => {
-      const r = regenerateAllDeadlines(ctx.db, { actor: { ...SYSTEM_ACTOR, name: 'Deadline check' }, now: ctx.now() })
-      if (r.added || r.removed || r.updated) ctx.log.info(`Deadlines for ${r.clients} clients: ${r.added} added, ${r.removed} removed, ${r.updated} changed.`)
-    })
-  )
+  checkRunningSince = null
+  registerJob(deadlineCheckJob())
 
   // ── Deadlines ─────────────────────────────────────────────────────────────
   handle('deadlines.list', (req, ctx) => listDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
@@ -90,7 +114,7 @@ export function registerComplianceHandlers(): void {
   handle('deadlines.recheck', (req, ctx) => recheckDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.health', (_req, ctx) => {
     requireRole(ctx.actor, 'manager', 'run the deadline health check')
-    return deadlineHealth(ctx.db, ctx.now())
+    return deadlineHealth(ctx.db, ctx.now(), { checkRunningSince })
   })
 
   // ── HMRC submissions ──────────────────────────────────────────────────────

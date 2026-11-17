@@ -5,7 +5,7 @@
  * Taken before and after a re-import and every sync (07 §29.2, §29.3).
  * Owned by the compliance domain.
  *
- *   deadlineHealth(db, now)
+ *   deadlineHealth(db, now, { checkRunningSince })
  *       Runs the checks below over the live clients (liveClientsSql: the
  *       clients the practice acts for now, as 07 §23.4 defines them) on
  *       `now`'s London day, and returns counts only: each check's count,
@@ -20,7 +20,7 @@
  *       are the compliance contract's.
  *
  * The checks, in the order returned (ids are stable; later checks are
- * added to the end):
+ * added to the end of their section):
  *
  *   H1   DC-1          no VAT periods, and the import's note keeps the workbook's text it couldn't read
  *   H2   DC-3          a VAT number, VAT periods or imported VAT returns, and no VAT service at all
@@ -47,6 +47,18 @@
  *   vat_period_month_out  DC-14  imported VAT returns due no later than a month after their period
  *                                end, which no VAT return is: the period end was worked back from a
  *                                due date after the 7th, so it is a month late
+ *
+ * Last in the deadlines section, whether the six-hourly background
+ * deadline check is alive (07 §29.2, C6.18d), which the audit log can't
+ * show, since nothing is written when nothing changed. The job
+ * (src/main/ipc/compliance.ts) writes the settings value
+ * `compliance.deadlineCheck.lastRunAt` each time it finishes;
+ * deadlineHealth() returns it (`backgroundCheck`) and, while the job is
+ * running (the app open, the database unlocked: `checkRunningSince`),
+ * fails when more than 7 hours have passed since it last finished, or
+ * since it started running if that is later:
+ *
+ *   deadline_check_late   07 §29.2  the whole hours since then, when more than 7; 0 otherwise
  *
  * Then HMRC's data readiness (07 §29.3, P8.64b), the section the panel
  * lists as *Before HMRC feeds deadlines* (counted before
@@ -90,6 +102,7 @@ import {
   type DeadlineCoverage,
   type DeadlineCoverageCounts,
   type DeadlineCoverageKind,
+  type DeadlineCheckRun,
   type DeadlineHealth,
   type DeadlineHealthCheck,
   type DeadlineHealthCheckId,
@@ -122,6 +135,7 @@ export {
   type DeadlineCoverage,
   type DeadlineCoverageCounts,
   type DeadlineCoverageKind,
+  type DeadlineCheckRun,
   type DeadlineHealth,
   type DeadlineHealthCheck,
   type DeadlineHealthCheckId,
@@ -498,11 +512,54 @@ function coverageCounts(coverage: DeadlineCoverage): DeadlineCoverageCounts {
   }
 }
 
+// ── The background deadline check is alive (07 §29.2, C6.18d) ───────────────
+
+/** Where the background deadline check records when it last finished: the settings value `compliance.deadlineCheck.lastRunAt`, an ISO time. */
+export const DEADLINE_CHECK_LAST_RUN = { group: 'compliance', key: 'deadlineCheck.lastRunAt' } as const
+
+/** The check runs every six hours; more than this since it last finished, while it runs, is late. */
+export const DEADLINE_CHECK_LATE_AFTER_MS = 7 * 60 * 60_000
+
+const HOUR_MS = 60 * 60_000
+
+const timeOf = (value: unknown): number | null => {
+  const t = typeof value === 'string' ? Date.parse(value) : NaN
+  return Number.isFinite(t) ? t : null
+}
+
+/** The settings value (always JSON: the table checks it), read through the read-only guard; anything but a time is taken as none. */
+function lastRunAt(db: Db): string | null {
+  const row = all<{ value: string }>(db, 'SELECT value FROM settings WHERE "group" = ? AND key = ?', DEADLINE_CHECK_LAST_RUN.group, DEADLINE_CHECK_LAST_RUN.key)[0]
+  const value: unknown = row ? JSON.parse(row.value) : null
+  return timeOf(value) === null ? null : (value as string)
+}
+
+/**
+ * When the check last finished and, if it is running (`runningSince`, the
+ * time it started), whether that is late, with the whole hours since the
+ * later of its last finish and its start. Not running, it can't be late:
+ * a closed app runs nothing.
+ */
+function deadlineCheckRun(db: Db, now: Date, runningSince: Date | null | undefined): DeadlineCheckRun & { hours: number } {
+  const last = lastRunAt(db)
+  if (!runningSince) return { lastRunAt: last, late: false, hours: 0 }
+  const since = Math.max(timeOf(last) ?? -Infinity, runningSince.getTime())
+  const gone = now.getTime() - since
+  const late = gone > DEADLINE_CHECK_LATE_AFTER_MS
+  return { lastRunAt: last, late, hours: late ? Math.floor(gone / HOUR_MS) : 0 }
+}
+
 // ── The check ───────────────────────────────────────────────────────────────
 
+export interface DeadlineHealthOptions {
+  /** When the background deadline check started running (the app opened, the database unlocked); absent or null when it isn't. */
+  checkRunningSince?: Date | null
+}
+
 /** The deadline health check on `now`'s London day: counts only, and nothing written. */
-export function deadlineHealth(db: Db, now: Date = new Date()): DeadlineHealth {
+export function deadlineHealth(db: Db, now: Date = new Date(), options: DeadlineHealthOptions = {}): DeadlineHealth {
   const today = todayInLondon(now)
+  const { hours, ...backgroundCheck } = deadlineCheckRun(db, now, options.checkRunningSince)
   const inSection =
     (section: DeadlineHealthSection) =>
     (id: DeadlineHealthCheckId, causes: string[], title: string, unit: DeadlineHealthUnit, result: number | Pick<DeadlineHealthCheck, 'count' | 'parts'>): DeadlineHealthCheck =>
@@ -528,12 +585,14 @@ export function deadlineHealth(db: Db, now: Date = new Date()): DeadlineHealth {
       counted('paye_gives_nothing', ['DC-16'], 'PAYE schemes of unknown status that give no payroll year end', 'schemes', payeGivesNothing(db)),
       counted('ct_without_service', ['DC-11'], 'A Corporation Tax UTR or imported Corporation Tax deadlines, but no Corporation Tax service', 'clients', ctWithoutService(db)),
       counted('vat_period_month_out', ['DC-14'], 'Imported VAT returns whose period end, worked back from a due date after the 7th, is a month late', 'deadlines', vatPeriodMonthOut(db)),
+      counted('deadline_check_late', ['07 §29.2'], 'The background deadline check hasn’t finished in the last 7 hours while the app was open', 'hours', hours),
       readiness('vat_no_valid_vrn', HMRC_READINESS, 'A running VAT service, and no valid VAT number', 'clients', vatNoValidVrn(db)),
       readiness('vat_number_shared', HMRC_READINESS, 'VAT numbers on more than one live client', 'vat_numbers', vatNumberShared(db)),
       readiness('mtd_no_nino', HMRC_READINESS, 'Making Tax Digital for Income Tax, and no National Insurance number', 'clients', mtdNoNino(db)),
       readiness('vat_no_registration_date', HMRC_READINESS, 'A running VAT service, and no VAT registration date', 'clients', vatNoRegistrationDate(db)),
       readiness('mtd_no_postcode', HMRC_READINESS, 'Making Tax Digital for Income Tax, and no postcode', 'clients', mtdNoPostcode(db))
     ],
-    coverage: coverageCounts(deadlineCoverage(db, now))
+    coverage: coverageCounts(deadlineCoverage(db, now)),
+    backgroundCheck
   }
 }

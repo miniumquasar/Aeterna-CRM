@@ -40,7 +40,7 @@ This document specifies the practice database: every table, column, constraint, 
 | **Staff** | `roles.ts` (rank 1) | Only the clients assigned to them (`clients.assigned_to`) and those clients' records. |
 | **Vendor** — Bitopi Services Limited | `tools/licence-generator/` | Nothing in the practice database. Licence keys the vendor signs are recorded in `licence_keys` and the sealed `licence_state`; the vendor's signing key never touches the app (`src/main/licence/public-keys.ts` holds only public keys). |
 
-*System actors* (`actor_kind = 'system'`) write on no person's behalf: `SYSTEM_ACTOR` (`'AETERNA CRM'`, `src/main/access/audit.ts:29`) for the vault's idle lock (`src/main/references/vault.ts:156`), seeding built-in templates (`src/main/records/comms/templates.ts:175`) and documents-folder upkeep (`src/main/records/comms/documents-folder.ts:80`); a `'Deadline check'` variant for the deadline job (`src/main/ipc/compliance.ts:73`); and `CH_ACTOR` (`'Companies House check'`, `src/main/integrations/companies-house/watch.ts:36`) for the Companies House check. The notification scheduler writes no audit entries of its own.
+*System actors* (`actor_kind = 'system'`) write on no person's behalf: `SYSTEM_ACTOR` (`'AETERNA CRM'`, `src/main/access/audit.ts:29`) for the vault's idle lock (`src/main/references/vault.ts:156`), seeding built-in templates (`src/main/records/comms/templates.ts:175`) and documents-folder upkeep (`src/main/records/comms/documents-folder.ts:80`); a `'Deadline check'` variant for the deadline job (`src/main/ipc/compliance.ts:59`); and `CH_ACTOR` (`'Companies House check'`, `src/main/integrations/companies-house/watch.ts:36`) for the Companies House check. The notification scheduler writes no audit entries of its own.
 
 ---
 

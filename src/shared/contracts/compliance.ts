@@ -256,7 +256,7 @@ export interface RecheckDeadlinesResult {
 
 // ── The deadline health check ───────────────────────────────────────────────
 
-/** The checks, in the order returned; ids are stable, and later checks are added to the end (src/main/records/compliance/health.ts). */
+/** The checks, in the order returned; ids are stable, and later checks are added to the end of their section, HMRC's data readiness last (src/main/records/compliance/health.ts). */
 export const DEADLINE_HEALTH_CHECKS = [
   'H1',
   'H2',
@@ -273,6 +273,7 @@ export const DEADLINE_HEALTH_CHECKS = [
   'paye_gives_nothing',
   'ct_without_service',
   'vat_period_month_out',
+  'deadline_check_late',
   'vat_no_valid_vrn',
   'vat_number_shared',
   'mtd_no_nino',
@@ -295,7 +296,19 @@ export const DEADLINE_HEALTH_SECTION_LABELS: Record<DeadlineHealthSection, strin
 }
 
 /** What a check counts. */
-export type DeadlineHealthUnit = 'clients' | 'deadlines' | 'pairs' | 'schemes' | 'vat_numbers'
+export type DeadlineHealthUnit = 'clients' | 'deadlines' | 'pairs' | 'schemes' | 'vat_numbers' | 'hours'
+
+/**
+ * The six-hourly background deadline check (07 §29.2, C6.18d): when it last
+ * finished, and whether that is late. The audit log can't show it is alive,
+ * because nothing is written when nothing changed.
+ */
+export interface DeadlineCheckRun {
+  /** When the check last finished (ISO), or null if it never has. */
+  lastRunAt: string | null
+  /** More than 7 hours since it last finished, or since it started running if later, while the app has been open. */
+  late: boolean
+}
 
 /** When an open deadline is due, from London's today (H5). */
 export const DUE_BUCKETS = ['overdue', 'next_30_days', 'next_90_days', 'later'] as const
@@ -332,6 +345,8 @@ export interface DeadlineHealth {
   checks: DeadlineHealthCheck[]
   /** Each live client's latest and next period of every kind it gives, counted (deadlineCoverage(), 07 §29.7). */
   coverage: DeadlineCoverageCounts
+  /** The background deadline check's last run (C6.18d); when late, the check `deadline_check_late` counts the hours. */
+  backgroundCheck: DeadlineCheckRun
 }
 
 // ── Coverage: each client's latest and next period ──────────────────────────
