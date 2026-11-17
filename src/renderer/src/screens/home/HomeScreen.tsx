@@ -486,7 +486,7 @@ export default function HomeScreen(): JSX.Element {
           <Figures s={s} manager={manager} />
           <div className="grid gap-[var(--gap-section)] xl:grid-cols-[3fr_2fr]">
             <Priorities s={s} />
-            <Section id="home-months" title="Deadlines by month" description="Every open deadline, by the month it falls due. Choose a month to open it.">
+            <Section id="home-months" title="Deadlines by month" description="Open deadlines due in the next 12 months, by month. Choose a month to open it.">
               <DeadlinesChart months={s.deadlinesByMonth} onOpenMonth={(m) => navigate('calendar', { month: m.month })} />
             </Section>
           </div>

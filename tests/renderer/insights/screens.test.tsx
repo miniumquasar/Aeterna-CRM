@@ -174,6 +174,8 @@ describe('Home', () => {
     expect(screen.getByRole('table', { name: 'Your open tasks' })).toBeTruthy()
     expect(screen.getByText('Free trial, 41 days left (until 6 Dec 2026).')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Show as a table' })).toBeTruthy()
+    // C15.13: the chart covers only the next 12 months, so its caption says so.
+    expect(screen.getByText('Open deadlines due in the next 12 months, by month. Choose a month to open it.')).toBeTruthy()
   })
 
   it('walks a new practice through its first day', async () => {
