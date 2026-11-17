@@ -13,6 +13,11 @@
  *   5. the handler runs. A thrown UserFacingError becomes its Result; anything
  *      else becomes 'internal', with the detail logged and never sent.
  *
+ * With a gate in the deps (07 §53.8; none is installed until P9.32), the gate
+ * is asked after step 1, before the database is fetched. Its answer is the
+ * call's, with no handler run and the database untouched; otherwise steps 2
+ * to 5 run as above and the gate's `leave` is called once, whatever they gave.
+ *
  * After a write (unless its flags say `audited: false`), the registry checks
  * that if rows changed, an audit entry was added too; one that wasn't goes
  * to `onUnauditedWrite` (createTestIpc fails the test). Without that hook, as
@@ -61,6 +66,28 @@ export interface RegistryDeps {
   isReadOnly: () => boolean
   /** A write changed rows without adding an audit entry. Without it, the registry logs an error and raises a data issue. */
   onUnauditedWrite?: (channel: Channel) => void
+  /** Asked before each call, ahead of the database (07 §53.8). Without one, every call runs as it always has. */
+  gate?: DispatchGate
+}
+
+/**
+ * What `dispatch` asks before each call, ahead of the database: the closing
+ * controller (P9.29) answers from its copy, refuses, or opens the database
+ * and holds it for the call.
+ */
+export interface DispatchGate {
+  /**
+   * Called before the database is fetched. A Result is the call's answer: no
+   * handler runs, the database is not touched and `leave` is not called.
+   * Undefined lets the call run. A throw answers 'internal', logged.
+   */
+  enter(channel: Channel, senderId: number): Result<unknown> | undefined
+  /**
+   * Called exactly once after a call `enter` let run, with what the call gave
+   * (a result, a refusal, a person-facing error or 'internal'). A throw is
+   * logged; the call's answer stands, as its work is done.
+   */
+  leave(channel: Channel, senderId: number, result: Result<unknown>): void
 }
 
 interface WriteMark {
@@ -117,6 +144,32 @@ const MESSAGES = {
 export async function dispatch(deps: RegistryDeps, senderId: number, channel: unknown, req: unknown): Promise<Result<unknown>> {
   // 1. The channel exists.
   if (!isChannel(channel)) return fail('not_found', MESSAGES.unknown)
+  const gate = deps.gate
+  if (!gate) return runCall(deps, senderId, channel, req)
+  // The gate, before the database is fetched.
+  let answer: Result<unknown> | undefined
+  try {
+    answer = gate.enter(channel, senderId)
+  } catch (err) {
+    deps.log.error(`${channel} failed at the database gate`, err)
+    return fail('internal', MESSAGES.internal)
+  }
+  if (answer) return answer
+  let result: Result<unknown> = fail('internal', MESSAGES.internal)
+  try {
+    result = await runCall(deps, senderId, channel, req)
+    return result
+  } finally {
+    try {
+      gate.leave(channel, senderId, result)
+    } catch (err) {
+      deps.log.error(`The database gate couldn’t be left after ${channel}`, err)
+    }
+  }
+}
+
+/** Steps 2 to 5 for a channel in the contract. Never throws. */
+async function runCall(deps: RegistryDeps, senderId: number, channel: Channel, req: unknown): Promise<Result<unknown>> {
   const flags = CHANNELS[channel]
   try {
     const db = deps.getDb()

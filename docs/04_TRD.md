@@ -438,6 +438,7 @@ Every call goes through `installIpc()` and then `dispatch()`, which never throws
 |---|---|---|---|
 | 0 | Sender is trusted: `event.senderFrame` exists, is the top frame (`!parent`), and its URL is the app page (`isAppUrl`). Installed by `src/main/index.ts:133-135`. | `forbidden`, logged | `registry.ts:144-147` |
 | 1 | Channel exists in `CHANNELS` | `not_found` | `:89` |
+| 1a | Only with `RegistryDeps.gate` (P9.28; none is installed until P9.32): `gate.enter(channel, senderId)` is asked before the database is fetched. A `Result` it returns is the call's answer, with no handler run and the database untouched; otherwise steps 2 to 7 run as below and `gate.leave(channel, senderId, result)` is called exactly once after them, whatever they gave. A throw from `enter` answers `internal`, logged; a throw from `leave` is logged and the call's answer stands (07 §53.8) | The gate's answer | `dispatch` |
 | 2 | Resolve the session bound to the sender's `webContents.id` (`resolveActor`) | — | `:95` |
 | 3 | No actor and channel not `public` | `unauthenticated` | `:97` |
 | 4 | `kind === 'write'`, not `allowWhenReadOnly`, and the licence gate is read-only | `read_only` | `:99` |
