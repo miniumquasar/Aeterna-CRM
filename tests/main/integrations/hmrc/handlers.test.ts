@@ -48,6 +48,11 @@
  * payments and the penalties) absent for a supporting agent or one HMRC
  * hasn't confirmed, even when the record holds them; and no NINO, token,
  * secret or fingerprint in a result.
+ * Forgetting the access tokens as the database closes (P9.26a; 07 §53.6,
+ * step 6): the next *Test connection* asks HMRC for one user token and one
+ * application token again, spending the refresh token stored last; a refresh
+ * in flight is shared by the next call, never run twice; and another
+ * database's tokens are kept.
  * HMRC's sign-in and transport, the sync's look, the system browser and the
  * save dialog are fakes: nothing reaches HMRC.
  */
@@ -61,7 +66,7 @@ import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import { clearAllReauth } from '@main/auth/reauth'
 import { createSession } from '@main/auth/service'
 import type { Db } from '@main/db/connection'
-import { saveConnection, getConnection } from '@main/integrations/hmrc/connections'
+import { saveConnection, getConnection, readRefreshState } from '@main/integrations/hmrc/connections'
 import { VAT_AGENT_DECLARATION, VAT_AGENT_DECLARATION_VERSION } from '@main/integrations/hmrc/vat-return'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { HMRC_ACTOR, confirmHmrcIdentity, sharedIssueKey, vatFingerprint } from '@main/integrations/hmrc'
@@ -77,7 +82,7 @@ import { raiseIssue } from '@main/access/issues'
 import { clientSecret, currentEnvironment, saveSettings } from '@main/integrations/hmrc/settings'
 import { bindSession } from '@main/ipc/context'
 import { startJobs, stopJobs } from '@main/jobs'
-import { configureHmrcHandlers, hmrcSyncSchedule, ITSA_IN_YEAR_DISCLAIMER, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
+import { configureHmrcHandlers, forgetHmrcAccessTokens, hmrcSyncSchedule, ITSA_IN_YEAR_DISCLAIMER, PRODUCTION_NEEDS_LICENCE, SANDBOX_TOOLS_SANDBOX_ONLY, sandboxVatScenario } from '@main/ipc/hmrc'
 import { SEALED } from '@main/records/clients'
 import { encryptField } from '@main/security/field-crypto'
 import { isReadOnly } from '@main/licence/gate'
@@ -486,6 +491,173 @@ describe('a production connect (OD-37)', () => {
     expect(await k.ipc.ok('hmrcConnection.status', undefined)).toMatchObject({ productionNeedsLicence: false })
     expect(await k.ipc.ok('hmrcConnection.connect', { arn: ARN })).toMatchObject({ environment: 'production', arn: ARN, status: 'connected' })
     expect(k.signIns).toBe(1)
+  })
+})
+
+// ── Forgetting the access tokens as the database closes ─────────────────────
+
+/** HMRC's token endpoint and Hello World, made up, with what was asked of them. */
+interface TokenFake {
+  request: HmrcRequest
+  /** Every grant, in order: `application`, or `refresh <the refresh token spent>`. */
+  grants: string[]
+  /** The Authorization header of each /hello/user call. */
+  userBearers: string[]
+  /** How many times each path was answered. */
+  served: Map<string, number>
+  /**
+   * Keeps the next refresh waiting at HMRC until `release()`; `asked` settles
+   * once it has arrived. The token it then hands out is already inside the
+   * five-minute margin, so a caller who came after it would refresh again.
+   */
+  holdRefresh(): { asked: Promise<void>; release(): void }
+}
+
+function tokenFake(): TokenFake {
+  const grants: string[] = []
+  const userBearers: string[] = []
+  const served = new Map<string, number>()
+  let applications = 0
+  let refreshes = 0
+  let hold: { reached(): void; released: Promise<void> } | null = null
+  const reply = (status: number, body: unknown) => ({ status, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => JSON.stringify(body) })
+  const request: HmrcRequest = async (url, init) => {
+    const path = new URL(url).pathname
+    if (path === '/oauth/token') {
+      const form = new URLSearchParams(init.body ?? '')
+      if (form.get('grant_type') === 'client_credentials') {
+        grants.push('application')
+        return reply(200, { access_token: `made-up-application-token-${++applications}`, token_type: 'bearer', expires_in: 14_400 })
+      }
+      grants.push(`refresh ${form.get('refresh_token')}`)
+      const n = ++refreshes
+      const held = hold
+      hold = null
+      if (held) {
+        held.reached()
+        await held.released
+      }
+      return reply(200, { access_token: `made-up-user-token-${n}`, refresh_token: `made-up-refresh-token-${n}`, token_type: 'bearer', expires_in: held ? 60 : 14_400, scope: SCOPES.join(' ') })
+    }
+    if (path === '/hello/user') userBearers.push(init.headers.Authorization ?? '')
+    served.set(path, (served.get(path) ?? 0) + 1)
+    if (path.startsWith('/hello/')) return reply(200, { message: 'Hello' })
+    return reply(404, { code: 'MATCHING_RESOURCE_NOT_FOUND', message: 'A resource with the name in the request can not be found in the API' })
+  }
+  return {
+    request,
+    grants,
+    userBearers,
+    served,
+    holdRefresh: () => {
+      let reached = (): void => undefined
+      let release = (): void => undefined
+      const asked = new Promise<void>((resolve) => (reached = resolve))
+      const released = new Promise<void>((resolve) => (release = resolve))
+      hold = { reached, released }
+      return { asked, release }
+    }
+  }
+}
+
+/** Lets the calls under way run, a turn at a time, until `done()` holds. */
+async function until(done: () => boolean): Promise<void> {
+  for (let turn = 0; turn < 200 && !done(); turn++) await new Promise((resolve) => setImmediate(resolve))
+  expect(done()).toBe(true)
+}
+
+const ALL_PASSED = ['passed', 'passed', 'passed']
+
+describe('forgetting the access tokens as the database closes (P9.26a; 07 §53.6, step 6)', () => {
+  it('drops the user and application tokens: the next Test connection asks for one of each again, spending the refresh token stored last', async () => {
+    const k = practice({ development: true })
+    const id = k.connected()
+    const f = tokenFake()
+    hmrc = f.request
+    k.signIn('partner')
+    await k.ipc.ok('hmrcSandbox.setScenario', { vat: 'QUARTERLY_ONE_MET' })
+    const results = async (): Promise<string[]> => (await k.ipc.ok('hmrcConnection.testConnection', undefined)).checks.map((c) => c.result)
+    expect(await results()).toEqual(ALL_PASSED)
+    expect(await results()).toEqual(ALL_PASSED)
+    // Held: the second check asked HMRC for no token.
+    expect(f.grants).toEqual(['application', 'refresh made-up-refresh-token'])
+
+    forgetHmrcAccessTokens(k.db)
+    // Forgetting sends nothing, and keeps what isn't a token.
+    expect(f.grants).toHaveLength(2)
+    expect(sandboxVatScenario(k.db)).toBe('QUARTERLY_ONE_MET')
+
+    expect(await results()).toEqual(ALL_PASSED)
+    expect(f.grants).toEqual(['application', 'refresh made-up-refresh-token', 'application', 'refresh made-up-refresh-token-1'])
+    expect(f.userBearers).toEqual(['Bearer made-up-user-token-1', 'Bearer made-up-user-token-1', 'Bearer made-up-user-token-2'])
+    expect(readRefreshState(k.db, id)).toMatchObject({ refreshToken: 'made-up-refresh-token-2', lease: null, connection: { status: 'connected' } })
+    // Held again: one refresh after forgetting, not one a call.
+    expect(await results()).toEqual(ALL_PASSED)
+    expect(f.grants).toHaveLength(4)
+  })
+
+  it('keeps the holder: a refresh in flight when the tokens are forgotten is shared by the next call, never run twice', async () => {
+    const k = practice()
+    const id = k.connected()
+    const f = tokenFake()
+    hmrc = f.request
+    k.signIn('manager')
+    const test = () => k.ipc.ok('hmrcConnection.testConnection', { connectionId: id })
+    const hold = f.holdRefresh()
+    const first = test()
+    await hold.asked
+
+    forgetHmrcAccessTokens(k.db)
+    const second = test()
+    // The second call has had its application token and come to the user's, which the first call's refresh is still fetching.
+    await until(() => f.served.get('/hello/application') === 2)
+    await until(() => true)
+    expect(f.grants).toEqual(['application', 'refresh made-up-refresh-token', 'application'])
+    hold.release()
+
+    const answers = await Promise.all([first, second])
+    expect(answers.map((a) => a.checks.map((c) => c.result))).toEqual([ALL_PASSED, ALL_PASSED])
+    // One refresh for both calls, although the token it gave is already due for refreshing.
+    expect(f.grants).toEqual(['application', 'refresh made-up-refresh-token', 'application'])
+    expect(f.userBearers).toEqual(['Bearer made-up-user-token-1', 'Bearer made-up-user-token-1'])
+    expect(readRefreshState(k.db, id)).toMatchObject({ refreshToken: 'made-up-refresh-token-1', lease: null })
+    // A call that comes after the refresh spends the token it stored.
+    expect((await test()).checks.map((c) => c.result)).toEqual(ALL_PASSED)
+    expect(f.grants.slice(3)).toEqual(['refresh made-up-refresh-token-1'])
+  })
+
+  it('forgets only that database’s: another database’s tokens stay held', async () => {
+    const k = practice()
+    k.connected()
+    const other = createTestDb().db
+    saveSettings(other, actorFor('partner'), CREDENTIALS, k.clock.now, { development: true })
+    saveConnection(other, { environment: 'sandbox', arn: ARN, scopes: SCOPES, refreshToken: 'made-up-other-refresh-token', grantedAt: k.clock.now, connectedBy: actorFor('partner').id })
+    const otherIpc = createTestIpc(other, { now: k.clock, register: false })
+    k.signIn('manager')
+    bindSession(otherIpc.senderId, createSession(other, actorFor('manager').id, k.clock.now))
+    const f = tokenFake()
+    hmrc = f.request
+    await k.ipc.ok('hmrcConnection.testConnection', undefined)
+    await otherIpc.ok('hmrcConnection.testConnection', undefined)
+    expect(f.grants).toEqual(['application', 'refresh made-up-refresh-token', 'application', 'refresh made-up-other-refresh-token'])
+
+    forgetHmrcAccessTokens(other)
+    expect((await k.ipc.ok('hmrcConnection.testConnection', undefined)).checks.map((c) => c.result)).toEqual(ALL_PASSED)
+    expect(f.grants).toHaveLength(4)
+    expect((await otherIpc.ok('hmrcConnection.testConnection', undefined)).checks.map((c) => c.result)).toEqual(ALL_PASSED)
+    expect(f.grants.slice(4)).toEqual(['application', 'refresh made-up-refresh-token-2'])
+  })
+
+  it('leaves a database that holds no token yet as it is: the first Test connection then asks for one of each', async () => {
+    const k = practice()
+    k.connected()
+    const f = tokenFake()
+    hmrc = f.request
+    forgetHmrcAccessTokens(k.db)
+    expect(sentTo).toEqual([])
+    k.signIn('manager')
+    expect((await k.ipc.ok('hmrcConnection.testConnection', undefined)).checks.map((c) => c.result)).toEqual(ALL_PASSED)
+    expect(f.grants).toEqual(['application', 'refresh made-up-refresh-token'])
   })
 })
 
