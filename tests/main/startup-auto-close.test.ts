@@ -1,0 +1,390 @@
+/**
+ * The closing controller built from the app's real parts (07 §53, P9.31):
+ * `buildAutoClose` on a real encrypted practice in a data folder on disk (the
+ * backup domain's kit: the key file, a partner, the firm, two made-up
+ * clients), with every handler registered behind the real `dispatch`, the
+ * real jobs registry running stand-in jobs, pretend timers and a stand-in
+ * desktop. The backup check runs today's daily step for real. The last block
+ * pins that nothing imports the module yet.
+ */
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import ts from 'typescript'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Channel } from '@shared/ipc/contract'
+import type { Result } from '@shared/ipc/result'
+import { BACKUP_CHECK_FIRST_MS, BACKUP_FAILED_TITLE, BACKUP_OPENING_GAP_MS, CLOSE_AFTER_MS, OPENING_MESSAGES } from '@main/app/auto-close'
+import { createMemoryLogger } from '@main/app/logger'
+import { backupEnvironment } from '@main/backup/environment'
+import { AUTOMATIC_ACTOR, automaticBackupDue, backUp, backupOverview } from '@main/backup/service'
+import { setSetting } from '@main/db/settings'
+import { clearSessionBindings } from '@main/ipc/context'
+import { dispatch, type RegistryDeps } from '@main/ipc/registry'
+import { clearJobs, registerJob } from '@main/jobs'
+import { decryptField, encryptField, fieldCrypto } from '@main/security/field-crypto'
+import { BACKUP_OVERDUE_AFTER_MS, KEEP_OPEN_FILE, buildAutoClose, practiceDataAt, type AutoCloseBuild } from '@main/startup/auto-close'
+import { TEST_PASSWORD, actorFor } from '../helpers/db'
+import { registerAllForTest } from '../helpers/ipc'
+import { cleanUp, fakePlatform, practice, type FakePlatform, type Practice } from './backup/helpers'
+
+const ROOT = resolve(__dirname, '../..')
+const KEPT = 'appearance.osTheme'
+const OTHERS = ['compliance.deadlines', 'integrations.hmrcSync']
+const FIRM = 'Alder & Birch LLP'
+const PARTNER = actorFor('partner')
+/** The window the tests call from. */
+const WINDOW = 7
+const DAY_MS = 24 * 60 * 60_000
+
+const builds: AutoCloseBuild[] = []
+const practices: Practice[] = []
+
+/** Lets every promise chain started so far run to its end (setImmediate isn't pretend here). */
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 3; i++) await new Promise<void>((resolve) => setImmediate(resolve))
+}
+
+async function advance(ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms)
+  await settle()
+}
+
+/** Waits, in real time, for work on the disk (a backup) to finish. */
+async function until(done: () => boolean, what: string): Promise<void> {
+  const started = performance.now()
+  while (!done()) {
+    if (performance.now() - started > 15_000) throw new Error(`Timed out waiting for ${what}.`)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  }
+  await settle()
+}
+
+/** Jobs in the real registry that only say whether they run. */
+function standInJobs(): Set<string> {
+  const running = new Set<string>()
+  for (const name of [KEPT, ...OTHERS]) {
+    registerJob({
+      name,
+      start() {
+        running.add(name)
+        return () => {
+          running.delete(name)
+        }
+      }
+    })
+  }
+  return running
+}
+
+beforeEach(() => {
+  // Date is pretend too, from the real time: the opened copies' tidy at closing compares it with real files' times.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  registerAllForTest()
+  clearSessionBindings()
+})
+
+afterEach(() => {
+  for (const build of builds.splice(0)) {
+    build.controller.quit()
+    build.handle.close()
+  }
+  for (const p of practices.splice(0)) p.close()
+  clearJobs()
+  cleanUp()
+  vi.useRealTimers()
+})
+
+interface Harness {
+  p: Practice
+  build: AutoCloseBuild
+  log: ReturnType<typeof createMemoryLogger>
+  platform: FakePlatform
+  /** The stand-in jobs running now. */
+  running: Set<string>
+  /** The names each start of the jobs reported. */
+  started: string[][]
+  /** Write channels that changed rows without an audit entry. */
+  unaudited: Channel[]
+  call(channel: Channel, req?: unknown): Promise<Result<unknown>>
+}
+
+function harness(options: { network?: boolean } = {}): Harness {
+  const p = practice()
+  practices.push(p)
+  const platform = fakePlatform()
+  clearJobs()
+  const running = standInJobs()
+  const log = createMemoryLogger()
+  const started: string[][] = []
+  const build = buildAutoClose({
+    paths: { ...p.paths, kind: options.network ? 'network' : 'local' },
+    db: p.db,
+    log,
+    emit: () => undefined,
+    isReadOnly: () => false,
+    onJobsStarted: (names) => started.push(names)
+  })
+  if (!build) throw new Error('The builder returned nothing without keep-open.')
+  builds.push(build)
+  const unaudited: Channel[] = []
+  const deps: RegistryDeps = {
+    getDb: () => build.handle,
+    log: createMemoryLogger(),
+    now: () => new Date(),
+    emit: () => undefined,
+    isReadOnly: () => false,
+    onUnauditedWrite: (channel) => void unaudited.push(channel),
+    gate: build.controller.gate
+  }
+  return { p, build, log, platform, running, started, unaudited, call: (channel, req) => dispatch(deps, WINDOW, channel, req) }
+}
+
+/** Starts the controller, which closes three seconds later: a person is on record and nobody is signed in. */
+async function closedAtStart(h: Harness): Promise<void> {
+  h.build.controller.start()
+  await advance(CLOSE_AFTER_MS)
+  expect(h.build.controller.state).toBe('closed')
+}
+
+const signIn = (h: Harness, password = TEST_PASSWORD): Promise<Result<unknown>> => h.call('auth.signIn', { username: PARTNER.username, password })
+
+/** The practice database's own files in the data folder. */
+const databaseFiles = (h: Harness): string[] => readdirSync(h.p.paths.root).filter((name) => name.startsWith('aeterna.db')).sort()
+
+const lines = (h: Harness, text: string): string[] => h.log.lines.filter((line) => line.includes(text))
+
+async function practiceData(h: Harness): Promise<unknown> {
+  const status = await h.call('auth.status')
+  if (!status.ok) throw new Error(status.error.message)
+  return (status.data as { practiceData?: unknown }).practiceData
+}
+
+describe('the way back: keep-open', () => {
+  it('with keep-open in the data folder builds nothing, logs one line and leaves the connection as it was', () => {
+    const p = practice()
+    practices.push(p)
+    writeFileSync(join(p.paths.root, KEEP_OPEN_FILE), '')
+    const log = createMemoryLogger()
+    expect(buildAutoClose({ paths: p.paths, db: p.db, log })).toBeNull()
+    expect(log.lines).toHaveLength(1)
+    expect(log.lines[0]).toContain(join(p.paths.root, KEEP_OPEN_FILE))
+    expect(log.lines[0]).toContain('stays open after the last sign-out, as before')
+    expect(p.db.open).toBe(true)
+    expect(p.db.prepare('SELECT count(*) AS n FROM clients').get()).toEqual({ n: 2 })
+  })
+
+  it('without it returns the handle over that connection and a controller not yet started', () => {
+    const h = harness()
+    expect(h.build.handle).not.toBe(h.p.db)
+    expect(h.build.handle.prepare('SELECT name FROM firm').get()).toEqual({ name: FIRM })
+    expect(h.build.controller.state).toBe('open')
+    expect(h.running).toEqual(new Set())
+    expect(h.log.lines).toEqual([])
+  })
+})
+
+describe('closing after the last sign-out, and opening again', () => {
+  it('signs in and out, and three seconds on the file is closed and the sign-in screen still has the firm’s name and the line', async () => {
+    const h = harness()
+    h.build.controller.start()
+    expect(await signIn(h)).toMatchObject({ ok: true, data: { signedIn: true, firmName: FIRM } })
+    expect(h.running).toEqual(new Set([KEPT, ...OTHERS]))
+    expect(h.started).toEqual([[KEPT, ...OTHERS]])
+    const out = await h.call('auth.signOut')
+    expect(out).toMatchObject({ ok: true, data: { signedIn: false, firmName: FIRM } })
+    expect(out.ok && (out.data as { practiceData?: unknown }).practiceData).toBeUndefined()
+
+    await advance(CLOSE_AFTER_MS - 1)
+    expect(h.build.controller.state).toBe('open')
+    await advance(1)
+
+    expect(h.build.controller.state).toBe('closed')
+    expect(h.build.handle.open).toBe(false)
+    expect(databaseFiles(h)).toEqual(['aeterna.db'])
+    // stopJobs kept the theme listener; the field keys are forgotten.
+    expect(h.running).toEqual(new Set([KEPT]))
+    expect(() => fieldCrypto()).toThrow()
+    const signedOut = { setupNeeded: false, signedIn: false, actor: null, firmName: FIRM, practiceData: { automaticBackup: 'on', lastAutomaticBackupAt: null } }
+    expect(await h.call('auth.status')).toMatchObject({ ok: true, data: signedOut })
+    expect(await h.call('auth.signOut')).toMatchObject({ ok: true, data: signedOut })
+    expect(await h.call('dev.firstUser')).toEqual({ ok: true, data: { username: PARTNER.username, name: PARTNER.name } })
+    expect(await h.call('appearance.get')).toMatchObject({ ok: true, data: { mode: expect.any(String) } })
+    expect(h.build.controller.state).toBe('closed')
+    expect(databaseFiles(h)).toEqual(['aeterna.db'])
+    expect(lines(h, 'opened with nobody signed in')).toEqual([])
+    expect(h.unaudited).toEqual([])
+  })
+
+  it('opens for a wrong password, counts it and closes again; the right one reads a client made before and a value sealed before', async () => {
+    const h = harness()
+    const sealed = encryptField('Made-up reference 0001', 'tests.autoClose')
+    await closedAtStart(h)
+    expect(h.started).toEqual([])
+
+    expect(await signIn(h, 'not the password')).toMatchObject({ ok: false, error: { code: 'invalid' } })
+    expect(h.build.controller.state).toBe('open')
+    expect(h.running).toEqual(new Set())
+    await advance(CLOSE_AFTER_MS)
+    expect(h.build.controller.state).toBe('closed')
+    expect(databaseFiles(h)).toEqual(['aeterna.db'])
+
+    expect(await signIn(h)).toMatchObject({ ok: true, data: { signedIn: true, firmName: FIRM } })
+    expect(h.build.controller.state).toBe('open')
+    expect(h.running).toEqual(new Set([KEPT, ...OTHERS]))
+    const page = await h.call('clients.list', {})
+    if (!page.ok) throw new Error(page.error.message)
+    expect((page.data as { rows: Array<{ name: string }> }).rows.map((r) => r.name)).toContain('Made Up Trading Ltd')
+    expect(h.build.handle.prepare("SELECT count(*) AS n FROM sign_in_events WHERE outcome = 'wrong_password'").get()).toEqual({ n: 1 })
+    expect(decryptField(sealed, 'tests.autoClose')).toBe('Made-up reference 0001')
+    expect(lines(h, 'opened with nobody signed in')).toEqual([])
+  })
+
+  it('opens again with the folder’s journal: WAL on a local folder, DELETE on a network root', async () => {
+    for (const network of [false, true]) {
+      const h = harness({ network })
+      await closedAtStart(h)
+      expect(await signIn(h)).toMatchObject({ ok: true })
+      expect(h.build.handle.pragma('journal_mode', { simple: true })).toBe(network ? 'delete' : 'wal')
+      h.build.controller.quit()
+    }
+  })
+
+  it('refuses a call that needs a sign-in without opening, and opens nothing once quitting', async () => {
+    const h = harness()
+    await closedAtStart(h)
+    expect(await h.call('clients.list', {})).toEqual({ ok: false, error: { code: 'unauthenticated', message: 'Sign in to carry on.' } })
+    h.build.controller.quit()
+    expect(await signIn(h)).toEqual({ ok: false, error: { code: 'unavailable', message: OPENING_MESSAGES.quitting } })
+    expect(h.build.controller.state).toBe('closed')
+    expect(databaseFiles(h)).toEqual(['aeterna.db'])
+  })
+})
+
+describe('the automatic backup while closed', () => {
+  it('makes the backup with today’s daily step, closes again, and the line then gives its time', async () => {
+    const h = harness()
+    await closedAtStart(h)
+    expect(await practiceData(h)).toEqual({ automaticBackup: 'on', lastAutomaticBackupAt: null })
+
+    // None has been made, so one is due: the first look opens the file for it.
+    await advance(BACKUP_CHECK_FIRST_MS)
+    expect(h.build.controller.state).toBe('open')
+    await until(() => lines(h, 'The automatic backup was made').length > 0, 'the automatic backup')
+    const made = h.build.handle.prepare("SELECT created_at, file_path FROM backups WHERE kind = 'automatic'").all() as Array<{ created_at: string; file_path: string }>
+    expect(made).toHaveLength(1)
+    expect(readdirSync(dirname(made[0]!.file_path))).toContain(made[0]!.file_path.slice(dirname(made[0]!.file_path).length + 1))
+    expect(h.platform.notices).toEqual([])
+
+    await advance(CLOSE_AFTER_MS)
+    expect(h.build.controller.state).toBe('closed')
+    expect(databaseFiles(h)).toEqual(['aeterna.db'])
+    expect(await practiceData(h)).toEqual({ automaticBackup: 'on', lastAutomaticBackupAt: made[0]!.created_at })
+    expect(lines(h, 'opened with nobody signed in')).toEqual([])
+  })
+
+  it('shows the desktop notice when the data can’t be opened for it, and the line turns to a warning over a day late', async () => {
+    const h = harness()
+    await closedAtStart(h)
+    const keyFile = readFileSync(h.p.paths.keyFile)
+    writeFileSync(h.p.paths.keyFile, 'not a key file')
+
+    await advance(BACKUP_CHECK_FIRST_MS)
+    const notice = { title: BACKUP_FAILED_TITLE, body: `${OPENING_MESSAGES.key} It is tried again in an hour.` }
+    expect(h.platform.notices).toEqual([notice])
+    expect(await practiceData(h)).toEqual({ automaticBackup: 'on', lastAutomaticBackupAt: null })
+
+    await advance(BACKUP_OVERDUE_AFTER_MS)
+    expect(h.platform.notices).toEqual(Array(BACKUP_OVERDUE_AFTER_MS / BACKUP_OPENING_GAP_MS + 1).fill(notice))
+    expect(await practiceData(h)).toEqual({ automaticBackup: 'overdue', lastAutomaticBackupAt: null })
+    expect(h.build.controller.state).toBe('closed')
+
+    writeFileSync(h.p.paths.keyFile, keyFile)
+    expect(await signIn(h)).toMatchObject({ ok: true, data: { signedIn: true } })
+  })
+
+  it('with automatic backups off says so, and opens nothing for them in a day', async () => {
+    const h = harness()
+    setSetting(h.p.db, 'backup', 'automatic', false)
+    await closedAtStart(h)
+    expect(await practiceData(h)).toEqual({ automaticBackup: 'off', lastAutomaticBackupAt: null })
+    await advance(DAY_MS)
+    expect(h.build.controller.state).toBe('closed')
+    expect(lines(h, 'is open again')).toEqual([])
+    expect(h.platform.notices).toEqual([])
+  })
+})
+
+describe('the backup times', () => {
+  it('automaticBackupDue gives the due time the overview shows and the last automatic backup’s time; a manual one changes neither', async () => {
+    const p = practice()
+    practices.push(p)
+    const r = backupEnvironment(p.db)
+    if (!r.ok) throw new Error(r.reason)
+    const now = new Date()
+    const sink = (): void => undefined
+    expect(automaticBackupDue(p.db, now)).toEqual({ due: now, lastAutomaticAt: null })
+
+    await backUp(p.db, r.env, { kind: 'automatic', actor: AUTOMATIC_ACTOR, note: null, now: () => now, sink })
+    const { created_at: at } = p.db.prepare("SELECT created_at FROM backups WHERE kind = 'automatic'").get() as { created_at: string }
+    const after = automaticBackupDue(p.db, now)
+    expect(after.lastAutomaticAt).toBe(at)
+    expect(after.due?.toISOString()).toBe(backupOverview(p.db, PARTNER, r.env, now).nextDue)
+    expect(after.due!.getTime()).toBeGreaterThan(now.getTime())
+
+    await backUp(p.db, r.env, { kind: 'manual', actor: PARTNER, note: null, now: () => new Date(now.getTime() + 60_000), sink })
+    expect(automaticBackupDue(p.db, now)).toEqual(after)
+
+    setSetting(p.db, 'backup', 'automatic', false)
+    expect(automaticBackupDue(p.db, now)).toEqual({ due: null, lastAutomaticAt: at })
+  })
+
+  it('judges the line when it answers: off, on until the due time is a day past, then overdue', () => {
+    const due = new Date('2026-11-16T12:30:00.000Z')
+    const last = '2026-11-15T12:30:05.000Z'
+    expect(practiceDataAt({ due: null, lastAutomaticAt: last }, due)).toEqual({ automaticBackup: 'off', lastAutomaticBackupAt: last })
+    expect(practiceDataAt({ due: due.getTime(), lastAutomaticAt: last }, new Date(due.getTime() + DAY_MS))).toEqual({ automaticBackup: 'on', lastAutomaticBackupAt: last })
+    expect(practiceDataAt({ due: due.getTime(), lastAutomaticAt: null }, new Date(due.getTime() + DAY_MS + 1))).toEqual({ automaticBackup: 'overdue', lastAutomaticBackupAt: null })
+  })
+})
+
+// ── Nothing imports it yet ───────────────────────────────────────────────────
+
+const MODULE = 'src/main/startup/auto-close'
+
+/** Every .ts and .tsx file under a folder of the repository, as a path from its root with forward slashes. */
+function sources(dir: string): string[] {
+  return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
+    const path = `${dir}/${e.name}`
+    if (e.isDirectory()) return sources(path)
+    return /\.tsx?$/.test(e.name) && !e.name.endsWith('.d.ts') ? [path] : []
+  })
+}
+
+/** The module a specifier names, as a path from the repository's root without its extension; null for a package. */
+function moduleOf(fromFile: string, specifier: string): string | null {
+  const aliases: ReadonlyArray<readonly [string, string]> = [
+    ['@main/', 'src/main/'],
+    ['@shared/', 'src/shared/'],
+    ['@renderer/', 'src/renderer/src/']
+  ]
+  const alias = aliases.find(([prefix]) => specifier.startsWith(prefix))
+  let path: string
+  if (alias) path = alias[1] + specifier.slice(alias[0].length)
+  else if (specifier.startsWith('.')) path = relative(ROOT, resolve(ROOT, dirname(fromFile), specifier)).split(sep).join('/')
+  else return null
+  return path.replace(/\.(?:[cm]?[jt]sx?)$/, '')
+}
+
+describe('who uses it', () => {
+  it('is imported by nothing in src yet', () => {
+    const files = sources('src')
+    expect(files).toContain(`${MODULE}.ts`)
+    expect(moduleOf('src/main/index.ts', './startup/auto-close')).toBe(MODULE)
+    const importers = files.filter((file) =>
+      ts
+        .preProcessFile(readFileSync(join(ROOT, file), 'utf8'), true, true)
+        .importedFiles.some((f) => moduleOf(file, f.fileName) === MODULE)
+    )
+    expect(importers).toEqual([])
+  })
+})
