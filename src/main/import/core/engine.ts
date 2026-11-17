@@ -449,6 +449,12 @@ export function commitImport(db: Db, actor: Actor, sourceSystem: string, intents
       if (o.table === 'clients') return ids.get(`clients:${o.key}`) ?? null
       return o.clientKey ? (ids.get(`clients:${o.clientKey}`) ?? null) : null
     }
+    /** A child row written (a service, a register row) puts its client among those whose deadlines are worked out again (C6.17). */
+    const touchOwner = (o: PlannedOp, written: Row): void => {
+      if (o.table === 'clients') return
+      const id = clientIdOf(o) ?? (typeof written.client_id === 'number' ? written.client_id : null)
+      if (id !== null) clientIds.add(id)
+    }
     const flagReferences = (o: PlannedOp, id: number, written: ReadonlySet<string> | null): void => {
       const clientId = clientIdOf(o)
       if (!o.references?.length || clientId === null) return
@@ -478,7 +484,9 @@ export function commitImport(db: Db, actor: Actor, sourceSystem: string, intents
         const c = Object.keys(rec)
         const id = Number(db.prepare(`INSERT INTO ${q(o.table)} (${c.map(q).join(', ')}) VALUES (${c.map(() => '?').join(', ')})`).run(...c.map((k) => rec[k])).lastInsertRowid)
         ids.set(`${o.table}:${o.key}`, id)
-        journal.run(batchId, o.table, id, o.key, 'insert', null, JSON.stringify(rowById(o.table, id)), created, prev, at)
+        const inserted = rowById(o.table, id)
+        journal.run(batchId, o.table, id, o.key, 'insert', null, JSON.stringify(inserted), created, prev, at)
+        touchOwner(o, inserted)
         link.run(sourceSystem, o.table, o.key, id, snapshotOf(o.snapshot), batchId, batchId, at, at)
         totals.insert += 1
         t.insert += 1
@@ -495,6 +503,7 @@ export function commitImport(db: Db, actor: Actor, sourceSystem: string, intents
         db.prepare(`UPDATE ${q(o.table)} SET ${c.map((k) => `${q(k)} = ?`).join(', ')} WHERE id = ?`).run(...c.map((k) => rec[k]), o.entityId)
         const after = rowById(o.table, o.entityId!)
         journal.run(batchId, o.table, o.entityId, o.key, 'update', JSON.stringify(before), JSON.stringify(after), created, prev, at)
+        touchOwner(o, after)
         link.run(sourceSystem, o.table, o.key, o.entityId, snapshotOf(o.snapshot), batchId, batchId, at, at)
         totals.update += 1
         t.update += 1
