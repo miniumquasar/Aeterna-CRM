@@ -262,12 +262,33 @@ function storedDocumentsBytes(store: string): number {
   return value
 }
 
+/** When the next automatic backup is due, and when the last one was made. */
+export interface AutomaticBackupDue {
+  /** When the next automatic backup is due (possibly already), or null while automatic backups are off: the time the overview shows. */
+  due: Date | null
+  /** When the last automatic backup was made (ISO 8601 UTC), or null before the first. */
+  lastAutomaticAt: string | null
+}
+
+/**
+ * The automatic backup's due time, as the overview shows it, and the last
+ * automatic backup's time. Read on the open database just before it closes
+ * after the last sign-out (07 §53.6 step 1), for the backup check and the
+ * sign-in screen's line (§53.9, §53.10).
+ */
+export function automaticBackupDue(db: Db, now: Date): AutomaticBackupDue {
+  const lastAutomatic = lastOf(db, 'automatic')
+  return {
+    due: nextDue(readBackupSettings(db), lastAutomatic ? new Date(lastAutomatic.created_at) : null, now),
+    lastAutomaticAt: lastAutomatic?.created_at ?? null
+  }
+}
+
 export function backupOverview(db: Db, actor: Actor, env: BackupEnvironment, now: Date): BackupOverview {
   const settings = readBackupSettings(db)
   const where = currentStore(db, env)
   const last = lastOf(db, null)
-  const lastAutomatic = lastOf(db, 'automatic')
-  const due = nextDue(settings, lastAutomatic ? new Date(lastAutomatic.created_at) : null, now)
+  const { due } = automaticBackupDue(db, now)
   const tested = db.prepare(`${SELECT_ROWS} WHERE b.tested_at IS NOT NULL ORDER BY b.tested_at DESC LIMIT 1`).get() as BackupRow | undefined
   const testResult = tested ? testOf(tested) : null
   const totals = db.prepare('SELECT count(*) AS n, coalesce(sum(bytes), 0) AS bytes FROM backups').get() as { n: number; bytes: number }

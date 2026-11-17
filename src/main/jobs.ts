@@ -12,7 +12,9 @@
  * Each run of an interval job holds the database under the job's name
  * (07 §53.11), so closing it waits until the run has finished. A stop can keep
  * named jobs running (§53.6 keeps `appearance.osTheme`); the next start leaves
- * them alone and starts the rest.
+ * them alone and starts the rest. A start can name the only jobs it starts
+ * (§53.9: a start-up that closes the data before anyone signs in starts the
+ * theme listener alone); the next start without names starts the rest.
  */
 import type { Db } from './db/connection'
 import { heldWhile } from './db/gate'
@@ -84,10 +86,15 @@ export function intervalJob(
   }
 }
 
-export function startJobs(ctx: JobContext): string[] {
+/**
+ * Starts the registered jobs that aren't running, or with `only` just the
+ * named ones among them, and returns the names of those it started.
+ */
+export function startJobs(ctx: JobContext, only?: Iterable<string>): string[] {
+  const named = only === undefined ? null : new Set(only)
   const started: string[] = []
   for (const job of jobs.values()) {
-    if (running.has(job.name)) continue
+    if (running.has(job.name) || (named && !named.has(job.name))) continue
     try {
       const stop = job.start({ ...ctx, log: ctx.log.child(job.name) })
       running.set(job.name, stop ?? (() => undefined))

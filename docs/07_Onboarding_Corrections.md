@@ -2873,12 +2873,12 @@ One quiet line is added under the form while the data is closed (*proposed* copy
 
 | State | Line | Tone |
 |---|---|---|
-| Closed | "The practice's data is closed on this PC. It opens when someone signs in. Last automatic backup: 14/11/2026 at 12:30." | Information |
+| Closed | "The practice's data is closed on this PC. It opens when someone signs in. Last automatic backup: 14 Nov 2026, 12:30." (the last sentence only once one has been made) | Information |
 | Closed, automatic backups off | "The practice's data is closed on this PC. It opens when someone signs in." | Information |
-| Closed, the automatic backup over a day late | "The automatic backup is overdue: the last one was made on 12/11/2026. Sign in and look at Settings → Backups." | Warning |
+| Closed, the automatic backup over a day late | "The automatic backup is overdue: the last one was made on 12 Nov 2026. Sign in and look at Settings → Backups." ("none has been made yet" before the first) | Warning |
 | Open (the three seconds after a sign-out, or `keep-open`) | No line: the screen is today's | — |
 
-No padlock and no "locked" until stage 2. `AuthStatus` gains one optional field for the line (`practiceData`, *proposed*); without it the screen renders exactly as today.
+No padlock and no "locked" until stage 2. `AuthStatus` gains one optional field for the line, `practiceData: { automaticBackup: 'on' | 'off' | 'overdue', lastAutomaticBackupAt }` (*current* since P9.30, `src/shared/contracts/auth.ts`; nothing sends it until P9.31): the main process judges "over a day late" when it answers, and the screen only words what it is given. Without it the screen renders exactly as today. Dates follow the app's style (`03_UI_Spec.md`, *Dates*).
 
 ### 53.11 How nothing that works today breaks
 

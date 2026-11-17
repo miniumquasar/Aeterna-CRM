@@ -39,6 +39,13 @@ export function signInFailureNote(outcome: SignInOutcome, detail: string | null)
   return rest === '' ? null : rest
 }
 
+/**
+ * The sentence for the practice's data while it is closed on this PC after
+ * the last sign-out (07 §53.10, "closed" by OD-94): the sign-in screen's line
+ * starts with it, and the main process's DatabaseClosedError says it.
+ */
+export const PRACTICE_DATA_CLOSED = 'The practice’s data is closed on this PC. It opens when someone signs in.'
+
 // ── Firm details ────────────────────────────────────────────────────────────
 
 export interface FirmDetails {

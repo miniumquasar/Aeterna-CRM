@@ -24,6 +24,7 @@
  *    released keeps the database open, which is today's behaviour.
  */
 import Database from 'better-sqlite3-multiple-ciphers'
+import { PRACTICE_DATA_CLOSED } from '@shared/domain/auth'
 import { PlainError } from '../app/plain-error'
 import type { Db } from './connection'
 
@@ -32,7 +33,7 @@ export class DatabaseClosedError extends PlainError {
   readonly member: string
 
   constructor(member: string) {
-    super('The practice’s data is closed on this PC. It opens when someone signs in.')
+    super(PRACTICE_DATA_CLOSED)
     this.name = 'DatabaseClosedError'
     this.member = member
   }

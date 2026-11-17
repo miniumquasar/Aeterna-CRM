@@ -6,14 +6,19 @@
  * to be; the code from their authenticator app when their second factor is
  * on (useSecondFactorSignIn sends it); choosing their own password in place
  * of a temporary one; and joining the practice with an invitation code.
+ * While the practice's data is closed after the last sign-out, one quiet line
+ * under the form says so, worded from `status.practiceData` (07 §53.10).
  * Owned by the auth domain.
  */
 import { useRef, useState } from 'react'
-import { ArrowLeft, CircleAlert, Clock3, KeyRound, LockKeyhole, LogIn, MailOpen, ShieldOff, Smartphone, UserX } from 'lucide-react'
-import { idleLabel, TOTP_DIGITS, type AuthStatus, type PasswordChangeNeeded, type SecondFactorNeeded } from '@shared/contracts/auth'
+import { ArrowLeft, CircleAlert, Clock3, Info, KeyRound, LockKeyhole, LogIn, MailOpen, ShieldOff, Smartphone, TriangleAlert, UserX } from 'lucide-react'
+import { idleLabel, PRACTICE_DATA_CLOSED, TOTP_DIGITS, type AuthStatus, type PasswordChangeNeeded, type PracticeDataStatus, type SecondFactorNeeded } from '@shared/contracts/auth'
+import { formatInstant } from '@shared/domain/dates'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassButton, TextInput } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { cx } from '@renderer/lib/cx'
+import { formatDateTime } from '@renderer/lib/format'
 import { useSecondFactorSignIn } from '@renderer/screens/security/useTotpSetup'
 import { lastUsername, rememberUsername, setSignOutNotice, useSignOutNotice, type SignOutNotice } from '@renderer/stores/session'
 import { AuthCard, AuthLayout, AuthNotice } from './AuthLayout'
@@ -33,6 +38,7 @@ export function SignInScreen({ status }: { status: AuthStatus }): JSX.Element {
       {mode.kind === 'signIn' && (
         <SignInCard
           firmName={status.firmName}
+          practiceData={status.practiceData}
           onPasswordChange={(person, currentPassword) => setMode({ kind: 'newPassword', person, currentPassword })}
           onSecondFactor={(person, password) => setMode({ kind: 'secondFactor', person, password })}
           onInvite={() => setMode({ kind: 'invite' })}
@@ -62,6 +68,23 @@ function noticeFor(notice: SignOutNotice): { icon: typeof Clock3; tone: 'info' |
   }
 }
 
+/** The line while the practice's data is closed (07 §53.10), worded from what the main process sent: information, or a warning once the automatic backup is over a day late. */
+function practiceDataLine(data: PracticeDataStatus): { icon: typeof Clock3; tone: 'info' | 'warning'; text: string } {
+  const last = data.lastAutomaticBackupAt
+  if (data.automaticBackup === 'overdue') {
+    return {
+      icon: TriangleAlert,
+      tone: 'warning',
+      text: `The automatic backup is overdue: ${last ? `the last one was made on ${formatInstant(last, { time: false })}` : 'none has been made yet'}. Sign in and look at Settings → Backups.`
+    }
+  }
+  return {
+    icon: Info,
+    tone: 'info',
+    text: data.automaticBackup === 'on' && last ? `${PRACTICE_DATA_CLOSED} Last automatic backup: ${formatDateTime(last)}.` : PRACTICE_DATA_CLOSED
+  }
+}
+
 interface Problem {
   code: string
   message: string
@@ -70,11 +93,14 @@ interface Problem {
 
 function SignInCard({
   firmName,
+  practiceData,
   onPasswordChange,
   onSecondFactor,
   onInvite
 }: {
   firmName: string | null
+  /** Only while the practice's data is closed; without it the card is today's. */
+  practiceData?: PracticeDataStatus
   onPasswordChange: (person: PasswordChangeNeeded, currentPassword: string) => void
   onSecondFactor: (person: SecondFactorNeeded, password: string) => void
   onInvite: () => void
@@ -126,6 +152,7 @@ function SignInCard({
 
   const blocked = problem && (problem.code === 'locked' || problem.code === 'forbidden')
   const shownNotice = notice && !problem ? noticeFor(notice) : null
+  const dataLine = practiceData ? practiceDataLine(practiceData) : null
 
   return (
     <AuthCard
@@ -205,6 +232,16 @@ function SignInCard({
           Sign in
         </GlassButton>
       </form>
+      {dataLine && (
+        <p
+          role="note"
+          data-testid="sign-in-practice-data"
+          className={cx('mt-4 flex items-start gap-2 rounded-xl px-3 py-2.5 text-[13px] leading-5', dataLine.tone === 'warning' ? 'border border-warning/25 bg-warning-soft text-fg' : 'bg-fg/[0.04] text-fg-muted')}
+        >
+          <dataLine.icon size={16} aria-hidden className={cx('mt-0.5 shrink-0', dataLine.tone === 'warning' ? 'text-warning' : 'text-info')} />
+          <span>{dataLine.text}</span>
+        </p>
+      )}
     </AuthCard>
   )
 }
