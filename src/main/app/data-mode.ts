@@ -114,8 +114,9 @@ function newerVersionMessage(appVersion: unknown): string {
 
 /**
  * This PC's way. `rootKind` is the data root's (`dataRootKind`); `packaged`
- * is `app.isPackaged`, true in an installed copy, which ignores
- * AETERNA_DATA_MODE. Reads at most the one file; writes nothing.
+ * is true in an installed copy (installedCopy), which ignores
+ * AETERNA_DATA_MODE, and false when run from source. Reads at most the one
+ * file; writes nothing.
  */
 export function readDataMode(
   pcFolder: string,

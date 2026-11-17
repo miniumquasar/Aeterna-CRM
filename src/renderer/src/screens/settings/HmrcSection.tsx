@@ -14,7 +14,8 @@
  * shadow hook's; the section adds none. Owned by the integrations domain.
  *
  * Whether this copy runs from source is the main process's answer (the
- * settings' `development`, from `app.isPackaged`), the same one that decides
+ * settings' `development`, false in an installed copy (installedCopy) and
+ * true when run from source), the same one that decides
  * whether the `hmrcSandbox.*` channels exist, so a built copy run from source
  * (`npm run smoke`) shows the tools and an installed one doesn't. Until the
  * settings are read the tools are hidden and call nothing. The partner and
