@@ -9,7 +9,7 @@
  * and naming HMRC when HMRC's record now holds an imported deadline.
  */
 import { describe, expect, it } from 'vitest'
-import { commitImport, FingerprintMismatchError, planImport, UndoBlockedError, undoImport } from '@main/import/core/engine'
+import { commitImport, defaultValue, FingerprintMismatchError, planImport, UndoBlockedError, undoImport } from '@main/import/core/engine'
 import type { RowIntent } from '@main/import/core/project'
 import { SEALED } from '@main/records/clients'
 import { decryptField } from '@main/security/field-crypto'
@@ -159,6 +159,71 @@ describe('three-way merge on re-import', () => {
     expect(contact.set.is_primary).toBe(0)
     commitImport(db, partner, SYS, intents(), plan.fingerprint, META, NOW)
     expect(count(db, 'client_contacts', 'client_id = ? AND is_primary = 1', a)).toBe(1)
+  })
+})
+
+/**
+ * C6.13 (P7.13a): a column added to the schema after a row's last import is
+ * missing from its link snapshot; its schema default stands in for the base.
+ */
+describe('a column the last import did not have', () => {
+  /** Drops a column from the services row's link snapshot, as if the column was added after the import. */
+  const forget = (db: ReturnType<typeof freshDb>['db'], col: string): void => {
+    const row = db.prepare("SELECT snapshot_json FROM import_links WHERE entity_table = 'client_services' AND external_key = 'C0001:svc:vat'").get() as { snapshot_json: string }
+    const snap = JSON.parse(row.snapshot_json) as Record<string, unknown>
+    delete snap[col]
+    db.prepare("UPDATE import_links SET snapshot_json = ? WHERE entity_table = 'client_services' AND external_key = 'C0001:svc:vat'").run(JSON.stringify(snap))
+  }
+  const svcOp = (db: ReturnType<typeof freshDb>['db'], vatActive: number) => planImport(db, SYS, intents({ vatActive })).ops.find((o) => o.table === 'client_services')!
+
+  it('reads a schema default as a value, and an expression or NULL as none', () => {
+    expect(defaultValue('0')).toBe(0)
+    expect(defaultValue('-1.5')).toBe(-1.5)
+    expect(defaultValue("'annual'")).toBe('annual')
+    expect(defaultValue("'it''s'")).toBe("it's")
+    expect(defaultValue('NULL')).toBeNull()
+    expect(defaultValue("(datetime('now'))")).toBeNull()
+    expect(defaultValue('CURRENT_TIMESTAMP')).toBeNull()
+    expect(defaultValue(null)).toBeNull()
+  })
+
+  it('takes the workbook’s value when the row still holds the default and was not changed since its import', () => {
+    const { db } = freshDb()
+    commit(db, intents({ vatActive: 1 }))
+    forget(db, 'active')
+    const op = svcOp(db, 0)
+    expect(op.action).toBe('update')
+    expect(op.set).toEqual({ active: 0 })
+    expect(op.conflicts).toEqual([])
+  })
+
+  it('keeps the value here, under Kept as is, when someone changed the row since its import', () => {
+    const { db } = freshDb()
+    commit(db, intents({ vatActive: 1 }))
+    forget(db, 'active')
+    db.prepare("UPDATE client_services SET frequency = 'monthly', updated_at = '2026-10-21T09:00:00.000Z' WHERE service = 'vat'").run()
+    const op = svcOp(db, 0)
+    expect(op.set).toEqual({})
+    // The frequency edit here is kept quietly (the workbook didn't change it); the new column is listed.
+    expect(op.conflicts).toEqual([{ column: 'active', crm: 1, source: 0 }])
+  })
+
+  it('does not count the app’s own bookkeeping columns as a change', () => {
+    const { db } = freshDb()
+    commit(db, intents({ vatActive: 1 }))
+    forget(db, 'active')
+    db.prepare("UPDATE client_services SET updated_at = '2026-10-21T09:00:00.000Z' WHERE service = 'vat'").run()
+    expect(svcOp(db, 0).set).toEqual({ active: 0 })
+  })
+
+  it('keeps a value here that is not the default: a conflict when the workbook differs, nothing when the workbook gives the default', () => {
+    const { db } = freshDb()
+    commit(db, intents({ vatActive: 1 }))
+    forget(db, 'active')
+    db.prepare("UPDATE client_services SET active = 0 WHERE service = 'vat'").run()
+    const same = svcOp(db, 1)
+    expect(same.set).toEqual({})
+    expect(same.conflicts).toEqual([])
   })
 })
 

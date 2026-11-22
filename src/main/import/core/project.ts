@@ -11,7 +11,7 @@
  */
 import { SERVICE_KINDS, VAT_SCHEMES, type VatScheme, type VatStagger } from '@shared/contracts/clients'
 import type { ImportDueDateStat } from '@shared/contracts/import'
-import { addDays, addMonths, compareDates, formatCivilDate, type CivilDate } from '@shared/domain/dates'
+import { addDays, addMonths, compareDates, daysBetween, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'
 import { DEADLINE_KIND_INFO, accountsDue, cisReturnDue, confirmationStatementDue, ct600Due, ctPaymentDue, deadlineOccurrences, p11dDue, payrollYearEndDue, selfAssessmentDue, vatReturnDue, type DeadlineFacts, type DeadlineKind } from '@shared/domain/deadlines'
 import type { ReferenceResult } from '@shared/domain/references'
@@ -202,6 +202,12 @@ function peopleMatcher(people: readonly ProjectPerson[]): (name: string | null) 
   }
 }
 
+/**
+ * Open imported rows due more than this many days before the import day come in
+ * as history (`historic = 1`), not as overdue work (OD-41: N = 90; C6.13).
+ */
+export const HISTORY_AFTER_DAYS = 90
+
 export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projection {
   const intents: RowIntent[] = []
   const findings: CanonicalIssue[] = []
@@ -237,7 +243,11 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
     else if (basisKind === 'source') s.sourceOnly += 1
     else s.none += 1
     stats.set(p.kind, s)
-    if (basisKind === 'source_differs_from_rule' && RULE_AUTHORITATIVE.has(p.kind) && !p.archived && live.get(p.clientKey)) {
+    const dueDate = src ?? rule
+    // An open period due more than HISTORY_AFTER_DAYS before the import day comes in as
+    // history too (OD-41, C6.13; DC-6): old open rows are not overdue work.
+    const archived = p.archived || (p.status === 'open' && dueDate !== null && daysBetween(dueDate, opts.today) > HISTORY_AFTER_DAYS)
+    if (basisKind === 'source_differs_from_rule' && RULE_AUTHORITATIVE.has(p.kind) && !archived && live.get(p.clientKey)) {
       findings.push({
         key: `due_rule:${p.key}`,
         source: p.source,
@@ -254,8 +264,7 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
       })
     }
     // An archived, open period comes in as history (OD-21 (b)): open, outcome unknown, hidden from the worklist.
-    if (p.archived && p.status === 'open') historic += 1
-    const dueDate = src ?? rule
+    if (archived && p.status === 'open') historic += 1
     if (!dueDate) {
       findings.push({ key: `no_due:${p.key}`, source: p.source, clientKey: p.clientKey, severity: 'warning', kind: 'missing_input', entity: 'deadline', field: 'DUE_DATE', title: `${DEADLINE_KIND_INFO[p.kind].label} for the period ending ${formatCivilDate(p.periodEnd)} has no due date and no rule to work one out, so it was not imported`, detail: 'Add the due date in the workbook.', status: 'open', resolvedAt: null, waivedReason: null })
       continue
@@ -269,13 +278,13 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
           : basisKind === 'source_differs_from_rule'
             ? `Recorded in ${where}; the statutory rule would give ${formatCivilDate(rule)}.`
             : `Recorded in ${where}; no rule applies.`
-    resolved.push({ ...p, dueDate, basis })
+    resolved.push({ ...p, archived, dueDate, basis })
   }
   if (historic) {
     excluded.push({
       what: 'Historic periods',
       count: historic,
-      reason: 'Imported as history on each client’s file, hidden from the worklist: register rows the workbook’s calendar no longer lists as live work, with no filing date, so they don’t show as overdue.',
+      reason: `Imported as history on each client’s file, hidden from the worklist: register rows the workbook’s calendar no longer lists as live work, and open rows due more than ${HISTORY_AFTER_DAYS} days before the import, with no filing date, so they don’t show as overdue.`,
       later: 'Each client’s file, under Historic periods: open one as live work there if it still needs doing'
     })
   }
