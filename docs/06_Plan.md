@@ -628,7 +628,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `test(app): give the real-disk sync-folder probe the platform it runs on`
   - Note: The real-disk probe now takes process.platform, so Windows paths are split with Windows rules. Gates on d844dd2: npm run gate (typecheck, lint, related tests) passes; the Windows job is checked in the next Build run (P1.5).
 
-- [ ] P1.5m Let the tamper check see that an installed copy started, wherever it keeps its data
+- [x] P1.5m Let the tamper check see that an installed copy started, wherever it keeps its data — c9d6310
   - Why: R-01; GAP-TRD-21. Pass 242 (run 45021790450): every test passes on `windows-latest`, but *Check the packaged app refuses an edited archive* fails its control. The untouched app started, and its log shows all nine steps, but an installed copy ignores AETERNA_DATA_DIR (1e3fcac). So its start-up log never appears in the scratch folder the check watches.
   - Files: `scripts/release/asar-tamper-check.mjs`, `tests/main/release/packaging.test.ts`
   - Depends on: P1.5l
@@ -637,6 +637,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
   - Branch: `ci/windows-tests`
   - Commit: `ci(release): let the tamper check see an installed copy start from its own output`
+  - Note: The check now counts the app as started when its scratch log appears or it prints one of its own start-up steps, via the exported codeRan, which a new packaging test covers. AETERNA_DATA_DIR is still set for unpackaged runs. Gates on c9d6310: npm run gate (typecheck, lint, related tests) passes; the Windows job is checked in the next Build run (P1.5).
 
 - [ ] P1.5 Get one green CI run and record it
   - Why: R-01; GAP-TRD-21; PRD GAP-12
