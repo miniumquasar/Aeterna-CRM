@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/screens-from-pass-40`, from the integration branch at `2eef9cc`; the app's code is as at `554ead3` · **Last recorded pass:** 247, on `2f2f902` (the full check of `fix/import-read-once`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/screens-from-pass-40`, from the integration branch at `2eef9cc`; the app's code is as at `b4e9567` · **Last recorded pass:** 247, on `2f2f902` (the full check of `fix/import-read-once`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 29 of 221 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 30 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 54 of 112 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **675 of 1040 done** |
+| **All** | | **676 of 1040 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -224,7 +224,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing but P1.16d (the owner's wording) and P1.16f (OD-59 and OD-60) | 18 (16 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (66 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (67 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (135 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -3647,7 +3647,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `fix(design): draw the dividers of a hairline list at the hairline's strength`
   - Note: glass.css gives .hairline and .hairline-strong a :where rule for a divide-* list's items, so each divider draws at the class's token and a list's own divide-line/NN or an item's own border colour still wins; 03 §2.4 says so. Gates on 554ead3: npm run gate (typecheck, lint, related tests: none for a stylesheet), npm test -- tests/renderer (554 tests) and smoke pass; a script outside the repository measured the second item's border-top-color in Home's two lists, Activity's Today's changes and the Calendar's day list at --hairline in Day (rgba(46, 26, 52, 0.08)) and Night (rgba(255, 200, 222, 0.1)). .hairline-strong is used by no list yet, so Tailwind purges its rule from the build until one is.
 
-- [ ] P3.94o Give pill tabs and segments the spec's 2 px focus gap
+- [x] P3.94o Give pill tabs and segments the spec's 2 px focus gap — b4e9567
   - Why: the alignment review (pass 40); a fix under the freeze (OD-58) that completes P3.94g, whose *Acceptance* asked for a whole ring with a 2 px gap "in the line and pill variants": pill tabs keep a 1 px gap (`src/renderer/src/components/ui/Tabs.tsx:161-162`, pinned at `tests/renderer/design/components.test.tsx:94-96`), as its commit's message says and its note and pass 38 don't. The pill strip is a `.scroll-strip` with 3 px of padding (`Tabs.tsx:139`), which holds a 2 px ring only 1 px out. `Segmented` draws the same 1 px gap on the same sunken track (`src/renderer/src/components/ui/Segmented.tsx:80`), as it did at `8a01ebf`. `03_UI_Spec.md` §7.2 (:850) and §8.1 (:938) give every focusable element a 2 px ring with a 2 px gap
   - Files: `src/renderer/src/components/ui/Tabs.tsx`, `src/renderer/src/components/ui/Segmented.tsx`, `tests/renderer/design/components.test.tsx`
   - Depends on: P3.94n, OD-58
@@ -3655,6 +3655,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/design`; `npm run smoke`, and enlarged screenshots, taken with a script that drives the built app from outside the repository (rule 2), of the first and last pill tab focused (the client edit dialog) and a focused segment (the sidebar's mode switch, `src/renderer/src/components/layout/ModeSwitch.tsx`), in Day and Night
   - Branch: `fix/screens-from-pass-40`
   - Commit: `fix(design): give pill tabs and segments the spec's 2 px focus gap`
+  - Note: Pill tab strips and the Segmented track pad by 4px (1px more a side) and their items use outline-offset-2, so a focused pill tab or segment shows the whole 2px ring with its 2px gap at either end; the components test pins both. Gates on b4e9567: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/design and smoke pass; a script outside the repository measured the first and last pill tab (client edit dialog) and segment (ModeSwitch) focused in Day and Night: 2px ring at 2px offset, inside the strip or track, enlarged shots taken.
 
 - [ ] P3.94p Give the to-fix count on Home's Data issues line whenever there is one
   - Why: the alignment review (pass 40); a fix under the freeze (OD-58), in the line P3.94f added. Its word follows `issues.needFixing` (open or in-progress errors) and its text `issues.open` (open only) (`src/renderer/src/screens/home/HomeScreen.tsx:370-377`; `src/main/records/aml/issues.ts:236-238`), so with no issue open and an error in progress it says "No open data issues." beside *Needs a look* and hides the count; 02 §11.1 (:607) gives the line the open data issues and how many need fixing. No test pins it. Home's header comment (`:5-6`) leaves the data issues out of the status lines
