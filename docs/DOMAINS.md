@@ -164,7 +164,9 @@ schema and these contracts.
 ### clients — clients, client file, registers
 - **Owns:** `src/shared/contracts/clients.ts`, `src/shared/domain/references.ts`,
   `src/shared/domain/client-status.ts`, `src/main/records/clients/**`, `src/main/ipc/clients.ts`,
-  migrations `0400`–`0499`, `src/renderer/src/screens/clients/**` (Clients list, Client file shell
+  migrations `0400`–`0499` (with `0415` `ceased_on` and `trading_ceased_on` on `clients`; the column
+  `ceased_on` is the clients domain's, set only through compliance's *Stop deadlines…* and its undo,
+  07 §36), `src/renderer/src/screens/clients/**` (Clients list, Client file shell
   and its Overview, Contacts and Registers tabs, edit dialog, quick add, paste import, the Go to…
   provider `searchProvider.ts`; `clientFileTabs.ts` is pre-wired with every domain's tab — keep the
   other domains' entries; keep the assistant's `<AssistantBriefing subject={{ kind: 'client', clientId }} />`
@@ -190,10 +192,12 @@ schema and these contracts.
 
 ### compliance — deadlines, HMRC, onboarding gaps
 - **Owns:** `src/shared/contracts/compliance.ts`, `src/shared/domain/deadlines.ts`,
-  `src/shared/domain/vat-stagger.ts`,
+  `src/shared/domain/vat-stagger.ts`, `src/shared/domain/deadline-plan.ts` (`planDeadlineChanges()`),
+  `src/shared/domain/accounting-periods.ts`, the deadline records `manual.ts` (a deadline added by
+  hand), `stop.ts` (stopping deadlines) and `periods.ts` (changing the accounting period) under
+  `src/main/records/compliance/`, the table `accounting_periods` (migration `0504`, 07 §36),
   `src/main/records/compliance/**`, `src/main/ipc/compliance.ts`, migrations `0500`–`0599`,
-  `src/renderer/src/screens/compliance/**` (Deadlines, the HMRC screen `HmrcScreen.tsx` with its
-  submissions log `HmrcTab.tsx`, Onboarding gaps, the client file's `ClientDeadlinesTab.tsx`, the Go to…
+  `src/renderer/src/screens/compliance/**` (Deadlines, Onboarding gaps, the client file's `ClientDeadlinesTab.tsx`, the Go to…
   provider `searchProvider.ts`) except `AmlScreen.tsx`, `AmlTab.tsx` and `ClientAmlTab.tsx`, which are
   the aml domain's.
 - **Must (4B, 4C, 4F):** statutory rules from period ends — accounts (9 months after year end
@@ -336,8 +340,12 @@ schema and these contracts.
 - **Port:** `project/src/main/records/{risk,forecast,practice-report,security}.ts`,
   `project/src/main/ipc/{oracle,fortress,reports}.ts`, `project/tests/records/{risk,forecast,practice-report,security}.test.ts`.
 
-### integrations — Companies House and the assistant
-- **Owns:** `src/shared/contracts/integrations.ts`, `src/main/integrations/**`, `src/main/ipc/integrations.ts`,
+### integrations — Companies House, HMRC and the assistant
+- **Owns:** `src/shared/contracts/integrations.ts`, `src/main/integrations/**` (with the HMRC
+  integration `src/main/integrations/hmrc/**`, 07 §26), `src/main/ipc/integrations.ts`,
+  `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts`, `src/shared/domain/hmrc/**`,
+  `src/renderer/src/screens/hmrc/**` (the HMRC screen and its submissions log),
+  `src/renderer/src/screens/settings/HmrcSection.tsx`, the tests under `tests/*/integrations/hmrc/`,
   migrations `1200`–`1299`, `src/renderer/src/screens/assistant/**` (with `AssistantBriefing.tsx`, which
   Forecast and the client file render), `src/renderer/src/screens/companies-house/**` (the client file's
   `ClientCompaniesHouseTab.tsx`: profile, officers, PSCs, filing history),
