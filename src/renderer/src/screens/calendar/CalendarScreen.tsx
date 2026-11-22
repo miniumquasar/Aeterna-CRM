@@ -14,7 +14,7 @@ import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, ListChecks, Tri
 import type { DeadlineRow } from '@shared/contracts/compliance'
 import type { TaskRow } from '@shared/contracts/work'
 import { addDays, daysInMonth, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { EmptyState, GlassBadge, GlassButton, GlassPanel, Kbd, LoadProblem, PageHeader, Segmented } from '@renderer/components/ui'
+import { EmptyState, GlassBadge, GlassButton, GlassPanel, Kbd, LoadProblem, Loading, PageHeader, Segmented, Skeleton } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatCount, plural } from '@renderer/lib/format'
@@ -51,6 +51,8 @@ export default function CalendarScreen({ params }: ScreenProps): JSX.Element {
   const range = rangeFor(view, focused)
   const data = useApiQuery('calendar.range', range, { placeholderData: keepPreviousData, staleTime: 30_000 })
   const items = useMemo(() => byDay(data.data), [data.data])
+  // Until this range has been read (the first read, or another month's or week's while the last one's stays as a placeholder), the days are drawn loading, not empty.
+  const reading = !data.data || data.isPlaceholderData
   const weeks = useMemo(() => (view === 'month' ? monthWeeks(month) : [weekDays(focused)]), [view, month, focused])
 
   const inView = (d: CivilDate): boolean => (view === 'month' ? monthOf(d) === month : d >= range.from && d <= range.to)
@@ -92,7 +94,7 @@ export default function CalendarScreen({ params }: ScreenProps): JSX.Element {
   }
 
   const title = view === 'month' ? monthName(month) : `Week of ${longDay(range.from)}`
-  const summary = !data.data
+  const summary = reading
     ? 'Reading the deadlines and tasks…'
     : deadlineCount + taskCount === 0
       ? `Nothing open falls due this ${view}.`
@@ -143,7 +145,7 @@ export default function CalendarScreen({ params }: ScreenProps): JSX.Element {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[46rem] table-fixed border-separate border-spacing-1" aria-label={`${view === 'month' ? 'Deadlines and tasks in' : 'Deadlines and tasks for the'} ${title}`} aria-busy={data.isPlaceholderData}>
+              <table className="w-full min-w-[46rem] table-fixed border-separate border-spacing-1" aria-label={`${view === 'month' ? 'Deadlines and tasks in' : 'Deadlines and tasks for the'} ${title}`} aria-busy={reading}>
                 <thead>
                   <tr>
                     {WEEKDAYS.map((d) => (
@@ -158,7 +160,7 @@ export default function CalendarScreen({ params }: ScreenProps): JSX.Element {
                     <tr key={w}>
                       {week.map((date, i) => {
                         if (!date) return <td key={i} className={cx('rounded-xl bg-fg/[0.02]', view === 'week' ? 'h-64' : 'h-28')} />
-                        const day = items.get(date)
+                        const day = reading ? undefined : items.get(date)
                         const list: Array<{ key: string; text: string; late: boolean; kind: 'deadline' | 'task' }> = [
                           ...(day?.deadlines ?? []).map((d) => ({ key: `d${d.id}`, text: `${d.client.name}: ${d.kindLabel}`, late: d.daysLeft < 0, kind: 'deadline' as const })),
                           ...(day?.tasks ?? []).map((t) => ({ key: `t${t.id}`, text: t.title, late: (t.daysLeft ?? 0) < 0, kind: 'task' as const }))
@@ -185,14 +187,16 @@ export default function CalendarScreen({ params }: ScreenProps): JSX.Element {
                               onKeyDown={(e) => onKey(e, date)}
                               className={cx(
                                 'flex h-full w-full flex-col items-stretch gap-1 rounded-xl border p-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
-                                isChosen ? 'border-accent/45 bg-accent-soft' : list.length ? 'border-line/25 bg-fg/[0.03] hover:border-line/50' : 'border-line/10 bg-fg/[0.015] hover:border-line/30'
+                                isChosen ? 'border-accent/45 bg-accent-soft' : reading ? 'border-line/10 bg-fg/[0.015]' : list.length ? 'border-line/25 bg-fg/[0.03] hover:border-line/50' : 'border-line/10 bg-fg/[0.015] hover:border-line/30'
                               )}
                               data-testid={`calendar-day-${date}`}
+                              data-loading={reading || undefined}
                             >
                               <span className="flex items-center justify-between">
                                 <span className={cx('flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums', isToday ? 'bg-accent font-semibold text-accent-fg' : 'text-fg-muted')}>{Number(date.slice(8, 10))}</span>
                                 {late && <TriangleAlert size={12} className="text-danger" aria-hidden />}
                               </span>
+                              {reading && <Skeleton lines={2} width="55%" height={8} className="mt-1" />}
                               {list.slice(0, perCell).map((x) => (
                                 <span key={x.key} className={cx('flex items-center gap-1 truncate text-[11px] leading-snug', x.late ? 'text-danger' : 'text-fg')} aria-hidden>
                                   {x.kind === 'task' ? <ListChecks size={10} className="shrink-0 text-fg-subtle" /> : <CalendarClock size={10} className="shrink-0 text-fg-subtle" />}
@@ -231,7 +235,9 @@ export default function CalendarScreen({ params }: ScreenProps): JSX.Element {
               <h2 id="calendar-day" className="font-display text-[15px] font-semibold text-fg">
                 {longDay(chosen)}
               </h2>
-              {!chosenItems || chosenItems.deadlines.length + chosenItems.tasks.length === 0 ? (
+              {reading ? (
+                <Loading size="sm" label="Reading this day’s deadlines and tasks…" className="py-6" />
+              ) : !chosenItems || chosenItems.deadlines.length + chosenItems.tasks.length === 0 ? (
                 <EmptyState size="sm" icon={CalendarDays} title="Nothing falls due on this day" body="Open deadlines and tasks due on this day would be listed here." />
               ) : (
                 <ul className="hairline mt-3 divide-y rounded-xl border" data-testid="calendar-day-list" aria-live="polite">

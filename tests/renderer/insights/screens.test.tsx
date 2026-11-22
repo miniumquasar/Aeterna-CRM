@@ -4,7 +4,7 @@
  * priorities, the first-day state, the error state), Activity →
  * Notifications (the list, Done, the empty state), the bell (the count,
  * the panel, Mark all done, a problem with Try again), the calendar (the month, moving by keyboard,
- * a day's list) and Settings → Notifications. Made-up data only.
+ * a day's list, the days drawn loading, a problem with Try again) and Settings → Notifications. Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -343,6 +343,37 @@ describe('the calendar', () => {
     await screen.findByText('November 2026')
     await userEvent.click(screen.getByRole('radio', { name: 'Week' }))
     await screen.findByText(/^Week of /)
+  })
+
+  it('draws the days loading, not empty, until the range is read', async () => {
+    const range: CalendarRange = { from: '2026-09-28', to: '2026-11-01', today: TODAY, deadlines: [deadline({})], tasks: [] }
+    let answer: (value: unknown) => void = () => undefined
+    installBridge({ 'calendar.range': () => new Promise((resolve) => (answer = resolve)), 'licence.status': () => ok({ readOnly: false }) })
+    renderWithApp(<CalendarScreen params={{}} />)
+    await screen.findByText('Reading the deadlines and tasks…')
+    const day = screen.getByTestId('calendar-day-2026-10-29')
+    expect(day.getAttribute('data-loading')).toBe('true')
+    expect(day.getAttribute('aria-label')).toBe('Thursday 29 October 2026')
+    expect(screen.getByRole('table').getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByText('Nothing falls due on this day')).toBeNull()
+    expect(screen.getByText('Reading this day’s deadlines and tasks…')).toBeTruthy()
+    answer(ok(range))
+    await screen.findByText('1 deadline this month.')
+    expect(screen.getByTestId('calendar-day-2026-10-29').getAttribute('data-loading')).toBeNull()
+    expect(screen.getByTestId('calendar-day-2026-10-29').getAttribute('aria-label')).toBe('Thursday 29 October 2026: 1 deadline')
+    expect(screen.getByRole('table').getAttribute('aria-busy')).toBe('false')
+  })
+
+  it('says when the range can’t be read, with Try again', async () => {
+    let fail = true
+    const range: CalendarRange = { from: '2026-09-28', to: '2026-11-01', today: TODAY, deadlines: [], tasks: [] }
+    installBridge({ 'calendar.range': () => (fail ? refuse('internal', 'Something went wrong.') : ok(range)), 'licence.status': () => ok({ readOnly: false }) })
+    renderWithApp(<CalendarScreen params={{}} />)
+    await screen.findByText('The calendar couldn’t be read')
+    expect(screen.queryByTestId(`calendar-day-${TODAY}`)).toBeNull()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText('Nothing open falls due this month.')
   })
 })
 

@@ -681,7 +681,7 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Channels | `calendar.range`; dialogs: `DeadlineDialog` (§13.2), `TaskDialog` | current |
 | Actions | Month / Week segments, previous / **Today** / next, arrow keys, Home / End within a week; per item **Open** and **Mark filed** | current |
 | Transitions | Opens dialogs in place | current |
-| Loading | Summary line "Reading the deadlines and tasks…"; the grid draws without items | gap (GAP-AF-11) |
+| Loading | Until `calendar.range` is read (the first read, or another month's or week's while the last one's is kept as a placeholder): summary line "Reading the deadlines and tasks…", the table `aria-busy`, each day cell in a quiet style with a `Skeleton` and no count in its label, and a chosen day shows `Loading` "Reading this day’s deadlines and tasks…" instead of its empty state (GAP-AF-11, P3.19) | current |
 | Empty | Chosen day: `EmptyState` "Nothing falls due on this day" | current |
 | Error | `LoadProblem` "The calendar couldn’t be read" with Try again | current |
 
