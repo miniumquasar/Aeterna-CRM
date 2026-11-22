@@ -224,6 +224,7 @@ export function deadlineClient(r: { client_id?: number; id?: number; client_code
 function toRow(r: DeadlineDbRow, actor: Actor, today: CivilDate): DeadlineRow {
   const info = DEADLINE_KIND_INFO[r.kind]
   const open = r.status === 'open'
+  const historic = r.historic === 1
   return {
     id: r.id,
     client: deadlineClient(r as unknown as Record<string, unknown>),
@@ -236,7 +237,9 @@ function toRow(r: DeadlineDbRow, actor: Actor, today: CivilDate): DeadlineRow {
     dueDate: r.due_date,
     daysLeft: daysBetween(today, r.due_date),
     status: r.status,
-    urgency: open ? deadlineUrgency(r.due_date, today) : null,
+    historic,
+    // A historic row has no known outcome and is in no open list: it is never overdue (07 §6).
+    urgency: open && !historic ? deadlineUrgency(r.due_date, today) : null,
     basis: r.basis,
     origin: r.origin,
     assignee: person(r.assignee_id, r.assignee_name),
@@ -294,7 +297,8 @@ const allOf = (...parts: Where[]): Where => ({ sql: parts.map((p) => p.sql).join
 
 function openWhere(actor: Actor, o: OpenDeadlineOptions, today: CivilDate): Where {
   const scope = clientScopeSql(actor, 'c')
-  const parts = [`d.status = 'open'`, liveClientsSql('c'), scope.sql]
+  // A historic row (open, outcome unknown, kept as history) is in no open list or count (07 §6).
+  const parts = [`d.status = 'open'`, 'd.historic = 0', liveClientsSql('c'), scope.sql]
   const params: unknown[] = [...scope.params]
   if (!o.includeOverdue) {
     parts.push('d.due_date >= ?')
@@ -579,7 +583,13 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
   const facts = loadFacts(db, [row], now).get(clientId)!
   const open = noLonger
     ? []
-    : (db.prepare(`${SELECT_DEADLINE} WHERE d.client_id = ? AND d.status = 'open' ORDER BY d.due_date, d.kind, d.id`).all(clientId) as DeadlineDbRow[]).map((r) => toRow(r, actor, today))
+    : (db.prepare(`${SELECT_DEADLINE} WHERE d.client_id = ? AND d.status = 'open' AND d.historic = 0 ORDER BY d.due_date, d.kind, d.id`).all(clientId) as DeadlineDbRow[]).map((r) =>
+        toRow(r, actor, today)
+      )
+  // Kept as history (07 §6): the client's own, oldest first, shown whether or not the practice still acts for them.
+  const historic = (
+    db.prepare(`${SELECT_DEADLINE} WHERE d.client_id = ? AND d.status = 'open' AND d.historic = 1 ORDER BY d.period_end, d.due_date, d.kind, d.id`).all(clientId) as DeadlineDbRow[]
+  ).map((r) => toRow(r, actor, today))
   const done = (db.prepare(`${SELECT_DEADLINE} WHERE d.client_id = ? AND d.status <> 'open' ORDER BY d.done_at DESC, d.id DESC LIMIT 500`).all(clientId) as DeadlineDbRow[]).map((r) =>
     toRow(r, actor, today)
   )
@@ -592,6 +602,7 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
     client: deadlineClient(row as unknown as Record<string, unknown>),
     open,
     done,
+    historic,
     cannotWorkOut,
     noLonger,
     hasDeadlineServices,

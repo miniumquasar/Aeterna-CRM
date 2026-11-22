@@ -5,6 +5,7 @@ import {
   clearDeadlineFiledListeners,
   clearDeadlineLinkSources,
   countOpenDeadlines,
+  deadlineSubjectKey,
   deadlineSummary,
   openDeadlines,
   recordApiSubmission,
@@ -17,6 +18,7 @@ import { notify } from '@main/access/notify'
 import { afterDeadlineClosed } from '@main/records/compliance/deadlines'
 import { deadlineHealth } from '@main/records/compliance/health'
 import { searchWords } from '@main/db/sql'
+import { refreshNotifications } from '@main/services/scheduler'
 import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import { addDays, daysBetween } from '@shared/domain/dates'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, type DeadlineKind } from '@shared/domain/deadlines'
@@ -520,6 +522,63 @@ describe('the one open-deadline list', () => {
     const next = byDefault.rows.find((r) => r.client.id === theirs && r.kind === 'vat_return')
     expect(next).toMatchObject({ periodEnd: '2026-10-31', dueDate: '2026-12-07', daysLeft: 41 })
     expect((await p.ok('partner', 'deadlines.list', { due: 'month' })).rows.some((r) => r.id === next!.id)).toBe(false)
+  })
+
+  it('leaves a historic row out of every open list, count, the summary, the notifications scan and Home, and lists it on the client file (07 §6)', async () => {
+    const at = NOW.toISOString()
+    const insert = p.db.prepare(
+      `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, rule, status, historic, assignee_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'From the workbook', 'imported', 'workbook', 'open', ?, ?, ?, ?)`
+    )
+    const openIds = (): number[] => openDeadlines(p.db, partner, { includeOverdue: true, now: NOW }).map((r) => r.id)
+    const before = { ids: openIds(), summary: deadlineSummary(p.db, partner, NOW), home: (await p.ok('partner', 'home.summary', undefined)).deadlines }
+    // Two kept as history on Alder (one long overdue, one due in two days, both on the staff member) and one live row beside them.
+    const later = Number(insert.run(mine, 'other', '2024-03-31', addDays(TODAY, 2), 1, staff.id, at, at).lastInsertRowid)
+    const older = Number(insert.run(mine, 'accounts', '2023-03-31', '2023-12-31', 1, staff.id, at, at).lastInsertRowid)
+    const live = Number(insert.run(mine, 'other', '2024-06-30', addDays(TODAY, 3), 0, staff.id, at, at).lastInsertRowid)
+    const historic = [older, later]
+
+    const opts = [{ includeOverdue: true }, { includeOverdue: false }, { includeOverdue: true, withinDays: 7 }, { includeOverdue: true, clientId: mine }, { includeOverdue: true, assignee: staff.id }]
+    for (const o of opts) {
+      for (const who of [partner, manager, staff]) {
+        const list = openDeadlines(p.db, who, { ...o, now: NOW })
+        expect(list.some((r) => historic.includes(r.id))).toBe(false)
+        expect(countOpenDeadlines(p.db, who, { ...o, now: NOW })).toBe(list.length)
+      }
+    }
+    expect(openIds()).toEqual(expect.arrayContaining([...before.ids, live]))
+    expect(openIds()).toHaveLength(before.ids.length + 1)
+    // The worklist, in every due window, and its counts.
+    for (const due of DUE_WINDOWS) {
+      const list = await p.ok('partner', 'deadlines.list', { due })
+      expect(list.rows.some((r) => historic.includes(r.id)), due).toBe(false)
+      expect(list.total, due).toBe(list.facets.due[due])
+    }
+    // Home's figures and the summary count only the live row (due in three days).
+    const summary = deadlineSummary(p.db, partner, NOW)
+    expect(summary).toEqual({ ...before.summary, dueThisWeek: before.summary.dueThisWeek + 1, dueIn30Days: before.summary.dueIn30Days + 1, next: summary.next })
+    expect(summary.overdue).toBe(before.summary.overdue)
+    const home = await p.ok('partner', 'home.summary', undefined)
+    expect(home.deadlines.overdue).toBe(before.home.overdue)
+    expect(home.deadlines.dueThisWeek).toBe(before.home.dueThisWeek + 1)
+    expect(home.priorities.some((i) => i.kind === 'deadline' && historic.includes(i.id))).toBe(false)
+    // The notifications scan tells no one about a historic row, but does about the live one.
+    refreshNotifications(p.db, NOW)
+    const told = (id: number): number => (p.db.prepare('SELECT count(*) AS n FROM notifications WHERE subject_key = ?').get(deadlineSubjectKey(id)) as { n: number }).n
+    expect(historic.map(told)).toEqual([0, 0])
+    expect(told(live)).toBe(1)
+
+    // The client file: not in its open list, in its own historic list, oldest first, historic and with no urgency.
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: mine })
+    expect(file.open.some((r) => historic.includes(r.id))).toBe(false)
+    expect(file.open.map((r) => r.id)).toContain(live)
+    expect(file.open.every((r) => r.historic === false)).toBe(true)
+    expect(file.done.some((r) => historic.includes(r.id))).toBe(false)
+    expect(file.historic?.map((r) => [r.id, r.status, r.historic, r.urgency])).toEqual([
+      [older, 'open', true, null],
+      [later, 'open', true, null]
+    ])
+    expect((await p.ok('partner', 'deadlines.forClient', { clientId: theirs })).historic).toEqual([])
   })
 
   it('gives the Deadlines screen chips with counts, search, and the done view', async () => {

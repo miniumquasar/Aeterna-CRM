@@ -99,7 +99,13 @@ export interface DeadlineRow {
   /** Days from today to the due date: below zero when overdue. */
   daysLeft: number
   status: DeadlineStatus
-  /** For an open deadline; null once filed or not needed. */
+  /**
+   * Open with no known outcome, kept as history: in no open list, and with no
+   * urgency (07 §6). The main process always sets it; optional only until
+   * the renderer's fixtures carry it (P5.10a, P5.10b).
+   */
+  historic?: boolean
+  /** For an open deadline that is not historic; null once filed or not needed, and for a historic one. */
   urgency: DeadlineUrgency | null
   /** Why it is due then: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end…'. */
   basis: string
@@ -195,6 +201,8 @@ export interface ClientDeadlines {
   open: DeadlineRow[]
   /** Filed and not needed, newest first. */
   done: DeadlineRow[]
+  /** Open with no known outcome, kept as history (07 §6): oldest first, in no open list. Always set; optional until P5.10b. */
+  historic?: DeadlineRow[]
   /** Services whose deadlines can't be worked out yet. */
   cannotWorkOut: DeadlinePlanNote[]
   /** The practice no longer acts for the client: no deadlines are worked out. */
