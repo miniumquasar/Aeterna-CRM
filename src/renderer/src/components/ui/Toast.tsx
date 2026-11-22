@@ -6,65 +6,23 @@
  *
  * Errors stay until dismissed or for longer; others go after 5 seconds
  * (paused while hovered or focused). <Toaster /> is mounted once, in App,
- * as a live region, so screen readers hear each message.
+ * as a live region, so screen readers hear each message. The toasts come
+ * from stores/toast.ts; ToastStack draws them from props.
  */
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react'
-import { create } from 'zustand'
 import { cx } from '../../lib/cx'
+import { toast, useToasts, type ToastItem, type ToastTone } from '../../stores/toast'
 
-export type ToastTone = 'success' | 'info' | 'warning' | 'error'
-
-/**
- * @prop description A second line.
- * @prop durationMs  How long it shows; 0 keeps it until dismissed. Defaults to 5,000 (errors 9,000).
- * @prop action      One button, e.g. { label: 'Undo', onClick }.
- */
-export interface ToastOptions {
-  description?: string
-  durationMs?: number
-  action?: { label: string; onClick: () => void }
-}
-
-interface ToastItem extends ToastOptions {
-  id: number
-  tone: ToastTone
-  message: string
-}
-
-const useToastStore = create<{ items: ToastItem[]; add(t: ToastItem): void; remove(id: number): void }>((set) => ({
-  items: [],
-  add: (t) => set((s) => ({ items: [...s.items.slice(-4), t] })),
-  remove: (id) => set((s) => ({ items: s.items.filter((t) => t.id !== id) }))
-}))
-
-let nextId = 1
-
-function show(tone: ToastTone, message: string, options: ToastOptions = {}): number {
-  const id = nextId++
-  useToastStore.getState().add({ id, tone, message, ...options })
-  return id
-}
-
-export const toast = {
-  success: (message: string, options?: ToastOptions) => show('success', message, options),
-  info: (message: string, options?: ToastOptions) => show('info', message, options),
-  warning: (message: string, options?: ToastOptions) => show('warning', message, options),
-  error: (message: string, options?: ToastOptions) => show('error', message, options),
-  dismiss: (id: number) => useToastStore.getState().remove(id)
-}
-
-/** Test-only: empties the store, so one test's toasts never reach the next (tests/helpers/renderer-setup.ts). */
-export function resetToastsForTests(): void {
-  useToastStore.setState({ items: [] })
-}
+// The store and the `toast` API live in stores/toast.ts (P3.50); re-exported
+// so existing `import { toast } from '…/ui'` calls keep working.
+export { toast, type ToastOptions, type ToastTone } from '../../stores/toast'
 
 const ICON: Record<ToastTone, LucideIcon> = { success: CircleCheck, info: Info, warning: TriangleAlert, error: CircleAlert }
 const ICON_TONE: Record<ToastTone, string> = { success: 'bg-success-soft text-success', info: 'bg-info-soft text-info', warning: 'bg-warning-soft text-warning', error: 'bg-danger-soft text-danger' }
 
-function ToastCard({ item }: { item: ToastItem }): JSX.Element {
-  const remove = useToastStore((s) => s.remove)
+function ToastCard({ item, onDismiss: remove }: { item: ToastItem; onDismiss: (id: number) => void }): JSX.Element {
   const [paused, setPaused] = useState(false)
   const duration = item.durationMs ?? (item.tone === 'error' ? 9000 : 5000)
   useEffect(() => {
@@ -112,24 +70,31 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
   )
 }
 
-/** Rendered straight into <body>, outside the app root, so it stays live while a dialog makes the rest inert. */
-export function Toaster(): JSX.Element {
-  const items = useToastStore((s) => s.items)
+/**
+ * Draws the toasts it is given, straight into <body>, outside the app root, so
+ * it stays live while a dialog makes the rest inert.
+ */
+export function ToastStack({ items, onDismiss }: { items: ToastItem[]; onDismiss: (id: number) => void }): JSX.Element {
   const polite = items.filter((t) => t.tone !== 'error')
   const urgent = items.filter((t) => t.tone === 'error')
   return createPortal(
     <div data-inert-exempt className="pointer-events-none fixed bottom-4 right-4 z-[70] flex flex-col items-end gap-2">
       <ol aria-live="assertive" aria-label="Problems" className="flex flex-col items-end gap-2">
         {urgent.map((t) => (
-          <ToastCard key={t.id} item={t} />
+          <ToastCard key={t.id} item={t} onDismiss={onDismiss} />
         ))}
       </ol>
       <ol aria-live="polite" aria-label="Messages" className="flex flex-col items-end gap-2">
         {polite.map((t) => (
-          <ToastCard key={t.id} item={t} />
+          <ToastCard key={t.id} item={t} onDismiss={onDismiss} />
         ))}
       </ol>
     </div>,
     document.body
   )
+}
+
+/** Mounted once, in App: the toasts in stores/toast.ts, drawn by ToastStack. */
+export function Toaster(): JSX.Element {
+  return <ToastStack items={useToasts()} onDismiss={toast.dismiss} />
 }

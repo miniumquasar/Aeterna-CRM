@@ -6,66 +6,32 @@
  *
  * Resolves true for the button that goes ahead; false for Cancel, Escape or
  * a click outside. A danger question puts focus on the safe choice.
- * <ConfirmHost /> is mounted once, in App.
+ * <ConfirmHost /> is mounted once, in App. The questions come from
+ * stores/confirm.ts; ConfirmDialog draws one from props.
  */
-import { useCallback, useId, type ReactNode } from 'react'
+import { useId } from 'react'
 import { CircleHelp, TriangleAlert } from 'lucide-react'
-import { create } from 'zustand'
 import { cx } from '../../lib/cx'
+import { answerConfirm, usePendingConfirm, type ConfirmOptions } from '../../stores/confirm'
 import { Dialog } from './Dialog'
 import { GlassButton } from './GlassButton'
 
+// The store, confirmAction and useConfirm live in stores/confirm.ts (P3.51);
+// re-exported so existing `import { confirmAction } from '…/ui'` calls keep working.
+export { confirmAction, useConfirm, type ConfirmOptions } from '../../stores/confirm'
+
 /**
- * @prop title         The question, short: 'Remove this contact?'
- * @prop body          What happens, naming what goes.
- * @prop confirmLabel  The button that goes ahead, named for what it does: 'Remove contact'.
- * @prop cancelLabel   Defaults to 'Cancel'.
- * @prop tone          'danger' for something that removes or can't be undone.
+ * Draws one question from props: the dialog, its two buttons and the answer.
+ * The host keys it by the question, so each new question starts afresh.
+ *
+ * @prop options     The question (stores/confirm.ts ConfirmOptions).
+ * @prop onAnswer    true for the button that goes ahead; false for Cancel, Escape or a click outside.
  */
-export interface ConfirmOptions {
-  title: string
-  body?: ReactNode
-  confirmLabel: string
-  cancelLabel?: string
-  tone?: 'default' | 'danger'
-}
-
-interface Pending {
-  id: number
-  options: ConfirmOptions
-  resolve: (answer: boolean) => void
-}
-
-const useConfirmStore = create<{ queue: Pending[]; push(p: Pending): void; done(id: number): void }>((set) => ({
-  queue: [],
-  push: (p) => set((s) => ({ queue: [...s.queue, p] })),
-  done: (id) => set((s) => ({ queue: s.queue.filter((p) => p.id !== id) }))
-}))
-
-let nextId = 1
-
-export function confirmAction(options: ConfirmOptions): Promise<boolean> {
-  return new Promise((resolve) => useConfirmStore.getState().push({ id: nextId++, options, resolve }))
-}
-
-export function useConfirm(): (options: ConfirmOptions) => Promise<boolean> {
-  return useCallback((options: ConfirmOptions) => confirmAction(options), [])
-}
-
-export function ConfirmHost(): JSX.Element | null {
-  const pending = useConfirmStore((s) => s.queue[0])
-  const done = useConfirmStore((s) => s.done)
+export function ConfirmDialog({ options, onAnswer: answer }: { options: ConfirmOptions; onAnswer: (value: boolean) => void }): JSX.Element {
   const id = useId()
-  if (!pending) return null
-  const { options } = pending
   const danger = options.tone === 'danger'
-  const answer = (value: boolean): void => {
-    done(pending.id)
-    pending.resolve(value)
-  }
   return (
     <Dialog
-      key={pending.id}
       open
       onClose={() => answer(false)}
       role="alertdialog"
@@ -99,4 +65,11 @@ export function ConfirmHost(): JSX.Element | null {
       </div>
     </Dialog>
   )
+}
+
+/** Mounted once, in App: the oldest question in stores/confirm.ts, drawn by ConfirmDialog. */
+export function ConfirmHost(): JSX.Element | null {
+  const pending = usePendingConfirm()
+  if (!pending) return null
+  return <ConfirmDialog key={pending.id} options={pending.options} onAnswer={(value) => answerConfirm(pending, value)} />
 }
