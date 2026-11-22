@@ -42,6 +42,7 @@ import { resolveIssue } from '../../access/issues'
 import { completeSubject } from '../../access/notify'
 import { requireRole } from '../../access/policy'
 import type { Db } from '../../db/connection'
+import type { ClientsRow, DeadlinesRow } from '../../db/schema.generated'
 import { invalid } from '../../ipc/errors'
 import { oneOf, optionalBoolean, record, requiredInteger } from '../../ipc/input'
 import { deadlineSubjectKey } from './deadlines'
@@ -52,22 +53,15 @@ const HMRC_CLOSES: readonly DeadlineKind[] = ['vat_return', 'mtd_update']
 /** The longest look-back a sweep takes, in days (about 50 years). */
 const MAX_OLDER_THAN_DAYS = 18_262
 
-interface SweptRow {
-  id: number
-  client_id: number
-  client_name: string
-  kind: DeadlineKind
-  period_end: CivilDate
-  period_start: CivilDate | null
-  tax_year: string | null
-  title: string | null
-  due_date: CivilDate
-  status: string
-  done_on: string | null
-  reference: string | null
-  historic: number
-  vat_number: string | null
-}
+/** A swept deadline with its client's name and VAT number; the dates are civil dates, the kind a known one. */
+type SweptRow = Pick<DeadlinesRow, 'id' | 'client_id' | 'tax_year' | 'title' | 'status' | 'done_on' | 'reference' | 'historic'> &
+  Pick<ClientsRow, 'vat_number'> & {
+    client_name: ClientsRow['name']
+    kind: DeadlineKind
+    period_end: CivilDate
+    period_start: CivilDate | null
+    due_date: CivilDate
+  }
 
 const ACTION_WORDS: Record<SweepAction, string> = { file_on_due_date: 'marked filed on the due date', historic: 'treated as history' }
 
