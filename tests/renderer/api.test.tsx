@@ -5,12 +5,13 @@
  * queries it names, and the browser preview falls back to the demo backend.
  * Then the theme: CSS variables on <html>, and Auto following the OS.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AeternaBridge } from '@shared/ipc/bridge'
 import type { EventName } from '@shared/ipc/events'
 import { ApiCallError, call, invoke, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { errorReport, installErrorReporting, reportError } from '@renderer/lib/reportError'
 import { ThemeProvider, useTheme } from '@renderer/theme'
 import { DEFAULT_APPEARANCE } from '@shared/theme/appearance'
 
@@ -107,6 +108,78 @@ describe('lib/api', () => {
     await screen.findByRole('button', { name: 'night' })
     expect(bridge.calls.filter((c) => c === 'appearance.get')).toHaveLength(2)
     expect(bridge.calls.filter((c) => c === 'system.ping')).toHaveLength(pingsBefore)
+  })
+})
+
+describe('reporting the page’s errors', () => {
+  function recorder(answer: () => unknown = () => ({ ok: true, data: { saved: true } })): { bridge: ReturnType<typeof fakeBridge>; reqs: unknown[] } {
+    const reqs: unknown[] = []
+    const bridge = fakeBridge((channel, req) => {
+      if (channel === 'system.reportRendererError') reqs.push(req)
+      return answer()
+    })
+    return { bridge, reqs }
+  }
+
+  // The test runner fails a test on an uncaught `error` event; these are dispatched on purpose.
+  const quiet = (event: Event): void => event.preventDefault()
+  beforeEach(() => window.addEventListener('error', quiet))
+  afterEach(() => window.removeEventListener('error', quiet))
+
+  it('sends only kind, message, stack and the route without its query', () => {
+    const err = new Error('boom')
+    const report = errorReport('error', err, '/clientFile?clientId=12#x')
+    expect(Object.keys(report).sort()).toEqual(['kind', 'message', 'route', 'stack'])
+    expect(report).toMatchObject({ kind: 'error', message: 'boom', route: '/clientFile' })
+    expect(errorReport('unhandledrejection', 'plain reason')).toEqual({ kind: 'unhandledrejection', message: 'plain reason' })
+    expect(errorReport('unhandledrejection', undefined)).toEqual({ kind: 'unhandledrejection', message: 'An unknown error.' })
+  })
+
+  it('reports an uncaught error and an unhandled rejection once each through the P2.4 channel', async () => {
+    const { bridge, reqs } = recorder()
+    window.aeterna = bridge
+    const stop = installErrorReporting(window, () => '/home')
+    const err = new Error('uncaught')
+    window.dispatchEvent(new ErrorEvent('error', { cancelable: true, error: err, message: 'uncaught' }))
+    window.dispatchEvent(new ErrorEvent('error', { cancelable: true, error: err, message: 'uncaught' }))
+    const reason = new Error('rejected')
+    const rejection = new Event('unhandledrejection') as PromiseRejectionEvent
+    Object.defineProperty(rejection, 'reason', { value: reason })
+    window.dispatchEvent(rejection)
+    await waitFor(() => expect(reqs).toHaveLength(2))
+    expect(reqs[0]).toMatchObject({ kind: 'error', message: 'uncaught', route: '/home' })
+    expect(reqs[1]).toMatchObject({ kind: 'unhandledrejection', message: 'rejected', route: '/home' })
+    expect(await reportError('boundary', err)).toBe(false)
+    expect(reqs).toHaveLength(2)
+    stop()
+    window.dispatchEvent(new ErrorEvent('error', { cancelable: true, error: new Error('after'), message: 'after' }))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(reqs).toHaveLength(2)
+  })
+
+  it('never throws when the report fails, is refused or the route can’t be read', async () => {
+    window.aeterna = fakeBridge(() => {
+      throw new Error('bridge gone')
+    })
+    expect(await reportError('error', new Error('a'))).toBe(false)
+    window.aeterna = recorder(() => ({ ok: false, error: { code: 'invalid', message: 'no' } })).bridge
+    expect(await reportError('error', new Error('b'))).toBe(false)
+    const hostile = new Error('c')
+    Object.defineProperty(hostile, 'message', {
+      get() {
+        throw new Error('no message')
+      }
+    })
+    expect(await reportError('error', hostile)).toBe(false)
+    const { bridge, reqs } = recorder()
+    window.aeterna = bridge
+    const stop = installErrorReporting(window, () => {
+      throw new Error('no route')
+    })
+    expect(() => window.dispatchEvent(new ErrorEvent('error', { cancelable: true, error: new Error('d'), message: 'd' }))).not.toThrow()
+    await waitFor(() => expect(reqs).toHaveLength(1))
+    expect(reqs[0]).not.toHaveProperty('route')
+    stop()
   })
 })
 
