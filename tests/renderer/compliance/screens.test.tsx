@@ -361,6 +361,7 @@ describe('the client file’s Deadlines tab', () => {
     expect(screen.getByRole('heading', { name: 'Open deadlines' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Filed and not needed' })).toBeTruthy()
     expect(screen.getByText('Filed 20 Oct 2026')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Historic periods' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Open Registers' }))
     expect(useRouter.getState().location).toEqual({ id: 'clientFile', params: { clientId: 1, tab: 'registers' } })
   })
@@ -369,6 +370,30 @@ describe('the client file’s Deadlines tab', () => {
     installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], historic: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'No deadlines: former client' })).toBeTruthy()
+  })
+
+  const past = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
+
+  it('lists the periods kept as history in their own card, and opens one in the deadline dialog', async () => {
+    const forClient: ClientDeadlines = { client: CLIENT, open: [vat], done: [], historic: [past], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
+    installBridge({ 'deadlines.forClient': () => ok(forClient), 'deadlines.get': () => ok(past) })
+    const user = userEvent.setup()
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    const heading = await screen.findByRole('heading', { name: 'Historic periods' })
+    expect(screen.getByText('Periods the master workbook listed with no outcome. They are not on the worklist.')).toBeTruthy()
+    const table = screen.getByRole('table', { name: 'Historic periods' })
+    expect(within(table).getByText('No filing date recorded')).toBeTruthy()
+    expect(within(screen.getByRole('table', { name: 'Open deadlines' })).queryByText('31 Mar 2019', { exact: false })).toBeNull()
+    expect(heading).toBeTruthy()
+    await user.click(within(table).getByRole('row', { name: /Open VAT return for Alder Bakeries Ltd/ }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('shows the historic periods for a client the practice no longer acts for too', async () => {
+    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], historic: [past], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByRole('heading', { name: 'Historic periods' })).toBeTruthy()
+    expect(within(screen.getByRole('table', { name: 'Historic periods' })).getByText('No filing date recorded')).toBeTruthy()
   })
 })
 
