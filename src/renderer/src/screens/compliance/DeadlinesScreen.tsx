@@ -10,10 +10,12 @@
  * domain.
  *
  * Links can open it filtered: { due, kind, assignee: 'me' | 'unassigned' | id, search, view: 'done' }.
+ * Managers and partners also get *Health check* in the header (C6.18b), the
+ * read-only counts of deadlines.health, each linking to the list filtered.
  */
 import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
-import { CalendarCheck2, CalendarClock, Landmark, SearchX, Users, X } from 'lucide-react'
+import { CalendarCheck2, CalendarClock, Landmark, SearchX, Stethoscope, Users, X } from 'lucide-react'
 import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, DUE_WINDOW_LABELS, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import { roleAtLeast } from '@shared/domain/roles'
 import { EmptyState, GlassButton, GlassCard, Kbd, LoadProblem, PageHeader, SearchInput, Segmented, Select, dialogOpen } from '@renderer/components/ui'
@@ -27,6 +29,8 @@ import { DeadlineDialog, type DeadlineDialogMode } from './DeadlineDialog'
 import { DeadlineTable } from './DeadlineTable'
 import { stateFromParams, useDeadlinesState } from './deadlinesState'
 import { Chip } from './kit'
+import { DeadlineHealthView } from './health/DeadlineHealthView'
+import { useDeadlineHealth } from './health/useDeadlineHealth'
 
 /** Where an empty window's button goes: a wider window, and from Overdue the default one, the next 90 days. */
 const NEXT_WINDOW: Record<DueWindow, DueWindow> = { overdue: DEFAULT_DUE_WINDOW, week: 'month', month: 'quarter', quarter: 'all', all: 'all' }
@@ -42,6 +46,7 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
   const query = useDebounced(search.trim(), 150)
   const searchBox = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState<{ deadline: DeadlineRow; mode: DeadlineDialogMode } | null>(null)
+  const health = useDeadlineHealth()
 
   // A link may open the list filtered (Home's "overdue", a notification, "my deadlines").
   const paramsKey = JSON.stringify(params)
@@ -86,9 +91,16 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
       icon={CalendarClock}
       subtitle={subtitle}
       actions={
-        <GlassButton variant="ghost" icon={Landmark} onClick={() => navigate('hmrc')}>
-          HMRC submissions
-        </GlassButton>
+        <>
+          {health.available && (
+            <GlassButton variant="ghost" icon={Stethoscope} onClick={health.show}>
+              Health check
+            </GlassButton>
+          )}
+          <GlassButton variant="ghost" icon={Landmark} onClick={() => navigate('hmrc')}>
+            HMRC submissions
+          </GlassButton>
+        </>
       }
     >
       <div className="flex flex-col gap-3" data-print="hide">
@@ -146,13 +158,19 @@ export default function DeadlinesScreen({ params }: ScreenProps): JSX.Element {
     </PageHeader>
   )
 
-  const dialog = open && <DeadlineDialog deadline={open.deadline} mode={open.mode} onClose={() => setOpen(null)} showClientLink />
+  const dialog = (
+    <>
+      {open && <DeadlineDialog deadline={open.deadline} mode={open.mode} onClose={() => setOpen(null)} showClientLink />}
+      {health.available && <DeadlineHealthView open={health.open} close={health.close} panel={health.panel} follow={health.follow} />}
+    </>
+  )
 
   if (list.isError && !data) {
     return (
       <>
         {header}
         <LoadProblem title="The deadlines couldn’t be loaded" error={list.error} onRetry={() => void list.refetch()} retrying={list.isFetching} />
+        {dialog}
       </>
     )
   }
