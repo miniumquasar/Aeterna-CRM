@@ -11,6 +11,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ClientDeadlines, DeadlineList, DeadlineRow, DeadlineSummary, GapsWorklist, HmrcList, HmrcSubmission } from '@shared/contracts/compliance'
 import ClientDeadlinesTab from '@renderer/screens/compliance/ClientDeadlinesTab'
+import { DeadlineDialog } from '@renderer/screens/compliance/DeadlineDialog'
 import { DeadlineTable } from '@renderer/screens/compliance/DeadlineTable'
 import DeadlinesScreen from '@renderer/screens/compliance/DeadlinesScreen'
 import HmrcTab from '@renderer/screens/compliance/HmrcTab'
@@ -414,6 +415,58 @@ describe('a historic period', () => {
     expect(due.className).not.toContain('text-danger')
     expect(last.textContent).not.toMatch(/overdue/i)
     expect(within(rows[0]).getByText('7 days overdue').className).toContain('text-danger')
+  })
+})
+
+describe('the deadline dialog’s history actions', () => {
+  const historic = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
+
+  it('offers Treat as live work on a historic row beside Mark filed and Not needed, asks first, and calls deadlines.setHistoric', async () => {
+    const bridge = installBridge({ 'deadlines.get': () => ok(historic), 'people.directory': () => ok([]), 'deadlines.setHistoric': () => ok({ ...historic, historic: false, urgency: 'overdue' }) })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <DeadlineDialog deadline={historic} onClose={() => undefined} />
+        <Toaster />
+      </>
+    )
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Mark filed…' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Not needed…' })).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Treat as history' })).toBeNull()
+    expect(dialog.textContent).not.toMatch(/overdue/i)
+    await user.click(within(dialog).getByRole('button', { name: 'Treat as live work' }))
+    const ask = await screen.findByRole('alertdialog')
+    expect(within(ask).getByText(/goes back on the worklist, as overdue/)).toBeTruthy()
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }))
+    expect(callsTo(bridge, 'deadlines.setHistoric')).toHaveLength(0)
+    await user.click(within(dialog).getByRole('button', { name: 'Treat as live work' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Treat as live work' }))
+    await waitFor(() => expect(callsTo(bridge, 'deadlines.setHistoric')).toEqual([{ id: 12, historic: false }]))
+    expect(await screen.findByText('VAT return back on the worklist')).toBeTruthy()
+  })
+
+  it('offers Treat as history on an open live row to managers and partners, and calls deadlines.setHistoric after asking', async () => {
+    const bridge = installBridge({ 'deadlines.get': () => ok(vat), 'people.directory': () => ok([]), 'deadlines.setHistoric': () => ok({ ...vat, historic: true, urgency: null }) })
+    const user = userEvent.setup()
+    renderWithApp(<DeadlineDialog deadline={vat} onClose={() => undefined} />)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: 'Treat as live work' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Treat as history' }))
+    const ask = await screen.findByRole('alertdialog')
+    expect(within(ask).getByText(/leaves the worklist and the overdue count/)).toBeTruthy()
+    await user.click(within(ask).getByRole('button', { name: 'Treat as history' }))
+    await waitFor(() => expect(callsTo(bridge, 'deadlines.setHistoric')).toEqual([{ id: 10, historic: true }]))
+  })
+
+  it('offers neither to staff, nor on a filed row', () => {
+    installBridge({ 'deadlines.get': (req) => ok((req as { id: number }).id === 10 ? { ...vat, can: { change: true, assign: false } } : { ...accounts, status: 'filed', doneOn: '2026-10-20', urgency: null, can: { change: true, assign: false } }) })
+    renderWithApp(<DeadlineDialog deadline={{ ...vat, can: { change: true, assign: false } }} onClose={() => undefined} />)
+    expect(screen.queryByRole('button', { name: /Treat as/ })).toBeNull()
+    cleanup()
+    renderWithApp(<DeadlineDialog deadline={{ ...accounts, status: 'filed', doneOn: '2026-10-20', urgency: null, can: { change: true, assign: false } }} onClose={() => undefined} />)
+    expect(screen.getByRole('button', { name: 'Reopen' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Treat as/ })).toBeNull()
   })
 })
 
