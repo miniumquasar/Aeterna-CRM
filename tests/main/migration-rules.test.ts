@@ -184,7 +184,8 @@ describe('released migrations', () => {
     const first = release.migrations[0]!
     const one: ReleasedFixture = { ...fixture, releases: [{ ...release, migrations: [first] }] }
     const where = `${first.id} (released in ${release.version}, ${first.file})`
-    const text = readFromDisk(first.file) ?? ''
+    // From an LF base, so the CRLF case below means the same whatever the checkout gives.
+    const text = (readFromDisk(first.file) ?? '').replace(/\r\n/g, '\n')
 
     expect(releasedProblems(one, () => text.replace('\n', ' \n'))).toEqual([`${where} has been edited`])
     expect(releasedProblems(one, () => text.replace(`id: '${first.id}'`, `id: '${first.id}_renamed'`))).toEqual([

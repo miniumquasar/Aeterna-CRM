@@ -404,7 +404,7 @@ describe('the tamper check', () => {
 
 describe('the Linux-hosted Windows build', () => {
   it('puts the uninstaller where electron-builder expects it, as its Wine stand-in', () => {
-    expect(uninstallerPathFor('/r/AETERNA CRM Setup 1.0.0.exe')).toBe('/r/AETERNA CRM Setup 1.0.0.__uninstaller.exe')
+    expect(uninstallerPathFor(join('/r', 'AETERNA CRM Setup 1.0.0.exe'))).toBe(join('/r', 'AETERNA CRM Setup 1.0.0.__uninstaller.exe'))
   })
 
   it('never touches node_modules: it stages a copy, fetches the Windows module there, and restores nothing because nothing changed', () => {
