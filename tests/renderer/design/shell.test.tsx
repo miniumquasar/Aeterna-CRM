@@ -7,7 +7,9 @@
  * remembered for each person on this PC — and the application menu's typed
  * events, which open a screen or Go to… in the shell, and where a screen
  * opens: at the top for another route, where it was for the same route's
- * params.
+ * params — and the boundaries above the screen: a render error in the Gate,
+ * sign-in or setup shows a plain message with Try again and Restart
+ * AETERNA CRM instead of an empty window (GAP-AF-01).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -17,10 +19,28 @@ import type { AeternaBridge } from '@shared/ipc/bridge'
 import { DEFAULT_APPEARANCE, normaliseAppearance, type AppearancePrefs } from '@shared/theme/appearance'
 import { PALETTES } from '@shared/theme/palettes'
 import { hexToChannels } from '@shared/theme/variables'
+import { App, queryClient } from '@renderer/App'
 import { AppShell } from '@renderer/components/layout/AppShell'
+import { RootBoundary } from '@renderer/components/layout/RootBoundary'
 import { Sidebar } from '@renderer/components/layout/Sidebar'
 import { useRouter } from '@renderer/stores/router'
 import { ThemeProvider, useTheme } from '@renderer/theme'
+
+const failing = vi.hoisted(() => ({ signIn: false, setup: false }))
+
+vi.mock('@renderer/screens/auth/SignInScreen', () => ({
+  SignInScreen: (): JSX.Element => {
+    if (failing.signIn) throw new Error('sign-in broke')
+    return <p>The sign-in form</p>
+  }
+}))
+
+vi.mock('@renderer/screens/setup/SetupWizard', () => ({
+  SetupWizard: (): JSX.Element => {
+    if (failing.setup) throw new Error('setup broke')
+    return <p>The setup wizard</p>
+  }
+}))
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -258,5 +278,77 @@ describe('where a screen opens', () => {
     act(() => useRouter.getState().goBack())
     expect(useRouter.getState().location.id).toBe('settings')
     expect(scroller.scrollTop).toBe(0)
+  })
+})
+
+describe('the boundaries above the screen', () => {
+  function gateBridge(status: unknown): AeternaBridge {
+    const base = bridge()
+    return {
+      ...base,
+      invoke: (async (channel: string, req: unknown) => {
+        if (channel === 'auth.status') return { ok: true, data: status }
+        return base.invoke(channel as never, req as never)
+      }) as AeternaBridge['invoke']
+    }
+  }
+  const signedOut = { setupNeeded: false, setupComplete: true, signedIn: false, actor: null, firmName: 'Test Practice' }
+
+  let quiet: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    queryClient.clear()
+  })
+  afterEach(() => {
+    quiet.mockRestore()
+    failing.signIn = false
+    failing.setup = false
+    queryClient.clear()
+  })
+
+  it('catches a throw in sign-in on its own, and Try again draws it afresh', async () => {
+    failing.signIn = true
+    window.aeterna = gateBridge(signedOut)
+    render(<App />)
+    expect(await screen.findByText('Sign-in ran into a problem')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Restart AETERNA CRM/ })).toBeTruthy()
+    failing.signIn = false
+    await userEvent.click(screen.getByRole('button', { name: /Try again/ }))
+    expect(await screen.findByText('The sign-in form')).toBeTruthy()
+  })
+
+  it('catches a throw in setup on its own', async () => {
+    failing.setup = true
+    window.aeterna = gateBridge({ ...signedOut, setupNeeded: true, setupComplete: false })
+    render(<App />)
+    expect(await screen.findByText('Setup ran into a problem')).toBeTruthy()
+    expect(screen.queryByText('Sign-in ran into a problem')).toBeNull()
+  })
+
+  it('catches a throw in the Gate instead of leaving an empty window', async () => {
+    window.aeterna = gateBridge(null)
+    render(<App />)
+    expect(await screen.findByText('AETERNA CRM ran into a problem')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy()
+  })
+
+  it('restarts when asked, and draws nothing for a quiet host', async () => {
+    const restart = vi.fn()
+    const Broken = (): JSX.Element => {
+      throw new Error('broke')
+    }
+    render(
+      <>
+        <RootBoundary part="Setup" onRestart={restart}>
+          <Broken />
+        </RootBoundary>
+        <RootBoundary part="Notifications" fallback="none">
+          <Broken />
+        </RootBoundary>
+      </>
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Restart AETERNA CRM/ }))
+    expect(restart).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Notifications ran into a problem')).toBeNull()
   })
 })
