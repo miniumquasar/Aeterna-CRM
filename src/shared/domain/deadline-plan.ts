@@ -55,6 +55,16 @@
  *     closed row, filed or not needed, retired rows not counting
  *     (next_after_closed). VAT returns, CIS returns and MTD updates are
  *     added under (a) alone;
+ *   - the gap since the workbook (C6.12, DC-5): each deadline the rules give,
+ *     on a key nothing is stored on, whose period ends after the latest
+ *     imported row of its kind and that is due more than 31 days ago (so no
+ *     rule above adds it) is added as history: open, `historic`, with the
+ *     basis NOT_IN_WORKBOOK_BASIS, which the row keeps while the rules give
+ *     it (not_in_workbook; filed instead when a register shows it done). The
+ *     rules are asked from the earliest such row's period end. Only when the
+ *     input asks for it (`fillGap`: the import and the deadline check). A kind HMRC
+ *     feeds is left out, as its obligations fill the gap. A second run adds
+ *     nothing more, and such a row is never a move's target;
  *   - straight after a person or HMRC closed a row (`closed`, the chain's
  *     latest closed row), its successor under (c) is added however long ago
  *     it was due, live, and if it is stored as history it is put back on the
@@ -144,8 +154,14 @@ const RANGE_AHEAD_MONTHS = 42
 /** The kinds added only when due within the year (rule (a)): each is due within a year of the one before anyway, and HMRC is their source. */
 export const WITHIN_YEAR_ONLY: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>(['vat_return', 'cis_return', 'mtd_update'])
 
-/** Why a deadline was added, as the client's audit entry names it: (a) due within the year, (b) its period has started, (c) the next after the latest closed one. */
-export type DeadlineInsertReason = 'due_within_year' | 'period_started' | 'next_after_closed' | 'hmrc_outstanding' | 'hmrc_received'
+/**
+ * Why a deadline was added, as the client's audit entry names it: (a) due within the year, (b) its period has started, (c) the next after the latest closed one;
+ * or, as history, a period between the last imported row of its kind and today − 31 days that the workbook does not have (not_in_workbook, C6.12).
+ */
+export type DeadlineInsertReason = 'due_within_year' | 'period_started' | 'next_after_closed' | 'not_in_workbook' | 'hmrc_outstanding' | 'hmrc_received'
+
+/** The basis of a period the workbook skipped, added as history (C6.12, DC-5): whether it was filed is unknown. Kept while the row keeps it. */
+export const NOT_IN_WORKBOOK_BASIS = 'Not in the workbook; outcome unknown'
 
 /** The note on a deadline a register shows as done. */
 export const REGISTER_DONE_NOTE = 'Recorded on the workplace pension register.'
@@ -218,6 +234,12 @@ export interface DeadlinePlanInput {
    * to the client), every new row is due no more than 31 days ago.
    */
   closed?: JustClosed | null
+  /**
+   * Fill the gap since the workbook as history (C6.12): the main process's
+   * applyFacts asks for it at the import commit and from the deadline
+   * check. Left out, no period is added as history.
+   */
+  fillGap?: boolean
 }
 
 /** A deadline the plan adds. */
@@ -234,6 +256,8 @@ export interface NewDeadline {
   assigneeId: number | null
   doneOn: CivilDate | null
   note: string | null
+  /** Added as history (open, no known outcome, in no open list): a period the workbook skipped (C6.12). Left out, a live row. */
+  historic?: boolean
 }
 
 /** The values the rules give a row they keep: written by an update, a move and a revival. */
@@ -524,7 +548,7 @@ interface Additions {
  * shows as made) is closed too, and the next one is its successor: the plan
  * a second run makes with the same facts is empty.
  */
-function additions(input: DeadlinePlanInput, occurrences: readonly DeadlineOccurrence[], closing: ReadonlySet<number>): Additions {
+function additions(input: DeadlinePlanInput, occurrences: readonly DeadlineOccurrence[], closing: ReadonlySet<number>, gapAfter: ReadonlyMap<DeadlineKind, CivilDate>): Additions {
   const { today, stored } = input
   const earliest = addDays(today, -CREATE_LOOKBACK_DAYS)
   const withinYear = addDays(today, CREATE_HORIZON_DAYS)
@@ -543,9 +567,13 @@ function additions(input: DeadlinePlanInput, occurrences: readonly DeadlineOccur
     if (ceasedOn && compareDates(o.opensOn, ceasedOn) > 0) return null
     const recent = compareDates(o.dueDate, earliest) >= 0
     if (recent && compareDates(o.dueDate, withinYear) <= 0) return 'due_within_year'
-    if (WITHIN_YEAR_ONLY.has(o.kind)) return null
-    if (recent && compareDates(o.opensOn, today) <= 0) return 'period_started'
-    if (successor && (recent || afterClose)) return 'next_after_closed'
+    if (!WITHIN_YEAR_ONLY.has(o.kind)) {
+      if (recent && compareDates(o.opensOn, today) <= 0) return 'period_started'
+      if (successor && (recent || afterClose)) return 'next_after_closed'
+    }
+    // The gap since the workbook (C6.12, DC-5): a period after the last imported row of its kind, due before the window, is kept as history.
+    const lastImported = gapAfter.get(o.kind)
+    if (!recent && lastImported && compareDates(o.periodEnd, lastImported) > 0) return 'not_in_workbook'
     return null
   }
 
@@ -785,7 +813,8 @@ interface AuditLists {
 }
 
 /** The counts, with HMRC's three of its own. */
-type Tally = DeadlinePlanCounts & { filed: number; superseded: number; refiled: number }
+/** The counts, with the HMRC outcomes and the skipped periods added as history (C6.12), which the plan's counts leave out. */
+type Tally = DeadlinePlanCounts & { filed: number; superseded: number; refiled: number; history: number }
 
 function decideHmrc(input: DeadlinePlanInput, view: HmrcFeedView, occurrences: readonly DeadlineOccurrence[], rulesGive: ReadonlySet<string>): HmrcDecisions {
   const { today, stored, facts } = input
@@ -1130,8 +1159,8 @@ const closedWords = (row: StoredDeadline, on: CivilDate): string => `${row.statu
 /** The plan that brings one client's stored deadlines in line with its facts (see the top of this file). */
 export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
   const steps: DeadlineStep[] = []
-  const tally: Tally = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0, filed: 0, superseded: 0, refiled: 0 }
-  const { filed: _filed, superseded: _superseded, refiled: _refiled, ...noCounts } = tally
+  const tally: Tally = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0, filed: 0, superseded: 0, refiled: 0, history: 0 }
+  const { filed: _filed, superseded: _superseded, refiled: _refiled, history: _history, ...noCounts } = tally
   if (isNoLongerClient(given.client)) return { steps, counts: noCounts, audit: null, hmrc: null }
   const { today } = given
   const counts = tally
@@ -1147,6 +1176,16 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
     if (compareDates(s.periodEnd, from) < 0) from = s.periodEnd
     if (compareDates(s.periodEnd, to) > 0) to = s.periodEnd
   }
+  // The last imported period of each kind, from which the gap since the workbook is filled as history (C6.12). A kind
+  // HMRC feeds is left out: its obligations fill the gap with known outcomes (07 §27.4).
+  const synced = new Set<DeadlineKind>(views.map((v) => v.kind))
+  const gapAfter = new Map<DeadlineKind, CivilDate>()
+  for (const s of given.fillGap ? given.stored : []) {
+    if (s.origin !== 'imported' || synced.has(s.kind)) continue
+    const last = gapAfter.get(s.kind)
+    if (!last || compareDates(s.periodEnd, last) > 0) gapAfter.set(s.kind, s.periodEnd)
+  }
+  for (const end of gapAfter.values()) if (compareDates(end, from) < 0) from = end
   if (justClosed && compareDates(justClosed.periodEnd, from) < 0) from = justClosed.periodEnd
   // An open HMRC obligation is planned however long ago it was due (07 §27.4).
   for (const { feed } of views) for (const o of feed.obligations) if (o.status === 'open' && isCivilDate(o.end) && compareDates(o.end, from) < 0) from = o.end
@@ -1168,10 +1207,14 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
 
   // What the rules would add, then which of the open rows they no longer give move onto it.
   const closing = new Set([...openGenerated, ...retired].filter((s) => byKey.get(deadlineKey(s))?.doneOn).map((s) => s.id))
-  const { reasons, reinstate } = additions(input, occurrences, closing)
+  const { reasons, reinstate } = additions(input, occurrences, closing, gapAfter)
   const toAdd = occurrences.filter((o) => !storedKeys.has(deadlineKey(o)) && reasons.has(deadlineKey(o)))
   const gone = openGenerated.filter((s) => !byKey.has(deadlineKey(s)))
-  const moves = matchMoves(gone, toAdd)
+  // A row the rules no longer give moves onto live work, never onto a period kept as history.
+  const moves = matchMoves(
+    gone,
+    toAdd.filter((o) => reasons.get(deadlineKey(o)) !== 'not_in_workbook')
+  )
   const movedTo = new Map<number, DeadlineOccurrence>([...moves].map(([i, o]) => [gone[i].id, o]))
   const movedOnto = new Set([...moves.values()].map(deadlineKey))
 
@@ -1234,13 +1277,14 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
       counts.removed += 1
       continue
     }
-    const v = ruleValues(o)
-    const sameButRule = o.dueDate === s.dueDate && o.basis === s.basis && v.periodStart === s.periodStart && v.taxYear === s.taxYear
+    // A period the workbook skipped keeps its basis: whether it was filed is still unknown (C6.12).
+    const v = s.basis === NOT_IN_WORKBOOK_BASIS ? { ...ruleValues(o), basis: s.basis } : ruleValues(o)
+    const sameButRule = o.dueDate === s.dueDate && v.basis === s.basis && v.periodStart === s.periodStart && v.taxYear === s.taxYear
     if (!sameButRule || o.rule !== s.rule) {
       steps.push({ action: 'update', id: s.id, ...v })
       if (sameButRule) counts.reversioned += 1
       else {
-        changed.push({ deadline: describe(o), before: { due_date: s.dueDate, basis: s.basis }, after: { due_date: o.dueDate, basis: o.basis } })
+        changed.push({ deadline: describe(o), before: { due_date: s.dueDate, basis: s.basis }, after: { due_date: o.dueDate, basis: v.basis } })
         counts.updated += 1
       }
     }
@@ -1267,6 +1311,8 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
   for (const o of toAdd) {
     if (movedOnto.has(deadlineKey(o))) continue
     const reason = reasons.get(deadlineKey(o))!
+    // A skipped period with no known outcome is history: open, in no open list, and not counted as added to it.
+    const history = reason === 'not_in_workbook' && !o.doneOn
     steps.push({
       action: 'insert',
       reason,
@@ -1276,21 +1322,23 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
       taxYear: o.taxYear ?? null,
       source: o.source,
       dueDate: o.dueDate,
-      basis: o.basis,
+      basis: history ? NOT_IN_WORKBOOK_BASIS : o.basis,
       rule: o.rule,
       status: o.doneOn ? 'filed' : 'open',
       assigneeId: input.client.assignedTo,
       doneOn: o.doneOn ?? null,
-      note: o.doneOn ? REGISTER_DONE_NOTE : null
+      note: o.doneOn ? REGISTER_DONE_NOTE : null,
+      ...(history ? { historic: true } : {})
     })
     added.push({ deadline: describe(o), reason })
-    counts.added += 1
+    if (history) tally.history += 1
+    else counts.added += 1
   }
 
   // The breaker (07 §27.1), counting the open HMRC rows HMRC no longer lists (P8.65k). For a held client each is left as
   // it is, unflagged, behind a held step: accepting it keeps the row open, says so in its basis and raises its flag (OD-80).
   // A row a partner already accepted is flagged as an unheld plan flags one, and is not counted again.
-  const synced = views.map((v) => v.kind)
+  const syncedKinds = views.map((v) => v.kind)
   let hmrcFlags = hmrc?.flags ?? []
   let heldFlags: HmrcFlag[] = []
   let flaggedNow = 0
@@ -1301,7 +1349,7 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
       .filter((f) => f.code === 'hmrc_obligation_withdrawn' && f.deadlineId !== null)
       .map((f) => storedById.get(f.deadlineId!))
       .filter((s): s is StoredDeadline => s !== undefined && s.status === 'open' && !isWithdrawnKept(s))
-    breaker = countBreaker(steps, stored, new Set<DeadlineKind>(synced), withdrawn)
+    breaker = countBreaker(steps, stored, synced, withdrawn)
     if (breaker.held && withdrawn.length) {
       const ids = new Set(withdrawn.map((s) => s.id))
       for (const s of withdrawn) {
@@ -1318,11 +1366,11 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
     }
   }
 
-  const { filed, superseded: replaced, refiled, ...planCounts } = tally
+  const { filed, superseded: replaced, refiled, history, ...planCounts } = tally
   const hmrcPlan: HmrcPlan | null =
     hmrc && breaker
       ? {
-          synced,
+          synced: syncedKinds,
           // Each frozen feed keeps its own kinds' `hmrc:` flags; the other feed's are raised and resolved as usual.
           frozen: views.some((v) => FROZEN_STATES.has(v.feed.state)),
           frozenKinds: views.filter((v) => FROZEN_STATES.has(v.feed.state)).map((v) => v.kind),
@@ -1334,12 +1382,13 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
           refiled
         }
       : null
-  if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister || filed || replaced || refiled || linked.length)) return { steps, counts: planCounts, audit: null, hmrc: hmrcPlan }
+  if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister || filed || replaced || refiled || history || linked.length)) return { steps, counts: planCounts, audit: null, hmrc: hmrcPlan }
   const newlyAdded = counts.added - counts.revived - counts.reinstated
   const summary = [
     linked.length === 1 ? `linked 1 imported deadline to its ${[...linkedTo][0]}` : null,
     linked.length > 1 ? `linked ${linked.length} imported deadlines to their ${listWords([...linkedTo])}` : null,
     newlyAdded ? `added ${newlyAdded}` : null,
+    history ? `kept ${history} ${history === 1 ? 'period' : 'periods'} missing from the workbook as history` : null,
     counts.revived ? `brought back ${counts.revived} that apply again` : null,
     counts.reinstated && justClosed ? `brought ${counts.reinstated} back to the worklist: the previous period was ${closedWords(justClosed, input.closed!.on)}` : null,
     counts.reinstated && !justClosed ? `brought ${counts.reinstated} back to the worklist by HMRC` : null,

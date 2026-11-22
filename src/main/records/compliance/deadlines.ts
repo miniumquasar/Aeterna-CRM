@@ -158,6 +158,12 @@ type ChangeActor = Actor | SystemActor | null
  */
 export type DeadlineTrigger = 'sync' | 'six_hourly_check' | 'client_change' | 'import' | 'feed_setting' | 'environment_switch' | 'parser_upgrade' | 'rules_bump'
 
+/**
+ * The runs that fill the gap since the workbook as history (C6.12, DC-5; 07 §24 item 11): the import commit (and its undo)
+ * and the deadline check, whichever it runs as. A change to one client, a close and HMRC's runs leave it to the next check.
+ */
+const GAP_TRIGGERS: ReadonlySet<DeadlineTrigger> = new Set<DeadlineTrigger>(['import', 'six_hourly_check', 'rules_bump', 'parser_upgrade'])
+
 export interface ChangeContext {
   actor: ChangeActor
   now: Date
@@ -964,7 +970,8 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
     facts: deadlineFacts(facts),
     stored,
     today: todayInLondon(ctx.now),
-    closed
+    closed,
+    fillGap: GAP_TRIGGERS.has(ctx.trigger ?? 'client_change')
   })
   // What applied: the plan's counts less the steps the breaker held (which the audit entry and the ledger report).
   const result: RegenerateResult = { ...plan.counts }
@@ -1036,9 +1043,9 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
   const claim = db.prepare("UPDATE deadlines SET source = ?, updated_at = ?, updated_by = ? WHERE id = ? AND origin = 'imported' AND source = ''")
   const insert = db.prepare(
     `INSERT INTO deadlines (client_id, kind, period_end, period_start, tax_year, source, due_date, basis, rule, origin, status, assignee_id,
-       done_on, done_at, note, created_at, updated_at, created_by, updated_by)
+       done_on, done_at, note, historic, created_at, updated_at, created_by, updated_by)
      VALUES (@client_id, @kind, @period_end, @period_start, @tax_year, @source, @due_date, @basis, @rule, 'generated', @status, @assignee_id,
-       @done_on, @done_at, @note, @at, @at, @by, @by)`
+       @done_on, @done_at, @note, @historic, @at, @at, @by, @by)`
   )
   const applied = new Set<number>()
   /** The rows this plan inserted, by kind and period end: an HMRC flag on the period is raised on the new row. */
@@ -1122,6 +1129,8 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
           done_on: step.doneOn,
           done_at: step.doneOn ? at : null,
           note: step.note,
+          // A period the workbook skipped is added as history (C6.12): open, in no open list, shown on the client file.
+          historic: step.historic ? 1 : 0,
           at,
           by
         })
