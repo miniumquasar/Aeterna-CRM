@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ConfirmDialog } from '@renderer/components/ui/Confirm'
 import { ConfirmHost, GlassButton, GlassModal, GlassTable, Segmented, confirmAction, type Column } from '@renderer/components/ui'
 
 afterEach(() => cleanup())
@@ -98,6 +99,19 @@ describe('useConfirm', () => {
     await screen.findByRole('alertdialog')
     await user.keyboard('{Escape}')
     await expect(answer).resolves.toBe(false)
+  })
+})
+
+describe('ConfirmDialog', () => {
+  it('draws the question it is given and reports the answer, with no store', async () => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    render(<ConfirmDialog options={{ title: 'Archive Alder Ltd?', confirmLabel: 'Archive', cancelLabel: 'Keep' }} onAnswer={onAnswer} />)
+    await screen.findByRole('alertdialog', { name: 'Archive Alder Ltd?' })
+    // A default question starts on the button that goes ahead.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Archive' }))
+    await user.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(onAnswer).toHaveBeenCalledWith(false)
   })
 })
 
