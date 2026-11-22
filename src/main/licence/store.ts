@@ -22,7 +22,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, posix } from 'node:path'
 import type { Db } from '../db/connection'
 
 export interface Markers {
@@ -231,8 +231,8 @@ export function registrySink(key: string = REGISTRY_KEY, value: string = REGISTR
  */
 export function outsideCopy(platform: NodeJS.Platform, home: string, run: RegRunner = runRegExe): MarkerSink {
   if (platform === 'win32') return registrySink(REGISTRY_KEY, REGISTRY_VALUE, run)
-  if (platform === 'darwin') return fileSink(join(home, 'Library', 'Application Support', '.uk.co.bitopi.aeternacrm'), 'outside')
-  return fileSink(join(home, '.config', '.aeternacrm'), 'outside')
+  if (platform === 'darwin') return fileSink(posix.join(home, 'Library', 'Application Support', '.uk.co.bitopi.aeternacrm'), 'outside')
+  return fileSink(posix.join(home, '.config', '.aeternacrm'), 'outside')
 }
 
 /** A copy held in memory (tests). */

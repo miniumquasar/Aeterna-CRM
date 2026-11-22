@@ -6,7 +6,7 @@
  * against a restored database that won't open and a start cut off part-way.
  */
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { recoveryGroups } from '@shared/contracts/backup'
 import { readDatabaseKey } from '@main/db/key-file'
@@ -566,8 +566,12 @@ describe('the backup folder in a folder a sync program keeps (07 §40.6)', () =>
   const fingerprint = keyFingerprint(KEY)
   const dayLater = (): number => Date.now() + 25 * 3_600_000
 
-  /** The PC as the sync-folder recogniser sees it, `home` its home folder; each call is counted. */
-  function fakeProbe(home: string, platform: NodeJS.Platform = 'linux'): SyncProbe & { calls: string[] } {
+  /**
+   * The PC as the sync-folder recogniser sees it, `home` its home folder; each call is counted.
+   * By default it is this PC, as hostSyncProbe() is in the app, so the real
+   * temporary folders the tests make are judged with the path rules they live under.
+   */
+  function fakeProbe(home: string, platform: NodeJS.Platform = process.platform): SyncProbe & { calls: string[] } {
     const calls: string[] = []
     return {
       calls,
@@ -614,13 +618,18 @@ describe('the backup folder in a folder a sync program keeps (07 §40.6)', () =>
     })
     expect(blobsIn(dropbox)).toHaveLength(2)
 
-    // OneDrive's own folder on a Mac.
-    const oneDrive = await folderWithAnUnlistedDocument(join(home, 'Library', 'CloudStorage', 'OneDrive-AlderBirch', 'Backups'))
-    expect(await tidyStoredDocuments(oneDrive, keys(), fingerprint, dayLater(), { enabled: true, probe: fakeProbe(home, 'darwin') })).toMatchObject({
+    // OneDrive's own folder on a Mac. A Mac's paths are POSIX paths, which a
+    // Windows PC's real folders (C:\...) can never be, so the home folder and the
+    // backup folder are fake Mac paths and the probe finds none of them on disk:
+    // the sub-case then runs on every PC. The guard answers before the folder is read.
+    const macHome = '/Users/a'
+    const macStore = posix.join(macHome, 'Library', 'CloudStorage', 'OneDrive-AlderBirch', 'Backups', 'store')
+    const mac: SyncProbe & { calls: string[] } = { ...fakeProbe(macHome, 'darwin'), realPath: () => null }
+    expect(await tidyStoredDocuments(macStore, keys(), fingerprint, dayLater(), { enabled: true, probe: mac })).toEqual({
       removed: 0,
-      skipped: expect.stringContaining('kept by OneDrive')
+      kept: 0,
+      skipped: expect.stringMatching(/^The backup folder is kept by OneDrive \(\/Users\/a\/Library\/CloudStorage\/OneDrive-AlderBirch\), so no stored documents were removed/)
     })
-    expect(blobsIn(oneDrive)).toHaveLength(2)
 
     // A SharePoint library OneDrive registers (judged here as Windows would) is found by the deep look only.
     const library = await folderWithAnUnlistedDocument(join(home, 'Alder & Birch LLP - Backups'))

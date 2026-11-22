@@ -7,7 +7,7 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { join } from 'node:path'
+import { win32 } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_MODEL, MODEL_NAME, type AiPullProgress } from '@shared/contracts/integrations'
 import { generate, hasModel, listModels, LocalAiError, nextSteps, OLLAMA_MISSING, ollamaAddress, ollamaPlaces, ollamaStatus, pullModel, setOllamaAddress } from '@main/integrations/assistant/ollama'
@@ -89,8 +89,8 @@ describe('whether the assistant can run here', () => {
   it('tells "installed but not running" from "not installed", by where Ollama usually lives', async () => {
     setOllamaAddress('127.0.0.1', await closedPort())
     const env = { LOCALAPPDATA: 'C:\\Users\\sam\\AppData\\Local', ProgramFiles: 'C:\\Program Files', PATH: '' }
-    const found = await ollamaStatus('llama3.1:8b', { platform: 'win32', env, home: 'C:\\Users\\sam', exists: (p) => p === join('C:\\Users\\sam\\AppData\\Local', 'Programs', 'Ollama', 'ollama.exe') })
-    expect(found).toMatchObject({ state: 'not_running', installedAt: join('C:\\Users\\sam\\AppData\\Local', 'Programs', 'Ollama', 'ollama.exe'), version: null, models: [] })
+    const found = await ollamaStatus('llama3.1:8b', { platform: 'win32', env, home: 'C:\\Users\\sam', exists: (p) => p === win32.join('C:\\Users\\sam\\AppData\\Local', 'Programs', 'Ollama', 'ollama.exe') })
+    expect(found).toMatchObject({ state: 'not_running', installedAt: win32.join('C:\\Users\\sam\\AppData\\Local', 'Programs', 'Ollama', 'ollama.exe'), version: null, models: [] })
     expect(found.steps).toEqual(['Start Ollama from the Start menu. It runs in the background, with an icon by the clock.', 'Then choose Check again.'])
     const missing = await ollamaStatus('llama3.1:8b', { platform: 'darwin', env: { PATH: '/usr/bin' }, home: '/Users/sam', exists: () => false })
     expect(missing.state).toBe('not_installed')
@@ -111,6 +111,7 @@ describe('whether the assistant can run here', () => {
   it('knows where Ollama is installed on each kind of computer, and looks along the PATH', () => {
     expect(ollamaPlaces('darwin', { PATH: '/opt/bin:/usr/bin' }, '/Users/sam')).toEqual(['/Applications/Ollama.app', '/Users/sam/Applications/Ollama.app', '/usr/local/bin/ollama', '/opt/homebrew/bin/ollama', '/opt/bin/ollama', '/usr/bin/ollama'])
     expect(ollamaPlaces('linux', {}, '/home/sam')).toEqual(['/usr/local/bin/ollama', '/usr/bin/ollama', '/snap/bin/ollama', '/home/sam/.local/bin/ollama'])
+    expect(ollamaPlaces('win32', { LOCALAPPDATA: 'C:\\Users\\sam\\AppData\\Local', PATH: 'C:\\a;C:\\b' }, 'C:\\Users\\sam')).toEqual(['C:\\Users\\sam\\AppData\\Local\\Programs\\Ollama\\ollama.exe', 'C:\\a\\ollama.exe', 'C:\\b\\ollama.exe'])
     expect(nextSteps('ready', 'linux', 'x')).toEqual([])
     expect(nextSteps('not_running', 'linux', 'x')[0]).toContain('ollama serve')
   })

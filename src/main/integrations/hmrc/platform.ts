@@ -32,7 +32,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir, networkInterfaces, release, type, userInfo, type NetworkInterfaceInfo } from 'node:os'
-import { dirname, join, win32 } from 'node:path'
+import { dirname, posix, win32 } from 'node:path'
 import type * as ElectronApi from 'electron'
 import type { Logger } from '../../app/logger'
 import { isAllowedExternalUrl } from '../../app/external-links'
@@ -262,8 +262,8 @@ const asDeviceId = (text: string | null): string | null => {
  */
 export function deviceIdPath(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string): string {
   if (platform === 'win32') return win32.join(env.ProgramData ?? env.PROGRAMDATA ?? 'C:\\ProgramData', 'Bitopi', 'AETERNA CRM', 'device-id')
-  if (platform === 'darwin') return join(home, 'Library', 'Application Support', '.uk.co.bitopi.aeternacrm.device-id')
-  return join(home, '.config', '.aeternacrm.device-id')
+  if (platform === 'darwin') return posix.join(home, 'Library', 'Application Support', '.uk.co.bitopi.aeternacrm.device-id')
+  return posix.join(home, '.config', '.aeternacrm.device-id')
 }
 
 /** No device id could be read or kept on this PC; the collector decides what that means (§26.4). */

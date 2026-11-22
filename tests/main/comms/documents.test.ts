@@ -91,8 +91,8 @@ describe('document paths', () => {
     expect(opensDirectly('a.xlsm')).toBe(true)
     expect(opensDirectly('setup.exe')).toBe(false)
     expect(opensDirectly('macro.js')).toBe(false)
-    const taken = new Set(['/d/CL0001/a.pdf', '/d/CL0001/a (2).pdf'])
-    expect(destinationFor('/d', 'CL0001', 'a.pdf', (p) => taken.has(p))).toEqual({ absolute: '/d/CL0001/a (3).pdf', relPath: 'CL0001/a (3).pdf', fileName: 'a (3).pdf' })
+    const taken = new Set([join('/d', 'CL0001', 'a.pdf'), join('/d', 'CL0001', 'a (2).pdf')])
+    expect(destinationFor('/d', 'CL0001', 'a.pdf', (p) => taken.has(p))).toEqual({ absolute: join('/d', 'CL0001', 'a (3).pdf'), relPath: 'CL0001/a (3).pdf', fileName: 'a (3).pdf' })
   })
 })
 

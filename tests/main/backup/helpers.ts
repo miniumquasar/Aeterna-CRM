@@ -28,6 +28,8 @@ export const KEY = 'ab'.repeat(32)
 export const OTHER_KEY = 'cd'.repeat(32)
 
 const folders: string[] = []
+/** Every database the kit (or a test, through track) opened, closed by cleanUp. */
+const openDbs: Db[] = []
 
 export function scratch(prefix = 'aeterna-bk-'): string {
   const d = mkdtempSync(join(tmpdir(), prefix))
@@ -35,12 +37,34 @@ export function scratch(prefix = 'aeterna-bk-'): string {
   return d
 }
 
-/** Removes every folder the tests made, and forgets the domain's state. */
+/** Hands a database a test opened itself to cleanUp, which closes it before removing its folder. */
+export function track(db: Db): Db {
+  openDbs.push(db)
+  return db
+}
+
+/**
+ * Closes every database the tests opened, removes every folder they made, and
+ * forgets the domain's state. Windows will not remove a file that is still
+ * open, and can hold one for a moment after it is closed (EBUSY, EPERM), so
+ * the databases are closed first and the removal retries. The state is reset
+ * even when a removal fails, so it never leaks into the next test.
+ */
 export function cleanUp(): void {
-  for (const d of folders.splice(0)) rmSync(d, { recursive: true, force: true })
-  forgetBackupKeys()
-  resetBackupState()
-  setBackupPlatform(null)
+  for (const db of openDbs.splice(0)) {
+    try {
+      if (db.open) db.close()
+    } catch {
+      // A database that won't close is left for the removal below to report.
+    }
+  }
+  try {
+    for (const d of folders.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  } finally {
+    forgetBackupKeys()
+    resetBackupState()
+    setBackupPlatform(null)
+  }
 }
 
 export interface Practice {
@@ -59,6 +83,7 @@ export function practice(key = KEY, options: { users?: boolean; setPaths?: boole
   ensureDataFolders(paths)
   writeDatabaseKey(paths.keyFile, key)
   const { db } = openDatabase({ file: paths.database, key })
+  openDbs.push(db)
   migrate(db, MIGRATIONS)
   initFieldCrypto(key)
   if (options.users !== false) {

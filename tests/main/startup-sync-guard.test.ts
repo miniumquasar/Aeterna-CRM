@@ -415,6 +415,13 @@ describe('guardDataRoot: one test per row of 07 §40.3', () => {
     expect(stopped(guardDataRoot(input('\\\\office-nas\\practice\\AETERNA CRM'), fake.deps))).toBe('proceed/not-synced')
     expect(fake.calls).toEqual([])
   })
+
+  it('a pointer to a mapped network drive, which resolves to its share, carries on', () => {
+    // On a mapped drive realpathSync.native answers with the UNC path of the share behind the letter.
+    const fake = windowsPc({ links: { 'Z:\\': '\\\\server\\share' }, folders: ['\\\\server\\share\\AETERNA CRM'] })
+    expect(fake.deps.probe.realPath('Z:\\AETERNA CRM')).toBe('\\\\server\\share\\AETERNA CRM')
+    expect(stopped(guardDataRoot(input('Z:\\AETERNA CRM'), fake.deps))).toBe('proceed/not-synced')
+  })
 })
 
 describe('guardDataRoot: a fault in the guard never stops a healthy PC', () => {
@@ -489,7 +496,7 @@ describe('the guard on a real disk', () => {
   }
 
   it("stops at a practice in a Dropbox folder, reading only: the folder's files are as they were", () => {
-    const home = realpathSync(mkdtempSync(join(tmpdir(), 'aeterna-guard-')))
+    const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'aeterna-guard-')))
     dirs.push(home)
     const root = join(home, 'Dropbox', 'AETERNA CRM')
     mkdirSync(join(root, 'documents'), { recursive: true })
@@ -886,7 +893,7 @@ describe('the guard’s changes on a real disk', () => {
   })
 
   it('removes a link to a folder that holds files, leaving the folder and its files, and refuses a folder', () => {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'aeterna-link-')))
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'aeterna-link-')))
     dirs.push(dir)
     const target = join(dir, 'OneDrive', 'AETERNA CRM')
     mkdirSync(join(target, 'documents'), { recursive: true })

@@ -77,7 +77,8 @@ function sources(dir: string): string[] {
   const abs = join(ROOT, dir)
   if (!existsSync(abs)) return []
   return readdirSync(abs, { withFileTypes: true }).flatMap((e) => {
-    const path = join(dir, e.name)
+    // '/' on every platform, so the paths match VAULT_MODULES and the literals below.
+    const path = `${dir}/${e.name}`
     if (e.isDirectory()) return sources(path)
     return /\.tsx?$/.test(e.name) && !e.name.endsWith('.d.ts') ? [path] : []
   })
