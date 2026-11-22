@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `1c5142a`; the app's code is as at `c9d6310` · **Last recorded pass:** 246, on `cefa025` (the Installer pass that closes Phases 1 and 2, P2.53; the full check is 244 and 245, the green GitHub `Build` on the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/onboarding-status-after-adoption`, from the integration branch at `6195b2a`; the app's code is as at `c9d6310` · **Last recorded pass:** 246, on `cefa025` (the Installer pass that closes Phases 1 and 2, P2.53; the full check is 244 and 245, the green GitHub `Build` on the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -43,9 +43,9 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 54 of 112 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 323 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **669 of 1040 done** |
+| **All** | | **670 of 1040 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -222,7 +222,7 @@ This is the order to take every task in, with the owner's actions and the checks
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (13 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (14 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (63 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
@@ -10300,7 +10300,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `docs(plan): adopt Parts B and C as Phases 6 to 8`
   - Note: `bd9dd29` was committed on `docs/onboarding-correction-area`, the branch then in use, not on `docs/adopt-parts-b-c`, which was never made, and its subject adds ", with decisions OD-25 to OD-56" to the *Commit* line. P3.94c merges that branch with the rest of the line.
 
-- [ ] P8.106a Say in 07 that Parts B and C are adopted
+- [x] P8.106a Say in 07 that Parts B and C are adopted — fcb9ef2
   - Why: the alignment review (pass 34). P8.106 (`bd9dd29`) adopted Parts B and C as Phases 6–8, but 07 still says otherwise: its status line (Part B "not yet in `06_Plan.md`", Part C "likewise not yet in `06_Plan.md`"), Part B's status ("not yet planned … no task has a plan number"), §32's opening ("To be copied into `06_Plan.md` with Part C's tasks (C14.6)") and §34, which schedules C14.6 in Stages 0 and 3. §12 lists P3.94a, P3.111a and P3.111b without P3.94b
   - Files: `docs/07_Onboarding_Corrections.md` — documentation only
   - Depends on: P8.106
@@ -10308,6 +10308,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `git diff --name-only` shows only `docs/**`; `grep -n 'not yet in `06_Plan.md`\|not yet planned\|To be copied into' docs/07_Onboarding_Corrections.md` prints nothing
   - Branch: `docs/onboarding-status-after-adoption`, from the integration branch
   - Commit: `docs(onboarding): say Parts B and C are adopted`
+  - Note: 07 now says Parts B and C are Phases 6-8 (P8.106, bd9dd29) in its status lines, section 32 and the stage table, with C14.6 done, and section 12 names P3.94b. Documents only; the Verify grep prints nothing.
 
 - [ ] P8.106b Make the decisions' Blocks and cited-in lists follow their rule
   - Why: the alignment review (pass 34). The text above the decisions table (`bd9dd29`) defines *Blocks* as the tasks whose *Depends on* names the decision and "cited in" as those that apply it without waiting. A script finds rows that don't follow it: P1.24 (OD-1), P3.18 (OD-3), P1.55 (OD-6), P1.57 and P1.58 (OD-7), P2.46 (OD-11), P2.47 (OD-12), P2.49 (OD-13) and P5.17 (OD-23) wait only through another task; OD-29's, OD-30's and OD-55's ranges take in lettered tasks that don't name them and leave out some that do; "cited in" leaves out P3.94c (OD-29), P8.2 and P8.11 (OD-16), P8.1b (OD-31) and eleven tasks that cite OD-46
