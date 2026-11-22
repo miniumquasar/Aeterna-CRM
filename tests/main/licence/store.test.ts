@@ -4,7 +4,7 @@
  * reg.exe (a stand-in here, so the real registry is never touched), the
  * macOS Library, and ~/.config on Linux.
  */
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -105,7 +105,9 @@ describe('a copy in a file', () => {
 
   it('says so when a copy exists but can’t be read', () => {
     const dir = mkdtempSync(join(tmpdir(), 'licence-file-'))
-    writeFileSync(join(dir, 'x'), 'a file where a folder should be')
-    expect(() => fileSink(join(dir, 'x', 'state'), 'data folder').read()).toThrow()
+    // A folder where the copy file should be: reading it fails with EISDIR on
+    // Linux, macOS and Windows alike, and only ENOENT means "no copy".
+    mkdirSync(join(dir, 'state'))
+    expect(() => fileSink(join(dir, 'state'), 'data folder').read()).toThrow(/EISDIR/)
   })
 })
