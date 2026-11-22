@@ -563,6 +563,19 @@ describe('Go to… when a search fails', () => {
     expect(screen.queryByText(/Nothing matches/)).toBeNull()
   })
 
+  it('keeps the real deadline and work shortcuts, and says those searches failed, when their channels fail', async () => {
+    // The test bridge answers deadlines.list, invoices.list and tasks.list with a failure.
+    window.aeterna = bridge()
+    render(withTheme(<CommandPalette open onClose={() => undefined} role="partner" />))
+    await userEvent.type(screen.getByTestId('palette-input'), 'my')
+    const deadlines = await screen.findByRole('group', { name: 'Deadlines' })
+    expect(deadlines.textContent).toContain('Deadlines couldn’t be searched just now')
+    expect(within(deadlines).getByRole('option', { name: /My deadlines/ })).toBeTruthy()
+    const work = screen.getByRole('group', { name: 'Tasks and invoices' })
+    expect(work.textContent).toContain('Tasks and invoices couldn’t be searched just now')
+    expect(within(work).getByRole('option', { name: /My tasks/ })).toBeTruthy()
+  })
+
   it('still says “Nothing matches …” when every search worked and found nothing', async () => {
     window.aeterna = bridge()
     for (const p of SEARCH_PROVIDERS) vi.spyOn(p, 'search').mockResolvedValue([])

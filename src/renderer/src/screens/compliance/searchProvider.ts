@@ -9,6 +9,7 @@ import { CalendarClock, CalendarX2 } from 'lucide-react'
 import { dueInWords } from '@shared/contracts/compliance'
 import { formatCivilDate } from '@shared/domain/dates'
 import { call } from '@renderer/lib/api'
+import { SearchFailed } from '@renderer/navigation/searchFailed'
 import type { SearchProvider, SearchResult } from '@renderer/navigation/searchProviders'
 
 const SHORTCUTS: Array<{ match: RegExp; title: string; subtitle: string; params: Record<string, string> }> = [
@@ -36,9 +37,10 @@ export const complianceSearchProvider: SearchProvider = {
     let found
     try {
       found = await call('deadlines.list', { due: 'all', search: text, limit: 6 })
-    } catch {
-      // Signed out, or the main process is busy: Go to… shows the other providers' results.
-      return shortcuts
+    } catch (cause) {
+      // Signed out, or the main process is busy: Go to… says so under the
+      // heading, keeps the shortcuts and shows the other providers' results.
+      throw new SearchFailed(shortcuts, { cause })
     }
     const today = found.today
     return [
