@@ -6,8 +6,10 @@
  */
 import { createHash } from 'node:crypto'
 import { createReadStream, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import ExcelJS from 'exceljs'
+import { UserFacingError } from '../../ipc/errors'
 import type { SourceFile } from './canonical'
 import type { CellValue } from './normalise'
 
@@ -23,9 +25,26 @@ export interface SheetData {
   records: SheetRecord[]
 }
 
-export async function readWorkbook(path: string): Promise<ExcelJS.Workbook> {
+/** The message a commit, a preview or a check gives when the file on disk is no longer the one described. */
+export const WORKBOOK_CHANGED = 'The workbook has changed since it was previewed. Preview it again.'
+
+/** The file's bytes no longer give the hash it was described by: it was saved again in between. */
+export class WorkbookChangedError extends UserFacingError {
+  constructor() {
+    super('conflict', WORKBOOK_CHANGED)
+  }
+}
+
+/**
+ * The workbook described by `file`, read once and hashed and parsed from that
+ * one buffer, so the parse is always of the bytes whose SHA-256 it is held
+ * under. Throws WorkbookChangedError when those bytes don't give `file.sha256`.
+ */
+export async function readWorkbook(file: SourceFile): Promise<ExcelJS.Workbook> {
+  const bytes = await readFile(file.path)
+  if (createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw new WorkbookChangedError()
   const wb = new ExcelJS.Workbook()
-  await wb.xlsx.readFile(path)
+  await wb.xlsx.load(bytes as unknown as ArrayBuffer)
   return wb
 }
 
