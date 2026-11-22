@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-tests`, from the integration branch at `ad4412a`; the app's code is as at `3526e96` · **Last recorded pass:** 240, on `ad4412a` (the first GitHub `Build` run since billing was restored: Linux checks pass, 48 tests fail on Windows, filed as P1.5a–P1.5k; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-tests`, from the integration branch at `ad4412a`; the app's code is as at `3526e96` · **Last recorded pass:** 241, on `44999b3` (the second GitHub `Build` run with the Windows tests: Linux checks pass, 1 test fails on Windows, filed as P1.5l; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -617,10 +617,20 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `test(release): make the line-ending and uninstaller-path tests independent of the checkout`
   - Note: The migration-rules edit test now compares from an LF base so its CRLF case is a true CRLF copy on any checkout, and the uninstaller-path test compares with path.join so it holds with Windows separators. Gates on 3526e96: npm run gate (typecheck, lint, related tests) passes; the Windows job is checked in the next Build run (P1.5).
 
+- [ ] P1.5l Give the real-disk sync-folder test the host's platform
+  - Why: R-01; GAP-TRD-21. Pass 241 (run 45019137143): after P1.5a–P1.5k, 1 of 4,712 tests still fails on `windows-latest`. It builds its probe with `platform: 'linux'` but real Windows paths, so the recogniser splits them with POSIX rules and never finds the home folder.
+  - Files: `tests/main/app/sync-folders.test.ts`
+  - Depends on: P1.5i
+  - Change: In tests/main/app/sync-folders.test.ts:419, change `platform: 'linux'` to `platform: process.platform`. The probe's env is empty and Dropbox's info files fall under the scratch home on every platform, so only the name rule decides.
+  - Acceptance: tests/main/app/sync-folders.test.ts passes, all 27 tests, on Linux and on windows-latest; on Windows the case returns Dropbox by name with backslash paths.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(app): give the real-disk sync-folder probe the platform it runs on`
+
 - [ ] P1.5 Get one green CI run and record it
   - Why: R-01; GAP-TRD-21; PRD GAP-12
   - Files: `docs/PASSES.md` (documentation only)
-  - Depends on: P1.4, P1.5a, P1.5b, P1.5c, P1.5d, P1.5e, P1.5f, P1.5g, P1.5h, P1.5i, P1.5j, P1.5k, OD-18
+  - Depends on: P1.4, P1.5a, P1.5b, P1.5c, P1.5d, P1.5e, P1.5f, P1.5g, P1.5h, P1.5i, P1.5j, P1.5k, P1.5l, OD-18
   - Acceptance: a `Build` run on the integration branch after P1.4's merge finishes green; `docs/PASSES.md` gets a *Full check* row naming the run id and commit.
   - Verify: `gh run list --workflow Build --limit 5` shows the run `completed success`; `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `ci/checks-on-every-branch`
