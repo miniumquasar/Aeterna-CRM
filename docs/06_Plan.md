@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `8bdddc2`; the app's code is as at `56f481a` · **Last recorded pass:** 239, on `8bdddc2` (the full check of `fix/home-chart-caption`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `8bdddc2`; the app's code is as at `56f481a` · **Last recorded pass:** 240, on `ad4412a` (the first GitHub `Build` run since billing was restored: Linux checks pass, 48 tests fail on Windows, filed as P1.5a–P1.5k; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 109 of 110 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 109 of 121 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 81 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 54 of 112 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 322 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **654 of 1027 done** |
+| **All** | | **654 of 1038 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -96,7 +96,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-15 | CSP `style-src 'unsafe-inline'` | **Decided (owner, 14 Nov 2026): accept. `style-src 'unsafe-inline'` stays and is recorded as an accepted risk in `04_TRD.md` §9.8 (P2.45); scripts stay locked down.** Remove (needs every inline style moved), or record as an accepted risk | `04_TRD.md` §9.8 | GAP-TRD-11 | P2.45 |
 | OD-16 | Outbound proxy | **Decided (owner, 2 Nov 2026): every outbound call follows the OS proxy, Companies House and HMRC included** (OD-64 to OD-66 put them to work). Every outbound call follows the OS proxy, or none does | `04_TRD.md` §10.6 | GAP-TRD-13 | P2.8 |
 | OD-17 | Ollama loopback endpoint | Accept an unauthenticated loopback responder in the threat model, or verify it | `04_TRD.md` §10.4 | GAP-TRD-19 | P2.50 |
-| OD-18 | GitHub Actions billing | **Deferred (owner, 2 Nov 2026):** checks run locally on each branch for now; P1.5 and P8.96 wait until the owner restores GitHub billing. Restore it (5 of the latest 6 runs failed in 4-5 s, before any step; GAP-TRD-21) | `04_TRD.md` §12.6 | GAP-TRD-21 | P1.5, P8.96 |
+| OD-18 | GitHub Actions billing | **Billing restored (owner, 22 Nov 2026):** the Actions budget was raised and run 45010623799 started (pass 240). Earlier, **deferred (owner, 2 Nov 2026):** checks run locally on each branch for now; P1.5 and P8.96 wait until the owner restores GitHub billing. Restore it (5 of the latest 6 runs failed in 4-5 s, before any step; GAP-TRD-21) | `04_TRD.md` §12.6 | GAP-TRD-21 | P1.5, P8.96 |
 | OD-19 | Who opens Import corrections | (a) partners only; (b) managers too (follows OD-4) — recommended (a), (b) if OD-4 chooses (a) | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.16, P5.24 |
 | OD-20 | Retention for held email addresses | A number of days from the import, then automatic deletion; recommended 90, no per-row extension | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.1, P5.20 |
 | OD-21 | Historic periods | **Decided (owner, 2 Nov 2026): (b)** (OD-64 to OD-66 put them to work). (a) import as `not_needed` with a reason; (b) a `historic` flag on `deadlines` — recommended; (c) a separate table | `07_Onboarding_Corrections.md` §11 | GAP-15, KL-19 | P5.2, P7.12, P8.104 |
@@ -227,7 +227,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (63 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 123 (120 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 134 (120 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
@@ -496,10 +496,120 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `ci(build): run the checks on every branch and add the secret scan and build`
   - Note: Build workflow now runs on push to every branch, and the checks job adds the secret scan (--all) and npx electron-vite build after typecheck, lint and tests; windows and mac conditions unchanged. Gates on 9d92e38: npm run gate (typecheck, lint, related tests), secret scan --all and npx electron-vite build pass locally; the CI run on the pushed branch is for P1.5 to record.
 
+- [ ] P1.5a Check text files out with LF line endings on every platform
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `.gitattributes`
+  - Depends on: P1.4
+  - Change: Add `.gitattributes` with `* text=auto eol=lf`, and mark binary only the types the repository holds: `*.png`, `*.ico`, `*.icns`, `*.bmp`, `*.woff2`, `*.bdic`. Every text file is LF in the index already, so `git add --renormalize .` must change nothing; if it does, stop and report instead of committing.
+  - Acceptance: `git ls-files --eol` shows `i/lf` for every text file and no file changes on renormalize; on Windows, `tests/main/licence/generator.test.ts` (public-keys.ts), `tests/main/schema-generated.test.ts` and the loading of `tests/main/release/packaging.test.ts` stop failing on CRLF.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `ci(repo): check text files out with LF endings on every platform`
+
+- [ ] P1.5b Close every test database before the backup kit removes its folders, and always reset the domain state
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `tests/main/backup/helpers.ts`
+  - Depends on: P1.4
+  - Change: In tests/main/backup/helpers.ts: (1) next to `const folders: string[] = []` (line 30) add `const openDbs: Db[] = []`. (2) In practice() after `const { db } = openDatabase(...)` (line 61) add `openDbs.push(db)`. Also export a small `track(db: Db): Db` helper that pushes onto openDbs, for tests that open a database of their own. (3) Rewrite cleanUp (lines 39-44) to: close every database in openDbs.splice(0) that is still open (`if (db.open) db.close()`, each one in its own try/catch); then `try { for (const d of folders.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } finally { forgetBackupKeys(); resetBackupState(); setBackupPlatform(null) }`. maxRetries covers the EBUSY/EPERM moment Windows can hold a file just after it is closed. The finally block stops a failed removal from leaking lastAutomaticFailure and the caches into the next test. Practice.close() (line 87-89) stays as it is: it already checks db.open, so closing twice is safe.
+  - Acceptance: On Linux: `npx vitest run tests/main/backup tests/main/comms/documents.test.ts` passes as before, and `npm run typecheck` and `npm run lint` are clean. On the windows-latest runner: no test in tests/main/backup/engine.test.ts, handlers.test.ts or startup-and-system.test.ts fails with EPERM at helpers.ts:40, and 'leaves the good backups alone while a damaged database is set aside...' no longer fails with { ran: false } at handlers.test.ts:291. The comms/documents.test.ts EPERM failures from the same cleanUp should also clear. The four "the start-up step holds the database" tests in `tests/main/comms/documents.test.ts` that fail with the same EPERM also pass.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(backup): close the kit's databases before removing their folders`
+
+- [ ] P1.5c Make the sync-folder backup tests judge paths as the host PC does
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `tests/main/backup/engine.test.ts`
+  - Depends on: P1.4
+  - Change: In tests/main/backup/engine.test.ts line 570 change `function fakeProbe(home: string, platform: NodeJS.Platform = 'linux')` to default to `platform: NodeJS.Platform = process.platform`. The real temporary folders the test creates are then judged with the path rules of the PC they live on, as hostSyncProbe() does in the app. Wrap the 'OneDrive's own folder on a Mac' sub-case (lines 617-623) in `if (process.platform !== 'win32') { ... }`, with a comment saying why. It feeds a darwin probe real host paths, and a Windows host's paths (C:\...) can never be paths on a Mac. The Mac rule is covered with fake POSIX paths in tests/main/app/sync-folders.test.ts (lines 114-117, 226), so no behaviour goes untested on Windows. Leave the `windows()` sub-case (fakeProbe('C:\Users\a','win32')) and the faulty-probe sub-case unchanged: with the host default, the faulty probe now reaches realPath on Windows too. Do not skip a sub-case on Windows: give the Mac sub-case ("OneDrive's own folder on a Mac") fake POSIX paths for `home` and the store, with a fake `realPath`, so it runs on every platform.
+  - Acceptance: On Linux: the three tests in 'the backup folder in a folder a sync program keeps (07 §40.6)' pass unchanged in behaviour, because process.platform is 'linux' so the probe is the same as before. On the windows-latest runner: 'with the guard on, removes no stored document there and names the program that keeps the folder' passes, with skipped matching /kept by Dropbox/ at engine.test.ts:610, and the faulty-probe assertion gives the 'couldn’t be checked (access denied)' message.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(backup): judge the sync-folder cases with the paths of the PC they describe`
+
+- [ ] P1.5d Build the expected document paths with the platform's separator in the paths test
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `tests/main/comms/documents.test.ts`
+  - Depends on: P1.4
+  - Change: In tests/main/comms/documents.test.ts lines 94-95, build the fake taken set and the expected absolute path with join (already imported at line 3): `const taken = new Set([join('/d', 'CL0001', 'a.pdf'), join('/d', 'CL0001', 'a (2).pdf')])` and `expect(destinationFor('/d', 'CL0001', 'a.pdf', (p) => taken.has(p))).toEqual({ absolute: join('/d', 'CL0001', 'a (3).pdf'), relPath: 'CL0001/a (3).pdf', fileName: 'a (3).pdf' })`. Keep relPath as a '/' string, because the app stores it in POSIX form. Leave src/main/records/comms/documents.ts unchanged, since native separators are correct for the real existsSync it is called with.
+  - Acceptance: 'document paths > keep folder and file names safe and inside the documents folder' passes on Linux and on the windows-latest runner. relPath is still asserted as 'CL0001/a (3).pdf' on both.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(comms): build expected document paths with the platform separator`
+
+- [ ] P1.5e Make the HMRC boundary test list source files with forward slashes
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `tests/main/integrations/hmrc/boundary.test.ts`
+  - Depends on: P1.4
+  - Change: In tests/main/integrations/hmrc/boundary.test.ts, the sources() helper at line 80 builds `const path = join(dir, e.name)`. Change it to `const path = `${dir}/${e.name}``, or use `posix.join(dir, e.name)` and add `posix` to the node:path import at line 32. `join(ROOT, dir)` at line 77 stays as it is: it is the absolute path for readdirSync, and Windows accepts mixed separators there. This one change makes HMRC_MODULE (line 91), the reexports list in vaultCarriers() (line 161, whose r.file becomes the carriers key) and WINDOW_SIDE (line 506) repository-relative '/' paths. They then match VAULT_MODULES, resolveSpecifier()'s already-normalised output (lines 149-151) and the toContain literals at lines 208, 560 and 561. resolveSpecifier's join(dirname(from), ...) calls still normalise their output, so they need no change. No assertion is loosened.
+  - Acceptance: All tests in boundary.test.ts pass on Linux and on windows-latest. On Windows, 'catches the vault taken directly…' finds 6 imports, so the References barrel lookup works there. 'finds no file of the HMRC module that imports the vault' then checks barrel imports for real on Windows, not vacuously.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(hmrc): list source files with forward slashes in the boundary test`
+
+- [ ] P1.5f Build the macOS and Linux device-id paths with POSIX joins whatever the host
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `src/main/integrations/hmrc/platform.ts`, `src/main/licence/store.ts`
+  - Depends on: P1.4
+  - Change: In src/main/integrations/hmrc/platform.ts, change the import at line 35 from `import { dirname, join, win32 } from 'node:path'` to `import { dirname, posix, win32 } from 'node:path'`. `join` is used only at lines 265-266 (check with grep). At line 265, use `posix.join(home, 'Library', 'Application Support', '.uk.co.bitopi.aeternacrm.device-id')`. At line 266, use `posix.join(home, '.config', '.aeternacrm.device-id')`. deviceIdPath() then returns a path in the given platform's own form, as the win32 branch at line 264 already does. On real macOS and Linux hosts the result is byte-for-byte the same as now. Give `outsideCopy` in `src/main/licence/store.ts` (about lines 234-235) the same rule: a platform argument, so the matching join (`posix` for darwin and linux, `win32` for win32). It does no harm in the app today, but it is the same pattern.
+  - Acceptance: platform.test.ts 'lives outside the data folder…' passes on Linux and on windows-latest without changing the test. On a Linux or macOS host, deviceIdPath('darwin'|'linux', …) gives exactly the same string as before.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `fix(hmrc): build the device-id and licence-copy paths with the rules of the platform named`
+
+- [ ] P1.5g Save the test passphrase sheet into a real temporary folder
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `tests/main/references/vault.test.ts`
+  - Depends on: P1.4
+  - Change: At tests/main/references/vault.test.ts:204, replace fakePlatform({ savePath: '/tmp/does-not-matter.pdf' }) with fakePlatform({ savePath: join(mkdtempSync(join(tmpdir(), 'vault-sheet-')), 'sheet.pdf') }), keeping that path in a const sheetPath. Add imports at the top of the file (lines 1-7): mkdtempSync, existsSync and readFileSync from 'node:fs', tmpdir from 'node:os', join from 'node:path'. After line 226 (expect(saved.done).toBe(true)), add expect(readFileSync(sheetPath, 'utf8')).toBe('%PDF-1.4 fake') so the test proves the PDF was written where the dialog pointed. Leave src/main/references/vault.ts alone, because the app writes to the path the real dialog returns.
+  - Acceptance: 'npx vitest run tests/main/references/vault.test.ts' passes on Linux and on windows-latest, and the saved sheet file exists under os.tmpdir() with the fake PDF bytes. Nothing is written to a hard-coded /tmp or C:\tmp any more.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(vault): save the test passphrase sheet into a real temporary folder`
+
+- [ ] P1.5h Make the unreadable licence copy unreadable on every platform
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `tests/main/licence/store.test.ts`
+  - Depends on: P1.4
+  - Change: At tests/main/licence/store.test.ts:106-110, replace the 'file where a folder should be' fixture with a directory where the copy file should be: const dir = mkdtempSync(join(tmpdir(), 'licence-file-')); mkdirSync(join(dir, 'state')); expect(() => fileSink(join(dir, 'state'), 'data folder').read()).toThrow(/EISDIR/). readFileSync on a directory fails with EISDIR on Linux, macOS and Windows, and fileSink.read only swallows ENOENT. Add mkdirSync to the node:fs import at line 7. Leave src/main/licence/store.ts:150-156 alone: on Windows, ENOENT for a path under a file really does mean there is no copy.
+  - Acceptance: 'npx vitest run tests/main/licence/store.test.ts' passes on Linux and windows-latest. The test still fails if fileSink.read is changed to swallow every error, so it still guards the 'exists but can't be read' behaviour.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(licence): make the unreadable licence copy unreadable on every platform`
+
+- [ ] P1.5i Resolve test scratch folders the way the app does, so 8.3 short names don't skew the real-disk sync tests
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause. On a mapped network drive (Z:) `realpathSync.native` resolves to a UNC path; add a fake-probe case that maps `Z:\` to `\\server\share` and expects "proceed".
+  - Files: `tests/main/startup-sync-guard.test.ts`, `tests/main/app/sync-folders.test.ts`
+  - Depends on: P1.4
+  - Change: In tests/main/startup-sync-guard.test.ts:492 change `realpathSync(mkdtempSync(join(tmpdir(), 'aeterna-guard-')))` to `realpathSync.native(mkdtempSync(join(tmpdir(), 'aeterna-guard-')))`, and do the same at :889 ('aeterna-link-') for consistency. In tests/main/app/sync-folders.test.ts:405 change `realpathSync(mkdtempSync(join(tmpdir(), 'aeterna-sync-')))` to `realpathSync.native(...)`. No import changes are needed, because realpathSync is already imported in both files. This matches hostSyncProbe's realpathSync.native (src/main/app/sync-folders.ts:292), so the expected paths and the paths the app resolves are in the same long form.
+  - Acceptance: On Linux, `npx vitest run tests/main/startup-sync-guard.test.ts tests/main/app/sync-folders.test.ts` passes, all 60 + 27 tests. On the windows-latest runner (TEMP = C:\Users\RUNNER~1\...), 'stops at a practice in a Dropbox folder, reading only' returns reason 'synced-practice' with link null, and 'answers null for a path or file that is not there, and resolves real links' gets 'C:\Users\runneradmin\...' on both sides.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(app): resolve scratch folders as the app does, so 8.3 short names match`
+
+- [ ] P1.5j Make ollamaPlaces build paths with the rules of the platform it is asked about
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `src/main/integrations/assistant/ollama.ts`, `tests/main/integrations/ollama.test.ts`
+  - Depends on: P1.4
+  - Change: In src/main/integrations/assistant/ollama.ts:19, replace `import { delimiter, join } from 'node:path'` with `import { posix, win32 } from 'node:path'`. In ollamaPlaces (:72-85), add `const p = platform === 'win32' ? win32 : posix` and use `p.join` at :76, :78, :79 and :83, and `.split(p.delimiter)` at :81. Check that nothing else in the file uses the bare join or delimiter (grep). If something does, give it the same per-platform module. In tests/main/integrations/ollama.test.ts:10 change `import { join } from 'node:path'` to `import { win32 } from 'node:path'`, and at :92-93 use `win32.join(...)` in both the `exists` callback and the `installedAt` expectation. Without that change, the win32 case would build 'C:\\...\\Local/Programs/...' on Linux and no longer match the app's all-backslash path.
+  - Acceptance: ollamaPlaces('darwin', { PATH: '/opt/bin:/usr/bin' }, '/Users/sam') returns the six POSIX paths on any host. ollamaPlaces('win32', { LOCALAPPDATA: 'C:\\Users\\sam\\AppData\\Local', PATH: 'C:\\a;C:\\b' }, ...) returns backslash paths split on ';' on any host. tests/main/integrations/ollama.test.ts passes, all 11 tests, on Linux and on windows-latest.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `fix(assistant): build the Ollama places with the rules of the platform asked about`
+
+- [ ] P1.5k Make the line-ending and uninstaller-path tests independent of the checkout and of path separators
+  - Why: R-01; GAP-TRD-21. Pass 240 (the first Windows run, 45010623799): 48 of 4,670 tests failed on GitHub's `windows-latest` runner and pass on Linux. The triage found no defect in the app's own Windows behaviour; this task removes one cause.
+  - Files: `tests/main/migration-rules.test.ts`, `tests/main/release/packaging.test.ts`
+  - Depends on: P1.5a
+  - Change: In tests/main/migration-rules.test.ts:191, build the comparison text from an LF base so the CRLF case means the same thing whatever the checkout gives: `const text = (readFromDisk(first.file) ?? '').replace(/\r\n/g, '\n')`. Line 194, `text.replace(/\n/g, '\r\n')`, then produces a true CRLF copy instead of '\r\r\n', and line 188's one-space edit still counts as an edit. In tests/main/release/packaging.test.ts:407, compare with the platform's separator, since wine-standin only runs on Linux and macOS hosts and path.join is right there: `expect(uninstallerPathFor(join('/r', 'AETERNA CRM Setup 1.0.0.exe'))).toBe(join('/r', 'AETERNA CRM Setup 1.0.0.__uninstaller.exe'))`. join is already imported at line 10. Leave scripts/release/wine-standin.mjs unchanged.
+  - Acceptance: Both tests pass on Linux and on the windows-latest runner. The migration-rules test still fails on a real one-character edit and on a rename, and still passes when the file has CRLF line endings, whether the checkout was LF or CRLF. The uninstaller test expects the uninstaller beside the installer, named '<name>.__uninstaller.exe', on both platforms.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `test(release): make the line-ending and uninstaller-path tests independent of the checkout`
+
 - [ ] P1.5 Get one green CI run and record it
   - Why: R-01; GAP-TRD-21; PRD GAP-12
   - Files: `docs/PASSES.md` (documentation only)
-  - Depends on: P1.4, OD-18
+  - Depends on: P1.4, P1.5a, P1.5b, P1.5c, P1.5d, P1.5e, P1.5f, P1.5g, P1.5h, P1.5i, P1.5j, P1.5k, OD-18
   - Acceptance: a `Build` run on the integration branch after P1.4's merge finishes green; `docs/PASSES.md` gets a *Full check* row naming the run id and commit.
   - Verify: `gh run list --workflow Build --limit 5` shows the run `completed success`; `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `ci/checks-on-every-branch`
