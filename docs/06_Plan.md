@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-tests`, from the integration branch at `ad4412a`; the app's code is as at `3526e96` · **Last recorded pass:** 241, on `44999b3` (the second GitHub `Build` run with the Windows tests: Linux checks pass, 1 test fails on Windows, filed as P1.5l; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-tests`, from the integration branch at `ad4412a`; the app's code is as at `3526e96` · **Last recorded pass:** 242, on `fb14b64` (the third GitHub `Build` run: every test passes on Windows; the packaged-app tamper check fails its control, filed as P1.5m; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -628,10 +628,20 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `test(app): give the real-disk sync-folder probe the platform it runs on`
   - Note: The real-disk probe now takes process.platform, so Windows paths are split with Windows rules. Gates on d844dd2: npm run gate (typecheck, lint, related tests) passes; the Windows job is checked in the next Build run (P1.5).
 
+- [ ] P1.5m Let the tamper check see that an installed copy started, wherever it keeps its data
+  - Why: R-01; GAP-TRD-21. Pass 242 (run 45021790450): every test passes on `windows-latest`, but *Check the packaged app refuses an edited archive* fails its control. The untouched app started, and its log shows all nine steps, but an installed copy ignores AETERNA_DATA_DIR (1e3fcac). So its start-up log never appears in the scratch folder the check watches.
+  - Files: `scripts/release/asar-tamper-check.mjs`, `tests/main/release/packaging.test.ts`
+  - Depends on: P1.5l
+  - Change: Export `codeRan(output)`, true when the app's own start-up lines are present (`step N/M <name>: started`). In `launch`, count the app as started when the scratch log exists or `codeRan(out)` holds, and poll for both. Stop setting AETERNA_DATA_DIR only if nothing else needs it; keep it for unpackaged runs. Test that `codeRan` is true for a start-up line, and false for Electron's 'Integrity check failed for asar archive' text and for empty output.
+  - Acceptance: On windows-latest the control passes, the edited copy is refused, and the job goes on to build the installer and its checksums. tests/main/release/packaging.test.ts passes on Linux.
+  - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
+  - Branch: `ci/windows-tests`
+  - Commit: `ci(release): let the tamper check see an installed copy start from its own output`
+
 - [ ] P1.5 Get one green CI run and record it
   - Why: R-01; GAP-TRD-21; PRD GAP-12
   - Files: `docs/PASSES.md` (documentation only)
-  - Depends on: P1.4, P1.5a, P1.5b, P1.5c, P1.5d, P1.5e, P1.5f, P1.5g, P1.5h, P1.5i, P1.5j, P1.5k, P1.5l, OD-18
+  - Depends on: P1.4, P1.5a, P1.5b, P1.5c, P1.5d, P1.5e, P1.5f, P1.5g, P1.5h, P1.5i, P1.5j, P1.5k, P1.5l, P1.5m, OD-18
   - Acceptance: a `Build` run on the integration branch after P1.4's merge finishes green; `docs/PASSES.md` gets a *Full check* row naming the run id and commit.
   - Verify: `gh run list --workflow Build --limit 5` shows the run `completed success`; `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `ci/checks-on-every-branch`
