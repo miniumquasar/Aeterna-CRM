@@ -3,7 +3,8 @@
  * check, the HMRC submissions log and onboarding gaps. The rules live in
  * src/main/records/compliance/; every handler names the person signed in,
  * and every write is audited there in the same transaction. The health
- * check is read-only, for managers and partners.
+ * check is read-only, for managers and partners; the sweep of old open
+ * imported periods is for partners.
  *
  * Registering also: listens to every change to a client (deadlines are
  * worked out again, open ones follow a reassigned client, onboarding marks
@@ -40,6 +41,7 @@ import { DEADLINE_CHECK_LAST_RUN, deadlineHealth } from '../records/compliance/h
 import { deleteSubmission, getSubmission, listSubmissions, saveSubmission } from '../records/compliance/hmrc'
 import { listenToClients } from '../records/compliance/listeners'
 import { clientGaps, gapsWorklist, markGap, recheckGaps, unmarkGap } from '../records/compliance/onboarding'
+import { sweepDeadlines } from '../records/compliance/sweep'
 import { record, requiredId } from './input'
 import { handle } from './registry'
 
@@ -118,6 +120,7 @@ export function registerComplianceHandlers(): void {
     requireRole(ctx.actor, 'manager', 'run the deadline health check')
     return deadlineHealth(ctx.db, ctx.now(), { checkRunningSince })
   })
+  handle('deadlines.sweep', (req, ctx) => sweepDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
 
   // ── HMRC submissions ──────────────────────────────────────────────────────
   handle('hmrc.list', (req, ctx) => listSubmissions(ctx.db, ctx.requireActor(), req))

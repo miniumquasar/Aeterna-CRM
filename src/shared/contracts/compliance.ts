@@ -251,6 +251,37 @@ export interface AssignDeadlinesInput {
   userId: number | null
 }
 
+/**
+ * The sweep of old open imported periods (07 §6.4, partners): every open,
+ * non-historic row of one kind that came from the workbook and fell due more
+ * than `olderThanDays` before today, on a live client, is marked filed on
+ * its due date or treated as history. VAT returns and MTD updates of a
+ * client with a VAT number are never marked filed by a sweep (OD-52: HMRC
+ * closes them with the real received date), so only *Treat as history*
+ * changes them.
+ */
+export const SWEEP_ACTIONS = ['file_on_due_date', 'historic'] as const
+export type SweepAction = (typeof SWEEP_ACTIONS)[number]
+
+/** The most rows one sweep changes; a bigger pile takes more than one. */
+export const SWEEP_LIMIT = 5000
+
+export interface SweepDeadlinesInput {
+  kind: DeadlineKind
+  /** Days before today the due date must be more than; 0 sweeps every row already past due. */
+  olderThanDays: number
+  action: SweepAction
+  /** Only count: nothing is written. */
+  preview?: true
+}
+
+export interface SweepDeadlinesResult {
+  /** The rows the sweep's filters select, before the cap and OD-52's rule. */
+  matched: number
+  /** The rows it changed (in a preview, would change): at most SWEEP_LIMIT; matched less changed are left open. */
+  changed: number
+}
+
 export interface RecheckDeadlinesResult {
   clients: number
   added: number
@@ -595,6 +626,8 @@ export interface ComplianceContract {
   'deadlines.recheck': ChannelSpec<{ clientId?: number | null }, RecheckDeadlinesResult>
   /** The deadline health check's counts (managers and partners); it reads and never writes. */
   'deadlines.health': ChannelSpec<void, DeadlineHealth>
+  /** Sweeps the old open periods the workbook brought, one kind at a time (partners; 07 §6.4): counts only with `preview: true`. */
+  'deadlines.sweep': ChannelSpec<SweepDeadlinesInput, SweepDeadlinesResult>
 
   'hmrc.list': ChannelSpec<HmrcListQuery, HmrcList>
   'hmrc.get': ChannelSpec<{ id: number }, HmrcSubmission>
@@ -621,6 +654,7 @@ export const complianceChannels = {
   'deadlines.assign': { kind: 'write' },
   'deadlines.recheck': { kind: 'write' },
   'deadlines.health': { kind: 'read' },
+  'deadlines.sweep': { kind: 'write' },
 
   'hmrc.list': { kind: 'read' },
   'hmrc.get': { kind: 'read' },
