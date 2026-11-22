@@ -183,6 +183,18 @@
   .hairline-strong {
     border-color: var(--hairline-strong);
   }
+  /*
+   * A `divide-*` list's dividers are its items' borders, which preflight draws
+   * in currentColor, so the class rules them as well. `:where` keeps the
+   * selector at the class's own weight: a list's `divide-line/NN` and an
+   * item's own border colour still win.
+   */
+  .hairline:where([class*='divide-']) > :where(:not([hidden]) ~ :not([hidden])) {
+    border-color: var(--hairline);
+  }
+  .hairline-strong:where([class*='divide-']) > :where(:not([hidden]) ~ :not([hidden])) {
+    border-color: var(--hairline-strong);
+  }
 
   /* The chosen segment of a segmented control or pill tabs: a raised pill on the sunken track. */
   .segment-on {

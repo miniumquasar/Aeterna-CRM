@@ -133,7 +133,7 @@ Declared on `:root` and on every `[data-theme-scope]` so previews take their own
 |---|---|---|
 | `window` | `--window` | |
 | `surface`, `surface-raised`, `surface-sunken`, `surface-selected` | `--solid-*` | Opaque, for sticky bars and the skip link. Glass itself is the `.glass`, `.glass-raised`, `.glass-sunken` classes |
-| `line`, `line-strong` | `--border`, `--border-strong` | The channel only: the token's own alpha is **not** applied, so always give an opacity (`border-line/20`) or use `.hairline` / `.hairline-strong` |
+| `line`, `line-strong` | `--border`, `--border-strong` | The channel only: the token's own alpha is **not** applied, so always give an opacity (`border-line/20`) or use `.hairline` / `.hairline-strong`. On a `divide-*` list the class also rules its items: each divider draws at the class's token (preflight would otherwise draw it in `currentColor`), unless the list names its own `divide-line/NN` or an item its own border colour (`glass.css`, P3.94n) |
 | `highlight`, `shadow` | `--highlight`, `--shadow` | Channel only |
 | `fg`, `fg-muted`, `fg-subtle`, `fg-faint` | Text levels | |
 | `accent`, `accent-hover`, `accent-active`, `accent-fg`, `accent-text`, `accent-from`, `accent-to` | Accent family | `accent-fg` reads `--on-accent` |
