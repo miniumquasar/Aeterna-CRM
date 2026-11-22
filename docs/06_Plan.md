@@ -3389,7 +3389,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(analytics): split OverviewTab into a hook and a presenter`
 
 - [ ] P3.82 Split `screens/home/HomeScreen.tsx`
-  - Why: R-06 (495 lines; 1 q, 0 m, 3 e, 0 c)
+  - Why: R-06 (516 lines since P3.94f; 495 at `8a01ebf`, the count §3H was ordered by; 1 q, 0 m, 3 e, 0 c)
   - Files: `src/renderer/src/screens/home/HomeScreen.tsx`, `src/renderer/src/screens/home/HomeScreenView.tsx` (new), `src/renderer/src/screens/home/useHomeScreen.ts` (new)
   - Depends on: P3.3, P3.49, P3.18, P3.43
   - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
@@ -3955,7 +3955,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(work): split the work kit into a hook and a presenter`
 
 - [ ] P3.107 Split `screens/risk/RiskScreen.tsx`
-  - Why: R-06 (306 lines; 1 q, 1 m, 0 e, 0 c)
+  - Why: R-06 (307 lines since P3.94h; 306 at `8a01ebf`, the count §3H was ordered by; 1 q, 1 m, 0 e, 0 c)
   - Files: `src/renderer/src/screens/risk/RiskScreen.tsx`, `src/renderer/src/screens/risk/RiskScreenView.tsx` (new), `src/renderer/src/screens/risk/useRiskScreen.ts` (new)
   - Depends on: P3.3, P3.49, P3.4
   - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
@@ -4744,7 +4744,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(repo): hold file size and line length at their current level`
 
 - [ ] P4.18 Add an e2e flow runner
-  - Why: R-13 (e2e drives no business flow, `e2e/smoke.mjs:66-126`); GAP-TRD-24
+  - Why: R-13 (e2e drives no business flow: the first run to every route is `e2e/smoke.mjs:92-195`, `:66-126` at `8a01ebf`); GAP-TRD-24
   - Files: `e2e/launch.mjs` (new; launch and sign-in helpers taken from `e2e/smoke.mjs`), `e2e/smoke.mjs`, `scripts/smoke.mjs` (`--flows` runs `e2e/flows/*.mjs` after the smoke test)
   - Depends on: P3.174
   - Acceptance: `npm run smoke` behaves as today; `npm run smoke -- --flows` also runs each flow with a fresh data folder.
@@ -5214,7 +5214,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
 Every rendering file here is a presenter with a hook beside it (the presenter ratchet, P3.3). The route is in `navigation/routes.ts`, a shared file: the task names it and the integrator makes the change.
 
 - [ ] P5.24 The route and the screen shell
-  - Why: §4.1, §4.2; the smoke run visits every route (`e2e/smoke.mjs:32-35`)
+  - Why: §4.1, §4.2; the smoke run visits every route (`e2e/smoke.mjs:61-65`, `:32-35` at `8a01ebf`)
   - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/screens/import/CorrectionsScreen.tsx` (new, presenter), `src/renderer/src/screens/import/useCorrections.ts` (new, hook)
   - Depends on: P5.16a, OD-19
   - Acceptance: route `importCorrections`, title "Import corrections", description "What the import held back, to attach, file or discard", group null, `minRole` as OD-19, keywords `held`, `workbook`, `corrections`; a `PageHeader` h1, the four tiles from `import.heldSummary` and `issues.summary`, the assurance sentence of §4.2, `Tabs` for emails · history · logins · issues · left out (param `tab`), the empty and error states of §4.2; nothing opens a dialog or asks for a password at load, so the smoke's h1 settles within 8 s.
@@ -6531,7 +6531,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Why: C15.13; 07 §36.3 (*Home*: the current wording is already inexact, because rows due in months 13–24 are left out); OD-55
   - Files: `src/renderer/src/screens/home/HomeScreen.tsx` (or its presenter), its renderer test (`tests/renderer/insights/screens.test.tsx`)
   - Depends on: P2.53, or OD-55 (a) with P8.107
-  - Acceptance: the chart caption (`HomeScreen.tsx:480`) reads "Open deadlines due in the next 12 months, by month"; Home's figures are unchanged; the renderer test asserts the caption.
+  - Acceptance: the chart caption (`HomeScreen.tsx:480` when written, `:501` since P3.94f) reads "Open deadlines due in the next 12 months, by month"; Home's figures are unchanged; the renderer test asserts the caption.
   - Note: "or its presenter" means `src/renderer/src/screens/home/HomeScreenView.tsx` once P3.82 splits Home; 07 does not make P3.82 a dependency.
   - Verify: `npm test -- tests/renderer/insights/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/home-chart-caption`
@@ -7298,7 +7298,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Why: C7.16a; 07 §30.1; §33 (smoke)
   - Files: `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/integrations/hmrc/settings.test.tsx` (new)
   - Depends on: P8.16
-  - Acceptance: section `hmrc` in `SETTINGS_SECTIONS` (integrator file), visible to managers and partners; the test covers the loading, empty, error and connected states; `npm run smoke` visits the section by itself (`e2e/smoke.mjs:33-34`), so `e2e/smoke.mjs` is not edited.
+  - Acceptance: section `hmrc` in `SETTINGS_SECTIONS` (integrator file), visible to managers and partners; the test covers the loading, empty, error and connected states; `npm run smoke` visits the section by itself (`e2e/smoke.mjs:63-64`, `:33-34` when written), so `e2e/smoke.mjs` is not edited.
   - Verify: `npm test -- tests/renderer/integrations/hmrc/settings.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/hmrc-settings-screen`
   - Commit: `feat(integrations): list the HMRC section in Settings`

@@ -325,7 +325,7 @@ the foundation settled while it was being built.
   (clientId)` (`aml:review:<id>`), notification kinds `aml.reviewDue` / `aml.reviewOverdue` with
   route `clientFile { clientId, tab: 'aml' }`; `SEALED_ID_NUMBER` (`aml_checks.id_number`) is the
   field-crypto context; `issueTarget(entity, entityId, clientId)` and `issueSummary(db, actor,
-  now)` for Home's issues tile; `auditPage`, `checkAuditChain`, `exportAuditCsv`, `changesOf`
+  now)` for Home's *Data issues* status line; `auditPage`, `checkAuditChain`, `exportAuditCsv`, `changesOf`
   (Security's overview shows the chain result and fingerprint). `csvCell`, `csvLine` and `CSV_BOM`
   in `src/main/records/aml/csv.ts` make Excel-safe cells for any export. Shared words in
   `@shared/contracts/aml` (`fieldWords`, `entityWords`, `actionWords`, `auditWho`, `fingerprintOf`,
