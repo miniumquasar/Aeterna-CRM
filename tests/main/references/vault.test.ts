@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setBackupPlatform } from '@main/backup/platform'
 import { personLinks } from '@main/auth'
@@ -201,7 +204,8 @@ describe('the vault', () => {
   })
 
   it('prints the passphrase sheet once, just after the passphrase is chosen, with the password confirmed', async () => {
-    const platform = fakePlatform({ savePath: '/tmp/does-not-matter.pdf' })
+    const sheetPath = join(mkdtempSync(join(tmpdir(), 'vault-sheet-')), 'sheet.pdf')
+    const platform = fakePlatform({ savePath: sheetPath })
     await p.setUpVault()
     expect((await p.refused('partner', 'vault.printSheet', undefined)).field).toBe('reauth')
     await p.reauth('partner')
@@ -224,6 +228,8 @@ describe('the vault', () => {
     expect((await p.ok('partner', 'vault.status', undefined)).sheet).toMatchObject({ outOfDate: true, availableUntil: '2026-10-27T10:30:00.000Z' })
     const saved = await p.ok('partner', 'vault.saveSheetPdf', undefined)
     expect(saved.done).toBe(true)
+    expect(existsSync(sheetPath)).toBe(true)
+    expect(readFileSync(sheetPath, 'utf8')).toBe('%PDF-1.4 fake')
     expect(platform.rendered[0]).toContain('a␣br</span><span>and␣</span><span>new␣')
     expect(saved.status.sheet).toMatchObject({ outOfDate: false, last: { method: 'pdf', keyVersion: 2 } })
   })
