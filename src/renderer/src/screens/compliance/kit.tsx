@@ -38,13 +38,22 @@ const URGENCY: Record<DeadlineUrgency, { label: string; tone: BadgeTone }> = {
   upcoming: { label: 'Upcoming', tone: 'neutral' }
 }
 
-export function statusWords(d: Pick<DeadlineRow, 'status' | 'urgency' | 'kind'>): { label: string; tone: BadgeTone } {
+/** What the status pill needs; `historic` is left out by callers that never see a historic row (the calendar). */
+type StatusFields = Pick<DeadlineRow, 'status' | 'urgency' | 'kind'> & { historic?: boolean }
+
+/**
+ * The status pill's word and tone. A historic period (open, outcome unknown,
+ * kept off the worklist; 07 §6) reads "Historic" in the neutral tone, never
+ * "Overdue" however old its due date.
+ */
+export function statusWords(d: StatusFields): { label: string; tone: BadgeTone } {
+  if (d.status === 'open' && d.historic === true) return { label: 'Historic', tone: 'neutral' }
   if (d.status === 'filed') return { label: DEADLINE_KIND_INFO[d.kind].payment ? 'Paid' : 'Filed', tone: 'success' }
   if (d.status === 'not_needed') return { label: 'Not needed', tone: 'neutral' }
   return URGENCY[d.urgency ?? 'upcoming']
 }
 
-export function DeadlineStatusBadge({ deadline, size = 'sm' }: { deadline: Pick<DeadlineRow, 'status' | 'urgency' | 'kind'>; size?: 'sm' | 'md' }): JSX.Element {
+export function DeadlineStatusBadge({ deadline, size = 'sm' }: { deadline: StatusFields; size?: 'sm' | 'md' }): JSX.Element {
   const s = statusWords(deadline)
   return (
     <GlassBadge tone={s.tone} dot size={size}>
@@ -53,15 +62,20 @@ export function DeadlineStatusBadge({ deadline, size = 'sm' }: { deadline: Pick<
   )
 }
 
-/** The due date, with how far off it is underneath ('12 days overdue', 'In 5 days'). */
-export function DueCell({ deadline, today }: { deadline: Pick<DeadlineRow, 'dueDate' | 'status' | 'daysLeft' | 'doneOn' | 'kind'>; today: CivilDate }): JSX.Element {
-  const open = deadline.status === 'open'
+/**
+ * The due date, with how far off it is underneath ('12 days overdue', 'In 5
+ * days'). A historic period says "No filing date recorded" instead, and is
+ * never in the overdue tone.
+ */
+export function DueCell({ deadline, today }: { deadline: Pick<DeadlineRow, 'dueDate' | 'status' | 'daysLeft' | 'doneOn' | 'kind'> & { historic?: boolean }; today: CivilDate }): JSX.Element {
+  const historic = deadline.status === 'open' && deadline.historic === true
+  const open = deadline.status === 'open' && !historic
   const overdue = open && deadline.daysLeft < 0
   return (
     <span className="block min-w-0">
       <span className="tabular block font-medium text-fg">{formatDate(deadline.dueDate)}</span>
       <span className={cx('tabular block text-xs', overdue ? 'font-medium text-danger' : 'text-fg-muted')}>
-        {open ? dueInWords(deadline.dueDate, today) : deadline.status === 'filed' ? `${doneWord(deadline.kind) === 'paid' ? 'Paid' : 'Filed'} ${formatDate(deadline.doneOn)}` : 'Not needed'}
+        {historic ? 'No filing date recorded' : open ? dueInWords(deadline.dueDate, today) : deadline.status === 'filed' ? `${doneWord(deadline.kind) === 'paid' ? 'Paid' : 'Filed'} ${formatDate(deadline.doneOn)}` : 'Not needed'}
       </span>
     </span>
   )

@@ -11,6 +11,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ClientDeadlines, DeadlineList, DeadlineRow, DeadlineSummary, GapsWorklist, HmrcList, HmrcSubmission } from '@shared/contracts/compliance'
 import ClientDeadlinesTab from '@renderer/screens/compliance/ClientDeadlinesTab'
+import { DeadlineTable } from '@renderer/screens/compliance/DeadlineTable'
 import DeadlinesScreen from '@renderer/screens/compliance/DeadlinesScreen'
 import HmrcTab from '@renderer/screens/compliance/HmrcTab'
 import OnboardingGapsScreen from '@renderer/screens/compliance/OnboardingGapsScreen'
@@ -368,6 +369,26 @@ describe('the client file’s Deadlines tab', () => {
     installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], historic: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'No deadlines: former client' })).toBeTruthy()
+  })
+})
+
+describe('a historic period', () => {
+  const historic = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
+
+  it('reads "Historic" in the neutral tone, says no filing date is recorded, never looks overdue and sorts after the open rows', () => {
+    installBridge({})
+    renderWithApp(<DeadlineTable caption="Deadlines" rows={[historic, vat, accounts]} today={TODAY} onOpen={() => undefined} />)
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(rows.map((r) => r.textContent?.includes('31 Mar 2019'))).toEqual([false, false, true])
+    const last = rows[2]
+    const pill = within(last).getByText('Historic').closest('span.rounded-full') as HTMLElement
+    expect(pill.className).toContain('text-fg-muted')
+    expect(pill.className).not.toContain('danger')
+    expect(pill.querySelector('[aria-hidden]')?.className).not.toContain('danger')
+    const due = within(last).getByText('No filing date recorded')
+    expect(due.className).not.toContain('text-danger')
+    expect(last.textContent).not.toMatch(/overdue/i)
+    expect(within(rows[0]).getByText('7 days overdue').className).toContain('text-danger')
   })
 })
 

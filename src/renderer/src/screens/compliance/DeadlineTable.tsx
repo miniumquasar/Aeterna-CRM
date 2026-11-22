@@ -31,10 +31,17 @@ export interface DeadlineTableProps {
 
 const URGENCY_ORDER = { overdue: 0, today: 1, soon: 2, upcoming: 3 } as const
 
+/**
+ * The Due column's sort key: open rows by due date, then historic periods
+ * (open, outcome unknown; 07 §6) by due date after them, so an old historic
+ * row never sorts above live work.
+ */
+const dueSortKey = (r: DeadlineRow): string => `${r.status === 'open' && r.historic ? '1' : '0'}${r.dueDate}`
+
 export function DeadlineTable({ caption, rows, today, showClient = true, onOpen, loading, empty, keepOrder = false }: DeadlineTableProps): JSX.Element {
   const actions = useDeadlineActions()
   const columns: Array<Column<DeadlineRow>> = [
-    { id: 'due', header: 'Due', width: '9.5rem', sortValue: (r) => r.dueDate, cell: (r) => <DueCell deadline={r} today={today} /> },
+    { id: 'due', header: 'Due', width: '9.5rem', sortValue: dueSortKey, cell: (r) => <DueCell deadline={r} today={today} /> },
     { id: 'deadline', header: 'Deadline', sortValue: (r) => `${r.kindLabel} ${r.periodEnd}`, cell: (r) => <DeadlineName deadline={r} /> }
   ]
   if (showClient) {
@@ -56,7 +63,7 @@ export function DeadlineTable({ caption, rows, today, showClient = true, onOpen,
       id: 'status',
       header: 'Status',
       width: '8.5rem',
-      sortValue: (r) => (r.status === 'open' ? URGENCY_ORDER[r.urgency ?? 'upcoming'] : r.status === 'filed' ? 10 : 11),
+      sortValue: (r) => (r.status === 'open' ? (r.historic ? 5 : URGENCY_ORDER[r.urgency ?? 'upcoming']) : r.status === 'filed' ? 10 : 11),
       cell: (r) => <DeadlineStatusBadge deadline={r} />
     },
     {
