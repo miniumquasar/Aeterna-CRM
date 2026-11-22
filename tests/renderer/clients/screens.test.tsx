@@ -361,6 +361,17 @@ describe('the client file', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy()
     expect(await screen.findByText('This client isn’t in the practice')).toBeTruthy()
   })
+
+  it('shows an empty state with the way to the client list when no client is chosen', async () => {
+    const bridge = installBridge({})
+    renderWithApp(<ClientFileScreen params={{}} />)
+    expect(screen.getByRole('heading', { level: 2, name: 'No client chosen' })).toBeTruthy()
+    expect(screen.getByText(/find one with Go to… \(Ctrl\+K\)/)).toBeTruthy()
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(callsTo(bridge, 'clients.get')).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Open the client list' }))
+    expect(useRouter.getState().location.id).toBe('clients')
+  })
 })
 
 describe('while AETERNA CRM is read-only', () => {
