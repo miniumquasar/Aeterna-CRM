@@ -912,6 +912,8 @@ export const masterWorkbook: ImportAdapter = {
 
     /** Each client's latest tax year on the SA_Returns sheet: evidence for the Self Assessment service (C6.10a). */
     const latestSaReturn = new Map<string, string>()
+    /** The SA_Returns row of each client's latest tax year: where a derived partnership or trust return points (C6.3b). */
+    const latestSaReturnRow = new Map<string, SourceRef>()
     const sarSheet = sheet('SA_Returns', 'RETURN_ID')
     for (const rec of sarSheet?.records ?? []) {
       const v = rec.values
@@ -924,7 +926,10 @@ export const masterWorkbook: ImportAdapter = {
         finding('invalid_value', 'warning', source, clientKey, `Unrecognised tax year “${text(v.TAX_YEAR) ?? ''}”`, null, 'TAX_YEAR')
         continue
       }
-      if ((latestSaReturn.get(clientKey) ?? '') < ty.value) latestSaReturn.set(clientKey, ty.value)
+      if ((latestSaReturn.get(clientKey) ?? '') < ty.value) {
+        latestSaReturn.set(clientKey, ty.value)
+        latestSaReturnRow.set(clientKey, source)
+      }
       const deadline = date(v.FILING_DEADLINE, source, clientKey, 'FILING_DEADLINE')
       const statusRaw = lc(v.SUBMISSION_STATUS)
       const mapped = V.SA_RETURN_STATUS[statusRaw]
@@ -955,6 +960,8 @@ export const masterWorkbook: ImportAdapter = {
     let calendarLeftToRules = 0
     /** Clients with an open VAT return on the calendar: the workbook's own judgement that VAT is live (C6.3). */
     const openVatOnCalendar = new Set<string>()
+    /** Each client's first calendar row of each kind (`client|kind`): evidence for the P11D, partnership and trust services (C6.3b). */
+    const calendarRowOf = new Map<string, SourceRef>()
     for (const rec of dlSheet?.records ?? []) {
       const v = rec.values
       const source = ref(dlSheet!, rec, 'DEADLINE_ID')
@@ -969,6 +976,7 @@ export const masterWorkbook: ImportAdapter = {
       const due = date(v.DUE_DATE, source, clientKey, 'DUE_DATE')
       const completed = date(v.COMPLETED_DATE, source, clientKey, 'COMPLETED_DATE')
       if (kind === 'vat_return' && !completed) openVatOnCalendar.add(clientKey)
+      if (!calendarRowOf.has(`${clientKey}|${kind}`)) calendarRowOf.set(`${clientKey}|${kind}`, source)
       const assigned = text(v.ASSIGNED_TO)
       const assignedTo = assigned && assigned.toLowerCase() !== 'unassigned' ? assigned : null
       const note = cleanNote(v.NOTES)
@@ -1070,6 +1078,57 @@ export const masterWorkbook: ImportAdapter = {
       if (!latest || latest < saFrom) continue
       c.services.push({ service: 'self_assessment', active: true })
       finding('service_from_evidence', 'info', c.source, c.key, `The Self Assessment service was switched on from a Self Assessment return for ${latest} on the SA_Returns sheet`, 'SVC_SELF_ASSESSMENT doesn’t say Y. Check the client’s services, and turn Self Assessment off on the client record if the practice no longer files the client’s return.', 'SVC_SELF_ASSESSMENT')
+    }
+
+    // ── P11D, partnership and trust returns, and CIS from the workbook's evidence (07 §24 item 3, C6.3b; DC-10) ──
+    // The workbook has no SVC_* column for these, so their calendar rows came in
+    // once and never recurred. A calendar P11D row gives p11d; a partnership or
+    // LLP with a partnership-return or SA row (the calendar's, a return on
+    // SA_Returns for one of the last two tax years, or a registration on the
+    // Self_Assessment sheet) gives partnership_return, and a trust likewise
+    // trust_return; a running PAYE scheme with CIS subcontractors in its latest
+    // year gives cis. Never for a client no longer acted for, or one whose
+    // service is already recorded (HISTORIC_MODULES lists it as stopped). Each is
+    // an info finding on the row that is its evidence, so the partner sees it in
+    // the preview.
+    const saRegistered = new Map<string, SourceRef>()
+    for (const r of bundle.saRegistrations) if (r.status === 'registered' && (!r.lastYearOnFile || r.lastYearOnFile >= saFrom)) saRegistered.set(r.clientKey, r.source)
+    const runningCis = new Map<string, { source: SourceRef; payeRef: string; subcontractors: number; taxYear: string }>()
+    for (const scheme of bundle.payrollSchemes) {
+      if (scheme.status !== 'running' || runningCis.has(scheme.clientKey)) continue
+      const latest = scheme.years.reduce<CanonicalPayrollScheme['years'][number] | null>((a, y) => (!a || y.taxYear > a.taxYear ? y : a), null)
+      if (latest?.cisSubcontractors && latest.cisSubcontractors > 0) runningCis.set(scheme.clientKey, { source: scheme.source, payeRef: scheme.payeRef, subcontractors: latest.cisSubcontractors, taxYear: latest.taxYear })
+    }
+    interface ServiceEvidence {
+      source: SourceRef
+      field: string
+      words: string
+    }
+    const returnEvidence = (c: CanonicalClient, kind: 'partnership_return' | 'trust_return', name: string): ServiceEvidence | null => {
+      const own = calendarRowOf.get(`${c.key}|${kind}`)
+      if (own) return { source: own, field: 'OBLIGATION', words: `a ${name} on the calendar` }
+      const year = latestSaReturn.get(c.key)
+      const ret = latestSaReturnRow.get(c.key)
+      if (year && ret && year >= saFrom) return { source: ret, field: 'TAX_YEAR', words: `a return for ${year} on the SA_Returns sheet` }
+      const sa = calendarRowOf.get(`${c.key}|self_assessment`)
+      if (sa) return { source: sa, field: 'OBLIGATION', words: 'a Self Assessment row on the calendar' }
+      const reg = saRegistered.get(c.key)
+      return reg ? { source: reg, field: 'REGISTER_STATUS', words: 'a registration on the Self_Assessment sheet' } : null
+    }
+    for (const c of clients.values()) {
+      if (!isCurrentClient(c)) continue
+      const derived: Array<[service: string, label: string, evidence: ServiceEvidence | null]> = []
+      const p11d = calendarRowOf.get(`${c.key}|p11d`)
+      derived.push(['p11d', 'P11D', p11d ? { source: p11d, field: 'OBLIGATION', words: 'a P11D row on the calendar' } : null])
+      if (c.type === 'partnership' || c.type === 'llp') derived.push(['partnership_return', 'partnership return', returnEvidence(c, 'partnership_return', 'partnership return')])
+      if (c.type === 'trust') derived.push(['trust_return', 'trust return', returnEvidence(c, 'trust_return', 'trust return')])
+      const cis = runningCis.get(c.key)
+      derived.push(['cis', 'CIS', cis ? { source: cis.source, field: 'CIS_SUBCONTRACTORS', words: `PAYE scheme ${cis.payeRef}, running with ${cis.subcontractors} CIS subcontractor${cis.subcontractors === 1 ? '' : 's'} in ${cis.taxYear}` } : null])
+      for (const [service, label, evidence] of derived) {
+        if (!evidence || c.services.some((s) => s.service === service)) continue
+        c.services.push({ service, active: true })
+        finding('service_from_evidence', 'info', evidence.source, c.key, `The ${label} service was switched on from ${evidence.words}`, `The workbook has no column for the ${label} service, so its deadlines would not recur. Check the client’s services, and turn ${label} off on the client record if the practice no longer does this work.`, evidence.field, 'client')
+      }
     }
 
     // ── Credentials: auth codes to the client record; logins (with passwords) only to the vault's loader ──

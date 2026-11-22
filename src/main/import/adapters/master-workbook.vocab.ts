@@ -180,7 +180,16 @@ export const HISTORIC_MODULE: Record<string, string> = {
   PAYROLL: 'payroll',
   PENSION: 'pension',
   SELF_ASSESSMENT: 'self_assessment',
-  SA: 'self_assessment'
+  SA: 'self_assessment',
+  // The services derived from evidence (C6.3b): listed here, they stay recorded as stopped.
+  P11D: 'p11d',
+  CIS: 'cis',
+  PARTNERSHIP: 'partnership_return',
+  PARTNERSHIP_RETURN: 'partnership_return',
+  SA800: 'partnership_return',
+  TRUST: 'trust_return',
+  TRUST_RETURN: 'trust_return',
+  SA900: 'trust_return'
 }
 
 /** The filing route an agent field names, for a practice with no firm name on record. */
