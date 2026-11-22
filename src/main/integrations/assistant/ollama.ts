@@ -16,7 +16,7 @@
 import { existsSync } from 'node:fs'
 import { request } from 'node:http'
 import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { posix, win32 } from 'node:path'
 import type { AiPullProgress, AiState, AiStatus } from '@shared/contracts/integrations'
 
 export const OLLAMA_MISSING = 'The assistant isn’t running. Install Ollama from ollama.com, start it, and download a model (for example “ollama pull llama3.1:8b”), then try again.'
@@ -70,18 +70,21 @@ export function hasModel(models: readonly string[], model: string): boolean {
 
 /** Where Ollama is usually installed on each kind of computer, and anywhere on the PATH. */
 export function ollamaPlaces(platform: string, env: NodeJS.ProcessEnv, home: string): string[] {
+  // The rules of the computer asked about, not of the one running this: a
+  // Windows place keeps its backslashes and a Mac one its slashes on any host.
+  const p = platform === 'win32' ? win32 : posix
   const exe = platform === 'win32' ? 'ollama.exe' : 'ollama'
   const known =
     platform === 'win32'
-      ? [env.LOCALAPPDATA ? join(env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe') : null, env.ProgramFiles ? join(env.ProgramFiles, 'Ollama', 'ollama.exe') : null]
+      ? [env.LOCALAPPDATA ? p.join(env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe') : null, env.ProgramFiles ? p.join(env.ProgramFiles, 'Ollama', 'ollama.exe') : null]
       : platform === 'darwin'
-        ? ['/Applications/Ollama.app', join(home, 'Applications', 'Ollama.app'), '/usr/local/bin/ollama', '/opt/homebrew/bin/ollama']
-        : ['/usr/local/bin/ollama', '/usr/bin/ollama', '/snap/bin/ollama', join(home, '.local', 'bin', 'ollama')]
+        ? ['/Applications/Ollama.app', p.join(home, 'Applications', 'Ollama.app'), '/usr/local/bin/ollama', '/opt/homebrew/bin/ollama']
+        : ['/usr/local/bin/ollama', '/usr/bin/ollama', '/snap/bin/ollama', p.join(home, '.local', 'bin', 'ollama')]
   const onPath = (env.PATH ?? env.Path ?? '')
-    .split(delimiter)
+    .split(p.delimiter)
     .filter(Boolean)
-    .map((dir) => join(dir, exe))
-  return [...new Set([...known.filter((p): p is string => !!p), ...onPath])]
+    .map((dir) => p.join(dir, exe))
+  return [...new Set([...known.filter((place): place is string => !!place), ...onPath])]
 }
 
 /** What to do next, for this state on this kind of computer. `canDownload`: the person may download a model from the app (partners and managers). */
