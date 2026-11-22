@@ -31,7 +31,8 @@ describe('the adapter', () => {
     expect(bundle.clients.map((c) => c.key)).toEqual(['C0001', 'C0002', 'C0003', 'C0004', 'C0005', 'C0006', 'C0007'])
     const alder = bundle.clients.find((c) => c.key === 'C0001')!
     expect(alder).toMatchObject({ type: 'company', status: 'active', companyNumber: '01234567', yearEnd: '2026-03-31', ctUtr: UTR_ALDER, vatNumber: `GB${VAT_ALDER}`, mtdVat: true, payeRef: '123/AB45678', accountsOfficeRef: '123PA00123456', authCode: 'A1B2C3', otherNames: ['Alder Bakery', 'The Bakery'] })
-    expect(alder.services.map((s) => `${s.service}:${s.active ? 1 : 0}`)).toEqual(['accounts:1', 'ct600:1', 'confirmation_statement:1', 'vat:1', 'payroll:1', 'pension:1'])
+    // P11D and CIS from the workbook's evidence (C6.3b): the calendar's P11D row, and CIS subcontractors on the running scheme.
+    expect(alder.services.map((s) => `${s.service}:${s.active ? 1 : 0}`)).toEqual(['accounts:1', 'ct600:1', 'confirmation_statement:1', 'vat:1', 'payroll:1', 'pension:1', 'p11d:1', 'cis:1'])
     const ann = bundle.clients.find((c) => c.key === 'C0002')!
     expect(ann).toMatchObject({ type: 'individual', utr: UTR_ANN, nino: 'AB123456C', otherNames: ['A. Alder'] })
     expect(ann.services).toEqual([{ service: 'self_assessment', active: true }, { service: 'vat', active: false }])
@@ -597,6 +598,105 @@ describe('Self Assessment: the practice’s own name and recent returns (C6.10a)
   })
 })
 
+describe('P11D, partnership and trust returns, and CIS from the workbook’s evidence (C6.3b)', () => {
+  const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`)
+  interface Recurring {
+    /** Hazel & Sons' (C0007) CLIENT_TYPE: 'Partnership' in the fixture. */
+    type?: string
+    status?: string
+    historic?: string
+    /** Calendar rows for Hazel & Sons: OBLIGATION, PERIOD, COMPLETED_DATE. */
+    calendar?: Array<[obligation: string, period: string, completed: string | null]>
+    /** SA_Returns rows for Hazel & Sons: TAX_YEAR. */
+    returns?: string[]
+    /** A PAYE scheme for Hazel & Sons: TAX_YEAR, EMPLOYEES, CIS_SUBCONTRACTORS, RTI_STATUS. */
+    paye?: Array<[taxYear: string, employees: number | null, cis: number | null, rti: string | null]>
+  }
+  const SERVICES = ['p11d', 'partnership_return', 'trust_return', 'cis']
+  let files = 0
+  /** The fixture with Hazel & Sons (C0007) given this evidence, read by the adapter. */
+  async function hazel(e: Recurring) {
+    const sheets = fixtureSheets().map((s) => {
+      if (s.name === 'Clients') return { ...s, rows: s.rows.map((r) => (r[0] === 'C0007' ? r.map((cell, i) => (i === 3 && e.type ? e.type : i === 8 && e.status ? e.status : i === 19 ? (e.historic ?? '') : cell)) : r)) }
+      if (s.name === 'Deadline_Calendar') return { ...s, rows: [...s.rows, ...(e.calendar ?? []).map(([ob, per, done], i) => [`DL-R${i}`, 'C0007', ob, day(per), null, null, done ? day(done) : null, 'HMRC', null])] }
+      if (s.name === 'SA_Returns') return { ...s, rows: [...s.rows, ...(e.returns ?? []).map((y, i) => [`RET-H${i}`, 'C0007', y, day('2027-01-31'), 'Y', 'Not submitted', null, null, null, null, null, null])] }
+      if (s.name === 'Payroll_PAYE') return { ...s, rows: [...s.rows, ...(e.paye ?? []).map(([ty, emp, cis, rti], i) => [`PAY-H${i}`, 'C0007', ty, '321/HZ00001', null, emp, cis, null, null, 'Monthly', rti, 'HMRC', null])] }
+      return s
+    })
+    files += 1
+    const bundle = await masterWorkbook.extract(await fixtureFile(`recurring-${files}.xlsx`, sheets), { today: TODAY })
+    const client = bundle.clients.find((c) => c.key === 'C0007')!
+    return {
+      services: client.services.filter((s) => SERVICES.includes(s.service)),
+      findings: bundle.findings.filter((f) => f.clientKey === 'C0007' && f.kind === 'service_from_evidence')
+    }
+  }
+
+  it('the fixture’s imported P11D 2025-26 client gains p11d, with an info finding on its calendar row', async () => {
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    expect(bundle.periods.find((p) => p.key === 'DL-0007')).toMatchObject({ clientKey: 'C0001', kind: 'p11d', taxYear: '2025-26' })
+    expect(bundle.clients.find((c) => c.key === 'C0001')!.services).toContainEqual({ service: 'p11d', active: true })
+    expect(bundle.findings.filter((f) => f.clientKey === 'C0001' && f.kind === 'service_from_evidence' && f.field === 'OBLIGATION')).toEqual([
+      expect.objectContaining({ severity: 'info', entity: 'client', source: expect.objectContaining({ sheet: 'Deadline_Calendar', id: 'DL-0007' }), title: 'The P11D service was switched on from a P11D row on the calendar' })
+    ])
+    // No other client has the evidence.
+    expect(bundle.clients.filter((c) => c.services.some((s) => s.service === 'p11d')).map((c) => c.key)).toEqual(['C0001'])
+  })
+
+  it('a partnership or LLP with SA or partnership-return rows gains partnership_return; without them, or another type, it doesn’t', async () => {
+    const own = await hazel({ calendar: [['Partnership return', '2026-04-05', null]] })
+    expect(own.services).toEqual([{ service: 'partnership_return', active: true }])
+    expect(own.findings).toEqual([
+      expect.objectContaining({ severity: 'info', entity: 'client', field: 'OBLIGATION', source: expect.objectContaining({ sheet: 'Deadline_Calendar', id: 'DL-R0' }), title: 'The partnership return service was switched on from a partnership return on the calendar' })
+    ])
+    const llp = await hazel({ type: 'LLP', returns: ['2025-26'] })
+    expect(llp.services).toEqual([{ service: 'partnership_return', active: true }])
+    expect(llp.findings.map((f) => [f.source.sheet, f.field, f.title])).toEqual([['SA_Returns', 'TAX_YEAR', 'The partnership return service was switched on from a return for 2025-26 on the SA_Returns sheet']])
+    expect((await hazel({ calendar: [['Self assessment', '2026-04-05', null]] })).services).toEqual([{ service: 'partnership_return', active: true }])
+    // Nothing to go on, an SA return older than two tax years, or a company with the same rows.
+    for (const e of [{}, { returns: ['2022-23'] }, { type: 'Limited company', calendar: [['Partnership return', '2026-04-05', null]] as Recurring['calendar'] }]) {
+      const { services, findings } = await hazel(e)
+      expect(services, JSON.stringify(e)).toEqual([])
+      expect(findings, JSON.stringify(e)).toEqual([])
+    }
+  })
+
+  it('a trust with SA or trust-return rows gains trust_return', async () => {
+    const own = await hazel({ type: 'Trust', calendar: [['Trust return', '2026-04-05', '2027-01-10']] })
+    expect(own.services).toEqual([{ service: 'trust_return', active: true }])
+    expect(own.findings.map((f) => f.title)).toEqual(['The trust return service was switched on from a trust return on the calendar'])
+    const sa = await hazel({ type: 'Trust', returns: ['2024-25'] })
+    expect(sa.services).toEqual([{ service: 'trust_return', active: true }])
+    expect((await hazel({ type: 'Trust' })).services).toEqual([])
+  })
+
+  it('a running PAYE scheme with CIS subcontractors in its latest year gains cis; a scheme not running, or none in the latest year, doesn’t', async () => {
+    const running = await hazel({ paye: [['2026-27', 3, 4, 'Active']] })
+    expect(running.services).toEqual([{ service: 'cis', active: true }])
+    expect(running.findings).toEqual([
+      expect.objectContaining({ severity: 'info', entity: 'client', field: 'CIS_SUBCONTRACTORS', source: expect.objectContaining({ sheet: 'Payroll_PAYE', id: 'PAY-H0' }), title: 'The CIS service was switched on from PAYE scheme 321/HZ00001, running with 4 CIS subcontractors in 2026-27' })
+    ])
+    // Running from its employees (C6.11), with a blank RTI status.
+    expect((await hazel({ paye: [['2026-27', 2, 1, null]] })).services).toEqual([{ service: 'cis', active: true }])
+    for (const paye of [[['2026-27', 0, 3, 'Ceased']], [['2025-26', 2, 3, 'Active'], ['2026-27', 2, 0, 'Active']]] as Array<Recurring['paye']>) {
+      const { services, findings } = await hazel({ paye })
+      expect(services, JSON.stringify(paye)).toEqual([])
+      expect(findings, JSON.stringify(paye)).toEqual([])
+    }
+  })
+
+  it('a client no longer acted for, or a service HISTORIC_MODULES lists as stopped, gains nothing', async () => {
+    const evidence: Recurring = { calendar: [['P11D', '2026-04-05', null], ['Partnership return', '2026-04-05', null]], paye: [['2026-27', 3, 4, 'Active']] }
+    expect((await hazel(evidence)).services.map((s) => s.service)).toEqual(['p11d', 'partnership_return', 'cis'])
+    const former = await hazel({ ...evidence, status: 'Former client' })
+    expect(former.services).toEqual([])
+    expect(former.findings).toEqual([])
+    const historic = await hazel({ ...evidence, historic: 'P11D; CIS; PARTNERSHIP' })
+    expect(historic.services).toEqual([{ service: 'p11d', active: false }, { service: 'cis', active: false }, { service: 'partnership_return', active: false }])
+    expect(historic.findings).toEqual([])
+  })
+})
+
 describe('the pipeline', () => {
   it('shows the stagger findings in the preview and the data-issues register, and stores the settled stagger', async () => {
     const { db } = freshDb()
@@ -641,7 +741,18 @@ describe('the pipeline', () => {
     const preview = await previewImport(db, file, { today: TODAY }, NOW)
     expect(preview.report.issues.byKind).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: 'service_from_evidence', label: 'A service switched on from the workbook’s evidence', severity: 'info', count: 1, examples: ['C0007: The VAT service was switched on from a VAT number on the VAT sheet'] }),
+        // Alder Bakeries' (C0001) P11D and CIS come from the fixture's own evidence (C6.3b).
+        expect.objectContaining({
+          kind: 'service_from_evidence',
+          label: 'A service switched on from the workbook’s evidence',
+          severity: 'info',
+          count: 3,
+          examples: [
+            'C0007: The VAT service was switched on from a VAT number on the VAT sheet',
+            'C0001: The P11D service was switched on from a P11D row on the calendar',
+            'C0001: The CIS service was switched on from PAYE scheme 123/AB45678, running with 2 CIS subcontractors in 2026-27'
+          ]
+        }),
         expect.objectContaining({ kind: 'vat_number_historic', label: 'A VAT number for a VAT service recorded as no longer running', severity: 'warning', count: 1, examples: ['C0002: The VAT sheet has a VAT number, but HISTORIC_MODULES lists VAT as no longer running, so the VAT service was left off'] })
       ])
     )
@@ -649,7 +760,9 @@ describe('the pipeline', () => {
     const vatService = (legacy: string): unknown => db.prepare("SELECT active FROM client_services WHERE client_id = ? AND service = 'vat'").get(clientByLegacy(db, legacy).id)
     expect(vatService('C0007')).toEqual({ active: 1 })
     expect(vatService('C0002')).toEqual({ active: 0 })
-    expect(db.prepare("SELECT kind, severity, status, entity, field FROM data_issues WHERE kind IN ('service_from_evidence', 'vat_number_historic') ORDER BY kind").all()).toEqual([
+    expect(db.prepare("SELECT kind, severity, status, entity, field FROM data_issues WHERE kind IN ('service_from_evidence', 'vat_number_historic') ORDER BY kind, field").all()).toEqual([
+      { kind: 'service_from_evidence', severity: 'info', status: 'open', entity: 'client', field: 'CIS_SUBCONTRACTORS' },
+      { kind: 'service_from_evidence', severity: 'info', status: 'open', entity: 'client', field: 'OBLIGATION' },
       { kind: 'service_from_evidence', severity: 'info', status: 'open', entity: 'client', field: 'SVC_VAT' },
       { kind: 'vat_number_historic', severity: 'warning', status: 'open', entity: 'client', field: 'HISTORIC_MODULES' }
     ])
