@@ -375,12 +375,13 @@ stateDiagram-v2
 | Second factor with a temporary password | `passwordChange.secondFactor` set → `NewPasswordForm` asks for the code too (*Code from your authenticator app*, under the new password), sent as `auth.completePasswordChange`'s `code`; a wrong code is shown under its box (P8.95h) | current |
 | Setting up the second factor | Settings → Your sign-in, *Second factor at sign-in* (`TotpSetupView`, drawn from `useTotpSetup`): Off / Being set up / On badge; *Set up a second factor* (`account.beginSecondFactor`, password confirmed) shows the key once, in groups of four, with *Copy setup link* (the `otpauth://` link; no QR code yet); the first code turns it on (`account.confirmSecondFactor`); *Cancel*, *Stop setting up* and *Turn off* (asks first when on) call `account.turnOffSecondFactor`, password confirmed | current (P8.95c, P8.95h) |
 | Invitation | `auth.checkInvite` → "Welcome, {first name}" → `auth.acceptInvite` | current |
+| The practice's data closed (07 §53.10, P9.30–P9.32) | Three seconds after the last sign-out the practice's data closes (`04_TRD.md` §9.18). The screen is then answered from the copy taken at closing, so the firm's name, the notice and the links are as before, and one quiet line sits under the form: "The practice's data is closed on this PC. It opens when someone signs in." with "Last automatic backup: {date, time}." once one has been made (information); with automatic backups off, the first sentence alone; over a day late, the warning "The automatic backup is overdue: the last one was made on {date}. Sign in and look at Settings → Backups." ("none has been made yet" before the first). A sign-in, or a wrong password, opens the file again; a file that can't be opened answers `unavailable` with its sentence as an alert line. No line while the data is open (the three seconds after a sign-out, or with `keep-open`) | current |
 
 ### 6.2 Sign-out paths
 
 | Path | Trigger | Main process | Renderer |
 |---|---|---|---|
-| Asked | Sidebar **Sign out** (`auth.signOut`, public) | Session ended | `auth.status` invalidated → sign-in |
+| Asked | Sidebar **Sign out** (`auth.signOut`, public) | Session ended; with nobody else signed in, the practice's data closes three seconds on (§6.1) | `auth.status` invalidated → sign-in |
 | Idle in the window | `IdleWarning` clock reaches the idle limit | `auth.signOut { reason: 'idle' }` | Notice `idle` |
 | Idle in the background | `auth.idleSignOut` job | Ends the session after the idle time plus `IDLE_GRACE_SECONDS` = 60 | `session.ended` → notice |
 | Locked, access removed, expired | Main process ends the session | `session.ended { reason }` (reasons `signed_out`, `idle`, `access_removed`, `expired`, `locked`: `src/shared/ipc/events.ts:22`) | Notice by reason |
