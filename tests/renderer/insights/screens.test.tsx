@@ -3,7 +3,7 @@
  * The insights screens with a fake main process: Home (the figures, the
  * priorities, the first-day state, the error state), Activity →
  * Notifications (the list, Done, the empty state), the bell (the count,
- * the panel, Mark all done), the calendar (the month, moving by keyboard,
+ * the panel, Mark all done, a problem with Try again), the calendar (the month, moving by keyboard,
  * a day's list) and Settings → Notifications. Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -276,6 +276,29 @@ describe('the bell', () => {
     await within(panel).findByText('You’re all caught up.')
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('shows a problem with Try again when the panel’s list can’t be read', async () => {
+    let readable = false
+    const bridge = installBridge({
+      'notifications.count': () => ok(counts({ open: 1, unread: 1, urgent: 1 })),
+      'notifications.settings': () => ok(settings()),
+      'notifications.list': () => (readable ? ok([notification({})]) : refuse('unavailable', 'The database is busy.')),
+      'notifications.refresh': () => ok({ ...counts({ open: 1 }), created: [], resolved: 0 }),
+      'notifications.markRead': () => ok(counts({ open: 1 }))
+    })
+    renderWithApp(<NotificationBell />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications: 1 needs attention, 1 urgent' }))
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' })
+    const problem = await within(panel).findByRole('alert')
+    expect(within(problem).getByText('The notifications couldn’t be read')).toBeTruthy()
+    expect(within(problem).getByText('The database is busy.')).toBeTruthy()
+    const before = callsTo(bridge, 'notifications.list').length
+    readable = true
+    await userEvent.click(within(problem).getByRole('button', { name: 'Try again' }))
+    await within(panel).findByText('VAT return overdue: Alder Bakeries Ltd')
+    expect(within(panel).queryByRole('alert')).toBeNull()
+    expect(callsTo(bridge, 'notifications.list').length).toBeGreaterThan(before)
   })
 })
 

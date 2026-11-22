@@ -1327,7 +1327,7 @@ stateDiagram-v2
 | Count | `notifications.count` (every 5 min, 60 s stale); red when one is urgent; tooltip and label from `countWords` | current |
 | Push | `notifications.changed` → re-read; `notifications.raised` → update counts and, unless toasts are off (`notifications.settings.personal.toasts`) or the panel is open, a toast per item (8 s) with **Open** when it has a route | current |
 | Opening the panel | `notifications.refresh`, then `notifications.markRead`; focus goes to the panel itself | current |
-| Panel list | `notifications.list { view: 'open', limit: 8 }`; loading "Reading your notifications…"; empty "You’re all caught up."; error "The notifications couldn’t be read. {message}" (no retry: GAP-AF-05) | gap |
+| Panel list | `notifications.list { view: 'open', limit: 8 }`; loading "Reading your notifications…"; empty "You’re all caught up."; error `LoadProblem size="sm"` "The notifications couldn’t be read" with the message and **Try again** (`list.refetch()`; GAP-AF-05, P3.14) | current |
 | Open | `openNotification(n)` navigates to `n.route` with `n.routeParams` when the id is a known route; otherwise toast "This notification doesn’t open a screen" | current |
 | Full list | **See all notifications** → `activity { tab: 'notifications' }` (§11.14) | current |
 | Licence reminders | In-app for partners and managers (audience `managers`) ("The licence ends on {date}" …); desktop once a day; desktop click → `licence` via `licence.reminderOpened` | current |
