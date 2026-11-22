@@ -14,7 +14,8 @@ import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
 import { forgetWorkbook, masterWorkbook } from '@main/import/adapters/master-workbook'
 import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
 import { SEALED } from '@main/records/clients'
-import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines } from '@main/records/compliance'
+import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines, regenerateAllDeadlines } from '@main/records/compliance'
+import { clientDeadlines } from '@main/records/compliance/deadlines'
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
@@ -1085,8 +1086,9 @@ describe('a stale workbook imported at a later today', () => {
       expect(new Set(vat.map((row) => row.period_end)).size, legacy).toBe(vat.length)
     }
     expect(clientByLegacy(db, 'S0002').vat_number).toBe(`GB${VAT_LARCH}`)
-    // The workbook's own periods are kept as they were: Willow's open return from May 2025 stays open, now long overdue.
-    expect(db.prepare("SELECT period_end, status, origin FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end < '2026-01-01' ORDER BY period_end").all(clientByLegacy(db, 'S0003').id)).toEqual([
+    // The workbook's own periods are kept as they were: Willow's open return from May 2025 stays open, now long overdue
+    // (the quarters after it are kept as history, P7.12).
+    expect(db.prepare("SELECT period_end, status, origin FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end < '2026-01-01' AND origin = 'imported' ORDER BY period_end").all(clientByLegacy(db, 'S0003').id)).toEqual([
       { period_end: '2025-02-28', status: 'filed', origin: 'imported' },
       { period_end: '2025-05-31', status: 'open', origin: 'imported' }
     ])
@@ -1095,5 +1097,80 @@ describe('a stale workbook imported at a later today', () => {
     for (const [legacy, , current] of expected) {
       expect(open.some((row) => row.client.id === clientByLegacy(db, legacy).id && row.kind === 'vat_return' && row.periodEnd === current[0]), legacy).toBe(true)
     }
+  }, 60_000)
+
+  it('fills the gap since the workbook as history at the import commit: a workbook to 30 Jun 2025 imported on 31 Oct 2026 (P7.12, C6.12, DC-5)', async () => {
+    const { db } = freshDb()
+    const today = '2026-10-31'
+    const now = new Date(`${today}T10:00:00.000Z`)
+    const file = await fixtureFile('stale.xlsx', staleFixtureSheets())
+    const preview = await previewImport(db, file, { today }, now)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today }, now)
+    const vat = (legacy: string): Array<[end: string, due: string, status: string, historic: number, origin: string]> =>
+      (
+        db.prepare("SELECT period_end, due_date, status, historic, origin FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end < '2026-10-01' ORDER BY period_end").all(clientByLegacy(db, legacy).id) as Array<{
+          period_end: string
+          due_date: string
+          status: string
+          historic: number
+          origin: string
+        }>
+      ).map((r) => [r.period_end, r.due_date, r.status, r.historic, r.origin])
+    // Spruce's last quarter in the workbook ends 30 Jun 2025: the quarters from Sep 2025 to Jun 2026, due before the 31-day
+    // window, are kept as history; the quarter to 30 Sep 2026, due 7 Nov 2026, is live work.
+    expect(vat('S0001')).toEqual([
+      ['2025-03-31', '2025-05-07', 'filed', 0, 'imported'],
+      ['2025-06-30', '2025-08-07', 'filed', 0, 'imported'],
+      ['2025-09-30', '2025-11-07', 'open', 1, 'generated'],
+      ['2025-12-31', '2026-02-07', 'open', 1, 'generated'],
+      ['2026-03-31', '2026-05-07', 'open', 1, 'generated'],
+      ['2026-06-30', '2026-08-07', 'open', 1, 'generated'],
+      ['2026-09-30', '2026-11-07', 'open', 0, 'generated']
+    ])
+    // Willow's open return to 31 May 2025 stays as it was; after it, Aug 2025 to May 2026 are history, Aug 2026 (due 7 Oct) live.
+    expect(vat('S0003').map(([end, , status, historic, origin]) => [end, status, historic, origin])).toEqual([
+      ['2025-02-28', 'filed', 0, 'imported'],
+      ['2025-05-31', 'open', 0, 'imported'],
+      ['2025-08-31', 'open', 1, 'generated'],
+      ['2025-11-30', 'open', 1, 'generated'],
+      ['2026-02-28', 'open', 1, 'generated'],
+      ['2026-05-31', 'open', 1, 'generated'],
+      ['2026-08-31', 'open', 0, 'generated']
+    ])
+    // Larch has no VAT period in the workbook, so nothing to fill.
+    expect(vat('S0002').some(([, , , historic]) => historic === 1)).toBe(false)
+    const spruce = Number(clientByLegacy(db, 'S0001').id)
+    const history = db.prepare('SELECT id, basis FROM deadlines WHERE client_id = ? AND historic = 1 ORDER BY period_end').all(spruce) as Array<{ id: number; basis: string }>
+    expect(new Set(history.map((r) => r.basis))).toEqual(new Set(['Not in the workbook; outcome unknown']))
+    // Visible on the client file, and in no open list.
+    expect(clientDeadlines(db, partner, spruce, now).historic.map((r) => r.id)).toEqual(history.map((r) => r.id))
+    const ids = new Set(history.map((r) => r.id))
+    expect(openDeadlines(db, partner, { includeOverdue: true, now }).some((r) => ids.has(r.id))).toBe(false)
+    // A second run, the deadline check's or a re-import's, creates nothing more.
+    const rows = (): number => count(db, 'deadlines')
+    const before = rows()
+    expect(regenerateAllDeadlines(db, { actor: partner, now, trigger: 'six_hourly_check' })).toMatchObject({ added: 0, removed: 0, updated: 0 })
+    const again = await previewImport(db, file, { today }, now)
+    await commitPreviewed(db, partner, file, again.report.fingerprint, { today }, now)
+    expect(rows()).toBe(before)
+  }, 60_000)
+
+  it('fills the gap from the deadline check when the import left it: an imported quarter with no history after it', async () => {
+    const { db } = freshDb()
+    const today = '2026-10-31'
+    const now = new Date(`${today}T10:00:00.000Z`)
+    const file = await fixtureFile('stale.xlsx', staleFixtureSheets())
+    const preview = await previewImport(db, file, { today }, now)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today }, now)
+    const spruce = Number(clientByLegacy(db, 'S0001').id)
+    // Take the history away, as a database from before P7.12 has none, and let the deadline check run.
+    db.prepare('DELETE FROM deadlines WHERE client_id = ? AND historic = 1').run(spruce)
+    regenerateAllDeadlines(db, { actor: null, now })
+    expect(db.prepare("SELECT period_end FROM deadlines WHERE client_id = ? AND historic = 1 ORDER BY period_end").all(spruce)).toEqual([
+      { period_end: '2025-09-30' },
+      { period_end: '2025-12-31' },
+      { period_end: '2026-03-31' },
+      { period_end: '2026-06-30' }
+    ])
   }, 60_000)
 })

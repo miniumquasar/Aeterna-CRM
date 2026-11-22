@@ -255,7 +255,8 @@ export interface AssignDeadlinesInput {
  * The sweep of old open imported periods (07 §6.4, partners): every open,
  * non-historic row of one kind that came from the workbook and fell due more
  * than `olderThanDays` before today, on a live client, is marked filed on
- * its due date or treated as history. VAT returns and MTD updates of a
+ * its due date or treated as history; marking filed also takes the open
+ * historic rows of the kind, imported or generated (C6.12a). VAT returns and MTD updates of a
  * client with a VAT number are never marked filed by a sweep (OD-52: HMRC
  * closes them with the real received date), so only *Treat as history*
  * changes them.
