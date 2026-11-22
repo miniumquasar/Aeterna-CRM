@@ -1099,8 +1099,9 @@ export const masterWorkbook: ImportAdapter = {
         })
       }
     }
-    bundle.excluded.push({ what: 'Passwords', count: passwords, reason: 'Never part of the import. They can be loaded into the vault afterwards, with each client’s permission, and go nowhere else.' })
-    bundle.excluded.push({ what: 'Login IDs', count: bundle.logins.length, reason: 'Loaded into the vault together with the passwords, not into the client record.' })
+    const loadedLater = 'Import → The workbook’s passwords (Settings → Import → Import again, or load the passwords)'
+    bundle.excluded.push({ what: 'Passwords', count: passwords, reason: 'Not written by the import. Loaded into the vault afterwards, from the workbook, once each client’s permission is on record.', later: loadedLater })
+    bundle.excluded.push({ what: 'Login IDs', count: bundle.logins.length, reason: 'Loaded into the vault with the passwords, not into the client record.', later: loadedLater })
 
     // ── The workbook's own issue log ────────────────────────────────────────
     const issuesSheet = sheet('Data_Issues', 'ISSUE_ID')
