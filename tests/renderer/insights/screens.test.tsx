@@ -20,7 +20,7 @@ import { useCalendarState } from '@renderer/screens/calendar/calendarState'
 import HomeScreen from '@renderer/screens/home/HomeScreen'
 import NotificationsSection from '@renderer/screens/settings/NotificationsSection'
 import { useRouter } from '@renderer/stores/router'
-import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
+import { PARTNER, callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'
 const CLIENT = { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd' }
@@ -194,6 +194,28 @@ describe('Home', () => {
     issues = { open: 0, needFixing: 0 }
     renderWithApp(<HomeScreen />)
     await screen.findByText('No open data issues.')
+  })
+
+  it('offers Security on the Database line only to the roles its route admits (OD-3)', async () => {
+    const asRole = (role: 'partner' | 'manager' | 'staff') => () =>
+      ok({ setupNeeded: false, setupComplete: true, signedIn: true, actor: { ...PARTNER, id: role === 'partner' ? 1 : 3, name: role === 'partner' ? 'Pat Partner' : 'Sam Staff', role }, firmName: 'Alder & Birch LLP' })
+    for (const role of ['partner', 'manager'] as const) {
+      installBridge({ 'auth.status': asRole(role), 'home.summary': () => ok(home()), 'licence.status': () => ok({ readOnly: false }) })
+      renderWithApp(<HomeScreen />)
+      const status = await screen.findByRole('region', { name: 'This PC and the practice' })
+      await userEvent.click(await within(status).findByRole('button', { name: 'Security' }))
+      expect(useRouter.getState().location.id).toBe('security')
+      cleanup()
+      useRouter.getState().reset()
+    }
+    installBridge({ 'auth.status': asRole('staff'), 'home.summary': () => ok(home()), 'licence.status': () => ok({ readOnly: false }) })
+    renderWithApp(<HomeScreen />)
+    await screen.findByRole('heading', { level: 1, name: /Sam$/ })
+    const status = screen.getByRole('region', { name: 'This PC and the practice' })
+    expect(within(status).getByText('Database')).toBeTruthy()
+    expect(within(status).queryByRole('button', { name: 'Security' })).toBeNull()
+    expect(within(status).getByRole('button', { name: 'Licence' })).toBeTruthy()
+    expect(within(status).getByRole('button', { name: 'Data issues' })).toBeTruthy()
   })
 
   it('walks a new practice through its first day', async () => {

@@ -2764,6 +2764,15 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Branch: `fix/screen-states`
   - Commit: `fix(insights): offer Security only to the roles it is open to`
 
+- [ ] P3.18a Remove Security's staff view, which no role can reach
+  - Why: GAP-AF-08 and OD-3 (a): `security.minRole` is `manager`, so `SecurityScreen`'s branch for non-managers (the overview alone, with its own subtitle) is never drawn; split off P3.18 under plan rule 2, since `tests/renderer/analytics/reports-security.test.tsx` asserts that branch and would be a fourth code file
+  - Files: `src/renderer/src/screens/security/SecurityScreen.tsx`, `tests/renderer/analytics/reports-security.test.tsx`
+  - Depends on: P3.18
+  - Acceptance: `SecurityScreen` always draws the Overview and Audit log tabs, with no role check and no staff subtitle; its test no longer renders it for staff; `02_AppFlow.md` §11.13 drops its GAP-AF-08 note.
+  - Verify: `npm test -- tests/renderer/analytics`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/screen-states`
+  - Commit: `fix(analytics): drop Security's unreachable staff view`
+
 - [ ] P3.19 Show loading day cells on the calendar
   - Why: GAP-AF-11 (an unread range shows empty days)
   - Files: `src/renderer/src/screens/calendar/CalendarScreen.tsx`, `tests/renderer/insights/screens.test.tsx`
