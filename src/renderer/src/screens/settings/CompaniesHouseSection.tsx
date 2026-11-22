@@ -10,6 +10,7 @@
 import { useRef, useState } from 'react'
 import { Check, KeyRound, Landmark, Radar, RefreshCw, Radio } from 'lucide-react'
 import { CH_STREAM_ENDPOINTS, CH_STREAM_LABELS, type ChStreamEndpoint, type ChSettings, type ChWatchStatus } from '@shared/contracts/integrations'
+import { COMPANIES_HOUSE_QUERIES } from '@renderer/screens/companies-house/kit'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { PasswordField } from '@renderer/components/session/PasswordField'
@@ -20,8 +21,6 @@ import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatDateTime, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
-
-export const CH_QUERIES = ['companiesHouse.settings', 'companiesHouse.status', 'companiesHouse.forClient', 'companiesHouse.changes'] as const
 
 export default function CompaniesHouseSection(): JSX.Element {
   const settings = useApiQuery('companiesHouse.settings', undefined)
@@ -135,7 +134,7 @@ function KeyPanel({ settings }: { settings: ChSettings }): JSX.Element {
   const [tested, setTested] = useState<{ ok: boolean; message: string } | null>(null)
   const test = useApiMutation('companiesHouse.testKey', { onSuccess: setTested, onError: (e) => setTested({ ok: false, message: e.message }) })
   const save = useApiMutation('companiesHouse.saveSettings', {
-    invalidates: [...CH_QUERIES],
+    invalidates: [...COMPANIES_HOUSE_QUERIES],
     onSuccess: () => {
       setKey('')
       setTested(null)
@@ -198,7 +197,7 @@ function KeyPanel({ settings }: { settings: ChSettings }): JSX.Element {
 function StreamPanel({ settings, status }: { settings: ChSettings; status: ChWatchStatus }): JSX.Element {
   const [key, setKey] = useState('')
   const save = useApiMutation('companiesHouse.saveSettings', {
-    invalidates: [...CH_QUERIES],
+    invalidates: [...COMPANIES_HOUSE_QUERIES],
     onSuccess: () => {
       setKey('')
       toast.success('Streaming settings saved')
