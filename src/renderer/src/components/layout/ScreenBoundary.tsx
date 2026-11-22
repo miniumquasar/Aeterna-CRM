@@ -1,8 +1,12 @@
 /**
  * Catches a screen that fails while drawing, so the rest of the app keeps
- * working: the screen shows a LoadProblem with Try again instead.
+ * working: the screen shows a LoadProblem with Try again instead. The error
+ * is saved as a crash report on this PC with the screen's route id only
+ * (reportError, P3.10; GAP-AF-02).
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { reportError } from '../../lib/reportError'
+import { useRouter } from '../../stores/router'
 import { LoadProblem } from '../ui'
 
 interface Props {
@@ -29,6 +33,7 @@ export class ScreenBoundary extends Component<Props, State> {
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('A screen failed to draw', error, info.componentStack)
+    void reportError('boundary', error, `/${useRouter.getState().location.id}`)
   }
 
   override render(): ReactNode {

@@ -5,6 +5,10 @@
  *   signed out                                                         → sign-in
  *   signed in                                                          → the app shell
  *
+ * A render error anywhere above the route screen is caught by a RootBoundary
+ * (the whole window, sign-in and setup each on their own, and the dialog and
+ * toast hosts quietly) instead of leaving an empty window (GAP-AF-01).
+ *
  * Opened at #/unlock (by a start-up hook, before the database is open) it is
  * the backup domain's unlock page instead (components/recovery/UnlockApp.tsx).
  *
@@ -14,8 +18,10 @@
  */
 import { useEffect, useRef } from 'react'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { PRODUCT_NAME } from '@shared/product'
 import { AppShell } from './components/layout/AppShell'
 import { FullScreen } from './components/layout/FullScreen'
+import { RootBoundary } from './components/layout/RootBoundary'
 import { Splash } from './components/layout/Splash'
 import { UnlockApp } from './components/recovery/UnlockApp'
 import { ConfirmHost, Loading, LoadProblem, Toaster } from './components/ui'
@@ -81,8 +87,20 @@ function Gate(): JSX.Element {
     )
   }
   const s = status.data
-  if (s.setupNeeded || (s.signedIn && !s.setupComplete && s.actor?.role === 'partner')) return <SetupWizard status={s} />
-  if (!s.signedIn || !s.actor) return <SignInScreen status={s} />
+  if (s.setupNeeded || (s.signedIn && !s.setupComplete && s.actor?.role === 'partner')) {
+    return (
+      <RootBoundary part="Setup">
+        <SetupWizard status={s} />
+      </RootBoundary>
+    )
+  }
+  if (!s.signedIn || !s.actor) {
+    return (
+      <RootBoundary part="Sign-in">
+        <SignInScreen status={s} />
+      </RootBoundary>
+    )
+  }
   return <AppShell key={s.actor.id} actor={s.actor} firmName={s.firmName} />
 }
 
@@ -95,12 +113,18 @@ export function App(): JSX.Element {
   const unlock = isUnlockPage()
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        {unlock ? <UnlockApp /> : <Gate />}
-        <ConfirmHost />
-        <Toaster />
-        {!unlock && <Splash />}
-      </ThemeProvider>
+      <RootBoundary part={PRODUCT_NAME}>
+        <ThemeProvider>
+          <RootBoundary part={PRODUCT_NAME}>{unlock ? <UnlockApp /> : <Gate />}</RootBoundary>
+          <RootBoundary part="Dialogs" fallback="none">
+            <ConfirmHost />
+          </RootBoundary>
+          <RootBoundary part="Notifications" fallback="none">
+            <Toaster />
+          </RootBoundary>
+          {!unlock && <Splash />}
+        </ThemeProvider>
+      </RootBoundary>
     </QueryClientProvider>
   )
 }
