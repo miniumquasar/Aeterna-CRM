@@ -231,6 +231,9 @@ Acceptance criteria: see §6 for the full licensing specification. In summary: `
 | US-BAK-02 | As a manager, I want a verified automatic backup every day to another drive. |
 | US-BAK-03 | As a partner, I want to restore on this PC or a new one, with a way back if it goes wrong. |
 | US-BAK-04 | As anyone, I want to be told when the database is locked, not saving, or was set aside at start. |
+| US-SYS-01 | As the first partner, I want to choose at first run where the practice's data lives: this PC, a folder I choose (another drive or a shared folder), or this PC with automatic backups to a folder I choose (OD-25; 07 §15.2, §15.5). |
+| US-SYS-02 | As a partner, I want to see where the data folder is, whether it is on this PC or a shared folder, and move it later from Settings → Backups, with a restart (07 §15.5). |
+| US-SYS-03 | As anyone, I want the app to refuse to open a shared data folder another PC has open, telling me which PC and since when, and to let me take it over only when that PC has stopped (07 §15.3, §15.5). |
 
 Acceptance criteria:
 - The key is never stored, logged or shown except on the sheet; only its fingerprint (`XXXX-XXXX`) is recorded (`src/main/backup/recovery.ts`; `backups.key_fingerprint` CHECK in `0301_backups.ts:28`). The sheet prints the key in 13 groups of 5 characters (`RECOVERY_GROUPS`, `RECOVERY_GROUP_LENGTH`, `src/shared/contracts/backup.ts:323-327`). Partners only, with the password re-entered (`src/main/ipc/backup.ts:430-431`). A banner stays for partners until the current key's sheet is saved or printed (`recovery.ts`).
@@ -242,6 +245,7 @@ Acceptance criteria:
 - A database that cannot be opened is never renamed, emptied or replaced; only one that opens but fails `quick_check` is set aside (`docs/ARCHITECTURE.md`, Database).
 - No automatic backup is made while nobody can sign in (`docs/ADMIN-GUIDE.md` §3).
 - Crash reports are saved on this PC only, newest 50 kept, never uploaded (`src/main/system/crash-reports.ts`).
+- **The data folder (US-SYS-01 to US-SYS-03; OD-25, OD-26; 07 §15).** *Current* (P6.1, P6.2, P6.2a): start-up step 2 reads the pointer `data-location.json` after the `AETERNA_DATA_DIR` override and reports the root as local or network; a lease `data-lease.json` (`{ version, pc, user, since, heartbeat }`, refreshed every minute, removed at exit) is held on the folder; a network root opens with `journal_mode = DELETE` and `synchronous = FULL`, never WAL. *Target* (P6.3–P6.8): the `#/in-use` window (PC, person, since; **Try again**, **Take over** only for a stale lease, **Quit**), the `data.*` channels, wizard step 0 *Where the data lives*, and the Settings → Backups block *The data folder*. The copy says "one PC at a time" in those words. The key file is never copied onto the share: each PC keeps its own, given once from the recovery sheet (OD-26 (a)). Moving the folder is audited, from → to. GAP-16.
 
 ### 4.5 clients — clients, client file, registers
 
@@ -374,6 +378,7 @@ Acceptance criteria:
 - Lookup from 4 characters (`LOOKUP_MIN_LENGTH`).
 - Vault: scrypt-derived key from the passphrase; only an HMAC verifier stored; each secret sealed separately with AES-256-GCM, authenticated against its login, field and label; key held in main-process memory, wiped after 15 idle minutes, on Lock, at exit and whenever the session that is using it ends (sign-out, the idle sign-out, access removed, the window closing, someone else signing in), so the next person always finds the vault locked (P2.50a); five wrong passphrases pause unlocking for 30 seconds (`vault.ts` header; `VAULT_IDLE_MINUTES = 15`, `src/shared/domain/reference-types.ts:386`).
 - Storing government sign-ins is a per-firm switch, off on a fresh install; a client's sign-in is stored only while their permission is recorded; withdrawing permission deletes that client's sign-ins at once, with no key needed and even while read-only (`vault.withdrawConsent`, `allowWhenReadOnly`).
+- **GAP-18 (the two gates at first run).** The workbook's logins are all government sign-ins, so the wizard's import refuses them: the practice's switch is off on a fresh install, and no client's permission is on record; the vault itself is open for 15 minutes after the Vault step (`docs/07_Onboarding_Corrections.md` §17.1). **Required (OD-28 (b), *Target*):** the Vault step asks about the switch, default *Store them*, saved with the partner's name in the audit log (P6.21); the idle lock is paused while the wizard is open (P6.22); the import step says how logins reach the vault (P6.23).
 - Every reveal is audited, with a "client present" tick for a client's government sign-in; secret values never enter the log.
 - The passphrase sheet can be printed once, shortly after the passphrase is chosen; a lost passphrase means the stored secrets are gone (by design).
 - Roles (OD-5 (a), §3.2): partners and managers unlock the vault, store, reveal and remove logins and record or withdraw a client's permission; only a partner sets the vault up, changes its passphrase, prints its sheet and switches government sign-ins on or off (Settings → Vault, `minRole: 'partner'`), and records permission for several clients at once (Import's passwords panel); staff see no stored logins.
@@ -440,6 +445,8 @@ Acceptance criteria:
 | US-INT-01 | As anyone, I want to search Companies House and see a company's profile, officers, PSCs and filing history. |
 | US-INT-02 | As a manager, I want every live client company checked at each start of the app and every four hours after, with red flags raised (OD-66). |
 | US-INT-03 | As anyone, I want an assistant that runs on this PC and never sees clients' tax references. |
+| US-INT-04 | As a manager, I want a Companies House watch screen listing every client company with a red flag as last seen, every change, and every company the check could not find, so a flag does not vanish once its notification is done (07 §16.2). |
+| US-INT-05 | As a manager, I want to be told when a Companies House check finishes, by a notification and, while I am in the app, a toast, saying what it checked, found and updated, or why it stopped (07 §16.3). |
 
 Acceptance criteria:
 - REST look-ups with the firm's own key, stored sealed; *Check and save* tests the key (`companies-house/client.ts`, `settings.ts`; `docs/ADMIN-GUIDE.md` §7).
@@ -447,6 +454,8 @@ Acceptance criteria:
 - Optional streaming key: events about the practice's clients kept; the last timepoint saved so it resumes after sleep or restart (`stream.ts`).
 - Red flags (strike-off proposal, insolvency, non-active status, accounts or confirmation overdue) feed Risk and notifications; the client's company status follows the register automatically, audited as the system; other fields (name, number, status, incorporation date, year end, address) are applied only through the update dialog (`watch.ts`; `CH_UPDATE_FIELDS`).
 - Nothing is written while read-only; the stream's place stays put so events are caught up later (`service.ts`).
+- **The watch screen (*current*: route `companiesHouseWatch`, `screens/companies-house/WatchScreen.tsx`; US-INT-04; P6.12–P6.16b).** Tabs *Red flags* (`companiesHouse.flagged`), *Changes* (`companiesHouse.changes`) and *Not found* (`companiesHouse.notFoundList`); managers and partners, staff see their own clients' rows; reached from Settings → Companies House's tiles, Activity → Today and Go to…; it says how many clients differ from the register (P6.14c). The check changes only the company status; name, year end and address are applied through *Update from Companies House* (OD-27 (a)). GAP-16 closes with it.
+- **Confirming a check (*current*: P6.11, P6.11a, P6.13, P6.17, P6.17d; US-INT-05).** A `companiesHouse.checkFinished` notification to managers, opening the watch screen; a toast when a running check ends (*The check finished*, or a warning *The check stopped* with why); the status line names what was updated (clients updated, not found) and says both counts when checked and watched differ. GAP-17 closes with it.
 - Assistant: Ollama on `127.0.0.1:11434` only; checks it is installed, running and has the model (default `llama3.1:8b`), with steps for this PC; a partner or manager can download the model in-app; at most three look-ups per question; conversations kept per owner; never given tax references, NI numbers or authentication codes, nor anything shaped like one (`assistant/ollama.ts`, `chat.ts`, `redact.ts`; `DEFAULT_MODEL`). The person sees the exact text the briefing was given (`context.ts`).
 - **Current behaviour, recorded as a decision:** the assistant chat is refused while read-only (`assistant.chat` is a write without `allowWhenReadOnly`); the review judged this deliberate (scratchpad `known-issues.md`).
 
@@ -657,7 +666,7 @@ None of these is built. Each is a deliberate non-goal for this release unless `0
 | Non-goal | Evidence it is absent |
 |---|---|
 | **A cloud service of the app's own; a live database in a synced folder** | No cloud host in `src/main`; `docs/ARCHITECTURE.md` "Never add a cloud service". A OneDrive or iCloud Drive folder may hold encrypted backups and snapshots, never a live database (OD-81, OD-82, OD-100; GAP-22) |
-| **Two PCs writing one database file at once; a host run by the vendor** | Today: one database per Windows account per PC (`app.getPath('appData')`, `src/main/app/paths.ts`); single-instance lock (`src/main/index.ts:62`); data moves between PCs only by backup and restore (`docs/ADMIN-GUIDE.md` §10). A licence covers many PCs, but each PC holds its own data. Several PCs come by the four ways of OD-100 (below), each with its limit; the vendor never hosts (OD-110) |
+| **Two PCs writing one database file at once; a host run by the vendor** | A shared folder is opened by one PC at a time, never two at once, enforced by a lease (OD-25; 07 §15.3; US-SYS-03). Before that: one database per Windows account per PC (`app.getPath('appData')`, `src/main/app/paths.ts`); single-instance lock (`src/main/index.ts:62`); data moves between PCs only by backup and restore (`docs/ADMIN-GUIDE.md` §10). A licence covers many PCs, but each PC holds its own data. Several PCs come by the four ways of OD-100 (below), each with its limit; the vendor never hosts (OD-110) |
 | **Corporation Tax, PAYE/RTI, P11D and CIS filing with HMRC** | HMRC offers no REST API for them: they use the XML Transaction Engine (`docs/07_Onboarding_Corrections.md` §25.2). Their deadlines stay rule-based, and the HMRC log records filings made elsewhere. HMRC's MTD VAT and Income Tax APIs are no longer a non-goal (below) |
 | **Companies House filing** | Companies House use is read-only REST and streaming (`companies-house/client.ts`, `stream.ts`) |
 | **Taking payments: card or bank details, moving money, a payment provider, the app's own payment links, bank feeds** | Receipts are recorded by hand (`receipts.ts`); no payment provider code. The app may start HMRC's own payment journey and read its status (OD-38, below) |
@@ -679,6 +688,8 @@ None of these is built. Each is a deliberate non-goal for this release unless `0
 - **OD-30 (with OD-31's tiers).** "HMRC filing or MTD submission through HMRC APIs" is no longer a non-goal. Release 1 connects the practice's agent services account and uses Agent Authorisation, VAT (MTD) including filing a VAT return, Check a UK VAT number and Initiate payment; release 2 reads MTD Income Tax; Income Tax filing comes later (§4.14). Until it is built, no HMRC API host is in `src/main`, and the HMRC log records filings made elsewhere.
 - **OD-38.** The payments row is reworded: the app may start HMRC's own payment journey in the browser (*Pay now*, Initiate payment) and read its status, but never takes card or bank details and never moves money.
 - **OD-33 (b).** "Single sign-on, second factor, passkeys" becomes "Single sign-on and passkeys": an optional TOTP sign-in is in scope (GAP-06, GAP-21; P8.95–P8.95e).
+
+- **OD-25.** The shared-folder non-goal is lifted to "one PC at a time on a shared folder, enforced by a lease": two people on two PCs at the same time stays out of scope, and the screen copy says "one PC at a time" (07 §15.3, §19).
 
 **Reworded by the owner's decisions of 15 and 16 Nov 2026 (`06_Plan.md` OD-81 to OD-114; `docs/07_Onboarding_Corrections.md` Parts D to F):**
 - **OD-100.** "Multi-PC shared database", "server mode" and "cloud storage or sync" become four ways to keep the practice's data, chosen per practice, from one installer and one code base:
@@ -767,6 +778,9 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-13 | Level 6 pilot, performance and drills not recorded | Run and record before public release |
 | GAP-14 | Database key protected only by Windows account access | Evaluate DPAPI / OS keychain wrapping. **Closed by P1.20 and P1.20a (OD-11):** the key file is wrapped with the OS key store, the recovery sheet the fallback (`04_TRD.md` §9.3) |
 | GAP-15 | The import drops unattributed email addresses and historic open periods with no way back, and says passwords are never imported while it loads them; the passwords panel showed only after a commit until P3.94a | The correction area (`docs/07_Onboarding_Corrections.md`, Phase 5) and P3.111a, P3.111b (P3.94a is done) |
+| GAP-16 | The data folder can't be chosen or shared, and Companies House red flags have no list: a flag from months ago has nowhere to appear once its notification is done (§4.4, §4.14) | The data folder (P6.1–P6.8, OD-25, OD-26) and the watch screen's Red flags tab (P6.12–P6.16b, OD-27); the watch screen is built |
+| GAP-17 | No confirmation after a Companies House check: no notification or toast when it finishes, and the status line says what was found, not what was updated (§4.14) | Closed: the check-finished notification, the toast and the status line's counts (P6.11–P6.11a, P6.13, P6.17, P6.17d) |
+| GAP-18 | The workbook's logins are refused at first run by two gates: the practice's government sign-in switch is off, and no client's permission is on record (§4.10) | Ask about the switch in the Vault step, default on (OD-28 (b)); keep the vault open through the wizard; say in the import step how logins reach the vault (P6.21–P6.23) |
 | GAP-19 | Imported clients show historic deadlines but not the latest or next period: DC-1 to DC-8 (§4.6) | Phase 7A's corrections and 7B's year in progress and roll-forward (OD-29 (a), OD-46), then a re-import |
 | GAP-20 | No HMRC data: obligations, received dates, liabilities, payments, penalties, authorisation and Income Tax status (§4.14) | Phase 8 under OD-30 to OD-45 and OD-47 to OD-51; HMRC's approvals and the production pilot |
 | GAP-21 | No second factor for HMRC's `Gov-Client-Multi-Factor` header (§4.14; linked to GAP-06) | Closed: optional TOTP sign-in built, and the header sent with it (OD-33 (b); P8.95–P8.95e) |
@@ -777,7 +791,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-26 | A second PC on a network root appends audit entries the first PC reports as changed | Each PC keys its own audit stretches with a key in its PC folder (OD-108; block 9D) |
 | GAP-27 | A share mounted on a Mac counts as a local folder, so none of the network folder's rules apply to it | Count a mounted share as a network folder (P9.45, block 9D) |
 
-GAP-16 to GAP-18 are kept for Part B of `docs/07_Onboarding_Corrections.md` (the data folder, the Companies House watch and the vault at first run), which P6.31 adds.
+GAP-16 to GAP-18 come from Part B of `docs/07_Onboarding_Corrections.md` (the data folder, the Companies House watch and the vault at first run; P6.31).
 
 ---
 
