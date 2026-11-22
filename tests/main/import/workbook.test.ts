@@ -13,6 +13,8 @@ import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerpri
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
 import { forgetWorkbook, masterWorkbook } from '@main/import/adapters/master-workbook'
 import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
+import { HISTORY_AFTER_DAYS, project } from '@main/import/core/project'
+import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
 import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines, regenerateAllDeadlines } from '@main/records/compliance'
 import { clientDeadlines } from '@main/records/compliance/deadlines'
@@ -995,6 +997,50 @@ describe('archived open periods come in as history (P5.5, OD-21 (b))', () => {
   }, 60_000)
 })
 
+/**
+ * 07 §24 item 12, C6.13 (DC-6), OD-41: an open imported row due more than
+ * HISTORY_AFTER_DAYS (90) before the import day comes in as history; one due
+ * within 90 days comes in open as today.
+ */
+describe('old open rows come in as history (P7.13, OD-41)', () => {
+  it('imports an open row due more than 90 days before the import day as history, and one due within 90 days as live work', async () => {
+    expect(HISTORY_AFTER_DAYS).toBe(90)
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    const live = project(bundle, { today: TODAY, people: [] }).periods.find((p) => p.status === 'open' && !p.archived)!
+    expect(live).toBeTruthy()
+    const intentOn = (today: string) => {
+      const projection = project(bundle, { today, people: [] })
+      return { projection, intent: projection.intents.find((i) => i.table === 'deadlines' && i.key === live.key)! }
+    }
+    // Due exactly 90 days before the import day: open, live work, as today.
+    const within = intentOn(addDays(live.dueDate, 90))
+    expect(within.intent.values).toMatchObject({ status: 'open', historic: 0, origin: 'imported', done_at: null })
+    expect(within.projection.periods.find((p) => p.key === live.key)?.archived).toBe(false)
+    // Due 91 days before: history, still open with no outcome, counted under Historic periods.
+    const past = intentOn(addDays(live.dueDate, 91))
+    expect(past.intent.values).toMatchObject({ status: 'open', historic: 1, origin: 'imported', done_at: null })
+    expect(past.projection.periods.find((p) => p.key === live.key)?.archived).toBe(true)
+    expect(past.projection.excluded.find((e) => e.what === 'Historic periods')!.count).toBe((within.projection.excluded.find((e) => e.what === 'Historic periods')?.count ?? 0) + 1)
+    // A filed or not-needed row is never made history by its age.
+    const closed = project(bundle, { today: '2030-01-01', people: [] }).intents.filter((i) => i.table === 'deadlines' && i.values.status !== 'open')
+    expect(closed.length).toBeGreaterThan(0)
+    for (const i of closed) expect(i.values.historic).toBe(0)
+  })
+
+  it('commits an old open row as history and leaves a recent one on the worklist', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const stored = db.prepare("SELECT due_date, historic FROM deadlines WHERE origin = 'imported' AND status = 'open'").all() as Array<{ due_date: string; historic: number }>
+    const cutoff = addDays(TODAY, -HISTORY_AFTER_DAYS)
+    const old = preview.projection.periods.filter((p) => p.status === 'open' && p.dueDate < cutoff)
+    expect(old.length).toBeGreaterThan(0)
+    for (const r of stored) if (r.due_date < cutoff) expect(r.historic, r.due_date).toBe(1)
+    expect(stored.some((r) => r.due_date >= cutoff && r.historic === 0)).toBe(true)
+  }, 60_000)
+})
+
 describe('a plan held after an import', () => {
   afterEach(() => {
     clearDeadlineFactSources()
@@ -1086,8 +1132,8 @@ describe('a stale workbook imported at a later today', () => {
       expect(new Set(vat.map((row) => row.period_end)).size, legacy).toBe(vat.length)
     }
     expect(clientByLegacy(db, 'S0002').vat_number).toBe(`GB${VAT_LARCH}`)
-    // The workbook's own periods are kept as they were: Willow's open return from May 2025 stays open, now long overdue
-    // (the quarters after it are kept as history, P7.12).
+    // The workbook's own periods are kept: Willow's open return from May 2025 stays open, as history since it was due
+    // more than 90 days before the import (P7.13); the quarters after it are kept as history (P7.12).
     expect(db.prepare("SELECT period_end, status, origin FROM deadlines WHERE client_id = ? AND kind = 'vat_return' AND period_end < '2026-01-01' AND origin = 'imported' ORDER BY period_end").all(clientByLegacy(db, 'S0003').id)).toEqual([
       { period_end: '2025-02-28', status: 'filed', origin: 'imported' },
       { period_end: '2025-05-31', status: 'open', origin: 'imported' }
@@ -1127,10 +1173,11 @@ describe('a stale workbook imported at a later today', () => {
       ['2026-06-30', '2026-08-07', 'open', 1, 'generated'],
       ['2026-09-30', '2026-11-07', 'open', 0, 'generated']
     ])
-    // Willow's open return to 31 May 2025 stays as it was; after it, Aug 2025 to May 2026 are history, Aug 2026 (due 7 Oct) live.
+    // Willow's open return to 31 May 2025, due more than 90 days before the import day, comes in as history (P7.13, OD-41);
+    // after it, Aug 2025 to May 2026 are history, Aug 2026 (due 7 Oct) live.
     expect(vat('S0003').map(([end, , status, historic, origin]) => [end, status, historic, origin])).toEqual([
       ['2025-02-28', 'filed', 0, 'imported'],
-      ['2025-05-31', 'open', 0, 'imported'],
+      ['2025-05-31', 'open', 1, 'imported'],
       ['2025-08-31', 'open', 1, 'generated'],
       ['2025-11-30', 'open', 1, 'generated'],
       ['2026-02-28', 'open', 1, 'generated'],
