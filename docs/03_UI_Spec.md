@@ -841,6 +841,18 @@ From `styles/glass.css` (recipe in `PALETTES.md` §7):
 | Destructive actions confirm through `useConfirm()`, never `window.confirm` | Current | `ui/Confirm.tsx`, `docs/ARCHITECTURE.md` |
 | Components in `components/ui` are presentational; data fetching lives in screens or hooks | Target for shell components; see GAP-UI-15 | `CLAUDE.md` "State Separation" |
 
+**Screen layering (OD-2, decided strict by the owner on 22 Nov 2026; GAP-UI-15).** Every screen is split into three layers:
+
+| Layer | Holds | May import |
+|---|---|---|
+| Presenter `*View.tsx` | JSX only: props in, callbacks out. Under OD-2 (a) strict it holds no hooks except visual ones (`useId`, focus handling, `useReducedMotion`); no `useState`, `useEffect`, queries or stores | `components/ui`, `lib/format`, types, `@shared/domain` |
+| Screen hook `use<Screen>.ts` | Queries, mutations, events, invalidation through the domain's `…_QUERIES` constant, form state, server-error-to-field mapping, shared validators, and ephemeral UI state (open/closed, hover, which tab) | `lib/api.ts`, stores, `@shared/domain` |
+| Container (the screen's default export) | Calls the hook; chooses `Loading` / `LoadProblem` / `EmptyState` / the view | the hook, the view, `components/ui` |
+
+- A screen's own zustand store lives beside the hook that owns it (`screens/<area>/…State.ts`, GAP_ANALYSIS D-01), not in `stores/`, and is never imported by a presenter or by `components/ui`; only the screen hook reads it. `stores/` keeps the app-wide stores (session, router).
+- Container exception: small connected components that exist to read one value everywhere, `WriteButton` and `ReadOnlyNote` (`components/licence/WriteButton.tsx` and `ReadOnlyNote.tsx`, both through `useReadOnly()` in `components/licence/useLicence.ts`), are containers by this definition and stay as they are.
+- P3.2 adds a lint rule that warns when a presenter or `components/ui` imports `lib/api`, a store, `zustand`, `@tanstack/react-query` or a `*State` module, or calls `useState`/`useEffect`.
+
 ### 7.2 Universal states
 
 Every interactive component must support the states below. "Current" columns say how each is drawn today.
