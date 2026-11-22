@@ -196,6 +196,7 @@ const ACCESS = {
   'deadlines.assign': 'client-scoped',
   'deadlines.recheck': 'client-scoped',
   'deadlines.health': 'no client data', // totals across the practice, the same for every manager (P7.18a)
+  'deadlines.sweep': 'no client data', // partners only; it answers counts across the practice (P5.15b)
   'hmrc.list': 'client-scoped',
   'hmrc.get': 'client-scoped',
   'hmrc.save': 'client-scoped',

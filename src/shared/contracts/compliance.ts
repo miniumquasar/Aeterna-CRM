@@ -626,6 +626,8 @@ export interface ComplianceContract {
   'deadlines.recheck': ChannelSpec<{ clientId?: number | null }, RecheckDeadlinesResult>
   /** The deadline health check's counts (managers and partners); it reads and never writes. */
   'deadlines.health': ChannelSpec<void, DeadlineHealth>
+  /** Sweeps the old open periods the workbook brought, one kind at a time (partners; 07 §6.4): counts only with `preview: true`. */
+  'deadlines.sweep': ChannelSpec<SweepDeadlinesInput, SweepDeadlinesResult>
 
   'hmrc.list': ChannelSpec<HmrcListQuery, HmrcList>
   'hmrc.get': ChannelSpec<{ id: number }, HmrcSubmission>
@@ -652,6 +654,7 @@ export const complianceChannels = {
   'deadlines.assign': { kind: 'write' },
   'deadlines.recheck': { kind: 'write' },
   'deadlines.health': { kind: 'read' },
+  'deadlines.sweep': { kind: 'write' },
 
   'hmrc.list': { kind: 'read' },
   'hmrc.get': { kind: 'read' },
