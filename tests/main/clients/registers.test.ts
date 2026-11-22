@@ -313,6 +313,28 @@ describe('the pasted list', () => {
     ])
   })
 
+  it('reads a VAT periods column with the stagger reader, and sets no stagger it cannot settle', async () => {
+    const p = practice()
+    const rows = [
+      { name: 'Ash Ltd', vatStagger: 'Dec, Mar, Jun, Sep' },
+      { name: 'Beech Ltd', vatStagger: 'Jul/Oct/Jan/Apr' },
+      { name: 'Cherry Ltd', vatStagger: 'Monthly' },
+      { name: 'Damson Ltd', vatStagger: 'Q2' },
+      { name: 'Elder Ltd', vatStagger: 'TBC' },
+      { name: 'Fig Ltd' }
+    ]
+    const preview = await p.ok('manager', 'clients.importPreview', { rows })
+    expect(preview.rows.map((r) => r.ready)).toEqual([true, true, true, true, true, true])
+    expect(preview.rows.slice(0, 3).map((r) => r.notes)).toEqual([[], [], []])
+    expect(preview.rows[3].notes).toEqual([expect.stringMatching(/^“Q2” could mean .+, so the VAT periods were left for you to choose\.$/)])
+    expect(preview.rows[4].notes).toEqual(['“TBC” doesn’t say which VAT periods, so they were left for you to choose.'])
+    expect(preview.rows[5].notes).toEqual([])
+
+    const result = await p.ok('manager', 'clients.importRows', { rows })
+    const staggers = await Promise.all(result.added.map(async (a) => (await p.ok('manager', 'clients.get', { id: a.id })).vatStagger))
+    expect(staggers).toEqual(['1', '2', 'monthly', null, null, null])
+  })
+
   it('takes only a short list', async () => {
     const p = practice()
     const rows = Array.from({ length: 501 }, (_, i) => ({ name: `Client ${i}` }))
