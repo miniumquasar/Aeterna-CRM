@@ -186,16 +186,29 @@ export function ReportView({ report, compact = false }: { report: ImportReport; 
       )}
 
       <Fold title="Not imported, and why" count={report.excluded.length} testId="import-report-excluded">
-        <ul className="flex flex-col gap-2 text-sm">
-          {report.excluded.map((x) => (
-            <li key={x.what}>
-              <span className="font-medium text-fg">{x.what}</span> <span className="tabular text-fg-muted">({n(x.count)})</span>
-              <span className="block text-[13px] leading-5 text-fg-muted">{x.reason}</span>
-            </li>
-          ))}
-        </ul>
+        <ExclusionGroup title="Held for later" items={report.excluded.filter((x) => x.later)} testId="import-report-held" />
+        <ExclusionGroup title="Left out" items={report.excluded.filter((x) => !x.later)} testId="import-report-left-out" />
       </Fold>
     </div>
+  )
+}
+
+/** One group of the report's exclusions: what comes in later (with where), or what stays out (P3.111b). Visual only. */
+function ExclusionGroup({ title, items, testId }: { title: string; items: ImportReport['excluded']; testId: string }): JSX.Element | null {
+  if (items.length === 0) return null
+  return (
+    <section className="mt-3 first:mt-0" data-testid={testId}>
+      <h4 className="mb-1.5 text-[13px] font-semibold text-fg">{title}</h4>
+      <ul className="flex flex-col gap-2 text-sm">
+        {items.map((x) => (
+          <li key={x.what}>
+            <span className="font-medium text-fg">{x.what}</span> <span className="tabular text-fg-muted">({n(x.count)})</span>
+            <span className="block text-[13px] leading-5 text-fg-muted">{x.reason}</span>
+            {x.later && <span className="block text-[13px] leading-5 text-fg-muted">Loaded later: {x.later}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

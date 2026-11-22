@@ -209,8 +209,18 @@ export function renderMarkdown(r: ImportReport): string {
   }
 
   L.push('## Not imported', '')
-  for (const e of r.excluded) L.push(`- **${e.what}** (${n(e.count)}) — ${e.reason}`)
-  L.push('')
+  const held = r.excluded.filter((e) => e.later)
+  const leftOut = r.excluded.filter((e) => !e.later)
+  if (held.length) {
+    L.push('### Held for later', '')
+    for (const e of held) L.push(`- **${e.what}** (${n(e.count)}) — ${e.reason} Loaded later: ${e.later}`)
+    L.push('')
+  }
+  if (leftOut.length) {
+    L.push('### Left out', '')
+    for (const e of leftOut) L.push(`- **${e.what}** (${n(e.count)}) — ${e.reason}`)
+    L.push('')
+  }
   if (r.warnings.length) {
     L.push('## Warnings', '')
     for (const w of r.warnings) L.push(`- ${w}`)
