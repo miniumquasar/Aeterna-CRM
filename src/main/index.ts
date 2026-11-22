@@ -10,13 +10,22 @@
  *      is never opened (startup/sync-guard.ts, 07 §40.3; off until P9.10).
  *   3. Database: a staged restore swapped in, key (or the recovery sheet),
  *      open, integrity check, migrations, sessions from the last run closed,
- *      and any VAT return left `sending` turned `unknown` (07 §28).
+ *      and any VAT return left `sending` turned `unknown` (07 §28). Then the
+ *      closing controller is built (startup/auto-close.ts, 07 §53): the app
+ *      holds the gate's handle as its database from here on. With a
+ *      `keep-open` file in the data folder there is none, and every step
+ *      below is as it was before the data closed after the last sign-out.
  *   4. One-time conversion of values sealed under an older scheme.
  *   5. Licence.
- *   6. Every handler group.
+ *   6. Every handler group; the controller's gate is asked before each call.
  *   7. Wiring report: any contract channel without a handler.
  *   8. Main window, its page served from the app scheme (aeterna://app/).
- *   9. Background jobs.
+ *   9. Background jobs: started by the controller, as before while nobody is
+ *      on record; otherwise the theme job alone, the practice's data closes
+ *      three seconds on, and the first sign-in starts the rest.
+ *
+ * At quit the controller is told first (nothing opens again), then the
+ * downloads and jobs stop, the database closes and the lease is released.
  */
 import { dirname, join } from 'node:path'
 import { app, dialog, ipcMain, nativeTheme, protocol, session } from 'electron'
@@ -50,6 +59,7 @@ import { convertStoredDocumentsAtStart, runConversions } from './startup/convers
 import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { osKeyProtector } from './app/key-store'
 import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
+import { buildAutoClose, type AutoCloseBuild } from './startup/auto-close'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 import { hostGuardHost, messageBoxQuestion, runSyncGuard } from './startup/sync-guard'
@@ -58,6 +68,12 @@ const runner = new StartupRunner(9)
 
 /** The data folder's lease while this app holds it; released at quit. */
 let heldLease: HeldLease | null = null
+
+/** The closing controller and its handle (07 §53), built at the end of step 3; null with `keep-open` in the data folder. */
+let autoClose: AutoCloseBuild | null = null
+
+/** Set once start-up has finished: jobs started later (the first sign-in after a close) are logged to the app's log. */
+let startupFinished = false
 
 /** Until the in-use window (#/in-use) exists, a stale lease is taken over through a plain question. */
 async function confirmLeaseTakeOver(reading: LeaseReading): Promise<boolean> {
@@ -217,6 +233,20 @@ async function start(): Promise<void> {
     // never re-posted; nothing here calls HMRC (07 §28; C9.11, C9.12).
     const unsettled = markSendingReturnsUnknown(opened.db)
     if (unsettled) runner.line(`${unsettled} VAT return(s) left sending marked unknown`)
+    // The data closes after the last sign-out (07 §53): from here on the app holds the gate's handle,
+    // open or closed. With `keep-open` in the data folder the builder returns nothing and the raw connection stays.
+    autoClose = buildAutoClose({
+      paths,
+      db: opened.db,
+      log: log(),
+      onJobsStarted: (names) => {
+        const line = names.length ? `jobs started: ${names.join(', ')}` : 'no background jobs started'
+        if (startupFinished) log().child('jobs').info(line)
+        else runner.line(line)
+      }
+    })
+    if (autoClose) setDb(autoClose.handle)
+    runner.line(autoClose ? 'the practice’s data closes after the last sign-out' : 'keep-open is in the data folder: the practice’s data stays open after the last sign-out')
   })
 
   // 4 ─ Values sealed under an older scheme, once.
@@ -233,7 +263,8 @@ async function start(): Promise<void> {
   // 6 ─ Every handler group, behind the one registry.
   await runner.run(6, 'Handlers', () => {
     registerAllHandlers()
-    installIpc(ipcMain, defaultRegistryDeps(), {
+    const deps = defaultRegistryDeps()
+    installIpc(ipcMain, autoClose ? { ...deps, gate: autoClose.controller.gate } : deps, {
       isTrustedSender: (event) => !!event.senderFrame && !event.senderFrame.parent && isAppUrl(event.senderFrame.url)
     })
   })
@@ -284,9 +315,16 @@ async function start(): Promise<void> {
 
   // 9 ─ Background jobs.
   await runner.run(9, 'Background jobs', () => {
+    if (autoClose) {
+      // As before while nobody is on record; otherwise the theme job, the close three seconds on, the rest at the first sign-in.
+      autoClose.controller.start()
+      if (autoClose.controller.stoodDown) runner.line('the practice’s data stays open for this run: the app log says why')
+      return
+    }
     const started = startJobs({ db: getDb(), log: log().child('jobs'), now: () => new Date(), emit })
     runner.line(started.length ? `jobs started: ${started.join(', ')}` : 'no background jobs registered')
   })
+  startupFinished = true
   runner.line('start-up finished')
 }
 
@@ -310,6 +348,8 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  // The controller first: a close being considered is dropped and nothing opens again.
+  autoClose?.controller.quit()
   stopAssistantDownloads()
   stopJobs()
   closeDb()

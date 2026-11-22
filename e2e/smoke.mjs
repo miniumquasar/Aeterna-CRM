@@ -6,8 +6,10 @@
  *      practice already uses the app (the firstRunChoice switch), the firm's
  *      name and the first partner, then the remaining steps skipped and setup
  *      finished;
- *   2. sign out, open the invitation-code page and come back, and sign in
- *      again through the sign-in screen (a wrong password first);
+ *   2. sign out, and within 15 seconds the practice's data is closed (07 §53:
+ *      aeterna.db-wal gone from the data folder) while the sign-in page still
+ *      shows the firm's name; open the invitation-code page and come back, and
+ *      sign in again through the sign-in screen (a wrong password first);
  *   3. a made-up client added over IPC (clients.quickAdd), with HMRC's test
  *      VAT number on its record (clients.update);
  *   4. every route in src/renderer/src/navigation/routes.ts, in Day and in
@@ -35,15 +37,21 @@
  * strip with no Show more tabs to press; a view of Settings → HMRC not drawn;
  * the VAT return dialog not reached, or unable to read the VAT periods; a
  * Companies House watch tab not reached; Settings → Appearance not shown from
- * the top (no main panel scroller found); and a run that stops (a step that
- * times out or throws), with failure.png kept. Screenshots and report.json go
+ * the top (no main panel scroller found); the data not closed 15 seconds
+ * after signing out, or the firm's name not on the sign-in page while it is
+ * closed; a line in logs/app.log saying the data was "opened with nobody
+ * signed in" (something touched the closed database); and a run that stops
+ * (a step that times out or throws), with failure.png kept. Screenshots and report.json go
  * to test-results/smoke/. They show settled screens: Home is opened afresh
  * after the made-up client is added, each shot waits until no stat tile is
  * still counting up and moves the pointer off the sidebar first, and the
  * client-file tab shot waits until the tab strip has stopped scrolling.
- * Run it with npm run smoke.
+ * Run it with npm run smoke. With npm run smoke -- keep-open, a `keep-open`
+ * file is written to the data folder first (07 §53.11): the data then stays
+ * open after the sign-out, so the run checks that aeterna.db-wal is still
+ * there 5 seconds on instead, and everything else as above.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -66,6 +74,12 @@ const routes = ROUTES.filter((r) => !r.devOnly)
 const SAMPLE_PARAMS = { clientId: 1 }
 
 const dataDir = mkdtempSync(join(tmpdir(), 'aeterna-smoke-'))
+// The way back to the data staying open after the last sign-out (07 §53.11), read once at start-up.
+const keepOpen = process.argv.slice(2).includes('keep-open')
+if (keepOpen) writeFileSync(join(dataDir, 'keep-open'), '')
+const walFile = join(dataDir, 'aeterna.db-wal')
+const appLog = join(dataDir, 'logs', 'app.log')
+const OPENED_WITH_NOBODY = 'opened with nobody signed in'
 const problems = []
 const visited = []
 const env = { ...process.env, AETERNA_DATA_DIR: dataDir }
@@ -126,12 +140,25 @@ try {
   step('sign out and sign in')
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByTestId('sign-in-username').waitFor()
-  // The invitation flow's first page, and back.
+  // Three seconds after the last sign-out the practice's data closes: checkpointed and closed, the .db file alone (07 §53.6).
+  // With keep-open it stays open, as before, and its -wal file with it.
+  const firmOnSignIn = page.locator('#sign-in-title', { hasText: 'Smoke Test Practice LLP' })
+  if (keepOpen) {
+    await page.waitForTimeout(5_000)
+    if (!existsSync(walFile)) problems.push('with keep-open, aeterna.db-wal was gone 5 seconds after signing out: the data closed')
+  } else {
+    const closedBy = Date.now() + 15_000
+    while (existsSync(walFile) && Date.now() < closedBy) await page.waitForTimeout(250)
+    if (existsSync(walFile)) problems.push('aeterna.db-wal was still in the data folder 15 seconds after signing out: the data didn’t close')
+  }
+  await firmOnSignIn.waitFor({ timeout: 5_000 }).catch(() => problems.push('the sign-in page didn’t show the firm’s name after signing out'))
+  // The invitation flow's first page, and back: the sign-in page asks for the status again and still names the firm.
   await page.getByTestId('sign-in-invite').click()
   await page.getByTestId('invite-code').waitFor()
   await page.screenshot({ path: join(shots, 'invite-code.png') })
   await page.getByRole('button', { name: 'Back to the sign-in page' }).click()
   await page.getByTestId('sign-in-username').waitFor()
+  await firmOnSignIn.waitFor({ timeout: 5_000 }).catch(() => problems.push('the sign-in page didn’t show the firm’s name after the invitation page'))
   await page.getByTestId('sign-in-username').fill('sam.smoke')
   await page.getByTestId('sign-in-password').fill('not the password')
   await page.getByRole('button', { name: 'Sign in' }).click()
@@ -364,10 +391,19 @@ try {
   }
 } finally {
   await app?.close().catch(() => undefined)
+  // Nothing this design didn't foresee touched the closed database (07 §53.11).
+  try {
+    const touched = readFileSync(appLog, 'utf8')
+      .split('\n')
+      .filter((line) => line.includes(OPENED_WITH_NOBODY))
+    for (const line of touched) problems.push(`logs/app.log: ${line.trim()}`)
+  } catch (err) {
+    problems.push(`logs/app.log couldn’t be read: ${err instanceof Error ? err.message : String(err)}`)
+  }
   rmSync(dataDir, { recursive: true, force: true })
 }
 
-writeFileSync(join(shots, 'report.json'), JSON.stringify({ visited, problems }, null, 2))
+writeFileSync(join(shots, 'report.json'), JSON.stringify({ keepOpen, visited, problems }, null, 2))
 if (problems.length) {
   console.error(`smoke: FAILED with ${problems.length} problem(s):`)
   for (const p of problems) console.error(`  - ${p}`)
@@ -375,6 +411,6 @@ if (problems.length) {
 }
 const routeVisits = visited.filter((v) => v.startsWith('day:') || v.startsWith('night:')).length
 console.log(
-  `smoke: passed — ${routeVisits} route visits (${routes.length} routes × Day and Night), ${CLIENT_FILE_TABS.length} client-file tabs and ` +
+  `smoke: passed${keepOpen ? ' with keep-open' : ''} — ${routeVisits} route visits (${routes.length} routes × Day and Night), ${CLIENT_FILE_TABS.length} client-file tabs and ` +
     `${SETTINGS_SECTIONS.length} settings sections; screenshots in test-results/smoke/`
 )

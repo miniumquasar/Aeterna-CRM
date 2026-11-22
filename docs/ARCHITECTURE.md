@@ -180,15 +180,30 @@ shows a plain-language error window with the log path and does not continue:
 3. Database: a restore staged by the last run swapped in, the key (or, when the key file is
    missing, damaged or wrong, the key from the recovery sheet), open, integrity check,
    migrations (`src/main/startup/database.ts`, with the backup domain's hooks in
-   `src/main/backup/startup.ts`).
+   `src/main/backup/startup.ts`). It ends by building the closing controller
+   (`buildAutoClose()`, `src/main/startup/auto-close.ts`): from then on `setDb` holds the database
+   gate's handle (`src/main/db/gate.ts`), one object for the life of the app, open or closed. With a
+   `keep-open` file in the data folder there is no controller and the raw connection stays.
 4. One-time conversion of values encrypted under the old scheme (if any).
 5. Licence (`startLicence()`, which may be async).
-6. Every handler group (`registerAllHandlers()`).
+6. Every handler group (`registerAllHandlers()`); `installIpc` is given the controller's gate,
+   which `dispatch` asks before each call.
 7. Wiring report: any channel in `CHANNELS` without a handler is logged (and fails tests).
 8. Main window.
 9. Background jobs: deadline and notification checks, Companies House checks, scheduled
    backups, licence reminders. A domain registers its jobs with `registerJob()` (`src/main/jobs.ts`)
-   from its own `registerXxxHandlers()`; step 9 starts them, and they never run in tests.
+   from its own `registerXxxHandlers()`; step 9 asks the controller to start them (every job while
+   nobody is on record; otherwise the theme listener alone until the first sign-in), and they never
+   run in tests.
+
+**The data closes after the last sign-out** (07 §53, `04_TRD.md` §9.18). The controller
+(`src/main/app/auto-close.ts`) closes the practice's data three seconds after the last session ends,
+once a person is on record and nothing holds the database (`heldWhile` in `db/gate.ts`: every
+`dispatch` call, job run, HMRC look, Companies House check and model download holds it). It takes a
+copy of the signed-out answers for the sign-in screen, stops the jobs but the theme listener,
+checkpoints, closes and forgets the keys held in memory. A sign-in opens it again; the backup check
+opens it for a due automatic backup. Anything that reads or writes across an `await` outside those
+holds must take a hold of its own. At quit, `will-quit` tells the controller first.
 
 The window: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webSecurity`
 on, a strict CSP in `index.html`, navigation and new windows blocked, external links opened
@@ -219,8 +234,10 @@ system's; the page leaves room for them with `env(titlebar-area-*)`. macOS keeps
   can't run because the file is busy or locked stops start-up with nothing changed. A `-wal` file
   without its database is never joined to a new one, and never gets a new key. A key file is
   written only where none exists (`createDatabaseKey()`, `writeDatabaseKey()`).
-- `getDb()` returns the open handle; services take `db` as a parameter so tests can pass an
-  in-memory one.
+- `getDb()` returns the gate's handle (the raw connection with `keep-open`); services take `db` as
+  a parameter so tests can pass an in-memory one, itself reached through a gate's handle
+  (`tests/helpers/db.ts`). Never keep a statement or transaction between calls: the connection
+  behind the handle is replaced at each opening.
 - Migrations are the only schema source: each exports `{ id: 'NNNN_name', up(db, log) }` (`log`
   is `migrate()`'s logger, which most ignore; with `foreignKeys: 'off'` for a table rebuild, which
   then has every key checked before it commits).
