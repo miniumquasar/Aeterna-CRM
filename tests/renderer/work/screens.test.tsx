@@ -2,7 +2,8 @@
 /**
  * The work screens with a fake main process: Tasks (groups with counts,
  * the quick add, Done with Undo, the empty state), Work in progress (the
- * totals and Bill), Billing (the tiles, the invoice chips, an issued
+ * totals and Bill), Billing (the tiles, a problem in their place with Try
+ * again, the invoice chips, an issued
  * invoice's details and Record a receipt), the client file's Work tab and
  * Go to…. Made-up data only.
  */
@@ -324,6 +325,26 @@ describe('Billing', () => {
     expect(table.getByText('26 days overdue')).toBeTruthy()
     expect(table.getByRole('button', { name: 'Open the draft for Alder Bakeries Ltd to issue it' })).toBeTruthy()
     expect(screen.getByRole('img', { name: '1 to 30 days: £700.00' })).toBeTruthy()
+  })
+
+  it('shows a problem with Try again in place of the totals when they can’t be worked out, and the tabs still work', async () => {
+    let answered = 0
+    const bridge = installBridge({
+      'billing.summary': () => (answered++ === 0 ? refuse('unavailable', 'The database is busy.') : ok(summary)),
+      'invoices.list': () => ok(invoiceList([invoice({})]))
+    })
+    const user = userEvent.setup()
+    renderWithApp(<BillingScreen params={{}} />)
+    const problem = await screen.findByRole('alert')
+    expect(within(problem).getByText('The totals couldn’t be worked out')).toBeTruthy()
+    expect(within(problem).getByText('The database is busy.')).toBeTruthy()
+    expect(screen.queryByText('Held on account')).toBeNull()
+    expect(screen.queryByText('Unbilled work')).toBeNull()
+    expect(within(screen.getByRole('table', { name: 'Invoices' })).getByText('INV-0005')).toBeTruthy()
+    await user.click(within(problem).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('£700.00 owed by 1 client · £700.00 overdue on 1 invoice')).toBeTruthy()
+    expect(screen.queryByText('The totals couldn’t be worked out')).toBeNull()
+    expect(callsTo(bridge, 'billing.summary')).toHaveLength(2)
   })
 
   it('opens an invoice from a link, shows its lines and what is owed, and records a receipt against it', async () => {
