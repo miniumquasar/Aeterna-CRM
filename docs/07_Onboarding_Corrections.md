@@ -66,7 +66,7 @@ So nothing is destroyed — the workbook still has it all — but two of the fou
 
 ### 3.5 Where the area lives
 
-A new route, `importCorrections` — **Import corrections** — with no sidebar entry, reached from the Import screen, Settings → Import, the import's done panel, the report, Home's data-issues hint and *Go to…*. A client-file tab was rejected because held emails have no client yet; a Settings section was rejected because the smoke run and the section registry suit configuration, not a work screen.
+A new route, `importCorrections` — **Import corrections** — with no sidebar entry, reached from the Import screen, Settings → Import, the import's done panel, the report, Home's *Data issues* status line and *Go to…*. A client-file tab was rejected because held emails have no client yet; a Settings section was rejected because the smoke run and the section registry suit configuration, not a work screen.
 
 ---
 
@@ -96,7 +96,7 @@ A new route, `importCorrections` — **Import corrections** — with no sidebar 
 - The import's done panel (`ImportFlow.tsx:170-182`) gains **Open Import corrections** and the assurance copy.
 - The report's *Not imported, and why* fold is split into **Held for later** and **Left out**, each line saying where it is dealt with (P3.111a/b; no action inside the fold, which stays visual — the host passes a callback).
 - Settings → Import's button "Import again, or load the passwords" becomes two: **Import again** and **Open Import corrections**.
-- Home's data-issues hint (`screens/home/HomeScreen.tsx:229-236`) points at the register, which gains the kind facet (§6).
+- Home's *Data issues* status line (`screens/home/HomeScreen.tsx:370-377`) links to the register (current since P3.94f), which gains the kind facet (§6).
 
 ### 4.4 The re-authentication dialog for a reveal (the `02_AppFlow.md` §13 form)
 
@@ -1484,7 +1484,7 @@ The same form as §20, with these rules:
 - **Migration pairs are one unit.** A migration task and its lettered dictionary task are built on one branch; `npm test` is run once both are done, because the explorer test fails on a table with no description (`tests/main/import/explorer.test.ts:14-19`); both are ticked together. (Phase 5 had the same gaps: P5.1/P5.1a split a table from its description, P5.13 and P5.15 declared channels that only P5.23 classified, and P5.37b's `issues.applyValue` had no class. P1.16f re-cut it to `CLAUDE.md`'s rule, with OD-60: there a migration task describes its table or column in the same task, and the task that declares a channel classifies it, a client-scoped one by its `proveClientScoping()` fixture under `tests/main/access/` (P1.47a), so the full `npm test` passes after each task. The pairs below, and the channel tasks below that name no fixture for a client-scoped channel, are raised for the next Review pass.)
 - **Channels.** A channel is declared, handled and classified in one task: `src/shared/contracts/hmrc.ts`, `src/main/ipc/hmrc.ts` and the access-matrix list of P1.42 (`tests/main/access-matrix.test.ts`), because `tests/contract.test.ts:27-35` fails on a channel without a handler and the access-matrix test fails on one not classified. The handler tests are the lettered task. A channel open while read-only gets its `allowWhenReadOnly` flag, P1.55's pinned list (`tests/main/licence/handlers.test.ts`) and `01_PRD.md` §6.3 in that lettered task. `tests/contract.test.ts` is never edited; it must pass unchanged.
 - **Paths.** File paths under `screens/` are in `src/renderer/src/`. HMRC tests follow `tests/<layer>/<domain>/`: `tests/main/integrations/hmrc/` (written `tests/…/` below), `tests/shared/integrations/hmrc/` and `tests/renderer/integrations/hmrc/`.
-- **Smoke.** `npm run smoke` visits a new settings section or client-file tab by itself (it reads `SETTINGS_SECTIONS` and `CLIENT_FILE_TABS`, `e2e/smoke.mjs:33-34`), so `e2e/smoke.mjs` is not edited for those.
+- **Smoke.** `npm run smoke` visits a new settings section or client-file tab by itself (it reads `SETTINGS_SECTIONS` and `CLIENT_FILE_TABS`, `e2e/smoke.mjs:63-64`), so `e2e/smoke.mjs` is not edited for those.
 - **Gates.** **Every C7–C13 code task depends on P2.53, OD-30 and C14.1.** In C6, only OD-29's set may run earlier; every other C6 task names P2.53. In C15, only C15.1–C15.7 (except C15.5c and C15.6b) and C15.13 may run earlier, and only under OD-55 with C14.7.
 
 ### C6. Deadline corrections (§23–§24): OD-29's set fixes today's behaviour; the rest is new capability after P2.53
@@ -1879,7 +1879,7 @@ Inserting writes only the row: no task, reminder or notification is created at i
 - **Overdue** stays only `daysLeft < 0` from the row's own due date (`deadlineUrgency`, `src/shared/domain/deadlines.ts:814-819`). Every row (b) adds is due more than 365 days ahead, so overdue, due today, the 7-, 30- and 90-day windows, *mine*, Home's figures and priorities are unchanged. Only a successor (c) brings in late is overdue, because it really is.
 - **The worklist** gains a due window **Later** (due more than 90 days ahead; its own facet count). The chips read Overdue, Next 7 days, Next 30 days, Next 90 days (the default, C6.14), Later, All open. A footer under every window says "N more due later. Show". A row whose period has not ended carries the badge **Period in progress**. The list limit stays 500 (2,000 at most); P2.19 is recommended before C15.8 ships.
 - **The client file**'s open card splits into *Due within 12 months* and *Later: periods under way*, each with a count, and shows "Deadlines stopped from {date}" when a stop is set.
-- **Home**: the figures are unchanged; the chart caption becomes "Open deadlines due in the next 12 months, by month" (`HomeScreen.tsx:480`; the current wording is already inexact, because rows due in months 13–24 are left out).
+- **Home**: the figures are unchanged; the chart caption becomes "Open deadlines due in the next 12 months, by month" (`HomeScreen.tsx:501`; the current wording is already inexact, because rows due in months 13–24 are left out).
 - **Calendar** shows months 13–24 (`insights/calendar.ts:31`).
 - **Unchanged readers:** the forecast (3, 6 and 12 months, `analytics/forecast.ts:100-109`), the practice report (90 days), the assistant (365 days), global search (sorted by due date). The risk report and client communications change only for winding-down clients (§36.5).
 - **Notifications** only within the practice's alert window (`scheduler.ts:200`; the settings screen offers at most 90 days). The seen key includes the due date, so a moved due date is announced again. No email goes out on its own: email is sent only by a person.

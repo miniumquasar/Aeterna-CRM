@@ -122,7 +122,10 @@ the foundation settled while it was being built.
   no reading `ref.current` during render, no reassigning variables inside JSX map callbacks. The
   renderer cannot import electron, `@main/*` or `node:*`. Shared code imports neither process.
 - Smoke expectations: every route renders an h1 (`PageHeader`) inside `main` and settles any
-  `role=status` Loading within 8 seconds, with zero `console.error`. `clientFile` is visited with
+  `role=status` Loading within 8 seconds, with zero `console.error`; a stat tile stops counting
+  within 3 seconds; the made-up client is saved; the client file's tab strip offers *Show more
+  tabs*; Settings can be shown from the top; and the run doesn't stop (`e2e/smoke.mjs`'s header,
+  TRD §12.3). `clientFile` is visited with
   `clientId=1`, which may not exist: a missing client shows a not-found state without logging.
 
 ## Domain-specific hooks
@@ -322,7 +325,7 @@ the foundation settled while it was being built.
   (clientId)` (`aml:review:<id>`), notification kinds `aml.reviewDue` / `aml.reviewOverdue` with
   route `clientFile { clientId, tab: 'aml' }`; `SEALED_ID_NUMBER` (`aml_checks.id_number`) is the
   field-crypto context; `issueTarget(entity, entityId, clientId)` and `issueSummary(db, actor,
-  now)` for Home's issues tile; `auditPage`, `checkAuditChain`, `exportAuditCsv`, `changesOf`
+  now)` for Home's *Data issues* status line; `auditPage`, `checkAuditChain`, `exportAuditCsv`, `changesOf`
   (Security's overview shows the chain result and fingerprint). `csvCell`, `csvLine` and `CSV_BOM`
   in `src/main/records/aml/csv.ts` make Excel-safe cells for any export. Shared words in
   `@shared/contracts/aml` (`fieldWords`, `entityWords`, `actionWords`, `auditWho`, `fingerprintOf`,

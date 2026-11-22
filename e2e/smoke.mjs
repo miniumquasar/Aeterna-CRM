@@ -7,25 +7,40 @@
  *      name and the first partner, then the remaining steps skipped and setup
  *      finished;
  *   2. sign out, open the invitation-code page and come back, and sign in
- *      again through the sign-in screen;
- *   3. every route in src/renderer/src/navigation/routes.ts, in Day and in
+ *      again through the sign-in screen (a wrong password first);
+ *   3. a made-up client added over IPC (clients.quickAdd), with HMRC's test
+ *      VAT number on its record (clients.update);
+ *   4. every route in src/renderer/src/navigation/routes.ts, in Day and in
  *      Night (sidebar routes by clicking the sidebar, the rest by address,
  *      each waiting for the screen the router opens for it, so an old address
  *      it sends on is checked where it goes), plus Go to… (Ctrl+K);
- *   4. every client-file tab and every settings section, with Settings → HMRC's
- *      What HMRC would change, its report with the coverage tile, Diagnostics,
- *      API log and Sandbox tools each scrolled into view for a screenshot;
- *   5. the client's HMRC tab with a VAT number on the record, where Prepare
- *      VAT return… opens the VAT return dialog (a dialog isn't visited by
- *      itself, unlike a section or tab) and it closes again;
- *   6. every tab of the Companies House watch screen (Red flags, Changes and
+ *   5. the client file's tabs by keyboard: ArrowRight from Overview moves the
+ *      focus to Contacts and the address to its tab;
+ *   6. every client-file tab, then Show more tabs pressed on the tab strip,
+ *      and every settings section, with Settings → HMRC's What HMRC would
+ *      change, its report with the coverage tile, Diagnostics, API log and
+ *      Sandbox tools each scrolled into view for a screenshot;
+ *   7. the client's HMRC tab, where Prepare VAT return… opens the VAT return
+ *      dialog (a dialog isn't visited by itself, unlike a section or tab) and
+ *      it closes again;
+ *   8. every tab of the Companies House watch screen (Red flags, Changes and
  *      Not found; its tabs aren't route params, so each is clicked);
+ *   9. Settings → Appearance: the Sapphire palette chosen and shown from the
+ *      top for a screenshot, then Burgundy chosen again.
  *
- * failing on any console error or uncaught page error. Screenshots go to
- * test-results/smoke/. They show settled screens: Home is opened afresh
- * after the made-up client is added, each route's shot waits until no stat
- * tile is still counting up and moves the pointer off the sidebar first, and
- * the client-file tab shot waits until the tab strip has stopped scrolling.
+ * It fails on any of these: a console error or uncaught page error; a screen,
+ * tab or section still Loading (a role=status in main) 8 seconds after it
+ * opens; a figure still counting up 3 seconds after a screenshot is asked
+ * for; the made-up client or its VAT number not saved; the client file's tab
+ * strip with no Show more tabs to press; a view of Settings → HMRC not drawn;
+ * the VAT return dialog not reached, or unable to read the VAT periods; a
+ * Companies House watch tab not reached; Settings → Appearance not shown from
+ * the top (no main panel scroller found); and a run that stops (a step that
+ * times out or throws), with failure.png kept. Screenshots and report.json go
+ * to test-results/smoke/. They show settled screens: Home is opened afresh
+ * after the made-up client is added, each shot waits until no stat tile is
+ * still counting up and moves the pointer off the sidebar first, and the
+ * client-file tab shot waits until the tab strip has stopped scrolling.
  * Run it with npm run smoke.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -212,8 +227,9 @@ try {
     await settled(`the client file’s ${tab.title} tab`)
     visited.push(`tab:${tab.id}`)
   }
-  // Tabs that don't fit can still be reached with the mouse. The strip scrolls smoothly to the chosen tab,
-  // so wait until it has stopped before looking for, and after pressing, Show more tabs.
+  // Tabs that don't fit can still be reached with the mouse. Tabs keeps the chosen tab in view by setting the
+  // strip's scrollLeft at once (when a tab is chosen and on a resize), but its chevrons scroll smoothly, so wait
+  // until the strip has stopped before looking for, and after pressing, Show more tabs.
   const stripStill = async () => {
     let last = null
     for (let i = 0; i < 40; i++) {

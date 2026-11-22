@@ -27,7 +27,7 @@ git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'
 
 ## Log
 
-Commits are on `claude/aeterna-crm-build`. Earlier rounds (foundation, design, auth, licence, clients) were checked before this log was kept; the last of them stood at `f4e8691` with 876 tests passing, build and smoke green.
+Commits are on `claude/aeterna-crm-build`, except a task check's: it names its task branch's commits, which reach the integration branch when that branch merges (passes 36 to 39 and 44 to 45). Earlier rounds (foundation, design, auth, licence, clients) were checked before this log was kept; the last of them stood at `f4e8691` with 876 tests passing, build and smoke green.
 
 | # | Commit | Kind | Scope | Result | Found and fixed in the same pass |
 |---|---|---|---|---|---|
