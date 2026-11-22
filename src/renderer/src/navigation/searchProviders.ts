@@ -49,18 +49,13 @@ export interface SearchProvider {
    * Throws when the search fails (signed out, the main process busy), so Go
    * to… can say so under the heading instead of "Nothing matches …"; a
    * provider with results it can still show (its shortcuts) throws a
-   * SearchFailed carrying them.
+   * SearchFailed (navigation/searchFailed.ts) carrying them.
    */
   search(query: string, ctx: SearchContext): readonly SearchResult[] | Promise<readonly SearchResult[]>
 }
 
-/** A failed search that still has results to show, such as a provider's shortcuts (GAP-AF-06). */
-export class SearchFailed extends Error {
-  constructor(readonly partial: readonly SearchResult[] = [], options?: { cause?: unknown }) {
-    super('The search failed', options)
-    this.name = 'SearchFailed'
-  }
-}
+/** A provider imports it from './searchFailed', never from here (that would be an import cycle). */
+export { SearchFailed } from './searchFailed'
 
 function score(text: string, query: string): number {
   const t = text.toLowerCase()

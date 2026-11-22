@@ -2697,7 +2697,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
 
 - [x] P3.15 Say when a Go to… provider fails — 76b0830
   - Why: GAP-AF-06 (a failing provider reads "Nothing matches …")
-  - Files: `src/renderer/src/components/layout/CommandPalette.tsx`, `src/renderer/src/navigation/searchProviders.ts` (the provider's `noun` and `SearchFailed`), `tests/renderer/design/shell.test.tsx`; the providers stop swallowing their failures in P3.15a and P3.15b
+  - Files: `src/renderer/src/components/layout/CommandPalette.tsx`, `src/renderer/src/navigation/searchProviders.ts` (the provider's `noun` and `SearchFailed`), `tests/renderer/design/shell.test.tsx`; the providers stop swallowing their failures in P3.15a and P3.15c
   - Depends on: P3.14
   - Acceptance: a failed provider shows "Clients couldn’t be searched just now" (or its own noun) under its heading; other providers' results still show.
   - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
@@ -2715,11 +2715,20 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Commit: `fix(clients): let Go to… say when the client search fails`
   - Note: The client and reference providers let a failed clients.search or references.lookup through, so Go to… says Clients or References couldn’t be searched just now; the references provider's noun is References. Gates on 90c6104: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P3.15b Let the deadline and work searches say when they fail, keeping their shortcuts
+- [ ] P3.15b Keep SearchFailed out of the Go to… provider list's import cycle
+  - Why: GAP-AF-06. P3.15 put `SearchFailed` in `navigation/searchProviders.ts`, which imports every provider; a provider that imports the class from there closes an import cycle, and when the provider's file loads first `SEARCH_PROVIDERS` holds `undefined` in its place (found while building the deadline and work providers' half). Split off P3.15 under plan rule 2.
+  - Files: `src/renderer/src/navigation/searchFailed.ts` (new; no run-time imports), `src/renderer/src/navigation/searchProviders.ts` (re-exports it), `tests/renderer/slots.test.tsx`
+  - Depends on: P3.15a
+  - Acceptance: `SearchFailed` lives in `navigation/searchFailed.ts`, re-exported by `searchProviders.ts`; a test that loads each provider's file first, in a fresh module graph, finds all five providers in `SEARCH_PROVIDERS` in order.
+  - Verify: `npm test -- tests/renderer/slots.test.tsx tests/renderer/design`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/screen-states`
+  - Commit: `refactor(design): keep the failed-search error out of an import cycle`
+
+- [ ] P3.15c Let the deadline and work searches say when they fail, keeping their shortcuts
   - Why: GAP-AF-06. `screens/compliance/searchProvider.ts` and `screens/work/searchProvider.ts` catch a failed `deadlines.list`, `invoices.list` or `tasks.list` and return only their shortcuts, so the failure is silent. Split off P3.15 under plan rule 2.
   - Files: `src/renderer/src/screens/compliance/searchProvider.ts`, `src/renderer/src/screens/work/searchProvider.ts`, `tests/renderer/design/shell.test.tsx`
-  - Depends on: P3.15a
-  - Acceptance: on a failed call each throws `new SearchFailed(shortcuts, { cause })`; a palette test with the real providers and a bridge whose `deadlines.list` and `invoices.list` fail shows "Deadlines couldn’t be searched just now" with the "My deadlines" shortcut and "Tasks and invoices couldn’t be searched just now" with the "My tasks" shortcut.
+  - Depends on: P3.15b
+  - Acceptance: on a failed call each throws `new SearchFailed(shortcuts, { cause })`, imported from `navigation/searchFailed.ts`; a palette test with the real providers and a bridge whose `deadlines.list` and `invoices.list` fail shows "Deadlines couldn’t be searched just now" with the "My deadlines" shortcut and "Tasks and invoices couldn’t be searched just now" with the "My tasks" shortcut.
   - Verify: `npm test -- tests/renderer/design tests/renderer/compliance tests/renderer/work`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(work): let Go to… say when the deadline and work searches fail`
